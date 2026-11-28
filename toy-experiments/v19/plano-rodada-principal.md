@@ -57,3 +57,29 @@ Marcas: [M] medido · [E] estimativa (com a confiança) · [R] decisão.
 - As medidas (b) e (c) da Chaconne: ocupação de bandas de cada obra pelo áudio, reuso por banda, Uints novas em pares sem Uint anterior.
 - Paulo olhar a interface.
 - Pré-registro congelado e PDF.
+
+## 8. Sondagem da Chaconne [M] (28/11, 21:04: "Rode a sondagem")
+- **Como rodou:** os 60 s iniciais da Chaconne, retomando do estado final do teste de duas gravações (Alciatore, Baiocchi), com 1 min de silêncio antes.
+  - Modo contínuo, pedaços de 5 s, limites propostos (disparos 32 milhões em float32, passos 12 milhões).
+  - Compacta 263 e faixa 263 **em paralelo**; faixa 790 depois, sozinha.
+- **Não olhei as medidas da previsão** (reuso, onde nasce o novo) para não espiar o resultado antes do pré-registro congelado. Os arquivos estão em `dados/sonda-*`.
+- **Custo da Chaconne:**
+
+| Braço | Máquina para 60 s | s de máquina por s de som | Rodou |
+|---|---|---|---|
+| Compacta 263 | 735 s | **12,3** | em paralelo |
+| Faixa 263 | 835 s | **13,9** | em paralelo |
+| Faixa 790 | 532 s | **8,9** | sozinha |
+
+  O custo da Chaconne é cerca de **2× o da Gymnopédie** (5–7 s/s). Os pedaços de 5 s levaram de 11 a 18 s cada, sem tendência clara de subir.
+- **Memória:** dois processos juntos chegaram a **5,0 GB** no total (2,3 + 2,6 GB), com 3 min de som.
+- **Crescimento na Chaconne (60 s):** de 5 a 11 mil disparos por segundo de som; 6 a 17 mil Uints novas. Tudo dentro dos limites calculados.
+
+## 9. Tempo revisto [E]
+- **Braço de 263:** Gymnopédie ×4 (798 s × 6–7 s/s ≈ 1,3–1,6 h) + Chaconne (750 s × 12–16 s/s ≈ 2,5–3,3 h) ≈ **4–5 h**.
+- **Faixa 790:** ≈ 1,2 h + 1,9–2,3 h ≈ **3–3,5 h**.
+- **Plano A:** compacta e faixa 263 em paralelo; quando a primeira terminar, entra a faixa 790. **Total ≈ 7–8,5 h.**
+- **Plano B, tudo em sequência:** ≈ **11–13,5 h**.
+- **Risco de memória do plano A:** no fim, cada processo deve chegar a ~3–3,5 GB, ou seja, ~6,5–7 GB juntos numa máquina de 8 GB. É apertado, mas, se um processo cair, a retomada continua do último estado salvo (a cada 5 min), e ela foi conferida.
+- **Antes de rodar:** calcular a entrada contínua de todas as gravações (a Chaconne inteira tem pico de ~4 GB), para que esse pico não aconteça com os motores rodando.
+- **Confiança:** média para a ordem de grandeza (4–5 h por braço). Baixa para o fim da Chaconne, se o custo subir com a malha.
