@@ -511,6 +511,7 @@ for (const k of ["E", "D"]) {
 }
 const zBase = { E: -baseY.E * MM, D: -baseY.D * MM }, zBanda = k => b => -bandaYc[k][b] * MM;
 const MIC = { E: new THREE.Vector3(-(meia + 3), 0, zBase.E - 1.5), D: new THREE.Vector3(meia + 3, 0, zBase.D - 1.5) };   // 3 mm para fora só no desenho
+const MIC_ESP = new THREE.Vector3(-(meia + 3), 0, 0);    // entrada compacta: no eixo da espiral, 3 mm para fora do ápice (só desenho)
 const ALTO = [new THREE.Vector3(-600, 0, 0), new THREE.Vector3(1400, 0, 0)];   // mm: sala da V0.18 (próximo: canal esquerdo; distante: canal direito)
 const TAU = dados.bandas_fc_hz.map(f => 3 / (2 * Math.PI * 1.019 * 24.7 * (4.37 * f / 1000 + 1)));   // s, atraso de grupo de cada filtro gamatone (n = 4)
 const nivel01 = db => Math.pow(Math.max(0, Math.min(1, (db - 15) / 60)), 0.8);
@@ -617,7 +618,7 @@ function fiosEspiral(ancora) {                            // ancora: Float32Arra
     return arc;
   }
   let cx = 0; for (let b = 0; b < 64; b++) cx = Math.min(cx, ancora[3 * b]);
-  const m = MIC.E, p0 = new THREE.Vector3(cx - 0.6, 0, 0), ctl = new THREE.Vector3((m.x + p0.x) / 2, -0.5, m.z * 0.4), cab = [];
+  const m = MIC_ESP, p0 = new THREE.Vector3(cx - 0.6, 0, 0), ctl = new THREE.Vector3((m.x + p0.x) / 2, -0.5, m.z * 0.4), cab = [];
   for (let i = 0; i <= 28; i++) { const t = i / 28; cab.push(new THREE.Vector3().copy(m).multiplyScalar((1 - t) ** 2).addScaledVector(ctl, 2 * t * (1 - t)).addScaledVector(p0, t * t)); }
   const arcCab = tubo(cab, cab.map(() => 0), 64, 0.03, 0);
   for (let b = 0; b < 64; b++) {
@@ -664,7 +665,7 @@ function moverOndas(Tl = T, F = null) {                 // F: som de uma gravaç
     P[3 * i] = x; P[3 * i + 1] = y; P[3 * i + 2] = z;
     if (c === 0 ? x > micX[0] : x < micX[1]) { L[i] = 0; continue; }       // a onda para no plano do microfone
     const f = Math.min(nf - 1, Math.max(0, Math.floor(Tl / fr_ - (r - dMic[c]) / CV / fr_)));
-    L[i] = (F && F.silencio) ? 0 : nivel01(can[c * nf + f] / 255 * 90) * wPeso[i];
+    L[i] = (F && F.silencio) ? 0 : nivel01(can[c * nf + f] / 255 * 90) * wPeso[i] * (F && F.escala || 1);
   }
   marcar(ondas);
 }
@@ -1073,7 +1074,7 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
       for (let q = 0; q < SUBP; q++) { const k = i * SUBP + q; pa.set(f(u0 + (u1 - u0) * q / SUBP), 3 * k); pb.set(f(u0 + (u1 - u0) * (q + 1) / SUBP), 3 * k); tn[k] = st[i]; tb[k] = rb[r]; }
     }
     const ramos = tubos(pa, pb, W_UPRO, 0.6, [["tn", tn, 1], ["tb", tb, 1]],
-      `if (vA < 0.5) discard; vec3 k = vF > 0.5 ? feita * 0.45 : nova * (0.45 + 0.9 * vN); gl_FragColor = vec4(k * vFog, 1.0);`,
+      `if (vA < 0.5) discard; vec3 k = vF > 0.5 ? feita * 0.18 : nova * (0.2 + 0.6 * vN); gl_FragColor = vec4(k * vFog, 1.0);`,   // [R 28/11] menos brilho: ver as Uints e as Upros
       { decl: "varying float vA, vN, vF;", corpo: "float idade = uT - tn; vA = idade < 0.0 ? 0.0 : 1.0; vN = idade < 0.0 ? 0.0 : max(0.0, 1.0 - idade / 1.5); vF = (tb >= 0.0 && uT >= tb) ? 1.0 : 0.0;" });
     ramos.material.uniforms.nova = { value: NOVA }; ramos.material.uniforms.feita = { value: FEITA };
     ramos.material.fragmentShader = "uniform vec3 nova, feita; " + ramos.material.fragmentShader;
@@ -1101,8 +1102,8 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
         void main(){ float a = uT - ft; if (a < 0.0 || a > 0.12) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vL = 0.0; vFog = 0.0; return; }
           vec4 mv = modelViewMatrix * vec4(position, 1.0); ${NEVOA} vL = 1.0 - a / 0.12; gl_PointSize = max(minPx, 0.03 / ((-mv.z) * uPix)); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform vec3 ativa; varying float vL, vFog; void main(){ vec2 c = gl_PointCoord * 2.0 - 1.0; float d2 = dot(c, c); if (d2 > 1.0) discard;
-          float a = exp(-d2 * 4.0); gl_FragColor = vec4(ativa * vL * a * 1.4 * vFog, 1.0); }`, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    mf.userData.min0 = 3; const disp = new THREE.Points(g, mf); disp.frustumCulled = false;
+          float a = exp(-d2 * 4.0); gl_FragColor = vec4(ativa * vL * a * 0.5 * vFog, 1.0); }`, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    mf.userData.min0 = 2; mf.uniforms.minPx.value = 2; const disp = new THREE.Points(g, mf); disp.frustumCulled = false;
     const objs = [origens, glias, u, ramos, nervo, disp]; objs.forEach(o => { o.visible = false; cena.add(o); });
     if (fe) objs.push(fe);
     tamanho();
@@ -1154,15 +1155,16 @@ function rotulo(texto, x, y, z, ate = Infinity, cls = "") {
   d.style.cssText = `position:absolute;font:500 13px var(--corpo);color:${cls || "var(--apagado)"};text-shadow:0 0 6px #000;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap`;
   palco.appendChild(d); const r = { d, v: new THREE.Vector3(x, y, z), ate, w: texto.length * 7.5 + 10 }; rotulos.push(r); return r;
 }
+const ROT_FAIXA_E = [];
 {
   const FC = dados.bandas_fc_hz, marcas = [[0, "50 Hz · grave", 0], [63, "8 kHz · agudo", 0], [null, "1 kHz", 1000], [null, "200 Hz", 200], [null, "4 kHz", 4000]];
   for (const k of ["E", "D"]) for (const [bb, texto, hz] of marcas) {
     let banda = bb; if (banda === null) { let dm = 1e9; FC.forEach((f, i) => { const d = Math.abs(Math.log(f / hz)); if (d < dm) { dm = d; banda = i; } }); }
-    rotulo(texto, LADO[k] * meia, 0.9, zBanda(k)(banda), bb === null ? 45 : 300, "#9fb3ad");
+    const r = rotulo(texto, LADO[k] * meia, 0.9, zBanda(k)(banda), bb === null ? 45 : 300, "#9fb3ad"); if (k === "E") ROT_FAIXA_E.push(r);
   }
 }
 rotulo("Utrd E", -meia, 2.4, 0, 400); rotulo("Utrd D", meia, 2.4, 0, 400);
-rotulo("microfone E", MIC.E.x - 1, -2.6, MIC.E.z, 60); rotulo("microfone D", MIC.D.x + 1, -2.6, MIC.D.z, 60);
+const ROT_MIC_E = rotulo("microfone E", MIC.E.x - 1, -2.6, MIC.E.z, 60); rotulo("microfone D", MIC.D.x + 1, -2.6, MIC.D.z, 60);
 rotulo("fios do sinal elétrico", -meia - 0.4, -0.9, 3, 12); rotulo("fios do sinal elétrico", meia + 0.4, -0.9, 3, 12);
 rotulo("Ustr (1 cubo para dentro)", -meia + 0.02, 0.1, zBanda("E")(24) - 0.06, 0.6); rotulo("Ustr (1 cubo para dentro)", meia - 0.02, 0.1, zBanda("D")(24) - 0.06, 0.6);
 rotulo("folha (teste A × B)", -1709 * MM, 0.34, 0, 1.2, "#b45cff"); rotulo("sem malha inicial", 0, 3, 0, 400); rotulo("10 cm", 0, -2.5, 0, 400);
@@ -1194,18 +1196,26 @@ function vista(n) {
 }
 // som nos estudos dos braços: a gravação da apresentação em curso (no silêncio entre elas, tudo apagado); a cóclea acesa é a do braço
 // (faixa ou espiral), com as incidências do ouvido E calculadas como a entrada do motor no modo contínuo
+// [R 28/11] nos estudos dos braços o principal são as Uints e as Upros: menos brilho no som e no pós-processamento;
+// na compacta, o microfone fica junto da espiral e as marcas de frequência da faixa somem
+function ajustarCena(f) {
+  const emB = !!(f && f.braco), comp = emB && MODB[f.estudo].mj.bracos[f.braco].modo === 1, pos = comp ? MIC_ESP : MIC.E;
+  const c = mics.geometry.attributes.centro; c.setXYZ(0, pos.x, pos.y, pos.z); c.needsUpdate = true;
+  ROT_MIC_E.v.set(pos.x - 1, -2.6, pos.z); ROT_FAIXA_E.forEach(r => r.oculto = comp);
+  bloom.strength = emB ? 0.22 : 0.7; bloom.threshold = emB ? 0.9 : 0.55;
+}
 function somBraco(t, f) {
   const mod = MODB[f.estudo], d = mod.D[f.braco]; if (!d || !mod.APS.length) return;
   let a = mod.APS.find(x => t >= x.inicio && t <= x.inicio + x.dur), sil = !a; if (!a) a = mod.APS.find(x => t < x.inicio) || mod.APS[mod.APS.length - 1];
   const F = SONS[arqSom(a.gravacao)]; if (!F) return;
   const tl = Math.max(0, t - a.inicio), fr = Math.min(F.NF - 1, Math.floor(tl / F.FR)), u = fios.material.uniforms;
   u.tex.value = F.tex; u.quadro.value = F.FR; u.nq.value = F.NF; u.uT.value = tl; u.uTv.value = Tv; u.ativo.value = sil ? 0 : 1;
-  moverOndas(tl, { ...F, silencio: sil });
+  moverOndas(tl, { ...F, silencio: sil, escala: 0.3 });
   const L = d.origens.luz;
-  for (let i = 0; i < L.length; i++) { const g = sil ? 0 : F.G[fr * 64 * SUB + celula[i]]; L[i] = Math.max(Math.pow(Math.min(1, g / F.P99), 0.85), L[i] * 0.82); }
+  for (let i = 0; i < L.length; i++) { const g = sil ? 0 : F.G[fr * 64 * SUB + celula[i]]; L[i] = Math.max(0.4 * Math.pow(Math.min(1, g / F.P99), 0.85), L[i] * 0.82); }
   d.origens.aLuz.needsUpdate = true;
   mics.luz[0] = 0.35 + (sil ? 0 : 0.65 * F.TOTAL.E[fr]); mics.luz[1] = 0.35 + (sil ? 0 : 0.65 * F.TOTAL.D[fr]); mics.aLuz.needsUpdate = true;
-  altos.luz[0] = sil ? 0 : nivel01(F.CAN[fr] / 255 * 90) * 0.6; altos.luz[1] = sil ? 0 : nivel01(F.CAN[F.NF + fr] / 255 * 90) * 0.6; altos.aLuz.needsUpdate = true;
+  altos.luz[0] = sil ? 0 : nivel01(F.CAN[fr] / 255 * 90) * 0.15; altos.luz[1] = sil ? 0 : nivel01(F.CAN[F.NF + fr] / 255 * 90) * 0.15; altos.aLuz.needsUpdate = true;
 }
 function aplicar(fr) {
   const L = pontos.luz;
@@ -1416,7 +1426,8 @@ async function abrir(fid, { tocar = false } = {}) {
     el("p-falha").querySelector("span").textContent = `Não foi possível carregar os dados (${(e && e.message) || e}).`; el("mini-sub").textContent = "falha ao carregar · toque para tentar de novo"; return; }
   P.carregando = false;
   esconderTudo(); pontos.luz.fill(0); pontos.aLuz.needsUpdate = true; mostrarV18(FAM18.includes(fid) || !!f.braco);
-  if (f.braco) { const d = MODB[f.estudo].D[f.braco]; fios.visible = !d.fe; }   // compacta: fios até a espiral (do braço); faixas: os fios da V0.18
+  if (f.braco) { const d = MODB[f.estudo].D[f.braco]; fios.visible = !d.fe; }
+  ajustarCena(f);   // compacta: fios até a espiral (do braço); faixas: os fios da V0.18
   if (fid === "piloto" || fid === "lupa") malha.objs.forEach(o => o.visible = true);
   if (fid === "lupa") obs.objs.forEach(o => o.visible = true);
   if (fid === "ensaio") sessoes.mostrar(true);
@@ -1567,7 +1578,7 @@ const tmp = new THREE.Vector3(); let nq = 0, ultimoQ = performance.now();
   const w = palco.clientWidth, h = palco.clientHeight, postos = [];
   for (const r of rotulos) {
     tmp.copy(r.v).project(camera);
-    let vis = tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && camera.position.distanceTo(r.v) <= r.ate;
+    let vis = !r.oculto && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && camera.position.distanceTo(r.v) <= r.ate;
     const x = (tmp.x + 1) / 2 * w, y = (1 - tmp.y) / 2 * h;
     if (vis) for (const p of postos) if (Math.abs(p.x - x) < (p.w + r.w) / 2 && Math.abs(p.y - y) < 15) { vis = false; break; }
     r.d.style.display = vis ? "" : "none";

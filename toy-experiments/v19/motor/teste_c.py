@@ -61,6 +61,21 @@ def duracao(grav):
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(grav)],
                                 capture_output=True, text=True).stdout)
 
+def entrada_continua(grav, dur):
+    """[28/11] Som da apresentação inteira (cena.microfones da V0.18, sem cortes), calculado num processo à parte e guardado em
+    disco (float64, igual ao cálculo em memória); o motor lê por mapeamento de memória. Motivo: para a Chaconne (750 s), o
+    cálculo sozinho chega a ~4 GB de pico, que somados à memória do motor passariam dos 8 GB da máquina."""
+    import subprocess
+    pasta = DADOS / "entrada"; pasta.mkdir(exist_ok=True); base = pasta / f"{pathlib.Path(grav).stem}-{dur:.3f}"
+    arqs = [base.with_name(base.name + f"-{k}.npy") for k in ("esq", "dir", "nivel")]
+    if not all(a.exists() for a in arqs):
+        cod = ("import sys, numpy as np; sys.path.insert(0, %r); import teste_c as tc\n"
+               "m, _, n = tc.cena.microfones(0.0, %r, %r, cru=True)\n"
+               "np.save(%r, m['esq']); np.save(%r, m['dir']); np.save(%r, n)") % (str(AQUI), float(dur), str(grav), *[str(a) for a in arqs])
+        subprocess.run([sys.executable, "-c", cod], check=True)
+    return {"esq": np.load(arqs[0], mmap_mode="r"), "dir": np.load(arqs[1], mmap_mode="r")}, np.load(arqs[2], mmap_mode="r")
+
+
 def main(braco, ouvido, gravs):
     lado = -1 if ouvido == "esq" else 1
     COND = 2                                                  # regra B nos três braços
@@ -103,8 +118,8 @@ def main(braco, ouvido, gravs):
     u_ = [np.full((MAXU, R), -1e9), np.zeros((MAXU, R)), np.zeros((MAXU, R), np.int64), np.zeros((MAXU, R), np.int64),
           A(E), np.full(E, -1.0), np.full(E, -1.0), np.full(E, -1.0), np.ones(E), np.ones(E), np.zeros(E), A(E)]
     integ = np.zeros(1 << 24, np.int8); cont = np.zeros(len(sdom.CONTADORES), np.int64)
-    tr_cnt = np.zeros(E, np.int64); log_t = np.zeros((600_000, 3)); r_ch = np.zeros(MAXR, np.int64)
-    log_r = np.zeros((MAXR, 5)); log_u = np.zeros((MAXU, 5)); log_s = np.zeros((int(os.environ.get('V19_LOGS', 8_000_000)), 3)); log_f = np.zeros((4_000_000, 2)); p_t = np.zeros(MAXP)
+    tr_cnt = np.zeros(E, np.int64); log_t = np.zeros((int(os.environ.get("V19_LOGT", 600_000)), 3)); r_ch = np.zeros(MAXR, np.int64)
+    log_r = np.zeros((MAXR, 5)); log_u = np.zeros((MAXU, 5)); log_s = np.zeros((int(os.environ.get('V19_LOGS', 8_000_000)), 3)); log_f = np.zeros((int(os.environ.get("V19_LOGF", 4_000_000)), 2), np.float32 if os.environ.get("V19_LOGF32") else np.float64); p_t = np.zeros(MAXP)
     H = sdom.HCAP
     heap = [np.empty(H), np.empty(H, np.int8), np.empty(H, np.int64), np.empty(H, np.int64), np.empty(H, np.int64), np.empty(H)]
     glob = np.array([0, 0, 1 << 40], np.int64)
@@ -122,17 +137,21 @@ def main(braco, ouvido, gravs):
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
     CK = DADOS / f"{PRE}-estado-{ouvido}.pkl"
     E_ = ["ex", "ey", "ez", "eu"]
-    def salvar(ap, ini, B, c0, ne0, nr0):
+    def salvar(ap, ini, B, c0, ne0, nr0, CC=None):
         nU = ne - N; nh = int(glob[0])
         st = dict(ne=ne, npar=npar, nr=nr, T0=T0, ap=ap, ini=ini, inst=inst, B=B, c0=c0, ne0=ne0, nr0=nr0, gravs=[str(g) for g in gravs],
                   S={k: S[k][:ne].copy() for k in E_}, mem=mem, nmem=nmem, pslot=pslot, lastf=lastf[:ne].copy(),
                   p_=[a_[:npar].copy() for a_ in p_], r_=[(a_[:ne] if a_.shape[0] == E else a_[:nr]).copy() for a_ in r_],
                   u_=[(a_[:nU] if i < 4 else a_[:ne]).copy() for i, a_ in enumerate(u_)], integ=integ, cont=cont, tr_cnt=tr_cnt[:N].copy(), log_t=log_t[:cont[18]].copy(), r_ch=r_ch[:nr].copy(),
-                  log_u=log_u[:nU].copy(), heap=[h[:nh].copy() for h in heap], glob=glob, tempo=time.time() - t_ini + t_antes)
+                  log_u=log_u[:nU].copy(), heap=[h[:nh].copy() for h in heap], glob=glob, tempo=time.time() - t_ini + t_antes,
+                  # [28/11] registros completos e estado da cóclea contínua, para a retomada não perder nada
+                  log_s=log_s[:min(cont[15], len(log_s))].copy(), log_f=log_f[:min(cont[12], len(log_f))].copy(),
+                  log_r=log_r[:min(cont[6], len(log_r))].copy(), p_t=p_t[:npar].copy(), borda=BORDA,
+                  CC=None if CC is None else dict(hist=CC.hist.copy(), zi=[z.copy() for z in CC.zi]))
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
         os.replace(tmp, CK)
-    ap0, ini0, B0, t_antes = 0, 0.0, None, 0.0
+    ap0, ini0, B0, t_antes, CC0 = 0, 0.0, None, 0.0, None
     if CK.exists():
         with open(CK, "rb") as f: st = pickle.load(f)
         assert st["gravs"] == [str(g) for g in gravs], "o estado salvo é de outra sequência de gravações"
@@ -147,7 +166,11 @@ def main(braco, ouvido, gravs):
         for h, v in zip(heap, st["heap"]): h[:len(v)] = v
         glob[:] = st["glob"]
         for i in range(N, ne): cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
-        ap0, ini0, B0, t_antes = st["ap"], st["ini"], st["B"], st["tempo"]
+        for nome_, arr_ in (("log_s", log_s), ("log_f", log_f), ("log_r", log_r), ("p_t", p_t)):
+            if nome_ in st: v = st[nome_]; arr_[:len(v)] = v
+            else: print(f"{ouvido} aviso: estado antigo sem {nome_}; o registro antes da retomada fica incompleto", file=log, flush=True)
+        assert st.get("borda", "blocos") == BORDA, f"o estado salvo é do modo {st.get('borda', 'blocos')}; rode com V19_BORDA={st.get('borda', 'blocos')}"
+        ap0, ini0, B0, t_antes = st["ap"], st["ini"], st["B"], st["tempo"]; CC0 = st.get("CC")
         c0_salvo, ne0_salvo, nr0_salvo = st["c0"], st["ne0"], st["nr0"]
         print(f"{ouvido} retomado: apresentação {ap0 + 1}, {ini0:.1f} s | Uints {ne - N} ramos {nr}", file=log, flush=True)
     for ap, grav in enumerate(gravs):
@@ -158,17 +181,20 @@ def main(braco, ouvido, gravs):
             B, ini, c0, ne0, nr0 = B0, ini0, c0_salvo, ne0_salvo, nr0_salvo
         else:
             B = m18.Borda(P, par); c0 = cont.copy(); ne0, nr0 = ne, nr; ini = 0.0
-        if BORDA == "continua" and not (ap == ap0 and B0 is not None):
-            # som da apresentação inteira (leitura, cabeça, microfone e nível do reflexo sem cortes); cóclea em pedaços com estado
-            mic_c, _, nivel_c = cena.microfones(0.0, dur, str(grav), cru=True); CC = coclea.CocleaContinua()
-        elif BORDA == "continua":
-            raise SystemExit("retomar no modo contínuo não está implementado: apague o estado salvo e rode de novo")
+        CC = None
+        if BORDA == "continua":
+            # som da apresentação inteira (leitura, cabeça, microfone e nível do reflexo sem cortes; refeito igual na retomada,
+            # porque depende só do arquivo); cóclea em pedaços com o estado dos filtros guardado
+            mic_c, nivel_c = entrada_continua(grav, dur); CC = coclea.CocleaContinua()
+            if ap == ap0 and B0 is not None:
+                assert CC0 is not None, "estado salvo sem a cóclea contínua"
+                CC.hist = CC0["hist"].copy(); CC.zi = [z.copy() for z in CC0["zi"]]
         while ini < dur - 1e-6:
             if time.time() - ult_salvo[0] > SALVAR_CADA:
-                salvar(ap, ini, B, c0, ne0, nr0); ult_salvo[0] = time.time()
+                salvar(ap, ini, B, c0, ne0, nr0, CC); ult_salvo[0] = time.time()
                 print(f"{ouvido} estado salvo: apresentação {ap + 1}, {ini:.1f} s", file=log, flush=True)
             if time.time() - t_ini > LIMITE:
-                salvar(ap, ini, B, c0, ne0, nr0)
+                salvar(ap, ini, B, c0, ne0, nr0, CC)
                 print(f"{ouvido} pausa (estado salvo): apresentação {ap + 1}, {ini:.1f} s", file=log, flush=True)
                 sys.exit(3)
             fim = min(ini + BLOCO, dur)
@@ -197,6 +223,8 @@ def main(braco, ouvido, gravs):
                          u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy()))
         T0 += dur + SILENCIO
         salvar(ap + 1, 0.0, None, cont.copy(), ne, nr)
+    for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t)):
+        if c_ > len(arr_): print(f"{ouvido} AVISO: registro de {nome_} cheio: {c_} ocorrências, {len(arr_)} guardadas", file=log, flush=True)
     np.savez_compressed(DADOS / f"{PRE}-{ouvido}.npz", N=N, px=x, py=y, pz=z, cond=COND, xfolha=XFOLHA, log_s=log_s[:min(cont[15], len(log_s))], log_r=log_r[:min(cont[6], len(log_r))], log_f=log_f[:min(cont[12], len(log_f))], p_a=p_[0][:npar], p_b=p_[1][:npar], p_u=p_[2][:npar], p_t=p_t[:npar], u_nin=u_[11][N:ne], r_atr=r_[3][:nr], r_part=r_[6][:nr],
                         ex=S["ex"][N:ne], ey=S["ey"][N:ne], ez=S["ez"][N:ne], log_u=log_u[:ne - N],
                         r_src=r_[0][:nr], r_dst=r_[1][:nr], r_len=r_[2][:nr], r_ok=r_[5][:nr], r_born=r_[10][:nr], r_f=r_[4][:nr],
