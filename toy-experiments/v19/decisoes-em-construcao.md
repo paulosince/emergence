@@ -159,6 +159,7 @@
 | **Entrada contínua como opção [R]** | "Crie uma opção de cálculo contínuo e vejamos o que acontece, mas com opção de voltar para a anterior facilmente." `V19_BORDA=continua` (som lido de uma vez; cóclea com estado entre pedaços); `blocos` é o padrão. No contínuo, o tamanho do pedaço não muda o resultado [M] | 28/11 |
 | **Teste de duas gravações [R]** | "Não muda, os três"; "2 gravações da Gymnopédie, 60s cada"; "Mantém o silêncio". Alciatore e Baiocchi [E], entrada contínua. Registrado sem leitura em `teste-duas-gravacoes.md` | 28/11 |
 | **Som de volta na cena dos braços [R]** | "O microfone sumiu / E a fonte do som também… Não deveriam ter saído." Alto-falantes, ondas, microfones, fios e pontos acesos pelas incidências do ouvido E, na gravação inteira | 28/11 |
+| **Forma operacional da previsão da Chaconne [R]** | Leitura A (genérico = formado pela Gymnopédie e usado pela Chaconne). (a) pelo menos 2/3 das passagens da Chaconne por ramos que já existiam; (b) o reuso se concentra nas bandas das notas comuns às duas obras; (c) as Uints novas da Chaconne nascem onde a Gymnopédie não tinha formado nada. Limitações declaradas: resolução de nota nos graves, oitava fora do alcance do primeiro nível, timbre diferente. Detalhe em `entrada-volumetrica-e-fechamento.md`, seção 9 | 28/11 |
 
 ## Base da decisão sobre o determinismo [L]
 

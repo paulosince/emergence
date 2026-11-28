@@ -203,10 +203,18 @@ A decisão é do responsável. Ela afeta o que conta como "um ramo" na medida e 
 ## 9. O que falta para fechar o escopo e rodar pra valer
 
 1. **Decisão do responsável sobre a seção 8** (forma do volume e densidade das Ustr) e validação dos números da seção 6 e da tabela 7.1.
-2. **Forma operacional da previsão da Chaconne [R: "Generaliza, abstrai, reutiliza. E constitui novo no que é específico"].** Proposta a validar [A]:
-   - (a) a Chaconne também passa por ramos antigos numa fração alta;
-   - (b) ela cria mais Uints novas que as gravações de volta da Gymnopédie;
-   - (c) é preciso dizer **o que** foi reutilizado e o que nasceu novo, por banda e por nível. É a medida que separa o genérico do específico, que falta construir.
+2. **Forma operacional da previsão da Chaconne [R 28/11, validada].** Leitura A: **genérico** é o que a Gymnopédie formou e a Chaconne também usa.
+   - Nas palavras de Paulo: "toda música tem construção em notas. De C a C, em oitavas… isso é comum. Então… algumas representações deveriam ser generalizadas, como notas, timbres, até frases e melodias. Fora isso, há construção nova".
+   - **(a) Reutiliza:** pelo menos **2/3** das passagens da Chaconne são por ramos que já existiam ("Mantém").
+   - **(b) Generaliza no que é comum:** o reuso se concentra nas bandas das notas que as duas obras tocam. O que a Gymnopédie formou em notas que a Chaconne não toca fica sem uso.
+     - Medida: a ocupação de bandas de cada obra, tirada do áudio, contra o reuso por banda.
+     - A primeira versão ("cria mais Uints novas por segundo") foi recusada: "Não é uma questão de velocidade".
+   - **(c) Constitui novo no específico:** as Uints novas da Chaconne nascem onde a Gymnopédie não tinha formado nada (pares de chegadas sem Uint).
+   - **Limitações declaradas [R: "Não, declare"]:**
+     - nos graves, uma banda cobre 3 a 5 semitons (abaixo de ~150 Hz);
+     - a oitava fica a 6–12 bandas, e os territórios de hoje só reúnem bandas até 4 de distância (compacta) ou 1 (faixa). No primeiro nível, o motor não liga uma nota à sua oitava;
+     - piano e violino têm timbres diferentes, então o timbre deve cair mais no específico;
+     - se frases e melodias chegam a ser representadas é uma pergunta em aberto.
 3. **Documento de escopo com previsões congeladas e PDF**, depois das decisões acima.
 4. **Rodada pra valer:** Gymnopédie (Alciatore → Baiocchi para aprender; Kolodin → Coleman para voltar) e depois a Chaconne no mesmo Sdom, com a medida da seção 5.
 
