@@ -25,15 +25,16 @@ O programa é sobre consciência (CLEAR). Esta rodada testa uma condição de ba
 
 ## 2. O desenho
 
-### 2.1 Sequência [R 21–22/11, 24/11]
-No mesmo Sdom, sem zerar, com 1 min de silêncio entre as obras:
+### 2.1 Sequência [R 21–22/11, 24/11; duração R 28/11: "Use 3:04 para todos"]
+No mesmo Sdom, sem zerar, com 1 min de silêncio entre as obras. **Cada gravação é tocada do início até 3:04** (184 s, a duração da Alciatore, que fica inteira com 183,6 s):
 1. Satie, Gymnopédie n.º 1, Alciatore (183,6 s), para **aprender**;
-2. Satie, Gymnopédie n.º 1, Baiocchi (191,3 s), para **aprender**;
-3. Satie, Gymnopédie n.º 1, Kolodin (228,0 s), **de volta**;
-4. Satie, Gymnopédie n.º 1, Coleman (195,6 s), **de volta**;
-5. Bach, Chaconne BWV 1004, Goldstein (750,3 s), **obra diferente**.
+2. Satie, Gymnopédie n.º 1, Baiocchi (primeiros 184 s de 191,3 s), para **aprender**;
+3. Satie, Gymnopédie n.º 1, Kolodin (primeiros 184 s de 228,0 s), **de volta**;
+4. Satie, Gymnopédie n.º 1, Coleman (primeiros 184 s de 195,6 s), **de volta**;
+5. Bach, Chaconne BWV 1004, Goldstein (primeiros 184 s de 750,3 s), **obra diferente**.
 
-Ouvido esquerdo [R]. Som total: 1.548,8 s.
+Ouvido esquerdo [R]. Som total: ~919,6 s (15,3 min).
+- Efeito declarado: a Chaconne entra com 1/4 da obra. As comparações da previsão 2 ficam entre trechos de mesma duração.
 
 ### 2.2 Os três braços [R 28/11: "Os três"]
 A mesma cóclea em espiral nos três [R 28/11: "Todas com espiral. Iguais."]; o motor não usa a posição das origens. Só a chegada muda:
@@ -117,7 +118,7 @@ Leitura validada [R]: **genérico** é o que a Gymnopédie formou e a Chaconne t
 - Compacta e faixa 263 em paralelo; a faixa 790 entra quando a primeira terminar.
 - Estado salvo a cada 5 min; retomada conferida.
 - Limites: disparos 32 milhões (float32); passos 12 milhões; o resto como está (ver `plano-rodada-principal.md`).
-- Tempo estimado de 7 a 8,5 h.
+- Tempo estimado [E]: braço de 263, ~1,9–2,3 h (Gymnopédie ×4 1,2–1,5 h; Chaconne 37–49 min); faixa 790, ~1,5–1,7 h. Total com o paralelo: **~3,5–4 h**.
 - **Commit congelado:** (preenchido ao congelar).
 - **Desvios:** qualquer mudança depois do início fica registrada aqui, com o motivo, antes de olhar os resultados.
 
