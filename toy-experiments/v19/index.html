@@ -1054,8 +1054,8 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     const gx = A("g_xyz"), nG = gx.length / 3, gc = new Float32Array(nG * 3);
     for (let i = 0; i < nG; i++) gc.set(C3(gx[3 * i], gx[3 * i + 1], gx[3 * i + 2]), 3 * i);
     const glias = bolas(gc, R_USTR, 1.6, cor("--ustr"), undefined, 1);
-    let fe = null;                                            // compacta: fios do microfone até o centro de cada banda na espiral
-    if (m.modo === 1) { const bd = A("banda"), anc = new Float32Array(64 * 3), nb = new Float32Array(64);
+    let fe = null;                                            // fios do microfone até o centro de cada banda na espiral ([R 28/11] todas com espiral)
+    { const bd = A("banda"), anc = new Float32Array(64 * 3), nb = new Float32Array(64);
       for (let q = 0; q < nP; q++) { const b2 = bd[q]; anc[3 * b2] += org[3 * q]; anc[3 * b2 + 1] += org[3 * q + 1]; anc[3 * b2 + 2] += org[3 * q + 2]; nb[b2]++; }
       for (let b2 = 0; b2 < 64; b2++) for (let j = 0; j < 3; j++) anc[3 * b2 + j] /= Math.max(1, nb[b2]);
       fe = fiosEspiral(anc); }
@@ -1199,7 +1199,7 @@ function vista(n) {
 // [R 28/11] nos estudos dos braços o principal são as Uints e as Upros: menos brilho no som e no pós-processamento;
 // na compacta, o microfone fica junto da espiral e as marcas de frequência da faixa somem
 function ajustarCena(f) {
-  const emB = !!(f && f.braco), comp = emB && MODB[f.estudo].mj.bracos[f.braco].modo === 1, pos = comp ? MIC_ESP : MIC.E;
+  const emB = !!(f && f.braco), comp = emB, pos = comp ? MIC_ESP : MIC.E;        // [R 28/11] todas com espiral: microfone junto dela
   const c = mics.geometry.attributes.centro; c.setXYZ(0, pos.x, pos.y, pos.z); c.needsUpdate = true;
   ROT_MIC_E.v.set(pos.x - 1, -2.6, pos.z); ROT_FAIXA_E.forEach(r => r.oculto = comp);
   bloom.strength = emB ? 0.22 : 0.7; bloom.threshold = emB ? 0.9 : 0.55;
@@ -1308,7 +1308,7 @@ const ESTUDOS = [
       <h3>Os três braços</h3><p><b>Faixa 790</b>: a entrada planar, com o nervo de 790 cubos. <b>Faixa 263</b>: a mesma, com o nervo encurtado para o percurso comum de 263 cubos. <b>Compacta 263</b>: espiral, meia-esfera e grade de Ustr 3 × 3 × 3. Faixa 790 × faixa 263 mostra o efeito do encurtamento; faixa 263 × compacta 263, o da reorganização.</p>
       <h3>O que se mantém</h3><p>A regra B (a Uint candidata nasce na superfície de entrada ou mais para dentro), a coincidência, o crescimento, o ganho de 0,0065 e a punição de 1/60. O estímulo e o ouvido.</p>
       <h3>Declarado</h3><p>A densidade de Ustr difere entre os braços (faixa: 4 Upros por Ustr; compacta: ~3,2). Essa diferença faz parte do efeito conjunto [R 28/11].</p>
-      <h3>O desenho</h3><p>Cada Upro do nervo sai da origem, junta-se às da sua banda numa <b>Cpro</b> e segue com as outras Cpro, em ordem tonotópica, até se abrir em leque nas chegadas. Na compacta, as Cpro se formam no eixo da espiral e saem juntas pela base, voltada para o núcleo. <b>O caminho é desenho</b>: no motor, o nervo é só comprimento de condução (790 ou 263 cubos, igual para todas). Na compacta, o desenho mede 168–237 cubos; nas faixas, até ~2% a mais que a condução. O motor não usa a posição da origem. Só aparecem as Ustr que o motor usa.</p>
+      <h3>O desenho</h3><p><b>Os três braços têm a mesma cóclea em espiral</b> [R 28/11: "Todas com espiral. Iguais."]: o motor não usa a posição das origens, então só as chegadas diferem (meia-esfera na compacta; plano da faixa, com as Ustr em fileira, nas faixas). Cada Upro do nervo junta-se às da sua banda numa <b>Cpro</b> no eixo da espiral, as Cpro saem juntas pela base, em ordem tonotópica, e se abrem em leque nas chegadas. <b>O caminho é desenho</b>: no motor, o nervo é só comprimento de condução (790 ou 263 cubos, igual para todas). O desenho mede 168–236 cubos na compacta, 284–991 na faixa 263 e 811–1.518 na faixa 790, porque o leque precisa alcançar a faixa inteira. Só aparecem as Ustr que o motor usa.</p>
       <h3>Previsão</h3><p>${S_AB} Ainda não há previsão registrada (Paulo e Clara).</p>
       <h3>O que foi medido</h3>${tabelaAfastamento(bracos)}
       <p><code>auditoria-coordenadas.md</code> · <code>motor/sdom_c.py</code> · <code>motor/medida_afastamento.py</code></p>` },
