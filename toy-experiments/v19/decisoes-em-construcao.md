@@ -160,6 +160,7 @@
 | **Teste de duas gravações [R]** | "Não muda, os três"; "2 gravações da Gymnopédie, 60s cada"; "Mantém o silêncio". Alciatore e Baiocchi [E], entrada contínua. Registrado sem leitura em `teste-duas-gravacoes.md` | 28/11 |
 | **Som de volta na cena dos braços [R]** | "O microfone sumiu / E a fonte do som também… Não deveriam ter saído." Alto-falantes, ondas, microfones, fios e pontos acesos pelas incidências do ouvido E, na gravação inteira | 28/11 |
 | **Forma operacional da previsão da Chaconne [R]** | Leitura A (genérico = formado pela Gymnopédie e usado pela Chaconne). (a) pelo menos 2/3 das passagens da Chaconne por ramos que já existiam; (b) o reuso se concentra nas bandas das notas comuns às duas obras; (c) as Uints novas da Chaconne nascem onde a Gymnopédie não tinha formado nada. Limitações declaradas: resolução de nota nos graves, oitava fora do alcance do primeiro nível, timbre diferente. Detalhe em `entrada-volumetrica-e-fechamento.md`, seção 9 | 28/11 |
+| **Mesma cóclea em espiral nos três braços [R]** | "Todas com espiral. Iguais." O motor não usa a posição das origens; só as chegadas diferem (meia-esfera na compacta; plano da faixa, com as Ustr em fileira, nas faixas). Desenho: origem → Cpro no eixo → nervo pela base → leque até as chegadas. Motor e resultados inalterados | 28/11 |
 
 ## Base da decisão sobre o determinismo [L]
 

@@ -119,27 +119,21 @@ def compacta(x, y, z, banda, lado, config="333"):
     return dict(xyz=xyz, t=T, n=Nn, v=Vv, fatias=tb, ustr=uxyz, U=U, terr=terr, xf=xf)
 
 
-def rota(org, che, banda, lado, compacta):
+def rota(org, che, banda, lado, compacta=True):
     """Pontos de controle do DESENHO de cada Upro do nervo (o motor não tem trajeto; só o comprimento de condução):
-    origem -> Cpro da banda (as Upros de uma banda se juntam) -> nervo (as Cpro seguem juntas, em ordem tonotópica) ->
-    leque até a chegada. Compacta: a Cpro se forma no eixo da espiral (modíolo) e as Cpro saem juntas pela base, rumo à
-    face da meia-esfera. Faixa: cada Cpro corre reta da faixa até a zona de entrada, sem se unir às outras.
-    Devolve (N, 5, 3) em cubos."""
+    origem na espiral -> Cpro da banda (as Upros de uma banda se juntam no eixo da espiral) -> nervo (as Cpro saem juntas
+    pela base, em ordem tonotópica) -> leque até a chegada. [R 28/11] "Todas com espiral. Iguais.": o mesmo desenho nos
+    três braços; só as chegadas mudam (meia-esfera na compacta, plano da faixa nas faixas). Devolve (N, 5, 3) em cubos."""
     s_in = -lado; nb = int(banda.max()) + 1; N = len(org); C = np.zeros((N, 5, 3))
     C[:, 0] = org; C[:, 4] = che
-    if compacta:
-        th = np.arctan2(org[:, 2], org[:, 1]); xb = lado * (MEIA_DIST - ALTURA)
-        cb = np.bincount(banda, np.cos(th), nb); sb = np.bincount(banda, np.sin(th), nb); tb = np.arctan2(sb, cb)
-        xm = np.bincount(banda, org[:, 0], nb) / np.bincount(banda, minlength=nb)
-        tm = np.bincount(banda, che[:, 1], nb) / np.bincount(banda, minlength=nb)     # t médio das chegadas da banda
-        lane = tm * R_NERVO / R
-        xf = lado * (MEIA_DIST - ALTURA - D_FACE)
-        C[:, 1] = np.stack([xm[banda], RHO_MODIOLO * np.cos(tb[banda]), RHO_MODIOLO * np.sin(tb[banda])], 1)
-        C[:, 2] = np.stack([np.full(N, xb + s_in * 2), lane[banda], np.zeros(N)], 1)
-        C[:, 3] = np.stack([np.full(N, xf - s_in * 6), lane[banda], np.zeros(N)], 1)
-    else:
-        ym = np.bincount(banda, org[:, 1], nb) / np.bincount(banda, minlength=nb); zm = org[:, 2].mean()
-        C[:, 1] = np.stack([org[:, 0] + s_in * 15, ym[banda], np.full(N, zm)], 1)
-        C[:, 3] = np.stack([che[:, 0] - s_in * 15, ym[banda], np.full(N, zm)], 1)
-        C[:, 2] = (C[:, 1] + C[:, 3]) / 2
+    th = np.arctan2(org[:, 2], org[:, 1]); xb = lado * (MEIA_DIST - ALTURA)
+    cb = np.bincount(banda, np.cos(th), nb); sb = np.bincount(banda, np.sin(th), nb); tb = np.arctan2(sb, cb)
+    cnt = np.bincount(banda, minlength=nb)
+    xm = np.bincount(banda, org[:, 0], nb) / cnt
+    tm = np.bincount(banda, che[:, 1], nb) / cnt                     # posição média das chegadas da banda no eixo tonotópico (y)
+    lane = tm * R_NERVO / max(1.0, np.abs(tm).max())
+    xf = che[:, 0].min() if lado < 0 else che[:, 0].max()            # plano de chegada mais próximo da cóclea (face, ou plano da faixa)
+    C[:, 1] = np.stack([xm[banda], RHO_MODIOLO * np.cos(tb[banda]), RHO_MODIOLO * np.sin(tb[banda])], 1)
+    C[:, 2] = np.stack([np.full(N, xb + s_in * 2), lane[banda], np.zeros(N)], 1)
+    C[:, 3] = np.stack([np.full(N, xf - s_in * 6), lane[banda], np.zeros(N)], 1)
     return C

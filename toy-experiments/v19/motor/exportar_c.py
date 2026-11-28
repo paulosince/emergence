@@ -43,14 +43,11 @@ def main(pre="teste-c"):
             continue
         d = np.load(arq); todas = json.loads(str(d["resumo"])); res = todas[0]; N = int(d["N"]); lado = -1
         p = b + "_"; blobs[b] = bytearray()
-        if int(d["modo"]) == 1:
-            org, _, _ = co.espiral(d["px"], d["py"], d["pz"], d["banda"], lado)
-        else:
-            org = np.stack([d["px"], d["py"], d["pz"]], 1)
+        org, _, _ = co.espiral(d["px"], d["py"], d["pz"], d["banda"], lado)   # [R 28/11] todas com espiral (o motor não usa a origem)
         poe(p + "o_xyz", org.astype(np.float32))
         pxe, pye, pze = d["pxe"], d["pye"], d["pze"]
         # desenho do nervo [R 28/11]: origem -> Cpro da banda -> nervo (Cpro juntas, ordem tonotópica) -> leque até a chegada
-        ctl = co.rota(org.astype(float), np.stack([pxe, pye, pze], 1).astype(float), d["banda"].astype(np.int64), lado, int(d["modo"]) == 1)
+        ctl = co.rota(org.astype(float), np.stack([pxe, pye, pze], 1).astype(float), d["banda"].astype(np.int64), lado)
         poe(p + "n_ctl", ctl.astype(np.float32))
         poe(p + "c_xyz", np.stack([pxe, pye, pze], 1).astype(np.int16)); poe(p + "banda", d["banda"].astype(np.uint8))
         poe(p + "g_xyz", np.stack([d["ux"], d["uy"], d["uz"]], 1).astype(np.int16))
