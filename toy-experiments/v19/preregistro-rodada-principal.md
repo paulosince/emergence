@@ -8,11 +8,11 @@ lang: pt-BR
 
 # EMERGENCE V0.19 — Pré-registro da rodada principal
 
-**Estado:** RASCUNHO PARA CONGELAR. Está congelado quando Paulo validar os três pontos marcados [A] na seção 5 e o arquivo for gravado no repositório com o número do commit.
+**Estado: CONGELADO** em 28/11/2026, 22:08 (Paris), por Paulo ("Tudo certo. Congela e roda"). O código congelado é o do commit `965cb88` (branch `claude/v19`). Qualquer mudança depois disso fica na seção 8, como desvio.
 
 Marcas:
 - [R] decisão do responsável, com a data;
-- [A] proposta da Claudia, que precisa de validação;
+- [A] proposta da Claudia (todas as desta versão foram validadas por Paulo);
 - [M] medido antes da rodada.
 
 Este documento fixa o que se espera e como se mede **antes** de ver qualquer dado da rodada. A sondagem de 60 s da Chaconne (28/11) mediu só custo e memória; as medidas da previsão não foram olhadas.
@@ -76,22 +76,22 @@ Leitura validada [R]: **genérico** é o que a Gymnopédie formou e a Chaconne t
 - **(b) Generaliza no que é comum:** o reuso se concentra nas bandas das notas que as duas obras tocam. O que a Gymnopédie formou em bandas que a Chaconne não ocupa fica sem uso [R].
 - **(c) Constitui novo no específico:** as Uints novas da Chaconne nascem onde a Gymnopédie não tinha formado nada [R].
 
-## 5. Como medir (b) e (c) [A, a validar antes de congelar]
+## 5. Como medir (b) e (c) [R 28/11, 22:08: "Tudo certo"]
 
-**5.1 Bandas comuns e exclusivas [A].**
+**5.1 Bandas comuns e exclusivas.**
 - Para cada obra, a fração das incidências do ouvido E que cai em cada banda (a entrada do motor, somada na obra toda).
 - **Comum:** as duas obras têm pelo menos 0,5% das suas incidências naquela banda.
 - **Exclusiva da Gymnopédie:** a Gymnopédie tem pelo menos 0,5% e a Chaconne menos de 0,1%.
 - As demais bandas ficam fora da comparação e são relatadas.
 - Referência: 0,5% é cerca de 1/3 da parte de uma banda numa distribuição uniforme (1/64 = 1,56%).
 
-**5.2 Medida de (b) [A].**
+**5.2 Medida de (b).**
 - Cada ramo formado antes da Chaconne recebe as bandas das chegadas na sua origem. Ramos que saem de uma Uint herdam as bandas dos membros do par, recursivamente.
 - O ramo é **comum** se todas as suas bandas são comuns, **exclusivo** se todas são exclusivas, e **misto** nos outros casos (relatado à parte).
 - **Previsão:** a fração de ramos usados durante a Chaconne é **maior nos comuns que nos exclusivos**. Usado quer dizer pelo menos uma passagem.
 - **Confirma** se for maior em cada braço. Relatam-se as duas frações e a razão entre elas.
 
-**5.3 Medida de (c) [A].**
+**5.3 Medida de (c).**
 - Um território de Ustr é **virgem** se nenhuma Uint tinha nascido nele antes da apresentação em questão.
 - **Previsão:** a fração de Uints novas que nascem em territórios virgens é **maior na Chaconne que na Gymnopédie de volta** (Kolodin e Coleman juntas).
 - **Confirma** se for maior em cada braço.
@@ -119,7 +119,7 @@ Leitura validada [R]: **genérico** é o que a Gymnopédie formou e a Chaconne t
 - Estado salvo a cada 5 min; retomada conferida.
 - Limites: disparos 32 milhões (float32); passos 12 milhões; o resto como está (ver `plano-rodada-principal.md`).
 - Tempo estimado [E]: braço de 263, ~1,9–2,3 h (Gymnopédie ×4 1,2–1,5 h; Chaconne 37–49 min); faixa 790, ~1,5–1,7 h. Total com o paralelo: **~3,5–4 h**.
-- **Commit congelado:** (preenchido ao congelar).
+- **Commit congelado:** `965cb88`.
 - **Desvios:** qualquer mudança depois do início fica registrada aqui, com o motivo, antes de olhar os resultados.
 
 ## 9. Análise
