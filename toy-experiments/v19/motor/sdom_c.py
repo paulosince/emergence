@@ -137,7 +137,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next,
             u_ring_t, u_ring_a, u_ring_r, u_ring_i, u_rn, u_refr, u_pend, u_last, u_q, u_s, u_qt, u_nin,
             integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, W, ht, hk, ha, hb, hc, hw, glob, t_ini, ne0, npar0, nr0, obs, log_c, tr_cnt, log_t, r_ch,
-            cond, xfolha, p_t):
+            cond, xfolha, p_t, corr):
     """Processa um ouvido. Emissores: pontos 0..N-1; Uints N.. . Devolve (n_emissores, n_pares, n_ramos)."""
     N = px.shape[0]
     TRP = 12 * nervo; TRS = nervo * CUBO_S; MRC = max(1, TRP // 10)
@@ -218,13 +218,21 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             # ---- fracasso: a Ustr compara com os fracassos vivos dos outros membros do território ----
             cont[1] += 1
             U = eu[fr_e]
-            k = 0
+            k = -1
             for s0 in range(nmem[U]):
                 if mem[U, s0] == fr_e:
                     k = s0
                     break
+            if k < 0:
+                cont[26] += 1   # fracasso de Uint fora da lista do território (contado nos dois modos)
+                if corr & 1:
+                    nmem_cmp = 0    # [extensão, correção 1] não compara: não há posição dela no registro
+                else:
+                    k = 0; nmem_cmp = nmem[U]   # V0.19 original: comparava como se fosse o membro 0
+            else:
+                nmem_cmp = nmem[U]
             cont[4] += 1   # comparações feitas: uma por fracasso (custo linear)
-            for s1 in range(nmem[U]):
+            for s1 in range(nmem_cmp):
                 if s1 == k:
                     continue
                 e2 = mem[U, s1]
@@ -482,4 +490,4 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
 CONTADORES = ["emissões", "incidências que não integraram", "incidências que integraram (desceram por ramo)", "coincidências", "comparações",
               "pares", "ramos que passaram a funcionar", "variantes criadas", "participações (promoções)", "punições",
               "coincidências em pares já integrados (sem novas candidatas)", "sem lugar (território cheio ou capacidade esgotada)",
-              "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha"]
+              "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território"]

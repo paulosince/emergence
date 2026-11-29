@@ -36,6 +36,10 @@ import cena, coclea, pontos, motor as m18
 
 DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
+CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
+_BITS = {"territorio": 1}
+assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
+CORR = sum(_BITS[c] for c in CORRECOES)                                               # 0 = V0.19 original, como na rodada principal
 BORDA = os.environ.get("V19_BORDA", "blocos")       # [R 28/11] "continua": entrada calculada de uma vez por apresentação + cóclea com
                                                     # continuidade exata (coclea.CocleaContinua, a mesma da bateria da V0.18); "blocos": a anterior
 BLOCO = float(os.environ.get("V19_BLOCO", "20")); AQUEC, SILENCIO = 0.5, 60.0          # [M 28/11] no modo "blocos", o bloco MUDA o resultado (a borda reaquece a cada bloco): ver teste-60s-tres-bracos.md, 2.1
@@ -133,7 +137,7 @@ def main(braco, ouvido, gravs):
         ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
                                     S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
-                                    float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t)
+                                    float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR)
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
     CK = DADOS / f"{PRE}-estado-{ouvido}.pkl"
     E_ = ["ex", "ey", "ez", "eu"]
@@ -217,7 +221,7 @@ def main(braco, ouvido, gravs):
                   f"disparos {cont[12]} | {time.time() - t_ini + t_antes:.0f} s", file=log, flush=True)
             ini = fim
         chamar(np.zeros(0), np.zeros(0, np.int64), np.zeros(0), T0 + dur + 0.2)       # termina o que ficou no heap
-        inst.append(dict(apresentacao=ap + 1, gravacao=pathlib.Path(grav).stem, inicio=T0, dur=dur, ne=int(ne), nr=int(nr),
+        inst.append(dict(apresentacao=ap + 1, correcoes=CORRECOES, gravacao=pathlib.Path(grav).stem, inicio=T0, dur=dur, ne=int(ne), nr=int(nr),
                          uints=int(ne - N), uints_novas=int(ne - ne0), ramos=int(nr), ramos_novos=int(nr - nr0),
                          contadores={k: int(v) for k, v in zip(sdom.CONTADORES, cont - c0)},
                          u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy()))
