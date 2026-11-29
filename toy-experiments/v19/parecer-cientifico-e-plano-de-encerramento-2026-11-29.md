@@ -249,3 +249,43 @@ Os números V21+ são sugestões, não promessa de descoberta. Uma versão não 
 Encerrar V19 quando houver relatório rastreável de integridade, entrada, constituição, integração/plasticidade, especificidade, topologia, contraste, limitações e originalidade candidata. Itens indisponíveis encerram-se como lacunas justificadas, não como sucesso. O responsável aprova o parecer e cada novo escopo. A auditoria pode levar a nova investigação antes de expansão. O material destinado a publicação deve ter autoria humana, uso de IA declarado de modo fiel e verificação humana das referências, argumentos e dados. Não publicar correspondências privadas, informação pessoal ou estratégia financeira neste repositório público.
 
 **Conclusão provisória:** há evidência registrada de constituição e reutilização de organizações de propagação e de atividade integrativa dependente da história nas condições testadas. A especificidade temporal, a satisfação da tríade, o conteúdo representacional e a identidade entre acesso e ocorrência consciente continuam questões abertas. A V19 é um estágio inicial do programa, não uma realização completa da CLEAR.
+
+
+## 9. Complemento editorial e histórico científico — proposta de 29/11
+
+### 9.1. Continuidade conceitual
+
+A referência pública histórica é o preprint [CLEAR v2.1.0](https://doi.org/10.5281/zenodo.21724368); a V43 é a referência técnica principal, não se devendo restaurar a V50 descartada, UR ou exigência de percorrimento integral. A nota de 13/11 determina preparar a atualização do preprint sem aguardar o artigo, preservando a gênese do Sdom como realização possível ainda a confrontar, a tríade, a individuação, a autonomia e as relações temporotopológicas. O artigo "What Computational Equivalence Leaves Out" é a base de trabalho histórica; a atualização não exige escrever uma teoria nova. Não confundir a formulação histórica publicada com a formulação vigente. A experiência temporal, a composição, os limites do Sdom e a suficiência fenomenal da tese acesso–experiência devem ser tratados como problemas a enfrentar, não como resultados já obtidos.
+
+A pergunta que deverá organizar a redação de dezembro: dadas duas realizações equivalentes sob uma descrição computacional, quais condições de constituição, fundamentação, individuação e acesso poderiam diferir de maneira relevante para a teoria da consciência? Distinguir equivalência de entrada/saída, equivalência algorítmica e preservação da organização causal-representacional. A V18 e V19 ajudam a operacionalizar o lado constitutivo; não demonstram por si mesmas a relevância fenomenal da diferença. A tese de identidade entre acesso local efetivo e ocorrência consciente permanece o núcleo argumentativo a defender contra contraexemplos, sobretudo processamento inconsciente de representações e divergência entre acesso efetivo e disponibilidade/relato.
+
+### 9.2. Antecedentes adicionais conferidos em registros primários nesta etapa
+
+- Gerstner et al., 1996: aprendizado hebbiano não supervisionado seleciona atrasos de axônios disponíveis em modelo auditivo; comparar seleção de atrasos com constituição das instâncias concretas. https://doi.org/10.1038/383076a0
+- Izhikevich, 2006: padrões policrônicos reproduzíveis, espontaneamente organizados por atrasos e STDP; adversário direto de uma reivindicação ampla de novidade temporal. https://doi.org/10.1162/089976606775093882
+- Marsland, Shapiro e Nehmzow, 2002: crescimento quando a rede não acomoda a entrada, redução após adaptação e retomada frente a novo regime; antecedente direto da dinâmica quantitativa V19, sem estabelecer equivalência de mecanismos. https://doi.org/10.1016/S0893-6080(02)00078-3
+- Nadafian e Ganjtabesh, 2024: aprendizagem não supervisionada de atrasos em SNN para extração de características espaço-temporais; comparar regra, estado inicial e significado funcional do atraso. https://doi.org/10.1162/neco_a_01674
+- Georgeon e Ritter, 2012: representação situacional emergente fundamentada na interação; interações primitivas valoradas e aprendizagem de sequências hierárquicas; comparar pressupostos constitutivos, não reivindicar ineditismo do desenvolvimento autônomo. https://doi.org/10.1016/j.cogsys.2011.07.003
+- Drescher, 1991, Made-Up Minds: mecanismo de esquemas inspirado em Piaget, aprendizagem e invenção de conceitos. https://mitpress.mit.edu/9780262041201/made-up-minds/
+
+Esses registros não substituem a leitura integral. Antecedentes históricos já levantados na investigação de outubro (Piccinini, Hipólito, Buisson, Mannella–Tummolini, Egbert–Barandiaran, Kugele e Miłkowski) devem ser recuperados e conferidos, incluindo argumentos contra representação interna. A queda da constituição e sua retomada não são novidade suficiente por si. Uma hipótese de contribuição é a demonstração de que relações concretas se constituem de modo fundamentado, com papel operacional do tempo, e uma argumentação independente sobre por que tais condições importam para a consciência. Não declarar suficiência ou ineditismo da combinação sem matriz de anterioridade e testes discriminativos.
+
+### 9.3. Revista e forma de submissão (proposta)
+
+**Primeira escolha: Phenomenology and the Cognitive Sciences (Springer Nature), via subscription, sem APC.** Escopo interdisciplinar entre filosofia da mente, experiência, ciência empírica e cognição; adequação à contribuição teórica original com demonstração computacional delimitada. A página oficial confirma modelo híbrido e rota sem APC; mediana informada de primeira decisão: 21 dias, não tempo até aceitação. Diretrizes desencorajam manuscritos acima de 10.000 palavras, incluindo referências; alvo de aproximadamente 9.000 no total, com resumo de 150–250 palavras, 4–6 palavras-chave e revisão duplo-cega. Ferramentas de IA não são autoras; uso substantivo deve ser documentado, com responsabilidade humana. Verificar novamente antes de submeter, inclusive condições de figuras, anonimização do repositório e suplementos, preprint e política de IA.
+- https://link.springer.com/journal/11097
+- https://link.springer.com/journal/11097/how-to-publish-with-us
+- https://link.springer.com/journal/11097/submission-guidelines
+
+**Alternativa:** Philosophy and the Mind Sciences, acesso aberto diamante, sem APC, aceita artigos teóricos independentes. Declaração de IA obrigatória para escrita, imagens, análise e interpretação; uso extensivo para gerar conteúdo substancial é fortemente desaconselhado salvo como parte do desenho/método formal de pesquisa. Compatibilizar o modo de escrita e, se necessário, consultar a editoria antes de submeter. Não ocultar contribuição real de IA.
+- https://philosophymindscience.org/index.php/phimisci/about
+- https://philosophymindscience.org/index.php/phimisci/about/submissions
+- https://philosophymindscience.org/index.php/phimisci/ethics
+
+Consciousness and Cognition é candidata futura de foco naturalista e experimental; verificar diretamente formato de contribuições teóricas e rota sem APC antes de decidir (ScienceDirect não respondeu nesta consulta; página Elsevier Shop confirma escopo, mas não todas as condições). NoC é tematicamente excelente e a edição especial termina 31/12/2026, porém é integralmente OA com APC; não reabrir essa estratégia sem autorização e confirmação de isenção integral. JCS possui rota tradicional sem custo, mas restringe IA na redação a legibilidade e linguagem; não é adequada ao atual fluxo de produção textual sem mudança real de procedimento. 
+- https://shop.elsevier.com/journals/consciousness-and-cognition/1053-8100
+- https://academic.oup.com/nc/pages/author-guidelines
+- https://academic.oup.com/nc/pages/call-for-papers-neuroscience-of-consciousness
+- https://www.imprint.co.uk/jcs-authors-guide/
+
+**Regra de corte:** a escrita argumentativa começa imediatamente em paralelo à análise; interromper novos experimentos destinados ao artigo em 10/12, congelar evidências e escopo em 12/12, concentrar esforço em manuscrito até submissão interna de 28/12. Se um erro impedir interpretação, reduzir a reivindicação, excluir resultados não auditáveis e/ou justificar adiamento — nunca mover o prazo para perseguir uma versão que confirme a teoria. Não depender de V20 completa, visão, multimodalidade ou dinâmica endógena para este artigo. V19 é contribuição subsidiária. A decisão final de revista e prazo permanece do responsável. Esta recomendação não modifica decisões do pré-registro nem os documentos canônicos.
