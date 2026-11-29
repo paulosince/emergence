@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 1
 
-**Estado: RASCUNHO.** Congela com o sinal do responsável. Até lá, nada roda.
+**Estado: CONGELADO** em 29/11/2026, ~23h20 (Lisboa), por Paulo ("Congela e roda agora"). Previsões T1–T3: "Aprovo as três". Controle da seção 4: "Aprovo esse nulo". **Código congelado:** commit `40e309d` (branch `claude/v19`). Qualquer mudança depois disso fica na seção 5, como desvio.
 
 Marcas:
 - [R] decisão do responsável, com a data;
@@ -45,7 +45,7 @@ O que muda na formação do Sdom quando a Uint que não cabe na lista do seu ter
 - **Código:** `motor/sdom_c.py` (parâmetro `corr`, bit 1) e `motor/teste_c.py` (`V19_CORR=territorio`). Sem a variável, o motor é o da rodada principal.
 - Contador novo, nos dois modos: "fracassos de Uint fora da lista do território".
 
-## 3. Previsões [A, derivadas da AC02 antes da rodada]
+## 3. Previsões [A, derivadas da AC02 antes da rodada; R 29/11: "Aprovo as três"]
 
 **Previsão T1 (a compacta não muda).** A compacta nunca teve Uint fora da lista. A rodada 1 deve **reproduzir exatamente** a rodada principal na compacta: todos os contadores, por apresentação, e os números de pares, ramos e Uints.
 - O contador novo deve ser 0.
@@ -66,7 +66,7 @@ As magnitudes são relatadas ao lado das da principal, sem limiar de tolerância
 
 **Relatado, sem previsão:** quantas Uints ficam fora da lista e quantos fracassos delas deixam de ser comparados (na principal: ~9,3 mil e ~10,6 mil Uints; ~78 mil e ~50 mil disparos).
 
-## 4. Controle da especificidade (item 5) [A, a decidir antes do congelamento]
+## 4. Controle da especificidade (item 5) [A; R 29/11: "Aprovo esse nulo"]
 
 **Pergunta [R]:** a especificidade dos disparos ultrapassa a especificidade das incidências?
 
@@ -79,7 +79,6 @@ As magnitudes são relatadas ao lado das da principal, sem limiar de tolerância
 - Transforma-se esse vetor por postos, para ter **exatamente** a distribuição dos disparos reais daquela apresentação: o mesmo número de zeros e os mesmos valores, na ordem da entrada.
 - Isso preserva a esparsidade e qualquer limiar monotônico, e remove o que depende do tempo fino das chegadas e da estrutura.
 - **Leitura:** se o contraste real for maior que o do nulo em cada braço, os disparos separam as obras além do que uma não linearidade da entrada faria.
-- **Decisão sua:** este nulo, outro, ou mais de um.
 
 **Aplicado:** à rodada principal (como linha de base) e a cada rodada da extensão, sempre depois do fim da rodada, sem rodar o motor de novo.
 
@@ -89,7 +88,8 @@ As magnitudes são relatadas ao lado das da principal, sem limiar de tolerância
 - Corrigido no script: o `wait` final, que na principal ficou preso no laço de monitoramento.
 - **Antes da rodada:** um teste de fumaça de ~2 s de som num braço, só para o motor recompilar e não cair. Sem olhar resultado.
 - **Tempo estimado [E]:** a principal levou 4 h 13 min (22:09–02:22). Esta deve levar o mesmo: **~4 h**, mais ~1 h para medidas, controle e comparação.
-- **Commit congelado:** a preencher no congelamento.
+- **Commit congelado:** `40e309d`.
+- **Teste de fumaça [M]:** 2 s da Alciatore na faixa 263, com a correção: compilou e terminou (rc = 0, 17 s); saída apagada sem leitura além de conferir que a correção estava ativa.
 - **Desvios:** registrados aqui antes de olhar os resultados.
 
 ## 6. Análise
