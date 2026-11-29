@@ -298,3 +298,13 @@
   - Chaconne (c): Uints novas em território virgem, 35–44% contra 3–7% na volta;
   - Chaconne (b): confirma em dois braços e não em um; a medida ficou fraca (uma só banda exclusiva e uso perto do teto).
   - **O que falta para alegar:** a leitura de Paulo e Clara; a ressalva de que o reuso pode ser só "acenderam as mesmas bandas"; uma medida de (b) que discrimine; replicação (outro ouvido, outras obras).
+- **Análises adicionais AC01–AC12 da rodada principal (29/11) [M, só leitura]** (`toy-experiments/v19/analises-adicionais-AC01-AC12-claudia-2026-11-29.md`). O que muda no que se pode alegar:
+  - a integração implementada soma sem exigir contribuições distintas. Pela regra B (15/11), 7–24% das janelas acima do limiar não passariam. Pela D17/D17a, quase nenhuma (≤ 0,4%). A regra canônica é decisão pendente do responsável;
+  - a falha territorial das faixas é identificável por instante: ≈ 800 pares nascidos dela por braço, nenhum disparo. Nenhum veredito pré-registrado muda, nem retirando o envelope inteiro;
+  - o teto de 8 variantes é o espaço inteiro permitido pela janela e nunca limitou a criação. Mas fecha a habilitação: 63–106 mil variantes por braço com contagem suficiente nunca funcionaram;
+  - por oportunidade (participação por passagem), variantes e ramos-base se equivalem. Os ramos mais usados terminam os mais fracos (a punição acompanha o uso);
+  - a recorrência estrutural vem do reuso provisório de Uints (95–98% dos ramos de ciclo). Nenhum disparo no silêncio;
+  - as passagens por ramos de chegada são exatamente a entrada da origem. Os disparos separam as obras mais que a entrada, sem nulo ainda;
+  - a expansão em território virgem diante da Chaconne acompanha onde a entrada nova cai; por unidade de entrada, não é maior que na volta;
+  - a regra da coincidência, repetida fora do motor, reproduz 98,7–99,5% dos nascimentos de pares. Os pares coincidem mais cedo que o nulo com o trem deslocado (68–84%) porque a entrada chega alinhada, não por seleção do sistema.
+  - **O que falta para alegar:** as decisões pendentes (integração, habilitação de variantes, reuso); o nulo de não linearidade; uma versão corrigida e pré-registrada.
