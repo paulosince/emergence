@@ -161,6 +161,7 @@
 | **Som de volta na cena dos braços [R]** | "O microfone sumiu / E a fonte do som também… Não deveriam ter saído." Alto-falantes, ondas, microfones, fios e pontos acesos pelas incidências do ouvido E, na gravação inteira | 28/11 |
 | **Forma operacional da previsão da Chaconne [R]** | Leitura A (genérico = formado pela Gymnopédie e usado pela Chaconne). (a) pelo menos 2/3 das passagens da Chaconne por ramos que já existiam; (b) o reuso se concentra nas bandas das notas comuns às duas obras; (c) as Uints novas da Chaconne nascem onde a Gymnopédie não tinha formado nada. Limitações declaradas: resolução de nota nos graves, oitava fora do alcance do primeiro nível, timbre diferente. Detalhe em `entrada-volumetrica-e-fechamento.md`, seção 9 | 28/11 |
 | **Mesma cóclea em espiral nos três braços [R]** | "Todas com espiral. Iguais." O motor não usa a posição das origens; só as chegadas diferem (meia-esfera na compacta; plano da faixa, com as Ustr em fileira, nas faixas). Desenho: origem → Cpro no eixo → nervo pela base → leque até as chegadas. Motor e resultados inalterados | 28/11 |
+| **Pré-registro congelado e rodada principal [R]** | "Tudo certo. Congela e roda" (28/11, 22:08). Todas as gravações até 3:04 [R]. Rodada de 22:09 a 02:22, três braços, sem quedas. Números pelos critérios pré-registrados, sem leitura, em `resultado-rodada-principal.md` | 29/11 |
 
 ## Base da decisão sobre o determinismo [L]
 

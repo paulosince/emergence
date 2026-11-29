@@ -292,3 +292,9 @@
 - Makary, C. A., Shin, J., Kujawa, S. G., Liberman, M. C., e Merchant, S. N. (2011). Age-related primary cochlear neuronal degeneration in human temporal bones. *JARO* 12(6), 711–717 (resumo).
 - Gardner, S. M., Trussell, L. O., e Oertel, D. (1999). Time course and permeation of synaptic AMPA receptors in cochlear nuclear neurons correlate with input. *J Neurosci* 19(20), 8721–8729 (resumo).
 - **Teste de 60 s (28/11) [M]:** os três braços (faixa 790, faixa 263, compacta 263) rodaram com a regra B e foram registrados sem leitura em `toy-experiments/v19/teste-60s-tres-bracos.md`. Na compacta, os pares possíveis num território se espalham por afastamentos de banda de 0 a 4; na faixa, quase todos são da mesma banda. Não há alegação ainda: falta a previsão registrada (Paulo e Clara), a leitura e uma medida que discrimine melhor que "coincidiram".
+- **Rodada principal da V0.19 (29/11) [M]:** pré-registrada e congelada antes. Pelos critérios pré-registrados (`toy-experiments/v19/resultado-rodada-principal.md`):
+  - volta da Gymnopédie: 98–99% das passagens por ramos antigos nos três braços;
+  - Chaconne (a): 87–96% por ramos antigos;
+  - Chaconne (c): Uints novas em território virgem, 35–44% contra 3–7% na volta;
+  - Chaconne (b): confirma em dois braços e não em um; a medida ficou fraca (uma só banda exclusiva e uso perto do teto).
+  - **O que falta para alegar:** a leitura de Paulo e Clara; a ressalva de que o reuso pode ser só "acenderam as mesmas bandas"; uma medida de (b) que discrimine; replicação (outro ouvido, outras obras).

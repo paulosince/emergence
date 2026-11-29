@@ -543,7 +543,13 @@ async function carregarSom(nome) {
   tex.unpackAlignment = 1; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
   return SONS[nome] = { NF: nf, FR: mj.quadro, G: pega("grade_esq"), CAN: pega("canais"), TOTAL: tot, P99: mj.verde_p99 || 255, tex };
 }
-const arqSom = g => `${g.toLowerCase()}-60`;
+const arqSom = a => `${a.gravacao.toLowerCase()}-${Math.floor(a.dur)}`;   // arquivo do som da apresentação (som_visual.py)
+const PEDIDOS = {};
+function pedirSom(nome, aps) {                        // carrega o som da apresentação em curso e libera os que não são dela
+  if (PEDIDOS[nome]) return; PEDIDOS[nome] = true;
+  carregarSom(nome).then(() => { for (const k of Object.keys(SONS)) if (k !== nome && aps.some(a => arqSom(a) === k)) { SONS[k].tex.dispose(); delete SONS[k]; delete PEDIDOS[k]; } })
+    .catch(e => { console.warn(e); delete PEDIDOS[nome]; });
+}
 
 // ---------- fios do sinal elétrico ----------
 // Um fio do microfone até a base da faixa; ali ele se abre em 64 fios (feixe 8 × 8 rente à borda de baixo da faixa, do lado de fora),
@@ -1044,7 +1050,7 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     if (D[b]) return;
     for (const k of Object.keys(D)) { D[k].objs.forEach(o => { cena.remove(o); o.geometry.dispose(); if (o.material !== fios.material) o.material.dispose(); }); delete D[k]; }   // um braço por vez na memória (celular)
     { const r = await fetch(BASE + `${ARQ}-${b}.bin`, { cache: "no-cache" }); if (!r.ok) throw new Error(`${ARQ}-${b}.bin: HTTP ${r.status}`); buf = await r.arrayBuffer(); }   // um arquivo por braço
-    await Promise.all(APS.map(a => carregarSom(arqSom(a.gravacao))));
+    if (APS.length) await carregarSom(arqSom(APS[0]));   // o som das outras apresentações vem quando for preciso
     if (!mj[b + "_n_ctl"]) throw new Error("dados de outra versão (recarregue a página)");
     const T_ = { int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, int32: Int32Array, float32: Float32Array };
     const p = b + "_", m = mj.bracos[b], A = n => new T_[mj[p + n].tipo](buf, mj[p + n].off, mj[p + n].n);
@@ -1063,7 +1069,7 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     for (let i = 0; i < nU; i++) cen.set(C3(uxyz[3 * i], uxyz[3 * i + 1], uxyz[3 * i + 2]), 3 * i);
     const u = bolas(cen, R_UINT, 1.5, FEITA, NOVA); u.luz.fill(-1);
     const rs = A("r_src"), rd = A("r_dst"), rl = A("r_len"), rb = A("r_born");
-    const st = A("s_t"), sr = A("s_r"), sk = A("s_k"), nS = st.length, SUBP = 2;
+    const st = A("s_t"), sr = A("s_r"), sk = A("s_k"), nS = st.length, SUBP = nS > 800000 ? 1 : 2;   // muitos passos: um pedaço por passo (memória do celular)
     const pa = new Float32Array(nS * SUBP * 3), pb = new Float32Array(nS * SUBP * 3), tn = new Float32Array(nS * SUBP), tb = new Float32Array(nS * SUBP), cache = new Map();
     for (let i = 0; i < nS; i++) {
       const r = sr[i]; let f = cache.get(r);
@@ -1114,7 +1120,8 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     const funcion = Array.from(rb).filter(v => v >= 0).sort((x, y) => x - y);
     const prim = new Float32Array(nU).fill(1e9); for (let i = 0; i < nF; i++) if (ft[i] < prim[fu[i]]) prim[fu[i]] = ft[i];
     const caixa = (...listas) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const L of listas) for (let i = 0; i < L.length; i += 3) for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], L[i + j]); hi[j] = Math.max(hi[j], L[i + j]); } return [lo, hi]; };
-    D[b] = { objs, origens, glias, fe, u, ut, nU, dentro, ramos, nervo, mf, ft, chegou, funcion, prim, tNovo, tReuso, nP, excesso,
+    const kf = m.disparos_1_em || 1;                      // disparos desenhados: 1 em kf (exportação para o celular); as contagens são multiplicadas
+    D[b] = { kf, objs, origens, glias, fe, u, ut, nU, dentro, ramos, nervo, mf, ft, chegou, funcion, prim, tNovo, tReuso, nP, excesso,
              cx: { entrada: caixa(che, gc, cen), nervo: caixa(org, che) } };
   }
   const ate = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const md = (lo + hi) >> 1; if (arr[md] <= v) lo = md + 1; else hi = md; } return lo; };
@@ -1125,7 +1132,7 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     const L = d.u.luz; let nu = 0, nd = 0, nprim = 0;
     for (let i = 0; i < d.nU; i++) { if (d.ut[i] > t) { L[i] = -1; continue; } nu++; nd += d.dentro[i]; if (d.prim[i] <= t) nprim++; L[i] = Math.max(0, 1 - (t - d.ut[i]) / 1.5); }
     d.u.aLuz.needsUpdate = true;
-    return `${APS.length > 1 ? `${fase(t)} · ` : ""}Upros do nervo prontas ${fmt(ate(d.chegou, t))} de ${fmt(d.nP)} (nervo de ${mj.bracos[b].nervo} cubos) · Uints candidatas ${fmt(nu)} (${onde(b)} ${fmt(nd)}) · pares que reutilizaram uma Uint ${fmt(ate(d.tReuso, t))} · ramos que chegaram à Uint ${fmt(ate(d.funcion, t))} · Uints que já dispararam ${fmt(nprim)} · disparos ${fmt(ate(d.ft, t))}.`;
+    return `${APS.length > 1 ? `${fase(t)} · ` : ""}Upros do nervo prontas ${fmt(ate(d.chegou, t))} de ${fmt(d.nP)} (nervo de ${mj.bracos[b].nervo} cubos) · Uints candidatas ${fmt(nu)} (${onde(b)} ${fmt(nd)}) · pares que reutilizaram uma Uint ${fmt(ate(d.tReuso, t))} · ramos que chegaram à Uint ${fmt(ate(d.funcion, t))} · Uints que já dispararam${d.kf > 1 ? " (na amostra)" : ""} ${fmt(nprim)} · disparos ${d.kf > 1 ? "≈ " : ""}${fmt(d.kf * ate(d.ft, t))}.`;
   }
   function eventos(b) {
     const d = D[b], ev = []; if (!d) return ev;
@@ -1147,7 +1154,7 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     liberar() { for (const k of Object.keys(D)) { D[k].objs.forEach(o => { cena.remove(o); o.geometry.dispose(); if (o.material !== fios.material) o.material.dispose(); }); delete D[k]; } buf = null; },
     caixa: (b, qual) => D[b] && D[b].cx[qual] };
 }
-const bracos = await fabricaBracos("teste-c"), duas = await fabricaBracos("teste-d"), MODB = { bracos, duas };
+const bracos = await fabricaBracos("teste-c"), duas = await fabricaBracos("teste-d"), principal = await fabricaBracos("principal"), MODB = { bracos, duas, principal };
 // ---------- rótulos (com prioridade: os de trás somem se sobrepõem os da frente) ----------
 const rotulos = [];
 function rotulo(texto, x, y, z, ate = Infinity, cls = "") {
@@ -1207,7 +1214,8 @@ function ajustarCena(f) {
 function somBraco(t, f) {
   const mod = MODB[f.estudo], d = mod.D[f.braco]; if (!d || !mod.APS.length) return;
   let a = mod.APS.find(x => t >= x.inicio && t <= x.inicio + x.dur), sil = !a; if (!a) a = mod.APS.find(x => t < x.inicio) || mod.APS[mod.APS.length - 1];
-  const F = SONS[arqSom(a.gravacao)]; if (!F) return;
+  const F = SONS[arqSom(a)];
+  if (!F) { pedirSom(arqSom(a), mod.APS); return; }
   const tl = Math.max(0, t - a.inicio), fr = Math.min(F.NF - 1, Math.floor(tl / F.FR)), u = fios.material.uniforms;
   u.tex.value = F.tex; u.quadro.value = F.FR; u.nq.value = F.NF; u.uT.value = tl; u.uTv.value = Tv; u.ativo.value = sil ? 0 : 1;
   moverOndas(tl, { ...F, silencio: sil, escala: 0.3 });
@@ -1262,6 +1270,12 @@ const FAM18 = ["demo", "piloto", "lupa"];
 const FAIXAS = {
   A: { estudo: "ab", sub: "A · Folha fixa", dur: () => teste.FIMT, vel: 1, vista: "nucleo" },
   B: { estudo: "ab", sub: "B · Profundidade local", dur: () => teste.FIMT, vel: 1, vista: "nucleo" },
+  p790: { estudo: "principal", braco: "faixa790", sub: "Faixa · nervo de 790 cubos", dur: () => principal.FIMT, vel: 5, vista: "b-entrada",
+    explic: "Faixa 790: a entrada planar de sempre, com o nervo de 790 cubos." },
+  p263: { estudo: "principal", braco: "faixa263", sub: "Faixa · nervo de 263 cubos", dur: () => principal.FIMT, vel: 5, vista: "b-entrada",
+    explic: "Faixa 263: a mesma faixa, com o nervo encurtado para o percurso comum de 263 cubos." },
+  pc263: { estudo: "principal", braco: "compacta263", sub: "Compacta · nervo de 263 cubos", dur: () => principal.FIMT, vel: 5, vista: "b-entrada",
+    explic: "Compacta 263: chegadas na meia-esfera e territórios de Ustr em 3D (grade 3 × 3 × 3)." },
   d790: { estudo: "duas", braco: "faixa790", sub: "Faixa · nervo de 790 cubos", dur: () => duas.FIMT, vel: 1, vista: "b-entrada",
     explic: "Faixa 790: a entrada planar de sempre, com o nervo de 790 cubos." },
   d263: { estudo: "duas", braco: "faixa263", sub: "Faixa · nervo de 263 cubos", dur: () => duas.FIMT, vel: 1, vista: "b-entrada",
@@ -1279,20 +1293,21 @@ const FAIXAS = {
   lupa: { estudo: "lupa", sub: "10 ms a 1/1.000×", dur: () => 0.01, vel: 0.001, vista: "detalhe" },
   demo: { estudo: "demo", sub: "Alciatore · 9–19 s", dur: () => 10, vel: 1, vista: "geral", audio: true },
 };
-const VELS = { A: [5, 1, 0.25, 0.05], B: [5, 1, 0.25, 0.05], f790: [5, 1, 0.25, 0.05], f263: [5, 1, 0.25, 0.05], c263: [5, 1, 0.25, 0.05], d790: [10, 5, 1, 0.25], d263: [10, 5, 1, 0.25], dc263: [10, 5, 1, 0.25], ensaio: [60, 10, 1], piloto: [1, 0.25, 0.05], lupa: [0.01, 0.001, 0.0001], demo: [1, 0.25, 0.05] };
+const VELS = { A: [5, 1, 0.25, 0.05], B: [5, 1, 0.25, 0.05], f790: [5, 1, 0.25, 0.05], f263: [5, 1, 0.25, 0.05], c263: [5, 1, 0.25, 0.05], d790: [10, 5, 1, 0.25], p790: [20, 5, 1, 0.25], p263: [20, 5, 1, 0.25], pc263: [20, 5, 1, 0.25], d263: [10, 5, 1, 0.25], dc263: [10, 5, 1, 0.25], ensaio: [60, 10, 1], piloto: [1, 0.25, 0.05], lupa: [0.01, 0.001, 0.0001], demo: [1, 0.25, 0.05] };
 const velTxt = v => v >= 1 ? `${v}×` : v === 0.25 ? "¼×" : `1/${fmt(Math.round(1 / v))}×`;
 // estudos (o catálogo). Selos: previsão registrada · observado · em aberto
 const S_PREV = `<span class="selo prev">previsão registrada</span>`, S_OBS = `<span class="selo obs">observado</span>`, S_AB = `<span class="selo aberto">em aberto</span>`;
 const mAB = teste ? teste.mj.condicoes : null;
 const ESTUDOS = [
   // ordem [R 28/11]: a rodada principal fixa no topo; depois, o estudo mais recente primeiro
-  { id: "principal", titulo: "Rodada principal (pra valer)", planejada: true,
+  { id: "principal", titulo: "Rodada principal (pra valer)", planejada: !principal, faixas: principal ? ["p790", "p263", "pc263"] : undefined,
     pergunta: "A volta da obra percorre, em sua maioria, a malha já formada? E uma obra diferente reutiliza o genérico e constitui novo no específico?",
-    linha: "Gymnopédie ×4 (2 formam, 2 voltam) + Chaconne · dois ouvidos", disp: "planejada · sem dados ainda",
-    ficha: `<h3>Motivação</h3><p>É o teste da V19: transdução representacional fundamentada.</p>
+    linha: "Gymnopédie ×4 (2 formam, 2 voltam) + Chaconne · 3:04 cada · ouvido esquerdo · três braços", disp: "rodando · sem dados ainda",
+    ficha: () => `<h3>Motivação</h3><p>É o teste da V19: transdução representacional fundamentada.</p>
       <h3>Previsões</h3><ul><li>${S_PREV} Na volta (Kolodin e Coleman), pelo menos 2/3 das passagens de incidências por ramos que já existiam antes da apresentação.</li>
-      <li>${S_PREV} Chaconne: "Generaliza, abstrai, reutiliza. E constitui novo no que é específico." ${S_AB} A forma operacional ainda vai ser escrita.</li></ul>
-      <h3>Estado</h3><p>Espera a supervisão do responsável e o resultado da comparação folha × profundidade. Sem play até haver dados.</p>` },
+      <li>${S_PREV} Chaconne: "Generaliza, abstrai, reutiliza. E constitui novo no que é específico." (a) pelo menos 2/3 das passagens por ramos que já existiam; (b) o reuso se concentra nas bandas comuns às duas obras; (c) as Uints novas nascem mais em territórios virgens que na volta da Gymnopédie.</li></ul>
+      <h3>Estado</h3><p>Pré-registro congelado em 28/11, 22:08 (<code>preregistro-rodada-principal.md</code>, com PDF). Rodada de 22:09 a 02:22, sem quedas.${principal ? ` Resultado, pelos critérios pré-registrados e sem leitura: previsão 1 confirma nos três braços; Chaconne (a) e (c) confirmam nos três; (b) confirma na faixa 263 e na compacta e não confirma na faixa 790, com uma só banda exclusiva pelo limiar (<code>resultado-rodada-principal.md</code>).` : ""}</p>
+      ${principal ? `<h3>O que foi medido</h3>${tabelaAfastamento(principal)}` : ""}` },
   { id: "duas", titulo: "Duas gravações · três braços", faixas: ["d790", "d263", "dc263"],
     pergunta: "Na segunda gravação da mesma obra, as incidências passam sobretudo por ramos que já existiam? E isso muda entre faixa e compacta?",
     linha: "Gymnopédie: Alciatore e Baiocchi, 60 s cada, 1 min de silêncio · ouvido esquerdo · regra B · entrada contínua", disp: () => duas ? `teste para observação · ${fmtT(duas.FIMT)} por braço` : "",
@@ -1360,8 +1375,8 @@ const ICON = {
   play: `<svg viewBox="0 0 24 24"><path d="M7 4.6v14.8a1.2 1.2 0 0 0 1.8 1l11.6-7.4a1.2 1.2 0 0 0 0-2L8.8 3.6A1.2 1.2 0 0 0 7 4.6z"/></svg>`,
   pausa: `<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.6" height="16" rx="1.3"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.3"/></svg>`,
   repetir: `<svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.9 8.1 1.2 1.2 0 1 1 2.4-.4A4.6 4.6 0 1 0 12 7.4h-1.6l1.5 1.5a1.2 1.2 0 0 1-1.7 1.7L6.6 7.1a1.2 1.2 0 0 1 0-1.7l3.6-3.5a1.2 1.2 0 1 1 1.7 1.7L10.4 5z"/></svg>` };
-const P = { f: null, fid: null, t: 0, tocando: false, vel: 1, eventos: [], fim: false, carregando: false, sel: { ab: "A", bracos: "c263", duas: "dc263" }, aberto: false, usado: false };
-const MULTI = ["ab", "bracos", "duas"];
+const P = { f: null, fid: null, t: 0, tocando: false, vel: 1, eventos: [], fim: false, carregando: false, sel: { ab: "A", bracos: "c263", duas: "dc263", principal: "pc263" }, aberto: false, usado: false };
+const MULTI = ["ab", "bracos", "duas", "principal"];
 const el = id => document.getElementById(id);
 const barraEl = el("barra"), playEl = el("play"), playerEl = el("player"), miniEl = el("mini"); playerEl.hidden = false;
 const fmtTempo = (fid, t) => fid === "lupa" ? fmtMs(t) : fmtT(t);

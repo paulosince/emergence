@@ -31,6 +31,9 @@ def passagens(d, todas):
     return out
 
 
+MAX_DISP = 1_000_000
+
+
 def main(pre="teste-c"):
     blobs = {}; meta = {"bracos": {}}
     def poe(nome, arr):
@@ -61,7 +64,8 @@ def main(pre="teste-c"):
         poe(p + "r_len", np.minimum(L, 255).astype(np.uint8)); poe(p + "r_born", born.astype(np.float32))
         S = d["log_s"]; o = np.argsort(S[:, 0], kind="stable")
         poe(p + "s_t", S[o, 0].astype(np.float32)); poe(p + "s_r", S[o, 1].astype(np.int32)); poe(p + "s_k", S[o, 2].astype(np.uint8))
-        F = d["log_f"]; poe(p + "f_t", F[:, 0].astype(np.float32)); poe(p + "f_u", F[:, 1].astype(np.int32))
+        F = d["log_f"]; kf = max(1, int(np.ceil(len(F) / MAX_DISP)))          # para o celular: no máximo MAX_DISP disparos desenhados
+        Fd = F[::kf]; poe(p + "f_t", Fd[:, 0].astype(np.float32)); poe(p + "f_u", Fd[:, 1].astype(np.int32))
         pt, pu = d["p_t"], d["p_u"] - N; o2 = np.argsort(pt, kind="stable")
         poe(p + "p_t", pt[o2].astype(np.float32)); poe(p + "p_u", pu[o2].astype(np.int32))
         LT = d["log_t"]; o = np.lexsort((LT[:, 0], LT[:, 1]))
@@ -69,7 +73,7 @@ def main(pre="teste-c"):
         xf = int(d["xfolha"]); fora = lado * ex < lado * xf
         reuso = int((pt > d["log_u"][pu, 0] + 1e-12).sum()) if len(pt) else 0
         meta["bracos"][b] = dict(nervo=int(d["nervo"]), modo=int(d["modo"]), xlim=xf, n_uints=int(nU), n_ramos=int(len(src)),
-                                 n_passos=int(len(S)), n_disparos=int(len(F)), pares=int(len(pt)), pares_que_reutilizaram_uint=reuso,
+                                 n_passos=int(len(S)), n_disparos=int(len(F)), disparos_1_em=kf, pares=int(len(pt)), pares_que_reutilizaram_uint=reuso,
                                  uints_para_dentro=int(fora.sum()), n_ustr=int(len(d["ux"])), dur=res["dur"],
                                  afastamento=ma.medir(arq)["por_afastamento"], passagens=passagens(d, todas) if len(todas) > 1 else None)
         meta["apresentacoes"] = [dict(gravacao=a["gravacao"].replace("satie-gymnopedie1-", "").capitalize(), inicio=a["inicio"], dur=a["dur"]) for a in todas]
