@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 2
 
-**Estado: RASCUNHO.** Congela com o sinal do responsável. Até lá, nada roda.
+**Estado: CONGELADO** em 30/11/2026 (Lisboa), por Paulo ("Congela e roda agora"). Números da marca: "Aprovo". Previsões R1–R5: "Aprovo as cinco". **Código congelado:** commit `4011c86` (o seguinte, `68232e4`, só corrige um comentário do script).
 
 Marcas: [R] decisão do responsável; [A] proposta da Claudia, a validar; [M] medido antes desta rodada.
 
@@ -37,7 +37,7 @@ Igual à rodada 1 (sequência, braços, modo contínuo, ganho, punição, regist
 - Entra **nesta** rodada, por decisão dele ("Já na rodada 2").
 - **Base no modelo neurobiológico [L]:** no modelo de cálcio de Graupner e Brunel (2012, texto integral), uma entrada pré-sináptica forte sozinha, em dendrito distal, provoca depressão. É específica daquela sinapse.
 
-**Implementação** [A: números a aprovar]:
+**Implementação** [A; R 30/11: "Aprovo"]:
 1. Em cada recusa, cada ramo daquela emissão que está na janela recebe uma marca (+1), que se apaga com constante **34 ms**.
 2. Uma marca por emissão: a mesma emissão, reavaliada a cada nova chegada, não marca de novo.
 3. Se a marca do ramo chega a **2** (a Upro passou do limiar sozinha de novo enquanto a marca anterior ainda não tinha se apagado), a entrega daquele ramo cai **1/60** da sua força.
@@ -53,7 +53,7 @@ Por que esses números:
 - Contadores novos: integrações recusadas; marcas na recusa; reduções por marca na recusa.
 - Sem as variáveis, o motor é o da rodada anterior.
 
-## 3. Previsões [A, a aprovar]
+## 3. Previsões [A; R 30/11: "Aprovo as cinco"]
 
 **R1 (a regra age):** há integrações recusadas nos três braços. A fração recusadas ÷ (recusadas + disparos) é **maior nas faixas que na compacta**.
 - Base [M, AC01]: das janelas acima do limiar nos anéis finais, 23,6% / 22,5% / 7,1% eram de uma emissão só.
@@ -74,7 +74,13 @@ Por que esses números:
 - Mesmo script, com `ext2`.
 - **Teste de fumaça de 30 s** num braço, para exercitar a regra nova (nos primeiros 2 s ainda não há Uint). Sem olhar resultado além de conferir que os contadores novos se movem.
 - **Tempo estimado [E]:** a rodada 1 levou 4 h 51 min. Esta deve levar **~5 h**; pode ser um pouco mais, se a recusa aumentar os fracassos.
-- **Commit congelado:** a preencher.
+- **Commit congelado:** `4011c86`.
+- **Teste de fumaça [M] e desvio:**
+  - 30 s e 60 s da Alciatore na faixa 263, com as correções: compilou e terminou (rc = 0).
+  - Os contadores novos **não se moveram**: 0 recusas em 60 s, com 22.072 disparos.
+  - Conferido nos anéis: a maior soma de uma só emissão em 60 s foi 0,659, abaixo do limiar de 1,5. A recusa ainda não pode ocorrer nesse trecho: as variantes, que somam a mesma emissão, ainda não habilitaram.
+  - O ramo novo do código compilou (o Numba compila a função inteira), mas não foi exercitado. A Previsão R1 decide se ele age.
+  - Saídas apagadas.
 
 ## 5. Análise
 
