@@ -37,9 +37,10 @@ import cena, coclea, pontos, motor as m18
 DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
-_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4}
+_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8}
 assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
 assert not ("marca_recusa" in CORRECOES and "integracao" not in CORRECOES), "a marca na recusa depende da regra B"
+assert not ("marca" in CORRECOES and "marca_recusa" in CORRECOES), "[R 30/11] a marca substitui a marca na recusa (saem as três regras antigas)"
 CORR = sum(_BITS[c] for c in CORRECOES)                                               # 0 = V0.19 original, como na rodada principal
 BORDA = os.environ.get("V19_BORDA", "blocos")       # [R 28/11] "continua": entrada calculada de uma vez por apresentação + cóclea com
                                                     # continuidade exata (coclea.CocleaContinua, a mesma da bateria da V0.18); "blocos": a anterior
@@ -119,10 +120,13 @@ def main(braco, ouvido, gravs):
     p_ = [A(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros(MAXP), np.zeros(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros((MAXP, sdom.MAXVAR), np.int64)]
     r_ = [A(MAXR), A(MAXR), A(MAXR), np.zeros(MAXR), np.zeros(MAXR), A(MAXR, np.int8), A(MAXR), A(MAXR, np.int8),
           A(E, np.int64, -1), A(MAXR, np.int64, -1), np.full(MAXR, -1.0), A(E, np.int64, -1), A(MAXR, np.int64, -1),
-          np.zeros(MAXR), np.full(MAXR, -1e9), A(MAXR, np.int64, -1)]     # [extensão] marca na recusa: valor, instante, emissão
+          np.zeros(MAXR), np.full(MAXR, -1e9), A(MAXR, np.int64, -1),     # [extensão] marca na recusa: valor, instante, emissão
+          np.full(MAXR, sdom.RHO0), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR),
+          A(E, np.int64, -1), A(MAXR, np.int64, -1)]     # [extensão, correção 3] marca: ρ, marca, acúmulo só de chegadas, instante, ganhos, perdas; aferentes por Uint
     R = sdom.RING
     u_ = [np.full((MAXU, R), -1e9), np.zeros((MAXU, R)), np.zeros((MAXU, R), np.int64), np.zeros((MAXU, R), np.int64),
-          A(E), np.full(E, -1.0), np.full(E, -1.0), np.full(E, -1.0), np.ones(E), np.ones(E), np.zeros(E), A(E)]
+          A(E), np.full(E, -1.0), np.full(E, -1.0), np.full(E, -1.0), np.ones(E), np.ones(E), np.zeros(E), A(E),
+          np.full(E, sdom.KAPPA), np.zeros(E)]     # [extensão, correção 3] ritmo recente da Uint e instante
     integ = np.zeros(1 << 24, np.int8); cont = np.zeros(len(sdom.CONTADORES), np.int64)
     tr_cnt = np.zeros(E, np.int64); log_t = np.zeros((int(os.environ.get("V19_LOGT", 600_000)), 3)); r_ch = np.zeros(MAXR, np.int64)
     log_r = np.zeros((MAXR, 5)); log_u = np.zeros((MAXU, 5)); log_s = np.zeros((int(os.environ.get('V19_LOGS', 8_000_000)), 3)); log_f = np.zeros((int(os.environ.get("V19_LOGF", 4_000_000)), 2), np.float32 if os.environ.get("V19_LOGF32") else np.float64); p_t = np.zeros(MAXP)
@@ -226,7 +230,8 @@ def main(braco, ouvido, gravs):
         inst.append(dict(apresentacao=ap + 1, correcoes=CORRECOES, gravacao=pathlib.Path(grav).stem, inicio=T0, dur=dur, ne=int(ne), nr=int(nr),
                          uints=int(ne - N), uints_novas=int(ne - ne0), ramos=int(nr), ramos_novos=int(nr - nr0),
                          contadores={k: int(v) for k, v in zip(sdom.CONTADORES, cont - c0)},
-                         u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy()))
+                         u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy(),
+                         rho=r_[16][:nr].copy(), rgan=r_[20][:nr].copy(), rper=r_[21][:nr].copy(), nu=u_[12][N:ne].copy(), nut=u_[13][N:ne].copy()))
         T0 += dur + SILENCIO
         salvar(ap + 1, 0.0, None, cont.copy(), ne, nr)
     for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t)):
@@ -239,6 +244,7 @@ def main(braco, ouvido, gravs):
                         **{f"ap{i['apresentacao']}_rch": i.pop("rch") for i in inst},
                         **{f"ap{i['apresentacao']}_u_nin": i.pop("u_nin") for i in inst},
                         **{f"ap{i['apresentacao']}_r_part": i.pop("r_part") for i in inst},
+                        **{f"ap{i['apresentacao']}_{k}": i.pop(k) for i in inst for k in ("rho", "rgan", "rper", "nu", "nut") if k in i},
                         resumo=json.dumps(inst))
     (DADOS / f"{PRE}-{ouvido}.json").write_text(json.dumps(inst, ensure_ascii=False, indent=1))
     print("fim", ouvido, f"{time.time() - t_ini + t_antes:.0f} s", file=log, flush=True)

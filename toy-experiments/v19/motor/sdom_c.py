@@ -80,6 +80,27 @@ import os
 FORCA0 = float(os.environ.get("V19_FORCA0", str(1.5 / 4.6)))   # [R 27/11] fibra jovem ≈ 1/4,6 do limiar (Kladisios et al. 2020); variável de ambiente só para ensaios (usar outro NUMBA_CACHE_DIR)
 GANHO, FRAC_PUN, MAXVAR = 0.0065, 1.0 / 60.0, 8
 
+# ---- [extensão, correção 3: a marca; R 30/11, A_PART a aprovar] substitui o ganho por participação, a punição da chegada
+# tardia e a marca na recusa. Forma de Graupner e Brunel (2012) [L, texto integral, tabela S2, ajuste ao córtex], com a
+# participação no lugar do cálcio estimado pelo tempo [R]. Sem camada lenta [R]. Sem supressão entre emissões [R].
+TETA_D, TETA_P = 1.0, 1.3                 # [L] fixos nos três ajustes
+TAU_C = 34e-3                             # [R] apagamento da marca
+A_CH, A_D = 0.13, 0.99                    # [R 30/11] por chegada (0,16 → 0,13 depois da fumaça: no teto do nervo, ~186/s, a marca média
+                                          # A_CH·186·τ_c fica em 0,82, longe de θd); do disparo em todos os aferentes (abaixo de θd)
+A_PART = 0.68                             # [A, a aprovar] chegada+participação+disparo = 1,80 = Cpre+Cpost do córtex (0,56+1,24)
+GAMA_P, GAMA_D, TAU_RHO, RHO_EST = 725.085, 331.909, 346.3615, 0.5   # [R: córtex] γp, γd, τ (s), ρ*
+B_UP, RHO0 = 5.40988, 0.5                 # [R] forte/fraco = b do córtex; nasce no meio, com a força atual de nascimento
+W0 = 2.0 * FORCA0 / (1.0 + B_UP)          # estado fraco (~0,10)
+W1 = B_UP * W0                            # estado forte (~0,55)
+RINF = GAMA_P / (GAMA_P + GAMA_D)         # para onde ρ vai enquanto a marca está acima dos dois limiares
+KPD = (GAMA_P + GAMA_D) / TAU_RHO
+KD = GAMA_D / TAU_RHO
+# camada lenta [R 30/11, depois da fumaça]: na Uint, a perda. γd dos aferentes × (ritmo recente da Uint ÷ alvo)²
+# (Zenke, Hennequin e Gerstner 2013 [L, texto integral via resumo da ferramenta], eq. 18–19: limiar deslizante na amplitude da perda)
+TAU_H = 30.0                              # [R] detector de ritmo (s); no modelo neurobiológico, ~30 min a dias: perda declarada
+KAPPA = 0.33                              # [R 30/11] alvo (disparos/s): média da rodada 2 entre as Uints que disparam (0,21; 0,42; 0,38);
+                                          # antes 0,1 (média de todas, com as ~75% caladas): na fumaça, toda Uint ativa ficava acima e o uso dava perda
+
 MAXM = 32          # membros por território (pontos + Uints)
 RING = 64          # chegadas guardadas por Uint
 HCAP = 1 << 22     # capacidade do heap de eventos
@@ -131,12 +152,59 @@ def _reserva(q, s, dt, P):
     return 1.0 + c0 * y0 + c1 * (a11 * y0 + a12 * y1), 1.0 + c0 * y1 + c1 * (a21 * y0 + a22 * y1)
 
 @njit(cache=True)
+def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut):
+    """[extensão, correção 3] Marca do ramo rq no instante t. Primeiro aplica à força o que a marca anterior fez desde o último
+    evento (tempo acima de θp: ρ vai para RINF; tempo só acima de θd: ρ perde; fórmulas fechadas, a marca decai exponencial);
+    depois a deriva lenta de dois estados (Euler, passos ≤ 1 s); por fim soma a nova contribuição. r_cc é o acúmulo só das
+    chegadas (para vigiar o ritmo); r_gan e r_per somam ganhos e perdas de ρ do ramo."""
+    dt = t - r_ct[rq]
+    if dt < 0.0:
+        cont[35] += 1
+        dt = 0.0
+    c = r_c[rq]; rho = r_rho[rq]
+    if c > TETA_D and dt > 0.0:
+        uq = r_dst[rq]
+        nu = u_nu[uq] * np.exp(-(t - u_nut[uq]) / TAU_H)
+        gd = GAMA_D * (nu / KAPPA) ** 2                 # camada lenta (valor no instante deste evento)
+        rinf = GAMA_P / (GAMA_P + gd); kpd = (GAMA_P + gd) / TAU_RHO; kd = gd / TAU_RHO
+        td = min(TAU_C * np.log(c / TETA_D), dt)
+        tp = 0.0
+        if c > TETA_P:
+            tp = min(TAU_C * np.log(c / TETA_P), dt)
+        if tp > 0.0:
+            r0 = rho
+            rho = rinf + (rho - rinf) * np.exp(-kpd * tp)
+            if rho > r0:
+                r_gan[rq] += rho - r0
+            else:
+                r_per[rq] += r0 - rho
+            cont[30] += 1
+        if td > tp:
+            r0 = rho
+            rho = rho * np.exp(-kd * (td - tp))
+            r_per[rq] += r0 - rho
+            cont[31] += 1
+    if dt > 0.0:
+        n = int(dt) + 1
+        h = dt / n
+        for _ in range(n):
+            rho -= h * rho * (1.0 - rho) * (RHO_EST - rho) / TAU_RHO
+        if rho < 0.0: rho = 0.0
+        if rho > 1.0: rho = 1.0
+    dec = np.exp(-dt / TAU_C)
+    r_c[rq] = c * dec + add
+    r_cc[rq] = r_cc[rq] * dec + (add if de_chegada else 0.0)
+    r_ct[rq] = t; r_rho[rq] = rho
+    r_f[rq] = W0 + rho * (W1 - W0)
+
+@njit(cache=True)
 def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG, fG,
             nervo, modo, LUT, la0,
             ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos,
             p_a, p_b, p_u, p_cnt, p_dmin, p_dmax, p_r0, p_r1, p_nv, p_vr,
             r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next, r_mk, r_mt, r_mi,
-            u_ring_t, u_ring_a, u_ring_r, u_ring_i, u_rn, u_refr, u_pend, u_last, u_q, u_s, u_qt, u_nin,
+            r_rho, r_c, r_cc, r_ct, r_gan, r_per, d_head, d_next,
+            u_ring_t, u_ring_a, u_ring_r, u_ring_i, u_rn, u_refr, u_pend, u_last, u_q, u_s, u_qt, u_nin, u_nu, u_nut,
             integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, W, ht, hk, ha, hb, hc, hw, glob, t_ini, ne0, npar0, nr0, obs, log_c, tr_cnt, log_t, r_ch,
             cond, xfolha, p_t, corr):
     """Processa um ouvido. Emissores: pontos 0..N-1; Uints N.. . Devolve (n_emissores, n_pares, n_ramos)."""
@@ -328,6 +396,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                             cont[11] += 1
                         u_q[uint] = 1.0; u_s[uint] = 1.0; u_qt[uint] = 0.0
                         u_refr[uint] = -1.0; u_pend[uint] = -1.0; u_last[uint] = -1.0
+                        u_nu[uint] = KAPPA; u_nut[uint] = t        # [extensão, correção 3; A] a Uint nasce no alvo
                         lu = uint - N
                         if lu < log_u.shape[0]:
                             log_u[lu, 0] = t; log_u[lu, 1] = bx; log_u[lu, 2] = byy; log_u[lu, 3] = bzz
@@ -380,6 +449,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                     if r_ok[rr] == 0 and cn >= PASSO_COINC * max(r_len[rr], 1):
                         r_ok[rr] = 1; r_born[rr] = t
                         r_next[rr] = r_head[r_src[rr]]; r_head[r_src[rr]] = rr
+                        d_next[rr] = d_head[r_dst[rr]]; d_head[r_dst[rr]] = rr      # [extensão, correção 3] aferentes da Uint
+                        r_rho[rr] = RHO0; r_c[rr] = 0.0; r_cc[rr] = 0.0; r_ct[rr] = t
                         cont[6] += 1
                         lr = cont[6] - 1
                         if lr < log_r.shape[0]:
@@ -418,6 +489,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                         if r_ok[rr] == 0 and cn >= PASSO_COINC * r_len[rr]:
                             r_ok[rr] = 1; r_born[rr] = t
                             r_next[rr] = r_head[r_src[rr]]; r_head[r_src[rr]] = rr
+                            d_next[rr] = d_head[r_dst[rr]]; d_head[r_dst[rr]] = rr      # [extensão, correção 3] aferentes da Uint
+                            r_rho[rr] = RHO0; r_c[rr] = 0.0; r_cc[rr] = 0.0; r_ct[rr] = t
                             cont[6] += 1
                             lr = cont[6] - 1
                             if lr < log_r.shape[0]:
@@ -429,8 +502,15 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             # ---- chegada numa Uint ----
             u = a; r = b; iid = c; amp = w
             r_ch[r] += 1                           # chegada por este ramo (para medir quais malhas são percorridas)
+            if corr & 8:
+                # [extensão, correção 3] marca da chegada; vigia o acúmulo só de chegadas (ritmo)
+                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut)
+                if r_cc[r] >= TETA_D:
+                    cont[32] += 1
+                    if r_cc[r] >= TETA_P:
+                        cont[33] += 1
             # punição: chegada depois do disparo, até 34 ms
-            if u_last[u] >= 0.0 and t > u_last[u] and t - u_last[u] <= PUN_JANELA:
+            elif u_last[u] >= 0.0 and t > u_last[u] and t - u_last[u] <= PUN_JANELA:
                 r_f[r] -= FRAC_PUN * r_f[r]
                 cont[9] += 1
             # guarda no anel
@@ -496,7 +576,11 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                     if dt < 0.0 or dt > J_LENTA:
                         continue
                     rq = u_ring_r[u - N, q3]
-                    r_part[rq] += 1; r_f[rq] += GANHO
+                    r_part[rq] += 1
+                    if corr & 8:
+                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut)   # [extensão, correção 3]
+                    else:
+                        r_f[rq] += GANHO
                     integ[u_ring_i[u - N, q3] & MASK] = 1
                     cont[8] += 1
                 u_pend[u] = t + T_DISPARO
@@ -506,6 +590,14 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             # ---- disparo da Uint: emite pela sua Upro (reserva de efeito da V0.18) ----
             u = a
             u_pend[u] = -1.0; u_refr[u] = t + REFR_UINT; u_last[u] = t; u_nin[u] += 1
+            if corr & 8:
+                u_nu[u] = u_nu[u] * np.exp(-(t - u_nut[u]) / TAU_H) + 1.0 / TAU_H; u_nut[u] = t   # detector de ritmo
+                # [extensão, correção 3] o disparo marca todos os ramos habilitados que chegam nesta Uint
+                x9 = d_head[u]
+                while x9 >= 0:
+                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut)
+                    cont[34] += 1
+                    x9 = d_next[x9]
             if cont[12] < log_f.shape[0]:
                 log_f[cont[12], 0] = t; log_f[cont[12], 1] = u - N
             cont[12] += 1
@@ -523,4 +615,5 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
 CONTADORES = ["emissões", "incidências que não integraram", "incidências que integraram (desceram por ramo)", "coincidências", "comparações",
               "pares", "ramos que passaram a funcionar", "variantes criadas", "participações (promoções)", "punições",
               "coincidências em pares já integrados (sem novas candidatas)", "sem lugar (território cheio ou capacidade esgotada)",
-              "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território", "integrações recusadas (uma só emissão)", "marcas na recusa", "reduções por marca na recusa"]
+              "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território", "integrações recusadas (uma só emissão)", "marcas na recusa", "reduções por marca na recusa",
+              "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)"]
