@@ -61,6 +61,7 @@ TR_S = NERVO * CUBO_S
 
 # ---- números aprovados ----
 LIMIAR, T_DISPARO, REFR_UINT = 1.5, 0.6e-3, 0.5e-3
+TAU_MARCA, MARCA_LIM = 34e-3, 2.0     # [extensão, correção 2; A 30/11, a aprovar] marca na recusa: apaga-se em 34 ms (a janela de punição vigente); a 2ª recusa ainda marcada reduz a entrega
 J_RAPIDA, J_LENTA = 0.3e-3, 0.9e-3
 PASSO_COINC = 12                  # coincidências por cubo de crescimento [R 27/11]
 PUN_JANELA, ELIM_N = 34e-3, 1000
@@ -134,7 +135,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             nervo, modo, LUT, la0,
             ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos,
             p_a, p_b, p_u, p_cnt, p_dmin, p_dmax, p_r0, p_r1, p_nv, p_vr,
-            r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next,
+            r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next, r_mk, r_mt, r_mi,
             u_ring_t, u_ring_a, u_ring_r, u_ring_i, u_rn, u_refr, u_pend, u_last, u_q, u_s, u_qt, u_nin,
             integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, W, ht, hk, ha, hb, hc, hw, glob, t_ini, ne0, npar0, nr0, obs, log_c, tr_cnt, log_t, r_ch,
             cond, xfolha, p_t, corr):
@@ -456,6 +457,38 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                 if dt < 0.0 or dt > J_LENTA:
                     continue
                 v += u_ring_a[u - N, q3] * (1.0 if dt <= J_RAPIDA else 0.5)
+            if v >= LIMIAR and (corr & 2):
+                # [extensão, correção 2] regra B: a soma só integra com >= 2 emissões distintas (Upro + emissão) na janela
+                e0 = -1; nem = 0
+                for q3 in range(nn):
+                    dt = t - u_ring_t[u - N, q3]
+                    if dt < 0.0 or dt > J_LENTA:
+                        continue
+                    iq = u_ring_i[u - N, q3]
+                    if nem == 0:
+                        e0 = iq; nem = 1
+                    elif iq != e0:
+                        nem = 2
+                        break
+                if nem < 2:
+                    cont[27] += 1          # integração recusada: uma só emissão passou do limiar
+                    if corr & 4:
+                        # [extensão, correção 2, R 30/11] marca na recusa: cada ramo dessa emissão ganha uma marca que se apaga
+                        # (TAU_MARCA); se a Upro insiste sozinha (marca >= MARCA_LIM), a entrega daquele ramo naquela Uint cai
+                        for q3 in range(nn):
+                            dt = t - u_ring_t[u - N, q3]
+                            if dt < 0.0 or dt > J_LENTA:
+                                continue
+                            rq = u_ring_r[u - N, q3]
+                            if r_mi[rq] == e0:
+                                continue       # uma marca por emissão (a mesma emissão reavaliada a cada chegada não conta de novo)
+                            mk = r_mk[rq] * np.exp(-(t - r_mt[rq]) / TAU_MARCA) + 1.0
+                            r_mk[rq] = mk; r_mt[rq] = t; r_mi[rq] = e0
+                            cont[28] += 1
+                            if mk >= MARCA_LIM:
+                                r_f[rq] -= FRAC_PUN * r_f[rq]
+                                cont[29] += 1
+                    continue
             if v >= LIMIAR:
                 # integração: participam as chegadas na janela; disparo 0,6 ms depois
                 for q3 in range(nn):
@@ -490,4 +523,4 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
 CONTADORES = ["emissões", "incidências que não integraram", "incidências que integraram (desceram por ramo)", "coincidências", "comparações",
               "pares", "ramos que passaram a funcionar", "variantes criadas", "participações (promoções)", "punições",
               "coincidências em pares já integrados (sem novas candidatas)", "sem lugar (território cheio ou capacidade esgotada)",
-              "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território"]
+              "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território", "integrações recusadas (uma só emissão)", "marcas na recusa", "reduções por marca na recusa"]

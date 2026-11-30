@@ -37,8 +37,9 @@ import cena, coclea, pontos, motor as m18
 DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
-_BITS = {"territorio": 1}
+_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4}
 assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
+assert not ("marca_recusa" in CORRECOES and "integracao" not in CORRECOES), "a marca na recusa depende da regra B"
 CORR = sum(_BITS[c] for c in CORRECOES)                                               # 0 = V0.19 original, como na rodada principal
 BORDA = os.environ.get("V19_BORDA", "blocos")       # [R 28/11] "continua": entrada calculada de uma vez por apresentação + cóclea com
                                                     # continuidade exata (coclea.CocleaContinua, a mesma da bateria da V0.18); "blocos": a anterior
@@ -117,7 +118,8 @@ def main(braco, ouvido, gravs):
     A = lambda n, t=np.int64, v=0: np.full(n, v, t)
     p_ = [A(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros(MAXP), np.zeros(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros((MAXP, sdom.MAXVAR), np.int64)]
     r_ = [A(MAXR), A(MAXR), A(MAXR), np.zeros(MAXR), np.zeros(MAXR), A(MAXR, np.int8), A(MAXR), A(MAXR, np.int8),
-          A(E, np.int64, -1), A(MAXR, np.int64, -1), np.full(MAXR, -1.0), A(E, np.int64, -1), A(MAXR, np.int64, -1)]
+          A(E, np.int64, -1), A(MAXR, np.int64, -1), np.full(MAXR, -1.0), A(E, np.int64, -1), A(MAXR, np.int64, -1),
+          np.zeros(MAXR), np.full(MAXR, -1e9), A(MAXR, np.int64, -1)]     # [extensão] marca na recusa: valor, instante, emissão
     R = sdom.RING
     u_ = [np.full((MAXU, R), -1e9), np.zeros((MAXU, R)), np.zeros((MAXU, R), np.int64), np.zeros((MAXU, R), np.int64),
           A(E), np.full(E, -1.0), np.full(E, -1.0), np.full(E, -1.0), np.ones(E), np.ones(E), np.zeros(E), A(E)]
