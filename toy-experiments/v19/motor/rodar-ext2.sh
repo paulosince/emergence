@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extensão da V0.19, rodada 2 (regra B + marca na recusa). Mesmo formato da principal; V19_CORR=territorio.
+# Extensão da V0.19, rodada 2 (regra B + marca na recusa). Mesmo formato da principal; V19_CORR=territorio,integracao,marca_recusa.
 cd /home/claude/emergence/toy-experiments/v19/motor
 E=$(realpath ../estimulos)
 G="$E/satie-gymnopedie1-alciatore.ogg $E/satie-gymnopedie1-baiocchi.mp3 $E/satie-gymnopedie1-kolodin.m4a $E/satie-gymnopedie1-coleman.mp3 $E/bach-chaconne-goldstein.ogg"
