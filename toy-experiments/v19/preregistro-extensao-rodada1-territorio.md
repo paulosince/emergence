@@ -90,7 +90,8 @@ As magnitudes são relatadas ao lado das da principal, sem limiar de tolerância
 - **Tempo estimado [E]:** a principal levou 4 h 13 min (22:09–02:22). Esta deve levar o mesmo: **~4 h**, mais ~1 h para medidas, controle e comparação.
 - **Commit congelado:** `40e309d`.
 - **Teste de fumaça [M]:** 2 s da Alciatore na faixa 263, com a correção: compilou e terminou (rc = 0, 17 s); saída apagada sem leitura além de conferir que a correção estava ativa.
-- **Desvios:** registrados aqui antes de olhar os resultados.
+- **Desvios:** nenhum no código. Tempo real: 4 h 51 min (23:31–04:22), acima da estimativa de ~4 h. Registrado antes de olhar os resultados.
+- **Resultado:** [resultado-extensao-rodada1-territorio.md](resultado-extensao-rodada1-territorio.md).
 
 ## 6. Análise
 
