@@ -308,3 +308,8 @@
   - a expansão em território virgem diante da Chaconne acompanha onde a entrada nova cai; por unidade de entrada, não é maior que na volta;
   - a regra da coincidência, repetida fora do motor, reproduz 98,7–99,5% dos nascimentos de pares. Os pares coincidem mais cedo que o nulo com o trem deslocado (68–84%) porque a entrada chega alinhada, não por seleção do sistema.
   - **O que falta para alegar:** as decisões pendentes (integração, habilitação de variantes, reuso); o nulo de não linearidade; uma versão corrigida e pré-registrada.
+- **Rodada 3 da extensão da V0.19: regra da marca (30/11) [R/A]** (`toy-experiments/v19/preregistro-extensao-rodada3-marca.md`).
+  - O que existe: regra de dois limiares sobre um traço (Graupner e Brunel 2012, texto integral) e limiar deslizante rápido na amplitude da perda (Zenke, Hennequin e Gerstner 2013, texto integral via resumo da ferramenta; "seconds to minutes").
+  - O que seria nosso: usar a **participação** na integração, que o motor conhece, no lugar do cálcio estimado pelo tempo; a competição sem regra própria (quem participou ganha, quem chegou tarde perde).
+  - Evidência das fumaças [M, 90 s, um braço]: sem camada lenta, a camada rápida é instável por construção com os números do córtex (disparos ×7,7), como previram Shouval, Bear e Cooper (2002) e Zenke e colegas; com a camada lenta na Uint (30 s, alvo 0,33/s), estável.
+  - O que falta para alegar: o resultado da rodada (M1–M5); a perda declarada da escala da homeostase (30 s contra ~30 min a dias); o teto quase binário do nervo herdado da V0.18, que decide a calibração de A_ch.
