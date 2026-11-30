@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 3
 
-**Estado: RASCUNHO**, à espera de aprovação do responsável (A_part, nascimento da Uint no alvo, previsões M1–M5). Nada rodado além das fumaças da seção 4.
+**Estado: CONGELADO** em 30/11/2026, por Paulo ("Congela e roda agora"). Propostas A_part = 0,68 e Uint nascendo no alvo: "Aprovo as duas". Previsões M1–M5: "Aprovo as cinco". **Código congelado:** commit `35baab0`.
 
 Marcas: [R] decisão do responsável; [A] proposta da Claudia, a validar; [M] medido antes desta rodada; [L] literatura (com o nível de leitura).
 
@@ -34,7 +34,7 @@ Cada ramo habilitado tem uma marca *c* que se apaga com **τ_c = 34 ms** [R]. El
 | Evento | Contribuição | Número |
 |---|---|---|
 | Uma chegada pelo ramo | A_ch | **0,13** [R, depois da fumaça 1] |
-| A chegada participou da integração que disparou a Uint | A_part | **0,68** [A, a aprovar] |
+| A chegada participou da integração que disparou a Uint | A_part | **0,68** [A; R 30/11: "Aprovo"] |
 | A Uint disparou (todos os ramos habilitados que chegam nela) | A_d | **0,99** [R], abaixo de θd |
 
 - **A força** (ρ, entre 0 e 1) muda enquanto a marca está acima dos limiares [L: Graupner e Brunel 2012, texto integral, tabela S2]:
@@ -56,7 +56,7 @@ Cada ramo habilitado tem uma marca *c* que se apaga com **τ_c = 34 ms** [R]. El
   - **Perda declarada:** no modelo neurobiológico, a homeostase leva de ~30 min a dias.
   - Zenke e colegas mostram que, para estabilizar, ela precisa reagir em segundos a minutos. Na rede deles, ficou estável abaixo de ~25 s.
 - **Alvo κ = 0,33 disparo/s** [R 30/11: "Alvo 0,33/s"]: média da rodada 2 entre as Uints que disparam (0,21; 0,42; 0,38). O primeiro alvo, 0,1/s, era a média de todas, incluindo as ~75% que nunca disparam; na fumaça 3 ele fazia o uso dar perda.
-- **A Uint nasce no alvo** (ν̄ = κ) [A, a aprovar].
+- **A Uint nasce no alvo** (ν̄ = κ) [A; R 30/11: "Aprovo"].
 - **Aproximação:** γd é avaliado no instante de cada evento da marca.
 
 ### 2.3 O que sai [R 30/11: "Saem as três"]
@@ -91,7 +91,7 @@ Cada ramo habilitado tem uma marca *c* que se apaga com **τ_c = 34 ms** [R]. El
   - marcas fora de ordem (deve ficar em 0).
 - Sem a variável, o motor é o da rodada anterior.
 
-## 3. Previsões [A, a aprovar]
+## 3. Previsões [A; R 30/11: "Aprovo as cinco"]
 
 Linhas de base da rodada 2 [M, ao fim da 5ª apresentação, ramos habilitados com chegada]:
 
@@ -136,7 +136,7 @@ Tempo das fumaças: a regra nova custa ~10–25% a mais por segundo de som.
 
 - Script `dados/rodar-ext3.sh`, igual ao da rodada 2, com `ext3` e `V19_CORR=territorio,integracao,marca`.
 - **Tempo estimado [E]:** a rodada 2 levou 3 h 44 min; esta deve levar **~4 h 30 min**.
-- **Commit congelado:** *a preencher*.
+- **Commit congelado:** `35baab0`.
 
 ## 6. Análise
 
