@@ -87,3 +87,4 @@ Por que esses números:
 - Depois do fim dos três braços.
 - As medidas pré-registradas (`medida_principal.py ext2 …`), R1–R5, a comparação com a rodada 1 e a principal, e o controle.
 - Os números vão sem leitura.
+- **Resultado:** [resultado-extensao-rodada2-integracao.md](resultado-extensao-rodada2-integracao.md). Tempo real: 3 h 44 min (09:20–13:04).
