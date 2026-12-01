@@ -4,6 +4,25 @@
 
 **Estado: PROPOSTA, revisão 1**, para avaliação de Paulo e Clara. Nada foi implementado nem rodado.
 
+**Revisão 2 (01/12): mecanismo decidido por Paulo** [R]. A regra abaixo **substitui a proposta A** das seções 2–4, que ficam como registro do caminho.
+- **Gatilho:** a comparação numa Ustr pede uma Uint nova, e essa Uint não tem onde ser registrada (registro da Ustr mais próxima cheio, ou nenhuma Ustr a até 3 cubos). Nesse instante nasce Ustr nova ("Isso mesmo"). Nenhuma Uint existe sem Ustr.
+  - Dado que apoia [M]: na Planar encurtada (rodada 3), nenhuma das 10.039 Uints fora do registro virou membro de par; entre as registradas, 37% viraram.
+- **Sem marca de demanda:** sem limiar, decaimento nem espera ("Sem marca").
+- **Alcance de uma Ustr:** 3 cubos ("3 cubos").
+- **Posição:** a Ustr nova nasce da que estourou, na direção em que as Uints estão nascendo, seguindo a coordenada da Uint com distâncias preestabelecidas. Com D = distância da mãe à Uint:
+  - nascem n = arredondar para cima (D ÷ 6) Ustr, espaçadas por igual no segmento;
+  - com n = 1, no meio do caminho;
+  - cada Ustr fica a no máximo 3 cubos da Uint ou da vizinha ("Isso mesmo").
+- **Ressalva da Clara** (não pressupor que contagem, distância ou carga, sozinhas, bastem). Resposta registrada: o estouro só acontece quando a atividade (uma coincidência) pede Uint nova e não há onde registrá-la. Esse é o equivalente do sinal dos neurônios no modelo neurobiológico, e não foi encontrado mecanismo que exija regra a mais. Fica para a Clara conferir.
+- **Em aberto:**
+  - repartição do território (decisão 4: pares partidos). A posição no segmento sugere que os membros antigos ficam onde estão, mas isso não foi decidido;
+  - teto, ablações, nomes, janela.
+- **Cubo ocupado → nova correção antes da 06** [R]. A exclusividade de uma unidade por cubo foi escolha de engenharia, sem decisão registrada. Paulo decidiu:
+  - definir uma medida espacial mínima, em que cada unidade ocupa o volume do seu tamanho;
+  - manter o cubo de 20 µm como unidade de medida, com frações onde for preciso ("1,43 m³");
+  - pesquisar os tamanhos antes;
+  - fazer essa correção **antes** da 06.
+
 **Revisão 1 (01/12):** incorpora a [orientação complementar sobre a proliferação local de Ustr](orientacao-correcao-06-proliferacao-ustr.md) [R]. Nenhum mecanismo para reduzir a proliferação: a queda, se houver, deve emergir. O que mudou:
 - seção 2.2: a linha da janela de proliferação;
 - seção 2.4: espera e teto passam a ser só parâmetros operacionais;
