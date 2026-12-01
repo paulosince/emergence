@@ -313,3 +313,8 @@
   - O que seria nosso: usar a **participação** na integração, que o motor conhece, no lugar do cálcio estimado pelo tempo; a competição sem regra própria (quem participou ganha, quem chegou tarde perde).
   - Evidência das fumaças [M, 90 s, um braço]: sem camada lenta, a camada rápida é instável por construção com os números do córtex (disparos ×7,7), como previram Shouval, Bear e Cooper (2002) e Zenke e colegas; com a camada lenta na Uint (30 s, alvo 0,33/s), estável.
   - O que falta para alegar: o resultado da rodada (M1–M5); a perda declarada da escala da homeostase (30 s contra ~30 min a dias); o teto quase binário do nervo herdado da V0.18, que decide a calibração de A_ch.
+- **Correção 06 da V0.19: organização glial dinâmica (01/12) [A, proposta]** (`toy-experiments/v19/proposta-correcao-06-glia.md`; auditoria em `auditoria-correcao-06-glia.md`).
+  - O que existe: divisão local de astrócitos diferenciados (Ge et al. 2012, resumo); território por inibição/competição entre vizinhos e expansão dos vizinhos para a lacuna (Stork et al. 2014, texto integral); proliferação na via auditiva sustentada pela periferia (Saliu et al. 2014, texto integral).
+  - O que seria nosso: uma regra local única para densificação e expansão, disparada por demanda não atendida (fracassos que a Ustr não pôde comparar), em que a Ustr vizinha adota a região nova antes de existir glia ali, o que evita a circularidade.
+  - Evidência medida [M]: territórios saturados em ~10% das Ustr na Planar e na Planar encurtada (~16% das Uints fora do registro); Uints além da grade na Volumétrica encurtada (3,4%); índice sentinela latente no código.
+  - O que falta para alegar: decisão do mecanismo e dos parâmetros; a campanha estática × dinâmica.
