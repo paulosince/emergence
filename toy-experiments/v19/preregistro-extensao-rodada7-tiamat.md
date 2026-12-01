@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 7
 
-**Estado: RASCUNHO**, à espera de aprovação do responsável.
+**Estado: APROVADO e CONGELADO (01/12/2026).** Paulo: "As duas volumétricas", "Aprovo as quatro", "Congela e roda agora".
 
 Marcas: [R] decisão do responsável; [A] proposta da Claudia; [M] medido antes desta rodada.
 
@@ -15,7 +15,7 @@ Marcas: [R] decisão do responsável; [A] proposta da Claudia; [M] medido antes 
 
 - **O que esta rodada testa:** a correção Tiamat ([orientação](orientacao-tiamat-upro-unica.md); [verificação](verificacao-tiamat.md)). Paulo: "Teremos mais uma correção antes das próximas duas".
 - **Acumulativa** sobre o motor da rodada 5: `V19_CORR=territorio,integracao,marca,ocupacao,glia,tiamat`, `V19_PREFIXO=ext7`.
-- **Configurações** [A, a aprovar]: as duas volumétricas, porque a orientação pede: "Usar as volumétricas 263 e 790 como referências para comparação".
+- **Configurações** [R 01/12: "As duas volumétricas"]: as duas volumétricas, porque a orientação pede: "Usar as volumétricas 263 e 790 como referências para comparação".
   - Volumétrica encurtada (`compacta263`), comparada com a rodada 5.
   - Volumétrica não encurtada (`compacta790`), comparada com a rodada 6.
 - **Fora desta rodada:** a habilitação das variantes depois do teto e da supressão ("Segure tudo relacionado a variantes").
@@ -34,7 +34,7 @@ Marcas: [R] decisão do responsável; [A] proposta da Claudia; [M] medido antes 
 - Fumaça de 45 s: 0 ramos duplicados, dispersão máxima de 0,133 ms, 0 emissões em dois episódios. Disparos: 881 contra 3.340 sem a correção (verificação, seção 4).
 - Sem o bit: idêntico à configuração da rodada 5.
 
-## 3. Previsões [A, a aprovar]
+## 3. Previsões [R 01/12: "Aprovo as quatro"]
 
 Nas duas configurações, ao fim da 5ª apresentação:
 
