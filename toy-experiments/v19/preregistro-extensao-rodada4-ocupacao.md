@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 4
 
-**Estado: RASCUNHO**, à espera de aprovação do responsável.
+**Estado: CONGELADO** em 01/12/2026, por Paulo: "Congela, espera o sinal". Previsões O1 e O2: "Sim, mas não rode ainda". Ponto de entrada com 0,075 cubo: "Aprovo". **Código congelado:** commit `74a7265`. **Não rodar até o sinal.**
 
 Marcas: [R] decisão do responsável; [A] proposta da Claudia; [M] medido antes desta rodada.
 
@@ -21,7 +21,7 @@ Marcas: [R] decisão do responsável; [A] proposta da Claudia; [M] medido antes 
 
 ## 1. A regra [R 01/12]
 
-- **Tamanhos:** cada unidade é uma esfera do seu tamanho. Uint com 1,0 cubo de diâmetro; Ustr (corpo) com 0,45; ponto de entrada com 0,075 [A: meio da faixa aprovada de 0,05–0,1].
+- **Tamanhos:** cada unidade é uma esfera do seu tamanho. Uint com 1,0 cubo de diâmetro; Ustr (corpo) com 0,45; ponto de entrada com 0,075 [A; R 01/12: "Aprovo"].
 - **Frações só quando fazem falta:**
   - a Uint segue a escolha de hoje (centro do cubo), com a ocupação testada por esferas;
   - nenhum corpo pode se sobrepor a outro;
@@ -44,7 +44,7 @@ Fumaças de 45 s, gravação de Alciatore, Planar encurtada e Volumétrica encur
 
 Uma primeira versão, com frações em toda Uint nova, mudava a malha desde o início: 7.241 → 2.985 Uints na Planar encurtada, disparos ×4,2. Foi descartada pela decisão "Só quando fazem falta".
 
-## 3. Previsões [A, a aprovar]
+## 3. Previsões [A; R 01/12: aprovadas]
 
 - **O1:** nas três configurações, ao fim de cada apresentação, os dados gravados e os contadores comuns são **idênticos** aos da rodada 3. Os dados comparados são posições, pares, ramos, forças, disparos e registros.
 - **O2:** os contadores "buscas sem centro de cubo livre" e "Uints em posição com fração" ficam em **0** nas três configurações.
@@ -61,7 +61,7 @@ Se O1 confirmar, tudo isso repete a rodada 3.
 
 - Script `dados/rodar-ext4.sh`, igual ao da rodada 3, com `ext4` e `V19_CORR=territorio,integracao,marca,ocupacao`.
 - **Tempo estimado [E]:** ~5 h 40 min (a rodada 3 levou 5 h 39 min; as fumaças tiveram o mesmo tempo).
-- **Commit congelado:** *a preencher*.
+- **Commit congelado:** `74a7265`.
 
 ## 5. Análise
 
