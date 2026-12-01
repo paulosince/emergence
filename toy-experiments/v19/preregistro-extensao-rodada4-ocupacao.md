@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 4
 
-**Estado: CONGELADO** em 01/12/2026, por Paulo: "Congela, espera o sinal". Previsões O1 e O2: "Sim, mas não rode ainda". Ponto de entrada com 0,075 cubo: "Aprovo". **Código congelado:** commit `74a7265`. **Não rodar até o sinal.**
+**Estado: CANCELADA e registrada como verificação** (01/12/2026, Paulo: "Cancelar e registrar"). Antes disso: congelada em `74a7265`, sem ter rodado. Motivo na seção 6.
 
 Marcas: [R] decisão do responsável; [A] proposta da Claudia; [M] medido antes desta rodada.
 
@@ -66,3 +66,21 @@ Se O1 confirmar, tudo isso repete a rodada 3.
 ## 5. Análise
 
 Comparação, conjunto a conjunto, entre `ext4-*.npz` e `ext3-*.npz` (script versionado em `analise/`), mais os contadores novos. Números sem leitura.
+
+## 6. Cancelamento: verificação no lugar da rodada [R 01/12, M]
+
+Pergunta de Paulo: "Então não precisamos todas as 4 Gymnopédies mais Chaconne, em 3 disposições espaciais, né?"
+
+**Argumento:**
+1. Com posições inteiras, a ocupação por esferas dá a mesma resposta da regra de hoje:
+   - corpos em cubos diferentes ficam a pelo menos 1 cubo, e a soma dos raios é no máximo 1,0, com teste estrito;
+   - no mesmo cubo, vale a regra de hoje (reutiliza a Uint, ou pula ponto e Ustr).
+2. A fração só entra quando nenhum centro de cubo serve, que é o que mede o contador "busca sem cubo admissível (sem Uint)".
+
+**Medido:**
+- Esse contador ficou em **0** em todas as apresentações da principal e das rodadas 1, 2 e 3, nas três configurações.
+- Fumaças de 45 s (seção 2): resultado idêntico, nas duas buscas de território.
+
+**Conclusão:** com a 06 ligada, a rodada reproduziria a rodada 3 apresentação por apresentação. O1 e O2 ficam atendidos por verificação, não por rodada.
+
+**Seguimento:** a correção 06 entra ligada na 07 (glia). Os dois contadores novos mostram quando as frações passam a fazer falta.
