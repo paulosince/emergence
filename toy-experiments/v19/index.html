@@ -396,7 +396,17 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.4, 0.55);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const ctrl = new OrbitControls(camera, render.domElement);
-ctrl.enableDamping = true; ctrl.minDistance = 0.03; ctrl.maxDistance = 4000; ctrl.zoomSpeed = 1.4;
+ctrl.enableDamping = true; ctrl.minDistance = 0.01; ctrl.maxDistance = 4000; ctrl.zoomSpeed = 1.4;
+// Navegação de precisão no Sdom: distância focal em mm. A partir de 1 mm, velocidades originais.
+// OrbitControls já escala a translação pela distância; a redução adicional é mais suave que a da rotação.
+function ajustarSensibilidadeCamera() {
+  const dist = camera.position.distanceTo(ctrl.target);
+  const fator = Math.min(1, dist / 1.0);
+  ctrl.rotateSpeed = Math.max(0.05, fator);
+  ctrl.panSpeed = Math.max(0.12, Math.sqrt(fator));
+}
+ctrl.addEventListener("change", ajustarSensibilidadeCamera);
+ajustarSensibilidadeCamera();
 
 // Uniformes comuns: tamanho de um pixel no mundo (por unidade de profundidade), foco (distância da órbita) e cor de fundo (névoa).
 const COMUM = { uPix: { value: 0.001 }, uFoco: { value: 100 }, uFundo: { value: cor("--palco") }, uMinU: { value: 1.5 }, uRU: { value: 0.01 } };
