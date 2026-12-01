@@ -2,7 +2,16 @@
 
 **01/12/2026 · Claudia.** Segue a [diretriz](V19-correcao-06-glia.md) e a [auditoria](auditoria-correcao-06-glia.md).
 
-**Estado: PROPOSTA**, para avaliação de Paulo e Clara. Nada foi implementado nem rodado.
+**Estado: PROPOSTA, revisão 1**, para avaliação de Paulo e Clara. Nada foi implementado nem rodado.
+
+**Revisão 1 (01/12):** incorpora a [orientação complementar sobre a proliferação local de Ustr](orientacao-correcao-06-proliferacao-ustr.md) [R]. Nenhum mecanismo para reduzir a proliferação: a queda, se houver, deve emergir. O que mudou:
+- seção 2.2: a linha da janela de proliferação;
+- seção 2.4: espera e teto passam a ser só parâmetros operacionais;
+- seção 2.5 (nova): de onde vem a demanda e as incompatibilidades com a orientação;
+- seção 4: o risco 1;
+- seção 5: novos registros por janela de tempo;
+- seção 6: G3 vira uma cadeia de previsões e entram as regras de interpretação;
+- seção 7: a duração da janela.
 
 Marcas: [L] literatura (com o nível de leitura); [M] medido; [R] decisão do responsável; [A] proposta da Claudia, a decidir.
 
@@ -25,7 +34,8 @@ Marcas: [L] literatura (com o nível de leitura); [M] medido; [R] decisão do re
 1. **No lugar, por divisão:** a glia nova surge onde já há glia, e não de uma reserva distante, pelo menos no córtex.
 2. **Território por vizinhança:** cada glia ocupa o que os vizinhos deixam. Se falta glia, os vizinhos crescem para a lacuna.
 3. **Guiada pela atividade:** o que chama a glia é o sinal dos neurônios. Na via auditiva, a proliferação depende da entrada da periferia.
-4. **Janela de tempo:** a proliferação tem uma fase e depois cai (P12–P15 na via auditiva).
+4. **Janela de tempo:** a proliferação tem uma fase e depois cai (P12–P15 na via auditiva). É **referência biológica, não curva a reproduzir** [R 01/12].
+   - A orientação cita Ge e colegas (2012) para essa queda no córtex. Eu só li o resumo deles, que não fala da queda. Então, na proposta, a queda fica apoiada em Saliu e colegas (2014), que li no texto integral.
 
 ## 2. Proposta de mecanismo [A]
 
@@ -49,7 +59,7 @@ Por que isso evita a circularidade da diretriz: a primeira Ustr de uma região n
 | Sinal dos neurônios guia e sustenta a glia | Fracassos não comparados (atividade que não pôde ser servida) | O sinal real é químico e difuso; aqui é uma contagem por Ustr |
 | Divisão local de glia diferenciada | Divisão da Ustr | O ciclo celular leva horas; aqui, instantâneo |
 | Vizinhos crescem para a lacuna | A Ustr mais próxima adota a Uint distante | Sem morfologia: adotar é instantâneo e sem custo |
-| Janela de proliferação | Não entra nesta correção | Sem fim natural de fase: a divisão segue enquanto houver demanda |
+| Janela de proliferação (queda com o desenvolvimento) | **Não entra, por diretriz** [R 01/12]: nada de curva de maturação, redução programada ou inibição extra | Nenhuma: a pergunta é se a queda emerge das dinâmicas que já existem |
 | Escala de tempo de horas a dias | Escala da rodada (~20 min de som) | A mesma perda declarada da camada lenta da marca |
 
 ### 2.3 Preservar o que existe [A]
@@ -63,13 +73,35 @@ Por que isso evita a circularidade da diretriz: a primeira Ustr de uma região n
 
 ### 2.4 Controles [A]
 
-- **Contra multiplicação sem fim:**
+- **Parâmetros operacionais da divisão** [R 01/12: distintos de um mecanismo de redução]:
   - a filha nasce com a marca zerada;
-  - a mãe zera a dela e fica um tempo sem poder se dividir de novo;
-  - um teto computacional de Ustr, declarado como limite de máquina e não como regra do Sdom. Se for atingido, conta-se e registra-se.
+  - a mãe zera a dela e espera um intervalo fixo antes de poder se dividir de novo. O intervalo é constante: não cresce com o tempo nem com a população;
+  - esses parâmetros só definem como uma divisão acontece. Não são regras para frear a proliferação.
+- **Teto computacional de Ustr:** proteção de máquina, não regra do Sdom.
+  - Cada acionamento é registrado.
+  - Uma estabilização com o teto acionado **não conta** como estabilização espontânea.
 - **Contra duplicação:** cada fracasso é comparado num só território, o do membro no instante do fracasso.
 - **Contra dependência da ordem:** a divisão é um evento na mesma fila do motor, com desempate determinístico (menor índice). O motor continua determinístico.
 - **Contra perda silenciosa:** todo fracasso não comparado é contado, por motivo.
+
+### 2.5 De onde vem a demanda, e por que ela pode cair ou não [A, revisão 1]
+
+A orientação pede que eu aponte incompatibilidades, em especial na origem da demanda e no efeito da divisão sobre a reutilização. São quatro.
+
+1. **A demanda vem de membros não atendidos, não da criação de Uints.**
+   - Um membro não atendido continua gerando demanda a cada fracasso, mesmo sem Uint nova nascendo, inclusive durante a reutilização.
+   - A demanda cai quando esses membros passam a ser atendidos (depois de uma divisão), e quando param de nascer membros novos não atendidos.
+   - Pela regra, então, a demanda deve seguir a **população não atendida**, com atraso, e não a taxa de criação de Uints. Isso é compatível com a hipótese, mas não a garante.
+2. **A divisão pode mexer na própria criação de Uints.**
+   - Na Planar e na Planar encurtada, ~16% das Uints estão hoje fora do registro, e seus fracassos não são comparados.
+   - Atendê-las cria comparações que não existiam. Isso gera coincidências, pares novos e possivelmente Uints novas.
+   - A correção pode, portanto, **aumentar** a criação de Uints logo depois de cada divisão. É o terceiro caso da seção 5 da orientação: a interferência precisa ser medida antes de ler a trajetória glial.
+3. **A divisão não toca na reutilização de ramos tal como ela é medida hoje.**
+   - A reutilização (Previsão 1) é a passagem por ramos já existentes, e a divisão não cria nem remove ramos.
+   - Efeito indireto possível: pares partidos deixam de ganhar coincidências, e o crescimento dos seus ramos depende delas. Os pares partidos ficam registrados.
+4. **Realimentação.** Mais Ustr dão mais comparações, mais Uints e mais demanda. Se isso acontecer, a proliferação pode não cair sozinha. O resultado vale como resposta e não deve ser corrigido para convergir com a hipótese.
+
+Nada disso exige mudar o mecanismo A. Mas fica declarado que a regra liga a demanda aos membros não atendidos, e não à criação de Uints.
 
 ## 3. Alternativas [A]
 
@@ -82,7 +114,9 @@ Por que isso evita a circularidade da diretriz: a primeira Ustr de uma região n
 
 ## 4. Riscos [A]
 
-1. **Realimentação.** Mais Ustr dão mais comparações, mais coincidências e mais Uints, o que gera mais demanda. A espera depois da divisão e o teto contêm isso, mas a rodada precisa medir.
+1. **Realimentação** (seção 2.5, item 4). Mais Ustr dão mais comparações, mais coincidências e mais Uints, o que gera mais demanda.
+   - A espera e o teto são operacionais, não freio.
+   - Se o teto for acionado, a proliferação **não** se estabilizou sozinha.
 2. **Pares partidos** pela divisão perdem comparação futura (seção 2.3).
 3. **Custo.** Repartir um território mexe em `mem`, `nmem` e `pslot` daquela Ustr. É local, mas a frequência importa.
 4. **Na Planar, as Ustr iniciais ficam todas num plano.** As filhas nascerão fora dele. Isso muda a geometria da Planar, e é parte do efeito a medir.
@@ -99,6 +133,17 @@ Entra com a correção, ligado também na referência estática, para comparar i
 5. Pares partidos por divisão.
 6. Um contador separado para "sem Ustr" (deve ficar em 0).
 7. Tempo e memória por braço, separados dos contadores.
+8. **Por janela de tempo** [R 01/12, orientação seção 4]. Duração proposta [A, a aprovar]: 10 s de som; os mesmos instantes na estática e na dinâmica.
+   - Número e taxa de criação de Uints.
+   - Ustr criadas e população de Ustr e de Uints.
+   - Demanda não atendida, separada por origem:
+     - expansão (membro fora do alcance);
+     - saturação (registro cheio);
+     - pares partidos (comparações perdidas em territórios já existentes).
+   - Acionamentos do teto.
+9. **Reutilização:** pela definição vigente (passagens por ramos que existiam no início da apresentação), por apresentação, como na Previsão 1. A definição não muda.
+
+A classificação por origem só registra. Ela não muda o comportamento do motor: a regra A usa os membros não atendidos dos dois tipos do mesmo jeito.
 
 ## 6. Minuta de pré-registro [A]
 
@@ -109,8 +154,17 @@ Entra com a correção, ligado também na referência estática, para comparar i
 - **Hipóteses** (a aprovar; direção do efeito nas representações deixada em aberto, como pede a diretriz):
   - **G1:** na Planar e na Planar encurtada, os fracassos não comparados por registro cheio caem mais de 90% em relação à estática.
   - **G2:** na Volumétrica encurtada, surgem Ustr novas na fronteira da expansão (fora da caixa da grade inicial).
-  - **G3:** o número de Ustr se estabiliza: a 5ª apresentação acrescenta menos Ustr que a 2ª, nos três braços.
+  - **G3 (cadeia da reutilização à proliferação)** [revisão 1], em cada braço com a dinâmica:
+    - **G3a:** a criação de Uints por janela cai da 2ª para a 5ª apresentação. Essa propriedade já existe na estática; G3a testa se ela é preservada;
+    - **G3b:** a demanda não atendida por janela cai da 2ª para a 5ª apresentação;
+    - **G3c:** a criação de Ustr por janela cai da 2ª para a 5ª apresentação;
+    - **G3d:** o teto nunca é acionado (condição para ler G3c como espontânea).
   - **G4:** "sem Ustr" = 0, e o teto não é atingido.
+- **Interpretação** (fixada antes de rodar, conforme a seção 5 da orientação):
+  - **G3a, G3b, G3c e G3d confirmam:** compatível com a hipótese nas condições ensaiadas. Não demonstra causalidade nem suficiência geral.
+  - **G3a confirma, G3c não:** investigar a demanda residual por origem, a reorganização territorial e a realimentação. Não ajustar o mecanismo para convergir.
+  - **G3a refuta**, ou a reutilização da Previsão 1 cai mais de 1 ponto percentual sobre a estática: a correção interferiu na organização representacional, e isso se investiga antes de ler a trajetória glial.
+  - **Teto acionado, entrada interrompida ou perda de atendimento:** não se classifica como autorregulação.
 - **Relatado, sem previsão:** Uints, pares, ramos, disparos, reuso, as medidas pré-registradas (Previsões 1 e 2), especificidade frente ao nulo, distribuição 3D, pares partidos, tempo e memória.
 - **Ablações** (só se o mecanismo permitir, e ele permite, porque o motivo fica registrado):
   - só densificação na Planar encurtada;
@@ -126,3 +180,4 @@ Entra com a correção, ligado também na referência estática, para comparar i
 5. **Teto computacional** de Ustr.
 6. **Ablações:** entram nesta campanha ou ficam para depois.
 7. **Nomes** dos elementos novos (divisão, demanda não atendida, atendida/não atendida).
+8. **Janela de análise** (proposta: 10 s de som) e o limiar de 1 ponto percentual para a interferência na reutilização.
