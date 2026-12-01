@@ -151,6 +151,61 @@ def _reserva(q, s, dt, P):
     y0, y1 = q - 1.0, s - 1.0
     return 1.0 + c0 * y0 + c1 * (a11 * y0 + a12 * y1), 1.0 + c0 * y1 + c1 * (a21 * y0 + a22 * y1)
 
+# ---- [extensão, correção 06: ocupação do espaço; R 01/12] cada unidade é uma esfera do seu tamanho, posições com frações,
+# sem dois corpos no mesmo lugar; reutilização quando a posição candidata cai dentro do volume de uma Uint existente.
+# Tamanhos [R "Aprovado"; investigacao-tamanhos-e-ocupacao.md]: Uint ~1,0 cubo; Ustr (corpo) ~0,45; ponto de entrada ~0,05–0,1.
+R_UINT, R_USTR = 0.5, 0.225               # raios (cubos)
+R_PONTO = 0.0375                          # [A] diâmetro 0,075: meio da faixa aprovada (0,05–0,1)
+PASSO_POS = 0.25                          # [R "Posição livre mais próxima"] malha da busca em volta do ponto médio (cubos)
+NPASSO = 12                               # ±3 cubos, como a caixa de hoje
+
+@njit(cache=True)
+def _celula(x, y, z):
+    return _chave(int(np.floor(x)), int(np.floor(y)), int(np.floor(z)))
+
+@njit(cache=True)
+def _corpo_pos(code, N, ex, ey, ez, ux, uy, uz):
+    """Posição e raio de um corpo: code >= 0 é ponto (< N) ou Uint; code <= -2 é a Ustr −2 − code."""
+    if code >= 0:
+        return ex[code], ey[code], ez[code], (R_PONTO if code < N else R_UINT)
+    U = -2 - code
+    return float(ux[U]), float(uy[U]), float(uz[U]), R_USTR
+
+@njit(cache=True)
+def _por_corpo(code, x, y, z, celas, b_id, b_next, b_n):
+    k = _celula(x, y, z); i = b_n[0]; b_n[0] += 1
+    b_id[i] = code
+    b_next[i] = celas[k] if k in celas else -1
+    celas[k] = i
+
+@njit(cache=True)
+def _classifica(x, y, z, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
+    """0 = livre; 1 = dentro de uma Uint (devolve a mais próxima); 2 = sobrepõe um corpo sem estar dentro de uma Uint."""
+    cx = int(np.floor(x)); cy = int(np.floor(y)); cz = int(np.floor(z))
+    dentro = -1; dmin = 1e18; sob = False
+    for ox in range(-1, 2):
+        for oy in range(-1, 2):
+            for oz in range(-1, 2):
+                k = _chave(cx + ox, cy + oy, cz + oz)
+                if k not in celas:
+                    continue
+                i = celas[k]
+                while i >= 0:
+                    code = b_id[i]
+                    bx, by, bz, rb = _corpo_pos(code, N, ex, ey, ez, ux, uy, uz)
+                    d = np.sqrt((bx - x) ** 2 + (by - y) ** 2 + (bz - z) ** 2)
+                    if code >= N and d < R_UINT:
+                        if d < dmin:
+                            dmin = d; dentro = code
+                    elif d < R_UINT + rb:
+                        sob = True
+                    i = b_next[i]
+    if dentro >= 0:
+        return 1, dentro
+    if sob:
+        return 2, -1
+    return 0, -1
+
 @njit(cache=True)
 def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut):
     """[extensão, correção 3] Marca do ramo rq no instante t. Primeiro aplica à força o que a marca anterior fez desde o último
@@ -200,7 +255,7 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
 @njit(cache=True)
 def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG, fG,
             nervo, modo, LUT, la0,
-            ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos,
+            ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n,
             p_a, p_b, p_u, p_cnt, p_dmin, p_dmax, p_r0, p_r1, p_nv, p_vr,
             r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next, r_mk, r_mt, r_mi,
             r_rho, r_c, r_cc, r_ct, r_gan, r_per, d_head, d_next,
@@ -322,7 +377,9 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                     xa = ex[ea]; ya = ey[ea]; za = ez[ea]; xb = ex[eb]; yb = ey[eb]; zb = ez[eb]
                     mx = (xa + xb) * 0.5; my = (ya + yb) * 0.5; mz = (za + zb) * 0.5
                     best = 1e18; bx = np.int64(0); byy = np.int64(0); bzz = np.int64(0); bocc = np.int64(-1)
+                    gx = 0.0; gy = 0.0; gz = 0.0
                     fora_adm = False
+                    frac9 = False
                     for cx in range(int(np.floor(mx)) - 3, int(np.ceil(mx)) + 4):
                         if cond == 1:
                             if cx != xfolha:
@@ -332,10 +389,18 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                 continue                 # B: a folha ou mais para dentro da cabeça
                         for cy in range(int(np.floor(my)) - 3, int(np.ceil(my)) + 4):
                             for cz in range(int(np.floor(mz)) - 3, int(np.ceil(mz)) + 4):
-                                kk = _chave(cx, cy, cz)
                                 occ = np.int64(-1)
-                                if kk in cubos:
-                                    occ = np.int64(cubos[kk])
+                                if corr & 16:
+                                    # [extensão, correção 06] ocupação por esferas no centro do cubo (o mesmo resultado de hoje
+                                    # enquanto as posições forem inteiras)
+                                    st9, u9 = _classifica(float(cx), float(cy), float(cz), N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next)
+                                    if st9 == 2:
+                                        continue
+                                    occ = np.int64(u9)
+                                else:
+                                    kk = _chave(cx, cy, cz)
+                                    if kk in cubos:
+                                        occ = np.int64(cubos[kk])
                                 if occ >= 0 and occ < N:
                                     continue           # ocupado por ponto (não acontece aqui: as pontas ficam fora da caixa admissível)
                                 if occ <= -2:
@@ -347,24 +412,58 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                 sc = abs(d1 - d2) * 1000.0 + (d1 + d2)
                                 if sc < best - 1e-9:
                                     best = sc; bx = cx; byy = cy; bzz = cz; bocc = occ
+                    if (corr & 16) and best >= 1e17:
+                        # [extensão, correção 06; R "Só quando fazem falta"] nenhum centro de cubo serviu: malha de 0,25 cubo em
+                        # volta do ponto médio (±3), x da folha entre as candidatas, mesma pontuação; dentro de Uint = reutiliza
+                        cont[36] += 1
+                        for ixs in range(-NPASSO, NPASSO + 2):
+                            fx = xfolha * 1.0 if ixs == NPASSO + 1 else mx + PASSO_POS * ixs
+                            if cond == 1:
+                                if abs(fx - xfolha) > 1e-9:
+                                    continue
+                            else:
+                                if lado * fx > lado * xfolha + 1e-9:
+                                    continue
+                            for iys in range(-NPASSO, NPASSO + 1):
+                                fy = my + PASSO_POS * iys
+                                for izs in range(-NPASSO, NPASSO + 1):
+                                    fz = mz + PASSO_POS * izs
+                                    d1 = np.sqrt((fx - xa) ** 2 + (fy - ya) ** 2 + (fz - za) ** 2)
+                                    d2 = np.sqrt((fx - xb) ** 2 + (fy - yb) ** 2 + (fz - zb) ** 2)
+                                    sc = abs(d1 - d2) * 1000.0 + (d1 + d2)
+                                    if sc >= best - 1e-9:
+                                        continue
+                                    st9, u9 = _classifica(fx, fy, fz, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next)
+                                    if st9 == 2:
+                                        continue
+                                    if abs(fx - xfolha) > 1e-9:
+                                        fora_adm = True
+                                    best = sc; gx = fx; gy = fy; gz = fz; bocc = u9; frac9 = True
                     if fora_adm:
                         cont[24] += 1          # B: a busca admitiu ao menos um cubo fora da folha
                     if best >= 1e17:
                         cont[23] += 1          # nenhum cubo admissível: encerra a tentativa sem criar Uint
                         continue
-                    if bx != xfolha:
+                    if not frac9:
+                        gx = float(bx); gy = float(byy); gz = float(bzz)
+                    else:
+                        cont[37] += 1          # [extensão, correção 06] posição com fração (fez falta)
+                    if abs(gx - xfolha) > 1e-9:
                         cont[25] += 1          # a escolha caiu fora da folha
                     uint = np.int64(0)
                     if bocc >= N:
                         uint = bocc                     # reutiliza a Uint que já está ali (provisório)
                     else:
                         uint = ne; ne += 1
-                        ex[uint] = bx; ey[uint] = byy; ez[uint] = bzz
-                        cubos[_chave(bx, byy, bzz)] = uint
+                        ex[uint] = gx; ey[uint] = gy; ez[uint] = gz
+                        if corr & 16:
+                            _por_corpo(uint, gx, gy, gz, celas, b_id, b_next, b_n)
+                        else:
+                            cubos[_chave(bx, byy, bzz)] = uint
                         bu = -1; bd = 1e18
                         if modo == 1:
                             # compacta: Ustr de centro mais próximo na grade 3 x 3 x 3; empate -> menor índice
-                            kx = int(np.floor((bx - la0[0]) / 3.0 + 0.5)); ky = int(np.floor((byy - la0[1]) / 3.0 + 0.5)); kz = int(np.floor((bzz - la0[2]) / 3.0 + 0.5))
+                            kx = int(np.floor((gx - la0[0]) / 3.0 + 0.5)); ky = int(np.floor((gy - la0[1]) / 3.0 + 0.5)); kz = int(np.floor((gz - la0[2]) / 3.0 + 0.5))
                             for ox in range(-2, 3):
                                 for oy in range(-2, 3):
                                     for oz in range(-2, 3):
@@ -374,10 +473,10 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                         uu = LUT[ix, iy, iz]
                                         if uu < 0:
                                             continue
-                                        dd = (ux[uu] - bx) ** 2 + (uy[uu] - byy) ** 2 + (uz[uu] - bzz) ** 2
+                                        dd = (ux[uu] - gx) ** 2 + (uy[uu] - gy) ** 2 + (uz[uu] - gz) ** 2
                                         if dd < bd or (dd == bd and uu < bu):
                                             bd = dd; bu = uu
-                        bby = (byy - 1) // 2; bbz = (bzz - 1) // 2
+                        bby = int(np.floor((gy - 1) / 2.0)); bbz = int(np.floor((gz - 1) / 2.0))
                         for oy in range(-4 if modo == 0 else 0, 5 if modo == 0 else 0):
                             for oz in range(-4, 5):
                                 iy = bby + oy - by0; iz = bbz + oz - bz0
@@ -386,7 +485,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                 uu = BU[iy, iz]
                                 if uu < 0:
                                     continue
-                                dd = (ux[uu] - bx) ** 2 + (uy[uu] - byy) ** 2 + (uz[uu] - bzz) ** 2
+                                dd = (ux[uu] - gx) ** 2 + (uy[uu] - gy) ** 2 + (uz[uu] - gz) ** 2
                                 if dd < bd:
                                     bd = dd; bu = uu
                         eu[uint] = bu
@@ -399,7 +498,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                         u_nu[uint] = KAPPA; u_nut[uint] = t        # [extensão, correção 3; A] a Uint nasce no alvo
                         lu = uint - N
                         if lu < log_u.shape[0]:
-                            log_u[lu, 0] = t; log_u[lu, 1] = bx; log_u[lu, 2] = byy; log_u[lu, 3] = bzz
+                            log_u[lu, 0] = t; log_u[lu, 1] = gx; log_u[lu, 2] = gy; log_u[lu, 3] = gz
                             log_u[lu, 4] = 1.0 if (ea >= N or eb >= N) else 0.0
                     pi = npar; npar += 1
                     pslot[U, lo, hi] = pi
@@ -480,7 +579,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                             a_next[rr] = a_head[src]; a_head[src] = rr
                             p_vr[pi, p_nv[pi]] = rr; p_nv[pi] += 1
                             cont[7] += 1
-                            for stp in range(1, min(cn // PASSO_COINC, Lv) + 1):
+                            for stp in range(1, int(np.floor(min(cn // PASSO_COINC, Lv))) + 1):
                                 if cont[15] < log_s.shape[0]:
                                     log_s[cont[15], 0] = t; log_s[cont[15], 1] = rr; log_s[cont[15], 2] = stp
                                     cont[15] += 1
@@ -616,4 +715,5 @@ CONTADORES = ["emissões", "incidências que não integraram", "incidências que
               "pares", "ramos que passaram a funcionar", "variantes criadas", "participações (promoções)", "punições",
               "coincidências em pares já integrados (sem novas candidatas)", "sem lugar (território cheio ou capacidade esgotada)",
               "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território", "integrações recusadas (uma só emissão)", "marcas na recusa", "reduções por marca na recusa",
-              "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)"]
+              "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)",
+              "buscas sem centro de cubo livre (correção 06)", "Uints em posição com fração (correção 06)"]

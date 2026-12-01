@@ -1,5 +1,7 @@
 # V0.19 — Correção 06 (organização glial): auditoria anterior à implementação
 
+> **Renumeração [R 01/12]:** a correção da glia passou a ser a **07**; a 06 é a ocupação do espaço ([investigação](investigacao-tamanhos-e-ocupacao.md)). O nome do arquivo fica como está, para preservar o rastro.
+
 **01/12/2026 · Claudia.** Responde à seção 3 da [diretriz da correção 06](V19-correcao-06-glia.md).
 
 **Natureza:** só leitura. Não altera o motor, não roda o motor, não muda dados.

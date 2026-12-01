@@ -66,3 +66,17 @@ Em cubos de 20 µm:
 2. **Forma:** contínua (esferas) ou subcubos (e de que tamanho).
 3. **Posições candidatas da Uint:** continuam nos centros dos cubos de 20 µm (só a ocupação muda) ou passam a aceitar frações.
 4. **Reutilização:** a nova definição (posição candidata dentro do volume de uma Uint existente). Uma mudança na reutilização mexe na Previsão 1; vai pré-registrada.
+
+## 6. Implementação e verificação (01/12) [R, M]
+
+- **Nome:** é a **correção 06** ("Renumerar: esta é a 06"); a glia passa a ser a correção 07 [R].
+- **Primeira implementação:** posição de toda Uint nova no ponto médio exato, com frações.
+  - Fumaça de 45 s [M]: coincidências de pares diferentes de Upros com o mesmo ponto médio passaram a apontar para a mesma Uint, que recebia os ramos e as incidências das quatro Upros.
+  - Planar encurtada: 7.241 → 2.985 Uints para as mesmas 8.043 coincidências; disparos ×4,2.
+  - Paulo: "não era pra ter mudado nada antes de ter Uints extrapolando a capacidade de uma Ustr". A causa eram as frações aplicadas a toda Uint; a ocupação por tamanho, sozinha, não muda nada enquanto as posições são inteiras.
+- **Decisão [R]:** frações "Só quando fazem falta".
+  - A Uint segue a escolha de hoje (centro do cubo), com a ocupação testada por esferas.
+  - A busca com frações (malha de 0,25 cubo, ±3 cubos, mesma pontuação) só entra quando nenhum centro de cubo serve.
+- **Verificação [M]:** com `V19_CORR=territorio,integracao,marca,ocupacao`, 45 s, Planar encurtada e Volumétrica encurtada: **resultado idêntico** ao da rodada 3 (todos os dados e contadores). Buscas sem centro de cubo livre: 0; Uints com fração: 0. Tempo igual.
+  - Também verificado: sem o bit, o código novo dá resultado idêntico ao commit anterior (45 s, as duas buscas de território).
+- **Para a 07:** a Ustr nova (0,45 cubo) pode nascer onde já há corpos menores ou espaço parcial, sem precisar de cubo vazio.

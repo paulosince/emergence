@@ -1,5 +1,7 @@
 # V0.19 — Correção 06 (organização glial): proposta de mecanismo, alternativas, instrumentação e minuta de pré-registro
 
+> **Renumeração [R 01/12]:** a correção da glia passou a ser a **07**; a 06 é a ocupação do espaço ([investigação](investigacao-tamanhos-e-ocupacao.md)). O nome do arquivo fica como está, para preservar o rastro.
+
 **01/12/2026 · Claudia.** Segue a [diretriz](V19-correcao-06-glia.md) e a [auditoria](auditoria-correcao-06-glia.md).
 
 **Estado: PROPOSTA, revisão 1**, para avaliação de Paulo e Clara. Nada foi implementado nem rodado.
