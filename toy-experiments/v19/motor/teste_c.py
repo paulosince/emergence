@@ -86,7 +86,8 @@ def entrada_continua(grav, dur):
 def main(braco, ouvido, gravs):
     lado = -1 if ouvido == "esq" else 1
     COND = 2                                                  # regra B nos três braços
-    NERVO = {"faixa790": 790, "faixa263": 263, "compacta263": 263}[braco]; MODO = 1 if braco.startswith("compacta") else 0
+    # [R 01/12] Volumétrica não encurtada (compacta790): mesma meia-esfera, percurso de 790 cubos
+    NERVO = {"faixa790": 790, "faixa263": 263, "compacta263": 263, "compacta790": 790}[braco]; MODO = 1 if braco.startswith("compacta") else 0
     PRE = os.environ.get("V19_PREFIXO", "teste-c") + f"-{braco}"
     P = pontos.construir(); par = json.loads((V18 / "calibracao.json").read_text())["parametros"]
     x, y, z, banda, posto = iz.faixa(P, lado)
@@ -94,7 +95,7 @@ def main(braco, ouvido, gravs):
         ux, uy, uz = iz.ustr(x, y, z, lado); ux = np.full(len(ux), lado * (iz.MEIA_DIST - NERVO - 1))
         xe, ye, ze = x - lado * NERVO, y.copy(), z.copy(); XFOLHA = int(lado * (iz.MEIA_DIST - NERVO - 1))
     else:                                                      # compacta: meia-esfera, grade 3 x 3 x 3 (coordenadas.py)
-        g = co.compacta(x, y, z, banda, lado); assert co.PERCURSO == NERVO
+        g = co.compacta(x, y, z, banda, lado); assert braco != "compacta263" or co.PERCURSO == NERVO   # o percurso só é condução: a geometria não depende dele (auditoria-coordenadas.md, seção 5)
         xe, ye, ze = g["xyz"][:, 0], g["xyz"][:, 1], g["xyz"][:, 2]; ux, uy, uz = g["ustr"][:, 0], g["ustr"][:, 1], g["ustr"][:, 2]
         XFOLHA = int(g["xf"])
     cap = np.array([len(p["limiar_db"]) for p in P]); off = np.concatenate(([0], np.cumsum(cap)[:-1]))
