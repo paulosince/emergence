@@ -37,9 +37,10 @@ import cena, coclea, pontos, motor as m18
 DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
-_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16}
+_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32}
 assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
 assert not ("marca_recusa" in CORRECOES and "integracao" not in CORRECOES), "a marca na recusa depende da regra B"
+assert not ("glia" in CORRECOES and "ocupacao" not in CORRECOES), "[R 01/12] a correção 07 (glia) usa a 06 (ocupação)"
 assert not ("marca" in CORRECOES and "marca_recusa" in CORRECOES), "[R 30/11] a marca substitui a marca na recusa (saem as três regras antigas)"
 CORR = sum(_BITS[c] for c in CORRECOES)                                               # 0 = V0.19 original, como na rodada principal
 BORDA = os.environ.get("V19_BORDA", "blocos")       # [R 28/11] "continua": entrada calculada de uma vez por apresentação + cóclea com
@@ -107,23 +108,28 @@ def main(braco, ouvido, gravs):
         la0 = np.array([ux.min(), uy.min(), uz.min()], np.int64)
         LUT = np.full(((ux.max() - la0[0]) // 3 + 1, (uy.max() - la0[1]) // 3 + 1, (uz.max() - la0[2]) // 3 + 1), -1, np.int64)
         LUT[(ux - la0[0]) // 3, (uy - la0[1]) // 3, (uz - la0[2]) // 3] = np.arange(NU)
+    # [extensão, correção 07] espaço para Ustr novas (teto de máquina: 4× as iniciais [R]); posições com frações
+    NU0 = NU; NUMAX = 4 * NU0 if CORR & 32 else NU0
+    ux = np.concatenate([np.asarray(ux, float), np.zeros(NUMAX - NU0)]); uy = np.concatenate([np.asarray(uy, float), np.zeros(NUMAX - NU0)])
+    uz = np.concatenate([np.asarray(uz, float), np.zeros(NUMAX - NU0)])
+    nu_n = np.array([NU0], np.int64); log_g = np.zeros((max(NUMAX - NU0, 1), 8))
     E = N + MAXU
     S = dict(ex=np.zeros(E), ey=np.zeros(E), ez=np.zeros(E), eu=np.full(E, -1, np.int64))   # [extensão, correção 06] posições aceitam frações
     S["ex"][:N], S["ey"][:N], S["ez"][:N], S["eu"][:N] = xe, ye, ze, pu
-    mem = np.full((NU, sdom.MAXM), -1, np.int64); nmem = np.zeros(NU, np.int64)
+    mem = np.full((NUMAX, sdom.MAXM), -1, np.int64); nmem = np.zeros(NUMAX, np.int64)
     for i in range(N): mem[pu[i], nmem[pu[i]]] = i; nmem[pu[i]] += 1
-    pslot = np.full((NU, sdom.MAXM, sdom.MAXM), -1, np.int32); lastf = np.full(E, -1e9)
+    pslot = np.full((NUMAX, sdom.MAXM, sdom.MAXM), -1, np.int32); lastf = np.full(E, -1e9)
     cubos = Dict.empty(key_type=types.int64, value_type=types.int64)
     for i in range(N): cubos[int(sdom._chave(int(xe[i]), int(ye[i]), int(ze[i])))] = i
     for U in range(NU): cubos[int(sdom._chave(int(ux[U]), int(uy[U]), int(uz[U])))] = -2 - U
     # [extensão, correção 06] corpos (esferas) indexados por cubo de 20 µm: pontos, Ustr e, depois, Uints
     celas = Dict.empty(key_type=types.int64, value_type=types.int64)
-    b_id = np.full(E + NU + 16, -1, np.int64); b_next = np.full(E + NU + 16, -1, np.int64); b_n = np.zeros(1, np.int64)
+    b_id = np.full(E + NUMAX + 16, -1, np.int64); b_next = np.full(E + NUMAX + 16, -1, np.int64); b_n = np.zeros(1, np.int64)
     def corpos_iniciais(ate):
         celas.clear(); b_n[0] = 0
         if CORR & 16:
             for i in range(N): sdom._por_corpo(i, float(xe[i]), float(ye[i]), float(ze[i]), celas, b_id, b_next, b_n)
-            for U in range(NU): sdom._por_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next, b_n)
+            for U in range(int(nu_n[0])): sdom._por_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next, b_n)
             for i in range(N, ate): sdom._por_corpo(i, float(S["ex"][i]), float(S["ey"][i]), float(S["ez"][i]), celas, b_id, b_next, b_n)
     corpos_iniciais(N)
     A = lambda n, t=np.int64, v=0: np.full(n, v, t)
@@ -151,7 +157,7 @@ def main(braco, ouvido, gravs):
         nonlocal ne, npar, nr
         ser = np.zeros((40, 5))
         ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
-                                    S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, *p_, *r_, *u_,
+                                    S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
                                     float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR)
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
@@ -167,6 +173,7 @@ def main(braco, ouvido, gravs):
                   # [28/11] registros completos e estado da cóclea contínua, para a retomada não perder nada
                   log_s=log_s[:min(cont[15], len(log_s))].copy(), log_f=log_f[:min(cont[12], len(log_f))].copy(),
                   log_r=log_r[:min(cont[6], len(log_r))].copy(), p_t=p_t[:npar].copy(), borda=BORDA,
+                  ux=ux.copy(), uy=uy.copy(), uz=uz.copy(), nu_n=nu_n.copy(), log_g=log_g.copy(),
                   CC=None if CC is None else dict(hist=CC.hist.copy(), zi=[z.copy() for z in CC.zi]))
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
@@ -185,6 +192,8 @@ def main(braco, ouvido, gravs):
         tr_cnt[:N] = st["tr_cnt"]; log_t[:len(st["log_t"])] = st["log_t"]; r_ch[:len(st["r_ch"])] = st["r_ch"]
         for h, v in zip(heap, st["heap"]): h[:len(v)] = v
         glob[:] = st["glob"]
+        if "nu_n" in st:
+            ux[:] = st["ux"]; uy[:] = st["uy"]; uz[:] = st["uz"]; nu_n[:] = st["nu_n"]; log_g[:] = st["log_g"]
         for i in range(N, ne): cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
         corpos_iniciais(ne)
         for nome_, arr_ in (("log_s", log_s), ("log_f", log_f), ("log_r", log_r), ("p_t", p_t)):
@@ -239,7 +248,7 @@ def main(braco, ouvido, gravs):
             ini = fim
         chamar(np.zeros(0), np.zeros(0, np.int64), np.zeros(0), T0 + dur + 0.2)       # termina o que ficou no heap
         inst.append(dict(apresentacao=ap + 1, correcoes=CORRECOES, gravacao=pathlib.Path(grav).stem, inicio=T0, dur=dur, ne=int(ne), nr=int(nr),
-                         uints=int(ne - N), uints_novas=int(ne - ne0), ramos=int(nr), ramos_novos=int(nr - nr0),
+                         uints=int(ne - N), uints_novas=int(ne - ne0), ustr=int(nu_n[0]), ramos=int(nr), ramos_novos=int(nr - nr0),
                          contadores={k: int(v) for k, v in zip(sdom.CONTADORES, cont - c0)},
                          u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy(),
                          rho=r_[16][:nr].copy(), rgan=r_[20][:nr].copy(), rper=r_[21][:nr].copy(), nu=u_[12][N:ne].copy(), nut=u_[13][N:ne].copy()))
@@ -250,7 +259,8 @@ def main(braco, ouvido, gravs):
     np.savez_compressed(DADOS / f"{PRE}-{ouvido}.npz", N=N, px=x, py=y, pz=z, cond=COND, xfolha=XFOLHA, log_s=log_s[:min(cont[15], len(log_s))], log_r=log_r[:min(cont[6], len(log_r))], log_f=log_f[:min(cont[12], len(log_f))], p_a=p_[0][:npar], p_b=p_[1][:npar], p_u=p_[2][:npar], p_t=p_t[:npar], u_nin=u_[11][N:ne], r_atr=r_[3][:nr], r_part=r_[6][:nr],
                         ex=S["ex"][N:ne], ey=S["ey"][N:ne], ez=S["ez"][N:ne], log_u=log_u[:ne - N],
                         r_src=r_[0][:nr], r_dst=r_[1][:nr], r_len=r_[2][:nr], r_ok=r_[5][:nr], r_born=r_[10][:nr], r_f=r_[4][:nr],
-                        r_sem=r_[7][:nr], log_t=log_t[:cont[18]], nervo=NERVO, tr_passos=12 * NERVO, pxe=xe, pye=ye, pze=ze, banda=banda, modo=MODO, braco=braco, ux=ux, uy=uy, uz=uz, pu=pu,
+                        r_sem=r_[7][:nr], log_t=log_t[:cont[18]], nervo=NERVO, tr_passos=12 * NERVO, pxe=xe, pye=ye, pze=ze, banda=banda, modo=MODO, braco=braco, ux=ux[:nu_n[0]], uy=uy[:nu_n[0]], uz=uz[:nu_n[0]], pu=pu,
+                        log_g=log_g[:nu_n[0] - NU0], nu0=NU0, eu=S["eu"][N:ne],
                         **{f"ap{i['apresentacao']}_tr": i.pop("tr") for i in inst},
                         **{f"ap{i['apresentacao']}_rch": i.pop("rch") for i in inst},
                         **{f"ap{i['apresentacao']}_u_nin": i.pop("u_nin") for i in inst},

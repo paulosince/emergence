@@ -206,6 +206,48 @@ def _classifica(x, y, z, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
         return 2, -1
     return 0, -1
 
+# ---- [extensão, correção 07: organização glial; R 01/12] quando a criação de uma Uint "estoura" (a Uint nova não tem onde
+# ser registrada: nenhuma Ustr, Ustr mais próxima a mais de 3 cubos, ou registro cheio), nascem Ustr novas a partir da mais
+# próxima, na direção da Uint: n = ⌈D/6⌉, espaçadas por igual no segmento (n = 1: meio do caminho). Membros antigos ficam onde
+# estão. Sem marca, sem espera, sem freio de proliferação. Teto = proteção de máquina (4× as iniciais), registrado.
+ALCANCE_USTR = 3.0                        # [R "3 cubos"]
+
+@njit(cache=True)
+def _livre(x, y, z, r, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
+    """Uma esfera de raio r em (x, y, z) não se sobrepõe a nenhum corpo (r + raio do corpo ≤ 1, então bastam os cubos vizinhos)."""
+    cx = int(np.floor(x)); cy = int(np.floor(y)); cz = int(np.floor(z))
+    for ox in range(-1, 2):
+        for oy in range(-1, 2):
+            for oz in range(-1, 2):
+                k = _chave(cx + ox, cy + oy, cz + oz)
+                if k not in celas:
+                    continue
+                i = celas[k]
+                while i >= 0:
+                    bx, by, bz, rb = _corpo_pos(b_id[i], N, ex, ey, ez, ux, uy, uz)
+                    if (bx - x) ** 2 + (by - y) ** 2 + (bz - z) ** 2 < (r + rb) ** 2:
+                        return False
+                    i = b_next[i]
+    return True
+
+@njit(cache=True)
+def _lugar_ustr(tx, ty, tz, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
+    """Posição livre mais próxima do ponto alvo para uma Ustr (correção 06: fração quando faz falta): o próprio alvo, ou a
+    melhor da malha de 0,25 cubo a até ±3 cubos (menor distância ao alvo; empate: ordem fixa). Devolve ok, x, y, z."""
+    if _livre(tx, ty, tz, R_USTR, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
+        return True, tx, ty, tz
+    best = 1e18; bx = 0.0; by = 0.0; bz = 0.0; ok = False
+    for i in range(-NPASSO, NPASSO + 1):
+        for j in range(-NPASSO, NPASSO + 1):
+            for k in range(-NPASSO, NPASSO + 1):
+                d = (i * i + j * j + k * k) * PASSO_POS * PASSO_POS
+                if d >= best:
+                    continue
+                x = tx + PASSO_POS * i; y = ty + PASSO_POS * j; z = tz + PASSO_POS * k
+                if _livre(x, y, z, R_USTR, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
+                    best = d; bx = x; by = y; bz = z; ok = True
+    return ok, bx, by, bz
+
 @njit(cache=True)
 def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut):
     """[extensão, correção 3] Marca do ramo rq no instante t. Primeiro aplica à força o que a marca anterior fez desde o último
@@ -255,7 +297,7 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
 @njit(cache=True)
 def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG, fG,
             nervo, modo, LUT, la0,
-            ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n,
+            ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, nu0, log_g,
             p_a, p_b, p_u, p_cnt, p_dmin, p_dmax, p_r0, p_r1, p_nv, p_vr,
             r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next, r_mk, r_mt, r_mi,
             r_rho, r_c, r_cc, r_ct, r_gan, r_per, d_head, d_next,
@@ -488,11 +530,72 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                 dd = (ux[uu] - gx) ** 2 + (uy[uu] - gy) ** 2 + (uz[uu] - gz) ** 2
                                 if dd < bd:
                                     bd = dd; bu = uu
-                        eu[uint] = bu
-                        if bu >= 0 and nmem[bu] < MAXM:
-                            mem[bu, nmem[bu]] = uint; nmem[bu] += 1
+                        if corr & 32:
+                            # [extensão, correção 07] Ustr novas também concorrem (mais próxima; empate fica com a anterior)
+                            cgx = int(np.floor(gx)); cgy = int(np.floor(gy)); cgz = int(np.floor(gz))
+                            for ox in range(-3, 4):
+                                for oy in range(-3, 4):
+                                    for oz in range(-3, 4):
+                                        k9 = _chave(cgx + ox, cgy + oy, cgz + oz)
+                                        if k9 not in celas:
+                                            continue
+                                        i9 = celas[k9]
+                                        while i9 >= 0:
+                                            c9 = b_id[i9]
+                                            if c9 <= -2 and (-2 - c9) >= nu0:
+                                                uu = -2 - c9
+                                                dd = (ux[uu] - gx) ** 2 + (uy[uu] - gy) ** 2 + (uz[uu] - gz) ** 2
+                                                if dd < bd:
+                                                    bd = dd; bu = uu
+                                            i9 = b_next[i9]
+                        estouro = False; mot = -1
+                        if corr & 32:
+                            estouro = bu < 0 or bd > ALCANCE_USTR * ALCANCE_USTR or nmem[bu] >= MAXM
+                        if estouro:
+                            if bu < 0:
+                                cont[38] += 1
+                                for uu in range(nu_n[0]):          # raro: a Ustr mais próxima de todas
+                                    dd = (ux[uu] - gx) ** 2 + (uy[uu] - gy) ** 2 + (uz[uu] - gz) ** 2
+                                    if dd < bd:
+                                        bd = dd; bu = uu
+                                mot = 0
+                            elif bd > ALCANCE_USTR * ALCANCE_USTR:
+                                cont[39] += 1; mot = 1
+                            else:
+                                cont[40] += 1; mot = 2
+                            mae = bu; Dm = np.sqrt(bd)
+                            nn = max(1, int(np.ceil(Dm / (2.0 * ALCANCE_USTR) - 1e-12)))
+                            if nu_n[0] + nn > ux.shape[0]:
+                                cont[42] += 1              # teto de máquina: a Uint fica sem registro (como antes da correção)
+                                eu[uint] = bu; cont[11] += 1
+                            else:
+                                ult = -1
+                                for jj9 in range(1, nn + 1):
+                                    fr9 = (2.0 * jj9 - 1.0) / (2.0 * nn)
+                                    tx = ux[mae] + fr9 * (gx - ux[mae]); ty = uy[mae] + fr9 * (gy - uy[mae]); tz = uz[mae] + fr9 * (gz - uz[mae])
+                                    ok9, px9, py9, pz9 = _lugar_ustr(tx, ty, tz, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next)
+                                    if not ok9:
+                                        cont[43] += 1
+                                        break
+                                    U9 = nu_n[0]; nu_n[0] += 1
+                                    ux[U9] = px9; uy[U9] = py9; uz[U9] = pz9; nmem[U9] = 0
+                                    _por_corpo(-2 - U9, px9, py9, pz9, celas, b_id, b_next, b_n)
+                                    cont[41] += 1
+                                    lg = U9 - nu0
+                                    if lg < log_g.shape[0]:
+                                        log_g[lg, 0] = t; log_g[lg, 1] = px9; log_g[lg, 2] = py9; log_g[lg, 3] = pz9
+                                        log_g[lg, 4] = mae; log_g[lg, 5] = mot; log_g[lg, 6] = jj9; log_g[lg, 7] = nn
+                                    ult = U9
+                                if ult >= 0:
+                                    eu[uint] = ult; mem[ult, 0] = uint; nmem[ult] = 1
+                                else:
+                                    eu[uint] = bu; cont[11] += 1
                         else:
-                            cont[11] += 1
+                            eu[uint] = bu
+                            if bu >= 0 and nmem[bu] < MAXM:
+                                mem[bu, nmem[bu]] = uint; nmem[bu] += 1
+                            else:
+                                cont[11] += 1
                         u_q[uint] = 1.0; u_s[uint] = 1.0; u_qt[uint] = 0.0
                         u_refr[uint] = -1.0; u_pend[uint] = -1.0; u_last[uint] = -1.0
                         u_nu[uint] = KAPPA; u_nut[uint] = t        # [extensão, correção 3; A] a Uint nasce no alvo
@@ -716,4 +819,5 @@ CONTADORES = ["emissões", "incidências que não integraram", "incidências que
               "coincidências em pares já integrados (sem novas candidatas)", "sem lugar (território cheio ou capacidade esgotada)",
               "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território", "integrações recusadas (uma só emissão)", "marcas na recusa", "reduções por marca na recusa",
               "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)",
-              "buscas sem centro de cubo livre (correção 06)", "Uints em posição com fração (correção 06)"]
+              "buscas sem centro de cubo livre (correção 06)", "Uints em posição com fração (correção 06)",
+              "estouros: sem Ustr (correção 07)", "estouros: fora do alcance (correção 07)", "estouros: registro cheio (correção 07)", "Ustr novas (correção 07)", "teto de Ustr acionado (correção 07)", "Ustr nova sem lugar livre (correção 07)"]
