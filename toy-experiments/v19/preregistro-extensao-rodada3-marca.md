@@ -143,3 +143,4 @@ Tempo das fumaças: a regra nova custa ~10–25% a mais por segundo de som.
 - Depois do fim dos três braços.
 - As medidas pré-registradas (`medida_principal.py ext3 …`), M1–M5, a comparação com a rodada 2 e a principal, e o controle.
 - Os números vão sem leitura.
+- **Resultado:** [resultado-extensao-rodada3-marca.md](resultado-extensao-rodada3-marca.md). Tempo real: 5 h 39 min (30/11 20:24 – 01/12 02:03).
