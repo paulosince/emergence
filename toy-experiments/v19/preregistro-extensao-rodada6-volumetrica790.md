@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 6
 
-**Estado: RASCUNHO**, à espera de aprovação do responsável.
+**Estado: CONGELADO** em 01/12/2026, por Paulo: "Congela e roda agora". Previsões: "Aprovo". **Código congelado:** commit `60e9844`.
 
 Marcas: [R] decisão do responsável; [C] Clara; [A] proposta da Claudia; [M] medido antes desta rodada.
 
@@ -31,7 +31,7 @@ Fumaças, gravação de Alciatore:
 - **45 s:** nenhuma Uint. As fibras de 790 cubos ainda não estavam prontas, como na Planar.
 - **90 s:** 7.193 Uints, 7.730 disparos, nenhum estouro. Contadores de caso-limite em 0 (sem centro de cubo livre, Uints com fração, estouros sem Ustr, teto, Ustr sem lugar).
 
-## 2. Previsões [A, a aprovar]
+## 2. Previsões [A; R 01/12: "Aprovo"]
 
 As mesmas da rodada 5, para a nova configuração. A direção dos efeitos nas representações fica em aberto.
 
@@ -58,7 +58,7 @@ A G2 (expansão na Volumétrica encurtada) não se aplica tal como foi escrita. 
 
 - Um braço só. Script `dados/rodar-ext6.sh`.
 - **Tempo estimado [E]:** ~2 h 30 min a 3 h (a Planar levou 2 h 33 min sozinha na rodada 5).
-- **Commit congelado:** *a preencher*.
+- **Commit congelado:** `60e9844`.
 
 ## 4. Análise
 
