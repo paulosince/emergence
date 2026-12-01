@@ -54,7 +54,7 @@ Nas duas configurações, ao fim da 5ª apresentação:
 
 - Script `dados/rodar-ext7.sh`: os dois braços em paralelo.
 - **Tempo estimado [E]:** ~3 h (rodada 5: 2 h 50 min a Volumétrica encurtada; rodada 6: 2 h 19 min a não encurtada sozinha).
-- **Commit congelado:** *a preencher*.
+- **Commit congelado:** `1818505` (motor, análise e este pré-registro).
 
 ## 5. Análise
 
