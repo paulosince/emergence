@@ -322,3 +322,8 @@
   - Regra decidida por Paulo: Ustr nascem quando a criação de uma Uint estoura (sem registro ou além de 3 cubos), na direção da Uint, sem marca nem freio de proliferação.
   - Resultado (sem leitura): G1–G4 confirmam nas três configurações; a criação de Uints, os estouros e a criação de Ustr caem da 2ª para a 5ª apresentação sem o teto acionar; reutilização sem queda.
   - O que falta para alegar: leitura com a Clara; ablações; replicação; e a pergunta de causalidade que a orientação deixa em aberto.
+- **Correção Tiamat da V0.19: Upro única por par dirigido (01/12) [R regra; T e M verificação]** (`toy-experiments/v19/orientacao-tiamat-upro-unica.md`; `verificacao-tiamat.md`).
+  - Regra (Paulo e Clara): uma Upro de A para B; outros percursos são ramos dela; a família inteira com dispersão de atraso abaixo de 0,2 ms, para que as cabeças de uma emissão somem magnitude sem virar recepções a mais.
+  - O que existe na literatura: não pesquisado nesta etapa (a orientação não cita fontes; ramificação axonal e dispersão de condução seriam o ponto de partida).
+  - Evidência [T/M]: casos mínimos no motor passam; com dispersão de 4 cubos (como era) a mesma emissão gera disparo indevido ou entra em dois episódios. Fumaça de 45 s: 0 duplicatas, dispersão máxima 0,133 ms, disparos 881 contra 3.340.
+  - O que falta para alegar: a rodada 7 (pré-registro em rascunho); o embasamento neurobiológico da garantia; a lacuna das origens do nervo.
