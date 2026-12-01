@@ -318,3 +318,7 @@
   - O que seria nosso: uma regra local única para densificação e expansão, disparada por demanda não atendida (fracassos que a Ustr não pôde comparar), em que a Ustr vizinha adota a região nova antes de existir glia ali, o que evita a circularidade.
   - Evidência medida [M]: territórios saturados em ~10% das Ustr na Planar e na Planar encurtada (~16% das Uints fora do registro); Uints além da grade na Volumétrica encurtada (3,4%); índice sentinela latente no código.
   - O que falta para alegar: decisão do mecanismo e dos parâmetros; a campanha estática × dinâmica.
+- **Rodada 5 da extensão da V0.19: correção 07, organização glial (01/12) [M]** (`toy-experiments/v19/resultado-extensao-rodada5-glia.md`).
+  - Regra decidida por Paulo: Ustr nascem quando a criação de uma Uint estoura (sem registro ou além de 3 cubos), na direção da Uint, sem marca nem freio de proliferação.
+  - Resultado (sem leitura): G1–G4 confirmam nas três configurações; a criação de Uints, os estouros e a criação de Ustr caem da 2ª para a 5ª apresentação sem o teto acionar; reutilização sem queda.
+  - O que falta para alegar: leitura com a Clara; ablações; replicação; e a pergunta de causalidade que a orientação deixa em aberto.

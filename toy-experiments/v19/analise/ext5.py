@@ -90,7 +90,7 @@ for b in BR:
                            uints_com_fracao=sum(K(res, "Uints em posição com fração (correção 06)")))
     if RU and RU_REF and b in RU and b in RU_REF:
         dif = [a - c for a, c in zip(RU[b], RU_REF[b])]
-        r["reuso_previsao1"] = dict(rodada=RU[b], referencia=RU_REF[b], diferenca_pp=dif, cai_mais_de_1pp=any(x < -1.0 for x in dif[1:]))
+        r["reuso_previsao1"] = dict(rodada=RU[b], referencia=RU_REF[b], diferenca_pp=dif, cai_mais_de_1pp=any(x < -0.01 for x in dif[1:]))   # frações 0–1: 1 ponto percentual = 0,01
     R[b] = r
 OUT.mkdir(exist_ok=True)
 (OUT / f"ext-{PRE}-G.json").write_text(json.dumps(R, ensure_ascii=False, indent=1))

@@ -105,3 +105,4 @@ Por configuração, ao fim da 5ª apresentação, salvo indicação.
 - Script versionado `analise/ext5.py`: G1–G4, as séries por janela e a comparação com a rodada 3.
 - Depois, as medidas pré-registradas e o controle.
 - Números sem leitura.
+- **Resultado:** [resultado-extensao-rodada5-glia.md](resultado-extensao-rodada5-glia.md). Tempo real: 5 h 23 min (12:07–17:30 UTC).
