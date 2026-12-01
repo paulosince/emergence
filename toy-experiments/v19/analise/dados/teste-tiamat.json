@@ -1,0 +1,202 @@
+{
+ "caso 2 · duas cabeças": {
+  "disparos_B": 0,
+  "chegadas_B": 2,
+  "integracoes": 0,
+  "recusas_uma_emissao": 1,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [],
+  "esperado": "chegadas = 2, disparos de B = 0",
+  "passou": true
+ },
+ "caso 2 · três cabeças": {
+  "disparos_B": 0,
+  "chegadas_B": 3,
+  "integracoes": 0,
+  "recusas_uma_emissao": 2,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [],
+  "esperado": "chegadas = 3, disparos de B = 0",
+  "passou": true
+ },
+ "caso 3 · dispersão 2 cubos (0,133 ms)": {
+  "disparos_B": 0,
+  "chegadas_B": 4,
+  "integracoes": 0,
+  "recusas_uma_emissao": 2,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [],
+  "esperado": "nenhuma janela de B com as duas emissões: 0 disparos",
+  "passou": true
+ },
+ "caso 3 · dispersão 3 cubos (0,200 ms, fronteira)": {
+  "disparos_B": 0,
+  "chegadas_B": 4,
+  "integracoes": 0,
+  "recusas_uma_emissao": 2,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [],
+  "esperado": "fora da garantia: as duas emissões podem se juntar",
+  "passou": null
+ },
+ "caso 3 · dispersão 4 cubos (0,267 ms)": {
+  "disparos_B": 1,
+  "chegadas_B": 4,
+  "integracoes": 1,
+  "recusas_uma_emissao": 1,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [
+   [
+    0.0021000000000000003,
+    4.0,
+    1.0,
+    2199023255552.0,
+    1.3043478260869565,
+    0.0012666666666666668
+   ],
+   [
+    0.0021000000000000003,
+    4.0,
+    0.0,
+    2199023255553.0,
+    1.3043478260869565,
+    0.0021000000000000003
+   ]
+  ],
+  "esperado": "fora da garantia: as duas emissões podem se juntar",
+  "passou": null
+ },
+ "caso 4 · dispersão 2 cubos": {
+  "disparos_B": 1,
+  "chegadas_B": 4,
+  "integracoes": 1,
+  "recusas_uma_emissao": 0,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [
+   [
+    0.001,
+    4.0,
+    0.0,
+    2199023255552.0,
+    0.6521739130434783,
+    0.001
+   ],
+   [
+    0.001,
+    4.0,
+    2.0,
+    2199023255553.0,
+    0.9782608695652174,
+    0.001
+   ]
+  ],
+  "esperado": "1 disparo (só o 1º episódio)",
+  "passou": true
+ },
+ "caso 4 · dispersão 3 cubos (fronteira)": {
+  "disparos_B": 1,
+  "chegadas_B": 4,
+  "integracoes": 1,
+  "recusas_uma_emissao": 0,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [
+   [
+    0.001,
+    4.0,
+    0.0,
+    2199023255552.0,
+    0.6521739130434783,
+    0.001
+   ],
+   [
+    0.001,
+    4.0,
+    2.0,
+    2199023255553.0,
+    0.9782608695652174,
+    0.001
+   ]
+  ],
+  "esperado": "fora da garantia: a cabeça longa pode entrar no 2º episódio",
+  "passou": null
+ },
+ "caso 4 · dispersão 4 cubos": {
+  "disparos_B": 2,
+  "chegadas_B": 4,
+  "integracoes": 2,
+  "recusas_uma_emissao": 0,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [
+   [
+    0.001,
+    4.0,
+    0.0,
+    2199023255552.0,
+    0.6521739130434783,
+    0.001
+   ],
+   [
+    0.001,
+    4.0,
+    2.0,
+    2199023255553.0,
+    0.9782608695652174,
+    0.001
+   ],
+   [
+    0.002101,
+    4.0,
+    1.0,
+    2199023255552.0,
+    0.6521739130434783,
+    0.0012666666666666668
+   ],
+   [
+    0.002101,
+    4.0,
+    3.0,
+    2199023255554.0,
+    1.3043478260869565,
+    0.002101
+   ]
+  ],
+  "esperado": "fora da garantia: a cabeça longa pode entrar no 2º episódio",
+  "passou": null
+ },
+ "caso 5 · A e C independentes": {
+  "disparos_B": 1,
+  "chegadas_B": 2,
+  "integracoes": 1,
+  "recusas_uma_emissao": 0,
+  "cabecas_mesma_emissao": 0,
+  "participacoes": [
+   [
+    0.00105,
+    4.0,
+    0.0,
+    2199023255552.0,
+    0.9782608695652174,
+    0.001
+   ],
+   [
+    0.00105,
+    4.0,
+    1.0,
+    2199023255553.0,
+    0.9782608695652174,
+    0.00105
+   ]
+  ],
+  "esperado": "1 disparo",
+  "passou": true
+ },
+ "caso 6 · criação na fronteira": {
+  "resultado": {
+   "2 cubos (0.1333 ms)": "admitido",
+   "3 cubos (0.2000 ms)": "barrado",
+   "4 cubos (0.2667 ms)": "barrado"
+  },
+  "esperado": "2 admitido; 3 e 4 barrados",
+  "passou": true
+ }
+}

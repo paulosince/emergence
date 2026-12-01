@@ -212,6 +212,12 @@ def _classifica(x, y, z, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
 # estão. Sem marca, sem espera, sem freio de proliferação. Teto = proteção de máquina (4× as iniciais), registrado.
 ALCANCE_USTR = 3.0                        # [R "3 cubos"]
 
+# ---- [extensão, correção Tiamat; R 01/12; orientacao-tiamat-upro-unica.md] no máximo uma Upro por par dirigido A → B; outro
+# percurso vira ramo da mesma Upro (reencontrado, nunca duplicado); a família inteira (ramo-base e cabeças) fica com dispersão
+# de atraso estritamente abaixo de 0,2 ms (= 3 cubos à velocidade basal: 2 cubos passam, 3 não) [R "Sim, na criação"];
+# cabeças da mesma emissão somam magnitude dentro da janela [R "Manter a soma e documentar"].
+DISP_MAX = 0.2e-3
+
 @njit(cache=True)
 def _livre(x, y, z, r, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
     """Uma esfera de raio r em (x, y, z) não se sobrepõe a nenhum corpo (r + raio do corpo ≤ 1, então bastam os cubos vizinhos)."""
@@ -297,7 +303,7 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
 @njit(cache=True)
 def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG, fG,
             nervo, modo, LUT, la0,
-            ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, nu0, log_g,
+            ex, ey, ez, eu, mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, nu0, log_g, log_p,
             p_a, p_b, p_u, p_cnt, p_dmin, p_dmax, p_r0, p_r1, p_nv, p_vr,
             r_src, r_dst, r_len, r_atr, r_f, r_ok, r_part, r_sem, r_head, r_next, r_born, a_head, a_next, r_mk, r_mt, r_mi,
             r_rho, r_c, r_cc, r_ct, r_gan, r_per, d_head, d_next,
@@ -675,6 +681,25 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                     break
                             if ja:
                                 continue
+                            if corr & 64:
+                                # [extensão, Tiamat] procura na família A → B inteira (todos os pares): reencontro ou garantia temporal
+                                atn = r_atr[base] + abs(jj) * CUBO_S
+                                fmn = atn; fmx = atn; dup9 = False
+                                x9 = a_head[src]
+                                while x9 >= 0:
+                                    if r_dst[x9] == p_u[pi]:
+                                        if r_len[x9] == Lv:
+                                            dup9 = True
+                                            break
+                                        if r_atr[x9] < fmn: fmn = r_atr[x9]
+                                        if r_atr[x9] > fmx: fmx = r_atr[x9]
+                                    x9 = a_next[x9]
+                                if dup9:
+                                    cont[44] += 1          # reencontro: o percurso já existe na família
+                                    continue
+                                if fmx - fmn >= DISP_MAX - 1e-12:
+                                    cont[45] += 1          # barrado pela garantia temporal (dispersão ≥ 0,2 ms)
+                                    continue
                             rr = nr; nr += 1
                             r_src[rr] = src; r_dst[rr] = p_u[pi]; r_len[rr] = Lv
                             r_atr[rr] = r_atr[base] + abs(jj) * CUBO_S
@@ -772,6 +797,28 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                 cont[29] += 1
                     continue
             if v >= LIMIAR:
+                if corr & 64:
+                    # [extensão, Tiamat] registro: cabeças da mesma emissão somadas; integração com uma origem só (lacuna do nervo)
+                    s0 = -1; nsrc = 1; rep9 = False
+                    for q3 in range(nn):
+                        dt = t - u_ring_t[u - N, q3]
+                        if dt < 0.0 or dt > J_LENTA:
+                            continue
+                        sq = r_src[u_ring_r[u - N, q3]]
+                        if s0 < 0:
+                            s0 = sq
+                        elif sq != s0:
+                            nsrc = 2
+                        if not rep9:
+                            for q5 in range(q3):
+                                dt5 = t - u_ring_t[u - N, q5]
+                                if dt5 >= 0.0 and dt5 <= J_LENTA and u_ring_i[u - N, q5] == u_ring_i[u - N, q3]:
+                                    rep9 = True
+                                    break
+                    if rep9:
+                        cont[46] += 1
+                    if nsrc == 1:
+                        cont[47] += 1
                 # integração: participam as chegadas na janela; disparo 0,6 ms depois
                 for q3 in range(nn):
                     dt = t - u_ring_t[u - N, q3]
@@ -785,6 +832,12 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                         r_f[rq] += GANHO
                     integ[u_ring_i[u - N, q3] & MASK] = 1
                     cont[8] += 1
+                    if corr & 64:
+                        # [extensão, Tiamat] registro amostral: episódio (instante, Uint), ramo, emissão, magnitude, instante da chegada
+                        if cont[48] < log_p.shape[0]:
+                            log_p[cont[48], 0] = t; log_p[cont[48], 1] = u; log_p[cont[48], 2] = rq
+                            log_p[cont[48], 3] = u_ring_i[u - N, q3]; log_p[cont[48], 4] = u_ring_a[u - N, q3]; log_p[cont[48], 5] = u_ring_t[u - N, q3]
+                        cont[48] += 1
                 u_pend[u] = t + T_DISPARO
                 nh = _push(nh, ht, hk, ha, hb, hc, hw, t + T_DISPARO, 1, u, 0, 0, 0.0)
             continue
@@ -820,4 +873,5 @@ CONTADORES = ["emissões", "incidências que não integraram", "incidências que
               "disparos de Uint", "incidências de Uint sem id (capacidade)", "heap cheio", "passos de crescimento registrados", "chegadas na janela de observação", "parou no ponto (fibra ainda crescendo)", "marcas de crescimento das fibras", "parou numa Uint sem integrar", "parou sem ramo adiante (ponta da fibra ou Uint)", "desceu por ramos", "entrou na fibra", "busca sem cubo admissível (sem Uint)", "busca com cubo admissível fora da folha", "Uint escolhida fora da folha", "fracassos de Uint fora da lista do território", "integrações recusadas (uma só emissão)", "marcas na recusa", "reduções por marca na recusa",
               "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)",
               "buscas sem centro de cubo livre (correção 06)", "Uints em posição com fração (correção 06)",
-              "estouros: sem Ustr (correção 07)", "estouros: fora do alcance (correção 07)", "estouros: registro cheio (correção 07)", "Ustr novas (correção 07)", "teto de Ustr acionado (correção 07)", "Ustr nova sem lugar livre (correção 07)"]
+              "estouros: sem Ustr (correção 07)", "estouros: fora do alcance (correção 07)", "estouros: registro cheio (correção 07)", "Ustr novas (correção 07)", "teto de Ustr acionado (correção 07)", "Ustr nova sem lugar livre (correção 07)",
+              "tentativas de ramo que reencontraram a família (Tiamat)", "tentativas de ramo barradas pela garantia temporal (Tiamat)", "integrações com cabeças da mesma emissão (Tiamat)", "integrações de uma origem só (Tiamat)", "participações registradas (Tiamat)"]

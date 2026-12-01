@@ -37,7 +37,7 @@ import cena, coclea, pontos, motor as m18
 DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
-_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32}
+_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32, "tiamat": 64}
 assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
 assert not ("marca_recusa" in CORRECOES and "integracao" not in CORRECOES), "a marca na recusa depende da regra B"
 assert not ("glia" in CORRECOES and "ocupacao" not in CORRECOES), "[R 01/12] a correção 07 (glia) usa a 06 (ocupação)"
@@ -114,6 +114,8 @@ def main(braco, ouvido, gravs):
     ux = np.concatenate([np.asarray(ux, float), np.zeros(NUMAX - NU0)]); uy = np.concatenate([np.asarray(uy, float), np.zeros(NUMAX - NU0)])
     uz = np.concatenate([np.asarray(uz, float), np.zeros(NUMAX - NU0)])
     nu_n = np.array([NU0], np.int64); log_g = np.zeros((max(NUMAX - NU0, 1), 8))
+    # [extensão, Tiamat] registro amostral das participações (as primeiras V19_LOGP)
+    log_p = np.zeros((int(os.environ.get("V19_LOGP", 2_000_000)) if CORR & 64 else 1, 6))
     E = N + MAXU
     S = dict(ex=np.zeros(E), ey=np.zeros(E), ez=np.zeros(E), eu=np.full(E, -1, np.int64))   # [extensão, correção 06] posições aceitam frações
     S["ex"][:N], S["ey"][:N], S["ez"][:N], S["eu"][:N] = xe, ye, ze, pu
@@ -158,7 +160,7 @@ def main(braco, ouvido, gravs):
         nonlocal ne, npar, nr
         ser = np.zeros((40, 5))
         ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
-                                    S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, *p_, *r_, *u_,
+                                    S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, log_p, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
                                     float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR)
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
@@ -261,7 +263,7 @@ def main(braco, ouvido, gravs):
                         ex=S["ex"][N:ne], ey=S["ey"][N:ne], ez=S["ez"][N:ne], log_u=log_u[:ne - N],
                         r_src=r_[0][:nr], r_dst=r_[1][:nr], r_len=r_[2][:nr], r_ok=r_[5][:nr], r_born=r_[10][:nr], r_f=r_[4][:nr],
                         r_sem=r_[7][:nr], log_t=log_t[:cont[18]], nervo=NERVO, tr_passos=12 * NERVO, pxe=xe, pye=ye, pze=ze, banda=banda, modo=MODO, braco=braco, ux=ux[:nu_n[0]], uy=uy[:nu_n[0]], uz=uz[:nu_n[0]], pu=pu,
-                        log_g=log_g[:nu_n[0] - NU0], nu0=NU0, eu=S["eu"][N:ne],
+                        log_g=log_g[:nu_n[0] - NU0], nu0=NU0, eu=S["eu"][N:ne], log_p=log_p[:min(cont[48], len(log_p))],
                         **{f"ap{i['apresentacao']}_tr": i.pop("tr") for i in inst},
                         **{f"ap{i['apresentacao']}_rch": i.pop("rch") for i in inst},
                         **{f"ap{i['apresentacao']}_u_nin": i.pop("u_nin") for i in inst},
