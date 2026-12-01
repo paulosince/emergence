@@ -1,0 +1,158 @@
+{
+ "faixa790": {
+  "ext2": {
+   "uints": 54693,
+   "pares": 101953,
+   "ramos_habilitados": 212977,
+   "disparos_por_apresentacao": [
+    281326,
+    1237869,
+    1698178,
+    980558,
+    569629
+   ],
+   "totais": {
+    "disparos de Uint": 4767560,
+    "comparações": 898529941,
+    "participações (promoções)": 36822572,
+    "punições": 68847068,
+    "integrações recusadas (uma só emissão)": 10584,
+    "intervalos da marca acima de θp": 0,
+    "intervalos da marca só acima de θd": 0,
+    "chegadas com acúmulo só de chegadas ≥ θd": 0,
+    "chegadas com acúmulo só de chegadas ≥ θp": 0,
+    "marcas do disparo nos aferentes": 0,
+    "marcas fora de ordem (dt < 0)": 0
+   }
+  },
+  "ext3": {
+   "uints": 55947,
+   "pares": 105374,
+   "ramos_habilitados": 201006,
+   "disparos_por_apresentacao": [
+    190326,
+    637473,
+    820510,
+    709659,
+    401786
+   ],
+   "totais": {
+    "disparos de Uint": 2759754,
+    "comparações": 900080000,
+    "participações (promoções)": 25654943,
+    "punições": 0,
+    "integrações recusadas (uma só emissão)": 63352,
+    "intervalos da marca acima de θp": 119881189,
+    "intervalos da marca só acima de θd": 34698871,
+    "chegadas com acúmulo só de chegadas ≥ θd": 30646,
+    "chegadas com acúmulo só de chegadas ≥ θp": 7154,
+    "marcas do disparo nos aferentes": 28218978,
+    "marcas fora de ordem (dt < 0)": 0
+   }
+  }
+ },
+ "faixa263": {
+  "ext2": {
+   "uints": 61658,
+   "pares": 117717,
+   "ramos_habilitados": 230861,
+   "disparos_por_apresentacao": [
+    1014971,
+    1515477,
+    1856195,
+    1264467,
+    660843
+   ],
+   "totais": {
+    "disparos de Uint": 6311953,
+    "comparações": 995586508,
+    "participações (promoções)": 49122301,
+    "punições": 91318617,
+    "integrações recusadas (uma só emissão)": 13561,
+    "intervalos da marca acima de θp": 0,
+    "intervalos da marca só acima de θd": 0,
+    "chegadas com acúmulo só de chegadas ≥ θd": 0,
+    "chegadas com acúmulo só de chegadas ≥ θp": 0,
+    "marcas do disparo nos aferentes": 0,
+    "marcas fora de ordem (dt < 0)": 0
+   }
+  },
+  "ext3": {
+   "uints": 63928,
+   "pares": 127155,
+   "ramos_habilitados": 224377,
+   "disparos_por_apresentacao": [
+    488525,
+    929772,
+    1012713,
+    960940,
+    470993
+   ],
+   "totais": {
+    "disparos de Uint": 3862943,
+    "comparações": 997784819,
+    "participações (promoções)": 35526114,
+    "punições": 0,
+    "integrações recusadas (uma só emissão)": 82825,
+    "intervalos da marca acima de θp": 164122012,
+    "intervalos da marca só acima de θd": 49152237,
+    "chegadas com acúmulo só de chegadas ≥ θd": 27281,
+    "chegadas com acúmulo só de chegadas ≥ θp": 6996,
+    "marcas do disparo nos aferentes": 38745210,
+    "marcas fora de ordem (dt < 0)": 0
+   }
+  }
+ },
+ "compacta263": {
+  "ext2": {
+   "uints": 41341,
+   "pares": 71105,
+   "ramos_habilitados": 142432,
+   "disparos_por_apresentacao": [
+    289945,
+    458761,
+    460179,
+    292156,
+    258204
+   ],
+   "totais": {
+    "disparos de Uint": 1759245,
+    "comparações": 1000019934,
+    "participações (promoções)": 14731483,
+    "punições": 30822076,
+    "integrações recusadas (uma só emissão)": 12162,
+    "intervalos da marca acima de θp": 0,
+    "intervalos da marca só acima de θd": 0,
+    "chegadas com acúmulo só de chegadas ≥ θd": 0,
+    "chegadas com acúmulo só de chegadas ≥ θp": 0,
+    "marcas do disparo nos aferentes": 0,
+    "marcas fora de ordem (dt < 0)": 0
+   }
+  },
+  "ext3": {
+   "uints": 46219,
+   "pares": 86881,
+   "ramos_habilitados": 162287,
+   "disparos_por_apresentacao": [
+    274894,
+    560223,
+    649714,
+    598009,
+    265965
+   ],
+   "totais": {
+    "disparos de Uint": 2348805,
+    "comparações": 999415055,
+    "participações (promoções)": 20575186,
+    "punições": 0,
+    "integrações recusadas (uma só emissão)": 227238,
+    "intervalos da marca acima de θp": 106146428,
+    "intervalos da marca só acima de θd": 36288913,
+    "chegadas com acúmulo só de chegadas ≥ θd": 15480,
+    "chegadas com acúmulo só de chegadas ≥ θp": 3565,
+    "marcas do disparo nos aferentes": 23881742,
+    "marcas fora de ordem (dt < 0)": 0
+   }
+  }
+ }
+}

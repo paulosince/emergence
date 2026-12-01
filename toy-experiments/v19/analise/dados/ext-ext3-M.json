@@ -1,0 +1,263 @@
+{
+ "compacta263": {
+  "M1": {
+   "spearman": -0.4110692822140054,
+   "spearman_ref": -0.4606960064408544,
+   "sobe": true,
+   "forte_positivo": false
+  },
+  "M2": {
+   "parcela": 0.3290651427433489,
+   "parcela_ref": 0.33519686397345944,
+   "uniforme": 0.32792918902279844,
+   "uniforme_ref": 0.3109040006529037,
+   "grupos": 34441,
+   "grupos_ref": 30765,
+   "sobe": false
+  },
+  "M3": {
+   "fracao_nunca_participaram_rho_maior_055": 0.0023927392739273926,
+   "n_nunca": 36360,
+   "confirma": true
+  },
+  "M4": {
+   "ritmo_medio_das_que_disparam_por_apresentacao": [
+    0.16607555647080974,
+    0.27328697759548554,
+    0.3427542562440387,
+    0.29575474684170333,
+    0.12420192099344725
+   ],
+   "faixa": [
+    0.11,
+    0.99
+   ],
+   "confirma": true
+  },
+  "M5": {
+   "fracao_rho_menor_01": 0.20947041881749276,
+   "fracao_rho_maior_09": 0.0023743886720074994,
+   "confirma": true
+  },
+  "rho_percentis_1_10_50_90_99": [
+   0.014706387098068548,
+   0.05123843623809749,
+   0.3417024266467788,
+   0.6046021923712083,
+   0.8331718700342312
+  ],
+  "ramos_considerados": 162147,
+  "contadores_totais": {
+   "emissões": 1057360170,
+   "incidências que não integraram": 999415055,
+   "incidências que integraram (desceram por ramo)": 4811374,
+   "coincidências": 372118319,
+   "comparações": 999415055,
+   "pares": 86881,
+   "ramos que passaram a funcionar": 162287,
+   "variantes criadas": 252849,
+   "participações (promoções)": 20575186,
+   "punições": 0,
+   "coincidências em pares já integrados (sem novas candidatas)": 301227774,
+   "sem lugar (território cheio ou capacidade esgotada)": 0,
+   "disparos de Uint": 2348805,
+   "incidências de Uint sem id (capacidade)": 0,
+   "heap cheio": 0,
+   "passos de crescimento registrados": 1201061,
+   "chegadas na janela de observação": 0,
+   "parou no ponto (fibra ainda crescendo)": 53133741,
+   "marcas de crescimento das fibras": 183634,
+   "parou numa Uint sem integrar": 977644188,
+   "parou sem ramo adiante (ponta da fibra ou Uint)": 21770867,
+   "desceu por ramos": 982455562,
+   "entrou na fibra": 1001877624,
+   "busca sem cubo admissível (sem Uint)": 0,
+   "busca com cubo admissível fora da folha": 86881,
+   "Uint escolhida fora da folha": 83949,
+   "fracassos de Uint fora da lista do território": 0,
+   "integrações recusadas (uma só emissão)": 227238,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "intervalos da marca acima de θp": 106146428,
+   "intervalos da marca só acima de θd": 36288913,
+   "chegadas com acúmulo só de chegadas ≥ θd": 15480,
+   "chegadas com acúmulo só de chegadas ≥ θp": 3565,
+   "marcas do disparo nos aferentes": 23881742,
+   "marcas fora de ordem (dt < 0)": 0
+  }
+ },
+ "faixa263": {
+  "M1": {
+   "spearman": -0.4192310432396704,
+   "spearman_ref": -0.34410543297863466,
+   "sobe": false,
+   "forte_positivo": false
+  },
+  "M2": {
+   "parcela": 0.3200042555252391,
+   "parcela_ref": 0.34605394389966,
+   "uniforme": 0.3188577210931289,
+   "uniforme_ref": 0.31567808435819683,
+   "grupos": 50729,
+   "grupos_ref": 53747,
+   "sobe": false
+  },
+  "M3": {
+   "fracao_nunca_participaram_rho_maior_055": 0.003358038905279317,
+   "n_nunca": 41691,
+   "confirma": true
+  },
+  "M4": {
+   "ritmo_medio_das_que_disparam_por_apresentacao": [
+    0.2038750529590697,
+    0.32844385412103827,
+    0.4085417903800475,
+    0.36957752459132404,
+    0.16697616211463737
+   ],
+   "faixa": [
+    0.11,
+    0.99
+   ],
+   "confirma": true
+  },
+  "M5": {
+   "fracao_rho_menor_01": 0.30800476723995557,
+   "fracao_rho_maior_09": 0.0002187216833534944,
+   "confirma": true
+  },
+  "rho_percentis_1_10_50_90_99": [
+   0.01752052363830471,
+   0.044390127180048984,
+   0.2150142256506401,
+   0.5603946295455341,
+   0.7622224182535832
+  ],
+  "ramos_considerados": 224029,
+  "contadores_totais": {
+   "emissões": 1058874308,
+   "incidências que não integraram": 997784819,
+   "incidências que integraram (desceram por ramo)": 7955748,
+   "coincidências": 743596389,
+   "comparações": 997784819,
+   "pares": 127155,
+   "ramos que passaram a funcionar": 224377,
+   "variantes criadas": 274605,
+   "participações (promoções)": 35526114,
+   "punições": 0,
+   "coincidências em pares já integrados (sem novas candidatas)": 670622781,
+   "sem lugar (território cheio ou capacidade esgotada)": 10039,
+   "disparos de Uint": 3862943,
+   "incidências de Uint sem id (capacidade)": 0,
+   "heap cheio": 0,
+   "passos de crescimento registrados": 1324355,
+   "chegadas na janela de observação": 0,
+   "parou no ponto (fibra ainda crescendo)": 53133741,
+   "marcas de crescimento das fibras": 183634,
+   "parou numa Uint sem integrar": 994303829,
+   "parou sem ramo adiante (ponta da fibra ou Uint)": 3480990,
+   "desceu por ramos": 1002259577,
+   "entrou na fibra": 1001877624,
+   "busca sem cubo admissível (sem Uint)": 0,
+   "busca com cubo admissível fora da folha": 127155,
+   "Uint escolhida fora da folha": 89346,
+   "fracassos de Uint fora da lista do território": 18116,
+   "integrações recusadas (uma só emissão)": 82825,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "intervalos da marca acima de θp": 164122012,
+   "intervalos da marca só acima de θd": 49152237,
+   "chegadas com acúmulo só de chegadas ≥ θd": 27281,
+   "chegadas com acúmulo só de chegadas ≥ θp": 6996,
+   "marcas do disparo nos aferentes": 38745210,
+   "marcas fora de ordem (dt < 0)": 0
+  }
+ },
+ "faixa790": {
+  "M1": {
+   "spearman": -0.45721973801889565,
+   "spearman_ref": -0.402267603772749,
+   "sobe": false,
+   "forte_positivo": false
+  },
+  "M2": {
+   "parcela": 0.31026969852615494,
+   "parcela_ref": 0.3387131029641717,
+   "uniforme": 0.30925092323492775,
+   "uniforme_ref": 0.31027266092150285,
+   "grupos": 45763,
+   "grupos_ref": 49781,
+   "sobe": false
+  },
+  "M3": {
+   "fracao_nunca_participaram_rho_maior_055": 0.0029112799763150103,
+   "n_nunca": 40532,
+   "confirma": true
+  },
+  "M4": {
+   "ritmo_medio_das_que_disparam_por_apresentacao": [
+    0.12439387099188584,
+    0.27089898928086975,
+    0.42096606044188334,
+    0.3490671003081136,
+    0.17036900719492792
+   ],
+   "faixa": [
+    0.11,
+    0.99
+   ],
+   "confirma": true
+  },
+  "M5": {
+   "fracao_rho_menor_01": 0.29956102981110827,
+   "fracao_rho_maior_09": 0.00010961798133504737,
+   "confirma": true
+  },
+  "rho_percentis_1_10_50_90_99": [
+   0.01756179132179239,
+   0.043763629546864684,
+   0.23190312358610904,
+   0.5471186838372945,
+   0.7369801580064008
+  ],
+  "ramos_considerados": 200697,
+  "contadores_totais": {
+   "emissões": 1057771119,
+   "incidências que não integraram": 900080000,
+   "incidências que integraram (desceram por ramo)": 5679246,
+   "coincidências": 670001999,
+   "comparações": 900080000,
+   "pares": 105374,
+   "ramos que passaram a funcionar": 201006,
+   "variantes criadas": 229295,
+   "participações (promoções)": 25654943,
+   "punições": 0,
+   "coincidências em pares já integrados (sem novas candidatas)": 605279572,
+   "sem lugar (território cheio ou capacidade esgotada)": 8536,
+   "disparos de Uint": 2759754,
+   "incidências de Uint sem id (capacidade)": 0,
+   "heap cheio": 0,
+   "passos de crescimento registrados": 1121772,
+   "chegadas na janela de observação": 0,
+   "parou no ponto (fibra ainda crescendo)": 152011873,
+   "marcas de crescimento das fibras": 159008,
+   "parou numa Uint sem integrar": 895710626,
+   "parou sem ramo adiante (ponta da fibra ou Uint)": 4369374,
+   "desceu por ramos": 901389872,
+   "entrou na fibra": 902999492,
+   "busca sem cubo admissível (sem Uint)": 0,
+   "busca com cubo admissível fora da folha": 105374,
+   "Uint escolhida fora da folha": 74270,
+   "fracassos de Uint fora da lista do território": 36062,
+   "integrações recusadas (uma só emissão)": 63352,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "intervalos da marca acima de θp": 119881189,
+   "intervalos da marca só acima de θd": 34698871,
+   "chegadas com acúmulo só de chegadas ≥ θd": 30646,
+   "chegadas com acúmulo só de chegadas ≥ θp": 7154,
+   "marcas do disparo nos aferentes": 28218978,
+   "marcas fora de ordem (dt < 0)": 0
+  }
+ }
+}

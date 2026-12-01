@@ -1,0 +1,206 @@
+{
+ "prefixo": "ext1",
+ "referencia": "principal",
+ "T1_compacta": {
+  "contadores_diferentes": [],
+  "n_diferencas": 0,
+  "arrays_iguais": {
+   "p_a": true,
+   "p_b": true,
+   "p_u": true,
+   "p_t": true,
+   "r_src": true,
+   "r_dst": true,
+   "r_born": true,
+   "log_u": true,
+   "log_f": true,
+   "u_nin": true
+  },
+  "novo_contador_por_ap": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "identica": true
+ },
+ "T2": {
+  "faixa790": {
+   "uints_fora": 9122,
+   "fracassos_fora_nao_comparados": [
+    4227,
+    15460,
+    26810,
+    22200,
+    8924
+   ],
+   "disparos_das_fora": 77621,
+   "pares_candidatos": 5104,
+   "pares_controle": 37134,
+   "fracao_candidatos_no_instante": 0.0,
+   "fracao_controles_no_instante": 0.011014164916249259
+  },
+  "faixa263": {
+   "uints_fora": 10386,
+   "fracassos_fora_nao_comparados": [
+    2382,
+    5130,
+    18156,
+    16060,
+    8057
+   ],
+   "disparos_das_fora": 49785,
+   "pares_candidatos": 5968,
+   "pares_controle": 41949,
+   "fracao_candidatos_no_instante": 0.0003351206434316354,
+   "fracao_controles_no_instante": 0.009487711268445017
+  }
+ },
+ "T2_referencia": {
+  "faixa790": {
+   "uints_fora": 9285,
+   "fracassos_fora_nao_comparados": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "disparos_das_fora": 77621,
+   "pares_candidatos": 5789,
+   "pares_controle": 37132,
+   "fracao_candidatos_no_instante": 0.14406633269994817,
+   "fracao_controles_no_instante": 0.010664655822471183
+  },
+  "faixa263": {
+   "uints_fora": 10553,
+   "fracassos_fora_nao_comparados": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "disparos_das_fora": 49786,
+   "pares_candidatos": 6714,
+   "pares_controle": 41949,
+   "fracao_candidatos_no_instante": 0.13330354483169496,
+   "fracao_controles_no_instante": 0.00934468044530263
+  }
+ },
+ "controle": {
+  "principal": {
+   "faixa790": {
+    "disparos_reais": {
+     "gym_gym": 0.7448953547597533,
+     "gym_chaconne": 0.3595636082369062,
+     "contraste": 0.38533174652284713
+    },
+    "nulo_por_postos": {
+     "gym_gym": 0.9418751443509938,
+     "gym_chaconne": 0.6372000980024053,
+     "contraste": 0.30467504634858855
+    },
+    "entrada_aferente": {
+     "gym_gym": 0.9816204495788777,
+     "gym_chaconne": 0.812932798776474,
+     "contraste": 0.16868765080240378
+    },
+    "excede_o_nulo": true
+   },
+   "faixa263": {
+    "disparos_reais": {
+     "gym_gym": 0.7378560888585222,
+     "gym_chaconne": 0.3679740269532536,
+     "contraste": 0.36988206190526857
+    },
+    "nulo_por_postos": {
+     "gym_gym": 0.9378624371130785,
+     "gym_chaconne": 0.65224055089818,
+     "contraste": 0.2856218862148985
+    },
+    "entrada_aferente": {
+     "gym_gym": 0.9802533791754597,
+     "gym_chaconne": 0.8205590557604098,
+     "contraste": 0.15969432341504997
+    },
+    "excede_o_nulo": true
+   },
+   "compacta263": {
+    "disparos_reais": {
+     "gym_gym": 0.7254707143344908,
+     "gym_chaconne": 0.3837258306744095,
+     "contraste": 0.3417448836600813
+    },
+    "nulo_por_postos": {
+     "gym_gym": 0.9706015474015848,
+     "gym_chaconne": 0.8420725294407191,
+     "contraste": 0.1285290179608657
+    },
+    "entrada_aferente": {
+     "gym_gym": 0.9825941080681697,
+     "gym_chaconne": 0.8815071332535774,
+     "contraste": 0.10108697481459228
+    },
+    "excede_o_nulo": true
+   }
+  },
+  "ext1": {
+   "faixa790": {
+    "disparos_reais": {
+     "gym_gym": 0.745020334743424,
+     "gym_chaconne": 0.35956708619697375,
+     "contraste": 0.38545324854645024
+    },
+    "nulo_por_postos": {
+     "gym_gym": 0.9419002485532278,
+     "gym_chaconne": 0.6371709543837881,
+     "contraste": 0.3047292941694397
+    },
+    "entrada_aferente": {
+     "gym_gym": 0.9816358434265277,
+     "gym_chaconne": 0.8128928470560693,
+     "contraste": 0.1687429963704583
+    },
+    "excede_o_nulo": true
+   },
+   "faixa263": {
+    "disparos_reais": {
+     "gym_gym": 0.7378269043990443,
+     "gym_chaconne": 0.36796503480699655,
+     "contraste": 0.36986186959204775
+    },
+    "nulo_por_postos": {
+     "gym_gym": 0.9378841960784108,
+     "gym_chaconne": 0.6521908475295332,
+     "contraste": 0.2856933485488776
+    },
+    "entrada_aferente": {
+     "gym_gym": 0.980268912192147,
+     "gym_chaconne": 0.8205288605324418,
+     "contraste": 0.15974005165970517
+    },
+    "excede_o_nulo": true
+   },
+   "compacta263": {
+    "disparos_reais": {
+     "gym_gym": 0.7254707143344908,
+     "gym_chaconne": 0.3837258306744095,
+     "contraste": 0.3417448836600813
+    },
+    "nulo_por_postos": {
+     "gym_gym": 0.9706015474015848,
+     "gym_chaconne": 0.8420725294407191,
+     "contraste": 0.1285290179608657
+    },
+    "entrada_aferente": {
+     "gym_gym": 0.9825941080681697,
+     "gym_chaconne": 0.8815071332535774,
+     "contraste": 0.10108697481459228
+    },
+    "excede_o_nulo": true
+   }
+  }
+ }
+}

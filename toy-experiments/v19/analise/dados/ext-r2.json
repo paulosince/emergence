@@ -1,0 +1,315 @@
+{
+ "faixa790": {
+  "principal": {
+   "disparos de Uint": 4857448,
+   "comparações": 898545260,
+   "coincidências": 667262082,
+   "pares": 103298,
+   "ramos que passaram a funcionar": 213664,
+   "variantes criadas": 236713,
+   "punições": 69543535,
+   "participações (promoções)": 37263871,
+   "integrações recusadas (uma só emissão)": 0,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "por_ap_disparos": [
+    281326,
+    1248788,
+    1732367,
+    1016180,
+    578787
+   ],
+   "por_ap_recusas": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "uints": 55030,
+   "pares_total": 103298,
+   "ramos_total": 435646,
+   "ramos_habilitados": 213664
+  },
+  "ext1": {
+   "disparos de Uint": 4857750,
+   "comparações": 898545242,
+   "coincidências": 667254014,
+   "pares": 102605,
+   "ramos que passaram a funcionar": 213586,
+   "variantes criadas": 236603,
+   "punições": 69540575,
+   "participações (promoções)": 37265578,
+   "integrações recusadas (uma só emissão)": 0,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "por_ap_disparos": [
+    281326,
+    1248767,
+    1732349,
+    1016504,
+    578804
+   ],
+   "por_ap_recusas": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "uints": 54858,
+   "pares_total": 102605,
+   "ramos_total": 434280,
+   "ramos_habilitados": 213586
+  },
+  "ext2": {
+   "disparos de Uint": 4767560,
+   "comparações": 898529941,
+   "coincidências": 667278488,
+   "pares": 101953,
+   "ramos que passaram a funcionar": 212977,
+   "variantes criadas": 234623,
+   "punições": 68847068,
+   "participações (promoções)": 36822572,
+   "integrações recusadas (uma só emissão)": 10584,
+   "marcas na recusa": 45286,
+   "reduções por marca na recusa": 8246,
+   "por_ap_disparos": [
+    281326,
+    1237869,
+    1698178,
+    980558,
+    569629
+   ],
+   "por_ap_recusas": [
+    0,
+    3257,
+    4065,
+    2555,
+    707
+   ],
+   "uints": 54693,
+   "pares_total": 101953,
+   "ramos_total": 431176,
+   "ramos_habilitados": 212977
+  },
+  "previsoes": {
+   "R1_recusas": 10584,
+   "R1_fracao_recusadas": 0.002215086025033988,
+   "R2_disparos_caem": true,
+   "R2_variacao": -90190,
+   "R3_fracassos_sobem": false,
+   "R3_variacao": -15301,
+   "R4_reducoes": 8246
+  }
+ },
+ "faixa263": {
+  "principal": {
+   "disparos de Uint": 6420932,
+   "comparações": 995605704,
+   "coincidências": 739681311,
+   "pares": 119304,
+   "ramos que passaram a funcionar": 231692,
+   "variantes criadas": 272539,
+   "punições": 92141859,
+   "participações (promoções)": 49649026,
+   "integrações recusadas (uma só emissão)": 0,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "por_ap_disparos": [
+    1016747,
+    1530436,
+    1891352,
+    1307364,
+    675033
+   ],
+   "por_ap_recusas": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "uints": 62032,
+   "pares_total": 119304,
+   "ramos_total": 501919,
+   "ramos_habilitados": 231692
+  },
+  "ext1": {
+   "disparos de Uint": 6420713,
+   "comparações": 995606370,
+   "coincidências": 739675101,
+   "pares": 118543,
+   "ramos que passaram a funcionar": 231592,
+   "variantes criadas": 272356,
+   "punições": 92132287,
+   "participações (promoções)": 49646935,
+   "integrações recusadas (uma só emissão)": 0,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "por_ap_disparos": [
+    1016755,
+    1530433,
+    1891235,
+    1307353,
+    674937
+   ],
+   "por_ap_recusas": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "uints": 61856,
+   "pares_total": 118543,
+   "ramos_total": 500356,
+   "ramos_habilitados": 231592
+  },
+  "ext2": {
+   "disparos de Uint": 6311953,
+   "comparações": 995586508,
+   "coincidências": 739707373,
+   "pares": 117717,
+   "ramos que passaram a funcionar": 230861,
+   "variantes criadas": 270171,
+   "punições": 91318617,
+   "participações (promoções)": 49122301,
+   "integrações recusadas (uma só emissão)": 13561,
+   "marcas na recusa": 57453,
+   "reduções por marca na recusa": 9830,
+   "por_ap_disparos": [
+    1014971,
+    1515477,
+    1856195,
+    1264467,
+    660843
+   ],
+   "por_ap_recusas": [
+    549,
+    3648,
+    4539,
+    2954,
+    1871
+   ],
+   "uints": 61658,
+   "pares_total": 117717,
+   "ramos_total": 496705,
+   "ramos_habilitados": 230861
+  },
+  "previsoes": {
+   "R1_recusas": 13561,
+   "R1_fracao_recusadas": 0.0021438574003630377,
+   "R2_disparos_caem": true,
+   "R2_variacao": -108760,
+   "R3_fracassos_sobem": false,
+   "R3_variacao": -19862,
+   "R4_reducoes": 9830
+  }
+ },
+ "compacta263": {
+  "principal": {
+   "disparos de Uint": 1961241,
+   "comparações": 1000007095,
+   "coincidências": 372838637,
+   "pares": 71733,
+   "ramos que passaram a funcionar": 144088,
+   "variantes criadas": 210771,
+   "punições": 32841794,
+   "participações (promoções)": 15851487,
+   "integrações recusadas (uma só emissão)": 0,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "por_ap_disparos": [
+    300209,
+    502676,
+    533185,
+    348229,
+    276942
+   ],
+   "por_ap_recusas": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "uints": 41588,
+   "pares_total": 71733,
+   "ramos_total": 343291,
+   "ramos_habilitados": 144088
+  },
+  "ext1": {
+   "disparos de Uint": 1961241,
+   "comparações": 1000007095,
+   "coincidências": 372838637,
+   "pares": 71733,
+   "ramos que passaram a funcionar": 144088,
+   "variantes criadas": 210771,
+   "punições": 32841794,
+   "participações (promoções)": 15851487,
+   "integrações recusadas (uma só emissão)": 0,
+   "marcas na recusa": 0,
+   "reduções por marca na recusa": 0,
+   "por_ap_disparos": [
+    300209,
+    502676,
+    533185,
+    348229,
+    276942
+   ],
+   "por_ap_recusas": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "uints": 41588,
+   "pares_total": 71733,
+   "ramos_total": 343291,
+   "ramos_habilitados": 144088
+  },
+  "ext2": {
+   "disparos de Uint": 1759245,
+   "comparações": 1000019934,
+   "coincidências": 372930447,
+   "pares": 71105,
+   "ramos que passaram a funcionar": 142432,
+   "variantes criadas": 208118,
+   "punições": 30822076,
+   "participações (promoções)": 14731483,
+   "integrações recusadas (uma só emissão)": 12162,
+   "marcas na recusa": 58353,
+   "reduções por marca na recusa": 19096,
+   "por_ap_disparos": [
+    289945,
+    458761,
+    460179,
+    292156,
+    258204
+   ],
+   "por_ap_recusas": [
+    2091,
+    4552,
+    2949,
+    942,
+    1628
+   ],
+   "uints": 41341,
+   "pares_total": 71105,
+   "ramos_total": 339500,
+   "ramos_habilitados": 142432
+  },
+  "previsoes": {
+   "R1_recusas": 12162,
+   "R1_fracao_recusadas": 0.006865728768148709,
+   "R2_disparos_caem": true,
+   "R2_variacao": -201996,
+   "R3_fracassos_sobem": true,
+   "R3_variacao": 12839,
+   "R4_reducoes": 19096
+  }
+ },
+ "R1_faixas_maior_que_compacta": false
+}

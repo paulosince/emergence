@@ -1,0 +1,56 @@
+{
+ "faixa790": {
+  "disparos_reais": {
+   "gym_gym": 0.8725922992156309,
+   "gym_chaconne": 0.6185963067065549,
+   "contraste": 0.253995992509076
+  },
+  "nulo_por_postos": {
+   "gym_gym": 0.9721080177679475,
+   "gym_chaconne": 0.7424156972616617,
+   "contraste": 0.22969232050628585
+  },
+  "entrada_aferente": {
+   "gym_gym": 0.9823316391662352,
+   "gym_chaconne": 0.8086319774107231,
+   "contraste": 0.1736996617555121
+  },
+  "excede_o_nulo": true
+ },
+ "faixa263": {
+  "disparos_reais": {
+   "gym_gym": 0.9054944153912033,
+   "gym_chaconne": 0.6354308067305671,
+   "contraste": 0.2700636086606363
+  },
+  "nulo_por_postos": {
+   "gym_gym": 0.9805970487191954,
+   "gym_chaconne": 0.7756725931091788,
+   "contraste": 0.2049244556100166
+  },
+  "entrada_aferente": {
+   "gym_gym": 0.980779661353834,
+   "gym_chaconne": 0.8151674023738494,
+   "contraste": 0.16561225897998455
+  },
+  "excede_o_nulo": true
+ },
+ "compacta263": {
+  "disparos_reais": {
+   "gym_gym": 0.9096468884523986,
+   "gym_chaconne": 0.6684884368187897,
+   "contraste": 0.24115845163360894
+  },
+  "nulo_por_postos": {
+   "gym_gym": 0.9843684579747959,
+   "gym_chaconne": 0.8573802053193132,
+   "contraste": 0.12698825265548264
+  },
+  "entrada_aferente": {
+   "gym_gym": 0.9828386852244585,
+   "gym_chaconne": 0.8771987793194347,
+   "contraste": 0.10563990590502381
+  },
+  "excede_o_nulo": true
+ }
+}
