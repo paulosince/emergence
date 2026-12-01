@@ -53,7 +53,14 @@ Em cubos de 20 µm:
 
 **Leitura [A]:** a forma contínua é a que segue o princípio sem impor uma medida mínima nova ("1,43 m³"), e é a única que põe o ponto de entrada no tamanho real com custo viável.
 
-## 5. Decisões que faltam ao responsável
+## 5. Decisões do responsável (01/12) [R]
+
+1. Tamanhos: "Aprovado".
+2. Forma contínua (esferas): "Nem tem o que escolher, né?".
+3. Posições: "Aceitam frações. Mas sem dois corpos ocupando o mesmo lugar no espaço".
+4. Reutilização pelo volume: "Aprovo".
+
+## 5a. Como estavam formuladas
 
 1. **Tamanhos:** Uint ~1,0 cubo; Ustr ~0,45 cubo (corpo); ponto de entrada ~0,05–0,1 cubo.
 2. **Forma:** contínua (esferas) ou subcubos (e de que tamanho).
