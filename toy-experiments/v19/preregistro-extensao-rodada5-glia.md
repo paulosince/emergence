@@ -7,7 +7,7 @@ lang: pt-BR
 
 # EMERGENCE V0.19 (extensão) — Pré-registro da rodada 5
 
-**Estado: RASCUNHO**, à espera de aprovação do responsável.
+**Estado: CONGELADO** em 01/12/2026, por Paulo: "Congela e roda agora". Previsões G1–G4 e interpretação: "Aprovo". **Código congelado:** commit `07863c3`.
 
 Marcas: [R] decisão do responsável; [C] Clara; [A] proposta da Claudia; [M] medido antes desta rodada.
 
@@ -66,7 +66,7 @@ Marcas: [R] decisão do responsável; [C] Clara; [A] proposta da Claudia; [M] me
   - na Planar e na Planar encurtada, ~15–16% das Uints estavam fora do registro e 35% a mais de 3 cubos da Ustr mais próxima;
   - na Volumétrica encurtada, nenhuma fora do registro; 0,1% a mais de 3 cubos.
 
-## 3. Previsões [A, a aprovar]
+## 3. Previsões [A; R 01/12: "Aprovo"]
 
 Por configuração, ao fim da 5ª apresentação, salvo indicação.
 
@@ -98,7 +98,7 @@ Por configuração, ao fim da 5ª apresentação, salvo indicação.
 - Script `dados/rodar-ext5.sh`, igual ao da rodada 3, com `ext5` e `V19_CORR=territorio,integracao,marca,ocupacao,glia`.
 - **Tempo estimado [E]:** ~6 h (as fumaças tiveram o tempo da referência).
 - **Memória:** cabe nos 7 GB com dois braços em paralelo (pico estimado ~5,5 GB).
-- **Commit congelado:** *a preencher*.
+- **Commit congelado:** `07863c3`.
 
 ## 5. Análise
 
