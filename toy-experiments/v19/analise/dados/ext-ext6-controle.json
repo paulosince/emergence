@@ -1,0 +1,20 @@
+{
+ "compacta790": {
+  "disparos_reais": {
+   "gym_gym": 0.867909151413424,
+   "gym_chaconne": 0.6520093254301823,
+   "contraste": 0.21589982598324164
+  },
+  "nulo_por_postos": {
+   "gym_gym": 0.9768835051530201,
+   "gym_chaconne": 0.8481801802963033,
+   "contraste": 0.12870332485671687
+  },
+  "entrada_aferente": {
+   "gym_gym": 0.9834552129848025,
+   "gym_chaconne": 0.869190000773485,
+   "contraste": 0.11426521221131758
+  },
+  "excede_o_nulo": true
+ }
+}

@@ -14,8 +14,8 @@ import numpy as np
 D = pathlib.Path(__file__).resolve().parents[1] / "motor" / "dados"; OUT = pathlib.Path(__file__).resolve().parent / "dados"
 PRE = sys.argv[1] if len(sys.argv) > 1 else "ext5"
 REF = sys.argv[2] if len(sys.argv) > 2 else "ext3"
-BR = ["faixa790", "faixa263", "compacta263"]
-NOME = {"faixa790": "Planar", "faixa263": "Planar encurtada", "compacta263": "Volumétrica encurtada"}
+BR = ["faixa790", "faixa263", "compacta263", "compacta790"]   # as ausentes num prefixo são puladas
+NOME = {"faixa790": "Planar", "faixa263": "Planar encurtada", "compacta263": "Volumétrica encurtada", "compacta790": "Volumétrica não encurtada"}
 JAN = 10.0
 K = lambda res, k: [int(x["contadores"].get(k, 0)) for x in res]
 

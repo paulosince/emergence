@@ -63,3 +63,4 @@ A G2 (expansão na Volumétrica encurtada) não se aplica tal como foi escrita. 
 ## 4. Análise
 
 `analise/ext5.py ext6 ext5`, o controle (`analise/ext.py`) e `medida_principal.py` para a nova configuração. Números sem leitura.
+- **Resultado:** [resultado-extensao-rodada6-volumetrica790.md](resultado-extensao-rodada6-volumetrica790.md). Tempo real: 2 h 19 min (18:17–20:36 UTC).
