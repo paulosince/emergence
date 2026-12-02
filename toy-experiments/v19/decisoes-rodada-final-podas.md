@@ -94,6 +94,19 @@ Consequência no motor: as Ustr iniciais têm pontos transdutivos como membros (
 
 Base [L] (resumos e trechos): a densidade da micróglia fica estável pelo acoplamento entre proliferação e apoptose (Askew et al. 2017, *Cell Rep.* 18:391–405); voltar à densidade normal depois do repovoamento exige a saída do excesso por apoptose (PMC6383943); as micróglias que proliferaram depois de lesões se resolvem por migração e morte (PMC8841846, revisão); a IL-34 vem sobretudo dos neurônios e, sem ela, a micróglia madura entra em apoptose (Easley-Neal et al. 2019, *Front. Immunol.*; artigo de 2026 no arXiv que cita Wang et al. 2012); no córtex adulto normal não nascem astrócitos novos (PMC6605576).
 
+## Fumaça 1 e recalibração (02/12, 15:16) [R]
+
+Fumaça com tudo ligado (5 apresentações de 45 s, Volumétrica encurtada; parada depois da 2ª): 99% dos ramos funcionando podados no 1º intervalo e 94% no 2º; 223 Ustr iniciais podadas. Causas: (1) confiança = participações ÷ chegadas tem escala ~0,005 neste motor (toda chegada transmite; a confiabilidade de Wiegert e Oertner é a probabilidade de liberação, que o motor não tem — erro do assistente na proposta); (2) "C < 0,001 conta como zero" e confiança zero podavam no primeiro intervalo; (3) 396 Ustr iniciais nascem sem ponto transdutivo (o assistente tinha afirmado o contrário). Fumaça de identidade (bits novos desligados, 45 s): idêntica à rodada 7 nas 9 marcas.
+
+Princípio do responsável: **"A poda tem um custo altíssimo. Ela não pode acontecer por nada. [...] A poda serve para o que realmente não serve pra nada."**
+
+| Item | Decisão |
+|---|---|
+| Porta da poda de ramo | **Uma só: a estabilidade chegar a zero** (não participar de nenhuma integração por tempo suficiente). Saem "C < 0,001 conta como zero" e a regra do deprimido efêmero |
+| Recém-nascido sem participar | Sai depois de **3 intervalos** (decaimento do efêmero 0,1/3 por intervalo) |
+| Confiança | **Participações ÷ disparos da Uint-alvo** desde que o ramo funciona (0,5 enquanto o alvo não disparou); só define a classe |
+| Ustr | Só pode ser podada a que **já teve membro** e perdeu todos; as que nascem vazias ficam |
+
 ## Implementação (02/12) [T]
 
 - Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`), `poda_glia` (1024, exige `poda_uint`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
@@ -101,7 +114,7 @@ Base [L] (resumos e trechos): a densidade da micróglia fica estável pelo acopl
 - Chegada por ramo já podado: descartada e contada. A plasticidade por classe só age sobre os ganhos e perdas de ρ causados pela atividade (a deriva lenta de dois estados não é escalada) [A].
 - **O relógio do motor avança 1 dia em cada intervalo** [R 1b]: a marca se apaga pela própria regra, a força segue a deriva de dois estados até o fim do dia (integrador RK4, passo 30 s) e só então a estabilidade é avaliada [A]; o detector de ritmo e as reservas acompanham o tempo pelas fórmulas fechadas que já existiam. Consequência: depois do dia, quase todo ramo fica no estado forte (~0,55) ou fraco (~0,10); o recém-nascido no ponto instável (ρ = 0,5) fica onde está.
 - Registros por apresentação: eferentes por Uint (para a medida do erro), estabilidade e estado dos ramos, Uints podadas; contadores do intervalo no `.json` e no `.log`.
-- Testes: `analise/teste_podas.py`, **14/14 casos passaram** (inclui a passagem do dia, a confiança pelas participações e a poda da Ustr) (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
+- Testes: `analise/teste_podas.py`, **14/14 casos passaram** com as regras recalibradas de 15:16 (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
 - Não testado ainda: o reaproveitamento da vaga do território dentro do motor e a fumaça completa idêntica à rodada 7 (as duas exigem rodar o motor com som, o que espera a regra das glias).
 
 ## Pendências

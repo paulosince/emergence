@@ -155,7 +155,8 @@ def main(braco, ouvido, gravs):
     integ = np.zeros(1 << 24, np.int8); cont = np.zeros(len(sdom.CONTADORES), np.int64)
     # [rodada final] estabilidade por ramo, participação na apresentação, Uints podadas, pares desfeitos
     r_s = np.zeros(MAXR); r_pa = np.zeros(MAXR, np.int8); u_dead = np.zeros(E, np.int8); p_morto = np.zeros(MAXP, np.int8)
-    ustr_dead = np.zeros(NUMAX, np.int8); ustr_vazia = np.zeros(NUMAX, np.int8)
+    ustr_dead = np.zeros(NUMAX, np.int8); ustr_vazia = np.zeros(NUMAX, np.int8); ustr_teve = np.zeros(NUMAX, np.int8)
+    r_nin0 = np.zeros(MAXR, np.int64)   # disparos do alvo quando o ramo passou a funcionar (base da confiança)
     intervalos = []
     tr_cnt = np.zeros(E, np.int64); log_t = np.zeros((int(os.environ.get("V19_LOGT", 600_000)), 3)); r_ch = np.zeros(MAXR, np.int64)
     log_r = np.zeros((MAXR, 5)); log_u = np.zeros((MAXU, 5)); log_s = np.zeros((int(os.environ.get('V19_LOGS', 8_000_000)), 3)); log_f = np.zeros((int(os.environ.get("V19_LOGF", 4_000_000)), 2), np.float32 if os.environ.get("V19_LOGF32") else np.float64); p_t = np.zeros(MAXP)
@@ -172,7 +173,7 @@ def main(braco, ouvido, gravs):
         ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
                                     S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, log_p, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
-                                    float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR, r_s, r_pa, ustr_dead)
+                                    float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR, r_s, r_pa, ustr_dead, r_nin0)
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
     CK = DADOS / f"{PRE}-estado-{ouvido}.pkl"
     E_ = ["ex", "ey", "ez", "eu"]
@@ -188,7 +189,7 @@ def main(braco, ouvido, gravs):
                   log_r=log_r[:min(cont[6], len(log_r))].copy(), p_t=p_t[:npar].copy(), borda=BORDA,
                   ux=ux.copy(), uy=uy.copy(), uz=uz.copy(), nu_n=nu_n.copy(), log_g=log_g.copy(),
                   r_s=r_s[:nr].copy(), r_pa=r_pa[:nr].copy(), u_dead=u_dead[:ne].copy(), p_morto=p_morto[:npar].copy(), intervalos=list(intervalos),
-                  ustr_dead=ustr_dead.copy(), ustr_vazia=ustr_vazia.copy(),
+                  ustr_dead=ustr_dead.copy(), ustr_vazia=ustr_vazia.copy(), ustr_teve=ustr_teve.copy(), r_nin0=r_nin0[:nr].copy(),
                   CC=None if CC is None else dict(hist=CC.hist.copy(), zi=[z.copy() for z in CC.zi]))
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
@@ -210,6 +211,7 @@ def main(braco, ouvido, gravs):
         if "r_s" in st:                                     # [rodada final]
             r_s[:nr] = st["r_s"]; r_pa[:nr] = st["r_pa"]; u_dead[:ne] = st["u_dead"]; p_morto[:npar] = st["p_morto"]; intervalos[:] = st["intervalos"]
             ustr_dead[:] = st["ustr_dead"]; ustr_vazia[:] = st["ustr_vazia"]
+            if "ustr_teve" in st: ustr_teve[:] = st["ustr_teve"]; r_nin0[:nr] = st["r_nin0"]
         if "nu_n" in st:
             ux[:] = st["ux"]; uy[:] = st["uy"]; uz[:] = st["uz"]; nu_n[:] = st["nu_n"]; log_g[:] = st["log_g"]
         for i in range(N, ne): cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
@@ -279,8 +281,8 @@ def main(braco, ouvido, gravs):
             sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
                            r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
                            S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res,
-                           T0 + dur + SILENCIO + sdom.DIA, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], r_ch,
-                           int(nu_n[0]), ux, uy, uz, ustr_dead, ustr_vazia)
+                           T0 + dur + SILENCIO + sdom.DIA, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], u_[11], r_nin0,
+                           int(nu_n[0]), ux, uy, uz, ustr_dead, ustr_vazia, ustr_teve)
             intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
             inst[-1]["intervalo"] = intervalos[-1]
             print(f"{ouvido} intervalo depois da ap{ap + 1}: " + "; ".join(f"{k} {v}" for k, v in intervalos[-1].items()), file=log, flush=True)

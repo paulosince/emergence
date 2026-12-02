@@ -78,7 +78,7 @@ def rodar(ramos, emissoes, t_fim=0.02):
                  w["b_id"], w["b_next"], w["b_n"], w["nu_n"], 1, w["log_g"], w["log_p"], *w["p_"], *w["r_"], *w["u_"],
                  w["integ"], w["cont"], np.zeros((40, 5)), w["log_r"], w["log_u"], w["log_s"], w["log_f"], t_fim, sdom.J_RAPIDA, *w["heap"], w["glob"],
                  0.0, 5, 0, w["nr"], np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float), np.zeros((1, 4)), w["tr_cnt"], w["log_t"], w["r_ch"], 2, 0, w["p_t"], CORR,
-                 np.zeros(w["MAXR"]), np.zeros(w["MAXR"], np.int8), np.zeros(1, np.int8))   # [rodada final] estabilidade e participação (sem efeito sem o bit 128)
+                 np.zeros(w["MAXR"]), np.zeros(w["MAXR"], np.int8), np.zeros(1, np.int8), np.zeros(w["MAXR"], np.int64))   # [rodada final] estabilidade e participação (sem efeito sem o bit 128)
     c = w["cont"]; K = sdom.CONTADORES
     disparos_B = int(w["u_"][11][B_])
     chegadas_B = int(w["r_ch"][:w["nr"]].sum())
