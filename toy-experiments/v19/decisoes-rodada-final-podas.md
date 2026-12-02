@@ -113,6 +113,21 @@ Princípio do responsável: **"A poda tem um custo altíssimo. Ela não pode aco
 - Som ambiente entre as obras (e mais baixo durante elas): chegou a ser decidido (gravação real de licença livre), mas o responsável recuou: **"ruído muda tudo. Fica para V20."** A rodada final da V0.19 segue com silêncio entre as obras. Candidatas achadas para a V0.20 (CC0): BigSoundBank n.º 0080, "Paris Apartment. Closed Window." (4 min 2 s, estéreo); Freesound, gchase, "Room_Tone_Ambience_Medium_Control_Low_Hum.wav" (2 min 13 s, estéreo).
 - Também para depois: atividade espontânea das fibras (decisão de 18/11, "sem espontânea por ora"), que mexeria na borda da V0.18.
 
+## Fumaça 2, com as regras recalibradas (02/12, ~16:30) [M, sem leitura científica]
+
+Tudo ligado, Volumétrica encurtada, 5 apresentações de 45 s (Alciatore, Baiocchi, Kolodin, Coleman, Chaconne), 4 intervalos de 1 dia; nuvem, em pedaços retomados; 2.005 s de máquina.
+
+| Intervalo depois da | Ramos funcionando | Podados | Upros que saíram | Uints podadas | Ustr podadas | Efêmeros · estáveis · consolidados |
+|---|---|---|---|---|---|---|
+| ap1 | 49.055 | 0 | 0 | 0 | 0 | 46.293 · 2.762 · 0 |
+| ap2 | 69.524 | 0 | 0 | 0 | 0 | 31.762 · 37.762 · 0 |
+| ap3 | 74.441 | 848 (1,1%) | 203 | 45 | 0 | 24.343 · 48.803 · 447 |
+| ap4 | 78.704 | 3.047 (3,9%) | 798 | 134 | 0 | 23.589 · 43.571 · 8.497 |
+
+Uints e ramos ao fim de cada apresentação: 7.714 / 52.180; 18.875 / 112.356; 23.915 / 134.030; 26.327 / 146.655; 33.458 / 196.179.
+
+Medida do erro "dispara sem eferente" (disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo): ap1→ap2 3 de 203 (1,5%); ap2→ap3 265 de 7.286 (3,6%); ap3→ap4 246 de 5.786 (4,3%); ap4→ap5 147 de 4.292 (3,4%).
+
 ## Implementação (02/12) [T]
 
 - Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`), `poda_glia` (1024, exige `poda_uint`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
