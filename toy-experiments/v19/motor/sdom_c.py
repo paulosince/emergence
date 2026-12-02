@@ -220,7 +220,8 @@ ALCANCE_USTR = 3.0                        # [R "3 cubos"]
 DISP_MAX = 0.2e-3
 
 # ---- [rodada final, 02/12; decisoes-rodada-final-podas.md] estabilidade, consolidação e podas ----
-# Consolidação C = confiança × estabilidade [R 11/11; R 02/12]; confiança = ρ da correção 3 [A aprovado]; estabilidade s por
+# Consolidação C = confiança × estabilidade [R 11/11; R 02/12]; confiança = participações ÷ chegadas [R 02/12, revê o 1a]; a força
+# (ρ da correção 3) é o que se transmite, não a confiança. Estabilidade s por
 # ramo, nasce quando o ramo passa a funcionar [R 2a] e cresce por recorrência espaçada: +0,3 × (1 − s) por apresentação em que
 # participou [A aprovado]. Três classes por C (efêmera < 0,25 ≤ estável < 0,6 ≤ consolidada) mudam a taxa de decaimento e a
 # plasticidade, com passagem não linear (logística estreita) entre as faixas [R 1a]; patamares tirados do pacote aprovado.
@@ -232,6 +233,18 @@ P_EFE, P_EST, P_CONS = 0.92, 0.6, 0.28      # fator sobre ganhos e perdas de ρ 
 S_ZERO = 1e-3                                # extinção em tempo finito: abaixo disso, s = 0 (C = 0)
 DIA = 86400.0                                # [R 1b, 02/12] o relógio do motor avança 1 dia em cada intervalo
 H_DERIVA = 30.0                              # passo (s) do integrador da deriva de dois estados no intervalo (RK4; τ = 346 s)
+
+C0 = 0.5                                     # [R 02/12] confiança de nascimento, enquanto o ramo ainda não chegou nenhuma vez
+C_ZERO = 1e-3                                # [R 02/12] C abaixo disso conta como zero (extinção em tempo finito), para todos
+
+@njit(cache=True)
+def _conf(rq, r_part, r_ch):
+    """[R 02/12] Confiança do ramo = participações ÷ chegadas desde que passou a funcionar (limite 1): confirmações sobre o
+    total de chegadas, como a confiabilidade da transmissão que prevê quem sobrevive à depressão (Wiegert e Oertner 2013)."""
+    if r_ch[rq] <= 0:
+        return C0
+    c = r_part[rq] / r_ch[rq]
+    return 1.0 if c > 1.0 else c
 
 @njit(cache=True)
 def _faixas(C, v0, v1, v2):
@@ -294,7 +307,7 @@ def _lugar_ustr(tx, ty, tz, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
     return ok, bx, by, bz
 
 @njit(cache=True)
-def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est):
+def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, r_ch):
     """[extensão, correção 3] Marca do ramo rq no instante t. Primeiro aplica à força o que a marca anterior fez desde o último
     evento (tempo acima de θp: ρ vai para RINF; tempo só acima de θd: ρ perde; fórmulas fechadas, a marca decai exponencial);
     depois a deriva lenta de dois estados (Euler, passos ≤ 1 s); por fim soma a nova contribuição. r_cc é o acúmulo só das
@@ -306,7 +319,7 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
     c = r_c[rq]; rho = r_rho[rq]
     pf = 1.0
     if est:
-        pf = _faixas(rho * r_s[rq], P_EFE, P_EST, P_CONS)   # [rodada final] plasticidade pela classe
+        pf = _faixas(_conf(rq, r_part, r_ch) * r_s[rq], P_EFE, P_EST, P_CONS)   # [rodada final] plasticidade pela classe de C
     if c > TETA_D and dt > 0.0:
         uq = r_dst[rq]
         nu = u_nu[uq] * np.exp(-(t - u_nut[uq]) / TAU_H)
@@ -795,7 +808,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             r_ch[r] += 1                           # chegada por este ramo (para medir quais malhas são percorridas)
             if corr & 8:
                 # [extensão, correção 3] marca da chegada; vigia o acúmulo só de chegadas (ritmo)
-                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)
+                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, r_ch)
                 if r_cc[r] >= TETA_D:
                     cont[32] += 1
                     if r_cc[r] >= TETA_P:
@@ -893,7 +906,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                     if est:
                         r_pa[rq] = 1                   # [rodada final] participou nesta apresentação (recorrência espaçada)
                     if corr & 8:
-                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)   # [extensão, correção 3]
+                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, r_ch)   # [extensão, correção 3]
                     else:
                         r_f[rq] += GANHO
                     integ[u_ring_i[u - N, q3] & MASK] = 1
@@ -916,7 +929,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                 # [extensão, correção 3] o disparo marca todos os ramos habilitados que chegam nesta Uint
                 x9 = d_head[u]
                 while x9 >= 0:
-                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)
+                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, r_ch)
                     cont[34] += 1
                     x9 = d_next[x9]
             if cont[12] < log_f.shape[0]:
@@ -941,7 +954,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
 RES_INTERVALO = ["ramos funcionando avaliados", "participaram (s cresceu)", "não participaram (s decaiu)", "chegaram a C = 0",
                  "ramos podados", "Upros que perderam o último ramo", "pares desfeitos (ramo-base podado)",
                  "variantes retiradas de pares", "pares não localizados no território", "Uints podadas (órfãs)",
-                 "corpos de Uint não achados no índice", "efêmeros", "estáveis", "consolidados", "eventos no heap no intervalo"]
+                 "corpos de Uint não achados no índice", "efêmeros", "estáveis", "consolidados", "eventos no heap no intervalo",
+                 "deprimidos e efêmeros (podados se o bit de poda está ligado)", "deprimidos estáveis ou consolidados (ficam)"]
 
 @njit(cache=True)
 def _desliga(head, nxt, k, rr):
@@ -960,7 +974,7 @@ def _desliga(head, nxt, k, rr):
 @njit(cache=True)
 def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r_head, r_next, a_head, a_next, d_head, d_next,
               p_a, p_b, p_u, p_r0, p_r1, p_nv, p_vr, p_morto, pslot, mem, nmem, eu, u_dead, ex, ey, ez, celas, b_id, b_next, res,
-              t_fim, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, u_nu, u_nut):
+              t_fim, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, u_nu, u_nut, r_part, r_ch):
     res[14] = nh
     poda = (corr & 256) != 0
     # 0) o dia passa [R 1b]: a marca de cada ramo funcionando se apaga (1 s depois do último evento, pela própria regra da
@@ -972,7 +986,7 @@ def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r
             t1 = r_ct[rr] + 1.0
             if t1 >= t_fim:
                 continue
-            _marca(rr, t1, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, True)
+            _marca(rr, t1, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, True, r_part, r_ch)
             rho = r_rho[rr]; dt = t_fim - t1; n = int(dt / H_DERIVA) + 1; h = dt / n
             for _ in range(n):
                 k1 = -rho * (1.0 - rho) * (RHO_EST - rho) / TAU_RHO
@@ -994,14 +1008,21 @@ def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r
         if r_pa[rr] != 0:
             sv = sv + G_S * (1.0 - sv); res[1] += 1
         else:
-            sv = sv - _faixas(r_rho[rr] * sv, D_EFE, D_EST, D_CONS); res[2] += 1
+            sv = sv - _faixas(_conf(rr, r_part, r_ch) * sv, D_EFE, D_EST, D_CONS); res[2] += 1
             if sv <= S_ZERO:
                 sv = 0.0
         r_s[rr] = sv; r_pa[rr] = 0
-        if r_rho[rr] * sv <= 0.0:
-            res[3] += 1
+        C = _conf(rr, r_part, r_ch) * sv
+        if C < C_ZERO:
+            res[3] += 1                    # C = 0 (s ou confiança zerados)
             if poda:
                 sai[rr] = 1
+        elif r_rho[rr] < RHO_EST and C < C_EST:
+            res[15] += 1                   # [R 02/12] terminou o dia deprimido e é efêmero (pouco confiável/estável)
+            if poda:
+                sai[rr] = 1
+        elif r_rho[rr] < RHO_EST:
+            res[16] += 1                   # deprimido, mas estável ou consolidado: fica (pode voltar a ser potenciado)
     # 2) poda dos ramos: sai das três listas (propagação, família, aferentes da Uint)
     vistos = Dict.empty(key_type=types.int64, value_type=types.int64)
     for rr in range(nr):
@@ -1079,7 +1100,7 @@ def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r
     for rr in range(nr):
         if r_ok[rr] != 1:
             continue
-        C = r_rho[rr] * r_s[rr]
+        C = _conf(rr, r_part, r_ch) * r_s[rr]
         if C < C_EST:
             res[11] += 1
         elif C < C_CONS:

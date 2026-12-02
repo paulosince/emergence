@@ -26,6 +26,7 @@ class Mundo:
         self.r_c = np.zeros(MAXR); self.r_cc = np.zeros(MAXR); self.r_ct = np.zeros(MAXR); self.r_gan = np.zeros(MAXR)
         self.r_per = np.zeros(MAXR); self.r_f = np.full(MAXR, sdom.FORCA0); self.cont = np.zeros(len(sdom.CONTADORES), np.int64)
         self.u_nu = np.full(E, sdom.KAPPA); self.u_nut = np.zeros(E)
+        self.r_part = np.zeros(MAXR, np.int64); self.r_ch = np.zeros(MAXR, np.int64)
         self.r_head = np.full(E, -1, np.int64); self.r_next = np.full(MAXR, -1, np.int64)
         self.a_head = np.full(E, -1, np.int64); self.a_next = np.full(MAXR, -1, np.int64)
         self.d_head = np.full(E, -1, np.int64); self.d_next = np.full(MAXR, -1, np.int64)
@@ -43,8 +44,9 @@ class Mundo:
             self.mem[0, i] = i; self.nmem[0] += 1
             sdom._por_corpo(i, self.ex[i], self.ey[i], self.ez[i], self.celas, self.b_id, self.b_next, self.b_n)
 
-    def ramo(self, src, dst, ok=1, s=sdom.S0, rho=sdom.RHO0):
+    def ramo(self, src, dst, ok=1, s=sdom.S0, rho=sdom.RHO0, part=0, ch=0):
         rr = self.nr; self.nr += 1
+        self.r_part[rr] = part; self.r_ch[rr] = ch
         self.r_src[rr] = src; self.r_dst[rr] = dst; self.r_ok[rr] = ok; self.r_s[rr] = s; self.r_rho[rr] = rho
         self.a_next[rr] = self.a_head[src]; self.a_head[src] = rr
         if ok == 1:
@@ -66,7 +68,8 @@ class Mundo:
                        self.r_dst, self.r_head, self.r_next, self.a_head, self.a_next, self.d_head, self.d_next, self.p_a, self.p_b,
                        self.p_u, self.p_r0, self.p_r1, self.p_nv, self.p_vr, self.p_morto, self.pslot, self.mem, self.nmem, self.eu,
                        self.u_dead, self.ex, self.ey, self.ez, self.celas, self.b_id, self.b_next, res,
-                       t_fim, self.r_c, self.r_cc, self.r_ct, self.r_gan, self.r_per, self.r_f, self.cont, self.u_nu, self.u_nut)
+                       t_fim, self.r_c, self.r_cc, self.r_ct, self.r_gan, self.r_per, self.r_f, self.cont, self.u_nu, self.u_nut,
+                       self.r_part, self.r_ch)
         return dict(zip(RES, res.tolist()))
 
     def lista(self, head, nxt, k):
@@ -176,12 +179,13 @@ def delta_rho(s_val, rho0, est):
     r_rho = np.full(n, rho0); r_c = np.full(n, 2.0); r_cc = np.zeros(n); r_ct = np.zeros(n); r_gan = np.zeros(n); r_per = np.zeros(n)
     r_f = np.zeros(n); cont = np.zeros(len(sdom.CONTADORES), np.int64); r_dst = np.zeros(n, np.int64)
     u_nu = np.full(n, sdom.KAPPA); u_nut = np.zeros(n); r_s = np.full(n, s_val)
-    sdom._marca(0, 0.01, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)
+    r_part = np.full(n, 10 if s_val >= 1.0 else 0, np.int64); r_ch = np.full(n, 10 if s_val >= 1.0 else 0, np.int64)   # consolidado: confiança 1
+    sdom._marca(0, 0.01, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, r_ch)
     return float(r_rho[0] - rho0)
 d_e = delta_rho(0.1, 0.5, True); d_c = delta_rho(1.0, 0.9, True); d_c_sem = delta_rho(1.0, 0.9, False); d_e_sem = delta_rho(0.1, 0.5, False)
 caso("9 plasticidade: o bit escala ganhos e perdas pela classe; sem o bit, igual a antes",
      abs(d_e / d_e_sem - float(sdom._faixas(0.05, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3
-     and abs(d_c / d_c_sem - float(sdom._faixas(0.9, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3,
+     and abs(d_c / d_c_sem - float(sdom._faixas(1.0, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3,
      dict(efemera=(d_e, d_e_sem), consolidada=(d_c, d_c_sem)))
 
 # 10. O dia passa [R 1b]: a força segue a deriva de dois estados; o recém-nascido no ponto instável (ρ = 0,5) fica
@@ -193,6 +197,19 @@ rho = w.r_rho[:3].round(4).tolist(); f = w.r_f[:3].round(4).tolist()
 caso("10 o dia passa: ρ 0,6 → forte, 0,4 → fraco, 0,5 fica; força acompanha; relógio do ramo no fim do dia",
      rho[0] > 0.999 and rho[1] < 1e-3 and rho[2] == 0.5 and abs(f[0] - sdom.W1) < 1e-3 and abs(f[1] - sdom.W0) < 1e-3
      and all(w.r_ct[:3] == sdom.DIA), dict(rho=rho, forca=f, res=res))
+
+# 11. Confiança = participações ÷ chegadas; deprimido e efêmero sai; deprimido confiável fica; confiança zero sai
+w = Mundo(); A, U = 2, 3
+r_pc = w.ramo(A, U, s=0.1, rho=0.4, part=1, ch=10)    # pouco confiável e deprimido → efêmero → sai
+r_cf = w.ramo(A, U, s=0.7, rho=0.4, part=9, ch=10)    # confiável e estável, deprimido → fica
+r_z = w.ramo(A, U, s=0.7, rho=0.8, part=0, ch=10)     # chegou 10 vezes, nunca integrou → C = 0 → sai
+r_ok_ = w.ramo(A, U, s=0.7, rho=0.8, part=9, ch=10)   # confiável e forte → fica
+w.r_pa[:4] = 1
+res = w.intervalo(R7 | EST | PODA, t_fim=sdom.DIA)
+caso("11 confiança pelas participações: deprimido pouco confiável sai, deprimido confiável fica, confiança zero sai",
+     w.r_ok[r_pc] == -1 and w.r_ok[r_cf] == 1 and w.r_ok[r_z] == -1 and w.r_ok[r_ok_] == 1
+     and res["deprimidos e efêmeros (podados se o bit de poda está ligado)"] == 1 and res["deprimidos estáveis ou consolidados (ficam)"] == 1
+     and res["chegaram a C = 0"] == 1, dict(res=res, r_ok=w.r_ok[:4].tolist(), s=w.r_s[:4].round(3).tolist()))
 
 (AQUI / "dados").mkdir(exist_ok=True)
 (AQUI / "dados" / "teste-podas.json").write_text(json.dumps(casos, ensure_ascii=False, indent=1))

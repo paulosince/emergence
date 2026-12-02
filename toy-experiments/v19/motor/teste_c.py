@@ -275,7 +275,7 @@ def main(braco, ouvido, gravs):
             sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
                            r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
                            S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res,
-                           T0 + dur + SILENCIO + sdom.DIA, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13])
+                           T0 + dur + SILENCIO + sdom.DIA, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], r_ch)
             intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
             inst[-1]["intervalo"] = intervalos[-1]
             print(f"{ouvido} intervalo depois da ap{ap + 1}: " + "; ".join(f"{k} {v}" for k, v in intervalos[-1].items()), file=log, flush=True)

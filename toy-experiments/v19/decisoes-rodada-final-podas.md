@@ -69,6 +69,18 @@ Como a não linearidade entre as faixas será aplicada sobre esse pacote está e
 | Erro "dispara sem eferente" | Disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo |
 | Testes | Casos mínimos sintéticos autorizados (não o experimento) |
 
+## Decisões de 02/12, terceira parte [R]
+
+| Item | Decisão |
+|---|---|
+| Confiança (c) | **Participações ÷ chegadas** desde que o ramo passou a funcionar (limite 1); 0,5 enquanto não chegou nenhuma vez. **Revê o 1a** (c = ρ): a força ρ é o que se transmite; a confiança é a confiabilidade. Nome: **confiança** |
+| C conta como zero | Abaixo de 0,001, para todos |
+| Deprimido | Ramo que **termina o dia deprimido** (ρ < 0,5, indo para o estado fraco) **e é efêmero** (C < 0,25) é podado; deprimido estável ou consolidado fica |
+| Recuperação | Sem regra nova: o sobrevivente fica no estado fraco e pode voltar a ser potenciado pela atividade (simplificação declarada) |
+| Classes | Decaimento e plasticidade usam o novo C |
+
+Base [L] (resumos e trechos; texto integral bloqueado): a eliminação dos deprimidos é adiada e seletiva, as de alta probabilidade de liberação resistem, e a persistência acompanha a confiabilidade da transmissão, não o tamanho da espinha nem o cálcio (Wiegert e Oertner 2013, *PNAS* 110:E4510–E4519); a força das que ficam volta em 7 dias (revisão que cita o artigo); a última plasticidade domina o destino (Wiegert, Pulin e Oertner 2018, *eLife*, autoria de memória, a conferir); toda sinapse deprimida é podada salvo atividade específica, e vizinhas coordenadas se protegem (*iScience* 2025, 28:113093). Participar exige coincidir com outras emissões, então a confiança já carrega a coordenação.
+
 ## Implementação (02/12) [T]
 
 - Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
@@ -76,13 +88,13 @@ Como a não linearidade entre as faixas será aplicada sobre esse pacote está e
 - Chegada por ramo já podado: descartada e contada. A plasticidade por classe só age sobre os ganhos e perdas de ρ causados pela atividade (a deriva lenta de dois estados não é escalada) [A].
 - **O relógio do motor avança 1 dia em cada intervalo** [R 1b]: a marca se apaga pela própria regra, a força segue a deriva de dois estados até o fim do dia (integrador RK4, passo 30 s) e só então a estabilidade é avaliada [A]; o detector de ritmo e as reservas acompanham o tempo pelas fórmulas fechadas que já existiam. Consequência: depois do dia, quase todo ramo fica no estado forte (~0,55) ou fraco (~0,10); o recém-nascido no ponto instável (ρ = 0,5) fica onde está.
 - Registros por apresentação: eferentes por Uint (para a medida do erro), estabilidade e estado dos ramos, Uints podadas; contadores do intervalo no `.json` e no `.log`.
-- Testes: `analise/teste_podas.py`, **11/11 casos passaram** (o 11º é a passagem do dia) (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
+- Testes: `analise/teste_podas.py`, **12/12 casos passaram** (inclui a passagem do dia e a confiança pelas participações) (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
 - Não testado ainda: o reaproveitamento da vaga do território dentro do motor e a fumaça completa idêntica à rodada 7 (as duas exigem rodar o motor com som, o que espera a regra das glias).
 
 ## Pendências
 
 1. **Regra das glias** (poda da Ustr; destino do território e dos membros).
-2. **Extinção de C pela confiança:** com o dia passando, o ramo fraco leva ρ para perto de zero (nunca exatamente zero). Falta decidir se C muito pequeno conta como zero.
+2. **Execução:** "aprovo, fecha e roda" (02/12, 14:14) — a confirmar qual execução, já que a regra das glias está pendente.
 
 ## Referência [R 2b]
 
