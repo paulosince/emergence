@@ -1,0 +1,7 @@
+bandas comuns 36 exclusivas 1
+compacta263 [('alciatore', 0.0), ('-baiocchi', 98.1), ('1-kolodin', 99.0), ('1-coleman', 98.7), ('goldstein', 92.9)]
+  (b) {'comuns': (144160, 0.992), 'exclusivos': (1028, 0.949), 'mistos': (17497, 0.903)} razão 1.0444088194355998
+  (c) {'obra_diferente': {'uints_novas': 4391, 'em_territorio_virgem': 1622, 'fracao': 0.3693919380551127}, 'volta': {'uints_novas': 6686, 'em_territorio_virgem': 204, 'fracao': 0.03051151660185462}}
+compacta790 [('alciatore', 0.0), ('-baiocchi', 94.0), ('1-kolodin', 99.1), ('1-coleman', 98.3), ('goldstein', 86.4)]
+  (b) {'comuns': (121502, 0.992), 'exclusivos': (704, 0.997), 'mistos': (8673, 0.912)} razão 0.994372385789811
+  (c) {'obra_diferente': {'uints_novas': 5349, 'em_territorio_virgem': 2600, 'fracao': 0.48607216302112544}, 'volta': {'uints_novas': 9010, 'em_territorio_virgem': 539, 'fracao': 0.05982241953385128}}

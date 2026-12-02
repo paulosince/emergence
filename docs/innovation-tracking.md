@@ -326,4 +326,5 @@
   - Regra (Paulo e Clara): uma Upro de A para B; outros percursos são ramos dela; a família inteira com dispersão de atraso abaixo de 0,2 ms, para que as cabeças de uma emissão somem magnitude sem virar recepções a mais.
   - O que existe na literatura: não pesquisado nesta etapa (a orientação não cita fontes; ramificação axonal e dispersão de condução seriam o ponto de partida).
   - Evidência [T/M]: casos mínimos no motor passam; com dispersão de 4 cubos (como era) a mesma emissão gera disparo indevido ou entra em dois episódios. Fumaça de 45 s: 0 duplicatas, dispersão máxima 0,133 ms, disparos 881 contra 3.340.
-  - O que falta para alegar: a rodada 7 (pré-registro em rascunho); o embasamento neurobiológico da garantia; a lacuna das origens do nervo.
+  - Rodada 7 [M] (`toy-experiments/v19/resultado-extensao-rodada7-tiamat.md`, sem leitura): T1–T4 confirmam nas duas volumétricas; integrações de uma origem só (lacuna do nervo) 101.081 e 58.845, contra 0 na fumaça.
+  - O que falta para alegar: leitura com a Clara; o embasamento neurobiológico da garantia; a lacuna das origens do nervo.

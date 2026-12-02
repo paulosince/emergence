@@ -1,0 +1,38 @@
+{
+ "compacta263": {
+  "disparos_reais": {
+   "gym_gym": 0.9082355071794564,
+   "gym_chaconne": 0.639903554344499,
+   "contraste": 0.2683319528349575
+  },
+  "nulo_por_postos": {
+   "gym_gym": 0.98823423693928,
+   "gym_chaconne": 0.7749125556590309,
+   "contraste": 0.2133216812802491
+  },
+  "entrada_aferente": {
+   "gym_gym": 0.9811078873995424,
+   "gym_chaconne": 0.7888954291851863,
+   "contraste": 0.19221245821435606
+  },
+  "excede_o_nulo": true
+ },
+ "compacta790": {
+  "disparos_reais": {
+   "gym_gym": 0.8678346511250478,
+   "gym_chaconne": 0.6306312851853466,
+   "contraste": 0.23720336593970115
+  },
+  "nulo_por_postos": {
+   "gym_gym": 0.9855838251755289,
+   "gym_chaconne": 0.7598159186856286,
+   "contraste": 0.2257679064899003
+  },
+  "entrada_aferente": {
+   "gym_gym": 0.9832747736672465,
+   "gym_chaconne": 0.799161215725181,
+   "contraste": 0.18411355794206552
+  },
+  "excede_o_nulo": true
+ }
+}

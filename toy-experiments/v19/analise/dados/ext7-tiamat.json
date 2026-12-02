@@ -1,0 +1,66 @@
+{
+ "compacta263": {
+  "ramos": 367465,
+  "ramos_habilitados": 182578,
+  "T1 ramos duplicados": 0,
+  "familias": 220218,
+  "T2 dispersão máxima (ms)": 0.1333,
+  "T2 famílias com dispersão ≥ 0,2 ms": 0,
+  "T3 linhas do registro": 2000000,
+  "T3 episódios no registro": 232483,
+  "T3 emissões em mais de um episódio da mesma Uint": 0,
+  "força: famílias habilitadas": 82392,
+  "força: famílias com ≥ 2 ramos habilitados": 55048,
+  "força: ramos por família (média · máx)": [
+   2.216,
+   3
+  ],
+  "força: soma por família, quartis (todas)": [
+   0.3261,
+   0.6522,
+   0.9783
+  ],
+  "força: soma por família, quartis (≥ 2 ramos)": [
+   0.6522,
+   0.8769,
+   1.0494
+  ],
+  "força: parcela do ramo mais forte, quartis (≥ 2 ramos)": [
+   0.3335,
+   0.3342,
+   0.3377
+  ]
+ },
+ "compacta790": {
+  "ramos": 303808,
+  "ramos_habilitados": 159502,
+  "T1 ramos duplicados": 0,
+  "familias": 179829,
+  "T2 dispersão máxima (ms)": 0.1333,
+  "T2 famílias com dispersão ≥ 0,2 ms": 0,
+  "T3 linhas do registro": 2000000,
+  "T3 episódios no registro": 277123,
+  "T3 emissões em mais de um episódio da mesma Uint": 0,
+  "força: famílias habilitadas": 68924,
+  "força: famílias com ≥ 2 ramos habilitados": 48747,
+  "força: ramos por família (média · máx)": [
+   2.314,
+   3
+  ],
+  "força: soma por família, quartis (todas)": [
+   0.342,
+   0.6801,
+   0.9783
+  ],
+  "força: soma por família, quartis (≥ 2 ramos)": [
+   0.6522,
+   0.9207,
+   1.0379
+  ],
+  "força: parcela do ramo mais forte, quartis (≥ 2 ramos)": [
+   0.3334,
+   0.3339,
+   0.336
+  ]
+ }
+}
