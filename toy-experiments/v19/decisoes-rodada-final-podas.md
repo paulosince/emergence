@@ -34,8 +34,8 @@ Conversa de Paulo com Claude (Claudinha), a partir da [orientação da Clara](or
 |---|---|---|
 | Regra | **A Uint é podada quando fica totalmente órfã: sem nenhum aferente e sem nenhum eferente** | [R] |
 | O que decide | "É o fato dela não disparar que vai matando tanto suas eferências quanto suas aferências." Uint que dispara sem eferente está em **disposição para criar eferências** (seus fracassos alimentam a Ustr) | [R] |
-| Candidatura | "Muito tempo sem eferente" **não** é critério; mas **é preciso observar**: "se ela dispara e não tem eferências, estas **precisam** surgir" — se não surgem, há erro | [R] |
-| Medida do erro | A definir (proposta: disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo) | pendente |
+| Candidatura | "Muito tempo sem eferente" **não** é critério. Disparar sem eferente cria **disposição** para criar eferentes, não garantia: **não é erro** quando eles ainda não surgiram (correção do responsável, 02/12 16:09: "Não é erro. Eu me corrigi") | [R] |
+| Medida "dispara sem eferente" | Observação (não critério de erro): disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo | [R] |
 
 ## Estabilidade, consolidação e decaimento (as três classes de 11/11)
 
@@ -66,7 +66,7 @@ Como a não linearidade entre as faixas será aplicada sobre esse pacote está e
 | Não linearidade | Patamares por classe com passagem logística estreita (largura 0,02 em C): decaimento por intervalo 0,05 · 0,027 · 0,005; plasticidade 0,92 · 0,6 · 0,28 (efêmera · estável · consolidada) [A aprovado; o 0,049 proposto virou 0,05 para manter "0,1 → 0 em 2 intervalos"] |
 | Ramo crescendo | Não decai: a estabilidade só começa quando o ramo passa a funcionar |
 | Par sem ramo-base | O par se desfaz; a próxima coincidência recomeça do zero |
-| Erro "dispara sem eferente" | Disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo |
+| Medida "dispara sem eferente" | Disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo (observação, não erro) |
 | Testes | Casos mínimos sintéticos autorizados (não o experimento) |
 
 ## Decisões de 02/12, terceira parte [R]
@@ -126,7 +126,7 @@ Tudo ligado, Volumétrica encurtada, 5 apresentações de 45 s (Alciatore, Baioc
 
 Uints e ramos ao fim de cada apresentação: 7.714 / 52.180; 18.875 / 112.356; 23.915 / 134.030; 26.327 / 146.655; 33.458 / 196.179.
 
-Medida do erro "dispara sem eferente" (disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo): ap1→ap2 3 de 203 (1,5%); ap2→ap3 265 de 7.286 (3,6%); ap3→ap4 246 de 5.786 (4,3%); ap4→ap5 147 de 4.292 (3,4%).
+Medida "dispara sem eferente", observação e não erro (disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo): ap1→ap2 3 de 203 (1,5%); ap2→ap3 265 de 7.286 (3,6%); ap3→ap4 246 de 5.786 (4,3%); ap4→ap5 147 de 4.292 (3,4%).
 
 ## Implementação (02/12) [T]
 
