@@ -107,6 +107,12 @@ Princípio do responsável: **"A poda tem um custo altíssimo. Ela não pode aco
 | Confiança | **Participações ÷ disparos da Uint-alvo** desde que o ramo funciona (0,5 enquanto o alvo não disparou); só define a classe |
 | Ustr | Só pode ser podada a que **já teve membro** e perdeu todos; as que nascem vazias ficam |
 
+## Silêncio entre as obras e pobreza de experiência (02/12, 15:18–15:26) [R]
+
+- O responsável apontou que, no modelo neurobiológico, "esse silêncio todo e essa pouquíssima experiência sensorial não existem": o robô ainda não tem interocepção, marca-passos nem pensamentos, então toda atividade que protege a malha vem do som. **Limitação a declarar no PDF**, e motivo a mais para a poda ser conservadora.
+- Som ambiente entre as obras (e mais baixo durante elas): chegou a ser decidido (gravação real de licença livre), mas o responsável recuou: **"ruído muda tudo. Fica para V20."** A rodada final da V0.19 segue com silêncio entre as obras. Candidatas achadas para a V0.20 (CC0): BigSoundBank n.º 0080, "Paris Apartment. Closed Window." (4 min 2 s, estéreo); Freesound, gchase, "Room_Tone_Ambience_Medium_Control_Low_Hum.wav" (2 min 13 s, estéreo).
+- Também para depois: atividade espontânea das fibras (decisão de 18/11, "sem espontânea por ora"), que mexeria na borda da V0.18.
+
 ## Implementação (02/12) [T]
 
 - Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`), `poda_glia` (1024, exige `poda_uint`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
