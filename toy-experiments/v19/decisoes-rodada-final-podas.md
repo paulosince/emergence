@@ -74,13 +74,16 @@ Como a não linearidade entre as faixas será aplicada sobre esse pacote está e
 - Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
 - Intervalo de tempo estrutural: função `intervalo`, chamada depois de cada apresentação menos a última (4 intervalos). Ela cresce e decai a estabilidade, poda ramos com C = 0 (tirando-os das listas de propagação, família e aferentes), conta as Upros que perderam o último ramo, desfaz pares, limpa variantes podadas e poda Uints totalmente órfãs (tirando o corpo do índice de ocupação e liberando a vaga no território, que a próxima Uint do território reaproveita).
 - Chegada por ramo já podado: descartada e contada. A plasticidade por classe só age sobre os ganhos e perdas de ρ causados pela atividade (a deriva lenta de dois estados não é escalada) [A].
-- **O relógio do motor não avança no intervalo** [A, a confirmar]: o intervalo só aplica crescimento, decaimento e podas. O silêncio de 60 s entre apresentações continua como antes.
+- **O relógio do motor avança 1 dia em cada intervalo** [R 1b]: a marca se apaga pela própria regra, a força segue a deriva de dois estados até o fim do dia (integrador RK4, passo 30 s) e só então a estabilidade é avaliada [A]; o detector de ritmo e as reservas acompanham o tempo pelas fórmulas fechadas que já existiam. Consequência: depois do dia, quase todo ramo fica no estado forte (~0,55) ou fraco (~0,10); o recém-nascido no ponto instável (ρ = 0,5) fica onde está.
 - Registros por apresentação: eferentes por Uint (para a medida do erro), estabilidade e estado dos ramos, Uints podadas; contadores do intervalo no `.json` e no `.log`.
-- Testes: `analise/teste_podas.py`, **10/10 casos passaram** (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
+- Testes: `analise/teste_podas.py`, **11/11 casos passaram** (o 11º é a passagem do dia) (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
 - Não testado ainda: o reaproveitamento da vaga do território dentro do motor e a fumaça completa idêntica à rodada 7 (as duas exigem rodar o motor com som, o que espera a regra das glias).
 
 ## Pendências
 
 1. **Regra das glias** (poda da Ustr; destino do território e dos membros).
-2. **Relógio no intervalo** (ver Implementação): confirmar que o motor não avança o tempo durante o intervalo.
-3. **Referência das condições isoladas:** a estabilidade muda a plasticidade mesmo sem poda; a rodada 7 deixa de ser um controle limpo para "só poda de ramos".
+2. **Extinção de C pela confiança:** com o dia passando, o ramo fraco leva ρ para perto de zero (nunca exatamente zero). Falta decidir se C muito pequeno conta como zero.
+
+## Referência [R 2b]
+
+A rodada 7 é a referência sem poda. **Mistura declarada:** a estabilidade muda a plasticidade e o dia passa no relógio mesmo sem poda, então a diferença entre uma condição com poda e a rodada 7 junta o efeito das podas com o da estabilidade e do dia.

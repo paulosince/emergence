@@ -230,6 +230,8 @@ C_EST, C_CONS, C_LARG = 0.25, 0.6, 0.02
 D_EFE, D_EST, D_CONS = 0.05, 0.027, 0.005   # decaimento de s por intervalo (efêmera recém-nascida: 0,1 → 0 em 2 intervalos)
 P_EFE, P_EST, P_CONS = 0.92, 0.6, 0.28      # fator sobre ganhos e perdas de ρ provocados pela atividade
 S_ZERO = 1e-3                                # extinção em tempo finito: abaixo disso, s = 0 (C = 0)
+DIA = 86400.0                                # [R 1b, 02/12] o relógio do motor avança 1 dia em cada intervalo
+H_DERIVA = 30.0                              # passo (s) do integrador da deriva de dois estados no intervalo (RK4; τ = 346 s)
 
 @njit(cache=True)
 def _faixas(C, v0, v1, v2):
@@ -933,8 +935,9 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
 
 # ---------------- [rodada final, 02/12] intervalo de tempo estrutural entre apresentações ----------------
 # Decisões: decisoes-rodada-final-podas.md. Bits: 128 estabilidade (s, C, classes, plasticidade por classe);
-# 256 poda de ramos e Upros (C = 0); 512 poda de Uints totalmente órfãs. O relógio do motor não avança no intervalo [A]:
-# o intervalo só aplica crescimento, decaimento e podas; o resto do Sdom fica como estava.
+# 256 poda de ramos e Upros (C = 0); 512 poda de Uints totalmente órfãs. O relógio do motor avança 1 dia no intervalo [R 1b]:
+# a marca se apaga, a força segue a deriva de dois estados até o fim do dia (RK4) e só então a estabilidade é avaliada [A];
+# o detector de ritmo e as reservas acompanham o tempo pelas próprias fórmulas fechadas.
 RES_INTERVALO = ["ramos funcionando avaliados", "participaram (s cresceu)", "não participaram (s decaiu)", "chegaram a C = 0",
                  "ramos podados", "Upros que perderam o último ramo", "pares desfeitos (ramo-base podado)",
                  "variantes retiradas de pares", "pares não localizados no território", "Uints podadas (órfãs)",
@@ -956,9 +959,31 @@ def _desliga(head, nxt, k, rr):
 
 @njit(cache=True)
 def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r_head, r_next, a_head, a_next, d_head, d_next,
-              p_a, p_b, p_u, p_r0, p_r1, p_nv, p_vr, p_morto, pslot, mem, nmem, eu, u_dead, ex, ey, ez, celas, b_id, b_next, res):
+              p_a, p_b, p_u, p_r0, p_r1, p_nv, p_vr, p_morto, pslot, mem, nmem, eu, u_dead, ex, ey, ez, celas, b_id, b_next, res,
+              t_fim, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, u_nu, u_nut):
     res[14] = nh
     poda = (corr & 256) != 0
+    # 0) o dia passa [R 1b]: a marca de cada ramo funcionando se apaga (1 s depois do último evento, pela própria regra da
+    # marca) e a força segue a deriva de dois estados até o fim do intervalo
+    if t_fim > 0.0:
+        for rr in range(nr):
+            if r_ok[rr] != 1:
+                continue
+            t1 = r_ct[rr] + 1.0
+            if t1 >= t_fim:
+                continue
+            _marca(rr, t1, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, True)
+            rho = r_rho[rr]; dt = t_fim - t1; n = int(dt / H_DERIVA) + 1; h = dt / n
+            for _ in range(n):
+                k1 = -rho * (1.0 - rho) * (RHO_EST - rho) / TAU_RHO
+                y = rho + 0.5 * h * k1; k2 = -y * (1.0 - y) * (RHO_EST - y) / TAU_RHO
+                y = rho + 0.5 * h * k2; k3 = -y * (1.0 - y) * (RHO_EST - y) / TAU_RHO
+                y = rho + h * k3; k4 = -y * (1.0 - y) * (RHO_EST - y) / TAU_RHO
+                rho += h * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
+            if rho < 0.0: rho = 0.0
+            if rho > 1.0: rho = 1.0
+            dec = np.exp(-dt / TAU_C)
+            r_rho[rr] = rho; r_c[rr] *= dec; r_cc[rr] *= dec; r_ct[rr] = t_fim; r_f[rr] = W0 + rho * (W1 - W0)
     sai = np.zeros(nr, np.int8)
     # 1) estabilidade: cresce para quem participou; decai (pela classe) para quem não participou; C = 0 → poda
     for rr in range(nr):

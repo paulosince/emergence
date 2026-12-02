@@ -274,13 +274,14 @@ def main(braco, ouvido, gravs):
             res = np.zeros(len(sdom.RES_INTERVALO), np.int64)
             sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
                            r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
-                           S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res)
+                           S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res,
+                           T0 + dur + SILENCIO + sdom.DIA, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13])
             intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
             inst[-1]["intervalo"] = intervalos[-1]
             print(f"{ouvido} intervalo depois da ap{ap + 1}: " + "; ".join(f"{k} {v}" for k, v in intervalos[-1].items()), file=log, flush=True)
         if CORR & 128:
             inst[-1]["rs"] = r_s[:nr].copy(); inst[-1]["rok"] = r_[5][:nr].copy(); inst[-1]["udead"] = u_dead[N:ne].copy()
-        T0 += dur + SILENCIO
+        T0 += dur + SILENCIO + (sdom.DIA if ((CORR & 128) and ap < len(gravs) - 1) else 0.0)   # [R 1b] o dia do intervalo passa no relógio
         salvar(ap + 1, 0.0, None, cont.copy(), ne, nr)
     for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t)):
         if c_ > len(arr_): print(f"{ouvido} AVISO: registro de {nome_} cheio: {c_} ocorrências, {len(arr_)} guardadas", file=log, flush=True)

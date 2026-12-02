@@ -23,6 +23,9 @@ class Mundo:
         self.N = N; E = N + NU_; self.ne = E; self.E = E
         self.r_src = np.zeros(MAXR, np.int64); self.r_dst = np.zeros(MAXR, np.int64); self.r_ok = np.zeros(MAXR, np.int8)
         self.r_s = np.zeros(MAXR); self.r_pa = np.zeros(MAXR, np.int8); self.r_rho = np.full(MAXR, sdom.RHO0)
+        self.r_c = np.zeros(MAXR); self.r_cc = np.zeros(MAXR); self.r_ct = np.zeros(MAXR); self.r_gan = np.zeros(MAXR)
+        self.r_per = np.zeros(MAXR); self.r_f = np.full(MAXR, sdom.FORCA0); self.cont = np.zeros(len(sdom.CONTADORES), np.int64)
+        self.u_nu = np.full(E, sdom.KAPPA); self.u_nut = np.zeros(E)
         self.r_head = np.full(E, -1, np.int64); self.r_next = np.full(MAXR, -1, np.int64)
         self.a_head = np.full(E, -1, np.int64); self.a_next = np.full(MAXR, -1, np.int64)
         self.d_head = np.full(E, -1, np.int64); self.d_next = np.full(MAXR, -1, np.int64)
@@ -57,12 +60,13 @@ class Mundo:
         lo, hi = sorted((a, b)); self.pslot[0, lo, hi] = pi
         return pi
 
-    def intervalo(self, corr, nh=0):
+    def intervalo(self, corr, nh=0, t_fim=0.0):
         res = np.zeros(len(RES), np.int64)
         sdom.intervalo(corr, self.N, self.ne, self.nr, self.npar, nh, self.r_ok, self.r_s, self.r_pa, self.r_rho, self.r_src,
                        self.r_dst, self.r_head, self.r_next, self.a_head, self.a_next, self.d_head, self.d_next, self.p_a, self.p_b,
                        self.p_u, self.p_r0, self.p_r1, self.p_nv, self.p_vr, self.p_morto, self.pslot, self.mem, self.nmem, self.eu,
-                       self.u_dead, self.ex, self.ey, self.ez, self.celas, self.b_id, self.b_next, res)
+                       self.u_dead, self.ex, self.ey, self.ez, self.celas, self.b_id, self.b_next, res,
+                       t_fim, self.r_c, self.r_cc, self.r_ct, self.r_gan, self.r_per, self.r_f, self.cont, self.u_nu, self.u_nut)
         return dict(zip(RES, res.tolist()))
 
     def lista(self, head, nxt, k):
@@ -179,6 +183,16 @@ caso("9 plasticidade: o bit escala ganhos e perdas pela classe; sem o bit, igual
      abs(d_e / d_e_sem - float(sdom._faixas(0.05, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3
      and abs(d_c / d_c_sem - float(sdom._faixas(0.9, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3,
      dict(efemera=(d_e, d_e_sem), consolidada=(d_c, d_c_sem)))
+
+# 10. O dia passa [R 1b]: a força segue a deriva de dois estados; o recém-nascido no ponto instável (ρ = 0,5) fica
+w = Mundo(); A, U = 2, 3
+ra = w.ramo(A, U, rho=0.6); rb = w.ramo(A, U, rho=0.4); rc = w.ramo(A, U, rho=0.5)
+w.r_pa[:3] = 1
+res = w.intervalo(R7 | EST, t_fim=sdom.DIA)
+rho = w.r_rho[:3].round(4).tolist(); f = w.r_f[:3].round(4).tolist()
+caso("10 o dia passa: ρ 0,6 → forte, 0,4 → fraco, 0,5 fica; força acompanha; relógio do ramo no fim do dia",
+     rho[0] > 0.999 and rho[1] < 1e-3 and rho[2] == 0.5 and abs(f[0] - sdom.W1) < 1e-3 and abs(f[1] - sdom.W0) < 1e-3
+     and all(w.r_ct[:3] == sdom.DIA), dict(rho=rho, forca=f, res=res))
 
 (AQUI / "dados").mkdir(exist_ok=True)
 (AQUI / "dados" / "teste-podas.json").write_text(json.dumps(casos, ensure_ascii=False, indent=1))
