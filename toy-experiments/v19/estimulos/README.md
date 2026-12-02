@@ -1,4 +1,6 @@
-# Gravações da V0.19 (não versionadas; baixar das fontes)
+# Gravações da V0.19 (versionadas desde 02/12/2026; conferir com `SHA256SUMS`)
+
+**02/12/2026:** a pedido do responsável, as seis gravações entraram no repositório (antes ficavam só na pasta da sessão e se perdiam a cada sessão nova). Durações conferidas com as registradas na rodada 7: Alciatore 183,6 s; Baiocchi 191,3 s; Kolodin 228,0 s (AAC num contêiner MP4, extensão .m4a); Coleman 195,6 s; Pfaul 237,7 s; Chaconne 750,3 s. Licenças de Coleman e Pfaul continuam **a conferir**.
 
 Levantamento de 24/11/2026 (2.ª rodada: o responsável pediu uma 4.ª interpretação real) (páginas lidas pelo assistente; nada baixado: o Wikimedia recusa downloads deste ambiente, erro 429, e o IMSLP pede aceite de termos).
 

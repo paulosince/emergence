@@ -1,5 +1,2 @@
-*.ogg
-*.mp3
+# [02/12, pedido do responsável: "Suba no repositório"] as gravações da V0.19 passam a ser versionadas (SHA256SUMS confere)
 bateria/*.f32
-!bateria/previa-*.ogg
-*.m4a
