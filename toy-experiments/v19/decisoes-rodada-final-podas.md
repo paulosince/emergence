@@ -1,0 +1,69 @@
+# V0.19 — Rodada final: decisões das podas (02/12/2026)
+
+Conversa de Paulo com Claude (Claudinha), a partir da [orientação da Clara](orientacao-ultima-rodada-podas.md). Marcas: [R] decisão do responsável; [A] proposta do assistente aprovada pelo responsável; [L] literatura (dizendo o que foi lido).
+
+**Estado:** regras de ramos, Upros, Uints, estabilidade e decaimento decididas. **A regra das glias ainda não foi definida.** Por decisão do responsável, **nada roda antes de definir a regra das glias**.
+
+## Correção ao texto anterior
+
+- O motor declara `ELIM_N = 1000` ("eliminação após 1.000 disparos sem participar — só observada"), mas **a constante nunca é usada**, e nenhum contador conta isso (conferido em `sdom.py`, `sdom_ab.py`, `sdom_c.py` e `sdom_vol.py`). Por ramo, o motor só guarda as participações (`r_part`) e o instante em que o ramo passou a funcionar (`r_born`). O texto "só contada" do docstring, do `piloto-10s.md` e da investigação dos 100 itens estava errado (erro de engenharia do Claude).
+- O máximo de 3 ramos por família na rodada 7 **é imposto pela própria regra do Tiamat**: reencontro = mesmo comprimento, e a dispersão precisa ficar abaixo de 0,2 ms (3 cubos), então cabem os comprimentos L, L+1 e L+2. Não é observação sobre proliferação.
+
+## Escopo e desenho
+
+| Item | Decisão | Origem |
+|---|---|---|
+| O que podar | Glias, Upros (com seus ramos) e Uints, **mantendo tudo o que já foi alcançado** (todas as correções da rodada 7 ligadas) | [R] |
+| Desenho | Tudo ligado e cada poda isolada; **"as regras isoladas que não fazem sentido caem fora de teste isolado"** (sai o teste "só Uint"; "só glia" depende da regra da glia). Referência: rodada 7, se a fumaça com as podas desligadas for idêntica a ela | [R] |
+| Configurações | Volumétricas 263 e 790, mesma sequência de estímulos da rodada 7 | [R] |
+| Poda de Upro | Inclui ramos isolados; a Upro sai quando perde o último ramo | [R] |
+
+## Quando e como se poda
+
+| Item | Decisão | Origem |
+|---|---|---|
+| Quando | Num **intervalo de tempo estrutural** entre as apresentações (confirmado pelo método, ver abaixo) | [R], [L] |
+| Duração | 1 dia simulado por intervalo; marca num intervalo, remoção no seguinte (~2 dias, dentro de 1–4 dias da regra de 23/11) | [A] |
+| Renascer | O percurso removido pode renascer livremente (cresce de novo do zero, 1 cubo a cada ~12 coincidências) | [R] |
+| Critério | **Consolidação C = 0 implica poda** (regra de 11/11), substituindo "não participou e está fraco" com piso | [R] |
+| Ramo crescendo | Conta como existente (eferente) | [R] |
+
+## Uint
+
+| Item | Decisão | Origem |
+|---|---|---|
+| Regra | **A Uint é podada quando fica totalmente órfã: sem nenhum aferente e sem nenhum eferente** | [R] |
+| O que decide | "É o fato dela não disparar que vai matando tanto suas eferências quanto suas aferências." Uint que dispara sem eferente está em **disposição para criar eferências** (seus fracassos alimentam a Ustr) | [R] |
+| Candidatura | "Muito tempo sem eferente" **não** é critério; mas **é preciso observar**: "se ela dispara e não tem eferências, estas **precisam** surgir" — se não surgem, há erro | [R] |
+| Medida do erro | A definir (proposta: disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo) | pendente |
+
+## Estabilidade, consolidação e decaimento (as três classes de 11/11)
+
+| Item | Decisão | Origem |
+|---|---|---|
+| Consolidação | **C = confiança × estabilidade**; classes **efêmera, estável e consolidada** | [R 11/11; R 02/12 "implemente as três classes"] |
+| Confiança (c) | O ρ da correção 3 (participação = confirmação; punição = contradição; não muda pela simples falta de contato) | [A] |
+| Estabilidade (s) | Cresce por recorrência espaçada: cada apresentação em que o ramo participou conta um degrau (várias participações na mesma apresentação contam uma) | [A] |
+| Decaimento | No intervalo estrutural, **só para quem não participou** (a atividade protege); mais rápido quando baixo, mais lento quando alto, chegando a zero em tempo finito | [R], [A] |
+| Classes | Mudam a **taxa de decaimento e a plasticidade (ganho e perda de ρ)**; taxas contínuas, **com mudanças não lineares entre as faixas** | [R], [L] |
+| Números (sem número na literatura) | s nasce 0,1; cresce 0,3 × (1 − s) por apresentação com participação; decai 0,054 × (1 − s) por intervalo sem participação; plasticidade (1 − 0,8 × s); faixas de C: efêmera < 0,25 ≤ estável < 0,6 ≤ consolidada | [A], aprovado |
+
+Como a não linearidade entre as faixas será aplicada sobre esse pacote está em [pendências](#pendências).
+
+## Base no modelo neurobiológico [L] (resumos e trechos, salvo indicação)
+
+- **Poda por glia, a atividade protege:** micróglia engole terminais no pico da poda retinogeniculada, dependente de atividade e de C3/CR3; o olho silenciado com TTX perde mais (Schafer et al. 2012, *Neuron* 74:691–705, texto integral, ~70% lido). Na audição, sem micróglia a poda do cálice de Held fica perturbada ou atrasada (Milinkeviciute et al. 2019, *Front. Neural Circuits* 13:55).
+- **Remoção concentrada fora da atividade:** o sono REM poda espinhas novas (Li, Ma, Yang e Gan 2017, *Nat. Neurosci.* 20:427–437); a noradrenalina da vigília restringe a vigilância da micróglia (Liu et al. 2019, *Nat. Neurosci.* 22:1771–1781; Stowell et al. 2019, *Nat. Neurosci.* 22:1782–1792); sinapses marcadas com C3 mais abundantes em ZT0 (Choudhury et al. 2020, *Glia* 68:44–59). **Contra:** astrócitos fagocitam mais já com poucas horas de privação de sono ("Sleep Loss Promotes Astrocytic Phagocytosis and Microglial Activation in Mouse Cerebral Cortex", PMID 28539349; autoria e revista de memória, Bellesi et al. 2017, *J. Neurosci.*, **a conferir**) — perda declarada: a remoção em vigília fica fora.
+- **Escalas:** ~1 dia do tratamento à medida (Schafer 2012); monoinervação do cálice de Held em 3 dias em dois terços das células (Holcomb et al. 2013, *J. Neurosci.* 33:12954–12969); axônio retirado ainda cresce de volta por até 2 dias (Turney e Lichtman 2012, sinopse).
+- **Uint:** retirar o alvo cedo mata quase todos os neurônios que o inervavam (teoria neurotrófica; Oppenheim 1991, citado); retirar a cóclea em animais jovens mata neurônios do núcleo coclear, mas a dependência acaba entre P7 e P9 (Tierney, Russell e Moore 1997). Simplificações a declarar: período crítico; "todos" é mais conservador que o suporte graduado.
+- **Decaimento no repouso:** interface axônio–espinha ~18% menor após o sono, proporcional ao tamanho, poupando as grandes e estáveis (de Vivo et al. 2017, *Science* 355:507–510).
+- **Classes:** espinhas finas aparecem e somem em dias; grossas duram meses; persistentes também podem se desestabilizar com nova experiência (Holtmaat et al. 2005, *Neuron* 45:279–291; artigo da *Nature* doi:10.1038/nature04783 sobre aparar os bigodes; autoria de memória, Holtmaat et al. 2006, **a conferir**). Espinhas pequenas aumentam de forma persistente e as grandes só transitoriamente (Matsuzaki et al. 2004, *Nature* 429:761–766). Finas respondem a aumentos e quedas ("aprendem"), cogumelo estáveis ("lembram") (Bourne e Harris 2007, *Curr. Opin. Neurobiol.* 17:381–386). Ressalva: espinhas dendríticas de córtex e hipocampo; nossos ramos estão mais perto de terminais axonais no tronco auditivo (confiança média na transposição).
+
+## Pendências
+
+1. **Regra das glias** (poda da Ustr; destino do território e dos membros).
+2. **Não linearidade entre as faixas:** forma da transição (proposta: platôs por classe com passagem em logística estreita, platôs tirados do pacote aprovado nos pontos centrais de cada faixa) — a apresentar.
+3. **Ramo em crescimento decai?** (a estabilidade só começa quando o ramo passa a funcionar, ou já durante o crescimento).
+4. **Par cujo ramo-base foi podado:** desfaz-se e recomeça do zero na próxima coincidência (proposta, coerente com "renascer do zero").
+5. **Medida do erro "dispara sem eferente".**
+6. Testes de casos mínimos sintéticos (não o experimento): permissão do responsável.

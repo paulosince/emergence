@@ -328,3 +328,7 @@
   - Evidência [T/M]: casos mínimos no motor passam; com dispersão de 4 cubos (como era) a mesma emissão gera disparo indevido ou entra em dois episódios. Fumaça de 45 s: 0 duplicatas, dispersão máxima 0,133 ms, disparos 881 contra 3.340.
   - Rodada 7 [M] (`toy-experiments/v19/resultado-extensao-rodada7-tiamat.md`, sem leitura): T1–T4 confirmam nas duas volumétricas; integrações de uma origem só (lacuna do nervo) 101.081 e 58.845, contra 0 na fumaça.
   - O que falta para alegar: leitura com a Clara; o embasamento neurobiológico da garantia; a lacuna das origens do nervo.
+- **Podas da rodada final da V0.19** (02/12/2026; [decisões](../toy-experiments/v19/decisoes-rodada-final-podas.md)) [P]:
+  - Regra (Paulo, com Claude): poda no intervalo de tempo estrutural entre apresentações; ramos e Upros saem quando a consolidação C = confiança × estabilidade chega a zero; a Uint sai quando fica totalmente órfã, e é o não disparar que a esvazia; três classes (efêmera, estável, consolidada) mudam a taxa de decaimento e a plasticidade, com mudanças não lineares entre as faixas.
+  - O que existe na literatura (resumos e trechos; Schafer 2012 em texto integral parcial): poda glial dependente de atividade e complemento; remoção favorecida no sono; morte neuronal por perda de alvo ou de entrada no período crítico; espinhas pequenas plásticas e transitórias, grandes estáveis.
+  - Evidência: nenhuma ainda; regra das glias pendente; nada rodado.

@@ -41,8 +41,8 @@ Regras usadas (toy-experiments/v19/decisoes-em-construcao.md e estado-e-orientac
   observada (≥ 1 cubo entre elas); integrou → o par para de ganhar candidatas [R 27/11];
 - Uint: limiar 1,5; 0,6 ms da chegada ao disparo; refratariedade 0,5 ms; um só conjunto de parâmetros [R 24/11];
 - regra do ramo: promoção por participação na janela de integração do disparo; punição de uma fração da própria força
-  para chegadas até ~34 ms depois do disparo; eliminação após 1.000 disparos sem participar — na V0.19 só observada
-  (contada), sem remover [R 24/11: "fica estruturalmente, e vemos se será chamada"];
+  para chegadas até ~34 ms depois do disparo; eliminação após 1.000 disparos sem participar — na V0.19 nem removida nem contada
+  (ELIM_N é declarada e não é usada; correção de 02/12, decisoes-rodada-final-podas.md) [R 24/11: "fica estruturalmente, e vemos se será chamada"];
 - Upros que saem de Uints: reserva de efeito da V0.18 [R 24/11];
 - força inicial do ramo = 1,5 / 4,6 ≈ 0,33 (fibra jovem, Kladisios, Fischer e Felmy 2020); chegada = força × magnitude [R 27/11].
 
