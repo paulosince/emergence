@@ -2,7 +2,7 @@
 
 Conversa de Paulo com Claude (Claudinha), a partir da [orientação da Clara](orientacao-ultima-rodada-podas.md). Marcas: [R] decisão do responsável; [A] proposta do assistente aprovada pelo responsável; [L] literatura (dizendo o que foi lido).
 
-**Estado:** regras de ramos, Upros, Uints, estabilidade e decaimento decididas. **A regra das glias ainda não foi definida.** Por decisão do responsável, **nada roda antes de definir a regra das glias**.
+**Estado:** regras de ramos, Upros, Uints, estabilidade e decaimento decididas e implementadas (sem rodar o experimento). **A regra das glias ainda não foi definida.** Por decisão do responsável, **nada roda antes de definir a regra das glias**.
 
 ## Correção ao texto anterior
 
@@ -59,11 +59,28 @@ Como a não linearidade entre as faixas será aplicada sobre esse pacote está e
 - **Decaimento no repouso:** interface axônio–espinha ~18% menor após o sono, proporcional ao tamanho, poupando as grandes e estáveis (de Vivo et al. 2017, *Science* 355:507–510).
 - **Classes:** espinhas finas aparecem e somem em dias; grossas duram meses; persistentes também podem se desestabilizar com nova experiência (Holtmaat et al. 2005, *Neuron* 45:279–291; artigo da *Nature* doi:10.1038/nature04783 sobre aparar os bigodes; autoria de memória, Holtmaat et al. 2006, **a conferir**). Espinhas pequenas aumentam de forma persistente e as grandes só transitoriamente (Matsuzaki et al. 2004, *Nature* 429:761–766). Finas respondem a aumentos e quedas ("aprendem"), cogumelo estáveis ("lembram") (Bourne e Harris 2007, *Curr. Opin. Neurobiol.* 17:381–386). Ressalva: espinhas dendríticas de córtex e hipocampo; nossos ramos estão mais perto de terminais axonais no tronco auditivo (confiança média na transposição).
 
+## Decisões de 02/12, segunda parte [R]
+
+| Item | Decisão |
+|---|---|
+| Não linearidade | Patamares por classe com passagem logística estreita (largura 0,02 em C): decaimento por intervalo 0,05 · 0,027 · 0,005; plasticidade 0,92 · 0,6 · 0,28 (efêmera · estável · consolidada) [A aprovado; o 0,049 proposto virou 0,05 para manter "0,1 → 0 em 2 intervalos"] |
+| Ramo crescendo | Não decai: a estabilidade só começa quando o ramo passa a funcionar |
+| Par sem ramo-base | O par se desfaz; a próxima coincidência recomeça do zero |
+| Erro "dispara sem eferente" | Disparou numa apresentação e terminou a seguinte sem nenhum eferente, nem crescendo |
+| Testes | Casos mínimos sintéticos autorizados (não o experimento) |
+
+## Implementação (02/12) [T]
+
+- Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
+- Intervalo de tempo estrutural: função `intervalo`, chamada depois de cada apresentação menos a última (4 intervalos). Ela cresce e decai a estabilidade, poda ramos com C = 0 (tirando-os das listas de propagação, família e aferentes), conta as Upros que perderam o último ramo, desfaz pares, limpa variantes podadas e poda Uints totalmente órfãs (tirando o corpo do índice de ocupação e liberando a vaga no território, que a próxima Uint do território reaproveita).
+- Chegada por ramo já podado: descartada e contada. A plasticidade por classe só age sobre os ganhos e perdas de ρ causados pela atividade (a deriva lenta de dois estados não é escalada) [A].
+- **O relógio do motor não avança no intervalo** [A, a confirmar]: o intervalo só aplica crescimento, decaimento e podas. O silêncio de 60 s entre apresentações continua como antes.
+- Registros por apresentação: eferentes por Uint (para a medida do erro), estabilidade e estado dos ramos, Uints podadas; contadores do intervalo no `.json` e no `.log`.
+- Testes: `analise/teste_podas.py`, **10/10 casos passaram** (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
+- Não testado ainda: o reaproveitamento da vaga do território dentro do motor e a fumaça completa idêntica à rodada 7 (as duas exigem rodar o motor com som, o que espera a regra das glias).
+
 ## Pendências
 
 1. **Regra das glias** (poda da Ustr; destino do território e dos membros).
-2. **Não linearidade entre as faixas:** forma da transição (proposta: platôs por classe com passagem em logística estreita, platôs tirados do pacote aprovado nos pontos centrais de cada faixa) — a apresentar.
-3. **Ramo em crescimento decai?** (a estabilidade só começa quando o ramo passa a funcionar, ou já durante o crescimento).
-4. **Par cujo ramo-base foi podado:** desfaz-se e recomeça do zero na próxima coincidência (proposta, coerente com "renascer do zero").
-5. **Medida do erro "dispara sem eferente".**
-6. Testes de casos mínimos sintéticos (não o experimento): permissão do responsável.
+2. **Relógio no intervalo** (ver Implementação): confirmar que o motor não avança o tempo durante o intervalo.
+3. **Referência das condições isoladas:** a estabilidade muda a plasticidade mesmo sem poda; a rodada 7 deixa de ser um controle limpo para "só poda de ramos".

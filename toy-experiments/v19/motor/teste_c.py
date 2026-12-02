@@ -37,11 +37,16 @@ import cena, coclea, pontos, motor as m18
 DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
-_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32, "tiamat": 64}
+_BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32, "tiamat": 64,
+         "estabilidade": 128, "poda_ramos": 256, "poda_uint": 512}      # [rodada final, 02/12] decisoes-rodada-final-podas.md
 assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
 assert not ("marca_recusa" in CORRECOES and "integracao" not in CORRECOES), "a marca na recusa depende da regra B"
 assert not ("glia" in CORRECOES and "ocupacao" not in CORRECOES), "[R 01/12] a correção 07 (glia) usa a 06 (ocupação)"
 assert not ("marca" in CORRECOES and "marca_recusa" in CORRECOES), "[R 30/11] a marca substitui a marca na recusa (saem as três regras antigas)"
+_R7 = {"territorio", "integracao", "marca", "ocupacao", "glia", "tiamat"}
+assert not ({"estabilidade", "poda_ramos", "poda_uint"} & set(CORRECOES)) or _R7 <= set(CORRECOES), "[R 02/12] a rodada final mantém tudo o que já foi alcançado (as correções da rodada 7)"
+assert not ("poda_ramos" in CORRECOES and "estabilidade" not in CORRECOES), "[R 5a] a poda de ramos usa C = confiança × estabilidade"
+assert not ("poda_uint" in CORRECOES and "poda_ramos" not in CORRECOES), "[R] a Uint só fica órfã quando os ramos dela são podados"
 CORR = sum(_BITS[c] for c in CORRECOES)                                               # 0 = V0.19 original, como na rodada principal
 BORDA = os.environ.get("V19_BORDA", "blocos")       # [R 28/11] "continua": entrada calculada de uma vez por apresentação + cóclea com
                                                     # continuidade exata (coclea.CocleaContinua, a mesma da bateria da V0.18); "blocos": a anterior
@@ -147,6 +152,9 @@ def main(braco, ouvido, gravs):
           A(E), np.full(E, -1.0), np.full(E, -1.0), np.full(E, -1.0), np.ones(E), np.ones(E), np.zeros(E), A(E),
           np.full(E, sdom.KAPPA), np.zeros(E)]     # [extensão, correção 3] ritmo recente da Uint e instante
     integ = np.zeros(1 << 24, np.int8); cont = np.zeros(len(sdom.CONTADORES), np.int64)
+    # [rodada final] estabilidade por ramo, participação na apresentação, Uints podadas, pares desfeitos
+    r_s = np.zeros(MAXR); r_pa = np.zeros(MAXR, np.int8); u_dead = np.zeros(E, np.int8); p_morto = np.zeros(MAXP, np.int8)
+    intervalos = []
     tr_cnt = np.zeros(E, np.int64); log_t = np.zeros((int(os.environ.get("V19_LOGT", 600_000)), 3)); r_ch = np.zeros(MAXR, np.int64)
     log_r = np.zeros((MAXR, 5)); log_u = np.zeros((MAXU, 5)); log_s = np.zeros((int(os.environ.get('V19_LOGS', 8_000_000)), 3)); log_f = np.zeros((int(os.environ.get("V19_LOGF", 4_000_000)), 2), np.float32 if os.environ.get("V19_LOGF32") else np.float64); p_t = np.zeros(MAXP)
     H = sdom.HCAP
@@ -162,7 +170,7 @@ def main(braco, ouvido, gravs):
         ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
                                     S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, log_p, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
-                                    float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR)
+                                    float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR, r_s, r_pa)
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
     CK = DADOS / f"{PRE}-estado-{ouvido}.pkl"
     E_ = ["ex", "ey", "ez", "eu"]
@@ -177,6 +185,7 @@ def main(braco, ouvido, gravs):
                   log_s=log_s[:min(cont[15], len(log_s))].copy(), log_f=log_f[:min(cont[12], len(log_f))].copy(),
                   log_r=log_r[:min(cont[6], len(log_r))].copy(), p_t=p_t[:npar].copy(), borda=BORDA,
                   ux=ux.copy(), uy=uy.copy(), uz=uz.copy(), nu_n=nu_n.copy(), log_g=log_g.copy(),
+                  r_s=r_s[:nr].copy(), r_pa=r_pa[:nr].copy(), u_dead=u_dead[:ne].copy(), p_morto=p_morto[:npar].copy(), intervalos=list(intervalos),
                   CC=None if CC is None else dict(hist=CC.hist.copy(), zi=[z.copy() for z in CC.zi]))
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
@@ -195,6 +204,8 @@ def main(braco, ouvido, gravs):
         tr_cnt[:N] = st["tr_cnt"]; log_t[:len(st["log_t"])] = st["log_t"]; r_ch[:len(st["r_ch"])] = st["r_ch"]
         for h, v in zip(heap, st["heap"]): h[:len(v)] = v
         glob[:] = st["glob"]
+        if "r_s" in st:                                     # [rodada final]
+            r_s[:nr] = st["r_s"]; r_pa[:nr] = st["r_pa"]; u_dead[:ne] = st["u_dead"]; p_morto[:npar] = st["p_morto"]; intervalos[:] = st["intervalos"]
         if "nu_n" in st:
             ux[:] = st["ux"]; uy[:] = st["uy"]; uz[:] = st["uz"]; nu_n[:] = st["nu_n"]; log_g[:] = st["log_g"]
         for i in range(N, ne): cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
@@ -255,6 +266,20 @@ def main(braco, ouvido, gravs):
                          contadores={k: int(v) for k, v in zip(sdom.CONTADORES, cont - c0)},
                          u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy(),
                          rho=r_[16][:nr].copy(), rgan=r_[20][:nr].copy(), rper=r_[21][:nr].copy(), nu=u_[12][N:ne].copy(), nut=u_[13][N:ne].copy()))
+        # [rodada final] eferentes por Uint ao fim da apresentação (contando os que crescem), para a medida do erro
+        # "dispara sem eferente" [R 4a]: disparou numa apresentação e terminou a seguinte sem nenhum eferente
+        viv = r_[5][:nr] >= 0; srcs = r_[0][:nr][viv]
+        inst[-1]["nef"] = np.bincount(srcs[srcs >= N] - N, minlength=ne - N).astype(np.int32)
+        if (CORR & 128) and ap < len(gravs) - 1:
+            res = np.zeros(len(sdom.RES_INTERVALO), np.int64)
+            sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
+                           r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
+                           S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res)
+            intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
+            inst[-1]["intervalo"] = intervalos[-1]
+            print(f"{ouvido} intervalo depois da ap{ap + 1}: " + "; ".join(f"{k} {v}" for k, v in intervalos[-1].items()), file=log, flush=True)
+        if CORR & 128:
+            inst[-1]["rs"] = r_s[:nr].copy(); inst[-1]["rok"] = r_[5][:nr].copy(); inst[-1]["udead"] = u_dead[N:ne].copy()
         T0 += dur + SILENCIO
         salvar(ap + 1, 0.0, None, cont.copy(), ne, nr)
     for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t)):
@@ -268,7 +293,7 @@ def main(braco, ouvido, gravs):
                         **{f"ap{i['apresentacao']}_rch": i.pop("rch") for i in inst},
                         **{f"ap{i['apresentacao']}_u_nin": i.pop("u_nin") for i in inst},
                         **{f"ap{i['apresentacao']}_r_part": i.pop("r_part") for i in inst},
-                        **{f"ap{i['apresentacao']}_{k}": i.pop(k) for i in inst for k in ("rho", "rgan", "rper", "nu", "nut") if k in i},
+                        **{f"ap{i['apresentacao']}_{k}": i.pop(k) for i in inst for k in ("rho", "rgan", "rper", "nu", "nut", "nef", "rs", "rok", "udead") if k in i},
                         resumo=json.dumps(inst))
     (DADOS / f"{PRE}-{ouvido}.json").write_text(json.dumps(inst, ensure_ascii=False, indent=1))
     print("fim", ouvido, f"{time.time() - t_ini + t_antes:.0f} s", file=log, flush=True)

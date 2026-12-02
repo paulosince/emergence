@@ -1,0 +1,185 @@
+"""Rodada final (decisoes-rodada-final-podas.md): testes dos casos mínimos das funções novas do motor (sdom_c), em mundos
+pequenos montados à mão. Não roda o experimento; não muda dados do experimento. Autorizado por Paulo em 02/12 ("5a").
+
+Uso: python3 teste_podas.py → imprime cada caso e o veredito; grava analise/dados/teste-podas.json"""
+import sys, json, pathlib
+import numpy as np
+from numba import types
+from numba.typed import Dict
+
+AQUI = pathlib.Path(__file__).resolve().parent
+MOT = AQUI.parent / "motor"; sys.path.insert(0, str(MOT))
+import sdom_c as sdom
+
+R7 = 1 | 2 | 8 | 16 | 32 | 64
+EST, PODA, PUINT = 128, 256, 512
+RES = sdom.RES_INTERVALO
+
+
+class Mundo:
+    """Pontos 0..N-1 e Uints N.. num território só (Ustr 0). Ramos montados à mão: (origem, destino, ok)."""
+
+    def __init__(self, N=2, NU_=3, MAXR=32, MAXP=8):
+        self.N = N; E = N + NU_; self.ne = E; self.E = E
+        self.r_src = np.zeros(MAXR, np.int64); self.r_dst = np.zeros(MAXR, np.int64); self.r_ok = np.zeros(MAXR, np.int8)
+        self.r_s = np.zeros(MAXR); self.r_pa = np.zeros(MAXR, np.int8); self.r_rho = np.full(MAXR, sdom.RHO0)
+        self.r_head = np.full(E, -1, np.int64); self.r_next = np.full(MAXR, -1, np.int64)
+        self.a_head = np.full(E, -1, np.int64); self.a_next = np.full(MAXR, -1, np.int64)
+        self.d_head = np.full(E, -1, np.int64); self.d_next = np.full(MAXR, -1, np.int64)
+        self.nr = 0
+        self.p_a = np.zeros(MAXP, np.int64); self.p_b = np.zeros(MAXP, np.int64); self.p_u = np.zeros(MAXP, np.int64)
+        self.p_r0 = np.zeros(MAXP, np.int64); self.p_r1 = np.zeros(MAXP, np.int64); self.p_nv = np.zeros(MAXP, np.int64)
+        self.p_vr = np.zeros((MAXP, sdom.MAXVAR), np.int64); self.p_morto = np.zeros(MAXP, np.int8); self.npar = 0
+        self.mem = np.full((1, sdom.MAXM), -1, np.int64); self.nmem = np.zeros(1, np.int64)
+        self.pslot = np.full((1, sdom.MAXM, sdom.MAXM), -1, np.int32)
+        self.eu = np.zeros(E, np.int64); self.u_dead = np.zeros(E, np.int8)
+        self.ex = np.arange(E, dtype=float) * 5.0; self.ey = np.zeros(E); self.ez = np.zeros(E)
+        self.celas = Dict.empty(key_type=types.int64, value_type=types.int64)
+        self.b_id = np.full(E + 4, -1, np.int64); self.b_next = np.full(E + 4, -1, np.int64); self.b_n = np.zeros(1, np.int64)
+        for i in range(E):
+            self.mem[0, i] = i; self.nmem[0] += 1
+            sdom._por_corpo(i, self.ex[i], self.ey[i], self.ez[i], self.celas, self.b_id, self.b_next, self.b_n)
+
+    def ramo(self, src, dst, ok=1, s=sdom.S0, rho=sdom.RHO0):
+        rr = self.nr; self.nr += 1
+        self.r_src[rr] = src; self.r_dst[rr] = dst; self.r_ok[rr] = ok; self.r_s[rr] = s; self.r_rho[rr] = rho
+        self.a_next[rr] = self.a_head[src]; self.a_head[src] = rr
+        if ok == 1:
+            self.r_next[rr] = self.r_head[src]; self.r_head[src] = rr
+            self.d_next[rr] = self.d_head[dst]; self.d_head[dst] = rr
+        return rr
+
+    def par(self, a, b, u, r0, r1, variantes=()):
+        pi = self.npar; self.npar += 1
+        self.p_a[pi] = a; self.p_b[pi] = b; self.p_u[pi] = u; self.p_r0[pi] = r0; self.p_r1[pi] = r1
+        for v in variantes:
+            self.p_vr[pi, self.p_nv[pi]] = v; self.p_nv[pi] += 1
+        lo, hi = sorted((a, b)); self.pslot[0, lo, hi] = pi
+        return pi
+
+    def intervalo(self, corr, nh=0):
+        res = np.zeros(len(RES), np.int64)
+        sdom.intervalo(corr, self.N, self.ne, self.nr, self.npar, nh, self.r_ok, self.r_s, self.r_pa, self.r_rho, self.r_src,
+                       self.r_dst, self.r_head, self.r_next, self.a_head, self.a_next, self.d_head, self.d_next, self.p_a, self.p_b,
+                       self.p_u, self.p_r0, self.p_r1, self.p_nv, self.p_vr, self.p_morto, self.pslot, self.mem, self.nmem, self.eu,
+                       self.u_dead, self.ex, self.ey, self.ez, self.celas, self.b_id, self.b_next, res)
+        return dict(zip(RES, res.tolist()))
+
+    def lista(self, head, nxt, k):
+        out = []; i = head[k]
+        while i >= 0:
+            out.append(int(i)); i = nxt[i]
+        return out
+
+    def no_indice(self, code):
+        k = sdom._celula(self.ex[code], self.ey[code], self.ez[code])
+        if k not in self.celas:
+            return False
+        i = self.celas[k]
+        while i >= 0:
+            if self.b_id[i] == code:
+                return True
+            i = self.b_next[i]
+        return False
+
+
+casos = []
+def caso(nome, ok, detalhe):
+    casos.append(dict(caso=nome, passou=bool(ok), detalhe=detalhe))
+    print(("PASSOU " if ok else "FALHOU ") + nome + " | " + json.dumps(detalhe, ensure_ascii=False))
+
+
+# 1. Faixas: patamares por classe e passagem não linear
+v = {C: round(float(sdom._faixas(C, sdom.D_EFE, sdom.D_EST, sdom.D_CONS)), 4) for C in (0.05, 0.2, 0.25, 0.3, 0.42, 0.55, 0.6, 0.65, 0.9)}
+p = {C: round(float(sdom._faixas(C, sdom.P_EFE, sdom.P_EST, sdom.P_CONS)), 4) for C in (0.05, 0.42, 0.9)}
+caso("1 faixas: patamares nos centros e meio do caminho nas fronteiras",
+     abs(v[0.05] - 0.05) < 1e-3 and abs(v[0.42] - 0.027) < 1e-3 and abs(v[0.9] - 0.005) < 1e-3
+     and abs(v[0.25] - (0.05 + 0.027) / 2) < 1e-3 and abs(v[0.6] - (0.027 + 0.005) / 2) < 1e-3
+     and abs(p[0.05] - 0.92) < 1e-3 and abs(p[0.42] - 0.6) < 1e-3 and abs(p[0.9] - 0.28) < 1e-3,
+     dict(decaimento=v, plasticidade=p))
+
+# 2. Estabilidade: quem participou cresce; recém-nascido sem participar chega a 0 em 2 intervalos; só estabilidade não poda
+w = Mundo(); A, B, U = 2, 3, 4
+r_p = w.ramo(A, U); r_n = w.ramo(B, U)
+w.r_pa[r_p] = 1
+i1 = w.intervalo(R7 | EST); s1 = (round(float(w.r_s[r_p]), 4), round(float(w.r_s[r_n]), 4))
+w.r_pa[r_p] = 1
+i2 = w.intervalo(R7 | EST); s2 = (round(float(w.r_s[r_p]), 4), round(float(w.r_s[r_n]), 4))
+caso("2 estabilidade: cresce com participação, 0,1 → 0 em 2 intervalos sem participar, e sem o bit de poda nada sai",
+     s1[0] == round(0.1 + 0.3 * 0.9, 4) and s2[1] == 0.0 and s1[1] > 0 and w.r_ok[r_n] == 1 and i2["chegaram a C = 0"] == 1 and i2["ramos podados"] == 0,
+     dict(intervalo1=s1, intervalo2=s2, res2=i2))
+
+# 3. Poda de ramo: sai das três listas; a Upro com outro ramo vivo continua; a Upro sem ramo sai
+w = Mundo(); A, B, U = 2, 3, 4
+r1 = w.ramo(A, U); r2 = w.ramo(A, U); r3 = w.ramo(B, U)
+w.r_pa[r2] = 1
+w.intervalo(R7 | EST | PODA); res = w.intervalo(R7 | EST | PODA)
+caso("3 poda de ramo: sai de propagação, família e aferentes; conta só a Upro que perdeu o último ramo",
+     w.r_ok[r1] == -1 and w.r_ok[r3] == -1 and w.r_ok[r2] == 1 and w.lista(w.r_head, w.r_next, A) == [r2]
+     and w.lista(w.a_head, w.a_next, A) == [r2] and w.lista(w.d_head, w.d_next, U) == [r2] and w.lista(w.r_head, w.r_next, B) == []
+     and res["ramos podados"] == 2 and res["Upros que perderam o último ramo"] == 1,
+     dict(res=res, r_ok=w.r_ok[:3].tolist()))
+
+# 4. Ramo crescendo não decai nem sai [R 2a]
+w = Mundo(); r = w.ramo(2, 4, ok=0, s=0.0)
+for _ in range(3):
+    res = w.intervalo(R7 | EST | PODA)
+caso("4 ramo crescendo não decai nem é podado", w.r_ok[r] == 0 and res["ramos funcionando avaliados"] == 0, dict(res=res))
+
+# 5. Par: ramo-base podado desfaz o par; variante podada sai da lista
+w = Mundo(); A, B, U = 2, 3, 4
+b0 = w.ramo(A, U); b1 = w.ramo(B, U); v1 = w.ramo(A, U); v2 = w.ramo(A, U)
+pi = w.par(A, B, U, b0, b1, variantes=(v1, v2))
+w.r_pa[[b0, b1, v2]] = 1; w.intervalo(R7 | EST | PODA)
+w.r_pa[[b0, b1, v2]] = 1; res_a = w.intervalo(R7 | EST | PODA)
+caso("5a variante podada sai da lista do par; o par continua",
+     w.p_morto[pi] == 0 and w.p_nv[pi] == 1 and w.p_vr[pi, 0] == v2 and w.pslot[0, A, B] == pi and res_a["variantes retiradas de pares"] == 1,
+     dict(res=res_a, p_nv=int(w.p_nv[pi])))
+w.r_s[b0] = sdom.S0                  # o ramo-base volta a efêmero e para de participar
+w.r_pa[[b1, v2]] = 1; w.intervalo(R7 | EST | PODA)
+w.r_pa[[b1, v2]] = 1; res_b = w.intervalo(R7 | EST | PODA)
+caso("5b ramo-base podado desfaz o par (vaga do par livre para recomeçar do zero)",
+     w.r_ok[b0] == -1 and w.p_morto[pi] == 1 and w.pslot[0, A, B] == -1 and res_b["pares desfeitos (ramo-base podado)"] == 1
+     and res_b["pares não localizados no território"] == 0, dict(res=res_b))
+
+# 6. Uint órfã: sai do índice de ocupação e do território; com aferente crescendo, fica
+w = Mundo(); A, U, V = 2, 3, 4
+ra = w.ramo(A, U)                   # único aferente de U; U não tem eferente
+rg = w.ramo(A, V, ok=0, s=0.0)      # V só tem aferente crescendo
+w.pslot[0, A, U] = 7; w.pslot[0, U, V] = 6
+w.intervalo(R7 | EST | PODA | PUINT); res = w.intervalo(R7 | EST | PODA | PUINT)
+caso("6 Uint totalmente órfã é podada; a que tem aferente crescendo fica",
+     w.u_dead[U] == 1 and not w.no_indice(U) and w.mem[0, U] == -1 and w.pslot[0, A, U] == -1 and w.pslot[0, U, V] == -1
+     and w.u_dead[V] == 0 and w.no_indice(V) and w.mem[0, V] == V and res["Uints podadas (órfãs)"] == 1 and res["corpos de Uint não achados no índice"] == 0,
+     dict(res=res))
+
+# 7. Sem o bit de Uint, a órfã fica
+w = Mundo(); w.ramo(2, 3)
+w.intervalo(R7 | EST | PODA); res = w.intervalo(R7 | EST | PODA)
+caso("7 sem o bit 512 a Uint órfã fica", w.u_dead[3] == 0 and w.no_indice(3) and res["Uints podadas (órfãs)"] == 0, dict(res=res))
+
+# 8. Uint que perde só os eferentes, mas ainda tem aferente, fica (só sai totalmente órfã)
+w = Mundo(); A, U, V = 2, 3, 4
+w.ramo(A, U); w.r_pa[0] = 1
+w.ramo(U, V)                         # eferente de U que não participa
+w.r_pa[0] = 1; w.intervalo(R7 | EST | PODA | PUINT); w.r_pa[0] = 1; res = w.intervalo(R7 | EST | PODA | PUINT)
+caso("8 Uint sem eferentes mas com aferente vivo fica; V (sem nada) sai",
+     w.r_ok[1] == -1 and w.u_dead[U] == 0 and w.u_dead[V] == 1, dict(res=res))
+
+# 9. Plasticidade por classe na marca: mesma marca, Δρ do consolidado ≈ 0,28/0,92 do efêmero
+def delta_rho(s_val, rho0, est):
+    n = 2
+    r_rho = np.full(n, rho0); r_c = np.full(n, 2.0); r_cc = np.zeros(n); r_ct = np.zeros(n); r_gan = np.zeros(n); r_per = np.zeros(n)
+    r_f = np.zeros(n); cont = np.zeros(len(sdom.CONTADORES), np.int64); r_dst = np.zeros(n, np.int64)
+    u_nu = np.full(n, sdom.KAPPA); u_nut = np.zeros(n); r_s = np.full(n, s_val)
+    sdom._marca(0, 0.01, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)
+    return float(r_rho[0] - rho0)
+d_e = delta_rho(0.1, 0.5, True); d_c = delta_rho(1.0, 0.9, True); d_c_sem = delta_rho(1.0, 0.9, False); d_e_sem = delta_rho(0.1, 0.5, False)
+caso("9 plasticidade: o bit escala ganhos e perdas pela classe; sem o bit, igual a antes",
+     abs(d_e / d_e_sem - float(sdom._faixas(0.05, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3
+     and abs(d_c / d_c_sem - float(sdom._faixas(0.9, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3,
+     dict(efemera=(d_e, d_e_sem), consolidada=(d_c, d_c_sem)))
+
+(AQUI / "dados").mkdir(exist_ok=True)
+(AQUI / "dados" / "teste-podas.json").write_text(json.dumps(casos, ensure_ascii=False, indent=1))
+print(f"{sum(c['passou'] for c in casos)}/{len(casos)} casos passaram")

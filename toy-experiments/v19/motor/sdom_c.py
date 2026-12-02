@@ -49,7 +49,8 @@ Regras usadas (toy-experiments/v19/decisoes-em-construcao.md e estado-e-orientac
 PROVISÓRIO NO PILOTO [A] (não decidido; a levar ao responsável): ver a lista PROVISORIO abaixo.
 """
 import numpy as np
-from numba import njit
+from numba import njit, types
+from numba.typed import Dict
 
 CUBO_S = 0.02e-3 / 0.3            # s por cubo à velocidade basal (≈ 66,7 µs)
 # Nervo [R 27/11]: a fibra é a Upro que nasce no ponto transdutivo (a vaga) quando chega estímulo, e cresce até a zona de
@@ -218,6 +219,42 @@ ALCANCE_USTR = 3.0                        # [R "3 cubos"]
 # cabeças da mesma emissão somam magnitude dentro da janela [R "Manter a soma e documentar"].
 DISP_MAX = 0.2e-3
 
+# ---- [rodada final, 02/12; decisoes-rodada-final-podas.md] estabilidade, consolidação e podas ----
+# Consolidação C = confiança × estabilidade [R 11/11; R 02/12]; confiança = ρ da correção 3 [A aprovado]; estabilidade s por
+# ramo, nasce quando o ramo passa a funcionar [R 2a] e cresce por recorrência espaçada: +0,3 × (1 − s) por apresentação em que
+# participou [A aprovado]. Três classes por C (efêmera < 0,25 ≤ estável < 0,6 ≤ consolidada) mudam a taxa de decaimento e a
+# plasticidade, com passagem não linear (logística estreita) entre as faixas [R 1a]; patamares tirados do pacote aprovado.
+# No intervalo de tempo estrutural (entre apresentações), só quem não participou decai; C = 0 implica poda [R 5a].
+S0, G_S = 0.1, 0.3
+C_EST, C_CONS, C_LARG = 0.25, 0.6, 0.02
+D_EFE, D_EST, D_CONS = 0.05, 0.027, 0.005   # decaimento de s por intervalo (efêmera recém-nascida: 0,1 → 0 em 2 intervalos)
+P_EFE, P_EST, P_CONS = 0.92, 0.6, 0.28      # fator sobre ganhos e perdas de ρ provocados pela atividade
+S_ZERO = 1e-3                                # extinção em tempo finito: abaixo disso, s = 0 (C = 0)
+
+@njit(cache=True)
+def _faixas(C, v0, v1, v2):
+    """Valor por classe de C, com passagem não linear (logística de largura C_LARG) nas fronteiras 0,25 e 0,6."""
+    a = 1.0 / (1.0 + np.exp(-(C - C_EST) / C_LARG))
+    b = 1.0 / (1.0 + np.exp(-(C - C_CONS) / C_LARG))
+    return v0 + (v1 - v0) * a + (v2 - v1) * b
+
+@njit(cache=True)
+def _tira_corpo(code, x, y, z, celas, b_id, b_next):
+    """[rodada final] Tira um corpo do índice de ocupação (a Uint podada libera o lugar)."""
+    k = _celula(x, y, z)
+    if k not in celas:
+        return False
+    i = celas[k]; prev = -1
+    while i >= 0:
+        if b_id[i] == code:
+            if prev < 0:
+                celas[k] = b_next[i]
+            else:
+                b_next[prev] = b_next[i]
+            return True
+        prev = i; i = b_next[i]
+    return False
+
 @njit(cache=True)
 def _livre(x, y, z, r, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
     """Uma esfera de raio r em (x, y, z) não se sobrepõe a nenhum corpo (r + raio do corpo ≤ 1, então bastam os cubos vizinhos)."""
@@ -255,7 +292,7 @@ def _lugar_ustr(tx, ty, tz, N, ex, ey, ez, ux, uy, uz, celas, b_id, b_next):
     return ok, bx, by, bz
 
 @njit(cache=True)
-def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut):
+def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est):
     """[extensão, correção 3] Marca do ramo rq no instante t. Primeiro aplica à força o que a marca anterior fez desde o último
     evento (tempo acima de θp: ρ vai para RINF; tempo só acima de θd: ρ perde; fórmulas fechadas, a marca decai exponencial);
     depois a deriva lenta de dois estados (Euler, passos ≤ 1 s); por fim soma a nova contribuição. r_cc é o acúmulo só das
@@ -265,6 +302,9 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
         cont[35] += 1
         dt = 0.0
     c = r_c[rq]; rho = r_rho[rq]
+    pf = 1.0
+    if est:
+        pf = _faixas(rho * r_s[rq], P_EFE, P_EST, P_CONS)   # [rodada final] plasticidade pela classe
     if c > TETA_D and dt > 0.0:
         uq = r_dst[rq]
         nu = u_nu[uq] * np.exp(-(t - u_nut[uq]) / TAU_H)
@@ -277,6 +317,8 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
         if tp > 0.0:
             r0 = rho
             rho = rinf + (rho - rinf) * np.exp(-kpd * tp)
+            if est:
+                rho = r0 + pf * (rho - r0)
             if rho > r0:
                 r_gan[rq] += rho - r0
             else:
@@ -285,6 +327,8 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
         if td > tp:
             r0 = rho
             rho = rho * np.exp(-kd * (td - tp))
+            if est:
+                rho = r0 + pf * (rho - r0)
             r_per[rq] += r0 - rho
             cont[31] += 1
     if dt > 0.0:
@@ -309,9 +353,10 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             r_rho, r_c, r_cc, r_ct, r_gan, r_per, d_head, d_next,
             u_ring_t, u_ring_a, u_ring_r, u_ring_i, u_rn, u_refr, u_pend, u_last, u_q, u_s, u_qt, u_nin, u_nu, u_nut,
             integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, W, ht, hk, ha, hb, hc, hw, glob, t_ini, ne0, npar0, nr0, obs, log_c, tr_cnt, log_t, r_ch,
-            cond, xfolha, p_t, corr):
+            cond, xfolha, p_t, corr, r_s, r_pa):
     """Processa um ouvido. Emissores: pontos 0..N-1; Uints N.. . Devolve (n_emissores, n_pares, n_ramos)."""
     N = px.shape[0]
+    est = (corr & 128) != 0                   # [rodada final] estabilidade e consolidação
     TRP = 12 * nervo; TRS = nervo * CUBO_S; MRC = max(1, TRP // 10)
     ne = ne0; npar = npar0; nr = nr0          # o Sdom continua de onde parou (não zera entre apresentações)
     nev = ev_t.shape[0]
@@ -408,6 +453,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                 if s1 == k:
                     continue
                 e2 = mem[U, s1]
+                if e2 < 0:
+                    continue               # [rodada final] vaga de uma Uint podada
                 d = fr_t - lastf[e2]
                 if d > W or d < -W:
                     continue
@@ -598,7 +645,15 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                                     eu[uint] = bu; cont[11] += 1
                         else:
                             eu[uint] = bu
-                            if bu >= 0 and nmem[bu] < MAXM:
+                            vg = -1
+                            if bu >= 0 and (corr & 512):
+                                for s9 in range(nmem[bu]):
+                                    if mem[bu, s9] < 0:
+                                        vg = s9
+                                        break
+                            if vg >= 0:
+                                mem[bu, vg] = uint             # [rodada final] ocupa a vaga de uma Uint podada
+                            elif bu >= 0 and nmem[bu] < MAXM:
                                 mem[bu, nmem[bu]] = uint; nmem[bu] += 1
                             else:
                                 cont[11] += 1
@@ -659,6 +714,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                         r_next[rr] = r_head[r_src[rr]]; r_head[r_src[rr]] = rr
                         d_next[rr] = d_head[r_dst[rr]]; d_head[r_dst[rr]] = rr      # [extensão, correção 3] aferentes da Uint
                         r_rho[rr] = RHO0; r_c[rr] = 0.0; r_cc[rr] = 0.0; r_ct[rr] = t
+                        if est:
+                            r_s[rr] = S0; r_pa[rr] = 0     # [rodada final] a estabilidade nasce quando o ramo funciona
                         cont[6] += 1
                         lr = cont[6] - 1
                         if lr < log_r.shape[0]:
@@ -718,6 +775,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                             r_next[rr] = r_head[r_src[rr]]; r_head[r_src[rr]] = rr
                             d_next[rr] = d_head[r_dst[rr]]; d_head[r_dst[rr]] = rr      # [extensão, correção 3] aferentes da Uint
                             r_rho[rr] = RHO0; r_c[rr] = 0.0; r_cc[rr] = 0.0; r_ct[rr] = t
+                            if est:
+                                r_s[rr] = S0; r_pa[rr] = 0     # [rodada final] a estabilidade nasce quando o ramo funciona
                             cont[6] += 1
                             lr = cont[6] - 1
                             if lr < log_r.shape[0]:
@@ -728,10 +787,13 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
         if tipo == 0:
             # ---- chegada numa Uint ----
             u = a; r = b; iid = c; amp = w
+            if (corr & 256) and r_ok[r] < 0:
+                cont[49] += 1                      # [rodada final] chegada por ramo já podado: descartada
+                continue
             r_ch[r] += 1                           # chegada por este ramo (para medir quais malhas são percorridas)
             if corr & 8:
                 # [extensão, correção 3] marca da chegada; vigia o acúmulo só de chegadas (ritmo)
-                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut)
+                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)
                 if r_cc[r] >= TETA_D:
                     cont[32] += 1
                     if r_cc[r] >= TETA_P:
@@ -826,8 +888,10 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                         continue
                     rq = u_ring_r[u - N, q3]
                     r_part[rq] += 1
+                    if est:
+                        r_pa[rq] = 1                   # [rodada final] participou nesta apresentação (recorrência espaçada)
                     if corr & 8:
-                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut)   # [extensão, correção 3]
+                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)   # [extensão, correção 3]
                     else:
                         r_f[rq] += GANHO
                     integ[u_ring_i[u - N, q3] & MASK] = 1
@@ -850,7 +914,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                 # [extensão, correção 3] o disparo marca todos os ramos habilitados que chegam nesta Uint
                 x9 = d_head[u]
                 while x9 >= 0:
-                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut)
+                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est)
                     cont[34] += 1
                     x9 = d_next[x9]
             if cont[12] < log_f.shape[0]:
@@ -867,6 +931,138 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
     glob[0] = nh; glob[1] = base_id + nev; glob[2] = iu_next
     return ne, npar, nr
 
+# ---------------- [rodada final, 02/12] intervalo de tempo estrutural entre apresentações ----------------
+# Decisões: decisoes-rodada-final-podas.md. Bits: 128 estabilidade (s, C, classes, plasticidade por classe);
+# 256 poda de ramos e Upros (C = 0); 512 poda de Uints totalmente órfãs. O relógio do motor não avança no intervalo [A]:
+# o intervalo só aplica crescimento, decaimento e podas; o resto do Sdom fica como estava.
+RES_INTERVALO = ["ramos funcionando avaliados", "participaram (s cresceu)", "não participaram (s decaiu)", "chegaram a C = 0",
+                 "ramos podados", "Upros que perderam o último ramo", "pares desfeitos (ramo-base podado)",
+                 "variantes retiradas de pares", "pares não localizados no território", "Uints podadas (órfãs)",
+                 "corpos de Uint não achados no índice", "efêmeros", "estáveis", "consolidados", "eventos no heap no intervalo"]
+
+@njit(cache=True)
+def _desliga(head, nxt, k, rr):
+    """Tira rr da lista ligada que começa em head[k]."""
+    i = head[k]; prev = -1
+    while i >= 0:
+        if i == rr:
+            if prev < 0:
+                head[k] = nxt[i]
+            else:
+                nxt[prev] = nxt[i]
+            return True
+        prev = i; i = nxt[i]
+    return False
+
+@njit(cache=True)
+def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r_head, r_next, a_head, a_next, d_head, d_next,
+              p_a, p_b, p_u, p_r0, p_r1, p_nv, p_vr, p_morto, pslot, mem, nmem, eu, u_dead, ex, ey, ez, celas, b_id, b_next, res):
+    res[14] = nh
+    poda = (corr & 256) != 0
+    sai = np.zeros(nr, np.int8)
+    # 1) estabilidade: cresce para quem participou; decai (pela classe) para quem não participou; C = 0 → poda
+    for rr in range(nr):
+        if r_ok[rr] != 1:
+            continue                       # crescendo (0) não decai [R 2a]; podado (−1) fica de fora
+        res[0] += 1
+        sv = r_s[rr]
+        if r_pa[rr] != 0:
+            sv = sv + G_S * (1.0 - sv); res[1] += 1
+        else:
+            sv = sv - _faixas(r_rho[rr] * sv, D_EFE, D_EST, D_CONS); res[2] += 1
+            if sv <= S_ZERO:
+                sv = 0.0
+        r_s[rr] = sv; r_pa[rr] = 0
+        if r_rho[rr] * sv <= 0.0:
+            res[3] += 1
+            if poda:
+                sai[rr] = 1
+    # 2) poda dos ramos: sai das três listas (propagação, família, aferentes da Uint)
+    vistos = Dict.empty(key_type=types.int64, value_type=types.int64)
+    for rr in range(nr):
+        if sai[rr] == 0:
+            continue
+        _desliga(r_head, r_next, r_src[rr], rr)
+        _desliga(a_head, a_next, r_src[rr], rr)
+        _desliga(d_head, d_next, r_dst[rr], rr)
+        r_ok[rr] = -1
+        res[4] += 1
+    for rr in range(nr):
+        if sai[rr] == 0:
+            continue
+        fam = r_src[rr] * (1 << 32) + r_dst[rr]
+        if fam in vistos:
+            continue
+        vistos[fam] = 1
+        x9 = a_head[r_src[rr]]; viva = False
+        while x9 >= 0:
+            if r_dst[x9] == r_dst[rr] and r_ok[x9] >= 0:
+                viva = True
+                break
+            x9 = a_next[x9]
+        if not viva:
+            res[5] += 1                    # a Upro A → B perdeu o último ramo e sai junto
+    # 3) pares: ramo-base podado desfaz o par (a próxima coincidência recomeça do zero) [R 3a]; variantes podadas saem da lista
+    if poda:
+        for pi in range(npar):
+            if p_morto[pi] != 0:
+                continue
+            if r_ok[p_r0[pi]] < 0 or r_ok[p_r1[pi]] < 0:
+                U = eu[p_a[pi]]; lo = -1; hi = -1
+                if U >= 0:
+                    for k in range(nmem[U]):
+                        if mem[U, k] == p_a[pi] or mem[U, k] == p_b[pi]:
+                            if lo < 0:
+                                lo = k
+                            else:
+                                hi = k
+                if hi >= 0 and pslot[U, lo, hi] == pi:
+                    pslot[U, lo, hi] = -1
+                else:
+                    res[8] += 1
+                p_morto[pi] = 1; res[6] += 1
+            else:
+                k = 0
+                for vv in range(p_nv[pi]):
+                    x9 = p_vr[pi, vv]
+                    if r_ok[x9] < 0:
+                        res[7] += 1
+                        continue
+                    p_vr[pi, k] = x9; k += 1
+                p_nv[pi] = k
+    # 4) Uints totalmente órfãs (nenhum aferente e nenhum eferente, contando os que ainda crescem) [R]
+    if corr & 512:
+        naf = np.zeros(ne, np.int64); nef = np.zeros(ne, np.int64)
+        for rr in range(nr):
+            if r_ok[rr] >= 0:
+                nef[r_src[rr]] += 1; naf[r_dst[rr]] += 1
+        for u in range(N, ne):
+            if u_dead[u] != 0 or naf[u] > 0 or nef[u] > 0:
+                continue
+            u_dead[u] = 1; res[9] += 1
+            if not _tira_corpo(u, ex[u], ey[u], ez[u], celas, b_id, b_next):
+                res[10] += 1
+            U = eu[u]
+            if U >= 0:
+                for k in range(nmem[U]):
+                    if mem[U, k] == u:
+                        mem[U, k] = -1         # a vaga fica livre para a próxima Uint do território
+                        for j in range(MAXM):
+                            pslot[U, k, j] = -1; pslot[U, j, k] = -1
+                        break
+    # 5) classes dos ramos que funcionam (leitura)
+    for rr in range(nr):
+        if r_ok[rr] != 1:
+            continue
+        C = r_rho[rr] * r_s[rr]
+        if C < C_EST:
+            res[11] += 1
+        elif C < C_CONS:
+            res[12] += 1
+        else:
+            res[13] += 1
+    return res
+
 CONTADORES = ["emissões", "incidências que não integraram", "incidências que integraram (desceram por ramo)", "coincidências", "comparações",
               "pares", "ramos que passaram a funcionar", "variantes criadas", "participações (promoções)", "punições",
               "coincidências em pares já integrados (sem novas candidatas)", "sem lugar (território cheio ou capacidade esgotada)",
@@ -874,4 +1070,4 @@ CONTADORES = ["emissões", "incidências que não integraram", "incidências que
               "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)",
               "buscas sem centro de cubo livre (correção 06)", "Uints em posição com fração (correção 06)",
               "estouros: sem Ustr (correção 07)", "estouros: fora do alcance (correção 07)", "estouros: registro cheio (correção 07)", "Ustr novas (correção 07)", "teto de Ustr acionado (correção 07)", "Ustr nova sem lugar livre (correção 07)",
-              "tentativas de ramo que reencontraram a família (Tiamat)", "tentativas de ramo barradas pela garantia temporal (Tiamat)", "integrações com cabeças da mesma emissão (Tiamat)", "integrações de uma origem só (Tiamat)", "participações registradas (Tiamat)"]
+              "tentativas de ramo que reencontraram a família (Tiamat)", "tentativas de ramo barradas pela garantia temporal (Tiamat)", "integrações com cabeças da mesma emissão (Tiamat)", "integrações de uma origem só (Tiamat)", "participações registradas (Tiamat)", "chegadas por ramo podado, descartadas (rodada final)"]
