@@ -12,7 +12,7 @@ MOT = AQUI.parent / "motor"; sys.path.insert(0, str(MOT))
 import sdom_c as sdom
 
 R7 = 1 | 2 | 8 | 16 | 32 | 64
-EST, PODA, PUINT = 128, 256, 512
+EST, PODA, PUINT, PGLIA = 128, 256, 512, 1024
 RES = sdom.RES_INTERVALO
 
 
@@ -34,15 +34,19 @@ class Mundo:
         self.p_a = np.zeros(MAXP, np.int64); self.p_b = np.zeros(MAXP, np.int64); self.p_u = np.zeros(MAXP, np.int64)
         self.p_r0 = np.zeros(MAXP, np.int64); self.p_r1 = np.zeros(MAXP, np.int64); self.p_nv = np.zeros(MAXP, np.int64)
         self.p_vr = np.zeros((MAXP, sdom.MAXVAR), np.int64); self.p_morto = np.zeros(MAXP, np.int8); self.npar = 0
-        self.mem = np.full((1, sdom.MAXM), -1, np.int64); self.nmem = np.zeros(1, np.int64)
-        self.pslot = np.full((1, sdom.MAXM, sdom.MAXM), -1, np.int32)
+        self.mem = np.full((2, sdom.MAXM), -1, np.int64); self.nmem = np.zeros(2, np.int64)   # Ustr 0: todos; Ustr 1: nova, vazia
+        self.pslot = np.full((2, sdom.MAXM, sdom.MAXM), -1, np.int32)
+        self.ux = np.array([0.0, 40.0]); self.uy = np.array([0.0, 40.0]); self.uz = np.array([0.0, 40.0])
+        self.ustr_dead = np.zeros(2, np.int8); self.ustr_vazia = np.zeros(2, np.int8)
         self.eu = np.zeros(E, np.int64); self.u_dead = np.zeros(E, np.int8)
         self.ex = np.arange(E, dtype=float) * 5.0; self.ey = np.zeros(E); self.ez = np.zeros(E)
         self.celas = Dict.empty(key_type=types.int64, value_type=types.int64)
-        self.b_id = np.full(E + 4, -1, np.int64); self.b_next = np.full(E + 4, -1, np.int64); self.b_n = np.zeros(1, np.int64)
+        self.b_id = np.full(E + 8, -1, np.int64); self.b_next = np.full(E + 8, -1, np.int64); self.b_n = np.zeros(1, np.int64)
         for i in range(E):
             self.mem[0, i] = i; self.nmem[0] += 1
             sdom._por_corpo(i, self.ex[i], self.ey[i], self.ez[i], self.celas, self.b_id, self.b_next, self.b_n)
+        for U in range(2):
+            sdom._por_corpo(-2 - U, self.ux[U], self.uy[U], self.uz[U], self.celas, self.b_id, self.b_next, self.b_n)
 
     def ramo(self, src, dst, ok=1, s=sdom.S0, rho=sdom.RHO0, part=0, ch=0):
         rr = self.nr; self.nr += 1
@@ -69,7 +73,7 @@ class Mundo:
                        self.p_u, self.p_r0, self.p_r1, self.p_nv, self.p_vr, self.p_morto, self.pslot, self.mem, self.nmem, self.eu,
                        self.u_dead, self.ex, self.ey, self.ez, self.celas, self.b_id, self.b_next, res,
                        t_fim, self.r_c, self.r_cc, self.r_ct, self.r_gan, self.r_per, self.r_f, self.cont, self.u_nu, self.u_nut,
-                       self.r_part, self.r_ch)
+                       self.r_part, self.r_ch, 2, self.ux, self.uy, self.uz, self.ustr_dead, self.ustr_vazia)
         return dict(zip(RES, res.tolist()))
 
     def lista(self, head, nxt, k):
@@ -79,7 +83,10 @@ class Mundo:
         return out
 
     def no_indice(self, code):
-        k = sdom._celula(self.ex[code], self.ey[code], self.ez[code])
+        if code <= -2:
+            U = -2 - code; k = sdom._celula(self.ux[U], self.uy[U], self.uz[U])
+        else:
+            k = sdom._celula(self.ex[code], self.ey[code], self.ez[code])
         if k not in self.celas:
             return False
         i = self.celas[k]
@@ -210,6 +217,29 @@ caso("11 confiança pelas participações: deprimido pouco confiável sai, depri
      w.r_ok[r_pc] == -1 and w.r_ok[r_cf] == 1 and w.r_ok[r_z] == -1 and w.r_ok[r_ok_] == 1
      and res["deprimidos e efêmeros (podados se o bit de poda está ligado)"] == 1 and res["deprimidos estáveis ou consolidados (ficam)"] == 1
      and res["chegaram a C = 0"] == 1, dict(res=res, r_ok=w.r_ok[:4].tolist(), s=w.r_s[:4].round(3).tolist()))
+
+# 12. Ustr nova: a Uint dela é podada → território vazio, marcada; continua vazia no intervalo seguinte → podada [R 2b]
+w = Mundo(); A, U = 2, 3
+w.mem[0, U] = -1; w.mem[1, 0] = U; w.nmem[1] = 1; w.eu[U] = 1      # U pertence à Ustr nova (1)
+w.ramo(A, U)                                                       # único aferente de U, sem participação
+w.ramo(A, 4, ok=0, s=0.0)                                          # a outra Uint do mundinho fica viva (aferente crescendo)
+w.pslot[1, 0, 0] = 5
+r1 = w.intervalo(R7 | EST | PODA | PUINT | PGLIA)                  # o ramo decai
+r2 = w.intervalo(R7 | EST | PODA | PUINT | PGLIA)                  # ramo podado → U órfã podada → Ustr vazia (marcada)
+r3 = w.intervalo(R7 | EST | PODA | PUINT | PGLIA)                  # continua vazia → podada
+caso("12 Ustr vazia em dois intervalos seguidos é podada; sai do índice; registro e pares limpos; Ustr inicial fica",
+     r2["Uints podadas (órfãs)"] == 1 and r2["Ustr com território vazio (marcadas)"] == 1 and r2["Ustr podadas"] == 0
+     and r3["Ustr podadas"] == 1 and w.ustr_dead[1] == 1 and not w.no_indice(-3) and w.nmem[1] == 0 and w.pslot[1, 0, 0] == -1
+     and w.ustr_dead[0] == 0 and w.no_indice(-2) and r3["corpos de Ustr não achados no índice"] == 0,
+     dict(r2={k: v for k, v in r2.items() if "Ustr" in k or "Uint" in k}, r3={k: v for k, v in r3.items() if "Ustr" in k}))
+
+# 13. Ustr marcada que ganha uma Uint antes do intervalo seguinte fica e perde a marca
+w = Mundo(); w.mem[0, 4] = -1
+w.intervalo(R7 | EST | PODA | PUINT | PGLIA)                       # Ustr 1 vazia desde o início → marcada
+w.mem[1, 0] = 4; w.nmem[1] = 1; w.eu[4] = 1; w.ramo(2, 4, ok=0, s=0.0)   # nasce uma Uint no território (com aferente crescendo)
+r = w.intervalo(R7 | EST | PODA | PUINT | PGLIA)
+caso("13 Ustr marcada que ganhou membro fica e perde a marca", w.ustr_dead[1] == 0 and w.ustr_vazia[1] == 0
+     and r["Ustr marcadas que voltaram a ter membros"] == 1, dict(r={k: v for k, v in r.items() if "Ustr" in k}))
 
 (AQUI / "dados").mkdir(exist_ok=True)
 (AQUI / "dados" / "teste-podas.json").write_text(json.dumps(casos, ensure_ascii=False, indent=1))

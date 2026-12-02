@@ -2,7 +2,7 @@
 
 Conversa de Paulo com Claude (Claudinha), a partir da [orientação da Clara](orientacao-ultima-rodada-podas.md). Marcas: [R] decisão do responsável; [A] proposta do assistente aprovada pelo responsável; [L] literatura (dizendo o que foi lido).
 
-**Estado:** regras de ramos, Upros, Uints, estabilidade e decaimento decididas e implementadas (sem rodar o experimento). **A regra das glias ainda não foi definida.** Por decisão do responsável, **nada roda antes de definir a regra das glias**.
+**Estado:** todas as regras decididas (ramos, Upros, Uints, glias, estabilidade, confiança e decaimento) e implementadas; testes dos casos mínimos passando. O experimento ainda não rodou.
 
 ## Correção ao texto anterior
 
@@ -81,20 +81,33 @@ Como a não linearidade entre as faixas será aplicada sobre esse pacote está e
 
 Base [L] (resumos e trechos; texto integral bloqueado): a eliminação dos deprimidos é adiada e seletiva, as de alta probabilidade de liberação resistem, e a persistência acompanha a confiabilidade da transmissão, não o tamanho da espinha nem o cálcio (Wiegert e Oertner 2013, *PNAS* 110:E4510–E4519); a força das que ficam volta em 7 dias (revisão que cita o artigo); a última plasticidade domina o destino (Wiegert, Pulin e Oertner 2018, *eLife*, autoria de memória, a conferir); toda sinapse deprimida é podada salvo atividade específica, e vizinhas coordenadas se protegem (*iScience* 2025, 28:113093). Participar exige coincidir com outras emissões, então a confiança já carrega a coordenação.
 
+## Regra das glias (02/12) [R]
+
+| Item | Decisão |
+|---|---|
+| Quando a Ustr é podada | Quando o território fica **sem nenhum membro vivo** (todas as Uints dela foram podadas) |
+| Em que momento | **Marcada num intervalo e podada no seguinte**, se continuar vazia: "se novas Uints surgirem, a Ustr já está lá" |
+| O que acontece | Registro de fracassos descartado (não há membros), corpo sai do espaço, lugar livre para Ustr nova |
+| Desenho | "Só glia" também cai como teste isolado. Condições: **tudo** e **só Upro/ramos**; referência: rodada 7 |
+
+Consequência no motor: as Ustr iniciais têm pontos transdutivos como membros (que não morrem), então **só as Ustr novas da correção 07 podem ser podadas** (na rodada 7 foram 26 e 17).
+
+Base [L] (resumos e trechos): a densidade da micróglia fica estável pelo acoplamento entre proliferação e apoptose (Askew et al. 2017, *Cell Rep.* 18:391–405); voltar à densidade normal depois do repovoamento exige a saída do excesso por apoptose (PMC6383943); as micróglias que proliferaram depois de lesões se resolvem por migração e morte (PMC8841846, revisão); a IL-34 vem sobretudo dos neurônios e, sem ela, a micróglia madura entra em apoptose (Easley-Neal et al. 2019, *Front. Immunol.*; artigo de 2026 no arXiv que cita Wang et al. 2012); no córtex adulto normal não nascem astrócitos novos (PMC6605576).
+
 ## Implementação (02/12) [T]
 
-- Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
+- Motor `motor/sdom_c.py` e executor `motor/teste_c.py`. Bits novos do `V19_CORR`: `estabilidade` (128), `poda_ramos` (256, exige `estabilidade`), `poda_uint` (512, exige `poda_ramos`), `poda_glia` (1024, exige `poda_uint`); todos exigem as correções da rodada 7. Os nomes dos bits são só de código.
 - Intervalo de tempo estrutural: função `intervalo`, chamada depois de cada apresentação menos a última (4 intervalos). Ela cresce e decai a estabilidade, poda ramos com C = 0 (tirando-os das listas de propagação, família e aferentes), conta as Upros que perderam o último ramo, desfaz pares, limpa variantes podadas e poda Uints totalmente órfãs (tirando o corpo do índice de ocupação e liberando a vaga no território, que a próxima Uint do território reaproveita).
 - Chegada por ramo já podado: descartada e contada. A plasticidade por classe só age sobre os ganhos e perdas de ρ causados pela atividade (a deriva lenta de dois estados não é escalada) [A].
 - **O relógio do motor avança 1 dia em cada intervalo** [R 1b]: a marca se apaga pela própria regra, a força segue a deriva de dois estados até o fim do dia (integrador RK4, passo 30 s) e só então a estabilidade é avaliada [A]; o detector de ritmo e as reservas acompanham o tempo pelas fórmulas fechadas que já existiam. Consequência: depois do dia, quase todo ramo fica no estado forte (~0,55) ou fraco (~0,10); o recém-nascido no ponto instável (ρ = 0,5) fica onde está.
 - Registros por apresentação: eferentes por Uint (para a medida do erro), estabilidade e estado dos ramos, Uints podadas; contadores do intervalo no `.json` e no `.log`.
-- Testes: `analise/teste_podas.py`, **12/12 casos passaram** (inclui a passagem do dia e a confiança pelas participações) (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
+- Testes: `analise/teste_podas.py`, **14/14 casos passaram** (inclui a passagem do dia, a confiança pelas participações e a poda da Ustr) (`analise/dados/teste-podas.json`). Regressão: `analise/teste_tiamat.py` com os bits novos desligados deu **saída idêntica** à gravada.
 - Não testado ainda: o reaproveitamento da vaga do território dentro do motor e a fumaça completa idêntica à rodada 7 (as duas exigem rodar o motor com som, o que espera a regra das glias).
 
 ## Pendências
 
-1. **Regra das glias** (poda da Ustr; destino do território e dos membros).
-2. **Execução:** "aprovo, fecha e roda" (02/12, 14:14) — a confirmar qual execução, já que a regra das glias está pendente.
+1. **Execução na nuvem** ("não vamos usar o Mac ainda"): fumaça curta (bits desligados idêntica à rodada 7; bits ligados com as podas acontecendo), depois a rodada. Falta trazer as cinco gravações para cá.
+2. **Pré-registro** (orientação da Clara): previsões e critérios antes da rodada completa.
 
 ## Referência [R 2b]
 

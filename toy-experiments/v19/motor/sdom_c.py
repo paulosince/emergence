@@ -368,7 +368,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             r_rho, r_c, r_cc, r_ct, r_gan, r_per, d_head, d_next,
             u_ring_t, u_ring_a, u_ring_r, u_ring_i, u_rn, u_refr, u_pend, u_last, u_q, u_s, u_qt, u_nin, u_nu, u_nut,
             integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, W, ht, hk, ha, hb, hc, hw, glob, t_ini, ne0, npar0, nr0, obs, log_c, tr_cnt, log_t, r_ch,
-            cond, xfolha, p_t, corr, r_s, r_pa):
+            cond, xfolha, p_t, corr, r_s, r_pa, ustr_dead):
     """Processa um ouvido. Emissores: pontos 0..N-1; Uints N.. . Devolve (n_emissores, n_pares, n_ramos)."""
     N = px.shape[0]
     est = (corr & 128) != 0                   # [rodada final] estabilidade e consolidação
@@ -623,6 +623,8 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                             if bu < 0:
                                 cont[38] += 1
                                 for uu in range(nu_n[0]):          # raro: a Ustr mais próxima de todas
+                                    if (corr & 1024) and ustr_dead[uu] != 0:
+                                        continue                   # [rodada final] Ustr podada
                                     dd = (ux[uu] - gx) ** 2 + (uy[uu] - gy) ** 2 + (uz[uu] - gz) ** 2
                                     if dd < bd:
                                         bd = dd; bu = uu
@@ -948,14 +950,17 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
 
 # ---------------- [rodada final, 02/12] intervalo de tempo estrutural entre apresentações ----------------
 # Decisões: decisoes-rodada-final-podas.md. Bits: 128 estabilidade (s, C, classes, plasticidade por classe);
-# 256 poda de ramos e Upros (C = 0); 512 poda de Uints totalmente órfãs. O relógio do motor avança 1 dia no intervalo [R 1b]:
+# 256 poda de ramos e Upros (C = 0); 512 poda de Uints totalmente órfãs; 1024 poda de Ustr cujo território ficou sem
+# nenhum membro vivo em dois intervalos seguidos [R 02/12: "se novas Uints surgirem, a Ustr já está lá"]. O relógio do motor avança 1 dia no intervalo [R 1b]:
 # a marca se apaga, a força segue a deriva de dois estados até o fim do dia (RK4) e só então a estabilidade é avaliada [A];
 # o detector de ritmo e as reservas acompanham o tempo pelas próprias fórmulas fechadas.
 RES_INTERVALO = ["ramos funcionando avaliados", "participaram (s cresceu)", "não participaram (s decaiu)", "chegaram a C = 0",
                  "ramos podados", "Upros que perderam o último ramo", "pares desfeitos (ramo-base podado)",
                  "variantes retiradas de pares", "pares não localizados no território", "Uints podadas (órfãs)",
                  "corpos de Uint não achados no índice", "efêmeros", "estáveis", "consolidados", "eventos no heap no intervalo",
-                 "deprimidos e efêmeros (podados se o bit de poda está ligado)", "deprimidos estáveis ou consolidados (ficam)"]
+                 "deprimidos e efêmeros (podados se o bit de poda está ligado)", "deprimidos estáveis ou consolidados (ficam)",
+                 "Ustr com território vazio (marcadas)", "Ustr podadas", "Ustr marcadas que voltaram a ter membros",
+                 "corpos de Ustr não achados no índice"]
 
 @njit(cache=True)
 def _desliga(head, nxt, k, rr):
@@ -974,7 +979,8 @@ def _desliga(head, nxt, k, rr):
 @njit(cache=True)
 def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r_head, r_next, a_head, a_next, d_head, d_next,
               p_a, p_b, p_u, p_r0, p_r1, p_nv, p_vr, p_morto, pslot, mem, nmem, eu, u_dead, ex, ey, ez, celas, b_id, b_next, res,
-              t_fim, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, u_nu, u_nut, r_part, r_ch):
+              t_fim, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, u_nu, u_nut, r_part, r_ch,
+              nu, ux, uy, uz, ustr_dead, ustr_vazia):
     res[14] = nh
     poda = (corr & 256) != 0
     # 0) o dia passa [R 1b]: a marca de cada ramo funcionando se apaga (1 s depois do último evento, pela própria regra da
@@ -1096,6 +1102,31 @@ def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r
                         for j in range(MAXM):
                             pslot[U, k, j] = -1; pslot[U, j, k] = -1
                         break
+    # 4b) Ustr: território sem nenhum membro vivo; marcada num intervalo, podada no seguinte se continuar vazia [R 2b];
+    # registro de fracassos descartado, corpo sai do espaço, lugar livre para Ustr nova [R 3a]
+    if corr & 1024:
+        for U in range(nu):
+            if ustr_dead[U] != 0:
+                continue
+            vivos = 0
+            for k in range(nmem[U]):
+                if mem[U, k] >= 0:
+                    vivos += 1
+            if vivos > 0:
+                if ustr_vazia[U] != 0:
+                    ustr_vazia[U] = 0; res[19] += 1
+                continue
+            if ustr_vazia[U] == 0:
+                ustr_vazia[U] = 1; res[17] += 1
+                continue
+            ustr_dead[U] = 1; res[18] += 1
+            if not _tira_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next):
+                res[20] += 1
+            for k in range(MAXM):
+                mem[U, k] = -1
+                for j in range(MAXM):
+                    pslot[U, k, j] = -1
+            nmem[U] = 0
     # 5) classes dos ramos que funcionam (leitura)
     for rr in range(nr):
         if r_ok[rr] != 1:
