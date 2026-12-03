@@ -15,7 +15,7 @@ trab() {
       mkdir dados/trava-esp-$c-$g 2>/dev/null && pego="$c $g"
     done; done
     [ -z "$pego" ] && return
-    resto=$(( FIM - $(date +%s) - 120 )); [ $resto -lt 300 ] && { rmdir dados/trava-esp-${pego/ /-}; return; }
+    resto=$(( FIM - $(date +%s) - 120 )); [ $resto -lt 900 ] && { rmdir dados/trava-esp-${pego/ /-}; return; }
     V19_LIMITE=$(( resto < ${V19_LIMITE:-3000} ? resto : ${V19_LIMITE:-3000} )) um $pego
     rmdir dados/trava-esp-${pego/ /-}
   done
