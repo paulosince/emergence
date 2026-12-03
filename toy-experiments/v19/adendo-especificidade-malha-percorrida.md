@@ -38,6 +38,14 @@ Palavras do responsável: "o conteúdo é a malha percorrida", um pedaço de tod
 
 Condições por geometria: **R7** (rodada 7 de novo) · **A** (final "tudo") · **B** (sem deriva passiva) · **C** (plasticidade por classe = 1) · **D** (B e C) · **E** (sem dia no relógio). Doze braços nas duas volumétricas.
 
+## Implementação (03/12) [T]
+
+- Motor `motor/sdom_c.py` e executor `motor/teste_c.py`: bits novos do `V19_CORR` — `sem_deriva` (2048, condições B/D: o intervalo pula só a deriva passiva integrada por RK4; o resíduo de 1 s da marca e o avanço do relógio do ramo ficam), `pf1` (4096, condições C/D: fator de plasticidade por classe = 1 em toda chamada da marca, inclusive no escoamento dentro do intervalo; a estabilidade segue), `sem_dia` (8192, condição E: o relógio não avança o dia; o intervalo aplica estabilidade e podas; a deriva acontece só nos 60 s, como na rodada 7).
+- Registro de participações (instante, Uint, ramo, emissão, magnitude, instante da chegada): agora uma **amostra fixa por identidade, 1 Uint em cada 16, em todas as apresentações**, e **dentro do estado salvo** (antes guardava só as 2 milhões primeiras participações, e as linhas anteriores a cada retomada se perdiam: o registro de participações da rodada final não serve). O contador de todas as participações segue igual (identidade com os arquivados); um contador novo conta as gravadas.
+- Pareamento: em vez de transplantar estado, **todos os braços rodam do zero**. O motor é determinístico, então A, B e E coincidem até o primeiro intervalo, e C e D também; a coincidência da primeira apresentação entre pares é conferida, em vez de suposta (~1 h de máquina a mais).
+- Testes: casos mínimos **16/16** (inclui ρ abaixo, igual e acima de 0,5 sem deriva, relógio e marca; pf = 1 no escoamento). Tiamat idêntico fora do registro de participações (a Uint dos mundinhos não cai na amostra). Fumaças de identidade de 45 s: **R7 idêntica à rodada 7 e A idêntica à rodada final** nas 9 marcas.
+- Fila da campanha: `motor/rodar-campanha.sh` (12 braços, prefixo `esp-`).
+
 ## Ainda aberto
 
 - Desenho exato dos nulos de percurso e de tempo (revisão de Clara), a congelar antes de qualquer leitura das saídas.

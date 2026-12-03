@@ -38,7 +38,8 @@ DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
 _BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32, "tiamat": 64,
-         "estabilidade": 128, "poda_ramos": 256, "poda_uint": 512, "poda_glia": 1024}      # [rodada final, 02/12] decisoes-rodada-final-podas.md
+         "estabilidade": 128, "poda_ramos": 256, "poda_uint": 512, "poda_glia": 1024,
+         "sem_deriva": 2048, "pf1": 4096, "sem_dia": 8192}   # [03/12] condições B/D, C/D e E do protocolo de especificidade      # [rodada final, 02/12] decisoes-rodada-final-podas.md
 assert all(c in _BITS for c in CORRECOES), f"correção desconhecida: {CORRECOES}"
 assert not ("marca_recusa" in CORRECOES and "integracao" not in CORRECOES), "a marca na recusa depende da regra B"
 assert not ("glia" in CORRECOES and "ocupacao" not in CORRECOES), "[R 01/12] a correção 07 (glia) usa a 06 (ocupação)"
@@ -48,6 +49,8 @@ assert not ({"estabilidade", "poda_ramos", "poda_uint", "poda_glia"} & set(CORRE
 assert not ("poda_ramos" in CORRECOES and "estabilidade" not in CORRECOES), "[R 5a] a poda de ramos usa C = confiança × estabilidade"
 assert not ("poda_uint" in CORRECOES and "poda_ramos" not in CORRECOES), "[R] a Uint só fica órfã quando os ramos dela são podados"
 assert not ("poda_glia" in CORRECOES and "poda_uint" not in CORRECOES), "[R] a Ustr só fica vazia quando as Uints dela são podadas"
+assert not ({"sem_deriva", "pf1", "sem_dia"} & set(CORRECOES)) or "estabilidade" in CORRECOES, "[03/12] as condições B–E partem do braço final"
+assert not ("sem_dia" in CORRECOES and "sem_deriva" in CORRECOES), "[03/12] sem dia no relógio não há deriva do dia a suspender"
 CORR = sum(_BITS[c] for c in CORRECOES)                                               # 0 = V0.19 original, como na rodada principal
 BORDA = os.environ.get("V19_BORDA", "blocos")       # [R 28/11] "continua": entrada calculada de uma vez por apresentação + cóclea com
                                                     # continuidade exata (coclea.CocleaContinua, a mesma da bateria da V0.18); "blocos": a anterior
@@ -121,7 +124,8 @@ def main(braco, ouvido, gravs):
     uz = np.concatenate([np.asarray(uz, float), np.zeros(NUMAX - NU0)])
     nu_n = np.array([NU0], np.int64); log_g = np.zeros((max(NUMAX - NU0, 1), 8))
     # [extensão, Tiamat] registro amostral das participações (as primeiras V19_LOGP)
-    log_p = np.zeros((int(os.environ.get("V19_LOGP", 2_000_000)) if CORR & 64 else 1, 6))
+    log_p = np.zeros((int(os.environ.get("V19_LOGP", 2_000_000)) if CORR & 64 else 1, 6))   # [03/12] amostra 1 Uint em 16, todas as apresentações
+    DIA_ = 0.0 if CORR & 8192 else sdom.DIA     # [03/12, condição E] sem dia no relógio: só os 60 s entre as obras, como na rodada 7
     E = N + MAXU
     S = dict(ex=np.zeros(E), ey=np.zeros(E), ez=np.zeros(E), eu=np.full(E, -1, np.int64))   # [extensão, correção 06] posições aceitam frações
     S["ex"][:N], S["ey"][:N], S["ez"][:N], S["eu"][:N] = xe, ye, ze, pu
@@ -190,6 +194,7 @@ def main(braco, ouvido, gravs):
                   ux=ux.copy(), uy=uy.copy(), uz=uz.copy(), nu_n=nu_n.copy(), log_g=log_g.copy(),
                   r_s=r_s[:nr].copy(), r_pa=r_pa[:nr].copy(), u_dead=u_dead[:ne].copy(), p_morto=p_morto[:npar].copy(), intervalos=list(intervalos),
                   ustr_dead=ustr_dead.copy(), ustr_vazia=ustr_vazia.copy(), ustr_teve=ustr_teve.copy(), r_nin0=r_nin0[:nr].copy(),
+                  log_p=log_p[:min(int(cont[50]), len(log_p))].copy(),   # [03/12] o registro de participações entra no estado salvo
                   CC=None if CC is None else dict(hist=CC.hist.copy(), zi=[z.copy() for z in CC.zi]))
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
@@ -212,6 +217,8 @@ def main(braco, ouvido, gravs):
             r_s[:nr] = st["r_s"]; r_pa[:nr] = st["r_pa"]; u_dead[:ne] = st["u_dead"]; p_morto[:npar] = st["p_morto"]; intervalos[:] = st["intervalos"]
             ustr_dead[:] = st["ustr_dead"]; ustr_vazia[:] = st["ustr_vazia"]
             if "ustr_teve" in st: ustr_teve[:] = st["ustr_teve"]; r_nin0[:nr] = st["r_nin0"]
+        if "log_p" in st:
+            log_p[:len(st["log_p"])] = st["log_p"]
         if "nu_n" in st:
             ux[:] = st["ux"]; uy[:] = st["uy"]; uz[:] = st["uz"]; nu_n[:] = st["nu_n"]; log_g[:] = st["log_g"]
         for i in range(N, ne): cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
@@ -281,7 +288,7 @@ def main(braco, ouvido, gravs):
             sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
                            r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
                            S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res,
-                           T0 + dur + SILENCIO + sdom.DIA, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], u_[11], r_nin0,
+                           (T0 + dur + SILENCIO + DIA_) if DIA_ > 0 else 0.0, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], u_[11], r_nin0,
                            int(nu_n[0]), ux, uy, uz, ustr_dead, ustr_vazia, ustr_teve)
             intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
             inst[-1]["intervalo"] = intervalos[-1]
@@ -289,15 +296,15 @@ def main(braco, ouvido, gravs):
         if CORR & 128:
             inst[-1]["rs"] = r_s[:nr].copy(); inst[-1]["rok"] = r_[5][:nr].copy(); inst[-1]["udead"] = u_dead[N:ne].copy()
             inst[-1]["ustrdead"] = ustr_dead[:nu_n[0]].copy()
-        T0 += dur + SILENCIO + (sdom.DIA if ((CORR & 128) and ap < len(gravs) - 1) else 0.0)   # [R 1b] o dia do intervalo passa no relógio
+        T0 += dur + SILENCIO + (DIA_ if ((CORR & 128) and ap < len(gravs) - 1) else 0.0)   # [R 1b] o dia do intervalo passa no relógio (E: não)
         salvar(ap + 1, 0.0, None, cont.copy(), ne, nr)
-    for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t)):
+    for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t), ("participações da amostra", cont[50], log_p)):
         if c_ > len(arr_): print(f"{ouvido} AVISO: registro de {nome_} cheio: {c_} ocorrências, {len(arr_)} guardadas", file=log, flush=True)
     np.savez_compressed(DADOS / f"{PRE}-{ouvido}.npz", N=N, px=x, py=y, pz=z, cond=COND, xfolha=XFOLHA, log_s=log_s[:min(cont[15], len(log_s))], log_r=log_r[:min(cont[6], len(log_r))], log_f=log_f[:min(cont[12], len(log_f))], p_a=p_[0][:npar], p_b=p_[1][:npar], p_u=p_[2][:npar], p_t=p_t[:npar], u_nin=u_[11][N:ne], r_atr=r_[3][:nr], r_part=r_[6][:nr],
                         ex=S["ex"][N:ne], ey=S["ey"][N:ne], ez=S["ez"][N:ne], log_u=log_u[:ne - N],
                         r_src=r_[0][:nr], r_dst=r_[1][:nr], r_len=r_[2][:nr], r_ok=r_[5][:nr], r_born=r_[10][:nr], r_f=r_[4][:nr],
                         r_sem=r_[7][:nr], log_t=log_t[:cont[18]], nervo=NERVO, tr_passos=12 * NERVO, pxe=xe, pye=ye, pze=ze, banda=banda, modo=MODO, braco=braco, ux=ux[:nu_n[0]], uy=uy[:nu_n[0]], uz=uz[:nu_n[0]], pu=pu,
-                        log_g=log_g[:nu_n[0] - NU0], nu0=NU0, eu=S["eu"][N:ne], log_p=log_p[:min(cont[48], len(log_p))],
+                        log_g=log_g[:nu_n[0] - NU0], nu0=NU0, eu=S["eu"][N:ne], log_p=log_p[:min(cont[50], len(log_p))],
                         **{f"ap{i['apresentacao']}_tr": i.pop("tr") for i in inst},
                         **{f"ap{i['apresentacao']}_rch": i.pop("rch") for i in inst},
                         **{f"ap{i['apresentacao']}_u_nin": i.pop("u_nin") for i in inst},

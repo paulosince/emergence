@@ -1,0 +1,420 @@
+[
+ {
+  "caso": "1 faixas: patamares nos centros e meio do caminho nas fronteiras",
+  "passou": true,
+  "detalhe": {
+   "decaimento": {
+    "0.05": 0.0333,
+    "0.2": 0.0329,
+    "0.25": 0.0302,
+    "0.3": 0.0275,
+    "0.42": 0.027,
+    "0.55": 0.0253,
+    "0.6": 0.016,
+    "0.65": 0.0067,
+    "0.9": 0.005
+   },
+   "plasticidade": {
+    "0.05": 0.92,
+    "0.42": 0.6,
+    "0.9": 0.28
+   }
+  }
+ },
+ {
+  "caso": "2 estabilidade: cresce com participação; 0,1 → 0 em 3 intervalos sem participar (não antes); sem o bit de poda nada sai",
+  "passou": true,
+  "detalhe": {
+   "s_por_intervalo": [
+    [
+     0.37,
+     0.0667
+    ],
+    [
+     0.559,
+     0.0333
+    ],
+    [
+     0.6913,
+     0.0
+    ]
+   ],
+   "res3": {
+    "ramos funcionando avaliados": 2,
+    "participaram (s cresceu)": 1,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 1,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 1,
+    "estáveis": 1,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "3 poda de ramo: só no 3º intervalo sem participar; sai de propagação, família e aferentes; conta a Upro sem ramo",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 3,
+    "participaram (s cresceu)": 1,
+    "não participaram (s decaiu)": 2,
+    "estabilidade chegou a zero": 2,
+    "ramos podados": 2,
+    "Upros que perderam o último ramo": 1,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 1,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   "r_ok": [
+    -1,
+    1,
+    -1
+   ]
+  }
+ },
+ {
+  "caso": "4 ramo crescendo não decai nem é podado",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 0,
+    "participaram (s cresceu)": 0,
+    "não participaram (s decaiu)": 0,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 0,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "5a variante podada sai da lista do par; o par continua",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 4,
+    "participaram (s cresceu)": 3,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 1,
+    "ramos podados": 1,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 1,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 3,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   "p_nv": 1
+  }
+ },
+ {
+  "caso": "5b ramo-base podado desfaz o par (vaga do par livre para recomeçar do zero)",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 3,
+    "participaram (s cresceu)": 2,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 1,
+    "ramos podados": 1,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 1,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 2,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "6 Uint totalmente órfã é podada; a que tem aferente crescendo fica",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 1,
+    "participaram (s cresceu)": 0,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 1,
+    "ramos podados": 1,
+    "Upros que perderam o último ramo": 1,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 1,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 0,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "7 sem o bit 512 a Uint órfã fica",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 1,
+    "participaram (s cresceu)": 0,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 1,
+    "ramos podados": 1,
+    "Upros que perderam o último ramo": 1,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 0,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "8 Uint sem eferentes mas com aferente vivo fica; V (sem nada) sai",
+  "passou": true,
+  "detalhe": {
+   "res": {
+    "ramos funcionando avaliados": 2,
+    "participaram (s cresceu)": 1,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 1,
+    "ramos podados": 1,
+    "Upros que perderam o último ramo": 1,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 1,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 0,
+    "estáveis": 1,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 0,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "9 plasticidade: o bit escala ganhos e perdas pela classe; sem o bit, igual a antes",
+  "passou": true,
+  "detalhe": {
+   "efemera": [
+    0.005145733532970542,
+    0.00559327694301226
+   ],
+   "consolidada": [
+    -0.0017984353575725143,
+    -0.006425657110405547
+   ]
+  }
+ },
+ {
+  "caso": "10 o dia passa: ρ 0,6 → forte, 0,4 → fraco, 0,5 fica; força acompanha; relógio do ramo no fim do dia",
+  "passou": true,
+  "detalhe": {
+   "rho": [
+    1.0,
+    0.0,
+    0.5
+   ],
+   "forca": [
+    0.5504,
+    0.1017,
+    0.3261
+   ],
+   "res": {
+    "ramos funcionando avaliados": 3,
+    "participaram (s cresceu)": 3,
+    "não participaram (s decaiu)": 0,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 3,
+    "estáveis": 0,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 1,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "11 confiança pelos disparos do alvo; deprimido que participa fica; a confiança não poda",
+  "passou": true,
+  "detalhe": {
+   "confianca": [
+    0.01,
+    0.9,
+    0.5
+   ],
+   "res": {
+    "ramos funcionando avaliados": 3,
+    "participaram (s cresceu)": 2,
+    "não participaram (s decaiu)": 1,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 2,
+    "estáveis": 0,
+    "consolidados": 1,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 1,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 0,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "12 Ustr que perdeu todos os membros é marcada e podada no intervalo seguinte; sai do índice; Ustr inicial fica",
+  "passou": true,
+  "detalhe": {
+   "r3": {
+    "Uints podadas (órfãs)": 1,
+    "corpos de Uint não achados no índice": 0,
+    "Ustr com território vazio (marcadas)": 1,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   "r4": {
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 1,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "13 Ustr que nunca teve membro não é marcada nem podada",
+  "passou": true,
+  "detalhe": {
+   "r": {
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  }
+ },
+ {
+  "caso": "14 sem deriva passiva: ρ 0,4 / 0,5 / 0,6 não derivam no dia (só o resíduo de 1 s da marca); relógio no fim do dia; marca abaixo dos limiares se apaga sem mexer em ρ",
+  "passou": true,
+  "detalhe": {
+   "rho": [
+    0.399931,
+    0.5,
+    0.600069
+   ],
+   "r_c": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nota": "só o resíduo de 1 s da marca (preservado pelo protocolo); o dia não deriva"
+  }
+ },
+ {
+  "caso": "15 pf = 1 no escoamento da marca dentro do intervalo: o ganho de ρ fica maior que com a classe (consolidado, pf ≈ 0,28)",
+  "passou": true,
+  "detalhe": {
+   "com_classe": 0.5027115664598028,
+   "pf1": 0.5096495034543681
+  }
+ }
+]

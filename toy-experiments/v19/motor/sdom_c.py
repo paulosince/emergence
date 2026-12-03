@@ -233,6 +233,7 @@ C_EST, C_CONS, C_LARG = 0.25, 0.6, 0.02
 D_EFE, D_EST, D_CONS = 0.1 / 3.0, 0.027, 0.005   # decaimento de s por intervalo; efêmera recém-nascida: 0,1 → 0 em 3 intervalos [R 2b, 02/12 15:16]
 P_EFE, P_EST, P_CONS = 0.92, 0.6, 0.28      # fator sobre ganhos e perdas de ρ provocados pela atividade
 S_ZERO = 1e-3                                # extinção em tempo finito: abaixo disso, s = 0 (C = 0)
+LOGP_K = 16                                  # [protocolo de especificidade, 03/12] participações gravadas: Uints com índice múltiplo de 16
 DIA = 86400.0                                # [R 1b, 02/12] o relógio do motor avança 1 dia em cada intervalo
 H_DERIVA = 30.0                              # passo (s) do integrador da deriva de dois estados no intervalo (RK4; τ = 346 s)
 
@@ -375,6 +376,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
     """Processa um ouvido. Emissores: pontos 0..N-1; Uints N.. . Devolve (n_emissores, n_pares, n_ramos)."""
     N = px.shape[0]
     est = (corr & 128) != 0                   # [rodada final] estabilidade e consolidação
+    estp = est and (corr & 4096) == 0         # [protocolo de especificidade, condições C/D] plasticidade por classe (pf); 4096 fixa pf = 1
     TRP = 12 * nervo; TRS = nervo * CUBO_S; MRC = max(1, TRP // 10)
     ne = ne0; npar = npar0; nr = nr0          # o Sdom continua de onde parou (não zera entre apresentações)
     nev = ev_t.shape[0]
@@ -813,7 +815,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
             r_ch[r] += 1                           # chegada por este ramo (para medir quais malhas são percorridas)
             if corr & 8:
                 # [extensão, correção 3] marca da chegada; vigia o acúmulo só de chegadas (ritmo)
-                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, u_nin, r_nin0)
+                _marca(r, t, A_CH, True, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, estp, r_part, u_nin, r_nin0)
                 if r_cc[r] >= TETA_D:
                     cont[32] += 1
                     if r_cc[r] >= TETA_P:
@@ -911,16 +913,20 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                     if est:
                         r_pa[rq] = 1                   # [rodada final] participou nesta apresentação (recorrência espaçada)
                     if corr & 8:
-                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, u_nin, r_nin0)   # [extensão, correção 3]
+                        _marca(rq, t, A_PART, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, estp, r_part, u_nin, r_nin0)   # [extensão, correção 3]
                     else:
                         r_f[rq] += GANHO
                     integ[u_ring_i[u - N, q3] & MASK] = 1
                     cont[8] += 1
                     if corr & 64:
                         # [extensão, Tiamat] registro amostral: episódio (instante, Uint), ramo, emissão, magnitude, instante da chegada
-                        if cont[48] < log_p.shape[0]:
-                            log_p[cont[48], 0] = t; log_p[cont[48], 1] = u; log_p[cont[48], 2] = rq
-                            log_p[cont[48], 3] = u_ring_i[u - N, q3]; log_p[cont[48], 4] = u_ring_a[u - N, q3]; log_p[cont[48], 5] = u_ring_t[u - N, q3]
+                        # [03/12] amostra determinística por identidade (1 Uint em cada LOGP_K), todas as apresentações; cont[48] segue
+                        # contando todas as participações (identidade com os contadores arquivados), cont[50] conta as gravadas
+                        if (u - N) % LOGP_K == 0:
+                            if cont[50] < log_p.shape[0]:
+                                log_p[cont[50], 0] = t; log_p[cont[50], 1] = u; log_p[cont[50], 2] = rq
+                                log_p[cont[50], 3] = u_ring_i[u - N, q3]; log_p[cont[50], 4] = u_ring_a[u - N, q3]; log_p[cont[50], 5] = u_ring_t[u - N, q3]
+                            cont[50] += 1
                         cont[48] += 1
                 u_pend[u] = t + T_DISPARO
                 nh = _push(nh, ht, hk, ha, hb, hc, hw, t + T_DISPARO, 1, u, 0, 0, 0.0)
@@ -934,7 +940,7 @@ def simular(ev_t, ev_p, ev_m, lado, px, py, pz, pu, ux, uy, uz, BU, by0, bz0, PG
                 # [extensão, correção 3] o disparo marca todos os ramos habilitados que chegam nesta Uint
                 x9 = d_head[u]
                 while x9 >= 0:
-                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, u_nin, r_nin0)
+                    _marca(x9, t, A_D, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, estp, r_part, u_nin, r_nin0)
                     cont[34] += 1
                     x9 = d_next[x9]
             if cont[12] < log_f.shape[0]:
@@ -1003,8 +1009,10 @@ def intervalo(corr, N, ne, nr, npar, nh, r_ok, r_s, r_pa, r_rho, r_src, r_dst, r
             t1 = r_ct[rr] + 1.0
             if t1 >= t_fim:
                 continue
-            _marca(rr, t1, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, True, r_part, u_nin, r_nin0)
+            _marca(rr, t1, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, (corr & 4096) == 0, r_part, u_nin, r_nin0)
             rho = r_rho[rr]; dt = t_fim - t1; n = int(dt / H_DERIVA) + 1; h = dt / n
+            if corr & 2048:
+                n = 0                      # [protocolo, condições B/D] sem a deriva passiva do dia; o relógio do ramo avança igual
             for _ in range(n):
                 k1 = -rho * (1.0 - rho) * (RHO_EST - rho) / TAU_RHO
                 y = rho + 0.5 * h * k1; k2 = -y * (1.0 - y) * (RHO_EST - y) / TAU_RHO
@@ -1156,4 +1164,4 @@ CONTADORES = ["emissões", "incidências que não integraram", "incidências que
               "intervalos da marca acima de θp", "intervalos da marca só acima de θd", "chegadas com acúmulo só de chegadas ≥ θd", "chegadas com acúmulo só de chegadas ≥ θp", "marcas do disparo nos aferentes", "marcas fora de ordem (dt < 0)",
               "buscas sem centro de cubo livre (correção 06)", "Uints em posição com fração (correção 06)",
               "estouros: sem Ustr (correção 07)", "estouros: fora do alcance (correção 07)", "estouros: registro cheio (correção 07)", "Ustr novas (correção 07)", "teto de Ustr acionado (correção 07)", "Ustr nova sem lugar livre (correção 07)",
-              "tentativas de ramo que reencontraram a família (Tiamat)", "tentativas de ramo barradas pela garantia temporal (Tiamat)", "integrações com cabeças da mesma emissão (Tiamat)", "integrações de uma origem só (Tiamat)", "participações registradas (Tiamat)", "chegadas por ramo podado, descartadas (rodada final)"]
+              "tentativas de ramo que reencontraram a família (Tiamat)", "tentativas de ramo barradas pela garantia temporal (Tiamat)", "integrações com cabeças da mesma emissão (Tiamat)", "integrações de uma origem só (Tiamat)", "participações registradas (Tiamat)", "chegadas por ramo podado, descartadas (rodada final)", "participações gravadas na amostra (1 Uint em 16)"]

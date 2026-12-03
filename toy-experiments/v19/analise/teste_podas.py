@@ -240,6 +240,29 @@ r = n_int(w, TUDO, 4)
 caso("13 Ustr que nunca teve membro não é marcada nem podada", w.ustr_dead[1] == 0 and w.ustr_vazia[1] == 0 and w.ustr_teve[1] == 0
      and r["Ustr com território vazio (marcadas)"] == 0, dict(r={k: v for k, v in r.items() if "Ustr" in k}))
 
+# 14. [protocolo 03/12, B/D] sem deriva passiva: ρ abaixo, igual e acima de 0,5 não muda no dia; relógio do ramo avança; marca se apaga
+w = Mundo(); A, U = 2, 3
+for rho0 in (0.4, 0.5, 0.6):
+    w.ramo(A, U, rho=rho0)
+w.r_c[:3] = 0.5; w.r_ct[:3] = 10.0; w.r_pa[:3] = 1
+res = w.intervalo(R7 | EST | 2048, t_fim=sdom.DIA)
+rho = w.r_rho[:3].round(6).tolist()
+caso("14 sem deriva passiva: ρ 0,4 / 0,5 / 0,6 não derivam no dia (só o resíduo de 1 s da marca); relógio no fim do dia; marca abaixo dos limiares se apaga sem mexer em ρ",
+     max(abs(rho[0] - 0.4), abs(rho[2] - 0.6)) < 1e-4 and rho[1] == 0.5 and all(w.r_ct[:3] == sdom.DIA) and w.r_c[:3].max() < 1e-12,
+     dict(rho=rho, r_c=w.r_c[:3].tolist(), nota="só o resíduo de 1 s da marca (preservado pelo protocolo); o dia não deriva"))
+
+# 15. [protocolo 03/12, C/D] pf = 1: o escoamento de uma marca acima de θp muda ρ igual a sem plasticidade por classe
+def escoa(corr):
+    w = Mundo(); w.u_nin[3] = 10; w.ramo(2, 3, rho=0.5, s=0.9, part=10, disparos=10)   # confiança 1, C = 0,9
+    w.r_c[0] = 2.0; w.r_ct[0] = 10.0; w.r_pa[0] = 1
+    w.intervalo(corr, t_fim=sdom.DIA)
+    return float(w.r_rho[0])
+r_pf, r_pf1 = escoa(R7 | EST | 2048), escoa(R7 | EST | 2048 | 4096)
+d_ref = delta_rho(0.9, 0.5, False, conf1=True)   # referência sem fator, mesma marca (teste 9)
+caso("15 pf = 1 no escoamento da marca dentro do intervalo: o ganho de ρ fica maior que com a classe (consolidado, pf ≈ 0,28)",
+     r_pf1 - 0.5 > r_pf - 0.5 > 0 and abs((r_pf - 0.5) / (r_pf1 - 0.5) - float(sdom._faixas(0.9, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 0.05,
+     dict(com_classe=r_pf, pf1=r_pf1))
+
 (AQUI / "dados").mkdir(exist_ok=True)
 (AQUI / "dados" / "teste-podas.json").write_text(json.dumps(casos, ensure_ascii=False, indent=1))
 print(f"{sum(c['passou'] for c in casos)}/{len(casos)} casos passaram")

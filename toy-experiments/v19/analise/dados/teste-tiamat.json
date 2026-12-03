@@ -45,24 +45,7 @@
   "integracoes": 1,
   "recusas_uma_emissao": 1,
   "cabecas_mesma_emissao": 0,
-  "participacoes": [
-   [
-    0.0021000000000000003,
-    4.0,
-    1.0,
-    2199023255552.0,
-    1.3043478260869565,
-    0.0012666666666666668
-   ],
-   [
-    0.0021000000000000003,
-    4.0,
-    0.0,
-    2199023255553.0,
-    1.3043478260869565,
-    0.0021000000000000003
-   ]
-  ],
+  "participacoes": [],
   "esperado": "fora da garantia: as duas emissões podem se juntar",
   "passou": null
  },
@@ -72,24 +55,7 @@
   "integracoes": 1,
   "recusas_uma_emissao": 0,
   "cabecas_mesma_emissao": 0,
-  "participacoes": [
-   [
-    0.001,
-    4.0,
-    0.0,
-    2199023255552.0,
-    0.6521739130434783,
-    0.001
-   ],
-   [
-    0.001,
-    4.0,
-    2.0,
-    2199023255553.0,
-    0.9782608695652174,
-    0.001
-   ]
-  ],
+  "participacoes": [],
   "esperado": "1 disparo (só o 1º episódio)",
   "passou": true
  },
@@ -99,24 +65,7 @@
   "integracoes": 1,
   "recusas_uma_emissao": 0,
   "cabecas_mesma_emissao": 0,
-  "participacoes": [
-   [
-    0.001,
-    4.0,
-    0.0,
-    2199023255552.0,
-    0.6521739130434783,
-    0.001
-   ],
-   [
-    0.001,
-    4.0,
-    2.0,
-    2199023255553.0,
-    0.9782608695652174,
-    0.001
-   ]
-  ],
+  "participacoes": [],
   "esperado": "fora da garantia: a cabeça longa pode entrar no 2º episódio",
   "passou": null
  },
@@ -126,40 +75,7 @@
   "integracoes": 2,
   "recusas_uma_emissao": 0,
   "cabecas_mesma_emissao": 0,
-  "participacoes": [
-   [
-    0.001,
-    4.0,
-    0.0,
-    2199023255552.0,
-    0.6521739130434783,
-    0.001
-   ],
-   [
-    0.001,
-    4.0,
-    2.0,
-    2199023255553.0,
-    0.9782608695652174,
-    0.001
-   ],
-   [
-    0.002101,
-    4.0,
-    1.0,
-    2199023255552.0,
-    0.6521739130434783,
-    0.0012666666666666668
-   ],
-   [
-    0.002101,
-    4.0,
-    3.0,
-    2199023255554.0,
-    1.3043478260869565,
-    0.002101
-   ]
-  ],
+  "participacoes": [],
   "esperado": "fora da garantia: a cabeça longa pode entrar no 2º episódio",
   "passou": null
  },
@@ -169,24 +85,7 @@
   "integracoes": 1,
   "recusas_uma_emissao": 0,
   "cabecas_mesma_emissao": 0,
-  "participacoes": [
-   [
-    0.00105,
-    4.0,
-    0.0,
-    2199023255552.0,
-    0.9782608695652174,
-    0.001
-   ],
-   [
-    0.00105,
-    4.0,
-    1.0,
-    2199023255553.0,
-    0.9782608695652174,
-    0.00105
-   ]
-  ],
+  "participacoes": [],
   "esperado": "1 disparo",
   "passou": true
  },

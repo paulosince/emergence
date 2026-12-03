@@ -85,7 +85,7 @@ def rodar(ramos, emissoes, t_fim=0.02):
     return dict(disparos_B=disparos_B, chegadas_B=chegadas_B, integracoes=int(c[K.index("disparos de Uint")]),
                 recusas_uma_emissao=int(c[K.index("integrações recusadas (uma só emissão)")]),
                 cabecas_mesma_emissao=int(c[K.index("integrações com cabeças da mesma emissão (Tiamat)")]),
-                participacoes=w["log_p"][:min(int(c[K.index("participações registradas (Tiamat)")]), 1000)].tolist())
+                participacoes=w["log_p"][:min(int(c[K.index("participações gravadas na amostra (1 Uint em 16)")]), 1000)].tolist())   # [03/12] amostra 1 Uint em 16
 
 
 R = {}
