@@ -37,16 +37,16 @@ Contagens de Uints são as criadas (os índices das podadas não são reaproveit
 
 ## Medidas da rodada 7 (mesmos scripts)
 
-| | Previsão 1 (Kolodin / Coleman) | 2(a) Chaconne | 2(c) virgens Chaconne × volta | Baiocchi |
-|---|---|---|---|---|
-| Tudo, encurtada | 99,5 / 97,8 | 92,6 | 41,5 × 4,1 | 98,4 |
-| Ramos, encurtada | 99,5 / 97,8 | 92,6 | 41,9 × 4,2 | 98,4 |
-| *Rodada 7, encurtada* | *99,0 / 98,7* | *92,9* | *36,9 × 3,1* | *98,1* |
-| Tudo, não encurtada | 99,4 / 97,4 | 86,0 | 54,3 × 6,8 | 94,0 |
-| Ramos, não encurtada | 99,4 / 97,4 | 86,0 | 54,0 × 6,8 | 94,0 |
-| *Rodada 7, não encurtada* | *99,1 / 98,3* | *86,4* | *48,6 × 6,0* | *94,0* |
+| | Previsão 1 (Kolodin / Coleman) | 2(a) Chaconne | 2(b) comuns × exclusivos | 2(c) virgens Chaconne × volta | Baiocchi |
+|---|---|---|---|---|---|
+| Tudo, encurtada | 99,5 / 97,8 | 92,6 | 91,6 × 90,3 | 41,5 × 4,1 | 98,4 |
+| Ramos, encurtada | 99,5 / 97,8 | 92,6 | 91,6 × 90,3 | 41,9 × 4,2 | 98,4 |
+| *Rodada 7, encurtada* | *99,0 / 98,7* | *92,9* | *99,2 × 94,9* | *36,9 × 3,1* | *98,1* |
+| Tudo, não encurtada | 99,4 / 97,4 | 86,0 | 93,1 × 97,7 | 54,3 × 6,8 | 94,0 |
+| Ramos, não encurtada | 99,4 / 97,4 | 86,0 | 93,1 × 97,7 | 54,0 × 6,8 | 94,0 |
+| *Rodada 7, não encurtada* | *99,1 / 98,3* | *86,4* | *99,2 × 99,7* | *48,6 × 6,0* | *94,0* |
 
-2(b) (comuns × exclusivos): pendente; a tabela de incidências por banda ficou na sessão anterior e está sendo recalculada (`motor/contar_bandas.py`).
+2(b): a tabela de incidências por banda (que ficou na sessão anterior) foi recalculada com `motor/contar_bandas.py`; as classes saíram **idênticas** às da rodada principal (36 bandas comuns, 1 exclusiva). Ramos formados antes da Chaconne: comuns 125.035 e exclusivos 1.004 (encurtada); 108.708 e 687 (não encurtada). Medidas completas: `motor/dados/final-{tudo,ramos}-medidas.json`.
 
 ## Controle da especificidade
 
