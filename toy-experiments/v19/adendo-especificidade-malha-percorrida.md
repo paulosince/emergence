@@ -29,8 +29,15 @@ Palavras do responsável: "o conteúdo é a malha percorrida", um pedaço de tod
 - Relatar as seis semelhanças individuais em cada parte e o contraste Gymnopédie × Chaconne, como no protocolo.
 - Critério de recuperação da campanha 2 × 2: definido sobre as quatro partes, não só sobre os disparos.
 
-## Ainda abertos
+## Decisões do responsável (03/12/2026, 10:20)
 
-1. Condição "sem dia no relógio" (só os 60 s, como na rodada 7), mantendo estabilidade e podas: incluir ou não, antes de congelar.
-2. Contraste pareado pela distância na ordem (Gym × Gym contra Gym × Chaconne à mesma distância): incluir ou não.
-3. Desenho exato dos nulos de percurso e de tempo (revisão de Clara).
+| Item | Decisão |
+|---|---|
+| Condição "sem dia no relógio" | **Incluir**: só os 60 s entre as obras, como na rodada 7, mantendo estabilidade, plasticidade por classe e podas no intervalo |
+| Contraste pareado pela distância na ordem | **Incluir**: Gym × Gym contra Gym × Chaconne à mesma distância entre apresentações, em cada uma das quatro partes |
+
+Condições por geometria: **R7** (rodada 7 de novo) · **A** (final "tudo") · **B** (sem deriva passiva) · **C** (plasticidade por classe = 1) · **D** (B e C) · **E** (sem dia no relógio). Doze braços nas duas volumétricas.
+
+## Ainda aberto
+
+- Desenho exato dos nulos de percurso e de tempo (revisão de Clara), a congelar antes de qualquer leitura das saídas.
