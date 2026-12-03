@@ -1,0 +1,146 @@
+{
+ "final-tudo compacta263": {
+  "passagens": [
+   [
+    "satie-gymnopedie1-alciatore",
+    0.0
+   ],
+   [
+    "satie-gymnopedie1-baiocchi",
+    98.4
+   ],
+   [
+    "satie-gymnopedie1-kolodin",
+    99.5
+   ],
+   [
+    "satie-gymnopedie1-coleman",
+    97.8
+   ],
+   [
+    "bach-chaconne-goldstein",
+    92.6
+   ]
+  ],
+  "c": {
+   "obra_diferente": {
+    "uints_novas": 4019,
+    "em_territorio_virgem": 1669,
+    "fracao": 0.4152774321970639
+   },
+   "volta": {
+    "uints_novas": 4495,
+    "em_territorio_virgem": 186,
+    "fracao": 0.041379310344827586
+   }
+  }
+ },
+ "final-tudo compacta790": {
+  "passagens": [
+   [
+    "satie-gymnopedie1-alciatore",
+    0.0
+   ],
+   [
+    "satie-gymnopedie1-baiocchi",
+    94.0
+   ],
+   [
+    "satie-gymnopedie1-kolodin",
+    99.4
+   ],
+   [
+    "satie-gymnopedie1-coleman",
+    97.4
+   ],
+   [
+    "bach-chaconne-goldstein",
+    86.0
+   ]
+  ],
+  "c": {
+   "obra_diferente": {
+    "uints_novas": 4840,
+    "em_territorio_virgem": 2627,
+    "fracao": 0.5427685950413224
+   },
+   "volta": {
+    "uints_novas": 6990,
+    "em_territorio_virgem": 478,
+    "fracao": 0.06838340486409156
+   }
+  }
+ },
+ "final-ramos compacta263": {
+  "passagens": [
+   [
+    "satie-gymnopedie1-alciatore",
+    0.0
+   ],
+   [
+    "satie-gymnopedie1-baiocchi",
+    98.4
+   ],
+   [
+    "satie-gymnopedie1-kolodin",
+    99.5
+   ],
+   [
+    "satie-gymnopedie1-coleman",
+    97.8
+   ],
+   [
+    "bach-chaconne-goldstein",
+    92.6
+   ]
+  ],
+  "c": {
+   "obra_diferente": {
+    "uints_novas": 3985,
+    "em_territorio_virgem": 1669,
+    "fracao": 0.4188205771643664
+   },
+   "volta": {
+    "uints_novas": 4384,
+    "em_territorio_virgem": 186,
+    "fracao": 0.04242700729927007
+   }
+  }
+ },
+ "final-ramos compacta790": {
+  "passagens": [
+   [
+    "satie-gymnopedie1-alciatore",
+    0.0
+   ],
+   [
+    "satie-gymnopedie1-baiocchi",
+    94.0
+   ],
+   [
+    "satie-gymnopedie1-kolodin",
+    99.4
+   ],
+   [
+    "satie-gymnopedie1-coleman",
+    97.4
+   ],
+   [
+    "bach-chaconne-goldstein",
+    86.0
+   ]
+  ],
+  "c": {
+   "obra_diferente": {
+    "uints_novas": 4867,
+    "em_territorio_virgem": 2627,
+    "fracao": 0.5397575508526813
+   },
+   "volta": {
+    "uints_novas": 6990,
+    "em_territorio_virgem": 478,
+    "fracao": 0.06838340486409156
+   }
+  }
+ }
+}

@@ -1,0 +1,622 @@
+{
+ "final-tudo compacta263": {
+  "controle": {
+   "disparos_reais": {
+    "gym_gym": 0.5698779892120812,
+    "gym_chaconne": 0.47635375118291323,
+    "contraste": 0.09352423802916798
+   },
+   "nulo_por_postos": {
+    "gym_gym": 0.9449372478597563,
+    "gym_chaconne": 0.6220195128310815,
+    "contraste": 0.3229177350286748
+   },
+   "entrada_aferente": {
+    "gym_gym": 0.9771698665564693,
+    "gym_chaconne": 0.7886230758133704,
+    "contraste": 0.18854679074309888
+   },
+   "excede_o_nulo": false
+  },
+  "ao_fim": {
+   "uints": 52871,
+   "ramos": 307049,
+   "ustr": 6763
+  },
+  "uints_por_ap": [
+   33927,
+   44357,
+   46848,
+   48852,
+   52871
+  ],
+  "ramos_por_ap": [
+   183731,
+   245896,
+   264801,
+   281317,
+   307049
+  ],
+  "intervalos": [
+   {
+    "ramos funcionando avaliados": 112322,
+    "participaram (s cresceu)": 73775,
+    "não participaram (s decaiu)": 38547,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 44420,
+    "estáveis": 67902,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 4725,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 29817,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 126547,
+    "participaram (s cresceu)": 87366,
+    "não participaram (s decaiu)": 39181,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 28690,
+    "estáveis": 97857,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 14580,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 63475,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 132637,
+    "participaram (s cresceu)": 50160,
+    "não participaram (s decaiu)": 82477,
+    "estabilidade chegou a zero": 2253,
+    "ramos podados": 2253,
+    "Upros que perderam o último ramo": 597,
+    "pares desfeitos (ramo-base podado)": 864,
+    "variantes retiradas de pares": 66,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 125,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 29192,
+    "estáveis": 86971,
+    "consolidados": 14221,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 16869,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 71153,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 138695,
+    "participaram (s cresceu)": 43334,
+    "não participaram (s decaiu)": 95361,
+    "estabilidade chegou a zero": 6028,
+    "ramos podados": 6028,
+    "Upros que perderam o último ramo": 1008,
+    "pares desfeitos (ramo-base podado)": 3957,
+    "variantes retiradas de pares": 11,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 56,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 28790,
+    "estáveis": 75160,
+    "consolidados": 28717,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 18372,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 74603,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  ],
+  "ramos_vivos_ao_fim": 298768,
+  "ramos_habilitados_vivos": 150730,
+  "disparos_total": 1422641,
+  "chegadas_em_ramo_podado": 0,
+  "dispara_sem_eferente": [
+   [
+    10400,
+    254
+   ],
+   [
+    13151,
+    329
+   ],
+   [
+    7863,
+    188
+   ],
+   [
+    6949,
+    189
+   ]
+  ]
+ },
+ "final-tudo compacta790": {
+  "controle": {
+   "disparos_reais": {
+    "gym_gym": 0.481429967063933,
+    "gym_chaconne": 0.44254312135153606,
+    "contraste": 0.03888684571239692
+   },
+   "nulo_por_postos": {
+    "gym_gym": 0.9561496207682989,
+    "gym_chaconne": 0.6363613933954532,
+    "contraste": 0.31978822737284573
+   },
+   "entrada_aferente": {
+    "gym_gym": 0.9832671211914822,
+    "gym_chaconne": 0.800633907457621,
+    "contraste": 0.1826332137338612
+   },
+   "excede_o_nulo": false
+  },
+  "ao_fim": {
+   "uints": 44763,
+   "ramos": 261653,
+   "ustr": 6756
+  },
+  "uints_por_ap": [
+   17435,
+   32933,
+   37199,
+   39923,
+   44763
+  ],
+  "ramos_por_ap": [
+   104132,
+   184572,
+   209604,
+   228818,
+   261653
+  ],
+  "intervalos": [
+   {
+    "ramos funcionando avaliados": 78061,
+    "participaram (s cresceu)": 36010,
+    "não participaram (s decaiu)": 42051,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 45270,
+    "estáveis": 32791,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 2395,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 10010,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 101085,
+    "participaram (s cresceu)": 82127,
+    "não participaram (s decaiu)": 18958,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 26100,
+    "estáveis": 74985,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 12803,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 44713,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 107597,
+    "participaram (s cresceu)": 47610,
+    "não participaram (s decaiu)": 59987,
+    "estabilidade chegou a zero": 1344,
+    "ramos podados": 1344,
+    "Upros que perderam o último ramo": 399,
+    "pares desfeitos (ramo-base podado)": 285,
+    "variantes retiradas de pares": 75,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 113,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 24677,
+    "estáveis": 76153,
+    "consolidados": 5423,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 15365,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 55484,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 115805,
+    "participaram (s cresceu)": 39743,
+    "não participaram (s decaiu)": 76062,
+    "estabilidade chegou a zero": 3770,
+    "ramos podados": 3770,
+    "Upros que perderam o último ramo": 773,
+    "pares desfeitos (ramo-base podado)": 2525,
+    "variantes retiradas de pares": 6,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 44,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 25754,
+    "estáveis": 64939,
+    "consolidados": 21342,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 16429,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 60383,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  ],
+  "ramos_vivos_ao_fim": 256539,
+  "ramos_habilitados_vivos": 139255,
+  "disparos_total": 1073061,
+  "chegadas_em_ramo_podado": 0,
+  "dispara_sem_eferente": [
+   [
+    4546,
+    92
+   ],
+   [
+    12117,
+    356
+   ],
+   [
+    7397,
+    198
+   ],
+   [
+    6294,
+    164
+   ]
+  ]
+ },
+ "final-ramos compacta263": {
+  "controle": {
+   "disparos_reais": {
+    "gym_gym": 0.5698779892120812,
+    "gym_chaconne": 0.4763516242543786,
+    "contraste": 0.09352636495770261
+   },
+   "nulo_por_postos": {
+    "gym_gym": 0.9487844453270665,
+    "gym_chaconne": 0.6227470626317377,
+    "contraste": 0.3260373826953288
+   },
+   "entrada_aferente": {
+    "gym_gym": 0.9811366409336276,
+    "gym_chaconne": 0.7921233768978629,
+    "contraste": 0.18901326403576468
+   },
+   "excede_o_nulo": false
+  },
+  "ao_fim": {
+   "uints": 52726,
+   "ramos": 307049,
+   "ustr": 6763
+  },
+  "uints_por_ap": [
+   33927,
+   44357,
+   46848,
+   48741,
+   52726
+  ],
+  "ramos_por_ap": [
+   183731,
+   245896,
+   264801,
+   281317,
+   307049
+  ],
+  "intervalos": [
+   {
+    "ramos funcionando avaliados": 112322,
+    "participaram (s cresceu)": 73775,
+    "não participaram (s decaiu)": 38547,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 44420,
+    "estáveis": 67902,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 4725,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 29817,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 126547,
+    "participaram (s cresceu)": 87366,
+    "não participaram (s decaiu)": 39181,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 28690,
+    "estáveis": 97857,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 14580,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 63475,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 132637,
+    "participaram (s cresceu)": 50160,
+    "não participaram (s decaiu)": 82477,
+    "estabilidade chegou a zero": 2253,
+    "ramos podados": 2253,
+    "Upros que perderam o último ramo": 597,
+    "pares desfeitos (ramo-base podado)": 864,
+    "variantes retiradas de pares": 66,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 29192,
+    "estáveis": 86971,
+    "consolidados": 14221,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 16869,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 71153,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 138695,
+    "participaram (s cresceu)": 43334,
+    "não participaram (s decaiu)": 95361,
+    "estabilidade chegou a zero": 6028,
+    "ramos podados": 6028,
+    "Upros que perderam o último ramo": 1008,
+    "pares desfeitos (ramo-base podado)": 3957,
+    "variantes retiradas de pares": 11,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 28790,
+    "estáveis": 75160,
+    "consolidados": 28717,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 18372,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 74603,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  ],
+  "ramos_vivos_ao_fim": 298768,
+  "ramos_habilitados_vivos": 150730,
+  "disparos_total": 1422642,
+  "chegadas_em_ramo_podado": 0,
+  "dispara_sem_eferente": [
+   [
+    10400,
+    254
+   ],
+   [
+    13151,
+    329
+   ],
+   [
+    7863,
+    188
+   ],
+   [
+    6949,
+    189
+   ]
+  ]
+ },
+ "final-ramos compacta790": {
+  "controle": {
+   "disparos_reais": {
+    "gym_gym": 0.481429967063933,
+    "gym_chaconne": 0.44254312135153606,
+    "contraste": 0.03888684571239692
+   },
+   "nulo_por_postos": {
+    "gym_gym": 0.9561496207682989,
+    "gym_chaconne": 0.6363613933954532,
+    "contraste": 0.31978822737284573
+   },
+   "entrada_aferente": {
+    "gym_gym": 0.9832671211914822,
+    "gym_chaconne": 0.8007571856499652,
+    "contraste": 0.18250993554151695
+   },
+   "excede_o_nulo": false
+  },
+  "ao_fim": {
+   "uints": 44790,
+   "ramos": 261843,
+   "ustr": 6756
+  },
+  "uints_por_ap": [
+   17435,
+   32933,
+   37199,
+   39923,
+   44790
+  ],
+  "ramos_por_ap": [
+   104132,
+   184572,
+   209604,
+   228818,
+   261843
+  ],
+  "intervalos": [
+   {
+    "ramos funcionando avaliados": 78061,
+    "participaram (s cresceu)": 36010,
+    "não participaram (s decaiu)": 42051,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 45270,
+    "estáveis": 32791,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 2395,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 10010,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 101085,
+    "participaram (s cresceu)": 82127,
+    "não participaram (s decaiu)": 18958,
+    "estabilidade chegou a zero": 0,
+    "ramos podados": 0,
+    "Upros que perderam o último ramo": 0,
+    "pares desfeitos (ramo-base podado)": 0,
+    "variantes retiradas de pares": 0,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 26100,
+    "estáveis": 74985,
+    "consolidados": 0,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 12803,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 44713,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 107597,
+    "participaram (s cresceu)": 47610,
+    "não participaram (s decaiu)": 59987,
+    "estabilidade chegou a zero": 1344,
+    "ramos podados": 1344,
+    "Upros que perderam o último ramo": 399,
+    "pares desfeitos (ramo-base podado)": 285,
+    "variantes retiradas de pares": 75,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 24677,
+    "estáveis": 76153,
+    "consolidados": 5423,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 15365,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 55484,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   },
+   {
+    "ramos funcionando avaliados": 115805,
+    "participaram (s cresceu)": 39743,
+    "não participaram (s decaiu)": 76062,
+    "estabilidade chegou a zero": 3770,
+    "ramos podados": 3770,
+    "Upros que perderam o último ramo": 773,
+    "pares desfeitos (ramo-base podado)": 2525,
+    "variantes retiradas de pares": 6,
+    "pares não localizados no território": 0,
+    "Uints podadas (órfãs)": 0,
+    "corpos de Uint não achados no índice": 0,
+    "efêmeros": 25754,
+    "estáveis": 64939,
+    "consolidados": 21342,
+    "eventos no heap no intervalo": 0,
+    "deprimidos e efêmeros (leitura; ficam)": 16429,
+    "deprimidos estáveis ou consolidados (leitura; ficam)": 60383,
+    "Ustr com território vazio (marcadas)": 0,
+    "Ustr podadas": 0,
+    "Ustr marcadas que voltaram a ter membros": 0,
+    "corpos de Ustr não achados no índice": 0
+   }
+  ],
+  "ramos_vivos_ao_fim": 256729,
+  "ramos_habilitados_vivos": 139255,
+  "disparos_total": 1073061,
+  "chegadas_em_ramo_podado": 0,
+  "dispara_sem_eferente": [
+   [
+    4546,
+    92
+   ],
+   [
+    12117,
+    356
+   ],
+   [
+    7397,
+    198
+   ],
+   [
+    6294,
+    164
+   ]
+  ]
+ }
+}
