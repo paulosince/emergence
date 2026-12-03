@@ -53,3 +53,4 @@ a compacta790 rc=3 15:37:14
 a compacta263 rc=3 15:37:40
 a compacta790 rc=3 17:27:02
 a compacta263 rc=3 17:28:05
+a compacta790 rc=0 18:17:50

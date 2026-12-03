@@ -138,12 +138,18 @@ def main(braco, ouvido, gravs):
     # [extensão, correção 06] corpos (esferas) indexados por cubo de 20 µm: pontos, Ustr e, depois, Uints
     celas = Dict.empty(key_type=types.int64, value_type=types.int64)
     b_id = np.full(E + NUMAX + 16, -1, np.int64); b_next = np.full(E + NUMAX + 16, -1, np.int64); b_n = np.zeros(1, np.int64)
-    def corpos_iniciais(ate):
+    def corpos_iniciais(ate, ud=None, usd=None):
+        # [03/12, correção da retomada] Uints e Ustr podadas (ud, usd) não voltam ao índice: no intervalo o corpo delas saiu do
+        # espaço (_tira_corpo); antes, a retomada as recolocava e a busca podia reaproveitar uma Uint morta
         celas.clear(); b_n[0] = 0
         if CORR & 16:
             for i in range(N): sdom._por_corpo(i, float(xe[i]), float(ye[i]), float(ze[i]), celas, b_id, b_next, b_n)
-            for U in range(int(nu_n[0])): sdom._por_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next, b_n)
-            for i in range(N, ate): sdom._por_corpo(i, float(S["ex"][i]), float(S["ey"][i]), float(S["ez"][i]), celas, b_id, b_next, b_n)
+            for U in range(int(nu_n[0])):
+                if usd is None or usd[U] == 0:
+                    sdom._por_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next, b_n)
+            for i in range(N, ate):
+                if ud is None or ud[i] == 0:
+                    sdom._por_corpo(i, float(S["ex"][i]), float(S["ey"][i]), float(S["ez"][i]), celas, b_id, b_next, b_n)
     corpos_iniciais(N)
     A = lambda n, t=np.int64, v=0: np.full(n, v, t)
     p_ = [A(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros(MAXP), np.zeros(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros((MAXP, sdom.MAXVAR), np.int64)]
@@ -178,6 +184,8 @@ def main(braco, ouvido, gravs):
                                     S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, log_p, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
                                     float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR, r_s, r_pa, ustr_dead, r_nin0)
+    PAUSA = tuple(float(v) for v in os.environ["V19_PAUSA"].split(",")) if os.environ.get("V19_PAUSA") else None
+    PAUSA = None if PAUSA is None else (int(PAUSA[0]), round(PAUSA[1], 3))
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
     CK = DADOS / f"{PRE}-estado-{ouvido}.pkl"
     E_ = ["ex", "ey", "ez", "eu"]
@@ -200,6 +208,7 @@ def main(braco, ouvido, gravs):
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
         os.replace(tmp, CK)
     ap0, ini0, B0, t_antes, CC0 = 0, 0.0, None, 0.0, None
+    PARTIDA = None
     if CK.exists():
         with open(CK, "rb") as f: st = pickle.load(f)
         assert st["gravs"] == [str(g) for g in gravs], "o estado salvo é de outra sequência de gravações"
@@ -221,13 +230,16 @@ def main(braco, ouvido, gravs):
             log_p[:len(st["log_p"])] = st["log_p"]
         if "nu_n" in st:
             ux[:] = st["ux"]; uy[:] = st["uy"]; uz[:] = st["uz"]; nu_n[:] = st["nu_n"]; log_g[:] = st["log_g"]
-        for i in range(N, ne): cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
-        corpos_iniciais(ne)
+        for i in range(N, ne):
+            if u_dead[i] == 0:
+                cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
+        corpos_iniciais(ne, u_dead, ustr_dead)
         for nome_, arr_ in (("log_s", log_s), ("log_f", log_f), ("log_r", log_r), ("p_t", p_t)):
             if nome_ in st: v = st[nome_]; arr_[:len(v)] = v
             else: print(f"{ouvido} aviso: estado antigo sem {nome_}; o registro antes da retomada fica incompleto", file=log, flush=True)
         assert st.get("borda", "blocos") == BORDA, f"o estado salvo é do modo {st.get('borda', 'blocos')}; rode com V19_BORDA={st.get('borda', 'blocos')}"
         ap0, ini0, B0, t_antes = st["ap"], st["ini"], st["B"], st["tempo"]; CC0 = st.get("CC")
+        PARTIDA = (int(ap0), round(float(ini0), 3))
         c0_salvo, ne0_salvo, nr0_salvo = st["c0"], st["ne0"], st["nr0"]
         print(f"{ouvido} retomado: apresentação {ap0 + 1}, {ini0:.1f} s | Uints {ne - N} ramos {nr}", file=log, flush=True)
     for ap, grav in enumerate(gravs):
@@ -250,7 +262,8 @@ def main(braco, ouvido, gravs):
             if time.time() - ult_salvo[0] > SALVAR_CADA:
                 salvar(ap, ini, B, c0, ne0, nr0, CC); ult_salvo[0] = time.time()
                 print(f"{ouvido} estado salvo: apresentação {ap + 1}, {ini:.1f} s", file=log, flush=True)
-            if time.time() - t_ini > LIMITE:
+            if time.time() - t_ini > LIMITE or (PAUSA is not None and (ap, round(ini, 3)) == PAUSA and (ap, round(ini, 3)) != PARTIDA):
+                # [03/12] V19_PAUSA="ap,s": pausa forçada uma vez nesse ponto (teste de que a retomada reproduz a execução contínua)
                 salvar(ap, ini, B, c0, ne0, nr0, CC)
                 print(f"{ouvido} pausa (estado salvo): apresentação {ap + 1}, {ini:.1f} s", file=log, flush=True)
                 sys.exit(3)
