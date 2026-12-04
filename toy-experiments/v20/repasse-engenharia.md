@@ -2,6 +2,8 @@
 
 **Divisão proposta:** Claudinha cuida da engenharia da V20. Clara audita os resultados e o método da V19. Paulo decide alterações do modelo e do desenho experimental. Não há mudança retroativa nos resultados da V19.
 
+Para a sequência completa, com números e limites da evidência, leia [Decisões e evidências de eficiência](decisoes-eficiencia.md).
+
 ## Base e contrato científico
 
 - Partir de [`43be001`](https://github.com/paulosince/emergence/commit/43be001d6a60b6d3734c0174307527e61bdbfbdb), em um ramo próprio de engenharia da V20. A [base auditável](README.md) foi derivada de uma referência anterior da V19. Comparar o núcleo e o executor com a revisão que efetivamente fechou a campanha antes de definir o controle; não assumir identidade com o último commit de campanha.
