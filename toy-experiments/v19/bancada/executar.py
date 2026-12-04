@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import resource
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +19,13 @@ GEOMETRIAS = ("faixa790", "faixa263", "compacta263", "compacta790")
 CORRECOES = "territorio,integracao,marca,ocupacao,glia,tiamat"
 ESTIMULO = "satie-gymnopedie1-alciatore.ogg"
 DURACAO, PAUSA = "15", "0,10"
+# O piloto compara bits, não o pico de desempenho. Evitar despacho vetorial
+# diferente entre hosts; não se desativa o conjunto básico x86-64 da wheel.
+CPU_NUMPY = (
+    "SSSE3,SSE41,POPCNT,SSE42,AVX,F16C,FMA3,AVX2,AVX512F,AVX512CD,"
+    "AVX512_KNL,AVX512_KNM,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL,"
+    "AVX512_SPR,XOP,FMA4"
+)
 
 
 def sha(path):
@@ -35,7 +43,7 @@ def setup(geom, estimulos):
                 arquivos={p.name:sha(p) for p in files})
 
 
-def run(geom, estimulos, dados, etapa, *, pausa="", rc=0):
+def run(geom, estimulos, dados, etapa, geometria, *, pausa="", rc=0):
     dados.mkdir(parents=True, exist_ok=True)
     med = dados.parent / f"{dados.name}-{etapa}.jsonl"
     env = {k:v for k,v in os.environ.items() if not k.startswith("V19_")}
@@ -44,7 +52,10 @@ def run(geom, estimulos, dados, etapa, *, pausa="", rc=0):
                V19_BORDA="continua", V19_BLOCO="5", V19_MAXDUR=DURACAO,
                V19_PREFIXO="bancada", V19_PAUSA=pausa, V19_LIMITE="1800",
                NUMBA_CACHE_DIR=str(dados.parent/"numba"), NUMBA_CPU_NAME="generic",
+               NPY_DISABLE_CPU_FEATURES=CPU_NUMPY, OPENBLAS_CORETYPE="Nehalem",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
+    if geom.startswith("compacta"):
+        env["V19_GEOMETRIA"] = str(geometria)
     inicio = time.monotonic()
     result = subprocess.run([sys.executable, "-u", str(MOTOR), geom, "esq", str(estimulos/ESTIMULO)], env=env)
     minfo = Path("/proc/cpuinfo").read_text().splitlines()
@@ -88,16 +99,26 @@ def main():
     transfer = out/"transferencia"
     ck = f"bancada-{geom}-estado-esq.pkl"
     info = setup(geom, e)
+    geometria = transfer/"geometria.npz"
+    entrada = transfer/"entrada"
     if a.etapa == "partida":
         transfer.mkdir()
-        run(geom, e, out/"direta", "sem-pausa")
+        run(geom, e, out/"direta", "sem-pausa", geometria)
+        # Compartilhar a pressão dos microfones já calculada, não a fita de
+        # eventos: a retomada continua rodando filtros, transdução e Sdom.
+        shutil.copytree(out/"direta"/"entrada", entrada)
+        shutil.copytree(entrada, out/"interrompida"/"entrada")
         (transfer/"esperado.json").write_text(json.dumps(resumo(out/"direta", geom)))
-        run(geom, e, out/"interrompida", "pausa", pausa=PAUSA, rc=3)
+        run(geom, e, out/"interrompida", "pausa", geometria, pausa=PAUSA, rc=3)
         log = (out/"interrompida"/f"bancada-{geom}-esq.log").read_text()
         if "pausa (estado salvo): apresentação 1, 10.0 s" not in log:
             raise SystemExit("A saída 3 não foi a pausa planejada aos 10 s.")
         (out/"interrompida"/ck).replace(transfer/ck)
         info["checkpoint_sha256"] = sha(transfer/ck)
+        info["entrada_sha256"] = {p.name:sha(p) for p in sorted(entrada.glob("*.npy"))}
+        if len(info["entrada_sha256"]) != 3:
+            raise SystemExit("Esperados os três arrays da entrada contínua.")
+        info["geometria_sha256"] = sha(geometria) if geom.startswith("compacta") else None
         (transfer/"manifesto.json").write_text(json.dumps(info, indent=2))
         print(f"Checkpoint aos 10 s: {(transfer/ck).stat().st_size:,} bytes.")
     else:
@@ -105,12 +126,19 @@ def main():
         # Pickle não é formato seguro para arquivos de terceiros. SHA verifica integridade, não confiança.
         manifest=json.loads((transfer/"manifesto.json").read_text())
         checksum=manifest.pop("checkpoint_sha256")
+        entrada_sha = manifest.pop("entrada_sha256")
+        geom_sha = manifest.pop("geometria_sha256")
+        if len(entrada_sha) != 3 or entrada_sha != {p.name:sha(p) for p in sorted(entrada.glob("*.npy"))}:
+            raise SystemExit("Dados dos microfones divergiram.")
+        if geom.startswith("compacta") and sha(geometria) != geom_sha:
+            raise SystemExit("A geometria do instante zero divergiu.")
         if manifest != info or sha(transfer/ck) != checksum:
             raise SystemExit("Metadados ou checksum do checkpoint divergiram.")
         target=out/"retomada"
         target.mkdir()
         (transfer/ck).replace(target/ck)
-        run(geom, e, target, "retomada")
+        shutil.copytree(entrada, target/"entrada")
+        run(geom, e, target, "retomada", geometria)
         log = (target / f"bancada-{geom}-esq.log").read_text()
         if "retomado: apresentação 1, 10.0 s" not in log:
             raise SystemExit("O motor não retomou do ponto esperado.")

@@ -19,6 +19,11 @@ mesmo workflow. O SHA-256 detecta transporte corrompido; não é autenticação.
 Não carregue pickle de terceiros. O teste verifica o JSON científico e o hash
 de todos os arrays do NPZ (inclusive forma e tipo), não o ZIP nem o tempo de
 parede. O arquivo equivalencia.json é a evidência independente da retomada.
+As compactas reutilizam o arquivo de geometria criado no instante zero. Todas
+reutilizam as amostras de pressão dos microfones e o nível de reflexo. Esses
+dados têm checksum. A retomada recalcula filtros, eventos e Sdom; não recebe
+uma fita de disparos pronta. O modo genérico de CPU é deliberado neste teste
+de igualdade, não uma recomendação de desempenho de produção.
 Checkpoints expiram em um dia; métricas ficam sete.
 
 ## Rodar fora do GitHub (Linux x86-64)

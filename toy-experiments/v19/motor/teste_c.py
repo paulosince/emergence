@@ -120,7 +120,21 @@ def main(braco, ouvido, gravs):
         ux, uy, uz = iz.ustr(x, y, z, lado); ux = np.full(len(ux), lado * (iz.MEIA_DIST - NERVO - 1))
         xe, ye, ze = x - lado * NERVO, y.copy(), z.copy(); XFOLHA = int(lado * (iz.MEIA_DIST - NERVO - 1))
     else:                                                      # compacta: meia-esfera, grade 3 x 3 x 3 (coordenadas.py)
-        g = co.compacta(x, y, z, banda, lado); assert braco != "compacta263" or co.PERCURSO == NERVO   # o percurso só é condução: a geometria não depende dele (auditoria-coordenadas.md, seção 5)
+        # Na bancada, persistir a geometria do instante zero: arredondamento dos
+        # alvos e desempates do KD-tree podem variar entre CPUs. A campanha
+        # original, sem V19_GEOMETRIA, mantém o caminho anterior.
+        arq_geo = os.environ.get("V19_GEOMETRIA")
+        if arq_geo and pathlib.Path(arq_geo).is_file():
+            with np.load(arq_geo, allow_pickle=False) as zgeo:
+                assert zgeo["disposicao"].item() == braco and zgeo["ouvido"].item() == ouvido
+                g = {k: zgeo[k] for k in ("xyz", "ustr", "terr", "xf")}
+                assert g["xyz"].shape == (len(x), 3) and g["terr"].shape == (len(x),)
+        else:
+            g = co.compacta(x, y, z, banda, lado)
+            if arq_geo:
+                np.savez(arq_geo, disposicao=braco, ouvido=ouvido,
+                         **{k:g[k] for k in ("xyz", "ustr", "terr", "xf")})
+        assert braco != "compacta263" or co.PERCURSO == NERVO
         xe, ye, ze = g["xyz"][:, 0], g["xyz"][:, 1], g["xyz"][:, 2]; ux, uy, uz = g["ustr"][:, 0], g["ustr"][:, 1], g["ustr"][:, 2]
         XFOLHA = int(g["xf"])
     cap = np.array([len(p["limiar_db"]) for p in P]); off = np.concatenate(([0], np.cumsum(cap)[:-1]))
