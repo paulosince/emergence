@@ -110,3 +110,4 @@ d compacta263 rc=3 08:56:56
 d compacta263 rc=137 10:00:57
 d compacta263 rc=137 10:13:47
 d compacta263 rc=0 10:57:14 (registrado à mão: o processo ficou sem a fila)
+d compacta790 rc=0 11:43:30
