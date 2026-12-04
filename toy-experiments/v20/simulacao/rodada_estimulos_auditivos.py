@@ -2,7 +2,7 @@
 
 Uso: python rodada_estimulos_auditivos.py <disposição> <esq|dir> <gravação> [<gravação> ...]
 Organiza apresentações, transdução de entrada, estado e saídas.
-A dinâmica do Sdom, incluindo a constituição de unidades e relações, fica em sdom.py.
+A dinâmica do Sdom, incluindo a constituição de unidades e relações, fica em pcrt.py.
 """
 import os, sys, time, json, pathlib, pickle
 os.environ.setdefault("NUMBA_CACHE_DIR", "/tmp/numba-v20-auditiva")
@@ -12,7 +12,7 @@ from numba.typed import Dict
 
 AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-import instante_zero as iz, sdom, coordenadas as co
+import instante_zero as iz, pcrt, coordenadas as co
 V18 = AQUI.parents[1] / "v18" / "borda"
 sys.path.insert(0, str(V18))
 import cena, coclea, pontos, motor as m18
@@ -155,16 +155,16 @@ def main(disposicao, ouvido, gravs):
     nu_n = np.array([NU0], np.int64); log_g = np.zeros((max(NUMAX - NU0, 1), 8))
     # [extensão, Tiamat] registro amostral das participações (as primeiras V19_LOGP)
     log_p = np.zeros((int(os.environ.get("V19_LOGP", 2_000_000)) if CORR & 64 else 1, 6))   # [03/12] amostra 1 Uint em 16, todas as apresentações
-    DIA_ = 0.0 if CORR & 8192 else sdom.DIA     # [03/12, condição E] sem dia no relógio: só os 60 s entre as obras, como na rodada 7
+    DIA_ = 0.0 if CORR & 8192 else pcrt.DIA     # [03/12, condição E] sem dia no relógio: só os 60 s entre as obras, como na rodada 7
     E = N + MAXU
     S = dict(ex=np.zeros(E), ey=np.zeros(E), ez=np.zeros(E), eu=np.full(E, -1, np.int64))   # [extensão, correção 06] posições aceitam frações
     S["ex"][:N], S["ey"][:N], S["ez"][:N], S["eu"][:N] = xe, ye, ze, pu
-    mem = np.full((NUMAX, sdom.MAXM), -1, np.int64); nmem = np.zeros(NUMAX, np.int64)
+    mem = np.full((NUMAX, pcrt.MAXM), -1, np.int64); nmem = np.zeros(NUMAX, np.int64)
     for i in range(N): mem[pu[i], nmem[pu[i]]] = i; nmem[pu[i]] += 1
-    pslot = np.full((NUMAX, sdom.MAXM, sdom.MAXM), -1, np.int32); lastf = np.full(E, -1e9)
+    pslot = np.full((NUMAX, pcrt.MAXM, pcrt.MAXM), -1, np.int32); lastf = np.full(E, -1e9)
     cubos = Dict.empty(key_type=types.int64, value_type=types.int64)
-    for i in range(N): cubos[int(sdom._chave(int(xe[i]), int(ye[i]), int(ze[i])))] = i
-    for U in range(NU): cubos[int(sdom._chave(int(ux[U]), int(uy[U]), int(uz[U])))] = -2 - U
+    for i in range(N): cubos[int(pcrt._chave(int(xe[i]), int(ye[i]), int(ze[i])))] = i
+    for U in range(NU): cubos[int(pcrt._chave(int(ux[U]), int(uy[U]), int(uz[U])))] = -2 - U
     # [extensão, correção 06] corpos (esferas) indexados por cubo de 20 µm: pontos, Ustr e, depois, Uints
     celas = Dict.empty(key_type=types.int64, value_type=types.int64)
     b_id = np.full(E + NUMAX + 16, -1, np.int64); b_next = np.full(E + NUMAX + 16, -1, np.int64); b_n = np.zeros(1, np.int64)
@@ -173,26 +173,26 @@ def main(disposicao, ouvido, gravs):
         # espaço (_tira_corpo); antes, a retomada as recolocava e a busca podia reaproveitar uma Uint morta
         celas.clear(); b_n[0] = 0
         if CORR & 16:
-            for i in range(N): sdom._por_corpo(i, float(xe[i]), float(ye[i]), float(ze[i]), celas, b_id, b_next, b_n)
+            for i in range(N): pcrt._por_corpo(i, float(xe[i]), float(ye[i]), float(ze[i]), celas, b_id, b_next, b_n)
             for U in range(int(nu_n[0])):
                 if usd is None or usd[U] == 0:
-                    sdom._por_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next, b_n)
+                    pcrt._por_corpo(-2 - U, float(ux[U]), float(uy[U]), float(uz[U]), celas, b_id, b_next, b_n)
             for i in range(N, ate):
                 if ud is None or ud[i] == 0:
-                    sdom._por_corpo(i, float(S["ex"][i]), float(S["ey"][i]), float(S["ez"][i]), celas, b_id, b_next, b_n)
+                    pcrt._por_corpo(i, float(S["ex"][i]), float(S["ey"][i]), float(S["ez"][i]), celas, b_id, b_next, b_n)
     corpos_iniciais(N)
     A = lambda n, t=np.int64, v=0: np.full(n, v, t)
-    p_ = [A(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros(MAXP), np.zeros(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros((MAXP, sdom.MAXVAR), np.int64)]
+    p_ = [A(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros(MAXP), np.zeros(MAXP), A(MAXP), A(MAXP), A(MAXP), np.zeros((MAXP, pcrt.MAXVAR), np.int64)]
     r_ = [A(MAXR), A(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), A(MAXR, np.int8), A(MAXR), A(MAXR, np.int8),
           A(E, np.int64, -1), A(MAXR, np.int64, -1), np.full(MAXR, -1.0), A(E, np.int64, -1), A(MAXR, np.int64, -1),
           np.zeros(MAXR), np.full(MAXR, -1e9), A(MAXR, np.int64, -1),     # [extensão] marca na recusa: valor, instante, emissão
-          np.full(MAXR, sdom.RHO0), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR),
+          np.full(MAXR, pcrt.RHO0), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR), np.zeros(MAXR),
           A(E, np.int64, -1), A(MAXR, np.int64, -1)]     # [extensão, correção 3] marca: ρ, marca, acúmulo só de chegadas, instante, ganhos, perdas; aferentes por Uint
-    R = sdom.RING
+    R = pcrt.RING
     u_ = [np.full((MAXU, R), -1e9), np.zeros((MAXU, R)), np.zeros((MAXU, R), np.int64), np.zeros((MAXU, R), np.int64),
           A(E), np.full(E, -1.0), np.full(E, -1.0), np.full(E, -1.0), np.ones(E), np.ones(E), np.zeros(E), A(E),
-          np.full(E, sdom.KAPPA), np.zeros(E)]     # [extensão, correção 3] ritmo recente da Uint e instante
-    integ = np.zeros(1 << 24, np.int8); cont = np.zeros(len(sdom.CONTADORES), np.int64)
+          np.full(E, pcrt.KAPPA), np.zeros(E)]     # [extensão, correção 3] ritmo recente da Uint e instante
+    integ = np.zeros(1 << 24, np.int8); cont = np.zeros(len(pcrt.CONTADORES), np.int64)
     # [rodada final] estabilidade por ramo, participação na apresentação, Uints podadas, pares desfeitos
     r_s = np.zeros(MAXR); r_pa = np.zeros(MAXR, np.int8); u_dead = np.zeros(E, np.int8); p_morto = np.zeros(MAXP, np.int8)
     ustr_dead = np.zeros(NUMAX, np.int8); ustr_vazia = np.zeros(NUMAX, np.int8); ustr_teve = np.zeros(NUMAX, np.int8)
@@ -200,7 +200,7 @@ def main(disposicao, ouvido, gravs):
     intervalos = []
     tr_cnt = np.zeros(E, np.int64); log_t = np.zeros((int(os.environ.get("V19_LOGT", 600_000)), 3)); r_ch = np.zeros(MAXR, np.int64)
     log_r = np.zeros((MAXR, 5)); log_u = np.zeros((MAXU, 5)); log_s = np.zeros((int(os.environ.get('V19_LOGS', 8_000_000)), 3)); log_f = np.zeros((int(os.environ.get("V19_LOGF", 4_000_000)), 2), np.float32 if os.environ.get("V19_LOGF32") else np.float64); p_t = np.zeros(MAXP)
-    H = sdom.HCAP
+    H = pcrt.HCAP
     heap = [np.empty(H), np.empty(H, np.int8), np.empty(H, np.int64), np.empty(H, np.int64), np.empty(H, np.int64), np.empty(H)]
     glob = np.array([0, 0, 1 << 40], np.int64)
     PG = m18.lambdas(1.0, par["tcG"], par["tdG"], par["MG"])
@@ -208,15 +208,15 @@ def main(disposicao, ouvido, gravs):
     T0 = 0.0; inst = []; t_ini = time.time()
     log = open(DADOS / f"{PRE}-{ouvido}.log", "a")
     medir("preparo", inicio_preparo)
-    fila_cheia = sdom.CONTADORES.index("heap cheio")
+    fila_cheia = pcrt.CONTADORES.index("heap cheio")
     def chamar(ev_t, ev_p, ev_m, t_fim, **contexto):
         nonlocal ne, npar, nr
         ser = np.zeros((40, 5))
         inicio_sdom = time.perf_counter()
         estouros_antes = cont[fila_cheia]
-        ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
+        ne, npar, nr = pcrt.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
                                     S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, log_p, *p_, *r_, *u_,
-                                    integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
+                                    integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, pcrt.J_RAPIDA, *heap, glob,
                                     float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR, r_s, r_pa, ustr_dead, r_nin0)
         if cont[fila_cheia] != estouros_antes:
             raise RuntimeError(f"fila de eventos saturada; bloco não confirmado: {contexto}")
@@ -274,7 +274,7 @@ def main(disposicao, ouvido, gravs):
             ux[:] = st["ux"]; uy[:] = st["uy"]; uz[:] = st["uz"]; nu_n[:] = st["nu_n"]; log_g[:] = st["log_g"]
         for i in range(N, ne):
             if u_dead[i] == 0:
-                cubos[int(sdom._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
+                cubos[int(pcrt._chave(int(S["ex"][i]), int(S["ey"][i]), int(S["ez"][i])))] = i
         corpos_iniciais(ne, u_dead, ustr_dead)
         for nome_, arr_ in (("log_s", log_s), ("log_f", log_f), ("log_r", log_r), ("p_t", p_t)):
             if nome_ in st: v = st[nome_]; arr_[:len(v)] = v
@@ -340,7 +340,7 @@ def main(disposicao, ouvido, gravs):
         chamar(np.zeros(0), np.zeros(0, np.int64), np.zeros(0), T0 + dur + 0.2, apresentacao=ap+1, drenagem=True)  # termina o que ficou no heap
         inst.append(dict(apresentacao=ap + 1, correcoes=CORRECOES, gravacao=pathlib.Path(grav).stem, inicio=T0, dur=dur, ne=int(ne), nr=int(nr),
                          uints=int(ne - N), uints_novas=int(ne - ne0), ustr=int(nu_n[0]), ramos=int(nr), ramos_novos=int(nr - nr0),
-                         contadores={k: int(v) for k, v in zip(sdom.CONTADORES, cont - c0)},
+                         contadores={k: int(v) for k, v in zip(pcrt.CONTADORES, cont - c0)},
                          u_nin=u_[11][N:ne].copy(), r_part=r_[6][:nr].copy(), tr=tr_cnt[:N].copy(), rch=r_ch[:nr].copy(),
                          rho=r_[16][:nr].copy(), rgan=r_[20][:nr].copy(), rper=r_[21][:nr].copy(), nu=u_[12][N:ne].copy(), nut=u_[13][N:ne].copy()))
         # [rodada final] eferentes por Uint ao fim da apresentação (contando os que crescem), para a medida do erro
@@ -348,15 +348,15 @@ def main(disposicao, ouvido, gravs):
         viv = r_[5][:nr] >= 0; srcs = r_[0][:nr][viv]
         inst[-1]["nef"] = np.bincount(srcs[srcs >= N] - N, minlength=ne - N).astype(np.int32)
         if (CORR & 128) and ap < len(gravs) - 1:
-            res = np.zeros(len(sdom.RES_INTERVALO), np.int64)
+            res = np.zeros(len(pcrt.RES_INTERVALO), np.int64)
             inicio_intervalo = time.perf_counter()
-            sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
+            pcrt.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
                            r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
                            S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res,
                            (T0 + dur + SILENCIO + DIA_) if DIA_ > 0 else 0.0, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], u_[11], r_nin0,
                            int(nu_n[0]), ux, uy, uz, ustr_dead, ustr_vazia, ustr_teve)
             medir("intervalo", inicio_intervalo, apresentacao=ap+1)
-            intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
+            intervalos.append({k: int(v) for k, v in zip(pcrt.RES_INTERVALO, res)})
             inst[-1]["intervalo"] = intervalos[-1]
             print(f"{ouvido} intervalo depois da ap{ap + 1}: " + "; ".join(f"{k} {v}" for k, v in intervalos[-1].items()), file=log, flush=True)
         if CORR & 128:

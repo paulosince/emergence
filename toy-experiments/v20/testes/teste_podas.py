@@ -1,4 +1,4 @@
-"""Rodada final (decisoes-rodada-final-podas.md): testes dos casos mínimos das funções novas do motor (sdom), em mundos
+"""Rodada final (decisoes-rodada-final-podas.md): testes dos casos mínimos das funções novas do motor (PCRT), em mundos
 pequenos montados à mão. Não roda o experimento; não muda dados do experimento. Autorizado por Paulo em 02/12 ("5a").
 
 Uso: python3 teste_podas.py → imprime cada caso e o veredito; grava analise/dados/teste-podas.json"""
@@ -9,11 +9,11 @@ from numba.typed import Dict
 
 AQUI = pathlib.Path(__file__).resolve().parent
 MOT = AQUI.parent / "simulacao"; sys.path.insert(0, str(MOT))
-import sdom
+import pcrt
 
 R7 = 1 | 2 | 8 | 16 | 32 | 64
 EST, PODA, PUINT, PGLIA = 128, 256, 512, 1024
-RES = sdom.RES_INTERVALO
+RES = pcrt.RES_INTERVALO
 
 
 class Mundo:
@@ -22,10 +22,10 @@ class Mundo:
     def __init__(self, N=2, NU_=3, MAXR=32, MAXP=8):
         self.N = N; E = N + NU_; self.ne = E; self.E = E
         self.r_src = np.zeros(MAXR, np.int64); self.r_dst = np.zeros(MAXR, np.int64); self.r_ok = np.zeros(MAXR, np.int8)
-        self.r_s = np.zeros(MAXR); self.r_pa = np.zeros(MAXR, np.int8); self.r_rho = np.full(MAXR, sdom.RHO0)
+        self.r_s = np.zeros(MAXR); self.r_pa = np.zeros(MAXR, np.int8); self.r_rho = np.full(MAXR, pcrt.RHO0)
         self.r_c = np.zeros(MAXR); self.r_cc = np.zeros(MAXR); self.r_ct = np.zeros(MAXR); self.r_gan = np.zeros(MAXR)
-        self.r_per = np.zeros(MAXR); self.r_f = np.full(MAXR, sdom.FORCA0); self.cont = np.zeros(len(sdom.CONTADORES), np.int64)
-        self.u_nu = np.full(E, sdom.KAPPA); self.u_nut = np.zeros(E)
+        self.r_per = np.zeros(MAXR); self.r_f = np.full(MAXR, pcrt.FORCA0); self.cont = np.zeros(len(pcrt.CONTADORES), np.int64)
+        self.u_nu = np.full(E, pcrt.KAPPA); self.u_nut = np.zeros(E)
         self.r_part = np.zeros(MAXR, np.int64); self.r_ch = np.zeros(MAXR, np.int64)
         self.u_nin = np.zeros(E, np.int64); self.r_nin0 = np.zeros(MAXR, np.int64)
         self.r_head = np.full(E, -1, np.int64); self.r_next = np.full(MAXR, -1, np.int64)
@@ -34,9 +34,9 @@ class Mundo:
         self.nr = 0
         self.p_a = np.zeros(MAXP, np.int64); self.p_b = np.zeros(MAXP, np.int64); self.p_u = np.zeros(MAXP, np.int64)
         self.p_r0 = np.zeros(MAXP, np.int64); self.p_r1 = np.zeros(MAXP, np.int64); self.p_nv = np.zeros(MAXP, np.int64)
-        self.p_vr = np.zeros((MAXP, sdom.MAXVAR), np.int64); self.p_morto = np.zeros(MAXP, np.int8); self.npar = 0
-        self.mem = np.full((2, sdom.MAXM), -1, np.int64); self.nmem = np.zeros(2, np.int64)   # Ustr 0: todos; Ustr 1: nova, vazia
-        self.pslot = np.full((2, sdom.MAXM, sdom.MAXM), -1, np.int32)
+        self.p_vr = np.zeros((MAXP, pcrt.MAXVAR), np.int64); self.p_morto = np.zeros(MAXP, np.int8); self.npar = 0
+        self.mem = np.full((2, pcrt.MAXM), -1, np.int64); self.nmem = np.zeros(2, np.int64)   # Ustr 0: todos; Ustr 1: nova, vazia
+        self.pslot = np.full((2, pcrt.MAXM, pcrt.MAXM), -1, np.int32)
         self.ux = np.array([0.0, 40.0]); self.uy = np.array([0.0, 40.0]); self.uz = np.array([0.0, 40.0])
         self.ustr_dead = np.zeros(2, np.int8); self.ustr_vazia = np.zeros(2, np.int8); self.ustr_teve = np.zeros(2, np.int8)
         self.eu = np.zeros(E, np.int64); self.u_dead = np.zeros(E, np.int8)
@@ -45,11 +45,11 @@ class Mundo:
         self.b_id = np.full(E + 8, -1, np.int64); self.b_next = np.full(E + 8, -1, np.int64); self.b_n = np.zeros(1, np.int64)
         for i in range(E):
             self.mem[0, i] = i; self.nmem[0] += 1
-            sdom._por_corpo(i, self.ex[i], self.ey[i], self.ez[i], self.celas, self.b_id, self.b_next, self.b_n)
+            pcrt._por_corpo(i, self.ex[i], self.ey[i], self.ez[i], self.celas, self.b_id, self.b_next, self.b_n)
         for U in range(2):
-            sdom._por_corpo(-2 - U, self.ux[U], self.uy[U], self.uz[U], self.celas, self.b_id, self.b_next, self.b_n)
+            pcrt._por_corpo(-2 - U, self.ux[U], self.uy[U], self.uz[U], self.celas, self.b_id, self.b_next, self.b_n)
 
-    def ramo(self, src, dst, ok=1, s=sdom.S0, rho=sdom.RHO0, part=0, ch=0, disparos=0):
+    def ramo(self, src, dst, ok=1, s=pcrt.S0, rho=pcrt.RHO0, part=0, ch=0, disparos=0):
         rr = self.nr; self.nr += 1
         self.r_part[rr] = part; self.r_ch[rr] = ch; self.r_nin0[rr] = self.u_nin[dst] - disparos   # disparos do alvo desde que funciona
         self.r_src[rr] = src; self.r_dst[rr] = dst; self.r_ok[rr] = ok; self.r_s[rr] = s; self.r_rho[rr] = rho
@@ -69,7 +69,7 @@ class Mundo:
 
     def intervalo(self, corr, nh=0, t_fim=0.0):
         res = np.zeros(len(RES), np.int64)
-        sdom.intervalo(corr, self.N, self.ne, self.nr, self.npar, nh, self.r_ok, self.r_s, self.r_pa, self.r_rho, self.r_src,
+        pcrt.intervalo(corr, self.N, self.ne, self.nr, self.npar, nh, self.r_ok, self.r_s, self.r_pa, self.r_rho, self.r_src,
                        self.r_dst, self.r_head, self.r_next, self.a_head, self.a_next, self.d_head, self.d_next, self.p_a, self.p_b,
                        self.p_u, self.p_r0, self.p_r1, self.p_nv, self.p_vr, self.p_morto, self.pslot, self.mem, self.nmem, self.eu,
                        self.u_dead, self.ex, self.ey, self.ez, self.celas, self.b_id, self.b_next, res,
@@ -85,9 +85,9 @@ class Mundo:
 
     def no_indice(self, code):
         if code <= -2:
-            U = -2 - code; k = sdom._celula(self.ux[U], self.uy[U], self.uz[U])
+            U = -2 - code; k = pcrt._celula(self.ux[U], self.uy[U], self.uz[U])
         else:
-            k = sdom._celula(self.ex[code], self.ey[code], self.ez[code])
+            k = pcrt._celula(self.ex[code], self.ey[code], self.ez[code])
         if k not in self.celas:
             return False
         i = self.celas[k]
@@ -105,11 +105,11 @@ def caso(nome, ok, detalhe):
 
 
 # 1. Faixas: patamares por classe e passagem não linear
-v = {C: round(float(sdom._faixas(C, sdom.D_EFE, sdom.D_EST, sdom.D_CONS)), 4) for C in (0.05, 0.2, 0.25, 0.3, 0.42, 0.55, 0.6, 0.65, 0.9)}
-p = {C: round(float(sdom._faixas(C, sdom.P_EFE, sdom.P_EST, sdom.P_CONS)), 4) for C in (0.05, 0.42, 0.9)}
+v = {C: round(float(pcrt._faixas(C, pcrt.D_EFE, pcrt.D_EST, pcrt.D_CONS)), 4) for C in (0.05, 0.2, 0.25, 0.3, 0.42, 0.55, 0.6, 0.65, 0.9)}
+p = {C: round(float(pcrt._faixas(C, pcrt.P_EFE, pcrt.P_EST, pcrt.P_CONS)), 4) for C in (0.05, 0.42, 0.9)}
 caso("1 faixas: patamares nos centros e meio do caminho nas fronteiras",
-     abs(v[0.05] - sdom.D_EFE) < 1e-3 and abs(v[0.42] - 0.027) < 1e-3 and abs(v[0.9] - 0.005) < 1e-3
-     and abs(v[0.25] - (sdom.D_EFE + 0.027) / 2) < 1e-3 and abs(v[0.6] - (0.027 + 0.005) / 2) < 1e-3
+     abs(v[0.05] - pcrt.D_EFE) < 1e-3 and abs(v[0.42] - 0.027) < 1e-3 and abs(v[0.9] - 0.005) < 1e-3
+     and abs(v[0.25] - (pcrt.D_EFE + 0.027) / 2) < 1e-3 and abs(v[0.6] - (0.027 + 0.005) / 2) < 1e-3
      and abs(p[0.05] - 0.92) < 1e-3 and abs(p[0.42] - 0.6) < 1e-3 and abs(p[0.9] - 0.28) < 1e-3,
      dict(decaimento=v, plasticidade=p))
 
@@ -156,7 +156,7 @@ res_a = n_int(w, R7 | EST | PODA, 3, participa=[b0, b1, v2])
 caso("5a variante podada sai da lista do par; o par continua",
      w.p_morto[pi] == 0 and w.p_nv[pi] == 1 and w.p_vr[pi, 0] == v2 and w.pslot[0, A, B] == pi and res_a["variantes retiradas de pares"] == 1,
      dict(res=res_a, p_nv=int(w.p_nv[pi])))
-w.r_s[b0] = sdom.S0
+w.r_s[b0] = pcrt.S0
 res_b = n_int(w, R7 | EST | PODA, 3, participa=[b1, v2])
 caso("5b ramo-base podado desfaz o par (vaga do par livre para recomeçar do zero)",
      w.r_ok[b0] == -1 and w.p_morto[pi] == 1 and w.pslot[0, A, B] == -1 and res_b["pares desfeitos (ramo-base podado)"] == 1
@@ -188,27 +188,27 @@ caso("8 Uint sem eferentes mas com aferente vivo fica; V (sem nada) sai",
 def delta_rho(s_val, rho0, est, conf1=False):
     n = 2
     r_rho = np.full(n, rho0); r_c = np.full(n, 2.0); r_cc = np.zeros(n); r_ct = np.zeros(n); r_gan = np.zeros(n); r_per = np.zeros(n)
-    r_f = np.zeros(n); cont = np.zeros(len(sdom.CONTADORES), np.int64); r_dst = np.zeros(n, np.int64)
-    u_nu = np.full(n, sdom.KAPPA); u_nut = np.zeros(n); r_s = np.full(n, s_val)
+    r_f = np.zeros(n); cont = np.zeros(len(pcrt.CONTADORES), np.int64); r_dst = np.zeros(n, np.int64)
+    u_nu = np.full(n, pcrt.KAPPA); u_nut = np.zeros(n); r_s = np.full(n, s_val)
     r_part = np.full(n, 10 if conf1 else 0, np.int64); u_nin = np.full(n, 10 if conf1 else 0, np.int64); r_nin0 = np.zeros(n, np.int64)
-    sdom._marca(0, 0.01, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, u_nin, r_nin0)
+    pcrt._marca(0, 0.01, 0.0, False, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, cont, r_dst, u_nu, u_nut, r_s, est, r_part, u_nin, r_nin0)
     return float(r_rho[0] - rho0)
 d_e = delta_rho(0.1, 0.5, True); d_e_sem = delta_rho(0.1, 0.5, False)
 d_c = delta_rho(1.0, 0.9, True, conf1=True); d_c_sem = delta_rho(1.0, 0.9, False, conf1=True)
 caso("9 plasticidade: o bit escala ganhos e perdas pela classe; sem o bit, igual a antes",
-     abs(d_e / d_e_sem - float(sdom._faixas(0.05, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3
-     and abs(d_c / d_c_sem - float(sdom._faixas(1.0, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 1e-3,
+     abs(d_e / d_e_sem - float(pcrt._faixas(0.05, pcrt.P_EFE, pcrt.P_EST, pcrt.P_CONS))) < 1e-3
+     and abs(d_c / d_c_sem - float(pcrt._faixas(1.0, pcrt.P_EFE, pcrt.P_EST, pcrt.P_CONS))) < 1e-3,
      dict(efemera=(d_e, d_e_sem), consolidada=(d_c, d_c_sem)))
 
 # 10. O dia passa [R 1b]: a força segue a deriva de dois estados; o recém-nascido no ponto instável (ρ = 0,5) fica
 w = Mundo(); A, U = 2, 3
 w.ramo(A, U, rho=0.6); w.ramo(A, U, rho=0.4); w.ramo(A, U, rho=0.5)
 w.r_pa[:3] = 1
-res = w.intervalo(R7 | EST, t_fim=sdom.DIA)
+res = w.intervalo(R7 | EST, t_fim=pcrt.DIA)
 rho = w.r_rho[:3].round(4).tolist(); f = w.r_f[:3].round(4).tolist()
 caso("10 o dia passa: ρ 0,6 → forte, 0,4 → fraco, 0,5 fica; força acompanha; relógio do ramo no fim do dia",
-     rho[0] > 0.999 and rho[1] < 1e-3 and rho[2] == 0.5 and abs(f[0] - sdom.W1) < 1e-3 and abs(f[1] - sdom.W0) < 1e-3
-     and all(w.r_ct[:3] == sdom.DIA), dict(rho=rho, forca=f, res=res))
+     rho[0] > 0.999 and rho[1] < 1e-3 and rho[2] == 0.5 and abs(f[0] - pcrt.W1) < 1e-3 and abs(f[1] - pcrt.W0) < 1e-3
+     and all(w.r_ct[:3] == pcrt.DIA), dict(rho=rho, forca=f, res=res))
 
 # 11. Confiança = participações ÷ disparos do alvo; deprimido que participa fica; confiança só muda a classe, não poda [R 1a, 3a]
 w = Mundo(); A, U = 2, 3
@@ -217,8 +217,8 @@ r_raro = w.ramo(A, U, s=0.37, rho=0.4, part=1, disparos=100)    # participou de 
 r_conf = w.ramo(A, U, s=0.7, rho=0.9, part=90, disparos=100)    # confiança 0,9 × s 0,7 = 0,63: consolidado
 r_novo = w.ramo(A, U, s=0.1, disparos=0)                        # o alvo ainda não disparou desde que funciona: confiança 0,5
 w.r_pa[[r_raro, r_conf]] = 1
-res = w.intervalo(R7 | EST | PODA, t_fim=sdom.DIA)
-c = [round(float(sdom._conf(r, w.r_part, w.r_dst, w.u_nin, w.r_nin0)), 3) for r in (r_raro, r_conf, r_novo)]
+res = w.intervalo(R7 | EST | PODA, t_fim=pcrt.DIA)
+c = [round(float(pcrt._conf(r, w.r_part, w.r_dst, w.u_nin, w.r_nin0)), 3) for r in (r_raro, r_conf, r_novo)]
 caso("11 confiança pelos disparos do alvo; deprimido que participa fica; a confiança não poda",
      c == [0.01, 0.9, 0.5] and all(w.r_ok[:3] == 1) and res["ramos podados"] == 0 and res["consolidados"] == 1
      and res["deprimidos e efêmeros (leitura; ficam)"] == 1, dict(confianca=c, res=res))
@@ -245,22 +245,22 @@ w = Mundo(); A, U = 2, 3
 for rho0 in (0.4, 0.5, 0.6):
     w.ramo(A, U, rho=rho0)
 w.r_c[:3] = 0.5; w.r_ct[:3] = 10.0; w.r_pa[:3] = 1
-res = w.intervalo(R7 | EST | 2048, t_fim=sdom.DIA)
+res = w.intervalo(R7 | EST | 2048, t_fim=pcrt.DIA)
 rho = w.r_rho[:3].round(6).tolist()
 caso("14 sem deriva passiva: ρ 0,4 / 0,5 / 0,6 não derivam no dia (só o resíduo de 1 s da marca); relógio no fim do dia; marca abaixo dos limiares se apaga sem mexer em ρ",
-     max(abs(rho[0] - 0.4), abs(rho[2] - 0.6)) < 1e-4 and rho[1] == 0.5 and all(w.r_ct[:3] == sdom.DIA) and w.r_c[:3].max() < 1e-12,
+     max(abs(rho[0] - 0.4), abs(rho[2] - 0.6)) < 1e-4 and rho[1] == 0.5 and all(w.r_ct[:3] == pcrt.DIA) and w.r_c[:3].max() < 1e-12,
      dict(rho=rho, r_c=w.r_c[:3].tolist(), nota="só o resíduo de 1 s da marca (preservado pelo protocolo); o dia não deriva"))
 
 # 15. [protocolo 03/12, C/D] pf = 1: o escoamento de uma marca acima de θp muda ρ igual a sem plasticidade por classe
 def escoa(corr):
     w = Mundo(); w.u_nin[3] = 10; w.ramo(2, 3, rho=0.5, s=0.9, part=10, disparos=10)   # confiança 1, C = 0,9
     w.r_c[0] = 2.0; w.r_ct[0] = 10.0; w.r_pa[0] = 1
-    w.intervalo(corr, t_fim=sdom.DIA)
+    w.intervalo(corr, t_fim=pcrt.DIA)
     return float(w.r_rho[0])
 r_pf, r_pf1 = escoa(R7 | EST | 2048), escoa(R7 | EST | 2048 | 4096)
 d_ref = delta_rho(0.9, 0.5, False, conf1=True)   # referência sem fator, mesma marca (teste 9)
 caso("15 pf = 1 no escoamento da marca dentro do intervalo: o ganho de ρ fica maior que com a classe (consolidado, pf ≈ 0,28)",
-     r_pf1 - 0.5 > r_pf - 0.5 > 0 and abs((r_pf - 0.5) / (r_pf1 - 0.5) - float(sdom._faixas(0.9, sdom.P_EFE, sdom.P_EST, sdom.P_CONS))) < 0.05,
+     r_pf1 - 0.5 > r_pf - 0.5 > 0 and abs((r_pf - 0.5) / (r_pf1 - 0.5) - float(pcrt._faixas(0.9, pcrt.P_EFE, pcrt.P_EST, pcrt.P_CONS))) < 0.05,
      dict(com_classe=r_pf, pf1=r_pf1))
 
 (AQUI / "dados").mkdir(exist_ok=True)

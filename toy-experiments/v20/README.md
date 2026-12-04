@@ -8,7 +8,7 @@ antes de escolher o controle da V20.
 
 | Arquivo | O que faz | O que não decide |
 |---|---|---|
-| `simulacao/sdom.py` | Dinâmica do domínio: fila de eventos, propagação, constituição de unidades e relações, integração, disparo e poda conforme a configuração. É a cópia byte a byte de `v19/motor/sdom_c.py`. | Não escolhe obras, intervalos experimentais nem diz que toda a dinâmica é PCRT. |
+| `simulacao/pcrt.py` | Implementação experimental da PCRT e da dinâmica do domínio: fila de eventos, propagação, constituição de unidades e relações, integração, disparo e poda conforme a configuração. É a cópia byte a byte de `v19/motor/sdom_c.py`. | Não escolhe obras, intervalos experimentais nem diz que toda a dinâmica é PCRT. |
 | `simulacao/rodada_estimulos_auditivos.py` | Recebe gravações, dirige a transdução auditiva, chama o Sdom, aplica intervalos, guarda estado e resultados. | Não define o nome nem o alcance teórico da PCRT. |
 | `simulacao/instante_zero.py`, `simulacao/coordenadas.py` | Geometria e territórios iniciais; cópias da referência. | Não aprendem a partir da obra. |
 | `../v18/borda/` | Implementação legada da entrada auditiva, reutilizada como controle. | Não depende da interface. |
@@ -27,7 +27,7 @@ Volumétrica encurtada. Os IDs antigos são aceitos por compatibilidade.
 - **Transdução sensorial**: neste experimento, a entrada auditiva determinística
   converte o sinal em incidências de entrada. Não é a constituição da malha.
 - **PCRT**: processo constitutivo pelo qual o próprio sistema forma unidades e
-  relações representacionais. `sdom.py` contém a realização experimental
+  relações representacionais. `pcrt.py` contém a realização experimental
   desse processo, mas também contém outras dinâmicas. Não renomear o arquivo
   inteiro para PCRT nem supor uma implementação por modalidade.
 - **Leitura dos conteúdos**: etapa conceitualmente distinta, posterior à sua
@@ -37,6 +37,8 @@ Volumétrica encurtada. Os IDs antigos são aceitos por compatibilidade.
   constituição de nível superior, a partir da atividade de malhas já
   constituídas, usa a mesma regra? Não congelar nomes de componentes nem
   equivalentes em outros idiomas que presumam a resposta.
+
+Para acompanhar o código linha a linha, veja o [mapa do PCRT](mapa-pcrt.md).
 
 ## Auditoria e mudanças deste passo
 
