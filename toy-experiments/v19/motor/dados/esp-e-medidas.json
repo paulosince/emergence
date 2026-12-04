@@ -1,0 +1,310 @@
+{
+ "prefixo": "esp-e",
+ "bandas": {
+  "comuns": [
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46
+  ],
+  "exclusivas_da_primeira": [
+   8
+  ],
+  "fracao_primeira": [
+   0.0,
+   1e-05,
+   7e-05,
+   0.00013,
+   0.00037,
+   0.00104,
+   0.00168,
+   0.0023,
+   0.0052,
+   0.01094,
+   0.01793,
+   0.02661,
+   0.03215,
+   0.03444,
+   0.03905,
+   0.0417,
+   0.04351,
+   0.04272,
+   0.04041,
+   0.04028,
+   0.0417,
+   0.04302,
+   0.04585,
+   0.04612,
+   0.04139,
+   0.03464,
+   0.02902,
+   0.0269,
+   0.02672,
+   0.02658,
+   0.02341,
+   0.01862,
+   0.01723,
+   0.01737,
+   0.01722,
+   0.01588,
+   0.01568,
+   0.01546,
+   0.01411,
+   0.0135,
+   0.01342,
+   0.01335,
+   0.01162,
+   0.00944,
+   0.00783,
+   0.00709,
+   0.00638,
+   0.00492,
+   0.00398,
+   0.00329,
+   0.00252,
+   0.00203,
+   0.0014,
+   0.00083,
+   0.0005,
+   0.00023,
+   0.0001,
+   6e-05,
+   2e-05,
+   1e-05,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "fracao_diferente": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1e-05,
+   0.0003,
+   0.00173,
+   0.00466,
+   0.00791,
+   0.0109,
+   0.01329,
+   0.01539,
+   0.01719,
+   0.01896,
+   0.02073,
+   0.02301,
+   0.02564,
+   0.0276,
+   0.02915,
+   0.03019,
+   0.02994,
+   0.02909,
+   0.02855,
+   0.02781,
+   0.02657,
+   0.02526,
+   0.02455,
+   0.02334,
+   0.02133,
+   0.02101,
+   0.0205,
+   0.01905,
+   0.01954,
+   0.02228,
+   0.02407,
+   0.02512,
+   0.02626,
+   0.02679,
+   0.02691,
+   0.02642,
+   0.02591,
+   0.02558,
+   0.02514,
+   0.02461,
+   0.02411,
+   0.02353,
+   0.02277,
+   0.0217,
+   0.01997,
+   0.01671,
+   0.01215,
+   0.00743,
+   0.00392,
+   0.00232,
+   0.00146,
+   0.00078,
+   0.00046,
+   0.00024,
+   0.00012,
+   4e-05,
+   1e-05
+  ]
+ },
+ "bracos": [
+  {
+   "braco": "compacta263",
+   "passagens": [
+    {
+     "apresentacao": 1,
+     "gravacao": "satie-gymnopedie1-alciatore",
+     "passagens": 1503481556,
+     "por_ramos_antigos": 0.0
+    },
+    {
+     "apresentacao": 2,
+     "gravacao": "satie-gymnopedie1-baiocchi",
+     "passagens": 1923706398,
+     "por_ramos_antigos": 0.9812979272526181
+    },
+    {
+     "apresentacao": 3,
+     "gravacao": "satie-gymnopedie1-kolodin",
+     "passagens": 1254257532,
+     "por_ramos_antigos": 0.9899827071558698
+    },
+    {
+     "apresentacao": 4,
+     "gravacao": "satie-gymnopedie1-coleman",
+     "passagens": 1625552413,
+     "por_ramos_antigos": 0.9726411491599195
+    },
+    {
+     "apresentacao": 5,
+     "gravacao": "bach-chaconne-goldstein",
+     "passagens": 3479044724,
+     "por_ramos_antigos": 0.9284371200282391
+    }
+   ],
+   "b": {
+    "comuns": {
+     "ramos": 146663,
+     "usados": 140785,
+     "fracao_usados": 0.9599217253158602
+    },
+    "exclusivos": {
+     "ramos": 1034,
+     "usados": 941,
+     "fracao_usados": 0.9100580270793037
+    },
+    "mistos": {
+     "ramos": 17612,
+     "usados": 15499,
+     "fracao_usados": 0.8800249829661594
+    },
+    "razao_comuns_sobre_exclusivos": 1.054791778933687
+   },
+   "c": {
+    "obra_diferente": {
+     "uints_novas": 4439,
+     "em_territorio_virgem": 1615,
+     "fracao": 0.3638206803334084
+    },
+    "volta": {
+     "uints_novas": 6931,
+     "em_territorio_virgem": 202,
+     "fracao": 0.02914442360409753
+    }
+   }
+  },
+  {
+   "braco": "compacta790",
+   "passagens": [
+    {
+     "apresentacao": 1,
+     "gravacao": "satie-gymnopedie1-alciatore",
+     "passagens": 877452292,
+     "por_ramos_antigos": 0.0
+    },
+    {
+     "apresentacao": 2,
+     "gravacao": "satie-gymnopedie1-baiocchi",
+     "passagens": 1802357097,
+     "por_ramos_antigos": 0.9396279337867528
+    },
+    {
+     "apresentacao": 3,
+     "gravacao": "satie-gymnopedie1-kolodin",
+     "passagens": 1230265237,
+     "por_ramos_antigos": 0.9899363018415516
+    },
+    {
+     "apresentacao": 4,
+     "gravacao": "satie-gymnopedie1-coleman",
+     "passagens": 1572277904,
+     "por_ramos_antigos": 0.9693675043848992
+    },
+    {
+     "apresentacao": 5,
+     "gravacao": "bach-chaconne-goldstein",
+     "passagens": 3228850832,
+     "por_ramos_antigos": 0.8638254676733855
+    }
+   ],
+   "b": {
+    "comuns": {
+     "ramos": 123486,
+     "usados": 119777,
+     "fracao_usados": 0.9699642064687495
+    },
+    "exclusivos": {
+     "ramos": 708,
+     "usados": 698,
+     "fracao_usados": 0.9858757062146892
+    },
+    "mistos": {
+     "ramos": 8684,
+     "usados": 7776,
+     "fracao_usados": 0.8954398894518655
+    },
+    "razao_comuns_sobre_exclusivos": 0.9838605418049781
+   },
+   "c": {
+    "obra_diferente": {
+     "uints_novas": 5342,
+     "em_territorio_virgem": 2594,
+     "fracao": 0.4855859228753276
+    },
+    "volta": {
+     "uints_novas": 9198,
+     "em_territorio_virgem": 536,
+     "fracao": 0.05827353772559252
+    }
+   }
+  }
+ ]
+}
