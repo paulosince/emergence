@@ -191,18 +191,19 @@ def main(braco, ouvido, gravs):
     E_ = ["ex", "ey", "ez", "eu"]
     def salvar(ap, ini, B, c0, ne0, nr0, CC=None):
         nU = ne - N; nh = int(glob[0])
+        # [04/12] sem cópias: as fatias são vistas e o pickle grava só a parte usada (menos pico de memória ao salvar; mesmo conteúdo)
         st = dict(ne=ne, npar=npar, nr=nr, T0=T0, ap=ap, ini=ini, inst=inst, B=B, c0=c0, ne0=ne0, nr0=nr0, gravs=[str(g) for g in gravs],
-                  S={k: S[k][:ne].copy() for k in E_}, mem=mem, nmem=nmem, pslot=pslot, lastf=lastf[:ne].copy(),
-                  p_=[a_[:npar].copy() for a_ in p_], r_=[(a_[:ne] if a_.shape[0] == E else a_[:nr]).copy() for a_ in r_],
-                  u_=[(a_[:nU] if i < 4 else a_[:ne]).copy() for i, a_ in enumerate(u_)], integ=integ, cont=cont, tr_cnt=tr_cnt[:N].copy(), log_t=log_t[:cont[18]].copy(), r_ch=r_ch[:nr].copy(),
-                  log_u=log_u[:nU].copy(), heap=[h[:nh].copy() for h in heap], glob=glob, tempo=time.time() - t_ini + t_antes,
+                  S={k: S[k][:ne] for k in E_}, mem=mem, nmem=nmem, pslot=pslot, lastf=lastf[:ne],
+                  p_=[a_[:npar] for a_ in p_], r_=[(a_[:ne] if a_.shape[0] == E else a_[:nr]) for a_ in r_],
+                  u_=[(a_[:nU] if i < 4 else a_[:ne]) for i, a_ in enumerate(u_)], integ=integ, cont=cont, tr_cnt=tr_cnt[:N], log_t=log_t[:cont[18]], r_ch=r_ch[:nr],
+                  log_u=log_u[:nU], heap=[h[:nh] for h in heap], glob=glob, tempo=time.time() - t_ini + t_antes,
                   # [28/11] registros completos e estado da cóclea contínua, para a retomada não perder nada
-                  log_s=log_s[:min(cont[15], len(log_s))].copy(), log_f=log_f[:min(cont[12], len(log_f))].copy(),
-                  log_r=log_r[:min(cont[6], len(log_r))].copy(), p_t=p_t[:npar].copy(), borda=BORDA,
-                  ux=ux.copy(), uy=uy.copy(), uz=uz.copy(), nu_n=nu_n.copy(), log_g=log_g.copy(),
-                  r_s=r_s[:nr].copy(), r_pa=r_pa[:nr].copy(), u_dead=u_dead[:ne].copy(), p_morto=p_morto[:npar].copy(), intervalos=list(intervalos),
-                  ustr_dead=ustr_dead.copy(), ustr_vazia=ustr_vazia.copy(), ustr_teve=ustr_teve.copy(), r_nin0=r_nin0[:nr].copy(),
-                  log_p=log_p[:min(int(cont[50]), len(log_p))].copy(),   # [03/12] o registro de participações entra no estado salvo
+                  log_s=log_s[:min(cont[15], len(log_s))], log_f=log_f[:min(cont[12], len(log_f))],
+                  log_r=log_r[:min(cont[6], len(log_r))], p_t=p_t[:npar], borda=BORDA,
+                  ux=ux, uy=uy, uz=uz, nu_n=nu_n, log_g=log_g,
+                  r_s=r_s[:nr], r_pa=r_pa[:nr], u_dead=u_dead[:ne], p_morto=p_morto[:npar], intervalos=list(intervalos),
+                  ustr_dead=ustr_dead, ustr_vazia=ustr_vazia, ustr_teve=ustr_teve, r_nin0=r_nin0[:nr],
+                  log_p=log_p[:min(int(cont[50]), len(log_p))],   # [03/12] o registro de participações entra no estado salvo
                   CC=None if CC is None else dict(hist=CC.hist.copy(), zi=[z.copy() for z in CC.zi]))
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
