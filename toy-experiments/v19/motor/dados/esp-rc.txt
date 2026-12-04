@@ -96,3 +96,7 @@ b compacta263 rc=0 02:24:32
 c compacta263 rc=3 03:00:37
 b compacta790 rc=3 03:01:40
 b compacta790 rc=0 03:18:16
+c compacta263 rc=3 04:29:13
+c compacta790 rc=3 04:54:07
+c compacta263 rc=3 05:00:24
+c compacta263 rc=0 06:23:26
