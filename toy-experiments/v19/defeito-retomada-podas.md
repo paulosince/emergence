@@ -40,4 +40,9 @@ Em `corpos_iniciais` e na reconstrução de `cubos`, as Uints com u_dead e as Us
   - na apresentação 4, tem 61654 emissores contra 61766 e 39923 Uints contra 40035;
   - na apresentação 5, tem 44763 Uints contra 44922 e 261653 ramos contra 261843;
   - tem 481 fracassos de Uint fora da lista do território contra 0.
-- **final-tudo-compacta263:** a conferir quando terminar o novo esp-a-compacta263.
+- **esp-a-compacta263 com a correção:** idêntico à primeira execução em todas as linhas de progresso.
+- **final-tudo-compacta263 arquivado:** o efeito é mínimo.
+  - ramos, disparos e todos os contadores são iguais;
+  - só a contagem de Uints difere: 48852 contra 48853 na apresentação 4 e 52871 contra 52873 na 5;
+  - é uma Uint morta "reaproveitada" no lugar de uma nova, depois da retomada em "apresentação 4, 50,0 s".
+- **Resumo:** o defeito alterou de forma visível só o final-tudo-compacta790. O 263 mudou em 1 ou 2 Uints. Os braços A da campanha (corrigidos) servem de "tudo" limpo.
