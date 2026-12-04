@@ -32,6 +32,12 @@ Em `corpos_iniciais` e na reconstrução de `cubos`, as Uints com u_dead e as Us
 - **Rodada 7 e braços R7 da campanha:** não têm poda, não são afetados (identidade conferida).
 - **Campanha, primeira execução do braço A:** 790 retomado em "apresentação 5, 80,0 s" e 263 retomado na apresentação 5. Os arquivos foram renomeados para `esp-a-retomada-defeituosa-*` e o braço A está sendo rodado de novo com a correção.
 
-## Conferência prevista
+## Conferência (feita em 03/12)
 
-O novo esp-a-compacta790 (retomado à força depois do intervalo 3, já com a correção) tem de ser idêntico à primeira execução (contínua até "apresentação 5, 80,0 s") em todas as linhas de progresso até esse ponto. Se for, a correção está confirmada.
+- **esp-a-compacta790 com a correção:** retomado à força em "apresentação 4, 0,0 s", o ponto exato do defeito. Saiu idêntico à primeira execução em todas as linhas de progresso e em todo o JSON, contadores incluídos. A correção está confirmada.
+- **A primeira execução de 790 não foi alterada pelo defeito:** a retomada em "apresentação 5, 80,0 s" não chegou a esbarrar em nenhuma Uint morta.
+- **O arquivado final-tudo-compacta790 é diferente:**
+  - na apresentação 4, tem 61654 emissores contra 61766 e 39923 Uints contra 40035;
+  - na apresentação 5, tem 44763 Uints contra 44922 e 261653 ramos contra 261843;
+  - tem 481 fracassos de Uint fora da lista do território contra 0.
+- **final-tudo-compacta263:** a conferir quando terminar o novo esp-a-compacta263.

@@ -1,0 +1,204 @@
+esq ap1 satie-gymnopedie1-alciatore    5.0/183.6 s | Uints 0 ramos 0 disparos 0 | 7 s
+esq ap1 satie-gymnopedie1-alciatore   10.0/183.6 s | Uints 0 ramos 0 disparos 0 | 18 s
+esq ap1 satie-gymnopedie1-alciatore   15.0/183.6 s | Uints 0 ramos 0 disparos 0 | 32 s
+esq ap1 satie-gymnopedie1-alciatore   20.0/183.6 s | Uints 0 ramos 0 disparos 0 | 54 s
+esq ap1 satie-gymnopedie1-alciatore   25.0/183.6 s | Uints 0 ramos 0 disparos 0 | 69 s
+esq ap1 satie-gymnopedie1-alciatore   30.0/183.6 s | Uints 0 ramos 0 disparos 0 | 81 s
+esq ap1 satie-gymnopedie1-alciatore   35.0/183.6 s | Uints 0 ramos 0 disparos 0 | 98 s
+esq ap1 satie-gymnopedie1-alciatore   40.0/183.6 s | Uints 0 ramos 0 disparos 0 | 118 s
+esq ap1 satie-gymnopedie1-alciatore   45.0/183.6 s | Uints 0 ramos 0 disparos 0 | 134 s
+esq ap1 satie-gymnopedie1-alciatore   50.0/183.6 s | Uints 0 ramos 0 disparos 0 | 148 s
+esq ap1 satie-gymnopedie1-alciatore   55.0/183.6 s | Uints 238 ramos 720 disparos 0 | 176 s
+esq ap1 satie-gymnopedie1-alciatore   60.0/183.6 s | Uints 1724 ramos 10107 disparos 0 | 203 s
+esq ap1 satie-gymnopedie1-alciatore   65.0/183.6 s | Uints 2728 ramos 18607 disparos 12 | 239 s
+esq ap1 satie-gymnopedie1-alciatore   70.0/183.6 s | Uints 3682 ramos 25760 disparos 194 | 271 s
+esq ap1 satie-gymnopedie1-alciatore   75.0/183.6 s | Uints 4587 ramos 32562 disparos 269 | 315 s
+esq ap1 satie-gymnopedie1-alciatore   80.0/183.6 s | Uints 5413 ramos 38196 disparos 319 | 367 s
+esq ap1 satie-gymnopedie1-alciatore   85.0/183.6 s | Uints 6248 ramos 43818 disparos 441 | 417 s
+esq ap1 satie-gymnopedie1-alciatore   90.0/183.6 s | Uints 6846 ramos 47091 disparos 2784 | 449 s
+esq ap1 satie-gymnopedie1-alciatore   95.0/183.6 s | Uints 8007 ramos 52593 disparos 12176 | 485 s
+esq ap1 satie-gymnopedie1-alciatore  100.0/183.6 s | Uints 8430 ramos 54681 disparos 14420 | 518 s
+esq ap1 satie-gymnopedie1-alciatore  105.0/183.6 s | Uints 9168 ramos 59062 disparos 16554 | 568 s
+esq ap1 satie-gymnopedie1-alciatore  110.0/183.6 s | Uints 9536 ramos 61625 disparos 16730 | 619 s
+esq ap1 satie-gymnopedie1-alciatore  115.0/183.6 s | Uints 9930 ramos 63771 disparos 17206 | 674 s
+esq ap1 satie-gymnopedie1-alciatore  120.0/183.6 s | Uints 10328 ramos 66602 disparos 17303 | 740 s
+esq ap1 satie-gymnopedie1-alciatore  125.0/183.6 s | Uints 10786 ramos 69826 disparos 17528 | 812 s
+esq ap1 satie-gymnopedie1-alciatore  130.0/183.6 s | Uints 11107 ramos 71501 disparos 18539 | 859 s
+esq ap1 satie-gymnopedie1-alciatore  135.0/183.6 s | Uints 11643 ramos 73914 disparos 20830 | 907 s
+esq ap1 satie-gymnopedie1-alciatore  140.0/183.6 s | Uints 12453 ramos 77859 disparos 24195 | 970 s
+esq ap1 satie-gymnopedie1-alciatore  145.0/183.6 s | Uints 12832 ramos 80567 disparos 24263 | 1041 s
+esq ap1 satie-gymnopedie1-alciatore  150.0/183.6 s | Uints 13515 ramos 84220 disparos 25734 | 1110 s
+esq ap1 satie-gymnopedie1-alciatore  155.0/183.6 s | Uints 13842 ramos 86412 disparos 25922 | 1181 s
+esq ap1 satie-gymnopedie1-alciatore  160.0/183.6 s | Uints 14770 ramos 90395 disparos 29327 | 1244 s
+esq ap1 satie-gymnopedie1-alciatore  165.0/183.6 s | Uints 15195 ramos 93290 disparos 29547 | 1325 s
+esq ap1 satie-gymnopedie1-alciatore  170.0/183.6 s | Uints 15536 ramos 95638 disparos 29886 | 1397 s
+esq ap1 satie-gymnopedie1-alciatore  175.0/183.6 s | Uints 16177 ramos 98002 disparos 33435 | 1448 s
+esq ap1 satie-gymnopedie1-alciatore  180.0/183.6 s | Uints 17435 ramos 104132 disparos 51043 | 1478 s
+esq ap1 satie-gymnopedie1-alciatore  183.6/183.6 s | Uints 17435 ramos 104132 disparos 51048 | 1480 s
+esq intervalo depois da ap1: ramos funcionando avaliados 78061; participaram (s cresceu) 36010; não participaram (s decaiu) 42051; estabilidade chegou a zero 0; ramos podados 0; Upros que perderam o último ramo 0; pares desfeitos (ramo-base podado) 0; variantes retiradas de pares 0; pares não localizados no território 0; Uints podadas (órfãs) 0; corpos de Uint não achados no índice 0; efêmeros 45270; estáveis 32791; consolidados 0; eventos no heap no intervalo 0; deprimidos e efêmeros (leitura; ficam) 2395; deprimidos estáveis ou consolidados (leitura; ficam) 10010; Ustr com território vazio (marcadas) 0; Ustr podadas 0; Ustr marcadas que voltaram a ter membros 0; corpos de Ustr não achados no índice 0
+esq ap2 satie-gymnopedie1-baiocchi    5.0/184.0 s | Uints 24850 ramos 139895 disparos 214315 | 1537 s
+esq ap2 satie-gymnopedie1-baiocchi   10.0/184.0 s | Uints 24962 ramos 140658 disparos 220566 | 1568 s
+esq ap2 satie-gymnopedie1-baiocchi   15.0/184.0 s | Uints 25253 ramos 142130 disparos 228427 | 1596 s
+esq ap2 satie-gymnopedie1-baiocchi   20.0/184.0 s | Uints 26060 ramos 146357 disparos 257585 | 1651 s
+esq ap2 satie-gymnopedie1-baiocchi   25.0/184.0 s | Uints 26239 ramos 147216 disparos 261292 | 1703 s
+esq ap2 satie-gymnopedie1-baiocchi   30.0/184.0 s | Uints 26278 ramos 147402 disparos 261935 | 1742 s
+esq ap2 satie-gymnopedie1-baiocchi   35.0/184.0 s | Uints 26567 ramos 149069 disparos 269247 | 1783 s
+esq ap2 satie-gymnopedie1-baiocchi   40.0/184.0 s | Uints 26731 ramos 150061 disparos 270613 | 1843 s
+esq estado salvo: apresentação 2, 40.0 s
+esq retomado: apresentação 2, 40.0 s | Uints 26731 ramos 150061
+esq ap2 satie-gymnopedie1-baiocchi   45.0/184.0 s | Uints 26848 ramos 150732 disparos 271598 | 1902 s
+esq ap2 satie-gymnopedie1-baiocchi   50.0/184.0 s | Uints 26882 ramos 150933 disparos 272563 | 1942 s
+esq ap2 satie-gymnopedie1-baiocchi   55.0/184.0 s | Uints 27179 ramos 152301 disparos 281429 | 1976 s
+esq ap2 satie-gymnopedie1-baiocchi   60.0/184.0 s | Uints 27450 ramos 153805 disparos 284998 | 2046 s
+esq ap2 satie-gymnopedie1-baiocchi   65.0/184.0 s | Uints 27643 ramos 155100 disparos 286083 | 2118 s
+esq ap2 satie-gymnopedie1-baiocchi   70.0/184.0 s | Uints 27849 ramos 156650 disparos 286309 | 2193 s
+esq ap2 satie-gymnopedie1-baiocchi   75.0/184.0 s | Uints 28073 ramos 157706 disparos 287876 | 2266 s
+esq ap2 satie-gymnopedie1-baiocchi   80.0/184.0 s | Uints 28354 ramos 159246 disparos 289411 | 2342 s
+esq ap2 satie-gymnopedie1-baiocchi   85.0/184.0 s | Uints 28615 ramos 160858 disparos 290388 | 2422 s
+esq ap2 satie-gymnopedie1-baiocchi   90.0/184.0 s | Uints 28811 ramos 162284 disparos 290644 | 2509 s
+esq ap2 satie-gymnopedie1-baiocchi   95.0/184.0 s | Uints 28890 ramos 162646 disparos 292513 | 2556 s
+esq ap2 satie-gymnopedie1-baiocchi  100.0/184.0 s | Uints 29014 ramos 163074 disparos 295264 | 2597 s
+esq ap2 satie-gymnopedie1-baiocchi  105.0/184.0 s | Uints 29097 ramos 163482 disparos 299914 | 2629 s
+esq ap2 satie-gymnopedie1-baiocchi  110.0/184.0 s | Uints 30093 ramos 167775 disparos 328802 | 2673 s
+esq ap2 satie-gymnopedie1-baiocchi  115.0/184.0 s | Uints 30547 ramos 169984 disparos 343323 | 2738 s
+esq ap2 satie-gymnopedie1-baiocchi  120.0/184.0 s | Uints 30710 ramos 170948 disparos 345867 | 2811 s
+esq estado salvo: apresentação 2, 120.0 s
+esq ap2 satie-gymnopedie1-baiocchi  125.0/184.0 s | Uints 30742 ramos 171100 disparos 347055 | 2852 s
+esq ap2 satie-gymnopedie1-baiocchi  130.0/184.0 s | Uints 31194 ramos 173781 disparos 372779 | 2898 s
+esq ap2 satie-gymnopedie1-baiocchi  135.0/184.0 s | Uints 31293 ramos 174386 disparos 379060 | 2953 s
+esq ap2 satie-gymnopedie1-baiocchi  140.0/184.0 s | Uints 31432 ramos 175307 disparos 388525 | 3018 s
+esq ap2 satie-gymnopedie1-baiocchi  145.0/184.0 s | Uints 31542 ramos 176038 disparos 392811 | 3072 s
+esq ap2 satie-gymnopedie1-baiocchi  150.0/184.0 s | Uints 31770 ramos 177729 disparos 406237 | 3136 s
+esq ap2 satie-gymnopedie1-baiocchi  155.0/184.0 s | Uints 31935 ramos 178739 disparos 407701 | 3224 s
+esq ap2 satie-gymnopedie1-baiocchi  160.0/184.0 s | Uints 32096 ramos 179907 disparos 408353 | 3318 s
+esq ap2 satie-gymnopedie1-baiocchi  165.0/184.0 s | Uints 32208 ramos 180739 disparos 408821 | 3405 s
+esq ap2 satie-gymnopedie1-baiocchi  170.0/184.0 s | Uints 32465 ramos 182051 disparos 411072 | 3491 s
+esq ap2 satie-gymnopedie1-baiocchi  175.0/184.0 s | Uints 32644 ramos 183016 disparos 412398 | 3575 s
+esq ap2 satie-gymnopedie1-baiocchi  180.0/184.0 s | Uints 32772 ramos 183816 disparos 413266 | 3665 s
+esq ap2 satie-gymnopedie1-baiocchi  184.0/184.0 s | Uints 32933 ramos 184572 disparos 414696 | 3731 s
+esq intervalo depois da ap2: ramos funcionando avaliados 101085; participaram (s cresceu) 82127; não participaram (s decaiu) 18958; estabilidade chegou a zero 0; ramos podados 0; Upros que perderam o último ramo 0; pares desfeitos (ramo-base podado) 0; variantes retiradas de pares 0; pares não localizados no território 0; Uints podadas (órfãs) 0; corpos de Uint não achados no índice 0; efêmeros 26100; estáveis 74985; consolidados 0; eventos no heap no intervalo 0; deprimidos e efêmeros (leitura; ficam) 12803; deprimidos estáveis ou consolidados (leitura; ficam) 44713; Ustr com território vazio (marcadas) 0; Ustr podadas 0; Ustr marcadas que voltaram a ter membros 0; corpos de Ustr não achados no índice 0
+esq estado salvo: apresentação 3, 0.0 s
+esq ap3 satie-gymnopedie1-kolodin    5.0/184.0 s | Uints 34419 ramos 192182 disparos 493704 | 3766 s
+esq ap3 satie-gymnopedie1-kolodin   10.0/184.0 s | Uints 34667 ramos 193630 disparos 517176 | 3796 s
+esq ap3 satie-gymnopedie1-kolodin   15.0/184.0 s | Uints 34874 ramos 194621 disparos 529409 | 3828 s
+esq ap3 satie-gymnopedie1-kolodin   20.0/184.0 s | Uints 35129 ramos 195838 disparos 543688 | 3877 s
+esq ap3 satie-gymnopedie1-kolodin   25.0/184.0 s | Uints 35159 ramos 195993 disparos 546372 | 3908 s
+esq ap3 satie-gymnopedie1-kolodin   30.0/184.0 s | Uints 35684 ramos 198271 disparos 563388 | 3961 s
+esq ap3 satie-gymnopedie1-kolodin   35.0/184.0 s | Uints 35736 ramos 198600 disparos 566233 | 4011 s
+esq ap3 satie-gymnopedie1-kolodin   40.0/184.0 s | Uints 35756 ramos 198771 disparos 567629 | 4054 s
+esq ap3 satie-gymnopedie1-kolodin   45.0/184.0 s | Uints 35769 ramos 198897 disparos 568873 | 4097 s
+esq ap3 satie-gymnopedie1-kolodin   50.0/184.0 s | Uints 35791 ramos 199026 disparos 570422 | 4135 s
+esq ap3 satie-gymnopedie1-kolodin   55.0/184.0 s | Uints 35820 ramos 199179 disparos 572388 | 4167 s
+esq ap3 satie-gymnopedie1-kolodin   60.0/184.0 s | Uints 35849 ramos 199369 disparos 576148 | 4186 s
+esq ap3 satie-gymnopedie1-kolodin   65.0/184.0 s | Uints 36018 ramos 200285 disparos 587818 | 4224 s
+esq ap3 satie-gymnopedie1-kolodin   70.0/184.0 s | Uints 36090 ramos 200664 disparos 591307 | 4280 s
+esq ap3 satie-gymnopedie1-kolodin   75.0/184.0 s | Uints 36150 ramos 201050 disparos 595764 | 4320 s
+esq ap3 satie-gymnopedie1-kolodin   80.0/184.0 s | Uints 36283 ramos 201755 disparos 601004 | 4397 s
+esq ap3 satie-gymnopedie1-kolodin   85.0/184.0 s | Uints 36288 ramos 201813 disparos 601420 | 4440 s
+esq ap3 satie-gymnopedie1-kolodin   90.0/184.0 s | Uints 36395 ramos 202553 disparos 608727 | 4485 s
+esq ap3 satie-gymnopedie1-kolodin   95.0/184.0 s | Uints 36450 ramos 202890 disparos 611036 | 4537 s
+esq ap3 satie-gymnopedie1-kolodin  100.0/184.0 s | Uints 36481 ramos 203081 disparos 612871 | 4585 s
+esq ap3 satie-gymnopedie1-kolodin  105.0/184.0 s | Uints 36510 ramos 203282 disparos 615219 | 4637 s
+esq ap3 satie-gymnopedie1-kolodin  110.0/184.0 s | Uints 36515 ramos 203303 disparos 615490 | 4653 s
+esq estado salvo: apresentação 3, 110.0 s
+esq ap3 satie-gymnopedie1-kolodin  115.0/184.0 s | Uints 36561 ramos 203769 disparos 625730 | 4678 s
+esq ap3 satie-gymnopedie1-kolodin  120.0/184.0 s | Uints 36567 ramos 203887 disparos 628070 | 4697 s
+esq ap3 satie-gymnopedie1-kolodin  125.0/184.0 s | Uints 36635 ramos 204509 disparos 640106 | 4727 s
+esq ap3 satie-gymnopedie1-kolodin  130.0/184.0 s | Uints 36694 ramos 205099 disparos 650074 | 4782 s
+esq ap3 satie-gymnopedie1-kolodin  135.0/184.0 s | Uints 36807 ramos 205892 disparos 661781 | 4819 s
+esq ap3 satie-gymnopedie1-kolodin  140.0/184.0 s | Uints 36836 ramos 206144 disparos 665371 | 4868 s
+esq ap3 satie-gymnopedie1-kolodin  145.0/184.0 s | Uints 36891 ramos 206599 disparos 670622 | 4921 s
+esq ap3 satie-gymnopedie1-kolodin  150.0/184.0 s | Uints 36910 ramos 206810 disparos 673500 | 4964 s
+esq ap3 satie-gymnopedie1-kolodin  155.0/184.0 s | Uints 36935 ramos 207104 disparos 677771 | 5015 s
+esq ap3 satie-gymnopedie1-kolodin  160.0/184.0 s | Uints 36953 ramos 207299 disparos 680295 | 5056 s
+esq ap3 satie-gymnopedie1-kolodin  165.0/184.0 s | Uints 36953 ramos 207362 disparos 681397 | 5083 s
+esq ap3 satie-gymnopedie1-kolodin  170.0/184.0 s | Uints 36980 ramos 207648 disparos 687547 | 5106 s
+esq ap3 satie-gymnopedie1-kolodin  175.0/184.0 s | Uints 37125 ramos 208931 disparos 711717 | 5149 s
+esq ap3 satie-gymnopedie1-kolodin  180.0/184.0 s | Uints 37166 ramos 209165 disparos 714031 | 5200 s
+esq ap3 satie-gymnopedie1-kolodin  184.0/184.0 s | Uints 37197 ramos 209599 disparos 720915 | 5223 s
+esq intervalo depois da ap3: ramos funcionando avaliados 107597; participaram (s cresceu) 47610; não participaram (s decaiu) 59987; estabilidade chegou a zero 1344; ramos podados 1344; Upros que perderam o último ramo 399; pares desfeitos (ramo-base podado) 285; variantes retiradas de pares 75; pares não localizados no território 0; Uints podadas (órfãs) 113; corpos de Uint não achados no índice 0; efêmeros 24677; estáveis 76153; consolidados 5423; eventos no heap no intervalo 0; deprimidos e efêmeros (leitura; ficam) 15365; deprimidos estáveis ou consolidados (leitura; ficam) 55484; Ustr com território vazio (marcadas) 0; Ustr podadas 0; Ustr marcadas que voltaram a ter membros 0; corpos de Ustr não achados no índice 0
+esq pausa (estado salvo): apresentação 4, 0.0 s
+esq retomado: apresentação 4, 0.0 s | Uints 37199 ramos 209604
+esq ap4 satie-gymnopedie1-coleman    5.0/184.0 s | Uints 37677 ramos 212944 disparos 784298 | 5259 s
+esq ap4 satie-gymnopedie1-coleman   10.0/184.0 s | Uints 37752 ramos 213580 disparos 798592 | 5289 s
+esq ap4 satie-gymnopedie1-coleman   15.0/184.0 s | Uints 37848 ramos 214347 disparos 810892 | 5321 s
+esq ap4 satie-gymnopedie1-coleman   20.0/184.0 s | Uints 37970 ramos 215495 disparos 823011 | 5376 s
+esq ap4 satie-gymnopedie1-coleman   25.0/184.0 s | Uints 38023 ramos 215972 disparos 829909 | 5417 s
+esq ap4 satie-gymnopedie1-coleman   30.0/184.0 s | Uints 38035 ramos 216074 disparos 831739 | 5458 s
+esq ap4 satie-gymnopedie1-coleman   35.0/184.0 s | Uints 38051 ramos 216208 disparos 833718 | 5490 s
+esq ap4 satie-gymnopedie1-coleman   40.0/184.0 s | Uints 38114 ramos 216668 disparos 838566 | 5546 s
+esq ap4 satie-gymnopedie1-coleman   45.0/184.0 s | Uints 38115 ramos 216685 disparos 838895 | 5586 s
+esq ap4 satie-gymnopedie1-coleman   50.0/184.0 s | Uints 38124 ramos 216742 disparos 840087 | 5615 s
+esq ap4 satie-gymnopedie1-coleman   55.0/184.0 s | Uints 38152 ramos 217116 disparos 846346 | 5642 s
+esq ap4 satie-gymnopedie1-coleman   60.0/184.0 s | Uints 38224 ramos 217801 disparos 851849 | 5712 s
+esq ap4 satie-gymnopedie1-coleman   65.0/184.0 s | Uints 38296 ramos 218395 disparos 852844 | 5785 s
+esq ap4 satie-gymnopedie1-coleman   70.0/184.0 s | Uints 38413 ramos 219234 disparos 853334 | 5873 s
+esq ap4 satie-gymnopedie1-coleman   75.0/184.0 s | Uints 38449 ramos 219471 disparos 853733 | 5940 s
+esq ap4 satie-gymnopedie1-coleman   80.0/184.0 s | Uints 38619 ramos 220186 disparos 855138 | 6005 s
+esq ap4 satie-gymnopedie1-coleman   85.0/184.0 s | Uints 38796 ramos 221073 disparos 857479 | 6079 s
+esq ap4 satie-gymnopedie1-coleman   90.0/184.0 s | Uints 38822 ramos 221201 disparos 858024 | 6132 s
+esq ap4 satie-gymnopedie1-coleman   95.0/184.0 s | Uints 38824 ramos 221222 disparos 858519 | 6151 s
+esq estado salvo: apresentação 4, 95.0 s
+esq ap4 satie-gymnopedie1-coleman  100.0/184.0 s | Uints 38868 ramos 221662 disparos 867144 | 6178 s
+esq ap4 satie-gymnopedie1-coleman  105.0/184.0 s | Uints 38893 ramos 221865 disparos 870859 | 6213 s
+esq ap4 satie-gymnopedie1-coleman  110.0/184.0 s | Uints 38971 ramos 222271 disparos 876048 | 6247 s
+esq ap4 satie-gymnopedie1-coleman  115.0/184.0 s | Uints 39118 ramos 223012 disparos 883656 | 6308 s
+esq ap4 satie-gymnopedie1-coleman  120.0/184.0 s | Uints 39185 ramos 223416 disparos 887484 | 6356 s
+esq ap4 satie-gymnopedie1-coleman  125.0/184.0 s | Uints 39191 ramos 223459 disparos 888752 | 6398 s
+esq ap4 satie-gymnopedie1-coleman  130.0/184.0 s | Uints 39222 ramos 223622 disparos 891848 | 6437 s
+esq ap4 satie-gymnopedie1-coleman  135.0/184.0 s | Uints 39323 ramos 224298 disparos 897866 | 6502 s
+esq ap4 satie-gymnopedie1-coleman  140.0/184.0 s | Uints 39394 ramos 224632 disparos 900051 | 6557 s
+esq ap4 satie-gymnopedie1-coleman  145.0/184.0 s | Uints 39395 ramos 224660 disparos 900673 | 6589 s
+esq ap4 satie-gymnopedie1-coleman  150.0/184.0 s | Uints 39483 ramos 225329 disparos 912784 | 6627 s
+esq ap4 satie-gymnopedie1-coleman  155.0/184.0 s | Uints 39595 ramos 226093 disparos 916576 | 6704 s
+esq ap4 satie-gymnopedie1-coleman  160.0/184.0 s | Uints 39680 ramos 226572 disparos 918893 | 6762 s
+esq ap4 satie-gymnopedie1-coleman  165.0/184.0 s | Uints 39755 ramos 227014 disparos 920259 | 6836 s
+esq ap4 satie-gymnopedie1-coleman  170.0/184.0 s | Uints 39788 ramos 227228 disparos 922816 | 6878 s
+esq ap4 satie-gymnopedie1-coleman  175.0/184.0 s | Uints 39932 ramos 228162 disparos 929770 | 6938 s
+esq ap4 satie-gymnopedie1-coleman  180.0/184.0 s | Uints 40023 ramos 228760 disparos 932048 | 7015 s
+esq ap4 satie-gymnopedie1-coleman  184.0/184.0 s | Uints 40035 ramos 228818 disparos 932850 | 7059 s
+esq intervalo depois da ap4: ramos funcionando avaliados 115805; participaram (s cresceu) 39743; não participaram (s decaiu) 76062; estabilidade chegou a zero 3770; ramos podados 3770; Upros que perderam o último ramo 773; pares desfeitos (ramo-base podado) 2525; variantes retiradas de pares 6; pares não localizados no território 0; Uints podadas (órfãs) 44; corpos de Uint não achados no índice 0; efêmeros 25754; estáveis 64939; consolidados 21342; eventos no heap no intervalo 0; deprimidos e efêmeros (leitura; ficam) 16429; deprimidos estáveis ou consolidados (leitura; ficam) 60383; Ustr com território vazio (marcadas) 0; Ustr podadas 0; Ustr marcadas que voltaram a ter membros 0; corpos de Ustr não achados no índice 0
+esq estado salvo: apresentação 5, 0.0 s
+esq ap5 bach-chaconne-goldstein    5.0/184.0 s | Uints 40726 ramos 233978 disparos 1030452 | 7097 s
+esq ap5 bach-chaconne-goldstein   10.0/184.0 s | Uints 40897 ramos 235333 disparos 1034375 | 7203 s
+esq ap5 bach-chaconne-goldstein   15.0/184.0 s | Uints 41110 ramos 237040 disparos 1035074 | 7317 s
+esq ap5 bach-chaconne-goldstein   20.0/184.0 s | Uints 41292 ramos 238389 disparos 1035708 | 7445 s
+esq ap5 bach-chaconne-goldstein   25.0/184.0 s | Uints 41532 ramos 240010 disparos 1035912 | 7570 s
+esq ap5 bach-chaconne-goldstein   30.0/184.0 s | Uints 41789 ramos 241819 disparos 1036402 | 7686 s
+esq ap5 bach-chaconne-goldstein   35.0/184.0 s | Uints 42007 ramos 243529 disparos 1036807 | 7814 s
+esq ap5 bach-chaconne-goldstein   40.0/184.0 s | Uints 42211 ramos 245038 disparos 1037122 | 7949 s
+esq ap5 bach-chaconne-goldstein   45.0/184.0 s | Uints 42432 ramos 246444 disparos 1037305 | 8075 s
+esq estado salvo: apresentação 5, 45.0 s
+esq ap5 bach-chaconne-goldstein   50.0/184.0 s | Uints 42661 ramos 248053 disparos 1037885 | 8219 s
+esq ap5 bach-chaconne-goldstein   55.0/184.0 s | Uints 42820 ramos 249088 disparos 1038272 | 8325 s
+esq ap5 bach-chaconne-goldstein   60.0/184.0 s | Uints 42952 ramos 250038 disparos 1040379 | 8433 s
+esq ap5 bach-chaconne-goldstein   65.0/184.0 s | Uints 43071 ramos 250893 disparos 1041316 | 8552 s
+esq ap5 bach-chaconne-goldstein   70.0/184.0 s | Uints 43180 ramos 251569 disparos 1042363 | 8664 s
+esq ap5 bach-chaconne-goldstein   75.0/184.0 s | Uints 43323 ramos 252573 disparos 1051634 | 8787 s
+esq pausa (estado salvo): apresentação 5, 75.0 s
+esq retomado: apresentação 5, 75.0 s | Uints 43323 ramos 252573
+esq ap5 bach-chaconne-goldstein   80.0/184.0 s | Uints 43414 ramos 253050 disparos 1053521 | 8907 s
+esq ap5 bach-chaconne-goldstein   85.0/184.0 s | Uints 43469 ramos 253412 disparos 1053914 | 9044 s
+esq ap5 bach-chaconne-goldstein   90.0/184.0 s | Uints 43571 ramos 253904 disparos 1054586 | 9173 s
+esq ap5 bach-chaconne-goldstein   95.0/184.0 s | Uints 43641 ramos 254441 disparos 1054935 | 9326 s
+esq ap5 bach-chaconne-goldstein  100.0/184.0 s | Uints 43693 ramos 254799 disparos 1057138 | 9440 s
+esq ap5 bach-chaconne-goldstein  105.0/184.0 s | Uints 43776 ramos 255266 disparos 1058240 | 9547 s
+esq ap5 bach-chaconne-goldstein  110.0/184.0 s | Uints 43870 ramos 255804 disparos 1059588 | 9677 s
+esq ap5 bach-chaconne-goldstein  115.0/184.0 s | Uints 43944 ramos 256258 disparos 1061178 | 9824 s
+esq estado salvo: apresentação 5, 115.0 s
+esq ap5 bach-chaconne-goldstein  120.0/184.0 s | Uints 44008 ramos 256757 disparos 1061750 | 9963 s
+esq ap5 bach-chaconne-goldstein  125.0/184.0 s | Uints 44089 ramos 257219 disparos 1062269 | 10099 s
+esq ap5 bach-chaconne-goldstein  130.0/184.0 s | Uints 44134 ramos 257556 disparos 1062386 | 10237 s
+esq ap5 bach-chaconne-goldstein  135.0/184.0 s | Uints 44193 ramos 257977 disparos 1062808 | 10389 s
+esq ap5 bach-chaconne-goldstein  140.0/184.0 s | Uints 44235 ramos 258186 disparos 1063062 | 10526 s
+esq ap5 bach-chaconne-goldstein  145.0/184.0 s | Uints 44467 ramos 259018 disparos 1066287 | 10653 s
+esq ap5 bach-chaconne-goldstein  150.0/184.0 s | Uints 44544 ramos 259330 disparos 1067126 | 10788 s
+esq estado salvo: apresentação 5, 150.0 s
+esq ap5 bach-chaconne-goldstein  155.0/184.0 s | Uints 44597 ramos 259647 disparos 1067366 | 10925 s
+esq ap5 bach-chaconne-goldstein  160.0/184.0 s | Uints 44652 ramos 259998 disparos 1067893 | 11063 s
+esq ap5 bach-chaconne-goldstein  165.0/184.0 s | Uints 44704 ramos 260384 disparos 1069922 | 11198 s
+esq ap5 bach-chaconne-goldstein  170.0/184.0 s | Uints 44797 ramos 260868 disparos 1071904 | 11326 s
+esq ap5 bach-chaconne-goldstein  175.0/184.0 s | Uints 44845 ramos 261282 disparos 1072722 | 11474 s
+esq ap5 bach-chaconne-goldstein  180.0/184.0 s | Uints 44888 ramos 261597 disparos 1072975 | 11628 s
+esq ap5 bach-chaconne-goldstein  184.0/184.0 s | Uints 44922 ramos 261841 disparos 1073059 | 11754 s
+fim esq 11759 s
