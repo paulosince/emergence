@@ -1,0 +1,73 @@
+name: V19 • uma disposição
+on:
+  workflow_call:
+    inputs:
+      geometria:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  partida:
+    name: Partida • ${{ inputs.geometria }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - name: Preparar FFmpeg e dependências
+        run: bash toy-experiments/v19/bancada/preparar.sh
+      - run: python toy-experiments/v19/bancada/executar.py partida "$GEOMETRIA" bancada-saida
+        env:
+          GEOMETRIA: ${{ inputs.geometria }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-${{ inputs.geometria }}
+          path: bancada-saida/transferencia/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: medicoes-partida-${{ inputs.geometria }}
+          retention-days: 7
+          path: |
+            bancada-saida/*.jsonl
+            bancada-saida/*.time
+            bancada-saida/*/*.log
+  retomar:
+    name: Nova VM • ${{ inputs.geometria }}
+    needs: partida
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - name: Preparar FFmpeg e dependências
+        run: bash toy-experiments/v19/bancada/preparar.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: checkpoint-${{ inputs.geometria }}
+          path: bancada-saida/transferencia
+      - run: python toy-experiments/v19/bancada/executar.py retomada "$GEOMETRIA" bancada-saida
+        env:
+          GEOMETRIA: ${{ inputs.geometria }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: medicoes-retomada-${{ inputs.geometria }}
+          retention-days: 7
+          path: |
+            bancada-saida/equivalencia.json
+            bancada-saida/*.jsonl
+            bancada-saida/*.time
+            bancada-saida/*/*.log

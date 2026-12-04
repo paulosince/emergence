@@ -8,6 +8,8 @@ privativos e começa zerado. Nenhuma configuração é inferida de uma anterior.
 O push que altera a bancada no ramo clara/v19-bancada dispara o workflow
 V19 • bancada CPU. Não altera main, Pages ou claude/v19. Há quatro jobs de
 partida, e quatro de retomada em VMs novas após os primeiros terminarem.
+Cada par partida/retomada é independente: um job lento não bloqueia
+a retomada das outras geometrias.
 O disparo manual pelo botão Run workflow depende de o workflow também estar
 na branch padrão do GitHub. Não é necessário integrar para validar por push.
 
