@@ -1,0 +1,89 @@
+name: V19 • bancada CPU
+on:
+  push:
+    branches: [clara/v19-bancada]
+    paths:
+      - '.github/workflows/v19-bancada.yml'
+      - 'toy-experiments/v19/bancada/**'
+      - 'toy-experiments/v19/motor/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  partida:
+    name: Partida • ${{ matrix.geometria }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        geometria: [faixa790, faixa263, compacta263, compacta790]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install -r toy-experiments/v19/bancada/requirements.txt
+      - run: python toy-experiments/v19/bancada/executar.py partida "$GEOMETRIA" bancada-saida
+        env:
+          GEOMETRIA: ${{ matrix.geometria }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-${{ matrix.geometria }}
+          path: bancada-saida/transferencia/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: medicoes-partida-${{ matrix.geometria }}
+          retention-days: 7
+          path: |
+            bancada-saida/*.jsonl
+            bancada-saida/*.time
+            bancada-saida/*/*.log
+  retomar:
+    name: Nova VM • ${{ matrix.geometria }}
+    needs: partida
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        geometria: [faixa790, faixa263, compacta263, compacta790]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install -r toy-experiments/v19/bancada/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: checkpoint-${{ matrix.geometria }}
+          path: bancada-saida/transferencia
+      - run: python toy-experiments/v19/bancada/executar.py retomada "$GEOMETRIA" bancada-saida
+        env:
+          GEOMETRIA: ${{ matrix.geometria }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: medicoes-retomada-${{ matrix.geometria }}
+          retention-days: 7
+          path: |
+            bancada-saida/equivalencia.json
+            bancada-saida/*.jsonl
+            bancada-saida/*.time
+            bancada-saida/*/*.log

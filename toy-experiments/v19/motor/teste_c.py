@@ -34,7 +34,21 @@ V18 = AQUI.parents[1] / "v18" / "borda"
 sys.path.insert(0, str(V18))
 import cena, coclea, pontos, motor as m18
 
-DADOS = AQUI / "dados"; DADOS.mkdir(exist_ok=True)
+DADOS = pathlib.Path(os.environ.get("V19_DADOS", AQUI / "dados")).resolve()
+DADOS.mkdir(parents=True, exist_ok=True)
+_METRICAS = os.environ.get("V19_METRICAS")
+_RAIZ_ESTIMULOS = os.environ.get("V19_RAIZ_ESTIMULOS")
+
+
+def identidade_gravacao(g):
+    return g.relative_to(pathlib.Path(_RAIZ_ESTIMULOS).resolve()).as_posix() if _RAIZ_ESTIMULOS else str(g)
+
+
+def medir(etapa, inicio, **campos):
+    if _METRICAS:
+        segundos = time.perf_counter() - inicio
+        with open(_METRICAS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(etapa=etapa, segundos=segundos, **campos)) + "\n")
 OBS0 = np.array([0, 0, 0, 0, 0, 0, 1e18, 1e18], float); LOGC0 = np.zeros((1, 4))   # sem janela de observação aqui
 CORRECOES = [c for c in os.environ.get("V19_CORR", "").split(",") if c]          # [R 29/11] extensão: rodadas acumulativas, uma correção por vez
 _BITS = {"territorio": 1, "integracao": 2, "marca_recusa": 4, "marca": 8, "ocupacao": 16, "glia": 32, "tiamat": 64,
@@ -93,6 +107,8 @@ def entrada_continua(grav, dur):
 
 
 def main(braco, ouvido, gravs):
+    inicio_preparo = time.perf_counter()
+    identidades = [identidade_gravacao(g) for g in gravs]
     lado = -1 if ouvido == "esq" else 1
     COND = 2                                                  # regra B nos três braços
     # [R 01/12] Volumétrica não encurtada (compacta790): mesma meia-esfera, percurso de 790 cubos
@@ -177,22 +193,26 @@ def main(braco, ouvido, gravs):
     ne, npar, nr = N, 0, 0
     T0 = 0.0; inst = []; t_ini = time.time()
     log = open(DADOS / f"{PRE}-{ouvido}.log", "a")
-    def chamar(ev_t, ev_p, ev_m, t_fim):
+    medir("preparo", inicio_preparo)
+    def chamar(ev_t, ev_p, ev_m, t_fim, **contexto):
         nonlocal ne, npar, nr
         ser = np.zeros((40, 5))
+        inicio_sdom = time.perf_counter()
         ne, npar, nr = sdom.simular(ev_t, ev_p, ev_m, lado, x, y, z, pu, ux, uy, uz, BU, by0, bz0, PG, par["fG"], NERVO, MODO, LUT, la0,
                                     S["ex"], S["ey"], S["ez"], S["eu"], mem, nmem, pslot, lastf, cubos, celas, b_id, b_next, b_n, nu_n, NU0, log_g, log_p, *p_, *r_, *u_,
                                     integ, cont, ser, log_r, log_u, log_s, log_f, t_fim, sdom.J_RAPIDA, *heap, glob,
                                     float(ev_t[0]) if len(ev_t) else t_fim, ne, npar, nr, OBS0, LOGC0, tr_cnt, log_t, r_ch, COND, XFOLHA, p_t, CORR, r_s, r_pa, ustr_dead, r_nin0)
+        medir("sdom", inicio_sdom, incidencias_borda=len(ev_t), **contexto)
     PAUSA = tuple(float(v) for v in os.environ["V19_PAUSA"].split(",")) if os.environ.get("V19_PAUSA") else None
     PAUSA = None if PAUSA is None else (int(PAUSA[0]), round(PAUSA[1], 3))
     LIMITE = float(os.environ.get("V19_LIMITE", "1e9")); SALVAR_CADA = float(os.environ.get("V19_SALVAR", "300")); ult_salvo = [time.time()]
     CK = DADOS / f"{PRE}-estado-{ouvido}.pkl"
     E_ = ["ex", "ey", "ez", "eu"]
     def salvar(ap, ini, B, c0, ne0, nr0, CC=None):
+        inicio_ck = time.perf_counter()
         nU = ne - N; nh = int(glob[0])
         # [04/12] sem cópias: as fatias são vistas e o pickle grava só a parte usada (menos pico de memória ao salvar; mesmo conteúdo)
-        st = dict(ne=ne, npar=npar, nr=nr, T0=T0, ap=ap, ini=ini, inst=inst, B=B, c0=c0, ne0=ne0, nr0=nr0, gravs=[str(g) for g in gravs],
+        st = dict(ne=ne, npar=npar, nr=nr, T0=T0, ap=ap, ini=ini, inst=inst, B=B, c0=c0, ne0=ne0, nr0=nr0, gravs=identidades,
                   S={k: S[k][:ne] for k in E_}, mem=mem, nmem=nmem, pslot=pslot, lastf=lastf[:ne],
                   p_=[a_[:npar] for a_ in p_], r_=[(a_[:ne] if a_.shape[0] == E else a_[:nr]) for a_ in r_],
                   u_=[(a_[:nU] if i < 4 else a_[:ne]) for i, a_ in enumerate(u_)], integ=integ, cont=cont, tr_cnt=tr_cnt[:N], log_t=log_t[:cont[18]], r_ch=r_ch[:nr],
@@ -208,11 +228,14 @@ def main(braco, ouvido, gravs):
         tmp = CK.with_suffix(".tmp")
         with open(tmp, "wb") as f: pickle.dump(st, f, protocol=5)
         os.replace(tmp, CK)
+        if _METRICAS:
+            medir("salvar", inicio_ck, apresentacao_indice=ap, posicao_s=ini, bytes=CK.stat().st_size)
     ap0, ini0, B0, t_antes, CC0 = 0, 0.0, None, 0.0, None
     PARTIDA = None
     if CK.exists():
+        inicio_ck = time.perf_counter()
         with open(CK, "rb") as f: st = pickle.load(f)
-        assert st["gravs"] == [str(g) for g in gravs], "o estado salvo é de outra sequência de gravações"
+        assert st["gravs"] == identidades, "o estado salvo é de outra sequência de gravações"
         ne, npar, nr, T0, inst = st["ne"], st["npar"], st["nr"], st["T0"], st["inst"]
         for k in E_: S[k][:ne] = st["S"][k]
         mem[:] = st["mem"]; nmem[:] = st["nmem"]; pslot[:] = st["pslot"]; lastf[:ne] = st["lastf"]
@@ -242,6 +265,7 @@ def main(braco, ouvido, gravs):
         ap0, ini0, B0, t_antes = st["ap"], st["ini"], st["B"], st["tempo"]; CC0 = st.get("CC")
         PARTIDA = (int(ap0), round(float(ini0), 3))
         c0_salvo, ne0_salvo, nr0_salvo = st["c0"], st["ne0"], st["nr0"]
+        medir("retomar", inicio_ck, apresentacao_indice=ap0, posicao_s=ini0)
         print(f"{ouvido} retomado: apresentação {ap0 + 1}, {ini0:.1f} s | Uints {ne - N} ramos {nr}", file=log, flush=True)
     for ap, grav in enumerate(gravs):
         if ap < ap0:
@@ -255,7 +279,9 @@ def main(braco, ouvido, gravs):
         if BORDA == "continua":
             # som da apresentação inteira (leitura, cabeça, microfone e nível do reflexo sem cortes; refeito igual na retomada,
             # porque depende só do arquivo); cóclea em pedaços com o estado dos filtros guardado
+            inicio_entrada = time.perf_counter()
             mic_c, nivel_c = entrada_continua(grav, dur); CC = coclea.CocleaContinua()
+            medir("entrada_audio", inicio_entrada, apresentacao=ap + 1)
             if ap == ap0 and B0 is not None:
                 assert CC0 is not None, "estado salvo sem a cóclea contínua"
                 CC.hist = CC0["hist"].copy(); CC.zi = [z.copy() for z in CC0["zi"]]
@@ -268,7 +294,10 @@ def main(braco, ouvido, gravs):
                 salvar(ap, ini, B, c0, ne0, nr0, CC)
                 print(f"{ouvido} pausa (estado salvo): apresentação {ap + 1}, {ini:.1f} s", file=log, flush=True)
                 sys.exit(3)
+            inicio_bloco = time.perf_counter()
             fim = min(ini + BLOCO, dur)
+            contexto = dict(apresentacao=ap+1, inicio_audio_s=ini, fim_audio_s=fim)
+            inicio_borda = time.perf_counter()
             if BORDA == "continua":
                 i0, i1 = int(round(ini * cena.FS)), min(int(round(fim * cena.FS)), len(nivel_c))
                 D = CC.processar(mic_c[ouvido][i0:i1], reflexo_db=coclea.atenuacao_reflexo(nivel_c[i0:i1]))
@@ -283,11 +312,14 @@ def main(braco, ouvido, gravs):
             T = np.concatenate([e[0] for e in ev]); F = np.concatenate([np.full(len(e[0]), b) for b, e in enumerate(ev)])
             K = np.concatenate([e[1] for e in ev]).astype(np.int64); M = np.concatenate([e[2] for e in ev]).astype(np.float64)
             o = np.argsort(T, kind="stable")
-            chamar(T[o] + T0, off[F[o]] + K[o], M[o], T0 + fim)
+            medir("borda", inicio_borda, **contexto)
+            chamar(T[o] + T0, off[F[o]] + K[o], M[o], T0 + fim, **contexto)
+            if _METRICAS:
+                medir("bloco", inicio_bloco, razao=round((time.perf_counter()-inicio_bloco)/(fim-ini), 6), **contexto)
             print(f"{ouvido} ap{ap + 1} {pathlib.Path(grav).stem} {fim:6.1f}/{dur:.1f} s | Uints {ne - N} ramos {nr} "
                   f"disparos {cont[12]} | {time.time() - t_ini + t_antes:.0f} s", file=log, flush=True)
             ini = fim
-        chamar(np.zeros(0), np.zeros(0, np.int64), np.zeros(0), T0 + dur + 0.2)       # termina o que ficou no heap
+        chamar(np.zeros(0), np.zeros(0, np.int64), np.zeros(0), T0 + dur + 0.2, apresentacao=ap+1, drenagem=True)  # termina o que ficou no heap
         inst.append(dict(apresentacao=ap + 1, correcoes=CORRECOES, gravacao=pathlib.Path(grav).stem, inicio=T0, dur=dur, ne=int(ne), nr=int(nr),
                          uints=int(ne - N), uints_novas=int(ne - ne0), ustr=int(nu_n[0]), ramos=int(nr), ramos_novos=int(nr - nr0),
                          contadores={k: int(v) for k, v in zip(sdom.CONTADORES, cont - c0)},
@@ -299,11 +331,13 @@ def main(braco, ouvido, gravs):
         inst[-1]["nef"] = np.bincount(srcs[srcs >= N] - N, minlength=ne - N).astype(np.int32)
         if (CORR & 128) and ap < len(gravs) - 1:
             res = np.zeros(len(sdom.RES_INTERVALO), np.int64)
+            inicio_intervalo = time.perf_counter()
             sdom.intervalo(CORR, N, ne, nr, npar, int(glob[0]), r_[5], r_s, r_pa, r_[16], r_[0], r_[1], r_[8], r_[9], r_[11], r_[12],
                            r_[22], r_[23], p_[0], p_[1], p_[2], p_[6], p_[7], p_[8], p_[9], p_morto, pslot, mem, nmem, S["eu"], u_dead,
                            S["ex"], S["ey"], S["ez"], celas, b_id, b_next, res,
                            (T0 + dur + SILENCIO + DIA_) if DIA_ > 0 else 0.0, r_[17], r_[18], r_[19], r_[20], r_[21], r_[4], cont, u_[12], u_[13], r_[6], u_[11], r_nin0,
                            int(nu_n[0]), ux, uy, uz, ustr_dead, ustr_vazia, ustr_teve)
+            medir("intervalo", inicio_intervalo, apresentacao=ap+1)
             intervalos.append({k: int(v) for k, v in zip(sdom.RES_INTERVALO, res)})
             inst[-1]["intervalo"] = intervalos[-1]
             print(f"{ouvido} intervalo depois da ap{ap + 1}: " + "; ".join(f"{k} {v}" for k, v in intervalos[-1].items()), file=log, flush=True)
@@ -314,6 +348,7 @@ def main(braco, ouvido, gravs):
         salvar(ap + 1, 0.0, None, cont.copy(), ne, nr)
     for nome_, c_, arr_ in (("passos", cont[15], log_s), ("disparos", cont[12], log_f), ("ramos", cont[6], log_r), ("marcas do nervo", cont[18], log_t), ("participações da amostra", cont[50], log_p)):
         if c_ > len(arr_): print(f"{ouvido} AVISO: registro de {nome_} cheio: {c_} ocorrências, {len(arr_)} guardadas", file=log, flush=True)
+    inicio_exportacao = time.perf_counter()
     np.savez_compressed(DADOS / f"{PRE}-{ouvido}.npz", N=N, px=x, py=y, pz=z, cond=COND, xfolha=XFOLHA, log_s=log_s[:min(cont[15], len(log_s))], log_r=log_r[:min(cont[6], len(log_r))], log_f=log_f[:min(cont[12], len(log_f))], p_a=p_[0][:npar], p_b=p_[1][:npar], p_u=p_[2][:npar], p_t=p_t[:npar], u_nin=u_[11][N:ne], r_atr=r_[3][:nr], r_part=r_[6][:nr],
                         ex=S["ex"][N:ne], ey=S["ey"][N:ne], ez=S["ez"][N:ne], log_u=log_u[:ne - N],
                         r_src=r_[0][:nr], r_dst=r_[1][:nr], r_len=r_[2][:nr], r_ok=r_[5][:nr], r_born=r_[10][:nr], r_f=r_[4][:nr],
@@ -326,6 +361,7 @@ def main(braco, ouvido, gravs):
                         **{f"ap{i['apresentacao']}_{k}": i.pop(k) for i in inst for k in ("rho", "rgan", "rper", "nu", "nut", "nef", "rs", "rok", "udead", "ustrdead") if k in i},
                         resumo=json.dumps(inst))
     (DADOS / f"{PRE}-{ouvido}.json").write_text(json.dumps(inst, ensure_ascii=False, indent=1))
+    medir("exportar", inicio_exportacao)
     print("fim", ouvido, f"{time.time() - t_ini + t_antes:.0f} s", file=log, flush=True)
 
 if __name__ == "__main__":
