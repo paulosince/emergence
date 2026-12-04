@@ -100,3 +100,6 @@ c compacta263 rc=3 04:29:13
 c compacta790 rc=3 04:54:07
 c compacta263 rc=3 05:00:24
 c compacta263 rc=0 06:23:26
+c compacta790 rc=3 06:54:35
+d compacta263 rc=3 06:56:47
+c compacta790 rc=0 07:02:51
