@@ -44,9 +44,10 @@ body[data-view="main"] .scene-header{opacity:1;pointer-events:auto}
 
 /* Edge-style interactive dismissal: move the content, fade the glass. */
 #glass{--leave:0;touch-action:pan-y;user-select:none}
-#glass footer{touch-action:pan-y}
+#glass footer{touch-action:none;padding-bottom:calc(15px + env(safe-area-inset-bottom))}
+#glass .swipe{touch-action:none;width:min(100%,360px);min-height:49px}
 #glass::before{opacity:calc(1 - var(--leave));transition:opacity .46s var(--easing)}
-#glass .scroll,#glass footer,#glass .language{translate:calc(var(--leave) * -32vw) 0;opacity:calc(1 - var(--leave));transition:translate .46s var(--easing),opacity .46s var(--easing)}
+#glass .scroll,#glass footer,#glass .language{translate:var(--leave-x,0px) var(--leave-y,0px);opacity:calc(1 - var(--leave));transition:translate .46s var(--easing),opacity .46s var(--easing)}
 #glass .wordmark{opacity:calc(1 - var(--leave));transition:opacity .46s var(--easing)}
 #glass.dragging::before,#glass.dragging :is(.scroll,footer,.language,.wordmark){transition:none}
 #glass[data-state="leaving"]{pointer-events:none}

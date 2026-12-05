@@ -32,13 +32,18 @@ langs.addEventListener("click",e=>{
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".language"))toggleLanguage(false);});
 function menuAccess(on){for(const el of [$(".language"),$(".scroll"),$("#glass footer")])el.inert=!on;}
 const mayLeave=()=>["menu","return","reopen"].includes(glass.dataset.state);
-function setProgress(p){glass.style.setProperty("--leave",String(p));}
-function enterScene(){
+function setProgress(p,axis="left"){
+  const distance=p*glass.clientWidth*.32;
+  glass.style.setProperty("--leave",String(p));
+  glass.style.setProperty("--leave-x",`${axis==="up"?0:distance*(axis==="right"?1:-1)}px`);
+  glass.style.setProperty("--leave-y",`${axis==="up"?-distance:0}px`);
+}
+function enterScene(axis="left"){
   if(!mayLeave())return;
   glass.classList.remove("dragging");
   glass.dataset.state="leaving";
   document.body.dataset.view="main";
-  setProgress(1);
+  setProgress(1,axis);
   const finish=()=>{
     glass.dataset.state="closed";
     glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=false;
@@ -62,44 +67,62 @@ document.addEventListener("keydown",e=>{
   else if(glass.dataset.state==="closed")reopen.click();
 });
 let drag=null, ignoreClickUntil=0;
-glass.addEventListener("pointerdown",e=>{
-  if(!mayLeave()||drag||!e.isPrimary||e.button!==0||e.target.closest("select, .language"))return;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,when:e.timeStamp,axis:null};
-});
-glass.addEventListener("pointermove",e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  const dx=drag.x-e.clientX, dy=e.clientY-drag.y;
-  if(!drag.axis&&Math.hypot(dx,dy)>=8){
-    drag.axis=dx>0&&dx>Math.abs(dy)*1.2?"left":"other";
-    if(drag.axis==="left"){
-      glass.setPointerCapture(e.pointerId);
-      glass.classList.add("dragging");
-      document.body.dataset.peek="true";
-    }
+const footer=$("#glass footer");
+function beginDrag(id,x,y,target){
+  if(!mayLeave()||drag||target.closest("select,.language"))return;
+  drag={id,x,y,axis:null,handle:footer.contains(target)};
+}
+function advanceDrag(id,x,y,event){
+  if(!drag||drag.id!==id)return;
+  const dx=x-drag.x,dy=y-drag.y;
+  if(!drag.axis&&Math.hypot(dx,dy)>=7){
+    if(drag.handle&&-dy>Math.abs(dx))drag.axis="up";
+    else if(Math.abs(dx)>Math.abs(dy)*(drag.handle ? .85 : 1.12))drag.axis=dx<0?"left":"right";
+    else{drag.axis="scroll";return;}
+    if(event.type==="pointermove")glass.setPointerCapture(event.pointerId);
+    glass.classList.add("dragging");
+    document.body.dataset.peek="true";
   }
-  if(drag.axis==="left"){
-    if(e.cancelable)e.preventDefault();
-    const width=glass.clientWidth;
-    setProgress(Math.max(0,Math.min(dx/(.52*width),.96)));
-  }
-});
-function finishDrag(e,cancelled){
-  if(!drag||e.pointerId!==drag.id)return;
-  const {x,when,axis}=drag;
+  if(!drag.axis||drag.axis==="scroll")return;
+  if(event.cancelable)event.preventDefault();
+  const d=distanceFor(x,y);
+  setProgress(Math.max(0,Math.min(d/(drag.handle?150:glass.clientWidth*.46),.97)),drag.axis);
+}
+function distanceFor(x,y){
+  return drag.axis==="up"?drag.y-y:drag.axis==="right"?x-drag.x:drag.x-x;
+}
+function finishDrag(id,x,y,cancelled){
+  if(!drag||id!==drag.id)return;
+  const {axis,handle}=drag,distance=distanceFor(x,y);
   drag=null;
-  if(axis!=="left")return;
-  const distance=x-e.clientX, width=glass.clientWidth;
-  const far=distance>=Math.min(125,width*.28);
-  const flick=distance>=48&&distance/Math.max(1,e.timeStamp-when)>.62;
-  ignoreClickUntil=performance.now()+300;
+  if(!axis||axis==="scroll")return;
+  ignoreClickUntil=performance.now()+320;
   glass.classList.remove("dragging");
   delete document.body.dataset.peek;
-  if(!cancelled&&(far||flick))enterScene();
-  else setProgress(0);
+  if(!cancelled&&distance>=(handle?54:Math.min(92,glass.clientWidth*.24)))enterScene(axis);
+  else setProgress(0,axis);
 }
-window.addEventListener("pointerup",e=>finishDrag(e,false));
-window.addEventListener("pointercancel",e=>finishDrag(e,true));
-glass.addEventListener("lostpointercapture",e=>finishDrag(e,true));
+// The bottom handle owns the touch; elsewhere vertical scrolling stays native.
+glass.addEventListener("touchstart",e=>{
+  if(e.touches.length!==1){if(drag)finishDrag(drag.id,0,0,true);return;}
+  const t=e.changedTouches[0];beginDrag(t.identifier,t.clientX,t.clientY,e.target);
+},{passive:true});
+glass.addEventListener("touchmove",e=>{
+  const t=Array.from(e.changedTouches).find(x=>x.identifier===drag?.id);
+  if(t)advanceDrag(t.identifier,t.clientX,t.clientY,e);
+},{passive:false});
+for(const type of ["touchend","touchcancel"])window.addEventListener(type,e=>{
+  const t=Array.from(e.changedTouches).find(x=>x.identifier===drag?.id);
+  if(t)finishDrag(t.identifier,t.clientX,t.clientY,type==="touchcancel");
+},{passive:true});
+glass.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"||!e.isPrimary||e.button!==0)return;
+  beginDrag(e.pointerId,e.clientX,e.clientY,e.target);
+});
+glass.addEventListener("pointermove",e=>{if(e.pointerType!=="touch")advanceDrag(e.pointerId,e.clientX,e.clientY,e);});
+for(const type of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(type,e=>{
+  if(e.pointerType!=="touch")finishDrag(e.pointerId,e.clientX,e.clientY,type!=="pointerup");
+});
 $(".swipe").addEventListener("click",e=>{if(e.detail===0||performance.now()>ignoreClickUntil)enterScene();});
 const day = new Date();
 const localDay = [day.getFullYear(),day.getMonth()+1,day.getDate()].join("-");
