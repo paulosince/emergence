@@ -98,6 +98,10 @@ KD = GAMA_D / TAU_RHO
 # camada lenta [R 30/11, depois da fumaça]: na Uint, a perda. γd dos aferentes × (ritmo recente da Uint ÷ alvo)²
 # (Zenke, Hennequin e Gerstner 2013 [L, texto integral via resumo da ferramenta], eq. 18–19: limiar deslizante na amplitude da perda)
 TAU_H = 30.0                              # [R] detector de ritmo (s); no modelo neurobiológico, ~30 min a dias: perda declarada
+META_DISPAROS = os.environ.get("V19_META_DISPAROS", "1")
+if META_DISPAROS not in ("0", "1"):
+    raise ValueError("V19_META_DISPAROS deve ser 0 ou 1")
+USAR_META_DISPAROS = META_DISPAROS == "1"
 KAPPA = 0.33                              # [R 30/11] alvo (disparos/s): média da rodada 2 entre as Uints que disparam (0,21; 0,42; 0,38);
                                           # antes 0,1 (média de todas, com as ~75% caladas): na fumaça, toda Uint ativa ficava acima e o uso dava perda
 
@@ -268,7 +272,7 @@ def _marca(rq, t, add, de_chegada, r_rho, r_c, r_cc, r_ct, r_gan, r_per, r_f, co
     if c > TETA_D and dt > 0.0:
         uq = r_dst[rq]
         nu = u_nu[uq] * np.exp(-(t - u_nut[uq]) / TAU_H)
-        gd = GAMA_D * (nu / KAPPA) ** 2                 # camada lenta (valor no instante deste evento)
+        gd = GAMA_D * (nu / KAPPA) ** 2 if USAR_META_DISPAROS else GAMA_D
         rinf = GAMA_P / (GAMA_P + gd); kpd = (GAMA_P + gd) / TAU_RHO; kd = gd / TAU_RHO
         td = min(TAU_C * np.log(c / TETA_D), dt)
         tp = 0.0

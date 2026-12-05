@@ -1,0 +1,99 @@
+name: V19 R7 • controle da meta de disparos
+on:
+  push:
+    branches: [clara/v19-r7-sem-meta]
+    paths: ['.github/workflows/v19-r7-sem-meta.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controle:
+    name: R7 · ${{ matrix.geometria }} · meta=${{ matrix.meta }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        geometria: [compacta263, compacta790]
+        meta: ['0', '1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - name: Preparar dependências e registrar a condição
+        env:
+          V19_META_DISPAROS: ${{ matrix.meta }}
+          GEOMETRIA: ${{ matrix.geometria }}
+        run: |
+          mkdir -p saida-r7
+          {
+            git rev-parse HEAD
+            printf 'geometria=%s meta=%s\n' "$GEOMETRIA" "$V19_META_DISPAROS"
+            uname -a
+            lscpu
+            free -m
+            ffmpeg -version
+            python --version
+            sha256sum toy-experiments/v19/estimulos/*.{ogg,mp3,m4a}
+          } > saida-r7/manifesto.txt
+          python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
+          python -m pip freeze >> saida-r7/manifesto.txt
+      - name: Executar a sequência completa da rodada 7
+        env:
+          V19_META_DISPAROS: ${{ matrix.meta }}
+          GEOMETRIA: ${{ matrix.geometria }}
+          V19_BORDA: continua
+          V19_BLOCO: '5'
+          V19_MAXDUR: '184'
+          V19_PREFIXO: r7controle
+          V19_CORR: territorio,integracao,marca,ocupacao,glia,tiamat
+          V19_LOGF: '32000000'
+          V19_LOGF32: '1'
+          V19_LOGS: '12000000'
+          V19_SALVAR: '300'
+          V19_LIMITE: '19500'
+          OPENBLAS_NUM_THREADS: '1'
+          NUMBA_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          export NUMBA_CACHE_DIR="$RUNNER_TEMP/numba-r7-meta-$V19_META_DISPAROS"
+          cd toy-experiments/v19/motor
+          E=../estimulos
+          /usr/bin/time -v python -u teste_c.py "$GEOMETRIA" esq \
+            "$E/satie-gymnopedie1-alciatore.ogg" "$E/satie-gymnopedie1-baiocchi.mp3" \
+            "$E/satie-gymnopedie1-kolodin.m4a" "$E/satie-gymnopedie1-coleman.mp3" \
+            "$E/bach-chaconne-goldstein.ogg" 2>&1 | tee ../../../saida-r7/execucao.log
+      - name: Extrair resultados para a comparação
+        if: success()
+        env:
+          GEOMETRIA: ${{ matrix.geometria }}
+        run: |
+          python - "$GEOMETRIA" <<'PY'
+          import json, pathlib, re, shutil, sys
+          import numpy as np
+          d = pathlib.Path("toy-experiments/v19/motor/dados")
+          o = pathlib.Path("saida-r7")
+          p = d / f"r7controle-{sys.argv[1]}-esq"
+          js = p.with_suffix(".json")
+          r = json.loads(js.read_text())
+          assert len(r) == 5, "rodada incompleta"
+          shutil.copy2(js, o / "resultados.json")
+          with np.load(p.with_suffix(".npz"), allow_pickle=False) as z:
+              keep = [k for k in z.files if re.fullmatch(r"ap[1-5]_(tr|rch|u_nin|r_part)", k)]
+              keep += [k for k in ("banda", "N", "r_src", "r_dst", "r_born", "r_ok", "r_len", "r_atr", "nu0", "eu") if k in z]
+              assert len(keep) >= 20
+              np.savez_compressed(o / "vetores-r7.npz", **{k: z[k] for k in keep})
+          for ganho in d.glob("ganho-*.txt"):
+              shutil.copy2(ganho, o / ganho.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r7-${{ matrix.geometria }}-meta-${{ matrix.meta }}
+          path: saida-r7/
+          if-no-files-found: error
+          retention-days: 14
