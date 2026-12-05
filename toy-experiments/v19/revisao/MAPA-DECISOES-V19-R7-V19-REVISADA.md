@@ -60,6 +60,17 @@
 
 Não condicionar o registro de contribuição ao disparo nem marcar automaticamente todas as chegadas como participantes. Fixar no protocolo o que conta como contribuição e a qual tentativa de integração cada chegada se refere.
 
+**Leitura por ramo (decisão de Paulo, 05/12/2026).** As incidências dão evidência de contribuição, mas a leitura abaixo é do **ramo** em relação ao episódio da Uint-alvo. Ela não se reduz ao cruzamento entre contribuição e disparo da tabela anterior.
+
+| Situação do ramo | O que distinguir |
+|---|---|
+| Incidiu e a Uint não disparou | Recebe uma marca própria. Registrar se a incidência contribuiu para integrar, mesmo sem disparo. |
+| Incidiu e a Uint disparou | Recebe outra marca. Registrar se a incidência de fato participou; ter chegado não prova participação ou necessidade. |
+| Não incidiu quando a Uint disparou | Registrar ausência de chegada do ramo naquele episódio. Distinguir, quando houver evidência, origem não emitiu de emissão que não chegou a tempo; não presumir falha. |
+| Incidiu depois de a Uint já ter disparado | Registrar a chegada tardia em relação àquele disparo. Ela não contribuiu para o disparo anterior; sua elegibilidade para outro episódio é questão separada. |
+
+O significado das marcas para a atualização de confiança e estabilidade ainda está em aberto. As janelas que associam uma chegada ou ausência a um episódio também não foram fixadas. Uma chegada tardia pode explicar uma ausência no episódio anterior; registrar a relação sem pressupor duas penalidades.
+
 **Evidência neurobiológica, não validação da hipótese da CLEAR.** [Golding et al. (1995)](https://pubmed.ncbi.nlm.nih.gov/7722652/) mediram somação em células octopus e [Oertel et al. (2000)](https://pmc.ncbi.nlm.nih.gov/articles/PMC34348/) registraram que uma fração das fibras podia bastar sob estimulação síncrona em fatias. [Myoga et al. (2014)](https://www.nature.com/articles/ncomms4790) mostraram que a inibição pode ajustar as defasagens favorecidas na oliva superior medial. Esses estudos motivam separar disparo de unanimidade das entradas; não sustentam por si a tese representacional nem fixam um limiar da PCRT.
 
 ### PCRT-CONFIANCA-001 · Confiança, estabilidade e consolidação
