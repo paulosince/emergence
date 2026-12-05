@@ -17,7 +17,7 @@
 | 🟡 C05 · Quando é a mesma relação | O índice do par dirigia o reencontro; não havia critério de equivalência para padrões com N origens. | A+B+C continua reconhecível com D extra, se a relação se preserva. A+B sem C não conta como o padrão inteiro; pode ser uma relação própria se recorrer. Deslocar todas as chegadas igualmente não muda as defasagens. | **Parcial.** Decidir quais alterações de tempo ou magnitude preservam a relação. Nenhum segundo parâmetro de tolerância foi aprovado. |
 | 🟡 C06 · Acesso e nascimento da Uint | A primeira coincidência de um par ainda não registrado abria a busca; a posição escolhida podia levar a reutilizar uma Uint já ocupante. | A PCRT constitui quando **não há uma Uint acessível para a relação**. Uma ocorrência não integrar não prova ausência de acesso. Recorrências de uma ligação em formação não a duplicam. | **Parcial.** Especificar como testar acesso, inclusive quando a Uint existe mas está indisponível ou a Upro ainda cresce. |
 | 🟡 C07 · Integração e disparo | A Uint dava peso integral até 0,3 ms e metade até 0,9 ms; limiar 1,5, atraso de disparo 0,6 ms e refratariedade 0,5 ms. Regra de ≥2 emissões distintas. | **Disparo não é identidade do acesso.** Não exigir todas as entradas que constituíram a Uint: Y pode disparar com A+B ou A+B+C, sem que sejam o mesmo acesso. A janela de seleção de candidatas de 1 ms não define a janela de disparo. | **Parcial.** Testar o [caso ABY × ABCY](#pcrt-disparo-001--disparo-e-conteúdo-acessado); fechar janela de integração, expiração, limiar, refratariedade e participação das entradas. |
-| 🟡 C08 · Ancoragem, uso e escopo | A busca local podia receber pontas transdutivas e Uints emissoras; a estrutura do candidato continuava em pares. | **Ancoragem é constituir ou modificar a temporotopologia. Disparar é uso da malha**, seja qual for o nível. Periodicidade de configurações já representadas é questão de nível seguinte; os níveis se distinguem pelo que se integra, não pelo disparo nem só pela duração da janela. | **Parcial.** Definição fechada. O escopo da primeira rodada revisada ainda precisa dizer quais constituições e modificações serão testadas. |
+| 🟢 C08 · Escopo da transdução representacional | A busca local podia receber pontas transdutivas e Uints emissoras; a estrutura do candidato continuava em pares. | A V19′ testa a constituição, modificação e poda da **malha temporotopológica primária (nível 1)** a partir das incidências da V18. O disparo é uso. A reapresentação de sinais do mesmo tipo testa se a malha correspondente volta a ser percorrida. | **Fechado.** Ver [PCRT-ESCOPO-001](#pcrt-escopo-001--transdução-representacional-primária); métricas de reuso e parâmetros da poda seguem nos itens próprios. |
 
 ## 2. Espaço, Ustr, Upros e plasticidade
 
@@ -46,6 +46,18 @@
 | 🟢 R05 · Reprodutibilidade e retomada | Dois processos concluíram na primeira tentativa; esse resultado não demonstra que restaurar um checkpoint reproduz o restante da rodada. | Rodada real direta com cinco instâncias, sem rodada prévia obrigatória. Réplica contínua testa repetibilidade nas mesmas condições. Se houver falha, tentar o último checkpoint válido e confrontar a continuação com a referência, se disponível. | **Fechado no desenho.** Comparar estado científico em forma canônica no mesmo instante; igualdade entre duas execuções contínuas não testa restauração. |
 | 🟡 R06 · Infra e desempenho | Dois processos no mesmo ambiente, disparados por shell. O resultado original da R7 registra **2 h 28 min**; não é a campanha posterior de cerca de 29 h. | GitHub Actions como primeira opção gratuita a verificar, execução independente do Claude/Mac. Paralelizar reduz a espera do conjunto, não acelera o processamento de uma única disposição. | **Parcial.** Medir pico de RAM, tempo por estágio e razão tempo de máquina ÷ tempo simulado; verificar cinco instâncias, limites e persistência sem custo. A meta é aproximar-se de tempo real, não apenas caber em 6 h. |
 | 🟢 R07 · Rastreabilidade e publicação | Pré-registro, comentários e documentos traziam decisões, propostas e fontes, nem sempre com a distinção explícita no ponto de uso. | Cada regra, número e heurística aponta do código para sua ficha de decisão. Registrar fonte primária, medida, transposição, restrição e commit executado. Só o consolidado e aprovado vai à interface e aos artigos; o ramo exploratório não precisa ser ocultado. | **Fechado.** Aplicar a cada mudança, sem misturar a especificação com o resultado da rodada. |
+
+### PCRT-ESCOPO-001 · Transdução representacional primária
+
+**Decisão de Paulo, 05/12/2026.** O EMERGENCE testa hipóteses do programa CLEAR usando as regras, o método e a arquitetura de substrato definidos pela CLEAR. O recorte da V19′ é o primeiro nível de constituição representacional:
+
+1. **V18, transdução sensorial:** transforma sinais sensoriais em incidências, a moeda comum do Sdom.
+2. **V19′, transdução representacional primária:** a partir dessas incidências, constitui e modifica a **malha temporotopológica de nível 1**, incluindo a poda durante a sua formação. A recorrência de configurações já representadas como conteúdo para níveis posteriores não é o objeto deste ensaio.
+3. **Uso:** disparar e percorrer a malha é usá-la. A reapresentação do mesmo **tipo** de sinal permite observar se há novo acesso à malha correspondente. Um disparo sozinho não demonstra reuso; o desfecho olha para Upros e Uints acessadas, não apenas para a saída de uma Uint. Não se exige, por este registro, identidade exata de áudio ou de todos os eventos.
+
+**Em que sentido é pré-determinada:** o regramento da primeira transformação representacional vem definido antes do ensaio. Não se fornece uma malha pronta nem se reivindica constituição autônoma, pelo próprio domínio representacional, de conteúdo em níveis posteriores. A exuberância inicial permite constituir ligações candidatas e a seleção depende do uso observado; a poda faz parte dessa constituição, não é limpeza externa para melhorar desempenho. Não se confunde regramento prévio com a afirmação de que cada coordenada ou conexão final seja fixada de antemão. O nome curto para essa distinção ainda não foi fechado.
+
+**Pergunta experimental:** esse regramento produz uma malha que volta a ser percorrida diante de sinais do mesmo tipo, com especificidade diante de sinais diferentes? O desenho não deve dar essa resposta por construção. As métricas, controles, critérios de poda e parâmetros que tornam essa pergunta operacional continuam nas linhas correspondentes do quadro.
 
 ### PCRT-DISPARO-001 · Disparo e conteúdo acessado
 
@@ -94,7 +106,7 @@ Magnitude pertence à incidência. Paulo definiu a magnitude após a passagem pe
 3. **E01–E05:** fechar a geometria inicial e as regras que permitem que posições e territórios mudem; testar o que é propriedade da malha e o que é efeito da semente.
 4. **E10–E11 e R02–R03:** congelar o que a primeira rodada realmente testa, quais efeitos posteriores ficam desligados ou em condições próprias e quais registros permitem interpretar o resultado. Em paralelo, preparar os checkpoints e a execução de R04–R06.
 
-**Leitura rápida:** 26 itens: **3 🟢**, **23 🟡** (incluindo o teste inicial de 1 ms) e **0 🔴**.
+**Leitura rápida:** 26 itens: **4 🟢**, **22 🟡** (incluindo o teste inicial de 1 ms) e **0 🔴**.
 
 ## Fontes de conferência
 
