@@ -18,9 +18,19 @@ Um mesmo conjunto pode oferecer relações diferentes: quais grupos respondem ju
 
 A recorrência ou a periodicidade de configurações já representadas é uma questão de nível seguinte (Uint → Uint). A distinção de nível é feita pela natureza da entrada, não apenas pela duração da janela.
 
+## Janela de convergência auditiva: hipótese de teste
+
+**Decisão de 05/12/2026.** Começar com **1 ms**, medido entre a primeira e a última chegada local do conjunto candidato no território da Ustr, no tempo simulado. O limite é inclusivo: `última_chegada - primeira_chegada ≤ 1 ms`. É uma hipótese inicial de teste, não resultado, valor universal nem tolerância de reconhecimento. A regra de como ancorar as janelas e lidar com sua sobreposição ainda está em aberto.
+
+**O que a literatura mediu.** [Golding et al. (1995)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6577790/) registraram potenciais excitatórios da ordem de 1 ms em células octopus de fatias do núcleo coclear após estimular o nervo auditivo. [McGinley et al. (2012)](https://pubmed.ncbi.nlm.nih.gov/22764237/) estimaram cerca de 0,5 ms de espalhamento das entradas evocadas por clique numa célula octopus de camundongo, em média; não é o limite da janela. [Kreeger et al. (2025), figs. 4–5](https://elifesciences.org/articles/100492) mostraram que o processamento dendrítico pode alterar o tempo das entradas somadas no soma. A transposição é apenas a **escala temporal da convergência**, não uma prova de constituição de Uints. [Tzounopoulos et al. (2004), figs. 2–3](https://www.nature.com/articles/nn1272) testaram defasagens de ±5 ms entre entrada de fibras paralelas e disparo pós-sináptico no núcleo coclear dorsal de camundongo. Isso é plasticidade, não uma medida da janela de agrupamento de incidências.
+
+**Agrupar não é reconhecer.** Um deslocamento comum a todas as chegadas preserva as defasagens. Uma alteração na chegada de apenas uma origem modifica essas relações, mesmo quando o conjunto ainda cabe na janela. Não se fixa aqui nenhum limiar de tolerância ou regra de equivalência temporal. Uma incidência adicional não invalida por si só uma relação que continua inteira. Uma incidência necessária ausente não conta como reconhecimento da relação inteira; o subconjunto pode ser candidato próprio se sua convergência recorrer e não houver Uint acessível para ele.
+
+**Verificação prevista.** Chegadas locais em 0, 0,2 e 0,4 ms, ou em 0, 0,7 e 0,4 ms, passam pelo filtro; isso não declara igualdade entre os padrões. Um conjunto com amplitude temporal de exatamente 1 ms passa; um acima de 1 ms não passa como conjunto inteiro. Alterar só a janela no ensaio e medir separadamente quantos candidatos se formam e quão específicos são em relação a configurações-controle. A referência histórica de 0,3 ms da V19 usava diferenças de emissão em pares; não é um controle equivalente por si só.
+
 ## Em aberto
 
-- Duração da janela, tolerâncias e critério de que a configuração voltou a ocorrer. Os 200 ms mencionados na conversa eram apenas um exemplo.
+- Validação da janela inicial de 1 ms, ancoragem das janelas e critério temporal de que a configuração voltou a ocorrer.
 - Métrica de magnitude por grupo e como lidar com ocorrências repetidas da mesma fibra sem confundi-las com fibras adicionais.
 - Critério operacional de equivalência entre relações e de acesso a uma Uint.
 - Gatilhos precisos de constituição e crescimento ainda não recebem novos valores numéricos por esta ficha. Em particular, os 12 por cubo da V19 são referência histórica, não calibração biológica da revisão.
