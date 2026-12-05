@@ -4,6 +4,8 @@
 
 **Progresso da revisão:** 🟢 **Já revisado:** decisão de desenho fechada, mesmo que falte implementar ou verificar. 🟡 **Parcialmente revisado:** já discutimos a direção ou escolhemos uma hipótese de teste, mas ainda há pontos por fechar nesse item. 🔴 **Ainda não revisado:** não examinamos a regra em si na V19′. As cores não indicam progresso de implementação.
 
+[Registro das decisões 🟢, com bibliografia e limites](DECISOES-FECHADAS-V19-REVISADA.md). Inclui também os princípios já fechados dentro de linhas 🟡.
+
 ## 1. Da transdução à primeira Uint
 
 | ID · decisão | V19 até a rodada 7 | V19′ até agora | Estado e próximo passo |
