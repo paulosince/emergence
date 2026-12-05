@@ -51,7 +51,13 @@ details ol { padding-left: 20px; max-width: 72ch; line-height: 1.45; }
 details li { margin: 4px 0; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { header { padding: 10px 12px 4px; } #palco { margin: 0 12px; } .controles { padding: 8px 12px; } details { margin: 4px 12px 12px; } }
+/* Only the integrated view hides the archived page chrome. */
+html.embed-v18, .embed-v18 body{overflow:hidden;background:#070b0d}
+.embed-v18 :is(body>header, .controles, body>details){display:none}
+.embed-v18 #palco{min-height:0;margin:0;border:0;border-radius:0;width:100%}
+.embed-v18 #leitura{display:none}
 </style>
+<script>if(new URLSearchParams(location.search).get("embedded")==="1")document.documentElement.classList.add("embed-v18");</script>
 </head>
 <body>
 <header>
@@ -291,11 +297,16 @@ details li { margin: 4px 0; }
   botoesDestaque();
   $("#condicao").onchange = e => { const t = meta.trechos?.[+e.target.value]; if (t) irPara(Math.max(0, t.inicio - 0.05)); };
   function trechoAtual() { if (!meta.trechos) return ""; const t = meta.trechos.find(t => T >= t.inicio && T < t.fim + 0.15); return t ? " · " + rotulo(t) : ""; }
-  document.querySelectorAll("[data-obra]").forEach(bt => bt.onclick = async () => {
-    if (bt.dataset.obra === obra) return;
+  let carregandoObra = false;
+  async function escolherObra(id) {
+    if (id === obra || carregandoObra || !Object.hasOwn(OBRAS, id)) return;
+    carregandoObra = true;
     tocando = false; $("#play").textContent = "▶ Tocar"; sincronizarAudio();
-    await carregar(bt.dataset.obra); tabelas(); botoesDestaque(); legenda(); u0 = 0; span = 64; irPara(meta.trechos ? 0 : 2.6);
-  });
+    try {
+      await carregar(id); tabelas(); botoesDestaque(); legenda(); u0 = 0; span = 64; irPara(meta.trechos ? 0 : 2.6);
+    } finally { carregandoObra = false; }
+  }
+  document.querySelectorAll("[data-obra]").forEach(bt => bt.onclick = () => escolherObra(bt.dataset.obra));
   const legenda = () => $("#legenda").innerHTML = `<span><b class="amarelo">amarelo</b> = som chegando a cada faixa (espectro da gravação no microfone, antes da cóclea; 20 a 75 dB SPL)</span><span>teclado = cóclea (64 faixas)</span><span><b class="verde">verde neon</b> = incidências, efeito excitatório; brilho = magnitude (reserva de efeito da Upro)</span><span>de perto, cada faixa se abre em colunas em ordem de limiar (a mais sensível à esquerda); ${DEST.length ? `nas três faixas em destaque, de ${fmt(meta.ini + JAN[0], 1)} a ${fmt(meta.ini + JAN[1], 1)} s, cada coluna` : "nas obras (não na bateria), nas faixas em destaque, cada coluna"} é um ponto transdutivo e cada luz uma incidência</span><span>a subida é o trânsito pela Upro na escala do visual (igual para todas)</span>`;
   legenda();
 
@@ -480,6 +491,16 @@ details li { margin: 4px 0; }
   try { const q = new URLSearchParams(location.search); if (q.get("t")) T = +q.get("t"); if (q.get("s")) span = +q.get("s"); if (q.get("u")) u0 = +q.get("u"); if (q.get("o")) document.querySelector(`[data-ouvido="${q.get("o")}"]`).click(); limitarVista();
     if (q.get("obra")) { await carregar(q.get("obra")); tabelas(); botoesDestaque(); legenda(); if (q.get("t")) T = +q.get("t"); } } catch (e) {}
   barra.value = T;
+  if (document.documentElement.classList.contains("embed-v18")) {
+    window.emergenceV18 = Object.freeze({
+      state: () => ({time:T, duration:DUR, playing:tocando, title:OBRAS[obra].titulo, credit:OBRAS[obra].credito, source:obra, loading:carregandoObra, sound:somLigado, audioPlaying:!audio.paused, audioError:erroSom}),
+      toggle: () => $("#play").onclick(),
+      pause: () => {if(tocando)$("#play").onclick();},
+      seek: seconds => {if(Number.isFinite(seconds))irPara(seconds);},
+      choose: escolherObra,
+    });
+    window.dispatchEvent(new Event("emergence-v18-ready"));
+  }
   requestAnimationFrame(quadro);
 })();
 </script>

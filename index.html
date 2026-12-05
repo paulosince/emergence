@@ -6,12 +6,13 @@
 <meta name="theme-color" content="#edf1f5">
 <title>EMERGENCE</title>
 <meta name="description" content="Experimentos de implementação da arquitetura do programa CLEAR">
-<link rel="stylesheet" href="./opening.css?v=4">
-<script src="./opening.js?v=3" defer></script>
+<link rel="stylesheet" href="./opening.css?v=5">
+<script src="./opening.js?v=5" defer></script>
+<script type="module" src="./v18-controls.js?v=5"></script>
 </head>
 <body>
 <main id="scene">
-  <iframe id="v18" title="Cóclea em luz · V18" src="./toy-experiments/v18/index.html" inert></iframe>
+  <iframe id="v18" title="Cóclea em luz · V18" src="./toy-experiments/v18/index.html?embedded=1&amp;ui=5" inert></iframe>
 </main>
 <header id="scene-chrome" class="fixed scene-header" inert aria-hidden="true">
   <div class="wrap"><div class="identity">
@@ -19,6 +20,32 @@
     <div class="wordmark"><h1>EMERGENCE</h1><p data-i="tag">Experimentos de implementação da arquitetura do programa CLEAR</p></div>
   </div></div>
 </header>
+<footer class="scene-footer" id="v18-controls" inert aria-label="Controles da visualização">
+  <div class="wrap scene-controls">
+    <div class="now-playing"><span id="v18-title"></span></div>
+    <div class="playback">
+      <div class="track">
+        <span class="track-line" aria-hidden="true"><span class="track-fill"></span></span>
+        <input id="v18-seek" type="range" min="0" max="10" step="0.01" value="0" aria-label="Posição no tempo" disabled>
+        <div class="track-times" aria-hidden="true"><span>0:00</span><span>−0:10</span></div>
+      </div>
+        <div class="transport">
+          <button type="button" disabled id="v18-back" data-control="rewind" aria-label="Voltar"><svg viewBox="0 0 40 30" width="39" height="29" fill="currentColor" aria-hidden="true"><path d="M20 6.6v16.8c0 1.8-1.8 2.8-3.3 1.9L2.2 16.8a2.1 2.1 0 0 1 0-3.6l14.5-8.5C18.2 3.8 20 4.8 20 6.6Zm19 0v16.8c0 1.8-1.8 2.8-3.3 1.9l-14.5-8.5a2.1 2.1 0 0 1 0-3.6l14.5-8.5C37.2 3.8 39 4.8 39 6.6Z"/></svg></button>
+          <button class="play" id="v18-play" type="button" disabled data-control="play" aria-label="Reproduzir"><svg viewBox="0 0 34 38" width="32" height="36" fill="currentColor" aria-hidden="true"><path d="M3 6c0-2.9 2.9-4.6 5.4-3.1l23 13.2a3.3 3.3 0 0 1 0 5.8l-23 13.2C5.9 36.6 3 34.9 3 32Z"/></svg><svg class="pause-icon" width="32" height="36" viewBox="0 0 34 38" fill="currentColor" aria-hidden="true"><rect x="5" y="3" width="8" height="32" rx="2.6"/><rect x="21" y="3" width="8" height="32" rx="2.6"/></svg></button>
+          <button type="button" disabled id="v18-forward" data-control="forward" aria-label="Avançar"><svg viewBox="0 0 40 30" width="39" height="29" fill="currentColor" aria-hidden="true"><path transform="translate(40 0) scale(-1 1)" d="M20 6.6v16.8c0 1.8-1.8 2.8-3.3 1.9L2.2 16.8a2.1 2.1 0 0 1 0-3.6l14.5-8.5C18.2 3.8 20 4.8 20 6.6Zm19 0v16.8c0 1.8-1.8 2.8-3.3 1.9l-14.5-8.5a2.1 2.1 0 0 1 0-3.6l14.5-8.5C37.2 3.8 39 4.8 39 6.6Z"/></svg></button>
+        </div>
+      </div>
+    <div class="aux">
+      <button type="button" disabled data-panel="stimuli" aria-controls="v18-sheet" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2l2-5 3 10 3-12 3 14 2-7h3"/></svg><span data-copy="stimuli">Estímulos</span></button>
+      <button type="button" disabled data-panel="config" aria-controls="v18-sheet" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h8m4 0h4M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span data-copy="config">Ajustes</span></button>
+      <button type="button" disabled data-panel="legend" aria-controls="v18-key"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.8a2.4 2.4 0 1 0 0 4.4m6-4.4a2.4 2.4 0 1 0 0 4.4"/></svg><span data-copy="legend">Legendas</span></button>
+    </div>
+  </div>
+  <section class="v18-sheet" id="v18-sheet" data-open="false" aria-hidden="true" inert aria-labelledby="v18-sheet-title">
+    <div class="v18-sheet-heading"><h2 id="v18-sheet-title"></h2><button type="button" id="v18-close" data-copy="done">Concluir</button></div>
+    <div id="v18-sheet-content"></div>
+  </section>
+</footer>
 <div id="glass" data-state="boot">
   <header class="fixed">
     <div class="wrap">
@@ -44,7 +71,16 @@
       </div>
       <section class="row reveal guide" style="--delay:2790ms">
         <h3 data-i="what">O que você vai ver</h3>
-        <p data-i="guide">Acompanhe o som chegando à cóclea e as incidências que ele gera. Use os controles da visualização para tocar, pausar e mudar o estímulo.</p>
+        <p data-i="guide">Acompanhe o som chegando à cóclea e as incidências que ele gera. Esta versão mostra a transdução, sem constituição de novas unidades.</p>
+        <section id="v18-key" aria-labelledby="v18-key-heading" tabindex="-1">
+          <h4 id="v18-key-heading" data-i="howRead">Como ler a cena</h4>
+          <ul>
+            <li><i class="key-swatch sound-key" aria-hidden="true"></i><span data-i="keySound">Amarelo: som que chega ao microfone, separado por frequência.</span></li>
+            <li><i class="key-swatch cochlea-key" aria-hidden="true"></i><span data-i="keyEar">Teclado: a cóclea, dividida em 64 faixas.</span></li>
+            <li><i class="key-swatch incidence-key" aria-hidden="true"></i><span data-i="keyIncidence">Verde: incidências excitatórias. Mais brilho indica maior magnitude.</span></li>
+          </ul>
+          <p data-i="guideGestures">Faça uma pinça para aproximar, arraste para explorar e toque duas vezes para voltar à vista completa.</p>
+        </section>
       </section>
     </section>
   </div>

@@ -1,0 +1,161 @@
+// Presentation adapter. The V18 iframe still drives the clock, sound and canvas.
+const $ = selector => document.querySelector(selector);
+const viewer = $("#v18");
+const footer = $("#v18-controls");
+const sheet = $("#v18-sheet");
+const sheetContent = $("#v18-sheet-content");
+const tabs = [...footer.querySelectorAll("[data-panel]")];
+const seek = $("#v18-seek"), play = $("#v18-play"), back = $("#v18-back"), forward = $("#v18-forward");
+const transport = [seek, play, back, forward, ...tabs];
+const times = [...footer.querySelectorAll(".track-times span")];
+const copy = {
+  pt:{stimuli:"Estímulos", config:"Ajustes", legend:"Legendas", done:"Concluir", title:"Controles da visualização", loading:"Carregando V18…", loadError:"Não consegui carregar esse estímulo.", play:"Reproduzir", pause:"Pausar", rewind:"Voltar 2 segundos", forward:"Avançar 2 segundos", progress:"Posição no tempo", choice:"Escolher estímulo", works:"Obras", tests:"Bateria de testes", condition:"Condição", ear:"Ouvido", speed:"Velocidade", zoom:"Zoom", bands:"Incidências individuais", sound:"Som", gest:"Use dois dedos para dar zoom, arraste para explorar ou toque duas vezes para ver tudo.", soundError:"O navegador não iniciou o áudio. Pause e toque em Reproduzir novamente."},
+  en:{stimuli:"Stimuli", config:"Settings", legend:"Legend", done:"Done", title:"Visualization controls", loading:"Loading V18…", loadError:"Unable to load this stimulus.", play:"Play", pause:"Pause", rewind:"Back 2 seconds", forward:"Forward 2 seconds", progress:"Playback position", choice:"Choose a stimulus", works:"Music", tests:"Test battery", condition:"Condition", ear:"Ear", speed:"Speed", zoom:"Zoom", bands:"Individual incidences", sound:"Sound", gest:"Pinch to zoom, drag to explore, or double-tap to reset the view.", soundError:"The browser did not start audio. Pause and tap Play again."}
+};
+const labels=()=>copy[document.documentElement.lang==="en"?"en":"pt"];
+const v18=()=>viewer.contentWindow?.emergenceV18;
+const inner=selector=>viewer.contentDocument?.querySelector(selector);
+const innerAll=selector=>[...(viewer.contentDocument?.querySelectorAll(selector)||[])];
+const format=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+let panel=null, opener=null, pending=false, frame=0, timer=0, scrubbing=false;
+const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+function paint(){
+  const l=labels(), api=v18();
+  if(!api){
+    transport.forEach(el=>el.disabled=true);
+    set($("#v18-title"),l.loading);
+    return;
+  }
+  const s=api.state(), ready=!(pending||s.loading);
+  transport.forEach(el=>{if(el.disabled===ready)el.disabled=!ready;});
+  if(+seek.max!==s.duration)seek.max=s.duration;
+  const t=s.duration-s.time<.005?s.duration:s.time;
+  if(!scrubbing)seek.value=t;
+  $(".track").style.setProperty("--played",`${100*t/s.duration}%`);
+  set(times[0],format(t));
+  set(times[1],"−"+format(Math.max(0,s.duration-t)));
+  set($("#v18-title"),pending?l.loading:s.title);
+  $("#v18-title").title=s.credit;
+  play.dataset.playing=String(s.playing);
+  play.setAttribute("aria-label",s.playing?l.pause:l.play);
+  if(s.playing&&!frame&&document.body.dataset.view==="main")frame=requestAnimationFrame(tick);
+}
+function tick(){frame=0;paint();}
+function connect(){
+  clearTimeout(timer);
+  if(v18()){paint();return;}
+  if(document.body.dataset.view==="main")timer=setTimeout(connect,180);
+}
+viewer.addEventListener("load",connect);
+function syncLang(){
+  const l=labels();
+  footer.setAttribute("aria-label",l.title);
+  for(const el of footer.querySelectorAll("[data-copy]"))set(el,l[el.dataset.copy]);
+  seek.setAttribute("aria-label",l.progress);
+  back.setAttribute("aria-label",l.rewind);
+  forward.setAttribute("aria-label",l.forward);
+  if(panel)renderPanel(panel);
+  paint();
+}
+new MutationObserver(syncLang).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+new MutationObserver(()=>{
+  const on=document.body.dataset.view==="main";
+  footer.inert=!on;
+  if(on)connect();
+  else {close(false); v18()?.pause(); cancelAnimationFrame(frame); clearTimeout(timer); frame=0; paint();}
+}).observe(document.body,{attributes:true,attributeFilter:["data-view"]});
+play.addEventListener("click",()=>{v18()?.toggle();paint();});
+back.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time-2);paint();});
+forward.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time+2);paint();});
+seek.addEventListener("pointerdown",()=>{scrubbing=true;});
+for(const type of ["pointerup","pointercancel"])window.addEventListener(type,()=>{scrubbing=false;paint();});
+seek.addEventListener("input",()=>{v18()?.seek(+seek.value);paint();});
+function title(text){const el=document.createElement("h3");set(el,text);return el;}
+function note(text){const el=document.createElement("p");set(el,text);return el;}
+function namedSelect(text, select){
+  const label=document.createElement("label"), span=document.createElement("span");
+  set(span,text);label.append(span,select);return label;
+}
+function copySelect(native){
+  const control=document.createElement("select");
+  control.replaceChildren(...[...native.options].map(o=>new Option(o.textContent,o.value)));
+  control.value=native.value;
+  control.addEventListener("change",()=>{native.value=control.value;native.dispatchEvent(new Event("change"));paint();});
+  return control;
+}
+function pills(name,native){
+  if(!native.length)return null;
+  const group=document.createElement("section");
+  group.append(title(name));
+  const row=document.createElement("div");row.className="v18-pills";
+  const buttons=native.map(n=>{
+    const b=document.createElement("button");b.type="button";set(b,n.hasAttribute("data-ouvido")&&document.documentElement.lang==="en"?({ambos:"Both",esq:"Left",dir:"Right"}[n.dataset.ouvido]):n.textContent);
+    const label=n.getAttribute("aria-label");if(label)b.setAttribute("aria-label",label);
+    b.addEventListener("click",()=>{
+      n.click();paint();
+      for(const [i,src] of native.entries())if(src.hasAttribute("aria-pressed"))buttons[i].setAttribute("aria-pressed",src.getAttribute("aria-pressed"));
+    });
+    if(n.hasAttribute("aria-pressed"))b.setAttribute("aria-pressed",n.getAttribute("aria-pressed"));
+    return b;
+  });
+  row.append(...buttons);group.append(row);return group;
+}
+function renderPanel(key){
+  const l=labels(), api=v18();if(!api)return;
+  set($("#v18-sheet-title"),l[key]);sheetContent.replaceChildren();
+  if(key==="stimuli"){
+    const list=document.createElement("select");
+    for(const [i,selector] of ['[aria-label="Obra"] [data-obra]','[aria-label="Bateria de testes"] [data-obra]'].entries()){
+      const group=document.createElement("optgroup");group.label=i?l.tests:l.works;
+      for(const b of innerAll(selector))group.append(new Option(b.textContent,b.dataset.obra));
+      list.append(group);
+    }
+    list.value=api.state().source;list.addEventListener("change",async()=>{
+      pending=true;list.disabled=true;paint();
+      try{await api.choose(list.value);if(panel==="stimuli"){renderPanel(panel);sheetContent.querySelector("select")?.focus();}}
+      catch{if(panel==="stimuli"){list.value=api.state().source;sheetContent.append(note(labels().loadError));}}
+      finally{pending=false;list.disabled=false;paint();}
+    });
+    sheetContent.append(namedSelect(l.choice,list),note(api.state().credit));
+    const cond=inner("#condicao");
+    if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
+  }else if(key==="config"){
+    const ear=pills(l.ear,innerAll("[data-ouvido]"));
+    if(ear)sheetContent.append(ear);
+    sheetContent.append(namedSelect(l.speed,copySelect(inner("#vel"))));
+    const zoom=pills(l.zoom,innerAll("#menos,#mais,#tudo"));
+    const bands=pills(l.bands,innerAll("#destaques button"));
+    if(zoom)sheetContent.append(zoom);
+    if(bands)sheetContent.append(bands);
+    const audio=document.createElement("label"), checkbox=document.createElement("input");
+    checkbox.type="checkbox";checkbox.checked=api.state().sound;
+    checkbox.addEventListener("change",()=>{inner("#som").click();paint();});
+    audio.className="sound-switch";audio.append(checkbox,document.createTextNode(l.sound));
+    sheetContent.append(audio);
+    if(api.state().audioError)sheetContent.append(note(l.soundError));
+  }
+}
+function open(key,button){
+  if(panel===key){close(true);return;}
+  panel=key;opener=button;renderPanel(key);
+  sheet.inert=false;sheet.setAttribute("aria-hidden","false");sheet.dataset.open="true";
+  for(const el of tabs)if(el.dataset.panel!=="legend")el.setAttribute("aria-expanded",String(el===button));
+  $("#v18-close").focus({preventScroll:true});
+}
+function close(focus){
+  if(!panel)return;
+  if(focus)opener?.focus({preventScroll:true});
+  panel=null;opener=null;sheet.inert=true;sheet.dataset.open="false";sheet.setAttribute("aria-hidden","true");
+  for(const el of tabs)if(el.dataset.panel!=="legend")el.setAttribute("aria-expanded","false");
+}
+for(const b of tabs)b.addEventListener("click",()=>{
+  if(b.dataset.panel!=="legend"){open(b.dataset.panel,b);return;}
+  $(".reopen").click();
+  const key=$("#v18-key");
+  key.focus({preventScroll:true});
+  key.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+});
+$("#v18-close").addEventListener("click",()=>close(true));
+sheet.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}});
+syncLang();
+if(document.body.dataset.view==="main"){footer.inert=false;connect();}
