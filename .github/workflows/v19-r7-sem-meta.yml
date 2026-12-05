@@ -38,6 +38,24 @@ jobs:
             sudo timeout 100 apt-get "${options[@]}" update -qq
             sudo timeout 180 apt-get "${options[@]}" install -y -qq --no-install-recommends ffmpeg
           fi
+          # A base de execução R7 antecede a publicação dos arquivos de som.
+          # Baixar só os estímulos do experimento, de um commit imutável.
+          source_sha=532889fef12262e23e4e1b55baadae4b00fc5b14
+          input_dir=toy-experiments/v19/estimulos
+          mkdir -p "$input_dir"
+          cat > saida-r7/estimulos.sha256 <<'SUMS'
+          339769c23d6849a8e4c39aa9155d67455176c2a4c115fa65162d2b9c2f01e2ca  bach-chaconne-goldstein.ogg
+          419e37656856224227086df32d6d481a00a738961e08fca9f6147e472beea53e  satie-gymnopedie1-alciatore.ogg
+          2cf45ff1a17b1b303ef11376dc492b89f3aa86d7a10300356d689e8a1330f6e9  satie-gymnopedie1-baiocchi.mp3
+          f6d3eb762d3f1ce416e0c04a8fb19f62d74b6ec6d947798e63e55fc3378bdabc  satie-gymnopedie1-coleman.mp3
+          fc88ee639dc1ddb406f7e0147522bc0b0b2f82a13ca67268d81bba4b967a0274  satie-gymnopedie1-kolodin.m4a
+          SUMS
+          while read -r digest arquivo; do
+            curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 \
+              "https://raw.githubusercontent.com/paulosince/emergence/$source_sha/$input_dir/$arquivo" \
+              -o "$input_dir/$arquivo"
+          done < saida-r7/estimulos.sha256
+          (cd "$input_dir" && sha256sum --check ../../../saida-r7/estimulos.sha256)
           {
             git rev-parse HEAD
             printf 'geometria=%s meta=%s\n' "$GEOMETRIA" "$V19_META_DISPAROS"
@@ -46,7 +64,11 @@ jobs:
             free -m
             ffmpeg -version
             python --version
-            sha256sum toy-experiments/v19/estimulos/*.{ogg,mp3,m4a}
+            printf 'origem_estímulos=%s\n' "$source_sha"
+            while read -r digest arquivo; do
+              printf '%s ' "$arquivo"
+              ffprobe -v error -show_entries format=duration -of csv=p=0 "$input_dir/$arquivo"
+            done < saida-r7/estimulos.sha256
           } > saida-r7/manifesto.txt
           python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
           python -m pip freeze >> saida-r7/manifesto.txt
@@ -92,7 +114,7 @@ jobs:
           shutil.copy2(js, o / "resultados.json")
           with np.load(p.with_suffix(".npz"), allow_pickle=False) as z:
               keep = [k for k in z.files if re.fullmatch(r"ap[1-5]_(tr|rch|u_nin|r_part)", k)]
-              keep += [k for k in ("banda", "N", "r_src", "r_dst", "r_born", "r_ok", "r_len", "r_atr", "nu0", "eu") if k in z]
+              keep += [k for k in ("banda", "N", "r_src", "r_dst", "r_born", "r_ok", "r_len", "r_atr", "nu0", "eu", "log_p") if k in z]
               assert len(keep) >= 20
               np.savez_compressed(o / "vetores-r7.npz", **{k: z[k] for k in keep})
           for ganho in d.glob("ganho-*.txt"):
