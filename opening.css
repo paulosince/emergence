@@ -29,7 +29,7 @@ body[data-view="main"] .scene-header{opacity:1;pointer-events:auto}
 .scene-header .identity{position:relative}
 .scene-header .wordmark{color:#f6f8fc}
 .scene-header .wordmark p{color:#e4ebf3}
-.view-name{position:absolute;right:0;top:1px;display:flex;align-items:flex-start;gap:5px;max-width:39%;padding:3px 0 3px 5px;color:#f2f6fb;text-align:right;font-size:clamp(12px,3.2vw,15px);font-weight:650;line-height:1.15;text-shadow:0 1px 6px #091623}
+.scene-header .identity{align-items:center;gap:10px}
 .view-name svg{flex:none;margin-top:1px;opacity:.72}
 
 #glass[data-state="closed"] .scroll{overflow:hidden;scrollbar-width:none}
@@ -52,6 +52,6 @@ body[data-view="main"] .scene-header{opacity:1;pointer-events:auto}
 #glass.dragging::before,#glass.dragging :is(.scroll,footer,.language,.wordmark){transition:none}
 #glass[data-state="leaving"]{pointer-events:none}
 body[data-peek="true"] .scene-header{opacity:1}
-.view-name{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:white}
+.view-name{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:white}
 .view-name svg{margin:0;opacity:1}
 .view-name:active{background:rgba(255,255,255,.22)}
