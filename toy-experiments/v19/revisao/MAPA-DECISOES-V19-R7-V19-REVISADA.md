@@ -51,6 +51,15 @@
 
 **Implicação para a V19′.** Não impor uma porta AND de todas as aferências que constituíram a Uint. Testar AB e ABC em condições controladas, deixando a regra de integração decidir se Y dispara. Registrar separadamente quais Upros foram percorridas, quais incidências chegaram, quais participaram da integração e se Y disparou. Passagem sem contribuição e contribuição efetiva não são o mesmo acontecimento. Disparar sem C não confirma a relação com C.
 
+**Contribuição e disparo são medidas independentes no registro.** Contribuição é por incidência, numa tentativa de integração; disparo é a saída da Uint nessa tentativa. Registrar as quatro combinações para as incidências que chegaram:
+
+| | Uint disparou | Uint não disparou |
+|---|---|---|
+| **Incidência contribuiu** | A contribuição entrou no cálculo da integração e a Uint disparou. Isso não prova que a incidência foi necessária para o disparo. | A contribuição entrou no cálculo, mas não houve disparo. |
+| **Incidência não contribuiu** | A incidência chegou, mas não entrou no cálculo daquela integração. O disparo não lhe dá crédito. | A incidência chegou, não entrou no cálculo e não houve disparo. |
+
+Não condicionar o registro de contribuição ao disparo nem marcar automaticamente todas as chegadas como participantes. Fixar no protocolo o que conta como contribuição e a qual tentativa de integração cada chegada se refere.
+
 **Evidência neurobiológica, não validação da hipótese da CLEAR.** [Golding et al. (1995)](https://pubmed.ncbi.nlm.nih.gov/7722652/) mediram somação em células octopus e [Oertel et al. (2000)](https://pmc.ncbi.nlm.nih.gov/articles/PMC34348/) registraram que uma fração das fibras podia bastar sob estimulação síncrona em fatias. [Myoga et al. (2014)](https://www.nature.com/articles/ncomms4790) mostraram que a inibição pode ajustar as defasagens favorecidas na oliva superior medial. Esses estudos motivam separar disparo de unanimidade das entradas; não sustentam por si a tese representacional nem fixam um limiar da PCRT.
 
 ### PCRT-CONFIANCA-001 · Confiança, estabilidade e consolidação
