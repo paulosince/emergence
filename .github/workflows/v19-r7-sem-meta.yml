@@ -30,6 +30,14 @@ jobs:
           GEOMETRIA: ${{ matrix.geometria }}
         run: |
           mkdir -p saida-r7
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+            if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+              options+=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+            fi
+            sudo timeout 100 apt-get "${options[@]}" update -qq
+            sudo timeout 180 apt-get "${options[@]}" install -y -qq --no-install-recommends ffmpeg
+          fi
           {
             git rev-parse HEAD
             printf 'geometria=%s meta=%s\n' "$GEOMETRIA" "$V19_META_DISPAROS"
