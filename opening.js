@@ -31,18 +31,27 @@ langs.addEventListener("click",e=>{
 });
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".language"))toggleLanguage(false);});
 function menuAccess(on){for(const el of [$(".language"),$(".scroll"),$("#glass footer")])el.inert=!on;}
+const mayLeave=()=>["menu","return","reopen"].includes(glass.dataset.state);
+function setProgress(p){glass.style.setProperty("--leave",String(p));}
 function enterScene(){
-  if(!["menu","return","reopen"].includes(glass.dataset.state))return;
-  glass.dataset.state="closed";
-  glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=false;
+  if(!mayLeave())return;
+  glass.classList.remove("dragging");
+  glass.dataset.state="leaving";
   document.body.dataset.view="main";
-  reopen.focus({preventScroll:true});
+  setProgress(1);
+  const finish=()=>{
+    glass.dataset.state="closed";
+    glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=false;
+    reopen.focus({preventScroll:true});
+  };
+  if(reduced.matches)finish();else setTimeout(finish,460);
 }
 reopen.addEventListener("click",()=>{
   // Preserve the native play control and leave the archived V18 source untouched.
   const player=viewer.contentDocument?.getElementById("play");
   if(player?.textContent.includes("Pausar"))player.click();
   viewer.inert=true;glass.inert=false;chrome.inert=true;chrome.setAttribute("aria-hidden","true");
+  setProgress(0);
   glass.dataset.state="reopen";
   delete document.body.dataset.view;
   flag.focus({preventScroll:true});
@@ -52,11 +61,46 @@ document.addEventListener("keydown",e=>{
   if(!langs.hidden){toggleLanguage(false);flag.focus();}
   else if(glass.dataset.state==="closed")reopen.click();
 });
-let touch;
-$("#glass footer").addEventListener("pointerdown",e=>{touch=[e.clientX,e.clientY];e.target.setPointerCapture?.(e.pointerId);});
-$("#glass footer").addEventListener("pointerup",e=>{if(touch&&Math.hypot(e.clientX-touch[0],e.clientY-touch[1])>24)enterScene();touch=null;});
-$("#glass footer").addEventListener("pointercancel",()=>{touch=null;});
-$(".swipe").addEventListener("click",enterScene);
+let drag=null, ignoreClickUntil=0;
+glass.addEventListener("pointerdown",e=>{
+  if(!mayLeave()||drag||!e.isPrimary||e.button!==0||e.target.closest("select, .language"))return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,when:e.timeStamp,axis:null};
+});
+glass.addEventListener("pointermove",e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=drag.x-e.clientX, dy=e.clientY-drag.y;
+  if(!drag.axis&&Math.hypot(dx,dy)>=8){
+    drag.axis=dx>0&&dx>Math.abs(dy)*1.2?"left":"other";
+    if(drag.axis==="left"){
+      glass.setPointerCapture(e.pointerId);
+      glass.classList.add("dragging");
+      document.body.dataset.peek="true";
+    }
+  }
+  if(drag.axis==="left"){
+    if(e.cancelable)e.preventDefault();
+    const width=glass.clientWidth;
+    setProgress(Math.max(0,Math.min(dx/(.52*width),.96)));
+  }
+});
+function finishDrag(e,cancelled){
+  if(!drag||e.pointerId!==drag.id)return;
+  const {x,when,axis}=drag;
+  drag=null;
+  if(axis!=="left")return;
+  const distance=x-e.clientX, width=glass.clientWidth;
+  const far=distance>=Math.min(125,width*.28);
+  const flick=distance>=48&&distance/Math.max(1,e.timeStamp-when)>.62;
+  ignoreClickUntil=performance.now()+300;
+  glass.classList.remove("dragging");
+  delete document.body.dataset.peek;
+  if(!cancelled&&(far||flick))enterScene();
+  else setProgress(0);
+}
+window.addEventListener("pointerup",e=>finishDrag(e,false));
+window.addEventListener("pointercancel",e=>finishDrag(e,true));
+glass.addEventListener("lostpointercapture",e=>finishDrag(e,true));
+$(".swipe").addEventListener("click",e=>{if(e.detail===0||performance.now()>ignoreClickUntil)enterScene();});
 const day = new Date();
 const localDay = [day.getFullYear(),day.getMonth()+1,day.getDate()].join("-");
 const replayRequested = () => new URLSearchParams(location.search).get("replay") === "1" || location.hash === "#abertura";

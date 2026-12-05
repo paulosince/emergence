@@ -39,5 +39,18 @@ body[data-view="main"] .scene-header{opacity:1;pointer-events:auto}
 #glass:is([data-state=boot],[data-state=splash]) .scroll{overflow:hidden;scrollbar-width:none}
 #scene{background:radial-gradient(ellipse at 50% 54%,#263d54,#071321 68%)}
 #v18{position:absolute;inset:0;width:100%;height:100%;border:0}
-body[data-view="main"] #v18{top:calc(env(safe-area-inset-top) + clamp(16px,4.5vh,38px) + 76px);height:calc(100% - env(safe-area-inset-top) - clamp(16px,4.5vh,38px) - 76px)}
-@media(max-height:750px){body[data-view="main"] #v18{top:calc(env(safe-area-inset-top) + 79px);height:calc(100% - env(safe-area-inset-top) - 79px)}}
+#v18{top:calc(env(safe-area-inset-top) + clamp(16px,4.5vh,38px) + 76px);height:calc(100% - env(safe-area-inset-top) - clamp(16px,4.5vh,38px) - 76px)}
+@media(max-height:750px){#v18{top:calc(env(safe-area-inset-top) + 79px);height:calc(100% - env(safe-area-inset-top) - 79px)}}
+
+/* Edge-style interactive dismissal: move the content, fade the glass. */
+#glass{--leave:0;touch-action:pan-y;user-select:none}
+#glass footer{touch-action:pan-y}
+#glass::before{opacity:calc(1 - var(--leave));transition:opacity .46s var(--easing)}
+#glass .scroll,#glass footer,#glass .language{translate:calc(var(--leave) * -32vw) 0;opacity:calc(1 - var(--leave));transition:translate .46s var(--easing),opacity .46s var(--easing)}
+#glass .wordmark{opacity:calc(1 - var(--leave));transition:opacity .46s var(--easing)}
+#glass.dragging::before,#glass.dragging :is(.scroll,footer,.language,.wordmark){transition:none}
+#glass[data-state="leaving"]{pointer-events:none}
+body[data-peek="true"] .scene-header{opacity:1}
+.view-name{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:white}
+.view-name svg{margin:0;opacity:1}
+.view-name:active{background:rgba(255,255,255,.22)}
