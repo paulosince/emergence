@@ -1,0 +1,37 @@
+# PCRT · Dessincronia, confiança, estabilidade e consolidação: investigação neurobiológica
+
+**05/12/2026 · Evidência primária e hipóteses de teste. Não é especificação de novos parâmetros.** Complementa [PCRT-DESSINCRONIA-001](PCRT-quatro-marcas-NB.md). A V19′ distingue confiança e estabilidade na Upro e em suas cabeças, usa o produto para consolidação e atribui decaimento por dessincronia condicionado pela consolidação da Upro. Essas são definições do modelo; as grandezas experimentais abaixo não são sinônimos delas.
+
+## 1. Dessincronia: não é apenas uma entrega que perdeu a janela
+
+- [Tzounopoulos et al. (2004), figs. 2–3](https://www.nature.com/articles/nn1272): no núcleo coclear dorsal de camundongos, a saída da fusiforme precedendo em 5 ms a entrada das fibras paralelas, repetidamente, induziu LTD; o mesmo ordenamento em células cartwheel não produziu a mesma resposta. [Zhao, Rubio e Tzounopoulos (2011)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3157579/) reportam ausência de LTP/LTD para o pareamento testado na aferência direta do nervo auditivo às fusiformes. Isso não exclui toda plasticidade nessa entrada.
+- [Debanne et al. (1998), fig. 6](https://pmc.ncbi.nlm.nih.gov/articles/PMC2230782/): em pares CA3→CA3 de culturas de fatias de hipocampo de rato, pareamentos pós→pré também reverteram parte de uma potenciação já induzida; cerca de 39% de redução **em relação à amplitude potenciada**, em apenas três pares. É uma ponte direta entre atraso e reversão; o ensaio não compara a resistência de sinapses com consolidações diferentes sob o mesmo atraso.
+- [Koehler e Shore (2013), DCN in vivo](https://pmc.ncbi.nlm.nih.gov/articles/PMC3858633/): em cobaias, a história de exposição a ruído alterou as regras de resposta ao pareamento auditivo–somatossensorial. Mediram mudança na resposta das unidades, não a força de uma sinapse isolada nem sua consolidação.
+- Não igualar atraso relevante, ausência da incidência, nem uso sub-limiar. A janela pós-disparo da plasticidade não é a janela de 1 ms usada para agrupar candidatas. Pareamentos repetidos não estimam perda por um único evento.
+
+## 2. Confiança: efeito da relação, não magnitude da incidência nem disparo do destino
+
+- [Kuenzel et al. (2010)](https://pubmed.ncbi.nlm.nih.gov/20525070/) distinguiram entrada pré-sináptica, resposta pós-sináptica e disparo no bulbo terminal de Held. Uma entrada pode ser transmitida e produzir potencial pós-sináptico sem acionar o disparo da célula-alvo. A taxa de disparo do destino não mede sozinha a eficácia dessa transmissão.
+- [O’Connor et al. (2007)](https://pubmed.ncbi.nlm.nih.gov/17503487/) mediram separadamente taxa de transmissões bem-sucedidas e amplitude entre os sucessos em sinapses CA3→CA1 durante plasticidade. As duas medidas podem mudar; não são o mesmo número. A confiança da PCRT tem função de peso da relação na transmissão; não deve ser renomeada como probabilidade de liberação nem como participações ÷ disparos do alvo.
+- Esses estudos não demonstram aumento biológico fixo a cada confirmação; essa atualização é decisão da CLEAR. Medir no ensaio magnitude de entrada, efeito entregue e contribuição real, sem fundi-los.
+
+## 3. Estabilidade: persistência e resistência à mudança precisam de medidas distintas
+
+- [Hill e Zito (2013)](https://pubmed.ncbi.nlm.nih.gov/23303946/): estimulação capaz de induzir LTP em espinhas recém-formadas de CA1 aumentou sua sobrevivência. O desfecho foi persistência da espinha, não a taxa de decaimento da eficácia.
+- [Wiegert e Oertner (2013)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3839749/): após LTD em culturas de fatias hipocampais, depressão funcional e remoção estrutural ocorreram em escalas diferentes; a sobrevivência das sinapses deprimidas se associou à confiabilidade de transmissão, não ao tamanho da espinha nem à amplitude do transiente de cálcio. Uma associação nesse protocolo não fixa equivalência causal entre confiabilidade e estabilidade.
+- Na V19′, estabilidade regula o decaimento da confiança por definição. Medir trajetória da confiança, sensibilidade à dessincronia e poda separadamente; não tomar idade, amplitude ou sobrevivência como substitutos automáticos da estabilidade.
+
+## 4. Consolidação: o passado muda a plasticidade, mas não sempre no sentido de proteger
+
+- [Wiegert et al. (2018), fig. 5 e suplemento 1](https://elifesciences.org/articles/39151#fig5): após LTP, o mesmo protocolo de baixa frequência induziu LTD em 6/18 sinapses, contra cerca de 70% sem plasticidade prévia naquela condição. Quando houve LTD, a proteção estrutural pôde ser desfeita; a amplitude anterior ao protocolo não predisse por si só a indução bem-sucedida no conjunto analisado. Isso apoia uma variável de susceptibilidade distinta da amplitude, não uma fórmula multiplicativa.
+- **Contraprova à generalização:** [Wagner e Alger (1998), figs. 1–4](https://pmc.ncbi.nlm.nih.gov/articles/PMC6792762/) mostraram que outro tipo de atividade prévia em CA1 de rato **facilitou** LTD e reversão de potenciação. No protocolo da fig. 1, a preparação alterou a resposta à indução sem estabelecer LTP duradoura. O histórico pode proteger ou sensibilizar, a depender do que ocorreu. [Bi e Poo (1998)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6793365/) também não encontraram dependência clara da LTD por temporização em relação à eficácia inicial no sistema que estudaram.
+- Não encontrei nos trabalhos examinados um teste que combine o pareamento pós→pré, na primeira aferência auditiva, com uma manipulação de consolidação independente da eficácia inicial. Nenhum calibra o produto, os três estados, a regra de poda em zero ou os limiares da PCRT.
+
+## Implicações para um ensaio controlado da V19′
+
+1. **Isolar a dessincronia:** partir do mesmo snapshot, usar os mesmos horários de disparo do alvo e de chegada em um ensaio controlado, e comparar entrega atrasada repetida, chegada associada dentro da integração e ausência. Incluir atraso fora da janela atribuível ao episódio, depois que essa regra for definida. Guardar defasagem, contribuição e identidade do ramo; não penalizar a mesma ocorrência como ausência e atraso.
+2. **Isolar o efeito sobre confiança:** começar com a mesma confiança e estabilidades distintas. Em cada estado, subtrair o decaimento observado no controle de mesmo tempo sem dessincronia antes de comparar a sensibilidade ao atraso. Observar tanto número de exposições até uma alteração quanto perda após a alteração, sem assumir que a proteção atua só na intensidade.
+3. **Separar classe e composição:** testar pares de confiança/estabilidade diferentes que deem o mesmo produto. Se a classe atuar apenas pelo produto, ambos compartilham a mesma classificação; a trajetória completa pode diferir porque estabilidade já regula o decaimento da confiança e confiança já afeta a entrega. Não interpretar diferenças desses mecanismos como efeito da classe.
+4. **Medir em níveis separados:** anotar estado da Upro e da cabeça afetada, magnitude entregue antes e depois, confiança, estabilidade, consolidação e eventual poda. Não assumir que a penalização de uma cabeça se propaga a todas nem que a amplitude entregue mede sobrevivência.
+
+**Proposta de sequência, não decisão de código.** Fixar primeiro o que vincula a chegada tardia ao disparo, depois escolher se maior consolidação reduz a perda, exige mais ocorrências para mudar ou produz ambos os efeitos. A evidência não escolhe automaticamente entre esses desenhos.
