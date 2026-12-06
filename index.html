@@ -6,13 +6,31 @@
 <meta name="theme-color" content="#edf1f5">
 <title>EMERGENCE</title>
 <meta name="description" content="Experimentos de implementação da arquitetura do programa CLEAR">
-<link rel="stylesheet" href="./opening.css?v=5">
-<script src="./opening.js?v=5" defer></script>
-<script type="module" src="./v18-controls.js?v=5"></script>
+<link rel="stylesheet" href="./opening.css?v=6">
+<script src="./opening.js?v=6" defer></script>
+<script type="module" src="./v18-controls.js?v=6"></script>
+<script src="./v19-results.js?v=1" defer></script>
 </head>
-<body>
+<body data-experiment="v19">
 <main id="scene">
   <iframe id="v18" title="Cóclea em luz · V18" src="./toy-experiments/v18/index.html?embedded=1&amp;ui=5" inert></iframe>
+  <section id="v19-results" class="v19-results" aria-labelledby="r7-title" inert>
+    <div class="v19-wrap">
+      <p id="r7-kicker" class="v19-kicker">V19 · Ouvido esquerdo</p>
+      <h2 id="r7-title">Transdução representacional</h2>
+      <p id="r7-intro">Como as primeiras malhas se formaram a partir das incidências da V18, sem meta de disparos.</p>
+      <div class="v19-tabs" role="group" aria-label="Disposição espacial" id="r7-tabs">
+        <button type="button" data-r7="263" aria-pressed="true">Volumétrica encurtada</button>
+        <button type="button" data-r7="790" aria-pressed="false">Volumétrica</button>
+      </div>
+      <section class="v19-facts" id="r7-facts" aria-label="Resultados agregados"></section>
+      <h3 id="r7-reads">Que parte da primeira malha voltou a ser usada?</h3>
+      <p id="r7-denom" class="v19-muted">Percentual das Upros que participaram da primeira apresentação e voltaram a participar de pelo menos uma integração em cada gravação.</p>
+      <div class="v19-rows" id="r7-rows"></div>
+      <aside class="v19-limit"><strong id="r7-limit-title">O que isso não mostra</strong><p id="r7-limit">O reuso alto inclui a Chaconne, que é outra obra. Os resultados são agregados por gravação: não mostram a sequência das chegadas nem permitem reconstruir a malha 3D em reprodução.</p></aside>
+      <p class="v19-muted" id="r7-protocol">Quatro interpretações da Gymnopédie nº 1, depois Chaconne. Cerca de 15 min de áudio, com pausas de 60 s. Dois arranjos volumétricos executados separadamente.</p>
+    </div>
+  </section>
 </main>
 <header id="scene-chrome" class="fixed scene-header" inert aria-hidden="true">
   <div class="wrap"><div class="identity">
@@ -67,9 +85,13 @@
       <p class="row reveal spatial-note" data-i="intro" style="--delay:1830ms">Como o som se transforma em incidências no sistema.</p>
       <div class="row reveal experiment" style="--delay:2310ms">
         <label class="kicker" for="experiment" data-i="choose">Demonstração</label>
-        <div class="select-wrap"><select id="experiment"><option value="v18" selected data-i="v18">Transdução de sinais sensoriais em incidências</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="select-wrap"><select id="experiment"><option value="v19" selected data-i="v19">Transdução representacional</option><option value="v18" data-i="v18">Transdução de sinais sensoriais em incidências</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
-      <section class="row reveal guide" style="--delay:2790ms">
+      <section class="row reveal guide" id="r7-guide" style="--delay:2790ms">
+        <h3 data-i="what">O que você vai ver</h3>
+        <p data-i="guide19">A malha se formou a partir de incidências do ouvido esquerdo. Explore o reuso entre quatro interpretações da Gymnopédie e uma obra diferente, a Chaconne. Os resultados são agregados por gravação, não uma reprodução 3D.</p>
+      </section>
+      <section class="row reveal guide" id="v18-guide" style="--delay:2790ms" hidden>
         <h3 data-i="what">O que você vai ver</h3>
         <p data-i="guide">Acompanhe o som chegando à cóclea e as incidências que ele gera. Esta versão mostra a transdução, sem constituição de novas unidades.</p>
         <section id="v18-key" aria-labelledby="v18-key-heading" tabindex="-1">

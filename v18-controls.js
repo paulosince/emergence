@@ -59,7 +59,7 @@ function syncLang(){
 }
 new MutationObserver(syncLang).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 new MutationObserver(()=>{
-  const on=document.body.dataset.view==="main";
+  const on=document.body.dataset.view==="main" && document.body.dataset.experiment!=="v19";
   footer.inert=!on;
   if(on)connect();
   else {close(false); v18()?.pause(); cancelAnimationFrame(frame); clearTimeout(timer); frame=0; paint();}
@@ -158,4 +158,4 @@ for(const b of tabs)b.addEventListener("click",()=>{
 $("#v18-close").addEventListener("click",()=>close(true));
 sheet.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}});
 syncLang();
-if(document.body.dataset.view==="main"){footer.inert=false;connect();}
+if(document.body.dataset.view==="main" && document.body.dataset.experiment!=="v19"){footer.inert=false;connect();}

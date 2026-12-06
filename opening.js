@@ -1,10 +1,11 @@
 "use strict";
 const $=selector=>document.querySelector(selector);
 const glass=$("#glass"), flag=$("#language-button"), langs=$("#languages"), viewer=$("#v18");
+const resultView=$("#v19-results"), experiment=$("#experiment");
 const chrome=$("#scene-chrome"), reopen=$(".reopen"), reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const copy={
-  pt:{tag:"Experimentos de implementação da arquitetura do programa CLEAR", open:"Abrir menu", menu:"Menu", heading:"Audição", intro:"Como o som se transforma em incidências no sistema.", choose:"Demonstração", v18:"Transdução de sinais sensoriais em incidências", what:"O que você vai ver", guide:"Acompanhe o som chegando à cóclea e as incidências que ele gera. Esta versão mostra a transdução, sem constituição de novas unidades.", howRead:"Como ler a cena", keySound:"Amarelo: som que chega ao microfone, separado por frequência.", keyEar:"Teclado: a cóclea, dividida em 64 faixas.", keyIncidence:"Verde: incidências excitatórias. Mais brilho indica maior magnitude.", guideGestures:"Faça uma pinça para aproximar, arraste para explorar e toque duas vezes para voltar à vista completa.", explore:"Deslize para explorar", lang:"Idioma: Brasileiro"},
-  en:{tag:"Experiments implementing the architecture of the CLEAR program", open:"Open menu", menu:"Menu", heading:"Hearing", intro:"How sound turns into incidences in the system.", choose:"Demonstration", v18:"Transduction of sensory signals into incidences", what:"What you’ll see", guide:"Follow sound as it reaches the cochlea and generates incidences. This version shows transduction without forming new units.", howRead:"How to read the scene", keySound:"Yellow: sound reaching the microphone, split by frequency.", keyEar:"Keyboard: the cochlea, divided into 64 bands.", keyIncidence:"Green: excitatory incidences. Brighter means greater magnitude.", guideGestures:"Pinch to zoom, drag to explore, and double-tap to reset the view.", explore:"Slide to explore", lang:"Language: English"}
+  pt:{tag:"Experimentos de implementação da arquitetura do programa CLEAR", open:"Abrir menu", menu:"Menu", heading:"Audição", intro:"Como o som se transforma em incidências no sistema.", choose:"Demonstração", v18:"Transdução de sinais sensoriais em incidências", v19:"Transdução representacional", guide19:"A malha se formou a partir de incidências do ouvido esquerdo. Explore o reuso entre quatro interpretações da Gymnopédie e uma obra diferente, a Chaconne. Os resultados são agregados por gravação, não uma reprodução 3D.", what:"O que você vai ver", guide:"Acompanhe o som chegando à cóclea e as incidências que ele gera. Esta versão mostra a transdução, sem constituição de novas unidades.", howRead:"Como ler a cena", keySound:"Amarelo: som que chega ao microfone, separado por frequência.", keyEar:"Teclado: a cóclea, dividida em 64 faixas.", keyIncidence:"Verde: incidências excitatórias. Mais brilho indica maior magnitude.", guideGestures:"Faça uma pinça para aproximar, arraste para explorar e toque duas vezes para voltar à vista completa.", explore:"Deslize para explorar", lang:"Idioma: Brasileiro"},
+  en:{tag:"Experiments implementing the architecture of the CLEAR program", open:"Open menu", menu:"Menu", heading:"Hearing", intro:"How sound turns into incidences in the system.", choose:"Demonstration", v18:"Transduction of sensory signals into incidences", v19:"Representational transduction", guide19:"The mesh formed from incidences from the left ear. Explore reuse across four interpretations of Gymnopédie and a distinct piece, Chaconne. Results are aggregated by recording rather than shown as 3D playback.", what:"What you’ll see", guide:"Follow sound as it reaches the cochlea and generates incidences. This version shows transduction without forming new units.", howRead:"How to read the scene", keySound:"Yellow: sound reaching the microphone, split by frequency.", keyEar:"Keyboard: the cochlea, divided into 64 bands.", keyIncidence:"Green: excitatory incidences. Brighter means greater magnitude.", guideGestures:"Pinch to zoom, drag to explore, and double-tap to reset the view.", explore:"Slide to explore", lang:"Language: English"}
 };
 const storage={
   get(key){try{return localStorage.getItem(key);}catch{return null;}},
@@ -46,7 +47,7 @@ function enterScene(axis="left"){
   setProgress(1,axis);
   const finish=()=>{
     glass.dataset.state="closed";
-    glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=false;
+    glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=experiment.value!=="v18";resultView.inert=experiment.value!=="v19";
     reopen.focus({preventScroll:true});
   };
   if(reduced.matches)finish();else setTimeout(finish,460);
@@ -55,7 +56,7 @@ reopen.addEventListener("click",()=>{
   // Preserve the native play control and leave the archived V18 source untouched.
   const player=viewer.contentDocument?.getElementById("play");
   if(player?.textContent.includes("Pausar"))player.click();
-  viewer.inert=true;glass.inert=false;chrome.inert=true;chrome.setAttribute("aria-hidden","true");
+  viewer.inert=true;resultView.inert=true;glass.inert=false;chrome.inert=true;chrome.setAttribute("aria-hidden","true");
   setProgress(0);
   glass.dataset.state="reopen";
   delete document.body.dataset.view;
@@ -152,6 +153,14 @@ function playSplash() {
     setTimeout(() => {glass.dataset.state = "menu";menuAccess(true);}, 4020);
   }, 1650);
 }
+function selectExperiment() {
+  document.body.dataset.experiment=experiment.value;
+  $("#v18-guide").hidden=experiment.value!=="v18";
+  $("#r7-guide").hidden=experiment.value!=="v19";
+}
+experiment.value=new URLSearchParams(location.search).get("experimento")==="v18"?"v18":"v19";
+experiment.addEventListener("change",selectExperiment);
+selectExperiment();
 render();
 if (replayRequested() || storage.get("emergence.splash-day") !== localDay) {
   playSplash();

@@ -101,3 +101,19 @@ body[data-view="main"] .scene-footer{opacity:1;pointer-events:auto}
 .key-swatch{display:inline-block;flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:currentColor}
 .sound-key{color:#b17600}.cochlea-key{color:#546878}.incidence-key{color:#24833a}
 #v18-key p{font-size:14px;margin-top:10px}
+
+/* V19 scientific results: aggregate observations, not simulated playback. */
+body[data-experiment="v19"] #v18,body[data-experiment="v19"] #v18-controls,body[data-experiment="v18"] #v19-results{display:none}
+.v19-results{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;color:#eef5ff;background:radial-gradient(ellipse at 80% 14%,#172c41 0,transparent 65%),#071321}
+.v19-wrap{width:min(100%,47rem);margin:auto;padding:calc(var(--header-space) + 18px) clamp(20px,5vw,42px) calc(36px + env(safe-area-inset-bottom))}
+.v19-kicker{margin:0 0 8px;color:#a8c4de;font-size:.77rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+.v19-wrap h2{font-size:clamp(2rem,7vw,3.15rem);line-height:1.03;margin:0 0 12px;letter-spacing:-.045em}
+.v19-wrap h3{margin:26px 0 6px;font-size:1.08rem}.v19-wrap p{line-height:1.55;margin:0 0 10px}.v19-muted{color:#b9cce0;font-size:.9rem}
+.v19-tabs{display:inline-flex;gap:4px;background:#ffffff12;padding:4px;border-radius:999px;margin:10px 0 15px;max-width:100%}
+.v19-tabs button{padding:7px 13px;min-height:44px;border-radius:999px;font-size:.85rem;color:#d7e5f3;transition:background .28s var(--easing),color .28s var(--easing)}
+.v19-tabs button[aria-pressed=true]{background:#c6e1f6;color:#102440;font-weight:650}
+.v19-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.v19-facts div{background:#ffffff0c;border-radius:14px;padding:12px 8px;min-width:0}
+.v19-facts strong{display:block;font-size:clamp(.94rem,4.5vw,1.45rem);letter-spacing:-.035em}.v19-facts span{font-size:.72rem;color:#c4d7ea;overflow-wrap:anywhere}
+.v19-rows{display:grid;gap:11px;margin:16px 0 22px}.v19-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.85rem}.v19-bar{grid-column:1/-1;height:5px;border-radius:999px;background:#ffffff16;overflow:hidden}.v19-bar i{display:block;height:100%;border-radius:inherit;background:#9bc8e6}.v19-row:last-child .v19-bar i{background:#f0ce8d}
+.v19-limit{margin:0 0 14px;padding:11px 13px;border-inline-start:2px solid #f0ce8d;background:#ffffff0a;border-radius:0 9px 9px 0}.v19-limit p{font-size:.85rem;color:#d1dff0;margin:4px 0 0}
+@media (prefers-reduced-motion:reduce){.v19-tabs button{transition:none}}
