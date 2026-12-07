@@ -113,22 +113,16 @@ export async function createScene(placeholder) {
   }
   function update(){
     if(!model)return;
-    const stamp=[simClock,audioClock,model.probe?.length??0].join("/");
+    const stamp=[simClock,audioClock].join("/");
     if(stamp===lastStamp)return;lastStamp=stamp;
     overwrite(dynamic.tips,model.tips??[],12,3,true);
-    overwrite(dynamic.ustr,model.structural,model.structural.length/3,3,false);
+    overwrite(dynamic.ustr,model.newStructural,model.newStructural.length/3,3,false);
     const time=simClock;
     for(let i=0;i<dynamic.uint.luz.length;i++){
       const d=time-model.units[4*i+3];
       dynamic.uint.luz[i]=d<0?-1:d<1.5?.85:0;
     }
     dynamic.uint.aLuz.needsUpdate=true;
-    const amber=[],green=[];
-    for(let i=0;i<(model.probe??[]).length;i+=4){
-      const a=model.probe; (a[i+3]?green:amber).push(a[i],a[i+1],a[i+2]);
-    }
-    overwrite(dynamic.amber,amber,480,3,false);overwrite(dynamic.green,green,480,3,false);
-    dynamic.amber.luz.fill(.71);dynamic.green.luz.fill(.76);
     for(const l of [dynamic.nerve,dynamic.links])if(l)l.material.uniforms.uT.value=time;
     light();
   }
@@ -159,15 +153,17 @@ export async function createScene(placeholder) {
       objetos=[];model=m;lastStamp="";
       cochlearBundle(m.cochlearBands??[],m.origins);
       dynamic={
-       str:mesh(allPoints(m.structural,3),v.R_USTR,2.0,cor("--ustr"),cor("--ustr"),1),
-       ustr:mesh(new Float32Array((m.structural.length/3+m.ustr.length)*3),v.R_USTR,2.2,cor("--ustr"),cor("--ustr"),1),
+       str:mesh(allPoints(m.structural,3),v.R_USTR,3.4,cor("--ustr"),cor("--ustr"),1),
+       ustr:mesh(new Float32Array(m.ustr.length*3),v.R_USTR,3.4,cor("--ustr"),cor("--ustr"),1),
        uint:mesh(allPoints(m.units,4),v.R_UINT,1.8,cor("--uint"),cor("--nova")),
-       tips:mesh(new Float32Array(36),v.R_UN,2.3,cor("--excit"),cor("--excit")),
-       amber:mesh(new Float32Array(480*3),v.R_UN,2.05,new THREE.Color("#ef9b48"),new THREE.Color("#ef9b48")),
-       green:mesh(new Float32Array(480*3),v.R_UN,2.25,new THREE.Color("#53cdb0"),new THREE.Color("#53cdb0")),
+       tips:mesh(new Float32Array(36),v.R_UN,2.3,cor("--nova"),cor("--nova")),
        nerve:lines(m.nerve,false),links:lines(m.branches,true)
       };
-      dynamic.str.visible=false;dynamic.amber.geometry.instanceCount=0;dynamic.green.geometry.instanceCount=0;
+      // The original star mesh shows a fixed sample of initial Ustrs from frame zero.
+      for(const [g,luz] of [[dynamic.str,.18],[dynamic.ustr,.30]]){
+        g.luz.fill(luz);g.aLuz.needsUpdate=true;g.material.uniforms.semNevoa.value=.45;
+      }
+      dynamic.ustr.geometry.instanceCount=0;
       focus("geral");schedule();
     },
     async audio(work){
