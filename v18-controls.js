@@ -29,7 +29,7 @@ function paint(){
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
-  transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && !tabs.includes(el));});
+  transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
   const t=s.duration-s.time<.005?s.duration:s.time;
   if(!scrubbing)seek.value=t;
@@ -49,6 +49,7 @@ function connect(){
   if(document.body.dataset.view==="main")timer=setTimeout(connect,180);
 }
 legacy.addEventListener("load",connect);replay.addEventListener("load",connect);
+window.addEventListener("emergence:dataset",paint);
 function syncLang(){
   const l=labels();
   footer.setAttribute("aria-label",l.title);
@@ -175,7 +176,7 @@ function close(focus){
 for(const b of tabs)b.addEventListener("click",()=>{
   if(b.dataset.panel!=="legend"){open(b.dataset.panel,b);return;}
   $(".reopen").click();
-  const key=$(v20On()?"#v20-key":"#v18-key");
+  const key=$(v20On()?(v18()?.state().readOnly?"#sdom-key":"#v20-key"):"#v18-key");
   key.focus({preventScroll:true});
   key.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
 });

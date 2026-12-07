@@ -6,7 +6,7 @@ const get = async file => {
   if(file.endsWith(".gz"))return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
   return response.json();
 };
-const registry=await get("ensaios.json?v=13");
+const registry=await get("ensaios.json?v=16");
 const ensaios=new Map(registry.ensaios.map(e=>[e.id,e]));
 if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw new Error("Manifesto de ensaios inválido");
 const loadCache=new Map();
@@ -123,10 +123,15 @@ function toggle(){
   launchAudio();af=requestAnimationFrame(tick);
 }
 async function choose(next){
+  dom("#cena-erro").hidden=true;
   const info=ensaios.get(next);if(!info)return;
   const n=++token;pause();
   if(!loadCache.has(next))loadCache.set(next,get(info.dados).catch(e=>{loadCache.delete(next);throw e;}));
-  const run=await loadCache.get(next);
+  let run;
+  try{run=await loadCache.get(next);}catch(error){
+    if(n===token)dom("#cena-erro").hidden=false;
+    throw error;
+  }
   if(n!==token)return;
   diagnosticMusic=info.segundosPorApresentacao??0;
   if(info.tipo==="atlas"){
@@ -147,6 +152,7 @@ async function choose(next){
   window.dispatchEvent(new Event("emergence-v18-ready"));
 }
 for(const e of ensaios.values()){
+  if(e.tipo==="atlas")continue;
   const b=document.createElement("button");b.type="button";b.textContent=e.titulo;b.dataset.obra=e.id;
   b.onclick=()=>choose(e.id);dom("#obras").append(b);
 }
@@ -179,8 +185,13 @@ dom("#tronco").onclick=()=>scene.focus("tronco");
 dom("#tudo").onclick=()=>scene.focus("geral");dom("#sala").onclick=()=>scene.focus("sala");
 dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.625);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
-await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial);
+await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial).catch(console.warn);
 window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
+  async selectView(mode){
+    const want=mode==="sdom"?"sdom-mapa":registry.inicial;
+    if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
+    else token++;
+  },
   setAtlasRegions(on){
     if(ensaios.get(key)?.tipo!=="atlas"||(!webgl&&!projected))return;
     atlasRegions=Boolean(on);scene.setAtlasRegions(atlasRegions);

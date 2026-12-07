@@ -21,7 +21,7 @@
       "id": "sdom-mapa",
       "titulo": "SDOM · Mapa de escala",
       "tipo": "atlas",
-      "dados": "mapa-sdom.json.gz",
+      "dados": "mapa-sdom.json",
       "credito": "Mapa estático, não é replay. Atlas neonatal dHCP/Schuh et al. (40 semanas), CC BY 4.0. *Núcleos cocleares e orelhas: posições de referência. Em Ajustes: Tronco e núcleos."
     }
   ]

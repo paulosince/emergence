@@ -4,8 +4,8 @@ const glass=$("#glass"), flag=$("#language-button"), langs=$("#languages"), view
 const resultView=$("#v19-results"), experiment=$("#experiment");
 const chrome=$("#scene-chrome"), reopen=$(".reopen"), reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const copy={
-  pt:{tag:"Experimentos de implementação da arquitetura do programa CLEAR", open:"Abrir menu", menu:"Menu", heading:"Audição", intro:"Como o som se transforma em incidências no sistema.", choose:"Demonstração", v18:"Transdução de sinais sensoriais em incidências", v19:"Transdução representacional", guide19:"A malha se formou a partir de incidências do ouvido esquerdo. Explore o reuso entre quatro interpretações da Gymnopédie e uma obra diferente, a Chaconne. Os resultados são agregados por gravação, não uma reprodução 3D.", what:"O que você vai ver", v20:"Bancada V20 · Diagnóstico de alcance", guide20:"Diagnóstico de bancada com o Rondó, não uma V20 consolidada. A cena 3D é a mesma entre ensaios. Em Estímulos, você escolhe os dados que ela mostra.", key20:"Estrelas rosas: amostra das Ustrs desde o início e novas Ustrs conforme surgem. Roxo: Upros em crescimento e Uints recém-criadas. A luz verde na cóclea acompanha o áudio de referência. Após a janela registrada, a cena mantém o quadro do pico enquanto a música segue. A bancada começa com as Upros já na saída da cóclea. As novas Ustrs aparecem no ponto em que a PCRT as registrou; esta rodada não simulou a expansão desde a Ustr de origem.", room20:"Pinça aproxima o ponto entre os dedos. Arraste com dois dedos para deslocar; dê dois toques para centralizar. Em Ajustes, Visão geral volta ao enquadramento inicial e Sala e fontes afasta. As ondas acompanham o áudio de referência, não medem a acústica da bancada.", guide:"Acompanhe o som chegando à cóclea e as incidências que ele gera. Esta versão mostra a transdução, sem constituição de novas unidades.", howRead:"Como ler a cena", keySound:"Amarelo: som que chega ao microfone, separado por frequência.", keyEar:"Teclado: a cóclea, dividida em 64 faixas.", keyIncidence:"Verde: incidências excitatórias. Mais brilho indica maior magnitude.", guideGestures:"Faça uma pinça para aproximar, arraste para explorar e toque duas vezes para voltar à vista completa.", explore:"Deslize para explorar", lang:"Idioma: Brasileiro"},
-  en:{tag:"Experiments implementing the architecture of the CLEAR program", open:"Open menu", menu:"Menu", heading:"Hearing", intro:"How sound turns into incidences in the system.", choose:"Demonstration", v18:"Transduction of sensory signals into incidences", v19:"Representational transduction", guide19:"The mesh formed from incidences from the left ear. Explore reuse across four interpretations of Gymnopédie and a distinct piece, Chaconne. Results are aggregated by recording rather than shown as 3D playback.", what:"What you’ll see", v20:"V20 bench · Range diagnostic", guide20:"A load test with the Rondo, not a finalized V20. The 3D scene is shared. Use Stimuli to choose which data to show.", key20:"Pink stars: a sample of the initial Ustrs, plus newly formed Ustrs as they appear. Purple: growing Upros and newly formed Uints. Green in the cochlea follows the reference audio. The peak frame is held after the recorded window while the music continues. The bench starts with Upros already at the cochlear exit. New Ustrs appear where the PCRT recorded them; this run did not simulate their growth from a parent Ustr.", room20:"Pinch to zoom around your fingers. Drag with two fingers to pan; double-tap to center. In Settings, choose Overview to reset the camera or Room to zoom out. Waves follow the reference audio, not measured room acoustics.", guide:"Follow sound as it reaches the cochlea and generates incidences. This version shows transduction without forming new units.", howRead:"How to read the scene", keySound:"Yellow: sound reaching the microphone, split by frequency.", keyEar:"Keyboard: the cochlea, divided into 64 bands.", keyIncidence:"Green: excitatory incidences. Brighter means greater magnitude.", guideGestures:"Pinch to zoom, drag to explore, and double-tap to reset the view.", explore:"Slide to explore", lang:"Language: English"}
+  pt:{tag:"Experimentos de implementação da arquitetura do programa CLEAR", open:"Abrir menu", menu:"Menu", heading:"Audição", intro:"Como o som se transforma em incidências no sistema.", choose:"Demonstração", v18:"Transdução de sinais sensoriais em incidências", v19:"Transdução representacional", guide19:"A malha se formou a partir de incidências do ouvido esquerdo. Explore o reuso entre quatro interpretações da Gymnopédie e uma obra diferente, a Chaconne. Os resultados são agregados por gravação, não uma reprodução 3D.", what:"O que você vai ver",sdom:"Mapa do SDOM",guideSdom:"Mapa de escala, sem reprodução. Em Ajustes, use Regiões cerebrais para mostrar ou ocultar o atlas, ou Tronco e núcleos para aproximar os marcos auditivos.", v20:"Bancada V20 · Diagnóstico de alcance", guide20:"Diagnóstico de bancada com o Rondó, não uma V20 consolidada. A cena 3D é a mesma entre ensaios. Em Estímulos, você escolhe os dados que ela mostra.", key20:"Estrelas rosas: amostra das Ustrs desde o início e novas Ustrs conforme surgem. Roxo: Upros em crescimento e Uints recém-criadas. A luz verde na cóclea acompanha o áudio de referência. Após a janela registrada, a cena mantém o quadro do pico enquanto a música segue. A bancada começa com as Upros já na saída da cóclea. As novas Ustrs aparecem no ponto em que a PCRT as registrou; esta rodada não simulou a expansão desde a Ustr de origem.", room20:"Pinça aproxima o ponto entre os dedos. Arraste com dois dedos para deslocar; dê dois toques para centralizar. Em Ajustes, Visão geral volta ao enquadramento inicial e Sala e fontes afasta. As ondas acompanham o áudio de referência, não medem a acústica da bancada.", guide:"Acompanhe o som chegando à cóclea e as incidências que ele gera. Esta versão mostra a transdução, sem constituição de novas unidades.", howRead:"Como ler a cena", keySound:"Amarelo: som que chega ao microfone, separado por frequência.", keyEar:"Teclado: a cóclea, dividida em 64 faixas.", keyIncidence:"Verde: incidências excitatórias. Mais brilho indica maior magnitude.", guideGestures:"Faça uma pinça para aproximar, arraste para explorar e toque duas vezes para voltar à vista completa.", explore:"Deslize para explorar", lang:"Idioma: Brasileiro"},
+  en:{tag:"Experiments implementing the architecture of the CLEAR program", open:"Open menu", menu:"Menu", heading:"Hearing", intro:"How sound turns into incidences in the system.", choose:"Demonstration", v18:"Transduction of sensory signals into incidences", v19:"Representational transduction", guide19:"The mesh formed from incidences from the left ear. Explore reuse across four interpretations of Gymnopédie and a distinct piece, Chaconne. Results are aggregated by recording rather than shown as 3D playback.", what:"What you’ll see",sdom:"SDOM map",guideSdom:"Scale map, no playback. In Settings, use Brain regions to show or hide the atlas, or Brainstem and nuclei to inspect auditory landmarks.", v20:"V20 bench · Range diagnostic", guide20:"A load test with the Rondo, not a finalized V20. The 3D scene is shared. Use Stimuli to choose which data to show.", key20:"Pink stars: a sample of the initial Ustrs, plus newly formed Ustrs as they appear. Purple: growing Upros and newly formed Uints. Green in the cochlea follows the reference audio. The peak frame is held after the recorded window while the music continues. The bench starts with Upros already at the cochlear exit. New Ustrs appear where the PCRT recorded them; this run did not simulate their growth from a parent Ustr.", room20:"Pinch to zoom around your fingers. Drag with two fingers to pan; double-tap to center. In Settings, choose Overview to reset the camera or Room to zoom out. Waves follow the reference audio, not measured room acoustics.", guide:"Follow sound as it reaches the cochlea and generates incidences. This version shows transduction without forming new units.", howRead:"How to read the scene", keySound:"Yellow: sound reaching the microphone, split by frequency.", keyEar:"Keyboard: the cochlea, divided into 64 bands.", keyIncidence:"Green: excitatory incidences. Brighter means greater magnitude.", guideGestures:"Pinch to zoom, drag to explore, and double-tap to reset the view.", explore:"Slide to explore", lang:"Language: English"}
 };
 const storage={
   get(key){try{return localStorage.getItem(key);}catch{return null;}},
@@ -47,7 +47,7 @@ function enterScene(axis="left"){
   setProgress(1,axis);
   const finish=()=>{
     glass.dataset.state="closed";
-    glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=experiment.value!=="v18";replay.inert=experiment.value!=="v20";resultView.inert=experiment.value!=="v19";
+    glass.inert=true;chrome.inert=false;chrome.setAttribute("aria-hidden","false");viewer.inert=experiment.value!=="v18";replay.inert=!usesSharedScene(experiment.value);resultView.inert=experiment.value!=="v19";
     reopen.focus({preventScroll:true});
   };
   if(reduced.matches)finish();else setTimeout(finish,460);
@@ -154,20 +154,31 @@ function playSplash() {
     setTimeout(() => {glass.dataset.state = "menu";menuAccess(true);}, 4020);
   }, 1650);
 }
-function selectExperiment() {
-  if(experiment.value==="v20"&&!replay.hasAttribute("src")){
-    const src=new URL(replay.dataset.src,location.href);
-    if(new URLSearchParams(location.search).get("mapa")==="sdom")src.searchParams.set("mapa","sdom");
-    replay.src=src; // Uma vez: trocar o ensaio não recarrega a cena.
-    replay.hidden=false;
-  }
-  document.body.dataset.experiment=experiment.value;
-  $("#v20-guide").hidden=experiment.value!=="v20";
-  $("#v18-guide").hidden=experiment.value!=="v18";
-  $("#r7-guide").hidden=experiment.value!=="v19";
+function usesSharedScene(choice){return choice==="v20"||choice==="sdom";}
+function syncSharedDataset(){
+  const choice=experiment.value;
+  if(!usesSharedScene(choice))return;
+  const api=replay.contentWindow?.emergenceReplay;
+  if(api?.selectView)api.selectView(choice).then(()=>window.dispatchEvent(new Event("emergence:dataset"))).catch(console.warn);
 }
-const inicial=new URLSearchParams(location.search).get("experimento");
-experiment.value=["v18","v20"].includes(inicial)?inicial:"v19";
+replay.addEventListener("load",syncSharedDataset);
+function selectExperiment() {
+  const choice=experiment.value, shared=usesSharedScene(choice);
+  if(shared&&!replay.hasAttribute("src")){
+    const src=new URL(replay.dataset.src,location.href);
+    if(choice==="sdom")src.searchParams.set("mapa","sdom");
+    replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
+    replay.hidden=false;
+  }else if(shared)syncSharedDataset();
+  document.body.dataset.experiment=shared?"v20":choice;
+  $("#sdom-guide").hidden=choice!=="sdom";
+  $("#v20-guide").hidden=choice!=="v20";
+  $("#v18-guide").hidden=choice!=="v18";
+  $("#r7-guide").hidden=choice!=="v19";
+}
+const query=new URLSearchParams(location.search);
+const inicial=query.get("experimento");
+experiment.value=inicial==="sdom"||(inicial==="v20"&&query.get("mapa")==="sdom")?"sdom":["v18","v20"].includes(inicial)?inicial:"v19";
 experiment.addEventListener("change",selectExperiment);
 selectExperiment();
 render();
