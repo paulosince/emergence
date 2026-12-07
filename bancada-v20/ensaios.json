@@ -1,0 +1,13 @@
+{
+  "inicial": "mozart-alcance",
+  "ensaios": [
+    {
+      "id": "mozart-alcance",
+      "titulo": "Mozart · Diagnóstico de alcance",
+      "dados": "replay-busca-mozart.json.gz",
+      "audio": "carga-mozart.mp3",
+      "nivel": "carga-mozart",
+      "segundosPorApresentacao": 11.04
+    }
+  ]
+}

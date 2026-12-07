@@ -6,14 +6,15 @@
 <meta name="theme-color" content="#edf1f5">
 <title>EMERGENCE</title>
 <meta name="description" content="Experimentos de implementação da arquitetura do programa CLEAR">
-<link rel="stylesheet" href="./opening.css?v=6">
-<script src="./opening.js?v=6" defer></script>
-<script type="module" src="./v18-controls.js?v=6"></script>
+<link rel="stylesheet" href="./opening.css?v=7">
+<script src="./opening.js?v=9" defer></script>
+<script type="module" src="./v18-controls.js?v=10"></script>
 <script src="./v19-results.js?v=1" defer></script>
 </head>
 <body data-experiment="v19">
 <main id="scene">
   <iframe id="v18" title="Cóclea em luz · V18" src="./toy-experiments/v18/index.html?embedded=1&amp;ui=5" inert></iframe>
+  <iframe id="v20-cena" class="scene-surface" title="Cena 3D do EMERGENCE" data-src="./bancada-v20/replay.html?v=6" inert hidden></iframe>
   <section id="v19-results" class="v19-results" aria-labelledby="r7-title" inert>
     <div class="v19-wrap">
       <p id="r7-kicker" class="v19-kicker">V19 · Ouvido esquerdo</p>
@@ -85,11 +86,20 @@
       <p class="row reveal spatial-note" data-i="intro" style="--delay:1830ms">Como o som se transforma em incidências no sistema.</p>
       <div class="row reveal experiment" style="--delay:2310ms">
         <label class="kicker" for="experiment" data-i="choose">Demonstração</label>
-        <div class="select-wrap"><select id="experiment"><option value="v19" selected data-i="v19">Transdução representacional</option><option value="v18" data-i="v18">Transdução de sinais sensoriais em incidências</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="select-wrap"><select id="experiment"><option value="v19" selected data-i="v19">Transdução representacional</option><option value="v18" data-i="v18">Transdução de sinais sensoriais em incidências</option><option value="v20" data-i="v20">Bancada V20 · Diagnóstico de alcance</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
       <section class="row reveal guide" id="r7-guide" style="--delay:2790ms">
         <h3 data-i="what">O que você vai ver</h3>
         <p data-i="guide19">A malha se formou a partir de incidências do ouvido esquerdo. Explore o reuso entre quatro interpretações da Gymnopédie e uma obra diferente, a Chaconne. Os resultados são agregados por gravação, não uma reprodução 3D.</p>
+      </section>
+      <section class="row reveal guide" id="v20-guide" style="--delay:2790ms" hidden>
+        <h3 data-i="what">O que você vai ver</h3>
+        <p data-i="guide20">Diagnóstico de bancada com o Rondó, não uma V20 consolidada. A cena 3D é a mesma entre ensaios. Em Estímulos, você escolhe os dados que ela mostra.</p>
+        <section id="v20-key" aria-labelledby="v20-key-heading" tabindex="-1">
+          <h4 id="v20-key-heading" data-i="howRead">Como ler a cena</h4>
+          <p data-i="key20">Nas pontas de Ustr, âmbar indica exame sem detecção; verde indica detecção de glutamato. A janela registrada é curta. Depois, o quadro do pico fica parado enquanto a música segue.</p>
+          <p data-i="room20">Em Ajustes, abra Sala e fontes para afastar. As ondas acompanham o áudio de referência, não medem a acústica da bancada.</p>
+        </section>
       </section>
       <section class="row reveal guide" id="v18-guide" style="--delay:2790ms" hidden>
         <h3 data-i="what">O que você vai ver</h3>

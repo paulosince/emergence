@@ -1,6 +1,8 @@
 // Presentation adapter. The V18 iframe still drives the clock, sound and canvas.
 const $ = selector => document.querySelector(selector);
-const viewer = $("#v18");
+const legacy = $("#v18"), replay = $("#v20-cena");
+const v20On=()=>document.body.dataset.experiment==="v20";
+const viewer=()=>v20On()?replay:legacy;
 const footer = $("#v18-controls");
 const sheet = $("#v18-sheet");
 const sheetContent = $("#v18-sheet-content");
@@ -13,9 +15,9 @@ const copy = {
   en:{stimuli:"Stimuli", config:"Settings", legend:"Legend", done:"Done", title:"Visualization controls", loading:"Loading V18…", loadError:"Unable to load this stimulus.", play:"Play", pause:"Pause", rewind:"Back 2 seconds", forward:"Forward 2 seconds", progress:"Playback position", choice:"Choose a stimulus", works:"Music", tests:"Test battery", condition:"Condition", ear:"Ear", speed:"Speed", zoom:"Zoom", bands:"Individual incidences", sound:"Sound", gest:"Pinch to zoom, drag to explore, or double-tap to reset the view.", soundError:"The browser did not start audio. Pause and tap Play again."}
 };
 const labels=()=>copy[document.documentElement.lang==="en"?"en":"pt"];
-const v18=()=>viewer.contentWindow?.emergenceV18;
-const inner=selector=>viewer.contentDocument?.querySelector(selector);
-const innerAll=selector=>[...(viewer.contentDocument?.querySelectorAll(selector)||[])];
+const v18=()=>v20On()?replay.contentWindow?.emergenceReplay:legacy.contentWindow?.emergenceV18;
+const inner=selector=>viewer().contentDocument?.querySelector(selector);
+const innerAll=selector=>[...(viewer().contentDocument?.querySelectorAll(selector)||[])];
 const format=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
 let panel=null, opener=null, pending=false, frame=0, timer=0, scrubbing=false;
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
@@ -23,7 +25,7 @@ function paint(){
   const l=labels(), api=v18();
   if(!api){
     transport.forEach(el=>el.disabled=true);
-    set($("#v18-title"),l.loading);
+    set($("#v18-title"),v20On()?(document.documentElement.lang==="en"?"Loading replay…":"Carregando o replay…"):l.loading);
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
@@ -34,7 +36,7 @@ function paint(){
   $(".track").style.setProperty("--played",`${100*t/s.duration}%`);
   set(times[0],format(t));
   set(times[1],"−"+format(Math.max(0,s.duration-t)));
-  set($("#v18-title"),pending?l.loading:s.title);
+  set($("#v18-title"),pending?(v20On()?"…":l.loading):s.title);
   $("#v18-title").title=s.credit;
   play.dataset.playing=String(s.playing);
   play.setAttribute("aria-label",s.playing?l.pause:l.play);
@@ -46,7 +48,7 @@ function connect(){
   if(v18()){paint();return;}
   if(document.body.dataset.view==="main")timer=setTimeout(connect,180);
 }
-viewer.addEventListener("load",connect);
+legacy.addEventListener("load",connect);replay.addEventListener("load",connect);
 function syncLang(){
   const l=labels();
   footer.setAttribute("aria-label",l.title);
@@ -89,7 +91,7 @@ function pills(name,native){
   group.append(title(name));
   const row=document.createElement("div");row.className="v18-pills";
   const buttons=native.map(n=>{
-    const b=document.createElement("button");b.type="button";set(b,n.hasAttribute("data-ouvido")&&document.documentElement.lang==="en"?({ambos:"Both",esq:"Left",dir:"Right"}[n.dataset.ouvido]):n.textContent);
+    const b=document.createElement("button");b.type="button";b.disabled=n.disabled;set(b,n.hasAttribute("data-ouvido")&&document.documentElement.lang==="en"?({ambos:"Both",esq:"Left",dir:"Right"}[n.dataset.ouvido]):n.textContent);
     const label=n.getAttribute("aria-label");if(label)b.setAttribute("aria-label",label);
     b.addEventListener("click",()=>{
       n.click();paint();
@@ -123,7 +125,7 @@ function renderPanel(key){
     const ear=pills(l.ear,innerAll("[data-ouvido]"));
     if(ear)sheetContent.append(ear);
     sheetContent.append(namedSelect(l.speed,copySelect(inner("#vel"))));
-    const zoom=pills(l.zoom,innerAll("#menos,#mais,#tudo"));
+    const zoom=pills(l.zoom,innerAll("#menos,#mais,#tudo,#sala"));
     const bands=pills(l.bands,innerAll("#destaques button"));
     if(zoom)sheetContent.append(zoom);
     if(bands)sheetContent.append(bands);
@@ -151,7 +153,7 @@ function close(focus){
 for(const b of tabs)b.addEventListener("click",()=>{
   if(b.dataset.panel!=="legend"){open(b.dataset.panel,b);return;}
   $(".reopen").click();
-  const key=$("#v18-key");
+  const key=$(v20On()?"#v20-key":"#v18-key");
   key.focus({preventScroll:true});
   key.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
 });

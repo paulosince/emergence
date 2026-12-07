@@ -6,9 +6,10 @@ const get = async file => {
   if(file.endsWith(".gz"))return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
   return response.json();
 };
-const DIAG="Mozart · Diagnóstico de alcance";
-const conditions={[DIAG]:"replay-busca-mozart.json.gz"};
-const labels=Object.keys(conditions), loadCache=new Map();
+const registry=await get("ensaios.json");
+const ensaios=new Map(registry.ensaios.map(e=>[e.id,e]));
+if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw new Error("Manifesto de ensaios inválido");
+const loadCache=new Map();
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true;
 const scene=await createScene(placeholder).catch(error=>{
@@ -21,12 +22,12 @@ const scene=await createScene(placeholder).catch(error=>{
 const audio=new Audio();
 audio.preload="metadata";
 audio.hidden=true;document.body.append(audio);
-let t=0, playing=false, key=labels[0], model, variant, previous=0, af=0, token=0, sound=true,audioError=false;
+let t=0, playing=false, key=registry.inicial, model, variant, previous=0, af=0, token=0, sound=true,audioError=false;
 audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFinite(audio.duration))model.duration=audio.duration;});
 let probeFrame=null, probeLabel="", graphPhase=-1;
-const diagnosticMusic=11.04;
+let diagnosticMusic=0;
 const xyz=p=>p.map(x=>x*42), stride=4, fpt=new Intl.NumberFormat("pt-BR");
-const asset=k=>new URL(k===DIAG?"carga-mozart.mp3":k.startsWith("Beethoven")?"beethoven.mp3":"mozart.mp3",import.meta.url).href;
+const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
 function adapt(run, condition){
   const starts=run.quadros[0].flatMap((p,k)=>[...xyz(p),k]);
   const initial=run.ustr_iniciais.flatMap(xyz);
@@ -48,7 +49,7 @@ function adapt(run, condition){
 }
 function state(){
   const duration=model?.duration??1;
-  const title=model?.diagnostic?"Mozart · "+(t>=diagnosticMusic?"Reapresentação":"Diagnóstico de alcance"):key+" · "+(model&&t>=model.second?"Reapresentação":"1ª apresentação");
+  const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
   return {time:t,duration,playing,title,credit:!webgl?"WebGL indisponível: imagem de referência; números e áudio são do replay":model?.diagnostic?
     "Rondó com rubato · 20 ms de entrada na PCRT · depois, quadro real congelado":
     "Ensaio de bancada · 12 Upros · trilha de referência, não som binaural da sala",
@@ -124,11 +125,12 @@ function toggle(){
   launchAudio();af=requestAnimationFrame(tick);
 }
 async function choose(next){
-  if(!Object.hasOwn(conditions,next))return;
+  const info=ensaios.get(next);if(!info)return;
   const n=++token;pause();
-  if(!loadCache.has(next))loadCache.set(next,get(conditions[next]).catch(e=>{loadCache.delete(next);throw e;}));
+  if(!loadCache.has(next))loadCache.set(next,get(info.dados).catch(e=>{loadCache.delete(next);throw e;}));
   const run=await loadCache.get(next);
   if(n!==token)return;
+  diagnosticMusic=info.segundosPorApresentacao??0;
   variant=run;model=adapt(run,next);key=next;t=0;audio.src=asset(next);audioError=false;
   probeFrame=undefined;probeLabel="";graphPhase=-1;dom("#load-probe").hidden=!model.diagnostic;
   if(model.diagnostic){
@@ -136,12 +138,12 @@ async function choose(next){
     model.peakSecond=tail.reduce((best,r)=>r.candidatas>best.candidatas||(r.candidatas===best.candidatas&&r.deteccoes>best.deteccoes)?r:best);
   }
   scene.setModel(model);scene.show(true);show();
-  scene.audio(next===DIAG?"carga-mozart":next.startsWith("Beethoven")?"beethoven":"mozart").catch(console.error);
+  scene.audio(info.nivel).catch(console.error);
   window.dispatchEvent(new Event("emergence-v18-ready"));
 }
-for(const label of labels){
-  const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.obra=label;
-  b.onclick=()=>choose(label);dom("#obras").append(b);
+for(const e of ensaios.values()){
+  const b=document.createElement("button");b.type="button";b.textContent=e.titulo;b.dataset.obra=e.id;
+  b.onclick=()=>choose(e.id);dom("#obras").append(b);
 }
 dom("#som").onclick=()=>{sound=!sound;if(sound)launchAudio();else audio.pause();};
 dom("#vel").onchange=()=>{audio.playbackRate=speed();};
@@ -150,5 +152,5 @@ scene.canvas.addEventListener("dblclick",()=>scene.focus("geral"));
 dom("#tudo").onclick=()=>scene.focus("geral");dom("#sala").onclick=()=>scene.focus("sala");
 dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.625);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
-await choose(DIAG);
-window.emergenceV18=Object.freeze({state,choose,seek,toggle,pause});
+await choose(registry.inicial);
+window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause});

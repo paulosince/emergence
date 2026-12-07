@@ -38,7 +38,7 @@ body[data-view="main"] .scene-header{opacity:1;pointer-events:auto}
 
 #glass:is([data-state=boot],[data-state=splash]) .scroll{overflow:hidden;scrollbar-width:none}
 #scene{background:radial-gradient(ellipse at 50% 54%,#263d54,#071321 68%)}
-#v18{position:absolute;inset:var(--header-space) 0 var(--footer-space);width:100%;height:calc(100% - var(--header-space) - var(--footer-space));border:0}
+#v18,#v20-cena{position:absolute;inset:var(--header-space) 0 var(--footer-space);width:100%;height:calc(100% - var(--header-space) - var(--footer-space));border:0}
 body{--header-space:calc(env(safe-area-inset-top) + clamp(16px,4.5vh,38px) + 76px);--footer-space:calc(clamp(142px,23dvh,192px) + env(safe-area-inset-bottom))}
 @media(max-height:750px){body{--header-space:calc(env(safe-area-inset-top) + 79px)}}
 /* Edge-style interactive dismissal: move the content, fade the glass. */
@@ -94,16 +94,16 @@ body[data-view="main"] .scene-footer{opacity:1;pointer-events:auto}
 .v18-pills button{padding:7px 10px;color:#edf5ff;border:1px solid #ffffff26;border-radius:999px;min-height:36px;font-size:13px}
 .v18-pills button[aria-pressed=true]{background:#ffffff20}
 #v18-sheet-content .sound-switch{display:flex;align-items:center;gap:9px;min-height:42px}
-#v18-key{margin-top:16px}
-#v18-key h4{margin:0 0 7px;font-size:14px}
+#v18-key,#v20-key{margin-top:16px}
+#v18-key h4,#v20-key h4{margin:0 0 7px;font-size:14px}
 #v18-key ul{margin:0;padding:0;list-style:none;color:var(--sub);font-size:14px;line-height:1.4}
 #v18-key li{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}
 .key-swatch{display:inline-block;flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:currentColor}
 .sound-key{color:#b17600}.cochlea-key{color:#546878}.incidence-key{color:#24833a}
-#v18-key p{font-size:14px;margin-top:10px}
+#v18-key p,#v20-key p{font-size:14px;margin-top:10px}
 
 /* V19 scientific results: aggregate observations, not simulated playback. */
-body[data-experiment="v19"] #v18,body[data-experiment="v19"] #v18-controls,body[data-experiment="v18"] #v19-results{display:none}
+body:not([data-experiment="v18"]) #v18, body:not([data-experiment="v20"]) #v20-cena, body[data-experiment="v19"] #v18-controls, body:not([data-experiment="v19"]) #v19-results{display:none}
 .v19-results{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;color:#eef5ff;background:radial-gradient(ellipse at 80% 14%,#172c41 0,transparent 65%),#071321}
 .v19-wrap{width:min(100%,47rem);margin:auto;padding:calc(var(--header-space) + 18px) clamp(20px,5vw,42px) calc(36px + env(safe-area-inset-bottom))}
 .v19-kicker{margin:0 0 8px;color:#a8c4de;font-size:.77rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
