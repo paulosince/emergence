@@ -1,5 +1,6 @@
 import {componentesV19} from "./v19-componentes.js?v=13";
-import {mapaSdom} from "./mapa-sdom.js?v=17";
+import {mapaSdom} from "./mapa-sdom.js?v=18";
+import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw new Error("Recurso da cena: "+name);
@@ -10,8 +11,8 @@ export async function createScene(placeholder) {
   placeholder.remove();
   palco.id="palco";
   const v=await componentesV19(palco), {THREE,cena,camera,ctrl,cor,bolas,tubos}=v;
-  const original=await raw("v19-origens.bin"), n=original.byteLength/13;
-  const esq=new Float32Array(original,0,3*n), bandas=new Uint8Array(original,12*n,n);
+  const cochlearReference=await loadCochlearReference();
+  const {positions:esq,bands:bandas,n}=cochlearReference;
   const dupla=new Float32Array(esq.length*2);dupla.set(esq);
   dupla.set(esq,n*3);for(let j=n*3;j<dupla.length;j+=3)dupla[j]*=-1;
   const anc=new Float32Array(192),nb=new Uint32Array(64);
@@ -176,7 +177,7 @@ export async function createScene(placeholder) {
       }
       replayLabels.concat(nucleiLabels).forEach(r=>{r.oculto=true;});
       atlasActive=true;
-      if(!atlas)atlas=mapaSdom(THREE,v,data);
+      if(!atlas)atlas=mapaSdom(THREE,v,data,cochlearReference);
       atlas.setVisible(true);focus("geral");
     },
     setModel(m){

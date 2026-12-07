@@ -1,8 +1,10 @@
+import {placeCochlea} from "./geometria-coclear.js";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {
   const ctx=canvas.getContext("2d");
-  if(!ctx)return null;
-  let data, mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
+  const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
+  if(!ctx||!ink)return null;
+  let data, cochleae=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
   const colors={frontal:[87,169,180],parietal:[167,139,213],temporal:[227,162,117],
@@ -46,6 +48,11 @@ export function mapaSdom2D(palco, canvas) {
       }
     }
     if(showRegions){
+      if(anatomy.width!==canvas.width||anatomy.height!==canvas.height){
+        anatomy.width=canvas.width;anatomy.height=canvas.height;
+      }
+      ink.setTransform(dpr,0,0,dpr,0,0);
+      ink.clearRect(0,0,w,h);
       const tris=[];
       for(const part of mesh){
         if(detail && part.id!=="tronco")continue;
@@ -65,9 +72,12 @@ export function mapaSdom2D(palco, canvas) {
       }
       tris.sort((a,b)=>a[3]-b[3]);
       for(const [A,B,C,d,c,light] of tris){
-        ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.closePath();
-        ctx.fillStyle="rgb("+c.map(x=>Math.round(x*light)).join(",")+")";ctx.fill();
+        ink.beginPath();ink.moveTo(A[0],A[1]);ink.lineTo(B[0],B[1]);ink.lineTo(C[0],C[1]);ink.closePath();
+        ink.fillStyle="rgb("+c.map(x=>Math.round(x*light)).join(",")+")";ink.fill();
       }
+      // Blend the finished anatomical projection once, not each triangle.
+      ctx.save();ctx.globalAlpha=detail?.52:.35;
+      ctx.drawImage(anatomy,0,0,w,h);ctx.restore();
     }
     const point=(p,r,fill)=>{
       const [x,y]=project(...p);
@@ -81,10 +91,12 @@ export function mapaSdom2D(palco, canvas) {
         const pinna=data.pavilions_mm[i];
         path([project(pinna[0],pinna[1]+3.8,pinna[2]),project(...p)],"#c8dbe4a0",1.2);
         point(p,.8,"#d6e4ee");
-        const c=data.cochleae_mm[i],spiral=[];
-        for(let j=0;j<=46;j++){const t=j/46,r=2.4-1.9*t,d=2*Math.PI*2.3*t;
-          spiral.push(project(c[0]+(i?1:-1)*(t-.5),c[1]+Math.cos(d)*r,c[2]+Math.sin(d)*r));}
-        path(spiral,"#c4d8c9",1.3);
+        const xyz=cochleae[i],dot=Math.max(.58,.0045*scale);
+        ctx.fillStyle="#61ad88";
+        for(let j=0;j<xyz.length;j+=3){
+          const [x,y]=project(xyz[j],-xyz[j+2],xyz[j+1]);
+          ctx.fillRect(x-dot*.5,y-dot*.5,dot,dot);
+        }
       }
     }
     const y=h*.69,x=w/2,r=scale*5;
@@ -98,7 +110,8 @@ export function mapaSdom2D(palco, canvas) {
   }
   const redraw=()=>{if(!frame)frame=requestAnimationFrame(draw);};
   new ResizeObserver(redraw).observe(palco);
-  return {setData(value){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;
+  return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;
+    cochleae=value.cochleae_mm.map((c,i)=>placeCochlea(reference,c,i));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},
     show(on){enabled=on;canvas.hidden=!on;redraw();}, setRegions(on){showRegions=!!on;redraw();},

@@ -1,4 +1,5 @@
-import {mapaSdom2D} from "./mapa-sdom-2d.js?v=17";
+import {loadCochlearReference} from "./geometria-coclear.js";
+import {mapaSdom2D} from "./mapa-sdom-2d.js?v=18";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -13,7 +14,7 @@ const loadCache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=17").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=18").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -33,7 +34,7 @@ const scene=await import("./adaptador-v19.js?v=17").then(({createScene})=>create
   configure(false);
   return {setModel(){configure(false);projection?.show(false);},
     setAtlasRegions(on){if(map)projection?.setRegions(on);},
-    setAtlas(data){configure(true);projection?.setData(data);},
+    async setAtlas(data){if(projection)projection.setData(data,await loadCochlearReference());configure(true);},
     show(on){projection?.show(on&&map);},audio(){return Promise.resolve();},time(){},
     focus(k){if(map)projection?.focus(k);},zoom(f){if(map)projection?.zoom(f);},canvas:palco};
 });
@@ -136,7 +137,9 @@ async function choose(next){
   diagnosticMusic=info.segundosPorApresentacao??0;
   if(info.tipo==="atlas"){
     model=null;key=next;t=0;audioError=false;
-    scene.setAtlas(run);scene.setAtlasRegions(atlasRegions);scene.show(true);
+    try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
+    if(n!==token)return;
+    scene.setAtlasRegions(atlasRegions);scene.show(true);
     window.dispatchEvent(new Event("emergence-v18-ready"));
     return;
   }

@@ -1,5 +1,6 @@
+import {placeCochlea} from "./geometria-coclear.js";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
-export function mapaSdom(T, v, data) {
+export function mapaSdom(T, v, data, cochlearReference) {
   if(data.schema!=="emergence.sdom-map.v1" || data.units!=="mm")throw new Error("Mapa incompatível");
   const {cena,camera,ctrl}=v, group=new T.Group();
   const toWorld=([x,y,z])=>new T.Vector3(x,z,-y);
@@ -20,7 +21,7 @@ export function mapaSdom(T, v, data) {
     const geo=new T.BufferGeometry();geo.setAttribute("position",new T.BufferAttribute(p,3));
     geo.setIndex(new T.BufferAttribute(new Uint16Array(decode(r.index)),1));geo.computeVertexNormals();geo.computeBoundingBox();
     const mat=new T.MeshStandardMaterial({color:colors[r.id],roughness:.84,side:T.DoubleSide,
-      transparent:r.id!=="tronco",opacity:r.id==="tronco"?1:r.id==="ventriculos"?.18:.57,depthWrite:r.id==="tronco"});
+      transparent:true,opacity:r.id==="tronco"?.52:r.id==="ventriculos"?.12:.30,depthWrite:r.id==="tronco"});
     const node=new T.Mesh(geo,mat);node.renderOrder=0;
     meshes[r.id]=node;group.add(node);
     const points=p.length/3;let center=new T.Vector3();
@@ -51,10 +52,11 @@ export function mapaSdom(T, v, data) {
     const tube=new T.Mesh(new T.TubeGeometry(channel,14,.62,10,false),
       new T.MeshBasicMaterial({color:white,transparent:true,opacity:.36,depthWrite:false}));
     group.add(tube);
-    const c=data.cochleae_mm[i],path=[];
-    for(let j=0;j<=54;j++){const t=j/54,ang=2*Math.PI*2.3*t,r=2.4-1.9*t;
-      path.push(toWorld([c[0]+sg*(t-.5)*1.3,c[1]+Math.cos(ang)*r,c[2]+Math.sin(ang)*r]));}
-    group.add(new T.Line(new T.BufferGeometry().setFromPoints(path),new T.LineBasicMaterial({color:0xc4d8c9})));
+    const c=data.cochleae_mm[i];
+    const cochlea=v.bolas(placeCochlea(cochlearReference,c,i),v.R_UN,1.45,v.cor("--ponto"),v.cor("--excit"));
+    // Static reference: visibility is not an incidence or a firing.
+    cochlea.luz.fill(.19);cochlea.aLuz.needsUpdate=true;
+    group.add(cochlea);
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"orelha","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is
