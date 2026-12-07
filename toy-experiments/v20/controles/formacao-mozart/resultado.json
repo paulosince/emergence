@@ -1,0 +1,254 @@
+[
+  {
+    "arquivo_de_traco_sha256": "04748395caa8f22c97d7ecc67a1ec962fdee1a610278f59e7cc40ff0a9de5a4e",
+    "atraso_ms": 0,
+    "ustr_iniciais": 213000,
+    "ustr_finais": 213000,
+    "eventos": {
+      "chegou a ponta": 1814,
+      "nasceu Upro": 12
+    },
+    "comprimentos": [
+      {
+        "lado": -1,
+        "faixa": 21,
+        "ponto": 0,
+        "t_nasceu_ms": 1.0658845,
+        "cresceu_mm": 2.08187,
+        "falta_mm": 0.53362
+      },
+      {
+        "lado": -1,
+        "faixa": 22,
+        "ponto": 1,
+        "t_nasceu_ms": 0.988352,
+        "cresceu_mm": 2.0821,
+        "falta_mm": 0.53118
+      },
+      {
+        "lado": -1,
+        "faixa": 23,
+        "ponto": 0,
+        "t_nasceu_ms": 0.8965851,
+        "cresceu_mm": 2.08167,
+        "falta_mm": 0.53099
+      },
+      {
+        "lado": -1,
+        "faixa": 24,
+        "ponto": 1,
+        "t_nasceu_ms": 0.8324064,
+        "cresceu_mm": 2.09106,
+        "falta_mm": 0.52242
+      },
+      {
+        "lado": -1,
+        "faixa": 28,
+        "ponto": 60,
+        "t_nasceu_ms": 0.7237744,
+        "cresceu_mm": 2.10029,
+        "falta_mm": 0.52769
+      },
+      {
+        "lado": -1,
+        "faixa": 32,
+        "ponto": 41,
+        "t_nasceu_ms": 0.4557034,
+        "cresceu_mm": 2.11859,
+        "falta_mm": 0.53834
+      },
+      {
+        "lado": 1,
+        "faixa": 21,
+        "ponto": 0,
+        "t_nasceu_ms": 1.0658845,
+        "cresceu_mm": 2.08187,
+        "falta_mm": 0.53362
+      },
+      {
+        "lado": 1,
+        "faixa": 22,
+        "ponto": 1,
+        "t_nasceu_ms": 0.988352,
+        "cresceu_mm": 2.0821,
+        "falta_mm": 0.53118
+      },
+      {
+        "lado": 1,
+        "faixa": 23,
+        "ponto": 0,
+        "t_nasceu_ms": 0.8965851,
+        "cresceu_mm": 2.08167,
+        "falta_mm": 0.53099
+      },
+      {
+        "lado": 1,
+        "faixa": 24,
+        "ponto": 1,
+        "t_nasceu_ms": 0.8324064,
+        "cresceu_mm": 2.09106,
+        "falta_mm": 0.52242
+      },
+      {
+        "lado": 1,
+        "faixa": 28,
+        "ponto": 60,
+        "t_nasceu_ms": 0.7237744,
+        "cresceu_mm": 2.10029,
+        "falta_mm": 0.52769
+      },
+      {
+        "lado": 1,
+        "faixa": 32,
+        "ponto": 41,
+        "t_nasceu_ms": 0.4557034,
+        "cresceu_mm": 2.11859,
+        "falta_mm": 0.53834
+      }
+    ],
+    "segmentos": 98762,
+    "sha256_entrada": "ed5f19739f1b284ed951125c3ba0ccf28b24cdf504c026ab07645a38984bd965",
+    "sha256_geometria": "d50b1c119996e91dbdf56af8cdd4ae40bf35e0ec7602503c69ccb183a576e7c9",
+    "provisorios": {
+      "cubo": 0.02,
+      "passo": 0.1,
+      "velocidade": 0.3,
+      "pulso": 20.0,
+      "ganho": 0.02,
+      "glut": 0.04,
+      "its": 0.06,
+      "alcance_ustr": 0.06,
+      "contato": 0.02,
+      "limiar_glut": 0.16,
+      "limiar_its": 0.12,
+      "expiracao_sinal": 2.0,
+      "expansao": 20.0
+    }
+  },
+  {
+    "arquivo_de_traco_sha256": "8cb8aab51f9ba2dc0e91ba2dd80e079f61c003e399e027d1167c14bdf6743327",
+    "atraso_ms": 0.45,
+    "ustr_iniciais": 213000,
+    "ustr_finais": 213000,
+    "eventos": {
+      "chegou a ponta": 1814,
+      "nasceu Upro": 12
+    },
+    "comprimentos": [
+      {
+        "lado": -1,
+        "faixa": 21,
+        "ponto": 0,
+        "t_nasceu_ms": 1.0658845,
+        "cresceu_mm": 2.08187,
+        "falta_mm": 0.53362
+      },
+      {
+        "lado": -1,
+        "faixa": 22,
+        "ponto": 1,
+        "t_nasceu_ms": 0.988352,
+        "cresceu_mm": 2.0821,
+        "falta_mm": 0.53118
+      },
+      {
+        "lado": -1,
+        "faixa": 23,
+        "ponto": 0,
+        "t_nasceu_ms": 0.8965851,
+        "cresceu_mm": 2.08167,
+        "falta_mm": 0.53099
+      },
+      {
+        "lado": -1,
+        "faixa": 24,
+        "ponto": 1,
+        "t_nasceu_ms": 0.8324064,
+        "cresceu_mm": 2.09106,
+        "falta_mm": 0.52242
+      },
+      {
+        "lado": -1,
+        "faixa": 28,
+        "ponto": 60,
+        "t_nasceu_ms": 0.7237744,
+        "cresceu_mm": 2.10029,
+        "falta_mm": 0.52769
+      },
+      {
+        "lado": -1,
+        "faixa": 32,
+        "ponto": 41,
+        "t_nasceu_ms": 0.4557034,
+        "cresceu_mm": 2.11859,
+        "falta_mm": 0.53834
+      },
+      {
+        "lado": 1,
+        "faixa": 21,
+        "ponto": 0,
+        "t_nasceu_ms": 1.5158845,
+        "cresceu_mm": 2.08185,
+        "falta_mm": 0.53364
+      },
+      {
+        "lado": 1,
+        "faixa": 22,
+        "ponto": 1,
+        "t_nasceu_ms": 1.438352,
+        "cresceu_mm": 2.08201,
+        "falta_mm": 0.53126
+      },
+      {
+        "lado": 1,
+        "faixa": 23,
+        "ponto": 0,
+        "t_nasceu_ms": 1.3465851,
+        "cresceu_mm": 2.08166,
+        "falta_mm": 0.531
+      },
+      {
+        "lado": 1,
+        "faixa": 24,
+        "ponto": 1,
+        "t_nasceu_ms": 1.2824064,
+        "cresceu_mm": 2.09105,
+        "falta_mm": 0.52243
+      },
+      {
+        "lado": 1,
+        "faixa": 28,
+        "ponto": 60,
+        "t_nasceu_ms": 1.1737744,
+        "cresceu_mm": 2.10029,
+        "falta_mm": 0.52769
+      },
+      {
+        "lado": 1,
+        "faixa": 32,
+        "ponto": 41,
+        "t_nasceu_ms": 0.9057034,
+        "cresceu_mm": 2.11873,
+        "falta_mm": 0.5382
+      }
+    ],
+    "segmentos": 98761,
+    "sha256_entrada": "ed5f19739f1b284ed951125c3ba0ccf28b24cdf504c026ab07645a38984bd965",
+    "sha256_geometria": "d50b1c119996e91dbdf56af8cdd4ae40bf35e0ec7602503c69ccb183a576e7c9",
+    "provisorios": {
+      "cubo": 0.02,
+      "passo": 0.1,
+      "velocidade": 0.3,
+      "pulso": 20.0,
+      "ganho": 0.02,
+      "glut": 0.04,
+      "its": 0.06,
+      "alcance_ustr": 0.06,
+      "contato": 0.02,
+      "limiar_glut": 0.16,
+      "limiar_its": 0.12,
+      "expiracao_sinal": 2.0,
+      "expansao": 20.0
+    }
+  }
+]
