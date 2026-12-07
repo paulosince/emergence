@@ -42,26 +42,6 @@ export async function createScene(placeholder) {
   function mesh(centres,r,min,c,active,form=0){
     const m=bolas(Float32Array.from(centres),r,min,c,active,form);cena.add(m);objetos.push(m);return m;
   }
-  // Display-only bridge. The source band comes from the sampled input;
-  // the centreline is illustrative and ends exactly where each trace starts.
-  function cochlearBundle(bands, origins) {
-    if(!bands.length || origins.length !== 8*bands.length ||
-       bands.some(b=>!Number.isInteger(b)||b<0||b>=64||!nb[b]))return;
-    const p=[],q=[];
-    for(let i=0;i<2*bands.length;i++){
-      const b=bands[i%bands.length], side=i<bands.length?-1:1;
-      const start=new THREE.Vector3(side*Math.abs(anc[3*b]),anc[3*b+1],anc[3*b+2]);
-      const end=new THREE.Vector3(...stage(...origins.slice(4*i,4*i+3)));
-      const center=new THREE.Vector3(50*side,0,0);
-      const bundleExit=new THREE.Vector3(46*side,0,0);
-      const curve=new THREE.CatmullRomCurve3([start,center,bundleExit,end]);
-      const pts=curve.getPoints(18);
-      for(let j=1;j<pts.length;j++){p.push(...pts[j-1].toArray());q.push(...pts[j].toArray());}
-    }
-    const mesh=tubos(Float32Array.from(p),Float32Array.from(q),v.W_UPRO,.95,[],
-      "gl_FragColor=vec4(vec3(0.73,0.86,0.93)*vFog,.58);",{decl:"",corpo:""});
-    cena.add(mesh);objetos.push(mesh);
-  }
   function allPoints(a,step){
     const v=[];for(let i=0;i<a.length;i+=step)v.push(...stage(a[i],a[i+1],a[i+2]));return v;
   }
@@ -151,7 +131,6 @@ export async function createScene(placeholder) {
     setModel(m){
       for(const e of objetos){cena.remove(e);e.geometry.dispose();e.material.dispose();}
       objetos=[];model=m;lastStamp="";
-      cochlearBundle(m.cochlearBands??[],m.origins);
       dynamic={
        str:mesh(allPoints(m.structural,3),v.R_USTR,3.4,cor("--ustr"),cor("--ustr"),1),
        ustr:mesh(new Float32Array(m.ustr.length*3),v.R_USTR,3.4,cor("--ustr"),cor("--ustr"),1),

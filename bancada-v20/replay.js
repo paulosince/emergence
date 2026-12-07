@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js?v=10";
+import {createScene} from "./adaptador-v19.js?v=11";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -27,7 +27,7 @@ audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFini
 let diagnosticMusic=0;
 const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
-function adapt(run, info){
+function adapt(run){
   const starts=run.quadros[0].flatMap((p,k)=>[...xyz(p),k]);
   const initial=run.ustr_iniciais.flatMap(xyz);
   const units=run.eventos.filter(e=>e.kind==="criou Uint");
@@ -40,7 +40,7 @@ function adapt(run, info){
       if(prev.some((x,j)=>x!==next[j]))history.push(...prev,...next,i*.01);
     }
   }
-  return {span:420,cochlearBands:info.faixasCoclearesPorOuvido??[],origins:starts,structural:initial,newStructural:[],units:units.flatMap(e=>[...xyz(e.p),e.t/1000]),
+  return {span:420,origins:starts,structural:initial,newStructural:[],units:units.flatMap(e=>[...xyz(e.p),e.t/1000]),
     labels:[...starts.slice(0,3),...initial.slice(0,3),...(units[0]?xyz(units[0].p):[0,0,0])],
     branches,nerve:history,fires:[],events:units.map(e=>({kind:"unit",t:e.t/1000})),
     ustr:run.eventos.filter(e=>e.kind==="criou Ustr"),frames,duration:run.diagnostico?2*diagnosticMusic:(frames.length-1)*.01,
@@ -108,7 +108,7 @@ async function choose(next){
   const run=await loadCache.get(next);
   if(n!==token)return;
   diagnosticMusic=info.segundosPorApresentacao??0;
-  model=adapt(run,info);key=next;t=0;audio.src=asset(next);audioError=false;
+  model=adapt(run);key=next;t=0;audio.src=asset(next);audioError=false;
   if(model.diagnostic){
     const tail=model.diagnostic.passos.filter(r=>r.ms>=model.second*1000);
     model.peakSecond=tail.reduce((best,r)=>r.candidatas>best.candidatas||(r.candidatas===best.candidatas&&r.deteccoes>best.deteccoes)?r:best);

@@ -4,4 +4,10 @@ A matriz de entrada usada na bancada tem seis colunas por ouvido. Na ordem grava
 
 O pré-voo já empacotava os eventos em passos de 2 ms, com um passo de trânsito de bancada. O diagnóstico inicia a simulação na saída, com posições e chegadas de entrada predefinidas; não simula a geometria nem mede a condução individual ao longo do primeiro trecho.
 
-No replay, o trecho claro que liga o centro de cada faixa ao início da respectiva trajetória é **referência visual**. Ele passa pela região central da cóclea e termina no primeiro quadro gravado, sem mover nenhum ponto registrado, sem acrescentar tempo ou incidências. O manifesto guarda a ordem das colunas; o replay não deduz a origem pela proximidade espacial. Isso não valida o feixe na PCRT. Um ensaio que passe a simular o feixe e possa alterar as condições de chegada precisa ser executado novamente.
+O traçado ilustrativo que unia as faixas às pontas iniciais foi retirado. O manifesto preserva a ordem das faixas como proveniência da entrada, não como prova de um trajeto simulado. Um ensaio que passe a simular o feixe e possa alterar as condições de chegada precisa rodar novamente.
+
+## Expansão das Ustrs neste ensaio de carga
+
+No ensaio de Mozart, a PCRT foi inicializada com 213.000 Ustrs; o replay mostra uma amostra fixa de 400. As dez novas Ustrs surgiram no primeiro episódio (8 a 28 ms no relógio da bancada). Após detecção local sem resposta de Uint, o código tentava constituir uma Uint mais perto; sem uma posição livre para ela, podia inserir outra Ustr num ponto livre mais à frente, na direção da ponta. A nova unidade entrava imediatamente na população, sem estado intermediário de expansão. O log de nascimento guardou momento, posição final e direção da ponta, mas não o corpo de origem nem quadros de expansão.
+
+O replay mostra apenas o estado e o instante registrados. Para demonstrar expansão causal, o próximo ensaio deve registrar a Ustr e a ponta de origem, o início da expansão e o momento em que a nova Ustr passa a atuar. Não usar o ID de auditoria como canal causal. Implementar um intervalo de expansão mudará quando a nova Ustr pode detectar; requer uma rodada nova, não interpolação visual.
