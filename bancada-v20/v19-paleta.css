@@ -1,0 +1,24 @@
+:root {
+  /* Mesmo mundo visual da V0.18 ("Cóclea em luz"): fundo escuro, luzes. */
+  --fundo: #04070a;
+  --palco: #050a0d;
+  --linha: #1a2428;
+  --texto: #d7e3df;
+  --apagado: #7d8f8a;
+  --excit: #39ff14;      /* incidência excitatória (decisão do responsável) */
+  --som: #ffd23f;        /* som chegando */
+  --eletrico: #eef3ff;   /* sinal elétrico do microfone: cor PROVISÓRIA, a confirmar com o responsável */
+  --inib: #ff3b3b;       /* incidência inibitória */
+  --nova: #b45cff;       /* nova constituição */
+  --acesso: #3d7bff;     /* acesso a constituição existente */
+  --modif: #29e7ff;      /* modificação do que existe */
+  --ponto: #8fa09b;      /* ponto transdutivo em repouso: cor neutra, não decidida */
+  --ustr: #a26b80;       /* Ustr: cor provisória (rosa-acinzentado), mantida pelo responsável em 27/11 */
+  --grade: #2b3c3a;      /* arestas dos cubos (só de perto) */
+  --uint: #cfd6d4;       /* Uint e ramo já formados: cor PROVISÓRIA (neutra), a confirmar */
+  --corpo: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --cartao: #17242c;     /* cinza azulado, mais claro que o fundo */
+  --neon: #39ff14;
+  color-scheme: dark;
+}
