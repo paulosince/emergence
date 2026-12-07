@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js";
+import {createScene} from "./adaptador-v19.js?v=8";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -6,7 +6,7 @@ const get = async file => {
   if(file.endsWith(".gz"))return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
   return response.json();
 };
-const registry=await get("ensaios.json");
+const registry=await get("ensaios.json?v=8");
 const ensaios=new Map(registry.ensaios.map(e=>[e.id,e]));
 if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw new Error("Manifesto de ensaios inválido");
 const loadCache=new Map();
@@ -28,7 +28,7 @@ let probeFrame;
 let diagnosticMusic=0;
 const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
-function adapt(run, condition){
+function adapt(run, info){
   const starts=run.quadros[0].flatMap((p,k)=>[...xyz(p),k]);
   const initial=run.ustr_iniciais.flatMap(xyz);
   const units=run.eventos.filter(e=>e.kind==="criou Uint");
@@ -41,7 +41,7 @@ function adapt(run, condition){
       if(prev.some((x,j)=>x!==next[j]))history.push(...prev,...next,i*.01);
     }
   }
-  return {span:420,origins:starts,structural:initial,units:units.flatMap(e=>[...xyz(e.p),e.t/1000]),
+  return {span:420,cochlearBands:info.faixasCoclearesPorOuvido??[],origins:starts,structural:initial,units:units.flatMap(e=>[...xyz(e.p),e.t/1000]),
     labels:[...starts.slice(0,3),...initial.slice(0,3),...(units[0]?xyz(units[0].p):[0,0,0])],
     branches,nerve:history,fires:[],events:units.map(e=>({kind:"unit",t:e.t/1000})),
     ustr:run.eventos.filter(e=>e.kind==="criou Ustr"),frames,duration:run.diagnostico?2*diagnosticMusic:(frames.length-1)*.01,
@@ -113,7 +113,7 @@ async function choose(next){
   const run=await loadCache.get(next);
   if(n!==token)return;
   diagnosticMusic=info.segundosPorApresentacao??0;
-  variant=run;model=adapt(run,next);key=next;t=0;audio.src=asset(next);audioError=false;
+  variant=run;model=adapt(run,info);key=next;t=0;audio.src=asset(next);audioError=false;
   probeFrame=undefined;
   if(model.diagnostic){
     const tail=model.diagnostic.passos.filter(r=>r.ms>=model.second*1000);
