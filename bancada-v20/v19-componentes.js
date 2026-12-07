@@ -33,21 +33,27 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.4, 0.55);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const ctrl = new OrbitControls(camera, render.domElement);
-ctrl.enableDamping = true; ctrl.minDistance = 0.01; ctrl.maxDistance = 4000; ctrl.zoomSpeed = 1.4;
-// Navegação de precisão no Sdom: distância focal em mm. A partir de 1 mm, velocidades originais.
-// OrbitControls já escala a translação pela distância; a redução adicional é mais suave que a da rotação.
+// Camera distances are display units (mm); these constants do not modify the replay.
+const MIN_ORBIT = 0.0005;
+ctrl.enableDamping = true;
+ctrl.minDistance = MIN_ORBIT;
+ctrl.maxDistance = 4000;
+ctrl.zoomToCursor = true;
+ctrl.screenSpacePanning = true;
 function ajustarSensibilidadeCamera() {
   const dist = camera.position.distanceTo(ctrl.target);
-  const fator = Math.min(1, dist / 1.0);
-  ctrl.rotateSpeed = Math.max(0.05, fator);
-  ctrl.panSpeed = Math.max(0.12, Math.sqrt(fator));
+  const scale = THREE.MathUtils.smoothstep(Math.log10(Math.max(dist, MIN_ORBIT)), Math.log10(.1), Math.log10(80));
+  ctrl.rotateSpeed = .035 + .865 * scale;
+  ctrl.zoomSpeed = .55 + .85 * scale;
+  // Three.js already scales pan to distance. Do not slow it a second time.
+  ctrl.panSpeed = 1.2;
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
 ajustarSensibilidadeCamera();
 
 // Uniformes comuns: tamanho de um pixel no mundo (por unidade de profundidade), foco (distância da órbita) e cor de fundo (névoa).
 const COMUM = { uPix: { value: 0.001 }, uFoco: { value: 100 }, uFundo: { value: cor("--palco") }, uMinU: { value: 1.5 }, uRU: { value: 0.01 } };
-const NEVOA = `float dd = max(0.0, -mv.z - uFoco) / (uFoco * 6.0); vFog = exp(-dd * dd);`;
+const NEVOA = `float dd = max(0.0, -mv.z - uFoco) / (max(uFoco * 6.0, 0.35)); vFog = exp(-dd * dd);`;
 
 // (1) unidades como bolas: cartões que sempre olham para a câmera, sombreados como esferas; tamanho real no mundo,
 //     com mínimo em pixels para continuarem visíveis de longe
@@ -341,13 +347,21 @@ function quadroV19() {
   const tmp = new THREE.Vector3();
   ctrl.update();
   const dist = camera.position.distanceTo(ctrl.target);
-  camera.near = dist / 400; camera.far = Math.max(dist * 4000, 6000); camera.updateProjectionMatrix();
+  const near = Math.max(0.000005,dist/500);
+  const far = Math.max(6000,dist * 4000);
+  if(near!==camera.near || far!==camera.far){camera.near=near;camera.far=far;camera.updateProjectionMatrix();}
+  // Exterior landmarks remain available at overview scale; at inspection scale
+  // they must not overlap the cochlea or flood it with bloom.
+  const exterior = !(dist<13 && Math.abs(ctrl.target.x)<95 &&
+    Math.abs(ctrl.target.y)<35 && Math.abs(ctrl.target.z)<55);
+  mics.visible=altos.visible=ondas.visible=exterior;
+  bloom.strength=.7*THREE.MathUtils.smoothstep(dist,1,35);
   COMUM.uFoco.value = dist;
   composer.render();
   const w = palco.clientWidth, h = palco.clientHeight, postos = [];
   for (const r of rotulos) {
     tmp.copy(r.v).project(camera);
-    let vis = !r.oculto && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && camera.position.distanceTo(r.v) <= r.ate;
+    let vis = !r.oculto && tmp.z >= -1 && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && camera.position.distanceTo(r.v) <= r.ate && (exterior || !r.d.textContent.match(/^(Fonte sonora|Microfone)/));
     const x = (tmp.x + 1) / 2 * w, y = (1 - tmp.y) / 2 * h;
     if (vis) for (const p of postos) if (Math.abs(p.x - x) < (p.w + r.w) / 2 && Math.abs(p.y - y) < 15) { vis = false; break; }
     r.d.style.display = vis ? "" : "none";

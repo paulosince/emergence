@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js?v=8";
+import {createScene} from "./adaptador-v19.js?v=9";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -130,7 +130,28 @@ for(const e of ensaios.values()){
 dom("#som").onclick=()=>{sound=!sound;if(sound)launchAudio();else audio.pause();};
 dom("#vel").onchange=()=>{audio.playbackRate=speed();};
 dom("#play").onclick=toggle;
-scene.canvas.addEventListener("dblclick",()=>scene.focus("geral"));
+if(webgl){
+  // Use one path for mouse and touch; a pinch or drag cannot count as a tap.
+  const down=new Map();let last=null;
+  scene.canvas.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    down.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),moved:false});
+    if(down.size>1){last=null;for(const p of down.values())p.moved=true;}
+  });
+  scene.canvas.addEventListener("pointermove",e=>{
+    const p=down.get(e.pointerId);
+    if(p&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>7){p.moved=true;last=null;}
+  });
+  scene.canvas.addEventListener("pointercancel",e=>{down.delete(e.pointerId);last=null;});
+  scene.canvas.addEventListener("pointerup",e=>{
+    const p=down.get(e.pointerId);down.delete(e.pointerId);
+    const now=performance.now();
+    if(!p||p.moved||now-p.t>310)return;
+    if(last&&now-last.t<=330&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<=24){
+      last=null;scene.centerAt(e.clientX,e.clientY);
+    }else last={t:now,x:e.clientX,y:e.clientY};
+  });
+}
 dom("#tudo").onclick=()=>scene.focus("geral");dom("#sala").onclick=()=>scene.focus("sala");
 dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.625);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});

@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js";
+import {componentesV19} from "./v19-componentes.js?v=9";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw new Error("Recurso da cena: "+name);
@@ -137,6 +137,18 @@ export async function createScene(placeholder) {
     const k=Math.max(1,(name==="sala"?1.45:1.1)/Math.max(.25,camera.aspect));
     ctrl.target.set(...target);camera.position.set(...p.map((v,i)=>target[i]+(v-target[i])*k));ctrl.update();schedule();
   }
+  function centerAt(x,y){
+    const box=v.canvas.getBoundingClientRect();
+    if(!box.width||!box.height)return;
+    camera.updateMatrixWorld();
+    const ray=new THREE.Raycaster(), normal=camera.getWorldDirection(new THREE.Vector3());
+    ray.setFromCamera(new THREE.Vector2((x-box.left)*2/box.width-1,1-(y-box.top)*2/box.height),camera);
+    const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,ctrl.target);
+    const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());
+    if(!hit)return;
+    camera.position.add(hit.clone().sub(ctrl.target));
+    ctrl.target.copy(hit);ctrl.update();schedule();
+  }
   function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{frame=0;update();v.quadroV19();});}
   ctrl.addEventListener("change",schedule);
   new ResizeObserver(()=>{v.tamanho();schedule();}).observe(palco);
@@ -164,7 +176,7 @@ export async function createScene(placeholder) {
     },
     time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
-    focus,zoom(f){camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();},
+    focus,centerAt,zoom(f){camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();},
     canvas:v.canvas
   };
 }
