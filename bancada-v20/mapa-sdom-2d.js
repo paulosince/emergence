@@ -1,10 +1,11 @@
+import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {placeCochlea} from "./geometria-coclear.js";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {
   const ctx=canvas.getContext("2d");
   const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
   if(!ctx||!ink)return null;
-  let data, cochleae=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
+  let data, population=[], cochleae=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
   const colors={frontal:[87,169,180],parietal:[167,139,213],temporal:[227,162,117],
@@ -82,8 +83,24 @@ export function mapaSdom2D(palco, canvas) {
     const point=(p,r,fill)=>{
       const [x,y]=project(...p);
       ctx.beginPath();ctx.arc(x,y,r*scale,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();return [x,y];};
+    const [rx,ry,rz]=eixosNucleo(data.cn_reference_mm3);
     for(const [i,p] of data.nuclei_mm.entries()){
-      const [x,y]=point(p,1.25,"#ffcb81");
+      const [x,y]=project(...p);
+      if(showRegions){
+        const sx=scale*Math.hypot(rx*ca,ry*sa), sy=scale*Math.hypot(rx*sa*sb,ry*ca*sb,rz*cb);
+        ctx.beginPath();ctx.ellipse(x,y,sx,sy,0,0,2*Math.PI);ctx.strokeStyle="#ffcb8155";ctx.lineWidth=.8;ctx.stroke();
+      }
+      const xyz=population[i], n=ustrVisiveis(scale), radius=Math.max(.65,USTR_RAIO_MM*scale);
+      ctx.fillStyle="#f58dbb";ctx.beginPath();
+      for(let j=0;j<3*n;j+=3){
+        const [u,v]=project(xyz[j],xyz[j+1],xyz[j+2]);
+        if(u<-radius||v<-radius||u>w+radius||v>h+radius)continue;
+        if(radius<1.5){ctx.rect(u-radius/2,v-radius/2,radius,radius);continue;}
+        for(let k=0;k<12;k++){
+          const theta=k*Math.PI/6,r=k%2?radius*.32:radius;
+          if(k===0)ctx.moveTo(u+r,v);else ctx.lineTo(u+r*Math.cos(theta),v+r*Math.sin(theta));
+        }ctx.closePath();
+      }ctx.fill();
       if(detail)label(i?"Núcleo coclear D*":"Núcleo coclear E*",x+(i?-4:4),y+(i?24:-12),"#ffcb81");
     }
     if(!detail){
@@ -110,7 +127,7 @@ export function mapaSdom2D(palco, canvas) {
   }
   const redraw=()=>{if(!frame)frame=requestAnimationFrame(draw);};
   new ResizeObserver(redraw).observe(palco);
-  return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;
+  return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;population=ustrIniciais(value);
     cochleae=value.cochleae_mm.map((c,i)=>placeCochlea(reference,c,i));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},

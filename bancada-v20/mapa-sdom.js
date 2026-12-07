@@ -1,3 +1,4 @@
+import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {placeCochlea} from "./geometria-coclear.js";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 export function mapaSdom(T, v, data, cochlearReference) {
@@ -36,10 +37,19 @@ export function mapaSdom(T, v, data, cochlearReference) {
     const m=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color:hex,roughness:.73}));
     m.position.copy(toWorld(pt));m.scale.set(size[0],size[2],size[1]);m.renderOrder=5;group.add(m);return m;
   };
-  const side=x=>x===0?"E":"D", [ra,rb]=[1.12,1.64],rc=3*data.cn_reference_mm3/(4*Math.PI*ra*rb);
+  const side=x=>x===0?"E":"D", [ra,rb,rc]=eixosNucleo(data.cn_reference_mm3);
+  const nuclei=[],ustrs=[], population=ustrIniciais(data);
   data.nuclei_mm.forEach((p,i)=>{
-    const m=marker(p,[ra,rb,rc],0xffcb81);
-    label(labels,m.position.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
+    const center=toWorld(p);
+    const ball=new T.SphereGeometry(1,20,12);
+    const m=new T.Mesh(ball,new T.MeshBasicMaterial({color:0xffcb81,transparent:true,opacity:.065,depthWrite:false}));
+    m.position.copy(center);m.scale.set(ra,rc,rb);group.add(m);nuclei.push(m);
+    const ras=population[i], world=new Float32Array(ras.length);
+    for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
+    const color=v.cor("--ustr");
+    const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,1);
+    points.luz.fill(.56);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center});
+    label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
   const white=0xc8dbe4;
   data.microphones_mm.forEach((p,i)=>{
@@ -96,6 +106,13 @@ export function mapaSdom(T, v, data, cochlearReference) {
     const pos=camera.position,s=((pos.x/head.x)**2+((pos.y-head.cy)/head.y)**2+((pos.z-head.cz)/head.z)**2);
     const outside=pos.y<head.base || s>1;
     shell.visible=visible&&mode==="mapa"&&outside;
+    for(const nucleus of nuclei)nucleus.visible=regionsVisible;
+    const view=camera.getWorldDirection(new T.Vector3());
+    for(const {points,center} of ustrs){
+      const depth=Math.max(.05,(center.x-pos.x)*view.x+(center.y-pos.y)*view.y+(center.z-pos.z)*view.z);
+      const pxPerMm=v.canvas.clientHeight/(2*Math.tan(camera.fov*Math.PI/360)*depth);
+      points.geometry.instanceCount=ustrVisiveis(pxPerMm);
+    }
     for(const [k,obj] of Object.entries(meshes))obj.visible=regionsVisible&&(mode==="mapa"||k==="tronco");
     for(const x of labels)x.r.oculto=!visible || (!regionsVisible && x.kind in meshes) || !(mode==="tronco"?["tronco","nucleo","regua"].includes(x.kind):
       onlyGross.has(x.kind)||["nucleo","orelha","regua"].includes(x.kind));
