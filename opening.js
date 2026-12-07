@@ -179,3 +179,29 @@ if (replayRequested() || storage.get("emergence.splash-day") !== localDay) {
 
 addEventListener("hashchange",() => { if (location.hash === "#abertura") playSplash(); });
 addEventListener("pageshow",event => { if (event.persisted && replayRequested()) playSplash(); });
+
+let cubeFrame = 0;
+const cube = $("#gesture-cube path");
+const points = Array.from({length:8},(_,i)=>[i&1?1:-1,i&2?1:-1,i&4?1:-1]);
+function drawCube(t) {
+  cubeFrame=0;
+  const yaw = t / 720, pitch = .49 + .22 * Math.sin(t / 950);
+  const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+  const coords = points.map(([x,y,z]) => {
+    const a=x*cy+z*sy, b=z*cy-x*sy, c=y*cp-b*sp, d=y*sp+b*cp;
+    const k=7.4/(1+d*.08);
+    return [16+a*k,16+c*k].map(x=>x.toFixed(2)).join(" ");
+  });
+  let path="";
+  for (let i=0;i<8;i++) for (const bit of [1,2,4]) if ((i&bit)===0) path+="M"+coords[i]+"L"+coords[i|bit];
+  cube.setAttribute("d",path);
+  if (cubeIsVisible() && !reduced.matches) cubeFrame=requestAnimationFrame(drawCube);
+}
+const cubeIsVisible=()=>document.body.dataset.view==="main" && !replay.hidden && document.body.dataset.experiment==="v20";
+function syncGestureCube(){
+  if(cubeFrame)cancelAnimationFrame(cubeFrame);
+  cubeFrame=0;
+  if(cubeIsVisible()&&!reduced.matches)cubeFrame=requestAnimationFrame(drawCube);
+}
+new MutationObserver(syncGestureCube).observe(document.body,{attributes:true,attributeFilter:["data-view","data-experiment"]});
+reduced.addEventListener?.("change",syncGestureCube);

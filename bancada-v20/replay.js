@@ -24,9 +24,9 @@ audio.preload="metadata";
 audio.hidden=true;document.body.append(audio);
 let t=0, playing=false, key=registry.inicial, model, variant, previous=0, af=0, token=0, sound=true,audioError=false;
 audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFinite(audio.duration))model.duration=audio.duration;});
-let probeFrame=null, probeLabel="", graphPhase=-1;
+let probeFrame;
 let diagnosticMusic=0;
-const xyz=p=>p.map(x=>x*42), stride=4, fpt=new Intl.NumberFormat("pt-BR");
+const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
 function adapt(run, condition){
   const starts=run.quadros[0].flatMap((p,k)=>[...xyz(p),k]);
@@ -64,27 +64,9 @@ function diagnose(){
   const elapsed=(t-phase*diagnosticMusic)*1000-q.origem_ms;
   const freeze=elapsed>=model.second*1000;
   const row=elapsed<0?null:freeze?(phase?model.peakSecond:q.pico):steps[Math.min(steps.length-1,Math.max(0,Math.floor(elapsed/2+1e-9)))];
-  if(graphPhase!==phase){
-    graphPhase=phase;
-    const max=Math.max(...steps.map(a=>a.candidatas),1);
-    for(const [slug,field] of [["candidatas","candidatas"],["deteccoes","deteccoes"]]){
-      const d=steps.map((a,i)=>(i?"L":"M")+(330*i/Math.max(1,steps.length-1)).toFixed(1)+","+(34-31*a[field]/max).toFixed(1)).join(" ");
-      dom("#load-linha-"+slug).setAttribute("d",d);
-    }
-  }
-  const graphX=Math.max(0,Math.min(330,330*((row?.ms??base)-base)/(model.second*1000-2)));
-  for(const a of ["x1","x2"])dom("#load-ponteiro").setAttribute(a,graphX);
-  const phaseName=phase?"Reapresentação":"1ª apresentação";
-  const label=elapsed<0?phaseName+" · antes da janela do teste":freeze?phaseName+" · pico congelado":phaseName+" · busca registrada";
-  if(row!==probeFrame||label!==probeLabel){
-    probeFrame=row;probeLabel=label;
+  if(row!==probeFrame){
+    probeFrame=row;
     model.probe=row?.amostra.flatMap(p=>[...xyz(p.slice(0,3)),p[3]])??[];
-    dom("#load-estado").textContent=label;
-    dom("#load-candidatas").textContent=row?fpt.format(row.candidatas)+" pontas examinadas no total":"Aguardando a entrada das incidências.";
-    dom("#load-ativas").textContent=row?fpt.format(row.deteccoes)+" detectaram glutamato":"";
-    dom("#load-nota").textContent=freeze?
-      "A música continua, mas a cena fica no quadro gravado. Pontos: âmbar só examinadas, verde detectaram.":
-      "Entrada: 20 ms do Rondó, a partir de "+q.origem_ms+" ms. Pontos são uma amostra; números são totais.";
   }
   return row?row.ms/1000:base/1000;
 }
@@ -132,7 +114,7 @@ async function choose(next){
   if(n!==token)return;
   diagnosticMusic=info.segundosPorApresentacao??0;
   variant=run;model=adapt(run,next);key=next;t=0;audio.src=asset(next);audioError=false;
-  probeFrame=undefined;probeLabel="";graphPhase=-1;dom("#load-probe").hidden=!model.diagnostic;
+  probeFrame=undefined;
   if(model.diagnostic){
     const tail=model.diagnostic.passos.filter(r=>r.ms>=model.second*1000);
     model.peakSecond=tail.reduce((best,r)=>r.candidatas>best.candidatas||(r.candidatas===best.candidatas&&r.deteccoes>best.deteccoes)?r:best);
