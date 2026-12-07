@@ -129,3 +129,10 @@ body[data-experiment="v20"] .scene-controls{position:relative}
 body[data-experiment="v20"] .now-playing{padding-right:74px;min-height:31px}
 body[data-view="main"][data-experiment="v20"] .scene-footer{pointer-events:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 body[data-view="main"][data-experiment="v20"] .scene-footer :is(button,.track input){pointer-events:auto}
+
+#v18-sheet-content .region-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:4px 0;font-size:15px;color:#f6f8fc;text-align:left;filter:none}
+.region-switch-track{display:block;position:relative;width:42px;height:25px;flex:none;border-radius:999px;background:#394755;transition:background .2s ease}
+.region-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #05111f70;transition:transform .2s ease}
+.region-switch[aria-checked="true"] .region-switch-track{background:#387969}
+.region-switch[aria-checked="true"] .region-switch-track::before{transform:translateX(17px)}
+@media(prefers-reduced-motion:reduce){.region-switch-track,.region-switch-track::before{transition:none}}

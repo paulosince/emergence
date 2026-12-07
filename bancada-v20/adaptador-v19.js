@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=13";
-import {mapaSdom} from "./mapa-sdom.js";
+import {mapaSdom} from "./mapa-sdom.js?v=14";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw new Error("Recurso da cena: "+name);
@@ -168,6 +168,7 @@ export async function createScene(placeholder) {
   new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
   v.tamanho();focus("geral");
   return {
+    setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
       if(!atlasActive){
         hidden=cena.children.filter(x=>x!==atlas?.group).map(x=>[x,x.visible]);

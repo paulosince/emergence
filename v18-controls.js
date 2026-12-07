@@ -123,6 +123,20 @@ function renderPanel(key){
     if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
   }else if(key==="config"){
     if(api.state().readOnly){
+      const map=api.state();
+      if(map.atlasAvailable){
+        const title=document.documentElement.lang==="en"?"Brain regions":"Regiões cerebrais";
+        const toggle=document.createElement("button"), text=document.createElement("span"), thumb=document.createElement("span");
+        toggle.type="button";toggle.className="region-switch";toggle.setAttribute("role","switch");
+        toggle.setAttribute("aria-checked",String(map.atlasRegions));
+        text.textContent=title;thumb.className="region-switch-track";thumb.setAttribute("aria-hidden","true");
+        toggle.append(text,thumb);
+        toggle.addEventListener("click",()=>{
+          api.setAtlasRegions(!api.state().atlasRegions);
+          toggle.setAttribute("aria-checked",String(api.state().atlasRegions));
+        });
+        sheetContent.append(toggle);
+      }
       const atlas=pills(l.zoom,innerAll("#tudo,#tronco,#menos,#mais"));
       if(atlas)sheetContent.append(atlas);
       sheetContent.append(note(document.documentElement.lang==="en"

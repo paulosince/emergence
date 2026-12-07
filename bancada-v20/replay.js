@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js?v=13";
+import {createScene} from "./adaptador-v19.js?v=14";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -10,6 +10,7 @@ const registry=await get("ensaios.json?v=13");
 const ensaios=new Map(registry.ensaios.map(e=>[e.id,e]));
 if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw new Error("Manifesto de ensaios inválido");
 const loadCache=new Map();
+let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true;
 const scene=await createScene(placeholder).catch(error=>{
@@ -17,7 +18,7 @@ const scene=await createScene(placeholder).catch(error=>{
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><p id="aviso-gpu">Imagem de referência da V19. Este navegador não abriu WebGL; música e diagnóstico continuam disponíveis.</p>');
   dom("#tronco").disabled=dom("#sala").disabled=dom("#tudo").disabled=dom("#mais").disabled=dom("#menos").disabled=true;
-  return {setModel(){},setAtlas(){dom("#aviso-gpu").textContent="O mapa anatômico precisa de WebGL. A imagem atrás é só uma referência da cóclea.";},show(){},audio(){return Promise.resolve();},time(){},focus(){},zoom(){},canvas:palco};
+  return {setModel(){},setAtlasRegions(){},setAtlas(){dom("#aviso-gpu").textContent="O mapa anatômico precisa de WebGL. A imagem atrás é só uma referência da cóclea.";},show(){},audio(){return Promise.resolve();},time(){},focus(){},zoom(){},canvas:palco};
 });
 const audio=new Audio();
 audio.preload="metadata";
@@ -49,7 +50,7 @@ function adapt(run){
 function state(){
   const info=ensaios.get(key);
   if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:info.titulo,credit:info.credito,
-    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true};
+    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl};
   const duration=model?.duration??1;
   const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
   return {time:t,duration,playing,title,credit:!webgl?"WebGL indisponível: imagem de referência; números e áudio são do replay":model?.diagnostic?
@@ -113,7 +114,7 @@ async function choose(next){
   diagnosticMusic=info.segundosPorApresentacao??0;
   if(info.tipo==="atlas"){
     model=null;key=next;t=0;audioError=false;
-    scene.setAtlas(run);scene.show(true);
+    scene.setAtlas(run);scene.setAtlasRegions(atlasRegions);scene.show(true);
     window.dispatchEvent(new Event("emergence-v18-ready"));
     return;
   }
@@ -162,4 +163,8 @@ dom("#tudo").onclick=()=>scene.focus("geral");dom("#sala").onclick=()=>scene.foc
 dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.625);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial);
-window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause});
+window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
+  setAtlasRegions(on){
+    if(ensaios.get(key)?.tipo!=="atlas"||!webgl)return;
+    atlasRegions=Boolean(on);scene.setAtlasRegions(atlasRegions);
+  }});

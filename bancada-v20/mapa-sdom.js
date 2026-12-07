@@ -13,7 +13,7 @@ export function mapaSdom(T, v, data) {
   const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
   const ambient=new T.HemisphereLight(0xe6f2ff,0x556981,2.1);group.add(ambient);
   const lamp=new T.DirectionalLight(0xfef3e3,1.45);lamp.position.set(20,80,-70);group.add(lamp);
-  let mode="mapa", visible=true;
+  let mode="mapa", visible=true, regionsVisible=true;
   for(const r of data.meshes){
     const v0=new Int16Array(decode(r.v)), p=new Float32Array(v0.length), q=data.mesh_quantum_mm;
     for(let i=0;i<p.length;i+=3){p[i]=v0[i]*q;p[i+1]=v0[i+2]*q;p[i+2]=-v0[i+1]*q;}
@@ -94,8 +94,8 @@ export function mapaSdom(T, v, data) {
     const pos=camera.position,s=((pos.x/head.x)**2+((pos.y-head.cy)/head.y)**2+((pos.z-head.cz)/head.z)**2);
     const outside=pos.y<head.base || s>1;
     shell.visible=visible&&mode==="mapa"&&outside;
-    for(const [k,obj] of Object.entries(meshes))obj.visible=mode==="mapa"||k==="tronco";
-    for(const x of labels)x.r.oculto=!visible || !(mode==="tronco"?["tronco","nucleo","regua"].includes(x.kind):
+    for(const [k,obj] of Object.entries(meshes))obj.visible=regionsVisible&&(mode==="mapa"||k==="tronco");
+    for(const x of labels)x.r.oculto=!visible || (!regionsVisible && x.kind in meshes) || !(mode==="tronco"?["tronco","nucleo","regua"].includes(x.kind):
       onlyGross.has(x.kind)||["nucleo","orelha","regua"].includes(x.kind));
   }
   function focus(k){
@@ -107,5 +107,6 @@ export function mapaSdom(T, v, data) {
   }
   cena.add(group); update();
   return {group,focus,update,setVisible(on){visible=on;group.visible=on;update();},
+    setRegions(on){regionsVisible=Boolean(on);update();},
     dispose(){cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
 }
