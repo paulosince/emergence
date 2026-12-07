@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js?v=11";
+import {createScene} from "./adaptador-v19.js?v=12";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));

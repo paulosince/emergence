@@ -35,7 +35,10 @@ export async function createScene(placeholder) {
   v.rotulo("Fonte sonora E",v.ALTO[0].x,70,0);
   v.rotulo("Fonte sonora D",v.ALTO[1].x,70,0);
   v.canvas.setAttribute("aria-label","Cena tridimensional original do EMERGENCE");v.canvas.setAttribute("role","img");
-  const geral=[0,100,195], sala=[400,900,1900];
+  const sala=[400,900,1900];
+  const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
+  nucleiLabels.forEach(label=>{label.oculto=true;});
+  let initialPoints=[], overview=true;
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
   const stage=(x,y,z)=>[x/2.45,z/2.45,-y/2.45];
@@ -106,12 +109,43 @@ export async function createScene(placeholder) {
     for(const l of [dynamic.nerve,dynamic.links])if(l)l.material.uniforms.uT.value=time;
     light();
   }
+  function fitBothNuclei(){
+    // Fit the actual initial centres, not a guessed default orbit. Side labels
+    // are included in the bounds so portrait screens still retain both nuclei.
+    const points=[...initialPoints,[-v.meia,5,0],[v.meia,5,0]];
+    for(const l of nucleiLabels)if(!l.oculto)points.push(l.v.toArray());
+    const back=new THREE.Vector3(0,.22,1).normalize();
+    const up=new THREE.Vector3(0,back.z,-back.y);
+    const point=new THREE.Vector3();
+    let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+    for(const p of points){
+      const y=point.fromArray(p).dot(up);
+      xmin=Math.min(xmin,p[0]);xmax=Math.max(xmax,p[0]);
+      ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+    }
+    const target=new THREE.Vector3((xmin+xmax)/2,0,0).addScaledVector(up,(ymin+ymax)/2-3);
+    const tan=Math.tan(camera.fov*Math.PI/360), aspect=Math.max(.20,camera.aspect);
+    let distance=35;
+    for(const p of points){
+      point.fromArray(p).sub(target);
+      const depth=point.dot(back);
+      distance=Math.max(distance,depth+(Math.abs(point.x)+4)/(.83*tan*aspect),
+        depth+(Math.abs(point.dot(up))+3)/(.61*tan));
+    }
+    ctrl.target.copy(target);camera.position.copy(target).addScaledVector(back,distance);
+    ctrl.update();
+  }
   function focus(name){
-    const target=name==="sala"?[400,0,0]:[0,0,0],p=name==="sala"?sala:geral;
-    const k=Math.max(1,(name==="sala"?1.45:1.1)/Math.max(.25,camera.aspect));
-    ctrl.target.set(...target);camera.position.set(...p.map((v,i)=>target[i]+(v-target[i])*k));ctrl.update();schedule();
+    overview=name!=="sala";
+    if(overview)fitBothNuclei();
+    else {
+      const target=[400,0,0], k=Math.max(1,1.45/Math.max(.25,camera.aspect));
+      ctrl.target.set(...target);camera.position.set(...sala.map((v,i)=>target[i]+(v-target[i])*k));ctrl.update();
+    }
+    schedule();
   }
   function centerAt(x,y){
+    overview=false;
     const box=v.canvas.getBoundingClientRect();
     if(!box.width||!box.height)return;
     camera.updateMatrixWorld();
@@ -125,25 +159,37 @@ export async function createScene(placeholder) {
   }
   function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{frame=0;update();v.quadroV19();});}
   ctrl.addEventListener("change",schedule);
-  new ResizeObserver(()=>{v.tamanho();schedule();}).observe(palco);
+  ctrl.addEventListener("start",()=>{overview=false;});
+  new ResizeObserver(()=>{v.tamanho();if(overview)fitBothNuclei();schedule();}).observe(palco);
   v.tamanho();focus("geral");
   return {
     setModel(m){
       for(const e of objetos){cena.remove(e);e.geometry.dispose();e.material.dispose();}
       objetos=[];model=m;lastStamp="";
       dynamic={
-       str:mesh(allPoints(m.structural,3),v.R_USTR,3.4,cor("--ustr"),cor("--ustr"),1),
+       str:mesh(allPoints(m.structural,3),v.R_USTR,4.2,cor("--ustr"),cor("--ustr"),1),
        ustr:mesh(new Float32Array(m.ustr.length*3),v.R_USTR,3.4,cor("--ustr"),cor("--ustr"),1),
        uint:mesh(allPoints(m.units,4),v.R_UINT,1.8,cor("--uint"),cor("--nova")),
        tips:mesh(new Float32Array(36),v.R_UN,2.3,cor("--nova"),cor("--nova")),
        nerve:lines(m.nerve,false),links:lines(m.branches,true)
       };
       // The original star mesh shows a fixed sample of initial Ustrs from frame zero.
-      for(const [g,luz] of [[dynamic.str,.18],[dynamic.ustr,.30]]){
+      for(const [g,luz] of [[dynamic.str,.32],[dynamic.ustr,.30]]){
         g.luz.fill(luz);g.aLuz.needsUpdate=true;g.material.uniforms.semNevoa.value=.45;
       }
       dynamic.ustr.geometry.instanceCount=0;
-      focus("geral");schedule();
+      const centres=dynamic.str.geometry.attributes.centro.array;
+      initialPoints=Array.from({length:centres.length/3},(_,i)=>Array.from(centres.slice(i*3,i*3+3)));
+      for(const [i,sign] of [-1,1].entries()){
+        const side=initialPoints.filter(p=>Math.sign(p[0])===sign);
+        const label=nucleiLabels[i]; label.oculto=!side.length;
+        if(side.length){
+          let nearest=Infinity,farthest=-Infinity,upper=-Infinity;
+          for(const [x,y] of side){nearest=Math.min(nearest,x);farthest=Math.max(farthest,x);upper=Math.max(upper,y);}
+          label.v.set((nearest+farthest)/2,upper+7,0);
+        }
+      }
+      v.tamanho();focus("geral");schedule();
     },
     async audio(work){
       if(!deck.has(work))deck.set(work,raw(work+".nivel.bin").then(makeTexture));
@@ -151,7 +197,7 @@ export async function createScene(placeholder) {
     },
     time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
-    focus,centerAt,zoom(f){camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();},
+    focus,centerAt,zoom(f){overview=false;camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();},
     canvas:v.canvas
   };
 }
