@@ -1,0 +1,108 @@
+// Atlas fallback: project the same dHCP surfaces without a WebGL context.
+export function mapaSdom2D(palco, canvas) {
+  const ctx=canvas.getContext("2d");
+  if(!ctx)return null;
+  let data, mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
+  canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
+  const colors={frontal:[87,169,180],parietal:[167,139,213],temporal:[227,162,117],
+    occipital:[121,173,136],insula:[184,129,160],cingulo:[178,138,114],profundo:[121,151,187],
+    talamo:[177,162,113],tronco:[198,185,170],ventriculos:[102,138,189]};
+  const decode=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+  function draw(){
+    frame=0;
+    if(!enabled||!data)return;
+    const w=palco.clientWidth,h=palco.clientHeight;if(!w||!h)return;
+    const dpr=Math.min(devicePixelRatio||1,1.5);
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.fillStyle="#050a0d";ctx.fillRect(0,0,w,h);
+    // One mm projects to the same length along both axes of this orthographic view.
+    const scale=(detail?Math.min(w/52,h/59):Math.min(w/139,h/136))*zoom;
+    const targetZ=detail?4:24, a=detail?Math.PI:0.38, b=detail?.15:.18;
+    const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+    function project(x,y,z){const u=ca*x+sa*y, d=-sa*x+ca*y;
+      return [w/2+u*scale,h*.47-((z-targetZ)*cb-d*sb)*scale,d*cb+(z-targetZ)*sb];}
+    const path=(points,stroke,width=1)=>{
+      if(!points.length)return;
+      ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+      for(const q of points.slice(1))ctx.lineTo(q[0],q[1]);ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();
+    };
+    const label=(text,x,y,c="#cbdce6")=>{ctx.font="500 11px system-ui";ctx.textAlign="center";
+      ctx.fillStyle=c;ctx.fillText(text,x,y);};
+    if(!detail){
+      const rim=[];
+      for(let i=0;i<=80;i++){
+        const q=2*Math.PI*i/80;
+        rim.push(project(Math.cos(q)*56,0,Math.max(-23,19+Math.sin(q)*64)));
+      }
+      path(rim,"#8dafc26c");
+      for(const [i,p] of data.pavilions_mm.entries()){
+        const [x,y,z]=p,sign=i?1:-1,arc=[];
+        for(let j=0;j<=32;j++){const t=Math.PI*j/32;arc.push(project(x+sign*5.5*Math.sin(t),y,z+9*Math.cos(t)));}
+        path(arc,"#8dafc28a");
+      }
+    }
+    if(showRegions){
+      const tris=[];
+      for(const part of mesh){
+        if(detail && part.id!=="tronco")continue;
+        const pos=new Array(part.vertices.length/3),q=data.mesh_quantum_mm;
+        for(let i=0;i<pos.length;i++)pos[i]=project(part.vertices[i*3]*q,part.vertices[i*3+1]*q,part.vertices[i*3+2]*q);
+        const c=colors[part.id];
+        for(let j=0;j<part.index.length;j+=3){
+          const A=pos[part.index[j]], B=pos[part.index[j+1]], C=pos[part.index[j+2]];
+          const dx=B[0]-A[0],dy=B[1]-A[1],dz=(B[2]-A[2])*scale;
+          const ex=C[0]-A[0],ey=C[1]-A[1],ez=(C[2]-A[2])*scale;
+          const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
+          if(Math.abs(nz)<.005)continue;
+          const angle=Math.abs((.25*nx-.45*ny+.85*nz)/Math.max(.0001,Math.hypot(nx,ny,nz)));
+          const light=.53+.44*angle;
+          tris.push([A,B,C,(A[2]+B[2]+C[2])/3,c,light]);
+        }
+      }
+      tris.sort((a,b)=>a[3]-b[3]);
+      for(const [A,B,C,d,c,light] of tris){
+        ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.closePath();
+        ctx.fillStyle="rgb("+c.map(x=>Math.round(x*light)).join(",")+")";ctx.fill();
+      }
+    }
+    const point=(p,r,fill)=>{
+      const [x,y]=project(...p);
+      ctx.beginPath();ctx.arc(x,y,r*scale,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();return [x,y];};
+    for(const [i,p] of data.nuclei_mm.entries()){
+      const [x,y]=point(p,1.25,"#ffcb81");
+      if(detail)label(i?"Núcleo coclear D*":"Núcleo coclear E*",x+(i?-4:4),y+(i?24:-12),"#ffcb81");
+    }
+    if(!detail){
+      for(const [i,p] of data.microphones_mm.entries()){
+        const pinna=data.pavilions_mm[i];
+        path([project(pinna[0],pinna[1]+3.8,pinna[2]),project(...p)],"#c8dbe4a0",1.2);
+        point(p,.8,"#d6e4ee");
+        const c=data.cochleae_mm[i],spiral=[];
+        for(let j=0;j<=46;j++){const t=j/46,r=2.4-1.9*t,d=2*Math.PI*2.3*t;
+          spiral.push(project(c[0]+(i?1:-1)*(t-.5),c[1]+Math.cos(d)*r,c[2]+Math.sin(d)*r));}
+        path(spiral,"#c4d8c9",1.3);
+      }
+    }
+    const y=h*.69,x=w/2,r=scale*5;
+    path([[x-r,y],[x+r,y]],"#dfeaf0");
+    path([[x-r,y-3],[x-r,y+3]],"#dfeaf0");path([[x+r,y-3],[x+r,y+3]],"#dfeaf0");
+    label("10 mm · 500 cubos",x,y+17);
+    if(showRegions&&!detail){
+      const keys=[["Frontal",colors.frontal],["Parietal",colors.parietal],["Temporal",colors.temporal],["Occipital",colors.occipital]];
+      keys.forEach(([s,c],i)=>label(s,w*(i+1)/5,h*.75,"rgb("+c.join(",")+")"));
+    }
+  }
+  const redraw=()=>{if(!frame)frame=requestAnimationFrame(draw);};
+  new ResizeObserver(redraw).observe(palco);
+  return {setData(value){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;
+    mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
+    detail=false;zoom=1;this.show(true);},
+    show(on){enabled=on;canvas.hidden=!on;redraw();}, setRegions(on){showRegions=!!on;redraw();},
+    focus(name){detail=name==="tronco";zoom=1;redraw();},
+    zoom(factor){zoom=Math.max(.65,Math.min(9,zoom/factor));redraw();}
+  };
+}

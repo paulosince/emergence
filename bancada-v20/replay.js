@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js?v=14";
+import {mapaSdom2D} from "./mapa-sdom-2d.js";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -12,13 +12,30 @@ if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw 
 const loadCache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
-let webgl=true;
-const scene=await createScene(placeholder).catch(error=>{
-  webgl=false;console.warn("A cena 3D original precisa de WebGL",error);
+let webgl=true, projected=false;
+const scene=await import("./adaptador-v19.js?v=14").then(({createScene})=>createScene(placeholder)).catch(error=>{
+  webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
-  palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><p id="aviso-gpu">Imagem de referência da V19. Este navegador não abriu WebGL; música e diagnóstico continuam disponíveis.</p>');
-  dom("#tronco").disabled=dom("#sala").disabled=dom("#tudo").disabled=dom("#mais").disabled=dom("#menos").disabled=true;
-  return {setModel(){},setAtlasRegions(){},setAtlas(){dom("#aviso-gpu").textContent="O mapa anatômico precisa de WebGL. A imagem atrás é só uma referência da cóclea.";},show(){},audio(){return Promise.resolve();},time(){},focus(){},zoom(){},canvas:palco};
+  palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
+  const picture=dom("#cena-estatica"), notice=dom("#aviso-gpu");
+  const projection=mapaSdom2D(palco,dom(".atlas-projecao"));
+  projected=!!projection;
+  let map=false;
+  function configure(on){
+    map=on;
+    dom("#sala").disabled=true;
+    for(const p of ["#tronco","#tudo","#mais","#menos"])dom(p).disabled=!(map&&projection);
+    picture.hidden=map;
+    notice.dataset.atlas=String(map);
+    notice.textContent=map?(projection?"Projeção 2D do atlas. Regiões cerebrais e zoom em Ajustes.":"Este navegador não abriu o mapa 3D nem a projeção 2D."):
+      "Imagem de referência da V19. O 3D não abriu; música e diagnóstico continuam disponíveis.";
+  }
+  configure(false);
+  return {setModel(){configure(false);projection?.show(false);},
+    setAtlasRegions(on){if(map)projection?.setRegions(on);},
+    setAtlas(data){configure(true);projection?.setData(data);},
+    show(on){projection?.show(on&&map);},audio(){return Promise.resolve();},time(){},
+    focus(k){if(map)projection?.focus(k);},zoom(f){if(map)projection?.zoom(f);},canvas:palco};
 });
 const audio=new Audio();
 audio.preload="metadata";
@@ -50,7 +67,7 @@ function adapt(run){
 function state(){
   const info=ensaios.get(key);
   if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:info.titulo,credit:info.credito,
-    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl};
+    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl||projected};
   const duration=model?.duration??1;
   const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
   return {time:t,duration,playing,title,credit:!webgl?"WebGL indisponível: imagem de referência; números e áudio são do replay":model?.diagnostic?
@@ -165,6 +182,6 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial);
 window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
   setAtlasRegions(on){
-    if(ensaios.get(key)?.tipo!=="atlas"||!webgl)return;
+    if(ensaios.get(key)?.tipo!=="atlas"||(!webgl&&!projected))return;
     atlasRegions=Boolean(on);scene.setAtlasRegions(atlasRegions);
   }});
