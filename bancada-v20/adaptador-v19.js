@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=13";
-import {mapaSdom} from "./mapa-sdom.js?v=14";
+import {mapaSdom} from "./mapa-sdom.js?v=17";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw new Error("Recurso da cena: "+name);

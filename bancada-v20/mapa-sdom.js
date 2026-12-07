@@ -20,8 +20,8 @@ export function mapaSdom(T, v, data) {
     const geo=new T.BufferGeometry();geo.setAttribute("position",new T.BufferAttribute(p,3));
     geo.setIndex(new T.BufferAttribute(new Uint16Array(decode(r.index)),1));geo.computeVertexNormals();geo.computeBoundingBox();
     const mat=new T.MeshStandardMaterial({color:colors[r.id],roughness:.84,side:T.DoubleSide,
-      transparent:true,opacity:r.id==="tronco"?.88:r.id==="ventriculos"?.18:.57,depthWrite:false});
-    const node=new T.Mesh(geo,mat);node.renderOrder=r.id==="tronco"?3:1;
+      transparent:r.id!=="tronco",opacity:r.id==="tronco"?1:r.id==="ventriculos"?.18:.57,depthWrite:r.id==="tronco"});
+    const node=new T.Mesh(geo,mat);node.renderOrder=0;
     meshes[r.id]=node;group.add(node);
     const points=p.length/3;let center=new T.Vector3();
     for(let i=0;i<p.length;i+=3){center.x+=p[i];center.y+=p[i+1];center.z+=p[i+2];}
@@ -99,9 +99,15 @@ export function mapaSdom(T, v, data) {
       onlyGross.has(x.kind)||["nucleo","orelha","regua"].includes(x.kind));
   }
   function focus(k){
-    mode=k==="tronco"?"tronco":"mapa";
+    const goingToDetail=k==="tronco";
+    const direction=camera.position.clone().sub(ctrl.target).normalize();
+    mode=goingToDetail?"tronco":"mapa";
+    camera.up.set(0,1,0);
     const aspect=Math.max(.24,camera.aspect);
-    if(mode==="tronco"){ctrl.target.set(0,3,6);camera.position.set(7,8,42+9/aspect);}
+    if(mode==="tronco"){
+      if(!direction.lengthSq())direction.set(.56,.31,-1).normalize();
+      ctrl.target.set(0,3,6);camera.position.copy(ctrl.target).addScaledVector(direction,42+9/aspect);
+    }
     else {const d=Math.max(154,128/aspect);ctrl.target.set(0,28,11);camera.position.set(d*.56,28+d*.31,11-d);}
     ctrl.update();update();
   }

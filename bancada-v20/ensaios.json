@@ -1,28 +1,12 @@
 {
-  "inicial": "mozart-alcance",
+  "inicial": "sdom-mapa",
   "ensaios": [
     {
-      "id": "mozart-alcance",
-      "titulo": "Mozart · Diagnóstico de alcance",
-      "dados": "replay-busca-mozart.json.gz",
-      "audio": "carga-mozart.mp3",
-      "nivel": "carga-mozart",
-      "segundosPorApresentacao": 11.04,
-      "faixasCoclearesPorOuvido": [
-        24,
-        32,
-        28,
-        23,
-        21,
-        22
-      ]
-    },
-    {
       "id": "sdom-mapa",
-      "titulo": "SDOM · Mapa de escala",
+      "titulo": "V20 · Espaço do SDOM",
       "tipo": "atlas",
       "dados": "mapa-sdom.json",
-      "credito": "Mapa estático, não é replay. Atlas neonatal dHCP/Schuh et al. (40 semanas), CC BY 4.0. *Núcleos cocleares e orelhas: posições de referência. Em Ajustes: Tronco e núcleos."
+      "credito": "Espaço da V20, sem replay. Atlas dHCP (40 semanas), CC BY 4.0. Marcos auditivos provisórios."
     }
   ]
 }

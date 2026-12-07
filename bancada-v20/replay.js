@@ -1,4 +1,4 @@
-import {mapaSdom2D} from "./mapa-sdom-2d.js";
+import {mapaSdom2D} from "./mapa-sdom-2d.js?v=17";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -6,14 +6,14 @@ const get = async file => {
   if(file.endsWith(".gz"))return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
   return response.json();
 };
-const registry=await get("ensaios.json?v=16");
+const registry=await get("ensaios.json?v=17");
 const ensaios=new Map(registry.ensaios.map(e=>[e.id,e]));
 if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw new Error("Manifesto de ensaios inválido");
 const loadCache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=14").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=17").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -27,7 +27,7 @@ const scene=await import("./adaptador-v19.js?v=14").then(({createScene})=>create
     for(const p of ["#tronco","#tudo","#mais","#menos"])dom(p).disabled=!(map&&projection);
     picture.hidden=map;
     notice.dataset.atlas=String(map);
-    notice.textContent=map?(projection?"Projeção 2D do atlas. Regiões cerebrais e zoom em Ajustes.":"Este navegador não abriu o mapa 3D nem a projeção 2D."):
+    notice.textContent=map?(projection?"Projeção 2D do SDOM · use o switch ao lado dos gestos.":"Este navegador não abriu o mapa 3D nem a projeção 2D."):
       "Imagem de referência da V19. O 3D não abriu; música e diagnóstico continuam disponíveis.";
   }
   configure(false);

@@ -21,7 +21,7 @@ export function mapaSdom2D(palco, canvas) {
     ctx.fillStyle="#050a0d";ctx.fillRect(0,0,w,h);
     // One mm projects to the same length along both axes of this orthographic view.
     const scale=(detail?Math.min(w/52,h/59):Math.min(w/139,h/136))*zoom;
-    const targetZ=detail?4:24, a=detail?Math.PI:0.38, b=detail?.15:.18;
+    const targetZ=detail?4:24, a=.38, b=.18;
     const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
     function project(x,y,z){const u=ca*x+sa*y, d=-sa*x+ca*y;
       return [w/2+u*scale,h*.47-((z-targetZ)*cb-d*sb)*scale,d*cb+(z-targetZ)*sb];}

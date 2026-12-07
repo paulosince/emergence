@@ -4,6 +4,7 @@ const legacy = $("#v18"), replay = $("#v20-cena");
 const v20On=()=>document.body.dataset.experiment==="v20";
 const viewer=()=>v20On()?replay:legacy;
 const footer = $("#v18-controls");
+const regions=$("#sdom-regions-switch");
 const sheet = $("#v18-sheet");
 const sheetContent = $("#v18-sheet-content");
 const tabs = [...footer.querySelectorAll("[data-panel]")];
@@ -21,14 +22,21 @@ const innerAll=selector=>[...(viewer().contentDocument?.querySelectorAll(selecto
 const format=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
 let panel=null, opener=null, pending=false, frame=0, timer=0, scrubbing=false;
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+function paintRegions(s){
+  regions.hidden=!s?.atlasAvailable;
+  regions.disabled=!s?.atlasAvailable;
+  if(s?.atlasAvailable)regions.setAttribute("aria-checked",String(s.atlasRegions));
+}
 function paint(){
   const l=labels(), api=v18();
   if(!api){
+    paintRegions(null);
     transport.forEach(el=>el.disabled=true);
     set($("#v18-title"),v20On()?(document.documentElement.lang==="en"?"Loading replay…":"Carregando o replay…"):l.loading);
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
+  paintRegions(s);
   transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
   const t=s.duration-s.time<.005?s.duration:s.time;
@@ -53,6 +61,9 @@ window.addEventListener("emergence:dataset",paint);
 function syncLang(){
   const l=labels();
   footer.setAttribute("aria-label",l.title);
+  const en=document.documentElement.lang==="en";
+  regions.setAttribute("aria-label",en?"Brain regions":"Regiões cerebrais");
+  regions.title=en?"Show or hide brain regions":"Exibir ou ocultar regiões cerebrais";
   for(const el of footer.querySelectorAll("[data-copy]"))set(el,l[el.dataset.copy]);
   seek.setAttribute("aria-label",l.progress);
   back.setAttribute("aria-label",l.rewind);
@@ -67,6 +78,7 @@ new MutationObserver(()=>{
   if(on)connect();
   else {close(false); v18()?.pause(); cancelAnimationFrame(frame); clearTimeout(timer); frame=0; paint();}
 }).observe(document.body,{attributes:true,attributeFilter:["data-view"]});
+regions.addEventListener("click",()=>{const api=v18();if(!api?.setAtlasRegions)return;api.setAtlasRegions(!api.state().atlasRegions);paintRegions(api.state());});
 play.addEventListener("click",()=>{v18()?.toggle();paint();});
 back.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time-2);paint();});
 forward.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time+2);paint();});
@@ -124,20 +136,6 @@ function renderPanel(key){
     if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
   }else if(key==="config"){
     if(api.state().readOnly){
-      const map=api.state();
-      if(map.atlasAvailable){
-        const title=document.documentElement.lang==="en"?"Brain regions":"Regiões cerebrais";
-        const toggle=document.createElement("button"), text=document.createElement("span"), thumb=document.createElement("span");
-        toggle.type="button";toggle.className="region-switch";toggle.setAttribute("role","switch");
-        toggle.setAttribute("aria-checked",String(map.atlasRegions));
-        text.textContent=title;thumb.className="region-switch-track";thumb.setAttribute("aria-hidden","true");
-        toggle.append(text,thumb);
-        toggle.addEventListener("click",()=>{
-          api.setAtlasRegions(!api.state().atlasRegions);
-          toggle.setAttribute("aria-checked",String(api.state().atlasRegions));
-        });
-        sheetContent.append(toggle);
-      }
       const atlas=pills(l.zoom,innerAll("#tudo,#tronco,#menos,#mais"));
       if(atlas)sheetContent.append(atlas);
       sheetContent.append(note(document.documentElement.lang==="en"
@@ -176,7 +174,7 @@ function close(focus){
 for(const b of tabs)b.addEventListener("click",()=>{
   if(b.dataset.panel!=="legend"){open(b.dataset.panel,b);return;}
   $(".reopen").click();
-  const key=$(v20On()?(v18()?.state().readOnly?"#sdom-key":"#v20-key"):"#v18-key");
+  const key=$(v20On()?"#sdom-key":"#v18-key");
   key.focus({preventScroll:true});
   key.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
 });

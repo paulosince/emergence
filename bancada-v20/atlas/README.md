@@ -1,6 +1,6 @@
 # Mapa de escala do SDOM
 
-Visualização estática à escala física do modelo, na cena existente do EMERGENCE. Não roda PCRT, não usa a trilha musical e não é um replay. Em **Ajustes → Tronco e núcleos** vê-se o detalhe; a vista geral mostra também o casco do robô quando a câmera está do lado de fora.
+Geometria-base do espaço da V20, em milímetros, no seletor oficial. O switch ao lado dos gestos oculta só a anatomia desenhada, nunca move nem redimensiona unidades. O estado de apresentação não tem rodada nem população inicial nova até o atlas e os marcos serem validados pelo responsável. A antiga bancada normalizada permanece arquivada e não é sobreposta a esta geometria. Em **Ajustes → Tronco e núcleos** vê-se o detalhe; a vista geral mostra também o casco do robô quando a câmera está do lado de fora.
 
 ## Fonte e transformação
 
