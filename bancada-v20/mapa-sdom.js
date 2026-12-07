@@ -1,0 +1,111 @@
+// Static anatomical inspection in the shared renderer. Never feeds the PCRT.
+export function mapaSdom(T, v, data) {
+  if(data.schema!=="emergence.sdom-map.v1" || data.units!=="mm")throw new Error("Mapa incompatível");
+  const {cena,camera,ctrl}=v, group=new T.Group();
+  const toWorld=([x,y,z])=>new T.Vector3(x,z,-y);
+  const colors={frontal:0x57a9b4,parietal:0xa78bd5,temporal:0xe3a275,occipital:0x79ad88,
+    insula:0xb881a0,cingulo:0xb28a72,profundo:0x7997bb,talamo:0xb1a271,tronco:0xc6b9aa,ventriculos:0x668abd};
+  const names={frontal:"Frontal",parietal:"Parietal",temporal:"Temporal",occipital:"Occipital",insula:"Ínsula",
+    cingulo:"Cíngulo",profundo:"Subcortical",talamo:"Tálamo",tronco:"Tronco encefálico",ventriculos:"Ventrículos"};
+  const label=(labels,p,text,kind,color)=>{const xyz=p.toArray();const r=v.rotulo(text,...xyz,Infinity,color);
+    labels.push({r,p,kind});return r;};
+  const labels=[], meshes={}, colorText=h=>"#"+h.toString(16).padStart(6,"0");
+  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+  const ambient=new T.HemisphereLight(0xe6f2ff,0x556981,2.1);group.add(ambient);
+  const lamp=new T.DirectionalLight(0xfef3e3,1.45);lamp.position.set(20,80,-70);group.add(lamp);
+  let mode="mapa", visible=true;
+  for(const r of data.meshes){
+    const v0=new Int16Array(decode(r.v)), p=new Float32Array(v0.length), q=data.mesh_quantum_mm;
+    for(let i=0;i<p.length;i+=3){p[i]=v0[i]*q;p[i+1]=v0[i+2]*q;p[i+2]=-v0[i+1]*q;}
+    const geo=new T.BufferGeometry();geo.setAttribute("position",new T.BufferAttribute(p,3));
+    geo.setIndex(new T.BufferAttribute(new Uint16Array(decode(r.index)),1));geo.computeVertexNormals();geo.computeBoundingBox();
+    const mat=new T.MeshStandardMaterial({color:colors[r.id],roughness:.84,side:T.DoubleSide,
+      transparent:true,opacity:r.id==="tronco"?.88:r.id==="ventriculos"?.18:.57,depthWrite:false});
+    const node=new T.Mesh(geo,mat);node.renderOrder=r.id==="tronco"?3:1;
+    meshes[r.id]=node;group.add(node);
+    const points=p.length/3;let center=new T.Vector3();
+    for(let i=0;i<p.length;i+=3){center.x+=p[i];center.y+=p[i+1];center.z+=p[i+2];}
+    center.multiplyScalar(1/points);
+    const positions={frontal:[0,52,-28],parietal:[1,69,22],temporal:[-35,39,1],
+      occipital:[0,44,41],insula:[25,33,0],cingulo:[-4,45,10],profundo:[26,31,8],
+      talamo:[7,26,13],tronco:[0,-10,0],ventriculos:[-4,42,25]};
+    label(labels,positions[r.id]?new T.Vector3(...positions[r.id]):center,names[r.id],r.id,colorText(colors[r.id]));
+  }
+  const marker=(pt, size, hex)=>{
+    const m=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color:hex,roughness:.73}));
+    m.position.copy(toWorld(pt));m.scale.set(size[0],size[2],size[1]);m.renderOrder=5;group.add(m);return m;
+  };
+  const side=x=>x===0?"E":"D", [ra,rb]=[1.12,1.64],rc=3*data.cn_reference_mm3/(4*Math.PI*ra*rb);
+  data.nuclei_mm.forEach((p,i)=>{
+    const m=marker(p,[ra,rb,rc],0xffcb81);
+    label(labels,m.position.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
+  });
+  const white=0xc8dbe4;
+  data.microphones_mm.forEach((p,i)=>{
+    const m=marker(p,[.8,.8,.8],white);
+    label(labels,m.position.clone().add(new T.Vector3(0,-4.2,0)),"Microfone "+side(i),"orelha","#d3e5ee");
+    const p0=data.pavilions_mm[i], sg=i?1:-1;
+    const entrance=toWorld([p0[0]+sg*2.2,3.8,10.5]);
+    const c1=toWorld([p0[0]+sg,2.8,10.4]);
+    const channel=new T.QuadraticBezierCurve3(entrance,c1,m.position.clone());
+    const tube=new T.Mesh(new T.TubeGeometry(channel,14,.62,10,false),
+      new T.MeshBasicMaterial({color:white,transparent:true,opacity:.36,depthWrite:false}));
+    group.add(tube);
+    const c=data.cochleae_mm[i],path=[];
+    for(let j=0;j<=54;j++){const t=j/54,ang=2*Math.PI*2.3*t,r=2.4-1.9*t;
+      path.push(toWorld([c[0]+sg*(t-.5)*1.3,c[1]+Math.cos(ang)*r,c[2]+Math.sin(ang)*r]));}
+    group.add(new T.Line(new T.BufferGeometry().setFromPoints(path),new T.LineBasicMaterial({color:0xc4d8c9})));
+    label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"orelha","#c4d8c9");
+  });
+  // Robotic enclosure: a dome ending at a flat base. The survey shell is
+  // an outline, not anatomy, nor an acoustic boundary in this map.
+  const shell=new T.Group();group.add(shell);
+  const wire=new T.LineBasicMaterial({color:0x93adc0,transparent:true,opacity:.25,depthWrite:false});
+  const head={x:56,y:64,z:65,base:-23,cy:19,cz:-2};
+  const dome=new T.SphereGeometry(1,64,30,0,2*Math.PI,0,Math.acos((head.base-head.cy)/head.y));
+  dome.scale(head.x,head.y,head.z);dome.translate(0,head.cy,head.cz);
+  const headLines=new T.EdgesGeometry(dome,24);dome.dispose();shell.add(new T.LineSegments(headLines,wire));
+  const rings=(p)=>{const line=new T.Line(new T.BufferGeometry().setFromPoints(p),wire);shell.add(line);};
+  const outline=[],base=[],front=[];
+  const radius=Math.sqrt(1-((head.base-head.cy)/head.y)**2);
+  for(let i=0;i<=100;i++){
+    const t=i*Math.PI*2/100;
+    const y=Math.max(head.base,head.cy+Math.sin(t)*head.y);
+    outline.push(new T.Vector3(Math.cos(t)*head.x,y,head.cz));
+    front.push(new T.Vector3(0,y,head.cz+Math.cos(t)*head.z));
+    base.push(new T.Vector3(Math.cos(t)*head.x*radius,head.base,head.cz+Math.sin(t)*head.z*radius));
+  }rings(outline);rings(front);rings(base);
+  for(const [i,p] of data.pavilions_mm.entries()){
+    const sg=i?1:-1;
+    for(const f of [0,.28,.56,.83,1]){
+      const ring=[];
+      for(let j=0;j<=40;j++){const theta=Math.PI*j/40;
+        ring.push(toWorld([p[0]+sg*5.5*Math.sin(theta)*Math.sqrt(1-f*f),p[1]-5.2*f,p[2]+9*Math.cos(theta)*Math.sqrt(1-f*f)]));}
+      rings(ring);
+    }
+  }
+  const scale=new T.Group();group.add(scale);
+  const span=[[-5,-15,-17],[5,-15,-17],[-5,-16.2,-17],[-5,-13.8,-17],[5,-16.2,-17],[5,-13.8,-17]]
+    .map(x=>new T.Vector3(...x));
+  scale.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(span),new T.LineBasicMaterial({color:0xdfeaf0})));
+  label(labels,new T.Vector3(0,-18,-17),"10 mm  |  500 cubos","regua","#dfeaf0");
+  const onlyGross=new Set(["frontal","parietal","temporal","occipital"]);
+  function update(){
+    const pos=camera.position,s=((pos.x/head.x)**2+((pos.y-head.cy)/head.y)**2+((pos.z-head.cz)/head.z)**2);
+    const outside=pos.y<head.base || s>1;
+    shell.visible=visible&&mode==="mapa"&&outside;
+    for(const [k,obj] of Object.entries(meshes))obj.visible=mode==="mapa"||k==="tronco";
+    for(const x of labels)x.r.oculto=!visible || !(mode==="tronco"?["tronco","nucleo","regua"].includes(x.kind):
+      onlyGross.has(x.kind)||["nucleo","orelha","regua"].includes(x.kind));
+  }
+  function focus(k){
+    mode=k==="tronco"?"tronco":"mapa";
+    const aspect=Math.max(.24,camera.aspect);
+    if(mode==="tronco"){ctrl.target.set(0,3,6);camera.position.set(7,8,42+9/aspect);}
+    else {const d=Math.max(154,128/aspect);ctrl.target.set(0,28,11);camera.position.set(d*.56,28+d*.31,11-d);}
+    ctrl.update();update();
+  }
+  cena.add(group); update();
+  return {group,focus,update,setVisible(on){visible=on;group.visible=on;update();},
+    dispose(){cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
+}

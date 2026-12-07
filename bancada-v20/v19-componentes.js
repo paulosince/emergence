@@ -343,7 +343,7 @@ function tamanho() {
   COMUM.uMinU.value = 1.5 * pr;
   cena.traverse(o => { const m = o.material; if (m && m.userData && m.userData.min0 !== undefined && m.uniforms.minPx) m.uniforms.minPx.value = m.userData.min0 * pr; });   // mínimo em pixels de tela, também em telas densas
 }
-function quadroV19() {
+function quadroV19(modoMapa=false) {
   const tmp = new THREE.Vector3();
   ctrl.update();
   const dist = camera.position.distanceTo(ctrl.target);
@@ -354,8 +354,8 @@ function quadroV19() {
   // they must not overlap the cochlea or flood it with bloom.
   const exterior = !(dist<13 && Math.abs(ctrl.target.x)<95 &&
     Math.abs(ctrl.target.y)<35 && Math.abs(ctrl.target.z)<55);
-  mics.visible=altos.visible=ondas.visible=exterior;
-  bloom.strength=.7*THREE.MathUtils.smoothstep(dist,1,35);
+  mics.visible=altos.visible=ondas.visible=!modoMapa&&exterior;
+  bloom.strength=modoMapa?.17:.7*THREE.MathUtils.smoothstep(dist,1,35);
   COMUM.uFoco.value = dist;
   composer.render();
   const w = palco.clientWidth, h = palco.clientHeight, postos = [];

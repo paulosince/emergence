@@ -1,4 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=9";
+import {componentesV19} from "./v19-componentes.js?v=13";
+import {mapaSdom} from "./mapa-sdom.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw new Error("Recurso da cena: "+name);
@@ -28,17 +29,19 @@ export async function createScene(placeholder) {
   mic.setXYZ(0,v.MIC_ESP.x,v.MIC_ESP.y,v.MIC_ESP.z);mic.setXYZ(1,-v.MIC_ESP.x,v.MIC_ESP.y,v.MIC_ESP.z);mic.needsUpdate=true;
   v.pontos.visible=v.ustr.visible=v.grade.visible=v.fios.visible=false;
   cena.add(o);
-  v.rotulo("Cóclea E",-v.meia,5,0,380);
-  v.rotulo("Cóclea D",v.meia,5,0,380);
-  v.rotulo("Microfone E",v.MIC_ESP.x-1,-3,0,130);
-  v.rotulo("Microfone D",-v.MIC_ESP.x+1,-3,0,130);
-  v.rotulo("Fonte sonora E",v.ALTO[0].x,70,0);
-  v.rotulo("Fonte sonora D",v.ALTO[1].x,70,0);
+  const replayLabels=[
+    v.rotulo("Cóclea E",-v.meia,5,0,380),
+    v.rotulo("Cóclea D",v.meia,5,0,380),
+    v.rotulo("Microfone E",v.MIC_ESP.x-1,-3,0,130),
+    v.rotulo("Microfone D",-v.MIC_ESP.x+1,-3,0,130),
+    v.rotulo("Fonte sonora E",v.ALTO[0].x,70,0),
+    v.rotulo("Fonte sonora D",v.ALTO[1].x,70,0)
+  ];
   v.canvas.setAttribute("aria-label","Cena tridimensional original do EMERGENCE");v.canvas.setAttribute("role","img");
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
-  let initialPoints=[], overview=true;
+  let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
   const stage=(x,y,z)=>[x/2.45,z/2.45,-y/2.45];
@@ -95,6 +98,7 @@ export async function createScene(placeholder) {
     v.altos.luz.fill(.13+.75*r);v.altos.aLuz.needsUpdate=true;
   }
   function update(){
+    if(atlasActive){atlas.update();return;}
     if(!model)return;
     const stamp=[simClock,audioClock].join("/");
     if(stamp===lastStamp)return;lastStamp=stamp;
@@ -136,6 +140,7 @@ export async function createScene(placeholder) {
     ctrl.update();
   }
   function focus(name){
+    if(atlasActive){overview=true;atlasFocus=name==="tronco"?"tronco":"mapa";atlas.focus(atlasFocus);schedule();return;}
     overview=name!=="sala";
     if(overview)fitBothNuclei();
     else {
@@ -157,13 +162,28 @@ export async function createScene(placeholder) {
     camera.position.add(hit.clone().sub(ctrl.target));
     ctrl.target.copy(hit);ctrl.update();schedule();
   }
-  function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{frame=0;update();v.quadroV19();});}
+  function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{frame=0;update();v.quadroV19(atlasActive);});}
   ctrl.addEventListener("change",schedule);
   ctrl.addEventListener("start",()=>{overview=false;});
-  new ResizeObserver(()=>{v.tamanho();if(overview)fitBothNuclei();schedule();}).observe(palco);
+  new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
   v.tamanho();focus("geral");
   return {
+    setAtlas(data){
+      if(!atlasActive){
+        hidden=cena.children.filter(x=>x!==atlas?.group).map(x=>[x,x.visible]);
+        for(const [x] of hidden)x.visible=false;
+      }
+      replayLabels.concat(nucleiLabels).forEach(r=>{r.oculto=true;});
+      atlasActive=true;
+      if(!atlas)atlas=mapaSdom(THREE,v,data);
+      atlas.setVisible(true);focus("geral");
+    },
     setModel(m){
+      if(atlasActive){
+        atlasActive=false;atlas.setVisible(false);
+        for(const [x,on] of hidden)x.visible=on;
+        hidden=[];replayLabels.forEach(r=>{r.oculto=false;});
+      }
       for(const e of objetos){cena.remove(e);e.geometry.dispose();e.material.dispose();}
       objetos=[];model=m;lastStamp="";
       dynamic={

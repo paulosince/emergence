@@ -1,4 +1,4 @@
-import {createScene} from "./adaptador-v19.js?v=12";
+import {createScene} from "./adaptador-v19.js?v=13";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -6,7 +6,7 @@ const get = async file => {
   if(file.endsWith(".gz"))return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
   return response.json();
 };
-const registry=await get("ensaios.json?v=8");
+const registry=await get("ensaios.json?v=13");
 const ensaios=new Map(registry.ensaios.map(e=>[e.id,e]));
 if(ensaios.size!==registry.ensaios.length||!ensaios.has(registry.inicial))throw new Error("Manifesto de ensaios inválido");
 const loadCache=new Map();
@@ -16,8 +16,8 @@ const scene=await createScene(placeholder).catch(error=>{
   webgl=false;console.warn("A cena 3D original precisa de WebGL",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><p id="aviso-gpu">Imagem de referência da V19. Este navegador não abriu WebGL; música e diagnóstico continuam disponíveis.</p>');
-  dom("#sala").disabled=dom("#tudo").disabled=dom("#mais").disabled=dom("#menos").disabled=true;
-  return {setModel(){},show(){},audio(){return Promise.resolve();},time(){},focus(){},zoom(){},canvas:palco};
+  dom("#tronco").disabled=dom("#sala").disabled=dom("#tudo").disabled=dom("#mais").disabled=dom("#menos").disabled=true;
+  return {setModel(){},setAtlas(){dom("#aviso-gpu").textContent="O mapa anatômico precisa de WebGL. A imagem atrás é só uma referência da cóclea.";},show(){},audio(){return Promise.resolve();},time(){},focus(){},zoom(){},canvas:palco};
 });
 const audio=new Audio();
 audio.preload="metadata";
@@ -47,6 +47,9 @@ function adapt(run){
     second:run.segunda/1000,diagnostic:run.diagnostico};
 }
 function state(){
+  const info=ensaios.get(key);
+  if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:info.titulo,credit:info.credito,
+    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true};
   const duration=model?.duration??1;
   const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
   return {time:t,duration,playing,title,credit:!webgl?"WebGL indisponível: imagem de referência; números e áudio são do replay":model?.diagnostic?
@@ -96,7 +99,7 @@ function tick(now){
   show();if(t>=model.duration)pause();else af=requestAnimationFrame(tick);
 }
 function toggle(){
-  if(!model)return;if(playing){pause();return;}
+  if(ensaios.get(key)?.tipo==="atlas"||!model)return;if(playing){pause();return;}
   if(t>=model.duration)seek(0);
   playing=true;previous=performance.now();dom("#play").textContent="Pausar";
   launchAudio();af=requestAnimationFrame(tick);
@@ -108,6 +111,14 @@ async function choose(next){
   const run=await loadCache.get(next);
   if(n!==token)return;
   diagnosticMusic=info.segundosPorApresentacao??0;
+  if(info.tipo==="atlas"){
+    model=null;key=next;t=0;audioError=false;
+    scene.setAtlas(run);scene.show(true);
+    window.dispatchEvent(new Event("emergence-v18-ready"));
+    return;
+  }
+  const notice=dom("#aviso-gpu");
+  if(notice)notice.textContent="Imagem de referência da V19. Este navegador não abriu WebGL; música e diagnóstico continuam disponíveis.";
   model=adapt(run);key=next;t=0;audio.src=asset(next);audioError=false;
   if(model.diagnostic){
     const tail=model.diagnostic.passos.filter(r=>r.ms>=model.second*1000);
@@ -146,8 +157,9 @@ if(webgl){
     }else last={t:now,x:e.clientX,y:e.clientY};
   });
 }
+dom("#tronco").onclick=()=>scene.focus("tronco");
 dom("#tudo").onclick=()=>scene.focus("geral");dom("#sala").onclick=()=>scene.focus("sala");
 dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.625);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
-await choose(registry.inicial);
+await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial);
 window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause});

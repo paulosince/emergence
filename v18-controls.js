@@ -29,7 +29,7 @@ function paint(){
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
-  transport.forEach(el=>{if(el.disabled===ready)el.disabled=!ready;});
+  transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && !tabs.includes(el));});
   if(+seek.max!==s.duration)seek.max=s.duration;
   const t=s.duration-s.time<.005?s.duration:s.time;
   if(!scrubbing)seek.value=t;
@@ -122,6 +122,14 @@ function renderPanel(key){
     const cond=inner("#condicao");
     if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
   }else if(key==="config"){
+    if(api.state().readOnly){
+      const atlas=pills(l.zoom,innerAll("#tudo,#tronco,#menos,#mais"));
+      if(atlas)sheetContent.append(atlas);
+      sheetContent.append(note(document.documentElement.lang==="en"
+        ?"Anatomical map, no simulation. *Cochlear nuclei and robotic hearing hardware are reference landmarks, not measured neonatal positions."
+        :"Mapa anatômico, sem simulação. *Núcleos cocleares e componentes do robô são referências de posição, não estruturas medidas no atlas neonatal."));
+      return;
+    }
     const ear=pills(l.ear,innerAll("[data-ouvido]"));
     if(ear)sheetContent.append(ear);
     sheetContent.append(namedSelect(l.speed,copySelect(inner("#vel"))));

@@ -156,7 +156,9 @@ function playSplash() {
 }
 function selectExperiment() {
   if(experiment.value==="v20"&&!replay.hasAttribute("src")){
-    replay.src=replay.dataset.src; // Uma vez: trocar o ensaio não recarrega a cena.
+    const src=new URL(replay.dataset.src,location.href);
+    if(new URLSearchParams(location.search).get("mapa")==="sdom")src.searchParams.set("mapa","sdom");
+    replay.src=src; // Uma vez: trocar o ensaio não recarrega a cena.
     replay.hidden=false;
   }
   document.body.dataset.experiment=experiment.value;
