@@ -1,5 +1,5 @@
 import {loadCochlearReference} from "./geometria-coclear.js";
-import {mapaSdom2D} from "./mapa-sdom-2d.js?v=20";
+import {mapaSdom2D} from "./mapa-sdom-2d.js?v=23";
 const dom = s => document.querySelector(s);
 const get = async file => {
   const response=await fetch(new URL("./"+file,import.meta.url));
@@ -14,7 +14,7 @@ const loadCache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=22").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=23").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -36,7 +36,9 @@ const scene=await import("./adaptador-v19.js?v=22").then(({createScene})=>create
     setAtlasRegions(on){if(map)projection?.setRegions(on);},
     async setAtlas(data){if(projection)projection.setData(data,await loadCochlearReference());configure(true);},
     show(on){projection?.show(on&&map);},audio(){return Promise.resolve();},time(){},
-    focus(k){if(map)projection?.focus(k);},zoom(f){if(map)projection?.zoom(f);},canvas:palco};
+    focus(k){if(map)projection?.focus(k);window.dispatchEvent(new Event("emergence:camera"));},
+    zoom(f){if(map)projection?.zoom(f);window.dispatchEvent(new Event("emergence:camera"));},
+    zoomLevel(){return map?projection?.zoomLevel():null;},canvas:palco};
 });
 const audio=new Audio();
 audio.preload="metadata";
@@ -65,10 +67,11 @@ function adapt(run){
     ustr:run.eventos.filter(e=>e.kind==="criou Ustr"),frames,duration:run.diagnostico?2*diagnosticMusic:(frames.length-1)*.01,
     second:run.segunda/1000,diagnostic:run.diagnostico};
 }
+window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 function state(){
   const info=ensaios.get(key);
   if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:info.titulo,credit:info.credito,
-    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl||projected};
+    zoomLevel:scene.zoomLevel(),source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl||projected};
   const duration=model?.duration??1;
   const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
   return {time:t,duration,playing,title,credit:!webgl?"WebGL indisponível: imagem de referência; números e áudio são do replay":model?.diagnostic?

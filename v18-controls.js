@@ -27,16 +27,27 @@ function paintRegions(s){
   regions.disabled=!s?.atlasAvailable;
   if(s?.atlasAvailable)regions.setAttribute("aria-checked",String(s.atlasRegions));
 }
+function paintZoom(value){
+  if(!v20On())return;
+  const lang=document.documentElement.lang==="en"?"en":"pt-BR";
+  const label=lang==="en"?"Zoom level":"Nível de zoom";
+  const el=$("#sdom-zoom");
+  el.setAttribute("aria-label",label);
+  const valid=Number.isFinite(value)&&value>0;
+  const number=valid?new Intl.NumberFormat(lang,{maximumFractionDigits:value<10?2:value<100?1:0}).format(value):null;
+  set(el,"Zoom · "+(number===null?"—":number+"×"));
+}
+window.addEventListener("emergence:camera",()=>paintZoom(v18()?.state().zoomLevel));
 function paint(){
   const l=labels(), api=v18();
   if(!api){
-    paintRegions(null);
+    paintRegions(null);paintZoom(null);
     transport.forEach(el=>el.disabled=true);
     set($("#v18-title"),v20On()?(document.documentElement.lang==="en"?"Loading replay…":"Carregando o replay…"):l.loading);
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
-  paintRegions(s);
+  paintRegions(s);paintZoom(s.zoomLevel);
   transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
   const t=s.duration-s.time<.005?s.duration:s.time;

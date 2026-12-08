@@ -18,10 +18,10 @@ export function indexarTerritorios(centros, raio) {
           if(ids)for(const j of ids)visitar(j);
         }
   }
-  function contatos(i,visitar){
+  function contatos(i,visitar,unilateral=true){
     const [x,y,z]=centros.subarray(3*i,3*i+3);
     naCaixa([x-reach,y-reach,z-reach],[x+reach,y+reach,z+reach],j=>{
-      if(j<=i)return;
+      if(j===i||(unilateral&&j<i))return;
       const dx=centros[3*j]-x,dy=centros[3*j+1]-y,dz=centros[3*j+2]-z;
       if(dx*dx+dy*dy+dz*dz<=reach2)visitar(j);
     });

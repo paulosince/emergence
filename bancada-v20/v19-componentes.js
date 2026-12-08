@@ -45,10 +45,11 @@ function ajustarSensibilidadeCamera() {
   const scale = THREE.MathUtils.smoothstep(Math.log10(Math.max(dist, MIN_ORBIT)), Math.log10(.1), Math.log10(80));
   // Only slow the final stretch of the orbit. Intermediate and overview
   // gestures retain their previous sensitivity; the transition is continuous.
-  const micro = 1 - THREE.MathUtils.smoothstep(dist, .20, 1.6);
-  ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .22 * micro);
-  ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .15 * micro);
-  ctrl.panSpeed = 1.2 * (1 - .12 * micro);
+  const closeDistance=Math.min(dist,ctrl.sdomDepth??Infinity);
+  const micro = 1 - THREE.MathUtils.smoothstep(closeDistance, .20, 1.6);
+  ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .48 * micro);
+  ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .34 * micro);
+  ctrl.panSpeed = 1.2 * (1 - .34 * micro);
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
 ajustarSensibilidadeCamera();
@@ -386,7 +387,7 @@ function quadroV19(modoMapa=false) {
     if (vis) { r.d.style.left = x + "px"; r.d.style.top = y + "px"; postos.push({ x, y, w: r.w }); }
   }
 }
-return {THREE, cena, camera, ctrl, cor, bolas, tubos, particulas, marcar, W_UPRO,
+return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, cor, bolas, tubos, particulas, marcar, W_UPRO,
  dados, MM, R_UINT, R_USTR, R_UN, LADO, meia, mics, altos, ALTO, MIC, MIC_ESP,
  fios, fiosEspiral, moverOndas, nivel01, pontos, ustr, grade, rotulo, tamanho, quadroV19,
  tempo(t){ Tv=t;T=t; }, canvas:render.domElement};

@@ -139,6 +139,8 @@ export function mapaSdom2D(palco, canvas) {
     detail=false;zoom=1;this.show(true);},
     show(on){enabled=on;canvas.hidden=!on;redraw();}, setRegions(on){showRegions=!!on;redraw();},
     focus(name){detail=name==="tronco";zoom=1;redraw();},
+    zoomLevel(){const w=palco.clientWidth,h=palco.clientHeight;if(!w||!h)return null;
+      return zoom*(detail?Math.min(w/94,h/59)/Math.min(w/139,h/136):1);},
     zoom(factor){zoom=Math.max(.65,Math.min(9,zoom/factor));redraw();}
   };
 }

@@ -146,3 +146,9 @@ body[data-view="main"][data-experiment="v20"] .scene-footer .gesture-guide butto
 /* The V19 archive uses its own original playback controls, under the shared header. */
 #v19-cena{position:absolute;inset:var(--header-space) 0 0;width:100%;height:calc(100% - var(--header-space));border:0}
 .r7-details{margin-top:14px}.r7-details summary{cursor:pointer;font-weight:650}.r7-details .v19-results{position:relative;inset:auto;margin-top:12px;border-radius:14px;overflow:hidden}.r7-details .v19-wrap{padding:16px}.r7-details .v19-wrap h2{font-size:1.3rem}
+
+/* Keep the menu's subtitle and the earlier demonstrations unchanged. */
+.scene-sdom-title,#sdom-zoom{display:none}
+body[data-experiment="v20"] :is(.scene-header .scene-tag,#v18-title){display:none}
+body[data-experiment="v20"] :is(.scene-header .scene-sdom-title,#sdom-zoom){display:block}
+#sdom-zoom{font-variant-numeric:tabular-nums}

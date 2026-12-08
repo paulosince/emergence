@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=14";
-import {mapaSdom} from "./mapa-sdom.js?v=22";
+import {componentesV19} from "./v19-componentes.js?v=15";
+import {mapaSdom} from "./mapa-sdom.js?v=23";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -163,7 +163,16 @@ export async function createScene(placeholder) {
     camera.position.add(hit.clone().sub(ctrl.target));
     ctrl.target.copy(hit);ctrl.update();schedule();
   }
-  function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{frame=0;update();v.quadroV19(atlasActive);});}
+  const zoomLevel=()=>atlasActive?Math.max(154,128/Math.max(.24,camera.aspect))/
+    Math.max(.0005,camera.position.distanceTo(ctrl.target)):null;
+  let lastNotifiedZoom=null;
+  function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{
+    frame=0;update();v.quadroV19(atlasActive);
+    const z=zoomLevel(),code=z==null?null:Math.round(100*z);
+    if(code!==lastNotifiedZoom){
+      lastNotifiedZoom=code;window.dispatchEvent(new Event("emergence:camera"));
+    }
+  });}
   ctrl.addEventListener("change",schedule);
   ctrl.addEventListener("start",()=>{overview=false;});
   new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
@@ -219,7 +228,10 @@ export async function createScene(placeholder) {
     },
     time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
-    focus,centerAt,zoom(f){overview=false;camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();},
-    canvas:v.canvas
+    focus,centerAt,zoom(f){overview=false;
+      if(atlasActive&&ctrl.sdomDepth<=.20)f=Math.pow(f,.58);
+      camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();
+    },
+    zoomLevel,canvas:v.canvas
   };
 }
