@@ -59,9 +59,12 @@ function ajustarSensibilidadeCamera() {
     // Same zoom ratio as the readout; a distant pivot must not suppress the brake.
     const viewZoom=Math.max(154,128/Math.max(.24,camera.aspect))/Math.max(MIN_ORBIT,dist);
     const inspect=THREE.MathUtils.smoothstep(viewZoom,1.8,5.4);
-    ctrl.rotateSpeed *= 1-.94*inspect;
-    ctrl.panSpeed *= 1-.90*inspect;
-    ctrl.zoomSpeed *= 1-.63*inspect;
+    // Ease off the second brake when already inspecting individual units.
+    // The original distance-dependent limits remain active at all scales.
+    const relief=THREE.MathUtils.smoothstep(viewZoom,82,168);
+    ctrl.rotateSpeed *= 1-.94*inspect+.26*relief;
+    ctrl.panSpeed *= 1-.90*inspect+.32*relief;
+    ctrl.zoomSpeed *= 1-.63*inspect+.33*relief;
   }
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
