@@ -40,3 +40,7 @@ Decisões anteriores do mesmo dia: coordenadas constitutivas; unidades novas nas
 
 ## 09–10/11/2026 (sessão longa) — resumo
 Ver [CONTINUITY.md](../CONTINUITY.md), seções 2 a 4, e os documentos citados ali: efeitos, surpresa, maturação v2, sono por estados ativos, via eferente, janela exploratória, robô (especificação v1), ambiente, interface de observação, difusão espacial dos moduladores (aprovada), refazer tudo preservando só o domínio.
+
+## 08/12/2026 — EMERGENCE V20: orientação espacial do órgão de Corti
+
+**Decisão do responsável:** manter a orientação coclear herdada da V19, sem copiar a orientação anatômica humana por si só. Registrar e justificar a divergência morfológica no método e no artigo. A equivalência funcional permanece não demonstrada; reavaliar caso a orientação afete relações temporotopológicas relevantes. Ver [decisão orientadora da V20](https://github.com/paulosince/emergence/blob/clara/v20-base-auditavel/toy-experiments/v20/decisao-orientacao-cortiana.md).
