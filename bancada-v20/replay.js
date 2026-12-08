@@ -15,7 +15,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=30").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=31").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -49,7 +49,14 @@ audio.hidden=true;document.body.append(audio);
 let t=0, playing=false, key=registry.inicial, model, previous=0, af=0, token=0, sound=true,audioError=false;
 audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFinite(audio.duration))model.duration=audio.duration;});
 let diagnosticMusic=0;
-const growthRequested=new URLSearchParams(location.search).get("crescimento")==="1";
+const params=new URLSearchParams(location.search);
+const pilotRequested=params.get("piloto")==="vm";
+const growthRequested=!pilotRequested&&params.get("crescimento")==="1";
+const pilotLabels={
+  sintetico:["Piloto VM · Carga sintética","Glutamato reposicionado só para medir custo; âmbar: sensor detectou. Sem crescimento ou conexão."],
+  original:["Piloto VM · Depósitos originais","Glutamato do registro original de Mozart, longe das Ustrs. Nenhum sensor detectou."],
+};
+let pilotData, pilotError=false;
 let growthError=false,transError=false;
 const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
@@ -75,6 +82,9 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 function state(){
   const info=ensaios.get(key);
+  if(model?.pilot)return {time:t,duration:model.duration,playing,source:model.pilot,
+    title:pilotLabels[model.pilot][0],credit:pilotLabels[model.pilot][1],loading:false,sound:false,
+    audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:true,pilot:true,zoomLevel:scene.zoomLevel()};
   if(model?.transduction)return {time:t,duration:model.duration,playing,
     title:obrasV18[model.transduction].titulo,credit:"Incidências da V18 agregadas por faixa · "+obrasV18[model.transduction].credito,
     source:model.transduction,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:webgl||projected,
@@ -83,7 +93,7 @@ function state(){
     title:"Mozart · Crescimento das Upros",
     credit:"Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
     source:key,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
-  if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:growthError?"Registro de crescimento indisponível neste navegador":transError?"Não foi possível carregar a transdução":info.titulo,credit:info.credito,
+  if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:pilotError?"Replay do piloto indisponível":growthError?"Registro de crescimento indisponível neste navegador":transError?"Não foi possível carregar a transdução":info.titulo,credit:info.credito,
     zoomLevel:scene.zoomLevel(),source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl||projected};
   const duration=model?.duration??1;
   const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
@@ -105,7 +115,7 @@ function diagnose(){
 }
 function show(){
   if(!model)return;
-  if(model.growth||model.transduction){scene.time(t,t);return;}
+  if(model.growth||model.transduction||model.pilot){scene.time(t,t);return;}
   const sim=diagnose();
   const f=Math.max(0,Math.min(model.frames.length-1,Math.floor((sim+1e-9)*100)));
   model.tips=model.frames[f].flat();
@@ -127,7 +137,7 @@ function syncRate(){
 }
 function launchAudio(){
   audioError=false;
-  if(!sound||!playing||!syncRate())return;
+  if(model?.pilot||!sound||!playing||!syncRate())return;
   if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
@@ -155,7 +165,20 @@ async function chooseV18(id,n){
     node.setAttribute("aria-pressed",String(node.dataset.obra===id));
   show();
 }
+async function choosePilot(id,n){
+  pilotData??=await get("piloto-vm.json.gz");
+  if(pilotData.schema!=="emergence.piloto-vm.v1"||!pilotData.cases[id])throw Error("Piloto inválido");
+  if(n!==token)return;
+  const trace=pilotData.cases[id];
+  await scene.setPilot(trace);
+  if(n!==token)return;
+  t=0;model={pilot:id,duration:trace.duration_ms/1000};
+  for(const node of dom("#obras").querySelectorAll("[data-obra]"))
+    node.setAttribute("aria-pressed",String(node.dataset.obra===id));
+  show();
+}
 async function choose(next){
+  if(pilotRequested&&Object.hasOwn(pilotLabels,next)&&model?.pilot){const n=++token;pause();return choosePilot(next,n);}
   if(!growthRequested&&Object.hasOwn(obrasV18,next)&&ensaios.get(key)?.tipo==="atlas"&&model?.transduction){
     const n=++token;pause();return chooseV18(next,n);
   }
@@ -175,7 +198,17 @@ async function choose(next){
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
     scene.setAtlasRegions(atlasRegions);scene.show(true);
-    if(growthRequested){
+    if(pilotRequested){
+      try{
+        if(!webgl)throw Error("WebGL indisponível");
+        await choosePilot("sintetico",n);
+        if(n!==token)return;
+        for(const [value,label] of [[".1","0,1×"],[".02","0,02×"]])
+          if(![...dom("#vel").options].some(o=>o.value===value))dom("#vel").append(new Option(label,value));
+        dom("#vel").value=".02";
+        dom("#sala").disabled=true;
+      }catch(err){pilotError=true;console.warn(err);}
+    }else if(growthRequested){
       try{
         if(!webgl)throw Error("WebGL indisponível");
         const trace=await get("crescimento-mozart.json.gz");
@@ -212,7 +245,11 @@ for(const e of ensaios.values()){
   const b=document.createElement("button");b.type="button";b.textContent=e.titulo;b.dataset.obra=e.id;
   b.onclick=()=>choose(e.id);dom("#obras").append(b);
 }
-if(!growthRequested)for(const [id,info] of Object.entries(obrasV18)){
+if(pilotRequested)for(const [id,[title]] of Object.entries(pilotLabels)){
+  const b=document.createElement("button");b.type="button";b.textContent=title;b.dataset.obra=id;
+  b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
+}
+if(!growthRequested&&!pilotRequested)for(const [id,info] of Object.entries(obrasV18)){
   const b=document.createElement("button");b.type="button";b.textContent=info.titulo;b.dataset.obra=id;
   b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
 }

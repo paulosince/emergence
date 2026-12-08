@@ -35,7 +35,7 @@ export function validarCrescimento(r){
      !Number.isFinite(r.duration_ms)||r.duration_ms<=0||
      ![r.release?.radius_mm,r.release?.expiry_ms,r.release?.decay_ms].every(v=>Number.isFinite(v)&&v>0)||
      !Array.isArray(r.focus_mm)||r.focus_mm.length!==3||!r.focus_mm.every(Number.isFinite)||
-     !Array.isArray(r.paths)||r.paths.length===0||
+     !Array.isArray(r.paths)||(r.paths.length===0&&!r.pilotSensor)||
      !r.paths.every(p=>ordered(p.points,4)&&p.points.length>=1)||
      !ordered(r.releases,5)||!r.releases.every(x=>x[4]>0)||!ordered(r.units,4))
     throw Error("Registro da formação inválido");

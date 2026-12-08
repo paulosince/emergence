@@ -42,7 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
-  let growth=null, transduction=null, soundOutside=false, lastWaves=null;
+  let growth=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
@@ -101,7 +101,7 @@ export async function createScene(placeholder) {
   }
   function update(){
     if(atlasActive){
-      atlas.update();growth?.update(simClock);
+      atlas.update();growth?.update(simClock);pilot?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d?.green,frame);
@@ -206,9 +206,18 @@ export async function createScene(placeholder) {
       schedule();
     },
     focusCochlea(){if(atlasActive){overview=false;atlas.focusCochlea();schedule();}},
+    async setPilot(trace){
+      if(!atlasActive||!atlas)throw Error("Atlas indisponível");
+      const {replayPilotoVm}=await import("./piloto-vm-replay.js?v=1");
+      const next=replayPilotoVm(v,atlas.group,trace);pilot?.dispose();pilot=next;
+      transduction=null;simClock=0;overview=false;
+      ctrl.target.fromArray(trace.focus_mm);
+      camera.position.copy(ctrl.target).add(new THREE.Vector3(...(trace.intervals.length?[.10,.19,.45]:[-.64,1.4,2.4])));
+      ctrl.update();schedule();
+    },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import("./crescimento-replay.js?v=1");
+      const {replayCrescimento}=await import("./crescimento-replay.js?v=2");
       transduction=null;growth=replayCrescimento(v,atlas.group,trace);
       schedule();
     },

@@ -50,7 +50,7 @@ function paint(){
   paintRegions(s);paintZoom(s.zoomLevel);
   transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
-  if(s.growth)seek.step="0.0001";
+  if(s.growth||s.pilot)seek.step="0.0001";
   else seek.step="0.01";
   const t=s.duration-s.time<.005?s.duration:s.time;
   if(!scrubbing)seek.value=t;
@@ -163,6 +163,7 @@ function renderPanel(key){
     const bands=pills(l.bands,innerAll("#destaques button"));
     if(zoom)sheetContent.append(zoom);
     if(bands)sheetContent.append(bands);
+    if(api.state().pilot)return;
     const audio=document.createElement("label"), checkbox=document.createElement("input");
     checkbox.type="checkbox";checkbox.checked=api.state().sound;
     checkbox.addEventListener("change",()=>{inner("#som").click();paint();});
