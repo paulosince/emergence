@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js?v=34";
+import {componentesV19} from "./v19-componentes.js?v=inspecao2";
 import {mapaSdom} from "./mapa-sdom.js?v=33";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
@@ -192,6 +192,7 @@ export async function createScene(placeholder) {
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
+      ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(!atlasActive){
         hidden=cena.children.filter(x=>x!==atlas?.group).map(x=>[x,x.visible]);
         for(const [x] of hidden)x.visible=false;
@@ -217,8 +218,9 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import("./crescimento-replay.js?v=2");
+      const {replayCrescimento}=await import("./crescimento-replay.js?v=inspecao2");
       transduction=null;growth=replayCrescimento(v,atlas.group,trace);
+      ctrl.growthFine=true;v.ajustarSensibilidadeCamera();
       schedule();
     },
     inspectGrowth(p){
@@ -229,6 +231,7 @@ export async function createScene(placeholder) {
       ctrl.update();schedule();
     },
     setModel(m){
+      ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(atlasActive){
         atlasActive=false;atlas.setVisible(false);
         for(const [x,on] of hidden)x.visible=on;

@@ -55,6 +55,14 @@ function ajustarSensibilidadeCamera() {
   ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .48 * micro) * (1 - .91 * inspection);
   ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .34 * micro) * (1 - .81 * inspection);
   ctrl.panSpeed = 1.2 * (1 - .34 * micro) * (1 - .935 * inspection);
+  if(ctrl.growthFine){
+    // Same zoom ratio as the readout; a distant pivot must not suppress the brake.
+    const viewZoom=Math.max(154,128/Math.max(.24,camera.aspect))/Math.max(MIN_ORBIT,dist);
+    const inspect=THREE.MathUtils.smoothstep(viewZoom,1.8,5.4);
+    ctrl.rotateSpeed *= 1-.94*inspect;
+    ctrl.panSpeed *= 1-.90*inspect;
+    ctrl.zoomSpeed *= 1-.63*inspect;
+  }
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
 ajustarSensibilidadeCamera();

@@ -50,20 +50,58 @@ function cameraEmCabeca(p){
   // Same enclosure as the SDOM's displayed head; not a sound boundary.
   return p.y>=-23&&(p.x/56)**2+((p.y-19)/64)**2+((p.z+2)/65)**2<=1;
 }
+// Use the logged polyline as the centerline. No spline, added bends, or new time samples.
+export function volumeUpro(T,records,radius,sides=8){
+  const points=records.filter((p,i)=>!i||Math.hypot(p[1]-records[i-1][1],p[2]-records[i-1][2],p[3]-records[i-1][3])>1e-9);
+  const centers=points.map(p=>new T.Vector3(p[1],p[2],p[3]));
+  const vertices=new Float32Array(points.length*sides*3),normals=new Float32Array(vertices.length),indices=[];
+  const t=new T.Vector3(), inDir=new T.Vector3(),outDir=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
+  for(let i=0;i<points.length;i++){
+    const p=centers[i];
+    inDir.subVectors(p,centers[Math.max(0,i-1)]).normalize();
+    outDir.subVectors(centers[Math.min(i+1,points.length-1)],p).normalize();
+    t.addVectors(inDir,outDir);
+    if(t.lengthSq()<1e-10)t.copy(outDir.lengthSq()?outDir:inDir);
+    if(!t.lengthSq())t.set(0,0,1);
+    t.normalize();
+    u.addScaledVector(t,-u.dot(t));
+    if(u.lengthSq()<1e-10){
+      u.set(Math.abs(t.x)<.8?1:0,Math.abs(t.x)<.8?0:1,0);
+      u.addScaledVector(t,-u.dot(t));
+    }
+    u.normalize();v.crossVectors(t,u).normalize();
+    for(let j=0;j<sides;j++){
+      const alpha=2*Math.PI*j/sides, c=Math.cos(alpha),s=Math.sin(alpha),k=(i*sides+j)*3;
+      normals[k]=c*u.x+s*v.x;normals[k+1]=c*u.y+s*v.y;normals[k+2]=c*u.z+s*v.z;
+      vertices[k]=p.x+radius*normals[k];vertices[k+1]=p.y+radius*normals[k+1];vertices[k+2]=p.z+radius*normals[k+2];
+      if(i+1<points.length){
+        const a=i*sides+j,b=i*sides+(j+1)%sides,d=a+sides,e=b+sides;
+        indices.push(a,b,d,b,e,d);
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.BufferAttribute(vertices,3));
+  geometry.setAttribute("normal",new T.BufferAttribute(normals,3));
+  geometry.setIndex(indices);geometry.setDrawRange(0,0);
+  return {geometry,points,centers,stride:sides*6};
+}
 export function replayCrescimento(v,group,r){
   abrirCrescimento(r);
   const T=v.THREE, layer=new T.Group();
   group.add(layer);
+  const shell=new T.ShaderMaterial({
+    vertexShader:`varying vec3 n;
+      void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 n;
+      void main(){vec3 u=normalize(n);float light=.28+.63*max(0.,dot(u,normalize(vec3(-.38,.66,.64))));
+        gl_FragColor=vec4(vec3(.34,.73,.96)*light+vec3(.035,.075,.10),1.);}`
+  });
+  const tipGeometry=new T.SphereGeometry(v.W_UPRO/2,8,6);
   const wires=r.paths.map(({points:p})=>{
-    const buf=new Float32Array(p.length*3);
-    for(let i=0;i<p.length;i++)buf.set(p[i].slice(1),i*3);
-    // A constant physical width, independent of device-pixel ratio.
-    // Each segment uses a pair of consecutive recorded points.
-    const start=buf.subarray(0,Math.max(0,buf.length-3)),end=buf.subarray(Math.min(3,buf.length));
-    const tube=v.tubos(start,end,v.W_UPRO,.65,[],
-      "gl_FragColor=vec4(vec3(.52,.83,1.)*max(.16,vFog),1.);",{decl:"",corpo:""});
-    tube.geometry.instanceCount=0;layer.add(tube);
-    return {geo:tube.geometry,p};
+    const w=volumeUpro(T,p,v.W_UPRO/2), tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
+    tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
+    return {...w,tip,lastN:-1};
   });
   const {radius_mm:radius,expiry_ms:expiry,decay_ms:decay}=r.release;
   let cap=1;for(let j=0;j<r.releases.length;j++)cap=Math.max(cap,j+1-upper(r.releases,r.releases[j][0]-expiry));
@@ -106,7 +144,11 @@ export function replayCrescimento(v,group,r){
   return {update(seconds){
     const t=seconds*1000;
     if(t!==last){
-      for(const w of wires)w.geo.instanceCount=Math.max(0,upper(w.p,t)-1);
+      for(const w of wires){
+        const n=upper(w.points,t);if(n===w.lastN)continue;w.lastN=n;
+        w.geometry.setDrawRange(0,Math.max(0,n-1)*w.stride);
+        w.tip.visible=n>0;if(n>0)w.tip.position.copy(w.centers[n-1]);
+      }
       units.geometry.instanceCount=upper(r.units,t);
       const end=upper(r.releases,t),start=upper(r.releases,t-expiry);
       for(let j=start;j<end;j++){
