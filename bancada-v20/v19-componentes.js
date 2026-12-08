@@ -43,10 +43,12 @@ ctrl.screenSpacePanning = true;
 function ajustarSensibilidadeCamera() {
   const dist = camera.position.distanceTo(ctrl.target);
   const scale = THREE.MathUtils.smoothstep(Math.log10(Math.max(dist, MIN_ORBIT)), Math.log10(.1), Math.log10(80));
-  ctrl.rotateSpeed = .035 + .865 * scale;
-  ctrl.zoomSpeed = .55 + .85 * scale;
-  // Three.js already scales pan to distance. Do not slow it a second time.
-  ctrl.panSpeed = 1.2;
+  // Only slow the final stretch of the orbit. Intermediate and overview
+  // gestures retain their previous sensitivity; the transition is continuous.
+  const micro = 1 - THREE.MathUtils.smoothstep(dist, .20, 1.6);
+  ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .22 * micro);
+  ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .15 * micro);
+  ctrl.panSpeed = 1.2 * (1 - .12 * micro);
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
 ajustarSensibilidadeCamera();
@@ -66,12 +68,28 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
   aL.setUsage(THREE.DynamicDrawUsage); g.setAttribute("luz", aL); g.instanceCount = luz.length;
   const m = new THREE.ShaderMaterial({
     uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma } },
-    vertexShader: `attribute vec3 centro; attribute float luz; uniform float raio, minPx, uPix, uFoco, semNevoa; varying vec2 vC; varying float vL, vFog;
+    vertexShader: `attribute vec3 centro; attribute float luz; uniform float raio, minPx, uPix, uFoco, semNevoa, forma; varying vec2 vC, vOrg; varying float vL, vFog;
       void main(){ vec4 mv = modelViewMatrix * vec4(centro, 1.0); float r = max(raio, 0.5 * minPx * (-mv.z) * uPix);
+        // Use true projected size, not the minimum distant glyph size.
+        vOrg = vec2(0.0);
+        if (forma > 1.5) {
+          vOrg.x = smoothstep(5.0, 14.0, 2.0 * raio / max(0.000001, -mv.z * uPix));
+          vOrg.y = fract(dot(centro, vec3(29.7, 121.3, 57.1)));
+        }
         mv.xy += position.xy * r; vC = position.xy; vL = luz; ${NEVOA} vFog = max(vFog, semNevoa); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC; varying float vL, vFog;
+    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC, vOrg; varying float vL, vFog;
       void main(){ if (vL < -0.5) discard; vec2 q = vC; if (forma > 0.5) { float ang = atan(vC.y, vC.x), rr = length(vC);
-          float R = 0.32 + 0.68 * pow(abs(cos(3.0 * ang)), 5.0); if (rr > R) discard; q = vC / max(R, 0.32) * 0.9; }
+          float R = 0.32 + 0.68 * pow(abs(cos(3.0 * ang)), 5.0);
+          if (vOrg.x > 0.0) {
+            // Rounded soma with a broad shoulder and a thin, gently curved tip.
+            // Still one existing billboard per Ustr, with no territorial meaning.
+            float a = ang + vOrg.y * 6.2831853;
+            float lobe = abs(cos(3.0 * (a + 0.43 * rr * rr)));
+            float taper = 0.34 + 0.10 * cos(2.0 * a + 0.5) + 0.09 * sin(3.0 * a);
+            float organic = 0.39 + 0.18 * lobe * lobe + taper * pow(lobe, 12.0);
+            R = mix(R, min(organic, 1.0), vOrg.x);
+          }
+          if (rr > R) discard; q = vC / max(R, 0.32) * 0.9; }
         float d2 = dot(q, q); if (d2 > 1.0) discard; vec3 n = vec3(q, sqrt(1.0 - d2));
         float dif = max(dot(n, normalize(vec3(-0.35, 0.6, 0.72))), 0.0), rim = pow(1.0 - n.z, 3.0);
         vec3 repouso = cor * (0.07 + 0.45 * dif) + cor * rim * 0.35;

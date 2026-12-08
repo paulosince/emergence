@@ -48,7 +48,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     const ras=population[i], world=new Float32Array(ras.length);
     for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
     const color=v.cor("--ustr");
-    const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,1);
+    const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,2);
     points.luz.fill(.56);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
