@@ -51,7 +51,8 @@ audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFini
 let diagnosticMusic=0;
 const params=new URLSearchParams(location.search);
 const pilotRequested=params.get("piloto")==="vm";
-const growthRequested=!pilotRequested&&params.get("crescimento")==="1";
+const salaRequested=!pilotRequested&&params.get("sala")==="1";
+const growthRequested=!pilotRequested&&(salaRequested||params.get("crescimento")==="1");
 const pilotLabels={
   sintetico:["Piloto VM · Carga sintética","Glutamato reposicionado só para medir custo; âmbar: sensor detectou. Sem crescimento ou conexão."],
   original:["Piloto VM · Depósitos originais","Glutamato do registro original de Mozart, longe das Ustrs. Nenhum sensor detectou."],
@@ -90,8 +91,10 @@ function state(){
     source:model.transduction,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:webgl||projected,
     transduction:true,zoomLevel:scene.zoomLevel()};
   if(model?.growth)return {time:t,duration:model.duration,playing,
-    title:"Mozart · Crescimento das Upros",
-    credit:"Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
+    title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
+    credit:model.sala?(t<model.audioEnd?"Piloto · apresentação única · verde: incidências na cóclea":
+      t<model.lateAt?"Silêncio externo · a espera está acelerada":"Atividade espontânea · este trecho está desacelerado"):
+      "Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
     source:key,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:pilotError?"Replay do piloto indisponível":growthError?"Registro de crescimento indisponível neste navegador":transError?"Não foi possível carregar a transdução":info.titulo,credit:info.credito,
     zoomLevel:scene.zoomLevel(),source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl||projected};
@@ -115,6 +118,11 @@ function diagnose(){
 }
 function show(){
   if(!model)return;
+  if(model.sala){
+    const sim=t<model.audioEnd?t:t<model.lateAt? model.audioEnd+(t-model.audioEnd)*180:
+      model.probeAt+(t-model.lateAt)/25;
+    scene.time(sim,t);return;
+  }
   if(model.growth||model.transduction||model.pilot){scene.time(t,t);return;}
   const sim=diagnose();
   const f=Math.max(0,Math.min(model.frames.length-1,Math.floor((sim+1e-9)*100)));
@@ -127,6 +135,7 @@ function seek(seconds){
   if(model&&Number.isFinite(seconds)){
     t=Math.max(0,Math.min(model.duration,seconds));previous=performance.now();
     if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
+    if(model.sala&&playing){if(t>=model.audioEnd)audio.pause();else launchAudio();}
     show();
   }
 }
@@ -137,13 +146,14 @@ function syncRate(){
 }
 function launchAudio(){
   audioError=false;
-  if(model?.pilot||!sound||!playing||!syncRate())return;
+  if(model?.pilot||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
   if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
 function tick(now){
   if(!playing)return;
-  const audible=sound&&!audio.paused&&Number.isFinite(audio.currentTime);
+  const audible=sound&&!audio.paused&&Number.isFinite(audio.currentTime)&&(!model.sala||t<model.audioEnd);
+  if(model.sala&&t>=model.audioEnd&&!audio.paused)audio.pause();
   t=Math.min(model.duration,audible?audio.currentTime:t+(now-previous)/1000*speed()); previous=now;
   show();if(t>=model.duration)pause();else af=requestAnimationFrame(tick);
 }
@@ -211,15 +221,25 @@ async function choose(next){
     }else if(growthRequested){
       try{
         if(!webgl)throw Error("WebGL indisponível");
-        const trace=await get("crescimento-mozart.json.gz");
+        const trace=await get(salaRequested?"sala-mozart.json.gz":"crescimento-mozart.json.gz");
         if(n!==token)return;
         await scene.setGrowth(trace);
         if(n!==token)return;
-        model={growth:true,duration:trace.duration_ms/1000};
-        audio.src=new URL("crescimento-mozart.wav",import.meta.url).href;
+        if(salaRequested){
+          const audioEnd=trace.audio_s, probeAt=3000, lateAt=audioEnd+(probeAt-audioEnd)/180;
+          model={growth:true,sala:true,audioEnd,probeAt,lateAt,duration:lateAt+25*(trace.duration_ms/1000-probeAt)};
+          audio.src=new URL("sala-mozart.mp3",import.meta.url).href;
+          const NF=trace.green[0].length;
+          scene.setTransduction({NF,FR:1/trace.green_fps,dur:audioEnd,
+            green:trace.green.map(v=>Float32Array.from(v.flat())), CAN:new Uint8Array(NF*2),
+            som:[new Uint8Array(NF*64),new Uint8Array(NF*64)]});
+        }else{
+          model={growth:true,duration:trace.duration_ms/1000};
+          audio.src=new URL("crescimento-mozart.wav",import.meta.url).href;
+        }
         for(const [value,label] of [[".1","0,1×"],[".02","0,02×"]])
           if(![...dom("#vel").options].some(o=>o.value===value))dom("#vel").append(new Option(label,value));
-        dom("#sala").disabled=true;scene.inspectGrowth(trace.focus_mm);show();
+        dom("#sala").disabled=true;if(!salaRequested)scene.inspectGrowth(trace.focus_mm);show();
       }catch(err){growthError=true;console.warn(err);}
     }else{
       if(!webgl||!scene.focusCochlea)dom("#coclea").disabled=true;
