@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=19";
-import {mapaSdom} from "./mapa-sdom.js?v=26";
+import {componentesV19} from "./v19-componentes.js?v=20";
+import {mapaSdom} from "./mapa-sdom.js?v=28";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -235,3 +235,4 @@ export async function createScene(placeholder) {
     zoomLevel,canvas:v.canvas
   };
 }
+

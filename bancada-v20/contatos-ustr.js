@@ -26,5 +26,33 @@ export function indexarTerritorios(centros, raio) {
       if(dx*dx+dy*dy+dz*dz<=reach2)visitar(j);
     });
   }
-  return {naCaixa,contatos};
+  // Sparse display only: reciprocal closest neighbors. No camera, frame
+  // quota, or traversal order can change which real pairs are displayed.
+  const k=3, nearest=new Int32Array(k*centros.length/3).fill(-2);
+  const distances=new Float64Array(k);
+  function melhores(i){
+    const base=k*i;
+    if(nearest[base]!==-2)return base;
+    nearest.fill(-1,base,base+k);distances.fill(Infinity);
+    const x=centros[3*i],y=centros[3*i+1],z=centros[3*i+2];
+    contatos(i,j=>{
+      const d=(centros[3*j]-x)**2+(centros[3*j+1]-y)**2+(centros[3*j+2]-z)**2;
+      for(let a=0;a<k;a++)if(d<distances[a]||(d===distances[a]&&j<nearest[base+a])){
+        for(let b=k-1;b>a;b--){distances[b]=distances[b-1];nearest[base+b]=nearest[base+b-1];}
+        distances[a]=d;nearest[base+a]=j;break;
+      }
+    },false);
+    return base;
+  }
+  function contatosVisuais(i,visitar){
+    const base=melhores(i);
+    for(let a=0;a<k;a++){
+      const j=nearest[base+a];
+      if(j<=i)continue;
+      const other=melhores(j);
+      for(let b=0;b<k;b++)if(nearest[other+b]===i){visitar(j);break;}
+    }
+  }
+  return {naCaixa,contatos,contatosVisuais};
 }
+

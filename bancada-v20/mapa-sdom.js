@@ -1,5 +1,5 @@
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
-import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=2";
+import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=3";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
 import {placeCochlea} from "./geometria-coclear.js";
@@ -126,24 +126,24 @@ export function mapaSdom(T, v, data, cochlearReference) {
   const onlyGross=new Set(["frontal","parietal","temporal","occipital"]);
   // A close view shows a slice of the true contact graph. Never build or
   // upload millions of curves to the renderer. Indexes are built only on zoom.
-  const MAX_LINKS=210, STEPS=14, NEAR_DEPTH=.64, FIELD=.72;
+  const STEPS=14, NEAR_DEPTH=.71, FIELD=.85;
   const DIAMETRO=2*USTR_RAIO_MM*USTR_PONTA_FRACAO;
-  const from=new Float32Array(MAX_LINKS*STEPS*3),to=new Float32Array(from.length);
-  const ta=new Float32Array(from.length),tb=new Float32Array(from.length);
-  const wa=new Float32Array(MAX_LINKS*STEPS),wb=new Float32Array(wa.length);
+  let from=new Float32Array(256*STEPS*3),to=new Float32Array(from.length);
+  let ta=new Float32Array(from.length),tb=new Float32Array(from.length);
+  let wa=new Float32Array(from.length/3),wb=new Float32Array(wa.length);
   const samples=Array.from({length:STEPS+1},(_,i)=>(1-Math.cos(Math.PI*i/STEPS))/2);
   // Contacts and glyphs use the same pigment, illumination and fog.
   // Draw them in the opaque pass so nearby bodies occlude distant processes.
   const contactLines=v.tubos(from,to,DIAMETRO,0,[["ta",ta,3],["tb",tb,3],["wa",wa,1],["wb",wb,1]],
     "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), 1.0);",{
-      decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr; "+v.sombraUnidade,
+      decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr, uInspecao; "+v.sombraUnidade,
       corpo:"vSecao = perp * position.y;"
     });
   const somaUniforms=ustrs[0].points.material.uniforms;
-  Object.assign(contactLines.material.uniforms,{cor:somaUniforms.cor,ativa:somaUniforms.ativa,luzUstr:{value:luzUstr}});
+  Object.assign(contactLines.material.uniforms,{cor:somaUniforms.cor,ativa:somaUniforms.ativa,luzUstr:{value:luzUstr},uInspecao:{value:0}});
   contactLines.material.vertexShader=contactLines.material.vertexShader.replace(
     "float w = max(max(W, 0.1 * max(2.0 * uRU, uMinU * px1)), minPx * px1);",
-    "float w = mix(wa, wb, position.x);").replace(
+    "float w = mix(wa, wb, position.x) * uInspecao * (1.0 - smoothstep(.48, .70, -mv.z));").replace(
     "mv.xy += perp * w * 0.5 * position.y;",
     `vec3 tangente = mat3(modelViewMatrix) * mix(ta, tb, position.x);
      vec2 projetada = tangente.xy * -mv.z + mv.xy * tangente.z;
@@ -159,10 +159,25 @@ export function mapaSdom(T, v, data, cochlearReference) {
   for(const key of ["pa","pb","ta","tb","wa","wb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
   contactLines.name="Contatos locais entre territórios · raio de 3 cubos";
   contactLines.frustumCulled=false;contactLines.visible=false;group.add(contactLines);
-  const right=new T.Vector3(), up=new T.Vector3(), dv=new T.Vector3();
+  const right=new T.Vector3(), up=new T.Vector3();
   const a=new T.Vector3(), b=new T.Vector3(), av=new T.Vector3(), bv=new T.Vector3();
   const anchorA=new T.Vector3(), anchorB=new T.Vector3(), delta=new T.Vector3(), bend=new T.Vector3();
   const prev=new T.Vector3(), next=new T.Vector3(), tangentA=new T.Vector3(), tangentB=new T.Vector3();
+  const lateral=new T.Vector3();
+  function reservar(n){
+    if(n*STEPS<=wa.length)return;
+    // Grow the existing buffers' capacity without dropping links from view.
+    // Dispose the GPU buffers before replacing the attributes on the geometry.
+    contactLines.geometry.dispose();
+    function grow(key,prev,size){
+      const a=new Float32Array(prev.length*2);a.set(prev);
+      contactLines.geometry.setAttribute(key,new T.InstancedBufferAttribute(a,size).setUsage(T.DynamicDrawUsage));
+      return a;
+    }
+    from=grow("pa",from,3);to=grow("pb",to,3);
+    ta=grow("ta",ta,3);tb=grow("tb",tb,3);
+    wa=grow("wa",wa,1);wb=grow("wb",wb,1);
+  }
   function larguraPertoDoSoma(dist,length){
     const edge=Math.min(dist,length-dist), u=T.MathUtils.clamp(edge/(.57*USTR_RAIO_MM),0,1);
     const fade=1-u*u*(3-2*u);
@@ -178,7 +193,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
   }
   let lastView=null;
   function updateContacts(pos,view){
-    if(!visible||ctrl.sdomDepth>.52){
+    const strength=visible?1-T.MathUtils.smoothstep(ctrl.sdomDepth,.47,.76):0;
+    contactLines.material.uniforms.uInspecao.value=strength;
+    if(!strength){
       contactLines.visible=false;
       if(lastView)for(const u of ustrs)mostrarPontas(u,new Map());
       lastView=null;return;
@@ -188,62 +205,50 @@ export function mapaSdom(T, v, data, cochlearReference) {
     if(lastView&&layout.every((x,i)=>Math.abs(x-lastView[i])<(i<3?.00035:i<6?.001:.00001)))return;
     lastView=layout;
     right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1);
-    const tan=Math.tan(camera.fov*Math.PI/360),halfWidth=tan*camera.aspect;
+    const tan=Math.tan(camera.fov*Math.PI/360), halfWidth=tan*camera.aspect;
     const sampleCenter=pos.clone().addScaledVector(view,NEAR_DEPTH/2).toArray();
+    const lo=sampleCenter.map(q=>q-FIELD),hi=sampleCenter.map(q=>q+FIELD);
+    const pad=.022,reach=2*RAIO_TERRITORIAL_USTR_MM;
     let n=0;
     for(const u of ustrs){
       const {x,y,z}=u.center;
-      if(Math.abs(x-pos.x)>ra+FIELD||Math.abs(y-pos.y)>rc+FIELD||Math.abs(z-pos.z)>rb+FIELD){
+      const margin=FIELD+NEAR_DEPTH/2;
+      if(Math.abs(x-pos.x)>ra+margin||Math.abs(y-pos.y)>rc+margin||Math.abs(z-pos.z)>rb+margin){
         if(u.mascara.size)mostrarPontas(u,new Map());
         continue;
       }
       u.index??=indexarTerritorios(u.world,RAIO_TERRITORIAL_USTR_MM);
-      const candidates=[], emitted=new Set(), degree=new Map(), mask=new Map();
-      const minDepth=camera.near*1.12;
-      const drawn=u.points.geometry.instanceCount;
-      u.index.naCaixa(sampleCenter.map(q=>q-FIELD),sampleCenter.map(q=>q+FIELD),i=>{
+      const mask=new Map(), drawn=u.points.geometry.instanceCount;
+      u.index.naCaixa(lo,hi,i=>{
         if(i>=drawn)return;
-        dv.fromArray(u.world,3*i).sub(pos);
-        const d=dv.dot(view);
-        if(d<minDepth||d>NEAR_DEPTH)return;
-        const sx=dv.dot(right)/(halfWidth*d), sy=dv.dot(up)/(tan*d);
-        if(Math.abs(sx)>1.14||Math.abs(sy)>1.14)return;
-        candidates.push([i,.8*d+.020*(sx*sx+sy*sy)]);
-      });
-      candidates.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
-      for(const [i] of candidates){
-        if(n>=MAX_LINKS)break;
-        if((degree.get(i)||0)>=3)continue;
-        u.index.contatos(i,j=>{
-          if(n>=MAX_LINKS||j>=drawn||(degree.get(i)||0)>=3||(degree.get(j)||0)>=3)return;
-          const arc=Math.min(i,j)*drawn+Math.max(i,j);
-          if(emitted.has(arc))return;
-          // At extreme zoom most neighbors are just outside the screen.
-          // Draw the real connection up to the edge instead of dropping it.
-          b.fromArray(u.world,3*j);
-          const depth=dv.copy(b).sub(pos).dot(view);
-          if(depth<minDepth||depth>NEAR_DEPTH)return;
-          a.fromArray(u.world,3*i);
-          av.copy(a).sub(pos);bv.copy(b).sub(pos);
-          const da=av.dot(view), db=bv.dot(view);
-          const dx=bv.dot(right)/db-av.dot(right)/da, dy=bv.dot(up)/db-av.dot(up)/da;
-          if(dx*dx+dy*dy<1e-9)return;
-          const angle=Math.atan2(dy,dx), ax=Math.cos(angle), ay=Math.sin(angle);
-          const ma=1<<setorUstr(a,angle), mb=1<<setorUstr(b,angle+Math.PI);
-          const oldA=mask.get(i)||0,oldB=mask.get(j)||0;
-          if((oldA&ma)||(oldB&mb))return;
-          // Start inside the soma. Keep the curve and its derivative
-          // continuous and let the same tube taper out of both shoulders.
-          const inset=Math.min(.27*USTR_RAIO_MM,a.distanceTo(b)*.20);
-          anchorA.copy(a).addScaledVector(right,inset*ax).addScaledVector(up,inset*ay);
-          anchorB.copy(b).addScaledVector(right,-inset*ax).addScaledVector(up,-inset*ay);
+        a.fromArray(u.world,3*i);av.copy(a).sub(pos);
+        const da=av.dot(view), xa=av.dot(right), ya=av.dot(up);
+        if(da < -reach || da > NEAR_DEPTH+reach ||
+           Math.abs(xa) > halfWidth*(da+reach)+reach+pad ||
+           Math.abs(ya) > tan*(da+reach)+reach+pad)return;
+        u.index.contatosVisuais(i,j=>{
+          if(j>=drawn)return;
+          b.fromArray(u.world,3*j);bv.copy(b).sub(pos);
+          const db=bv.dot(view), xb=bv.dot(right), yb=bv.dot(up);
+          if(Math.max(da,db)<camera.near-pad||Math.min(da,db)>NEAR_DEPTH||
+             (xa-da*halfWidth>pad&&xb-db*halfWidth>pad)||
+             (-xa-da*halfWidth>pad&&-xb-db*halfWidth>pad)||
+             (ya-da*tan>pad&&yb-db*tan>pad)||
+             (-ya-da*tan>pad&&-yb-db*tan>pad))return;
+          // Geometry is fixed in the world, not bent in the camera plane.
+          // The screen direction only picks which decorative free cap to mask.
+          delta.subVectors(b,a);
+          const separation=delta.length();
+          if(separation<1e-6)return;
+          lateral.copy(delta).multiplyScalar(1/separation);
+          const inset=Math.min(.27*USTR_RAIO_MM,separation*.20);
+          anchorA.copy(a).addScaledVector(lateral,inset);
+          anchorB.copy(b).addScaledVector(lateral,-inset);
           delta.subVectors(anchorB,anchorA);
           const length=delta.length();
-          if(length<1e-6)return;
-          // Fixed sign per pair; zero bend/tangent change at either soma.
-          const side=(((i+j)&1)?1:-1)*(i<j?1:-1);
-          const bulge=side*Math.min(.11*length,.011);
-          bend.copy(right).multiplyScalar(-ay*bulge).addScaledVector(up,ax*bulge);
+          if(Math.abs(lateral.z)<.85)bend.set(0,0,1);else bend.set(0,1,0);
+          bend.cross(lateral).normalize().multiplyScalar((((i+j)&1)?1:-1)*Math.min(.11*length,.011));
+          reservar(n+1);
           prev.copy(anchorA);tangentA.copy(delta);
           let widthA=larguraPertoDoSoma(0,length);
           for(let k=1;k<=STEPS;k++){
@@ -256,15 +261,24 @@ export function mapaSdom(T, v, data, cochlearReference) {
             wa[ix]=widthA;wb[ix]=widthB;
             prev.copy(next);tangentA.copy(tangentB);widthA=widthB;
           }
-          mask.set(i,oldA|ma);mask.set(j,oldB|mb);
-          n++;emitted.add(arc);
-          degree.set(i,(degree.get(i)||0)+1);degree.set(j,(degree.get(j)||0)+1);
-        },false);
-      }
+          const dx=xb*da-xa*db,dy=yb*da-ya*db;
+          if(dx*dx+dy*dy>1e-15){
+            const angle=Math.atan2(dy,dx);
+            if(da>.003&&da<.52)mask.set(i,(mask.get(i)||0)|(1<<setorUstr(a,angle)));
+            if(db>.003&&db<.52)mask.set(j,(mask.get(j)||0)|(1<<setorUstr(b,angle+Math.PI)));
+          }
+          n++;
+        });
+      });
       mostrarPontas(u,mask);
     }
     contactLines.geometry.instanceCount=n*STEPS;
-    for(const key of ["pa","pb","ta","tb","wa","wb"])contactAttrs[key].needsUpdate=true;
+    if(n)for(const key of ["pa","pb","ta","tb","wa","wb"]){
+      const attr=contactAttrs[key];
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,n*STEPS*attr.itemSize);
+      attr.needsUpdate=true;
+    }
     contactLines.visible=n>0;
   }
   function update(){
@@ -273,15 +287,18 @@ export function mapaSdom(T, v, data, cochlearReference) {
     shell.visible=visible&&mode==="mapa"&&outside;
     for(const nucleus of nuclei)nucleus.visible=regionsVisible;
     const view=camera.getWorldDirection(new T.Vector3());
-    for(const {points,center} of ustrs){
+    let nearest=Infinity;
+    for(const {points,center,world} of ustrs){
+      const ellipsoid=Math.hypot((pos.x-center.x)/ra,(pos.y-center.y)/rc,(pos.z-center.z)/rb);
+      const surface=Math.max(0,ellipsoid-1)*Math.min(ra,rb,rc);
+      nearest=Math.min(nearest,surface);
       const depth=Math.max(.05,(center.x-pos.x)*view.x+(center.y-pos.y)*view.y+(center.z-pos.z)*view.z);
       const pxPerMm=v.canvas.clientHeight/(2*Math.tan(camera.fov*Math.PI/360)*depth);
-      points.geometry.instanceCount=ustrVisiveis(pxPerMm);
+      // Selection of connected endpoints cannot change with pixel density
+      // in the local inspection range. Restore the overview LOD outside it.
+      points.geometry.instanceCount=surface<=.80?world.length/3:ustrVisiveis(pxPerMm);
     }
-    ctrl.sdomDepth=visible?Math.min(...ustrs.map(({center})=>{
-      const ellipsoid=Math.hypot((pos.x-center.x)/ra,(pos.y-center.y)/rc,(pos.z-center.z)/rb);
-      return Math.max(0,ellipsoid-1)*Math.min(ra,rb,rc);
-    })):Infinity;
+    ctrl.sdomDepth=visible?nearest:Infinity;
     v.ajustarSensibilidadeCamera();
     updateContacts(pos,view);
     for(const [k,obj] of Object.entries(meshes))obj.visible=regionsVisible&&(mode==="mapa"||k==="tronco");
@@ -306,3 +323,4 @@ export function mapaSdom(T, v, data, cochlearReference) {
     setRegions(on){regionsVisible=Boolean(on);update();},
     dispose(){cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
 }
+
