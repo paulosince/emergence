@@ -19,6 +19,10 @@ Proposta para a campanha: comparar, em cada uma das oito condições, partida id
 
 Liberação exclusivamente na ponta e alvos imaturos preexistentes são comparações de mecanismo separadas. Também manter, conforme decisões anteriores, o aceite por marcas e a ramificação exploratória do Tiamat como ablações separadas. Não ligar tudo de uma vez para obter um resultado. Manter a geometria oficial dos núcleos, distribuição aleatória graduada de Ustrs, expansão local como teste, crescimento contínuo enquanto ativo, com freio reversível, sem meta de disparos nem poda. Sinais e contatos são locais; IDs servem somente ao observador. Velocidades e limites provisórios do controle não passam automaticamente à versão experimental definitiva.
 
+## Constituição funcional de Uints
+
+A Ustr pode constituir uma Uint por ação local, sem unidade progenitora adicional. Ustr e Uint não são tipos celulares biológicos. A constituição não é neurogênese, aceite nem conexão. O [registro da decisão](USTr-UINT-ORIGEM-FUNCIONAL.md) delimita a regra, suas hipóteses e a simplificação.
+
 ## O que medir e condição para iniciar as VMs
 
 - Registrar criação e avanço progressivo das Upros desde a faixa/Cpro correta; depósitos e expiração de glutamato, resposta/ITS, constituição de Uint e expansão de Ustr em eventos distintos.
