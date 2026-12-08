@@ -1,3 +1,4 @@
+import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
 import {placeCochlea} from "./geometria-coclear.js";
@@ -49,7 +50,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
     const color=v.cor("--ustr");
     const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,2);
-    points.luz.fill(.56);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center});
+    points.luz.fill(.56);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
   const white=0xc8dbe4;
@@ -122,6 +123,76 @@ export function mapaSdom(T, v, data, cochlearReference) {
   scale.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(span),new T.LineBasicMaterial({color:0xdfeaf0})));
   label(labels,new T.Vector3(0,-18,-17),"10 mm  |  500 cubos","regua","#dfeaf0");
   const onlyGross=new Set(["frontal","parietal","temporal","occipital"]);
+  // A close view shows a slice of the true contact graph. Never build or
+  // upload millions of curves to the renderer. Indexes are built only on zoom.
+  const MAX_LINKS=360, STEPS=6, NEAR_DEPTH=.64, FIELD=.72;
+  const strokes=new Float32Array(MAX_LINKS*STEPS*6);
+  const contactGeometry=new T.BufferGeometry();
+  const contactPosition=new T.BufferAttribute(strokes,3).setUsage(T.DynamicDrawUsage);
+  contactGeometry.setAttribute("position",contactPosition);
+  const contactInk=new T.LineBasicMaterial({color:0xbb83a7,transparent:true,opacity:.36,depthWrite:false});
+  const contactLines=new T.LineSegments(contactGeometry,contactInk);
+  contactLines.name="Contatos locais entre territórios · raio de 3 cubos";
+  contactLines.frustumCulled=false;contactLines.visible=false;group.add(contactLines);
+  const right=new T.Vector3(), up=new T.Vector3(), dv=new T.Vector3();
+  const a=new T.Vector3(), b=new T.Vector3(), sideBend=new T.Vector3();
+  const anchorA=new T.Vector3(), anchorB=new T.Vector3(), prev=new T.Vector3(), current=new T.Vector3();
+  const zAxis=new T.Vector3(0,0,1), yAxis=new T.Vector3(0,1,0);
+  let lastView=null;
+  function updateContacts(pos,view){
+    if(!visible||pos.distanceToSquared(ctrl.target)>1.6**2){
+      contactLines.visible=false;lastView=null;return;
+    }
+    const layout=[pos.x,pos.y,pos.z,view.x,view.y,view.z,camera.aspect,v.canvas.clientHeight,
+      ...ustrs.map(x=>x.points.geometry.instanceCount)];
+    if(lastView&&layout.every((x,i)=>Math.abs(x-lastView[i])<(i<6?.002:.00001)))return;
+    lastView=layout;
+    right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1);
+    const tan=Math.tan(camera.fov*Math.PI/360),halfWidth=tan*camera.aspect;
+    const sampleCenter=pos.clone().addScaledVector(view,NEAR_DEPTH/2).toArray();
+    let n=0;
+    for(const u of ustrs){
+      const {x,y,z}=u.center;
+      if(Math.abs(x-pos.x)>ra+FIELD||Math.abs(y-pos.y)>rc+FIELD||Math.abs(z-pos.z)>rb+FIELD)continue;
+      u.index??=indexarTerritorios(u.world,RAIO_TERRITORIAL_USTR_MM);
+      const visibleNodes=new Set(), candidates=[];
+      u.index.naCaixa(sampleCenter.map(q=>q-FIELD),sampleCenter.map(q=>q+FIELD),i=>{
+        if(i>=u.points.geometry.instanceCount)return;
+        dv.fromArray(u.world,3*i).sub(pos);
+        const d=dv.dot(view);
+        if(d<.035||d>NEAR_DEPTH)return;
+        const sx=dv.dot(right)/(halfWidth*d), sy=dv.dot(up)/(tan*d);
+        if(Math.abs(sx)>1.14||Math.abs(sy)>1.14)return;
+        visibleNodes.add(i);candidates.push([i,.30*d+.035*(sx*sx+sy*sy)]);
+      });
+      candidates.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+      for(const [i] of candidates){
+        if(n>=MAX_LINKS)break;
+        u.index.contatos(i,j=>{
+          if(n>=MAX_LINKS||!visibleNodes.has(j))return;
+          a.fromArray(u.world,3*i);b.fromArray(u.world,3*j);dv.subVectors(b,a);
+          const len=dv.length();if(len<1e-6)return;
+          sideBend.crossVectors(dv,Math.abs(dv.z)>.85*len?yAxis:zAxis).normalize();
+          // Avoid drawing edge ink through the centers of the two cell bodies.
+          const inset=Math.min(.42,.52*USTR_RAIO_MM/len);
+          anchorA.copy(a).lerp(b,inset);anchorB.copy(b).lerp(a,inset);
+          const drift=(i+j)%2===0?.18:-.18;
+          prev.copy(anchorA);
+          for(let k=1;k<=STEPS;k++){
+            const t=k/STEPS;
+            current.copy(anchorA).lerp(anchorB,t).addScaledVector(sideBend,len*drift*Math.sin(Math.PI*t));
+            const offset=(n*STEPS+k-1)*6;
+            prev.toArray(strokes,offset);current.toArray(strokes,offset+3);
+            prev.copy(current);
+          }
+          n++;
+        });
+      }
+    }
+    contactGeometry.setDrawRange(0,n*STEPS*2);
+    contactPosition.needsUpdate=true;
+    contactLines.visible=n>0;
+  }
   function update(){
     const pos=camera.position,s=((pos.x/head.x)**2+((pos.y-head.cy)/head.y)**2+((pos.z-head.cz)/head.z)**2);
     const outside=pos.y<head.base || s>1;
@@ -133,6 +204,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
       const pxPerMm=v.canvas.clientHeight/(2*Math.tan(camera.fov*Math.PI/360)*depth);
       points.geometry.instanceCount=ustrVisiveis(pxPerMm);
     }
+    updateContacts(pos,view);
     for(const [k,obj] of Object.entries(meshes))obj.visible=regionsVisible&&(mode==="mapa"||k==="tronco");
     for(const x of labels)x.r.oculto=!visible || (!regionsVisible && x.kind in meshes) || !(mode==="tronco"?["tronco","nucleo","regua"].includes(x.kind):
       onlyGross.has(x.kind)||["nucleo","orelha","regua"].includes(x.kind));
