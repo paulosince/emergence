@@ -47,7 +47,7 @@ A V20 continua a investigar a **transdução representacional**: como se formam 
 | 40 µm · 2 cubos | 776.217 / 778.403 | 14,58 / 14,62 |
 | 60 µm · 3 cubos | 2.580.285 / 2.582.145 | 48,46 / 48,49 |
 
-Os 60 µm vêm do deslocamento das pontas de detecção no controle anterior, não de uma medida do território de conexão nem de um ajuste biológico. Não definir raio pelo número desejado de contatos. Até decidir esse parâmetro, a cena não desenha vínculos como fatos.
+Os 60 µm vêm do deslocamento das pontas de detecção no controle anterior, não de uma medida do território de conexão nem de um ajuste biológico. Não definir raio pelo número desejado de contatos. **Escolha para o primeiro teste (8 de dezembro):** usar território esférico de raio **3 cubos (60 µm)**. Assim, centros a até 6 cubos (120 µm) se conectam no estado inicial, incluindo tangência. O parâmetro territorial permanece separado do alcance de detecção; os números coincidem somente neste controle. Na cena, as curvas são uma amostra de contatos locais, limitada ao zoom de inspeção. O limite da tela não limita os contatos do teste. Sem execução da PCRT ou hipótese de propagação pelo vínculo.
 
 ## Rastreabilidade e pré-condições da rodada completa
 
