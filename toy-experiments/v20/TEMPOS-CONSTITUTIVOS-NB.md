@@ -1,0 +1,17 @@
+# Tempos constitutivos: evidência neurobiológica
+
+Pesquisa para a revisão da PCRT. Não é decisão de implementação, calibração para humano ou alteração do replay. O tempo da incidência não é o tempo da estrutura.
+
+| Etapa | Resultado experimental | Limite da transposição |
+| --- | --- | --- |
+| Avanço de neurito auditivo | [Druckenbrod et al., 2020, Fig. 3](https://doi.org/10.1038/s41467-020-19521-2). Em explantes de camundongo embrionário, neuritos periféricos do gânglio espiral avançaram em média 0,205 µm/min junto ao gânglio, 0,337 na zona intermediária e 0,190 perto do órgão de Corti. Ponta amostrada a cada 7–14 min; a grandeza é deslocamento entre extremos dividido pelo tempo, não comprimento produzido. Em desenvolvimento in vivo, a frente desse percurso foi acompanhada entre E14 e E15,5. | É projeção periférica rumo ao órgão de Corti, não projeção central ao núcleo coclear. Usar só como ordem de grandeza para sensibilidade de avanço líquido local. A 0,190–0,337 µm/min, 20 µm equivalem a aproximadamente 59–105 min de avanço líquido: não é um atraso obrigatório por cubo. |
+| Exploração e recuo | [Meyer & Smith, 2006, Fig. 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC6673851/). Ramo axonal no sistema visual do peixe-zebra larval: ~19 min foi a média do ajuste que descreveu a maior parte dos ramos novos; 17% observados persistiram por pelo menos 3 h. Marcadores pré-sinápticos associaram-se a estabilização e a paradas no recuo. | Não mede axogênese auditiva, nem valida um cronômetro de abandono ou a suficiência do ITS. Apoia testar ramos transitórios e persistentes sem misturar recuo de ponta livre com poda de relação funcional. |
+| Contato → montagem | [Friedman et al., 2000](https://pubmed.ncbi.nlm.nih.gov/10939331/). Em cultura de neurônios do hipocampo, alguns botões novos reciclaram vesículas em resposta à atividade até 30 min após contato; montagem avaliada por marcadores em cerca de 1–2 h. | Reciclagem pré-sináptica não prova que a conexão já faz a célula-alvo disparar. Não mede o tempo de busca nem parâmetros do núcleo coclear. |
+| Via auditiva funcional | [Marrs & Spirou, 2012](https://pubmed.ncbi.nlm.nih.gov/22371481/). Em camundongo, sinapses do nervo auditivo no núcleo coclear ventral já funcionavam em E15; a conexão deste com o núcleo medial do corpo trapezoide apareceu pelo menos um dia depois. A função inicial antecede a audição aérea, embora já haja atividade espontânea. | Idades de desenvolvimento populacionais, não cronômetro da mesma Upro. Não sustenta que as primeiras conexões biológicas dependam de ouvir sons. |
+
+## Proposta de teste, não parâmetro adotado
+
+1. Manter timestamps das incidências e janela hebbiana do ensaio (1 ms provisório) independentes de avanço físico, duração de marcas e tempo pós-contato.
+2. Registrar separadamente primeira incidência, início do avanço, primeiro contato, aceite e primeira passagem funcional; marcar também a condição sem alvo. Não confundir aceitação geométrica, transmissão e disparo.
+3. Antes de um percurso longo, medir sensibilidade em avanço local com distâncias conhecidas e comparar apresentações espaçadas. Se houver crescimento entre apresentações, registrar qual estado local persiste; o pulso atual de 20 ms no controle com Mozart não demonstra persistência biológica.
+4. Não extrapolar a velocidade periférica do camundongo pelo corredor macroscópico do SDOM. Para o replay, distinguir ritmo de exibição de tempo do modelo. Comparar procura com e sem recuo separadamente do aceite temporal.
