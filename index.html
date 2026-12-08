@@ -7,11 +7,11 @@
 <title>EMERGENCE</title>
 <meta name="description" content="Experimentos de implementação da arquitetura do programa CLEAR">
 <link rel="stylesheet" href="./opening.css?v=12">
-<script src="./opening.js?v=21" defer></script>
+<script src="./opening.js?v=22" defer></script>
 <script type="module" src="./v18-controls.js?v=14"></script>
 <script src="./v19-results.js?v=1" defer></script>
 </head>
-<body data-experiment="v19">
+<body data-experiment="v20">
 <main id="scene">
   <iframe id="v18" title="Cóclea em luz · V18" src="./toy-experiments/v18/index.html?embedded=1&amp;ui=5" inert></iframe>
   <iframe id="v20-cena" class="scene-surface" title="Cena 3D do EMERGENCE" data-src="./bancada-v20/replay.html?v=22" inert hidden></iframe>
@@ -85,9 +85,9 @@
       <p class="row reveal spatial-note" data-i="intro" style="--delay:1830ms">Como o som se transforma em incidências no sistema.</p>
       <div class="row reveal experiment" style="--delay:2310ms">
         <label class="kicker" for="experiment" data-i="choose">Demonstração</label>
-        <div class="select-wrap"><select id="experiment"><option value="v18" data-i="v18">V18 · Transdução sensorial</option><option value="v19" selected data-i="v19">V19 · Transdução representacional</option><option value="v20" data-i="v20">V20 · SDOM</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="select-wrap"><select id="experiment"><option value="v18" data-i="v18">V18 · Transdução sensorial</option><option value="v19" data-i="v19">V19 · Transdução representacional</option><option value="v20" selected data-i="v20">V20 · SDOM</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
-      <section class="row reveal guide" id="r7-guide" style="--delay:2790ms">
+      <section class="row reveal guide" id="r7-guide" style="--delay:2790ms" hidden>
         <h3 data-i="what">O que você vai ver</h3>
         <p data-i="guide19">Explore a cóclea em espiral e o trajeto das Cpros até a meia esfera na cena histórica da V19.</p>
         <details class="r7-details"><summary data-i="report19">Resultados da rodada sem meta de disparos</summary>  <section id="v19-results" class="v19-results" aria-labelledby="r7-title">
@@ -108,7 +108,7 @@
     </div>
   </section></details>
       </section>
-      <section class="row reveal guide" id="sdom-guide" style="--delay:2790ms" hidden>
+      <section class="row reveal guide" id="sdom-guide" style="--delay:2790ms">
         <h3 data-i="what">O que você vai ver</h3>
         <section id="sdom-key" aria-labelledby="sdom-key-heading" tabindex="-1">
           <h4 id="sdom-key-heading" data-i="sharedLegend">Legenda da cena 3D</h4>

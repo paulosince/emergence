@@ -181,8 +181,16 @@ function selectExperiment() {
   $("#r7-guide").hidden=choice!=="v19";
 }
 const query=new URLSearchParams(location.search);
-const inicial=query.get("experimento");
-experiment.value=inicial==="sdom"?"v20":["v18","v20"].includes(inicial)?inicial:"v19";
+function initialExperiment(select, requested) {
+  const publicVersions=Array.from(select.options).filter(option=>
+    !option.disabled&&!option.hidden&&/^v\d+$/.test(option.value));
+  const explicit=requested==="sdom"?"v20":requested;
+  if(publicVersions.some(option=>option.value===explicit))return explicit;
+  const latest=publicVersions.reduce((best,option)=>
+    !best||Number(option.value.slice(1))>Number(best.value.slice(1))?option:best,null);
+  return latest?.value??select.value;
+}
+experiment.value=initialExperiment(experiment,query.get("experimento"));
 experiment.addEventListener("change",selectExperiment);
 selectExperiment();
 render();
