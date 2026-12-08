@@ -39,6 +39,16 @@ A V20 continua a investigar a **transdução representacional**: como se formam 
 - A forma e o alcance efetivos de cada território ainda precisam ser fixados para aplicar a regra e medir cobertura, lacunas e grau de conexão. O mapa atual sorteia centros, não territórios, e não comprova cobertura. Verificar separadamente contagem de centros por fatia de profundidade, fração de volume na união dos territórios e contatos efetivos; não ajustar densidade para que uma projeção pareça mais ou menos cheia.
 - A geometria de apresentação pode suavizar o corpo na base dos prolongamentos e curvar conexões reais no zoom próximo. Forma, espessura e curvas visuais não redefinem alcance nem constituem conexões.
 
+**Controle geométrico, não conectado à rodada oficial.** A função [`contatos_iniciais_esfericos`](./simulacao/contatos_ustr.py) recebe raio explícito e usa a mesma regra de contato inclusive na tangência. Conferida contra busca exaustiva em amostra e aplicada ao sorteio já exibido no atlas (106.500 centros por lado, sementes originais). Contatos não dirigidos por núcleo, com territórios esféricos iguais:
+
+| Raio de teste | Núcleo E / D | Grau médio E / D |
+| --- | ---: | ---: |
+| 20 µm · 1 cubo | 98.552 / 98.694 | 1,85 / 1,85 |
+| 40 µm · 2 cubos | 776.217 / 778.403 | 14,58 / 14,62 |
+| 60 µm · 3 cubos | 2.580.285 / 2.582.145 | 48,46 / 48,49 |
+
+Os 60 µm vêm do deslocamento das pontas de detecção no controle anterior, não de uma medida do território de conexão nem de um ajuste biológico. Não definir raio pelo número desejado de contatos. Até decidir esse parâmetro, a cena não desenha vínculos como fatos.
+
 ## Rastreabilidade e pré-condições da rodada completa
 
 - **Hipótese funcional, não cópia biológica.** A função proposta deve poder ser descrita sem exigir glutamato literal, seis pontos, formato de estrela ou curva específica. Esses são detalhes reprodutíveis da implementação e suas limitações devem ser explícitas. [Zheng et al.](https://pubmed.ncbi.nlm.nih.gov/8558243/) observaram orientação por gradiente num preparo específico; [Andreae e Burrone](https://pubmed.ncbi.nlm.nih.gov/25683710/) observaram sinalização glutamatérgica antes de contato sináptico; [Lohmann e Bonhoeffer](https://pubmed.ncbi.nlm.nih.gov/18667153/) relacionaram sinal local pós-contato à estabilização; [Yagishita et al.](https://pubmed.ncbi.nlm.nih.gov/25258080/) estudaram janelas de plasticidade em contatos já existentes. Nada disso demonstra o aceite proposto por duas marcas, fixa suas durações ou demonstra ITS como molécula. [Ge et al.](https://doi.org/10.1038/nature11266) sustentam a possibilidade neurobiológica de divisão local de astrócitos maduros em outro contexto, não o gatilho proposto para Ustr.
