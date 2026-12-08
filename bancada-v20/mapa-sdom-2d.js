@@ -6,6 +6,7 @@ export function mapaSdom2D(palco, canvas) {
   const ctx=canvas.getContext("2d");
   const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
   if(!ctx||!ink)return null;
+  let bands, doses=null, lastFrame=-1;
   let data, population=[], cochleae=[], bundles=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
@@ -116,6 +117,8 @@ export function mapaSdom2D(palco, canvas) {
         ctx.fillStyle="#61ad88";
         for(let j=0;j<xyz.length;j+=3){
           const [x,y]=project(xyz[j],-xyz[j+2],xyz[j+1]);
+          const a=doses?.[i]?.[lastFrame*64+bands[j/3]]??0;
+          if(doses)ctx.fillStyle=a?`rgb(${97-Math.round(44*a)},${173+Math.round(81*a)},${136-Math.round(19*a)})`:"#61ad88";
           ctx.fillRect(x-dot*.5,y-dot*.5,dot,dot);
         }
       }
@@ -132,11 +135,13 @@ export function mapaSdom2D(palco, canvas) {
   const redraw=()=>{if(!frame)frame=requestAnimationFrame(draw);};
   new ResizeObserver(redraw).observe(palco);
   return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;population=ustrIniciais(value);
+    bands=reference.bands;
     cochleae=value.cochleae_mm.map((c,i)=>placeCochlea(reference,c,i));
     const [rx]=eixosNucleo(value.cn_reference_mm3);
     bundles=value.cochleae_mm.map((c,i)=>feixeCoclear(reference,c,value.nuclei_mm[i],i,rx));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},
+    luzV18(green,f){if(doses===green&&lastFrame===f)return;doses=f>=0?green:null;lastFrame=f;redraw();},
     show(on){enabled=on;canvas.hidden=!on;redraw();}, setRegions(on){showRegions=!!on;redraw();},
     focus(name){detail=name==="tronco";zoom=1;redraw();},
     zoomLevel(){const w=palco.clientWidth,h=palco.clientHeight;if(!w||!h)return null;

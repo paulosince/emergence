@@ -374,6 +374,7 @@ function moverOndas(Tl = T, F = null) {                 // F: som de uma gravaç
     const x = ALTO[c].x + wDir[3 * i] * r, y = ALTO[c].y + wDir[3 * i + 1] * r, z = ALTO[c].z + wDir[3 * i + 2] * r;
     P[3 * i] = x; P[3 * i + 1] = y; P[3 * i + 2] = z;
     if (c === 0 ? x > micX[0] : x < micX[1]) { L[i] = 0; continue; }       // a onda para no plano do microfone
+    if(F?.foraDaCabeca&&!F.foraDaCabeca(x,y,z)){L[i]=0;continue;}
     const f = Math.min(nf - 1, Math.max(0, Math.floor(Tl / fr_ - (r - dMic[c]) / CV / fr_)));
     L[i] = (F && F.silencio) ? 0 : nivel01(can[c * nf + f] / 255 * 90) * wPeso[i] * (F && F.escala || 1);
   }
@@ -394,7 +395,7 @@ function tamanho() {
   COMUM.uMinU.value = 1.5 * pr;
   cena.traverse(o => { const m = o.material; if (m && m.userData && m.userData.min0 !== undefined && m.uniforms.minPx) m.uniforms.minPx.value = m.userData.min0 * pr; });   // mínimo em pixels de tela, também em telas densas
 }
-function quadroV19(modoMapa=false) {
+function quadroV19(modoMapa=false, somExterno=null) {
   const tmp = new THREE.Vector3();
   ctrl.update();
   const dist = camera.position.distanceTo(ctrl.target);
@@ -405,7 +406,9 @@ function quadroV19(modoMapa=false) {
   // they must not overlap the cochlea or flood it with bloom.
   const exterior = !(dist<13 && Math.abs(ctrl.target.x)<95 &&
     Math.abs(ctrl.target.y)<35 && Math.abs(ctrl.target.z)<55);
-  mics.visible=altos.visible=ondas.visible=!modoMapa&&exterior;
+  mics.visible=altos.visible=!modoMapa&&exterior;
+  const p=camera.position;
+  ondas.visible=modoMapa?Boolean(somExterno?.(p.x,p.y,p.z)):exterior;
   bloom.strength=modoMapa?.17:.7*THREE.MathUtils.smoothstep(dist,1,35);
   COMUM.uFoco.value = dist;
   composer.render();

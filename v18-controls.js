@@ -159,7 +159,7 @@ function renderPanel(key){
     const ear=pills(l.ear,innerAll("[data-ouvido]"));
     if(ear)sheetContent.append(ear);
     sheetContent.append(namedSelect(l.speed,copySelect(inner("#vel"))));
-    const zoom=pills(l.zoom,innerAll("#menos,#mais,#tudo,#sala"));
+    const zoom=pills(l.zoom,innerAll(api.state().transduction?"#menos,#mais,#tudo,#coclea,#tronco":"#menos,#mais,#tudo,#sala"));
     const bands=pills(l.bands,innerAll("#destaques button"));
     if(zoom)sheetContent.append(zoom);
     if(bands)sheetContent.append(bands);

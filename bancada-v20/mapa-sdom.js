@@ -2,6 +2,7 @@ import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=3";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
+import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
 import {placeCochlea} from "./geometria-coclear.js";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 export function mapaSdom(T, v, data, cochlearReference) {
@@ -54,7 +55,8 @@ export function mapaSdom(T, v, data, cochlearReference) {
     points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null,mascara:new Map()});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
-  const white=0xc8dbe4;
+  const white=0xc8dbe4, leds=[];
+  let ultimoQuadro=null;
   data.microphones_mm.forEach((p,i)=>{
     const m=marker(p,[.8,.8,.8],white);
     label(labels,m.position.clone().add(new T.Vector3(0,-4.2,0)),"Microfone "+side(i),"orelha","#d3e5ee");
@@ -70,6 +72,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     // Static reference: visibility is not an incidence or a firing.
     cochlea.luz.fill(.19);cochlea.aLuz.needsUpdate=true;
     group.add(cochlea);
+    leds.push(luzCoclearV18(T,cochlea,cochlearReference.bands));
     const guides=feixeCoclear(cochlearReference,c,data.nuclei_mm[i],i,ra);
     const endpoints=[],inks=[];
     const bright=new T.Color(0xd3dbe8), violet=new T.Color(0xbcaff0);
@@ -282,8 +285,8 @@ export function mapaSdom(T, v, data, cochlearReference) {
     contactLines.visible=n>0;
   }
   function update(){
-    const pos=camera.position,s=((pos.x/head.x)**2+((pos.y-head.cy)/head.y)**2+((pos.z-head.cz)/head.z)**2);
-    const outside=pos.y<head.base || s>1;
+    const pos=camera.position;
+    const outside=foraDaCabeca(pos.x,pos.y,pos.z,head);
     shell.visible=visible&&mode==="mapa"&&outside;
     for(const nucleus of nuclei)nucleus.visible=regionsVisible;
     const view=camera.getWorldDirection(new T.Vector3());
@@ -319,7 +322,18 @@ export function mapaSdom(T, v, data, cochlearReference) {
     ctrl.update();update();
   }
   cena.add(group); update();
-  return {group,focus,update,setVisible(on){visible=on;group.visible=on;update();},
+  const exterior=(x,y,z)=>foraDaCabeca(x,y,z,head);
+  return {group,focus,update,exterior,focusCochlea(){
+      const [x,y,z]=data.cochleae_mm[0];
+      ctrl.target.set(x,z,-y);
+      camera.position.copy(ctrl.target).add(new T.Vector3(1.10,.95,3.25));
+      ctrl.update();update();
+    },luzV18(green,ix){
+      if(ix===ultimoQuadro?.ix&&green===ultimoQuadro.green)return;
+      ultimoQuadro={green,ix};
+      for(const [i,light] of leds.entries())if(ix<0||!green)light.fill(0);
+        else light.set(green[i].subarray(ix*64,ix*64+64));
+    },setVisible(on){visible=on;group.visible=on;update();},
     setRegions(on){regionsVisible=Boolean(on);update();},
     dispose(){cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
 }

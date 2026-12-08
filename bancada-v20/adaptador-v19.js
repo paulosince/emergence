@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=20";
-import {mapaSdom} from "./mapa-sdom.js?v=28";
+import {componentesV19} from "./v19-componentes.js?v=21";
+import {mapaSdom} from "./mapa-sdom.js?v=30";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -42,7 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
-  let growth=null;
+  let growth=null, transduction=null, soundOutside=false, lastWaves=null;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
@@ -100,7 +100,18 @@ export async function createScene(placeholder) {
     v.altos.luz.fill(.13+.75*r);v.altos.aLuz.needsUpdate=true;
   }
   function update(){
-    if(atlasActive){atlas.update();growth?.update(simClock);return;}
+    if(atlasActive){
+      atlas.update();growth?.update(simClock);
+      const d=transduction;
+      const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
+      atlas.luzV18(d?.green,frame);
+      const p=camera.position;
+      soundOutside=Boolean(frame>=0&&atlas.exterior(p.x,p.y,p.z));
+      if(soundOutside&&lastWaves!==simClock){
+        v.tempo(simClock);v.moverOndas(simClock,{...d,foraDaCabeca:atlas.exterior,escala:.8});lastWaves=simClock;
+      }
+      return;
+    }
     if(!model)return;
     const stamp=[simClock,audioClock].join("/");
     if(stamp===lastStamp)return;lastStamp=stamp;
@@ -168,7 +179,7 @@ export async function createScene(placeholder) {
     Math.max(.0005,camera.position.distanceTo(ctrl.target)):null;
   let lastNotifiedZoom=null;
   function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{
-    frame=0;update();v.quadroV19(atlasActive);
+    frame=0;update();v.quadroV19(atlasActive,soundOutside?atlas.exterior:null);
     const z=zoomLevel(),code=z==null?null:Math.round(100*z);
     if(code!==lastNotifiedZoom){
       lastNotifiedZoom=code;window.dispatchEvent(new Event("emergence:camera"));
@@ -190,10 +201,15 @@ export async function createScene(placeholder) {
       if(!atlas)atlas=mapaSdom(THREE,v,data,cochlearReference);
       atlas.setVisible(true);focus("geral");
     },
+    setTransduction(d){
+      transduction=d;lastWaves=null;simClock=0;
+      schedule();
+    },
+    focusCochlea(){if(atlasActive){overview=false;atlas.focusCochlea();schedule();}},
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
       const {replayCrescimento}=await import("./crescimento-replay.js?v=1");
-      growth=replayCrescimento(v,atlas.group,trace);
+      transduction=null;growth=replayCrescimento(v,atlas.group,trace);
       schedule();
     },
     inspectGrowth(p){
