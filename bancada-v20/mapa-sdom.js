@@ -1,4 +1,5 @@
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
+import {feixeCoclear} from "./feixe-coclear.js";
 import {placeCochlea} from "./geometria-coclear.js";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 export function mapaSdom(T, v, data, cochlearReference) {
@@ -67,6 +68,25 @@ export function mapaSdom(T, v, data, cochlearReference) {
     // Static reference: visibility is not an incidence or a firing.
     cochlea.luz.fill(.19);cochlea.aLuz.needsUpdate=true;
     group.add(cochlea);
+    const guides=feixeCoclear(cochlearReference,c,data.nuclei_mm[i],i,ra);
+    const endpoints=[],inks=[];
+    const bright=new T.Color(0xd3dbe8), violet=new T.Color(0xbcaff0);
+    for(const {points,band} of guides){
+      const color=bright.clone().lerp(violet,band/63);
+      for(let j=1;j<points.length;j++){
+        endpoints.push(...points[j-1],...points[j]);
+        inks.push(color.r,color.g,color.b,color.r,color.g,color.b);
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute("position",new T.Float32BufferAttribute(endpoints,3));
+    geometry.setAttribute("color",new T.Float32BufferAttribute(inks,3));
+    const guidesMesh=new T.LineSegments(geometry,new T.LineBasicMaterial({
+      vertexColors:true,transparent:true,opacity:.23,depthWrite:false
+    }));
+    guidesMesh.name="Referência visual das Cpros "+side(i);
+    guidesMesh.renderOrder=2;
+    group.add(guidesMesh);
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"orelha","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is

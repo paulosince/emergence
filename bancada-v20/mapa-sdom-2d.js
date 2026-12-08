@@ -1,11 +1,12 @@
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
+import {feixeCoclear} from "./feixe-coclear.js";
 import {placeCochlea} from "./geometria-coclear.js";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {
   const ctx=canvas.getContext("2d");
   const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
   if(!ctx||!ink)return null;
-  let data, population=[], cochleae=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
+  let data, population=[], cochleae=[], bundles=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
   const colors={frontal:[87,169,180],parietal:[167,139,213],temporal:[227,162,117],
@@ -23,7 +24,7 @@ export function mapaSdom2D(palco, canvas) {
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.fillStyle="#050a0d";ctx.fillRect(0,0,w,h);
     // One mm projects to the same length along both axes of this orthographic view.
-    const scale=(detail?Math.min(w/52,h/59):Math.min(w/139,h/136))*zoom;
+    const scale=(detail?Math.min(w/94,h/59):Math.min(w/139,h/136))*zoom;
     const targetZ=detail?4:24, a=.38, b=.18;
     const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
     function project(x,y,z){const u=ca*x+sa*y, d=-sa*x+ca*y;
@@ -103,11 +104,14 @@ export function mapaSdom2D(palco, canvas) {
       }ctx.fill();
       if(detail)label(i?"Núcleo coclear D*":"Núcleo coclear E*",x+(i?-4:4),y+(i?24:-12),"#ffcb81");
     }
-    if(!detail){
+    {
       for(const [i,p] of data.microphones_mm.entries()){
         const pinna=data.pavilions_mm[i];
         path([project(pinna[0],pinna[1]+3.8,pinna[2]),project(...p)],"#c8dbe4a0",1.2);
         point(p,.8,"#d6e4ee");
+        for(const {points,band} of bundles[i]){
+          path(points.map(([x,y,z])=>project(x,-z,y)),band<32?"#d3dbe82e":"#bcaff035",.8);
+        }
         const xyz=cochleae[i],dot=Math.max(.58,.0045*scale);
         ctx.fillStyle="#61ad88";
         for(let j=0;j<xyz.length;j+=3){
@@ -129,6 +133,8 @@ export function mapaSdom2D(palco, canvas) {
   new ResizeObserver(redraw).observe(palco);
   return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;population=ustrIniciais(value);
     cochleae=value.cochleae_mm.map((c,i)=>placeCochlea(reference,c,i));
+    const [rx]=eixosNucleo(value.cn_reference_mm3);
+    bundles=value.cochleae_mm.map((c,i)=>feixeCoclear(reference,c,value.nuclei_mm[i],i,rx));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},
     show(on){enabled=on;canvas.hidden=!on;redraw();}, setRegions(on){showRegions=!!on;redraw();},
