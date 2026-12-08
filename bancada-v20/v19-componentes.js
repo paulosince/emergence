@@ -58,6 +58,16 @@ ajustarSensibilidadeCamera();
 const COMUM = { uPix: { value: 0.001 }, uFoco: { value: 100 }, uFundo: { value: cor("--palco") }, uMinU: { value: 1.5 }, uRU: { value: 0.01 } };
 const NEVOA = `float dd = max(0.0, -mv.z - uFoco) / (max(uFoco * 6.0, 0.35)); vFog = exp(-dd * dd);`;
 
+// Shared shading for the Ustr silhouette and its continuous processes.
+const SOMBRA_UNIDADE = `vec3 sombraUnidade(vec2 q, vec3 cor, vec3 ativa, float luz) {
+  float d2 = min(dot(q, q), 1.0);
+  vec3 n = vec3(q, sqrt(1.0 - d2));
+  float dif = max(dot(n, normalize(vec3(-0.35, 0.6, 0.72))), 0.0), rim = pow(1.0 - n.z, 3.0);
+  vec3 repouso = cor * (0.07 + 0.45 * dif) + cor * rim * 0.35;
+  vec3 aceso = ativa * (0.55 + 1.3 * dif) + ativa * rim * 1.6;
+  return mix(repouso, aceso, clamp(luz, 0.0, 1.0));
+}`;
+
 // (1) unidades como bolas: cartões que sempre olham para a câmera, sombreados como esferas; tamanho real no mundo,
 //     com mínimo em pixels para continuarem visíveis de longe
 function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
@@ -79,6 +89,7 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
         }
         mv.xy += position.xy * r; vC = position.xy; vL = luz; ${NEVOA} vFog = max(vFog, semNevoa); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC, vOrg; varying float vL, vFog;
+      ${SOMBRA_UNIDADE}
       void main(){ if (vL < -0.5) discard; vec2 q = vC; if (forma > 0.5) { float ang = atan(vC.y, vC.x), rr = length(vC);
           float R = 0.32 + 0.68 * pow(abs(cos(3.0 * ang)), 5.0);
           if (vOrg.x > 0.0) {
@@ -91,11 +102,8 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
             R = mix(R, min(organic, 1.0), vOrg.x);
           }
           if (rr > R) discard; q = vC / max(R, 0.32) * 0.9; }
-        float d2 = dot(q, q); if (d2 > 1.0) discard; vec3 n = vec3(q, sqrt(1.0 - d2));
-        float dif = max(dot(n, normalize(vec3(-0.35, 0.6, 0.72))), 0.0), rim = pow(1.0 - n.z, 3.0);
-        vec3 repouso = cor * (0.07 + 0.45 * dif) + cor * rim * 0.35;
-        vec3 aceso = ativa * (0.55 + 1.3 * dif) + ativa * rim * 1.6;
-        gl_FragColor = vec4(mix(uFundo, mix(repouso, aceso, clamp(vL, 0.0, 1.0)), vFog), 1.0); }` });
+        if (dot(q, q) > 1.0) discard;
+        gl_FragColor = vec4(mix(uFundo, sombraUnidade(q, cor, ativa, vL), vFog), 1.0); }` });
   m.userData.min0 = minPx;
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.luz = luz; o.aLuz = aL; return o;
 }
@@ -387,7 +395,7 @@ function quadroV19(modoMapa=false) {
     if (vis) { r.d.style.left = x + "px"; r.d.style.top = y + "px"; postos.push({ x, y, w: r.w }); }
   }
 }
-return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, cor, bolas, tubos, particulas, marcar, W_UPRO,
+return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, sombraUnidade:SOMBRA_UNIDADE, cor, bolas, tubos, particulas, marcar, W_UPRO,
  dados, MM, R_UINT, R_USTR, R_UN, LADO, meia, mics, altos, ALTO, MIC, MIC_ESP,
  fios, fiosEspiral, moverOndas, nivel01, pontos, ustr, grade, rotulo, tamanho, quadroV19,
  tempo(t){ Tv=t;T=t; }, canvas:render.domElement};

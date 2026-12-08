@@ -41,7 +41,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     m.position.copy(toWorld(pt));m.scale.set(size[0],size[2],size[1]);m.renderOrder=5;group.add(m);return m;
   };
   const side=x=>x===0?"E":"D", [ra,rb,rc]=eixosNucleo(data.cn_reference_mm3);
-  const nuclei=[],ustrs=[], population=ustrIniciais(data);
+  const nuclei=[],ustrs=[], population=ustrIniciais(data), luzUstr=.56;
   data.nuclei_mm.forEach((p,i)=>{
     const center=toWorld(p);
     const ball=new T.SphereGeometry(1,20,12);
@@ -51,7 +51,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
     const color=v.cor("--ustr");
     const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,2);
-    points.luz.fill(.56);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null});
+    points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
   const white=0xc8dbe4;
@@ -126,19 +126,26 @@ export function mapaSdom(T, v, data, cochlearReference) {
   const onlyGross=new Set(["frontal","parietal","temporal","occipital"]);
   // A close view shows a slice of the true contact graph. Never build or
   // upload millions of curves to the renderer. Indexes are built only on zoom.
-  const MAX_LINKS=360, STEPS=6, NEAR_DEPTH=.64, FIELD=.72;
+  const MAX_LINKS=210, STEPS=12, NEAR_DEPTH=.64, FIELD=.72;
   const from=new Float32Array(MAX_LINKS*STEPS*3),to=new Float32Array(from.length);
   const widthsA=new Float32Array(MAX_LINKS*STEPS),widthsB=new Float32Array(widthsA.length);
-  // An inspection overlay keeps links legible through the translucent atlas.
-  // The ribbon width is in world mm, measured at the visible process tip.
+  // Contacts and glyphs use the same pigment, illumination and fog.
+  // Draw them in the opaque pass so nearby bodies occlude distant processes.
   const contactLines=v.tubos(from,to,0,0,[["wa",widthsA,1],["wb",widthsB,1]],
-    "gl_FragColor = vec4(0.70, 0.48, 0.68, 0.87);",{decl:"",corpo:""});
+    "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), 1.0);",{
+      decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr; "+v.sombraUnidade,
+      corpo:"vSecao = perp * position.y;"
+    });
+  const somaUniforms=ustrs[0].points.material.uniforms;
+  Object.assign(contactLines.material.uniforms,{cor:somaUniforms.cor,ativa:somaUniforms.ativa,luzUstr:{value:luzUstr}});
   contactLines.material.vertexShader=contactLines.material.vertexShader.replace(
     "float w = max(max(W, 0.1 * max(2.0 * uRU, uMinU * px1)), minPx * px1);",
     "float w = mix(wa, wb, position.x);");
-  contactLines.material.depthTest=false;
-  contactLines.material.blending=T.NormalBlending;
-  contactLines.renderOrder=8;
+  contactLines.material.depthTest=true;
+  contactLines.material.depthWrite=true;
+  contactLines.material.transparent=false;
+  contactLines.material.blending=T.NoBlending;
+  contactLines.renderOrder=3;
   const contactAttrs=contactLines.geometry.attributes;
   for(const key of ["pa","pb","wa","wb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
   contactLines.name="Contatos locais entre territórios · raio de 3 cubos";
