@@ -24,3 +24,24 @@ export function placeCochlea({positions},[right,anterior,superior],side){
   }
   return xyz;
 }
+
+// Visual link only. Shares the endpoints of this Utrd, never the Cpro path.
+export function caboMicrofone(xyz,bands,mic){
+  const base=Math.max(...bands);
+  let idx=-1, distance=Infinity;
+  for(let k=0;k<bands.length;k++){
+    if(bands[k]!==base)continue;
+    const d=(xyz[3*k]-mic[0])**2+(xyz[3*k+1]-mic[1])**2+(xyz[3*k+2]-mic[2])**2;
+    if(d<distance){idx=k;distance=d;}
+  }
+  if(idx<0)throw Error("Ponto basal da cóclea ausente");
+  const end=Array.from(xyz.slice(3*idx,3*idx+3));
+  const interp=(f,dy,dz)=>[mic[0]+f*(end[0]-mic[0]),mic[1]+f*(end[1]-mic[1])+dy,mic[2]+f*(end[2]-mic[2])+dz];
+  return [mic,interp(.30,-.52,.32),interp(.73,-.16,.22),end];
+}
+export function amostrarCabo(c,n=24){
+  return Array.from({length:n+1},(_,i)=>{
+    const t=i/n,s=1-t;
+    return c[0].map((x,j)=>s**3*x+3*s*s*t*c[1][j]+3*s*t*t*c[2][j]+t**3*c[3][j]);
+  });
+}

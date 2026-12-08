@@ -3,7 +3,7 @@ import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
-import {placeCochlea} from "./geometria-coclear.js";
+import {placeCochlea,caboMicrofone} from "./geometria-coclear.js?v=2";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 export function mapaSdom(T, v, data, cochlearReference) {
   if(data.schema!=="emergence.sdom-map.v1" || data.units!=="mm")throw new Error("Mapa incompatível");
@@ -55,7 +55,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null,mascara:new Map()});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
-  const white=0xc8dbe4, leds=[];
+  const white=0xc8dbe4, leds=[], cabos=[];
   let ultimoQuadro=null;
   data.microphones_mm.forEach((p,i)=>{
     const m=marker(p,[.8,.8,.8],white);
@@ -68,7 +68,14 @@ export function mapaSdom(T, v, data, cochlearReference) {
       new T.MeshBasicMaterial({color:white,transparent:true,opacity:.36,depthWrite:false}));
     group.add(tube);
     const c=data.cochleae_mm[i];
-    const cochlea=v.bolas(placeCochlea(cochlearReference,c,i),v.R_UN,1.45,v.cor("--ponto"),v.cor("--excit"));
+    const xyz=placeCochlea(cochlearReference,c,i);
+    const curve=new T.CubicBezierCurve3(...caboMicrofone(xyz,cochlearReference.bands,m.position.toArray())
+      .map(p=>new T.Vector3(...p)));
+    const material=new T.MeshStandardMaterial({color:0x97a7b5,emissive:v.cor("--eletrico"),
+      emissiveIntensity:.11,roughness:.57,metalness:.02});
+    const cabo=new T.Mesh(new T.TubeGeometry(curve,32,.19,8,false),material);
+    cabo.name="Cabo do microfone "+side(i)+" à cóclea";group.add(cabo);cabos.push(material);
+    const cochlea=v.bolas(xyz,v.R_UN,1.45,v.cor("--ponto"),v.cor("--excit"));
     // Static reference: visibility is not an incidence or a firing.
     cochlea.luz.fill(.19);cochlea.aLuz.needsUpdate=true;
     group.add(cochlea);
@@ -328,9 +335,13 @@ export function mapaSdom(T, v, data, cochlearReference) {
       ctrl.target.set(x,z,-y);
       camera.position.copy(ctrl.target).add(new T.Vector3(1.10,.95,3.25));
       ctrl.update();update();
-    },luzV18(green,ix){
+    },luzV18(green,ix,CAN,NF){
       if(ix===ultimoQuadro?.ix&&green===ultimoQuadro.green)return;
       ultimoQuadro={green,ix};
+      for(const [i,mat] of cabos.entries()){
+        const level=ix>=0&&CAN?(CAN[i*NF+ix]||0)/255:0;
+        mat.emissiveIntensity=.11+.32*level;
+      }
       for(const [i,light] of leds.entries())if(ix<0||!green)light.fill(0);
         else light.set(green[i].subarray(ix*64,ix*64+64));
     },setVisible(on){visible=on;group.visible=on;update();},

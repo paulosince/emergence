@@ -1,12 +1,12 @@
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
-import {placeCochlea} from "./geometria-coclear.js";
+import {placeCochlea,caboMicrofone,amostrarCabo} from "./geometria-coclear.js?v=2";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {
   const ctx=canvas.getContext("2d");
   const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
   if(!ctx||!ink)return null;
-  let bands, doses=null, lastFrame=-1;
+  let bands, doses=null, wireLevels=null, frames=0, lastFrame=-1, cables=[];
   let data, population=[], cochleae=[], bundles=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
@@ -109,6 +109,8 @@ export function mapaSdom2D(palco, canvas) {
       for(const [i,p] of data.microphones_mm.entries()){
         const pinna=data.pavilions_mm[i];
         path([project(pinna[0],pinna[1]+3.8,pinna[2]),project(...p)],"#c8dbe4a0",1.2);
+        const gain=lastFrame>=0&&wireLevels?(wireLevels[i*frames+lastFrame]||0)/255:0;
+        path(cables[i].map(([x,y,z])=>project(x,-z,y)),`rgba(219,231,250,${.58+.26*gain})`,Math.max(1,.36*scale));
         point(p,.8,"#d6e4ee");
         for(const {points,band} of bundles[i]){
           path(points.map(([x,y,z])=>project(x,-z,y)),band<32?"#d3dbe82e":"#bcaff035",.8);
@@ -137,11 +139,13 @@ export function mapaSdom2D(palco, canvas) {
   return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;population=ustrIniciais(value);
     bands=reference.bands;
     cochleae=value.cochleae_mm.map((c,i)=>placeCochlea(reference,c,i));
+    cables=value.microphones_mm.map(([x,y,z],i)=>amostrarCabo(caboMicrofone(cochleae[i],bands,[x,z,-y])));
     const [rx]=eixosNucleo(value.cn_reference_mm3);
     bundles=value.cochleae_mm.map((c,i)=>feixeCoclear(reference,c,value.nuclei_mm[i],i,rx));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},
-    luzV18(green,f){if(doses===green&&lastFrame===f)return;doses=f>=0?green:null;lastFrame=f;redraw();},
+    luzV18(green,f,CAN,NF){if(doses===green&&lastFrame===f)return;doses=f>=0?green:null;
+      wireLevels=CAN;frames=NF;lastFrame=f;redraw();},
     show(on){enabled=on;canvas.hidden=!on;redraw();}, setRegions(on){showRegions=!!on;redraw();},
     focus(name){detail=name==="tronco";zoom=1;redraw();},
     zoomLevel(){const w=palco.clientWidth,h=palco.clientHeight;if(!w||!h)return null;
