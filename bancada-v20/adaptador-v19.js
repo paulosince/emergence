@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js?v=33";
+import {componentesV19} from "./v19-componentes.js?v=34";
 import {mapaSdom} from "./mapa-sdom.js?v=33";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {

@@ -115,8 +115,8 @@ export function mapaSdom2D(palco, canvas) {
         const q=(a,c,b,n)=>Array.from({length:n+1},(_,i)=>{
           const t=i/n,s=1-t;return a.map((x,j)=>s*s*x+2*s*t*c[j]+t*t*b[j]);
         });
-        drawWire(q(mic,ctrl,hub,24),.44+.24*gain,Math.max(.8,.058*scale));
-        for(const [j,end] of ends.entries())drawWire(q(hub,controls[j],end,12),.12+.13*gain,.58);
+        drawWire(q(mic,ctrl,hub,24),.49+.27*gain,Math.max(.8,.058*scale));
+        for(const [j,end] of ends.entries())drawWire(q(hub,controls[j],end,12),.135+.145*gain,.58);
         ctx.beginPath();
         for(const [j,[x,y,z]] of outlines[i].entries()){
           const [u,v]=project(x,-z,y); if(j)ctx.lineTo(u,v);else ctx.moveTo(u,v);
