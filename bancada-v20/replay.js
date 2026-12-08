@@ -51,8 +51,25 @@ audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFini
 let diagnosticMusic=0;
 const params=new URLSearchParams(location.search);
 const pilotRequested=params.get("piloto")==="vm";
-const salaRequested=!pilotRequested&&params.get("sala")==="1";
+const minutoRequested=!pilotRequested&&params.get("sala")==="minuto";
+const salaRequested=!pilotRequested&&(minutoRequested||params.get("sala")==="1");
 const growthRequested=!pilotRequested&&(salaRequested||params.get("crescimento")==="1");
+async function carregarSalaMinuto(){
+  const trace=await get("sala-minuto.json.gz");
+  if(!Number.isInteger(trace.release_parts)||trace.release_parts<1||trace.release_parts>16)throw Error("Registro incompleto");
+  const parts=await Promise.all(Array.from({length:trace.release_parts},async (_,i)=>{
+    const response=await fetch(new URL(`sala-minuto-sinais-${i}.bin.gz`,import.meta.url));
+    if(!response.ok)throw Error("Sinais não disponíveis");
+    const bytes=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    if(bytes.byteLength%40)throw Error("Registro truncado");
+    const v=new DataView(bytes), rows=[];
+    for(let t=0;t<bytes.byteLength;t+=40)rows.push(Array.from({length:5},(_,j)=>v.getFloat64(t+8*j,true)));
+    return rows;
+  }));
+  trace.releases=parts.flat();
+  if(trace.releases.length!==trace.release_count)throw Error("Contagem de sinais inválida");
+  return trace;
+}
 const pilotLabels={
   sintetico:["Piloto VM · Carga sintética","Glutamato reposicionado só para medir custo; âmbar: sensor detectou. Sem crescimento ou conexão."],
   original:["Piloto VM · Depósitos originais","Glutamato do registro original de Mozart, longe das Ustrs. Nenhum sensor detectou."],
@@ -92,7 +109,7 @@ function state(){
     transduction:true,zoomLevel:scene.zoomLevel()};
   if(model?.growth)return {time:t,duration:model.duration,playing,
     title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
-    credit:model.sala?(t<model.audioEnd?"Piloto · apresentação única · verde: incidências na cóclea":
+    credit:model.sala?(t<model.audioEnd?(minutoRequested?"Piloto · 1 min, fade no fim · verde: faixas amostradas":"Piloto · apresentação única · verde: incidências na cóclea"):
       t<model.lateAt?"Silêncio externo · a espera está acelerada":"Atividade espontânea · esfera: criação registrada, não crescimento de soma"):
       "Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
     source:key,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
@@ -221,17 +238,22 @@ async function choose(next){
     }else if(growthRequested){
       try{
         if(!webgl)throw Error("WebGL indisponível");
-        const trace=await get(salaRequested?"sala-mozart.json.gz":"crescimento-mozart.json.gz");
+        const trace=minutoRequested?await carregarSalaMinuto():await get(salaRequested?"sala-mozart.json.gz":"crescimento-mozart.json.gz");
         if(n!==token)return;
         await scene.setGrowth(trace);
         if(n!==token)return;
         if(salaRequested){
           const audioEnd=trace.audio_s, probeAt=3000, lateAt=audioEnd+(probeAt-audioEnd)/180;
           model={growth:true,sala:true,audioEnd,probeAt,lateAt,duration:lateAt+25*(trace.duration_ms/1000-probeAt)};
-          audio.src=new URL("sala-mozart.mp3",import.meta.url).href;
+          audio.src=new URL(minutoRequested?"sala-minuto.mp3":"sala-mozart.mp3",import.meta.url).href;
           const NF=trace.green[0].length;
           scene.setTransduction({NF,FR:1/trace.green_fps,dur:audioEnd,
-            green:trace.green.map(v=>Float32Array.from(v.flat())), CAN:new Uint8Array(NF*2),
+            green:trace.green.map(frames=>{
+              if(!trace.green_bands)return Float32Array.from(frames.flat());
+              const packed=new Float32Array(NF*64);
+              frames.forEach((values,i)=>trace.green_bands.forEach((b,k)=>{packed[i*64+b]=values[k];}));
+              return packed;
+            }), CAN:new Uint8Array(NF*2),
             som:[new Uint8Array(NF*64),new Uint8Array(NF*64)]});
         }else{
           model={growth:true,duration:trace.duration_ms/1000};
