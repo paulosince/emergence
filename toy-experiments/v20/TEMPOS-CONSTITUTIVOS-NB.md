@@ -24,3 +24,9 @@ Pesquisa para a revisão da PCRT. Não é decisão de implementação, calibraç
 - **Primeiro valor aprovado para o próximo ensaio (08/12/2026):** 0,8 µm/min (48 µm/h), proxy de desenvolvimento central de camundongo, não velocidade auditiva medida. São 25 min *em avanço* por 20 µm de comprimento acrescido, sem pausas nem recuo. Medir separadamente o tempo ativo, o comprimento acrescido, o retraído e o avanço líquido. Não igualar esse tempo ao da persistência de um sinal de crescimento nem ao do aceite.
  
 A aprovação fixa somente o parâmetro do próximo ensaio. A velocidade é aplicada enquanto há avanço; não determina a fração de tempo ativo, a duração de uma marca, a velocidade de recuo ou o tempo de aceite. Nenhuma mudança de PCRT ou de replay está implícita nesta nota.
+
+## Dois regimes espaciais aprovados para o próximo ensaio (08/12/2026)
+
+- **Da origem até a saída da Cpro:** o crescimento guiado não é a variável do ensaio. A Upro aparece na origem e avança pelo trajeto com duração finita e acelerada. A taxa desse trecho ainda não foi fixada. É uma aproximação de implantação experimental, não uma velocidade biológica nem um trecho criado só pelo visualizador.
+- **Após a saída da Cpro:** começa a exploração livre, com **0,8 µm/min apenas enquanto a ponta avança**. Pausas, recuos, marcas, contato e aceite permanecem distintos. Não determinar a chegada de antemão.
+- Registrar separadamente nascimento, passos no trecho guiado, instante de saída e passos livres. Manter os horários nativos das incidências e não usar a aceleração do crescimento para zerar atrasos de propagação ou sincronizar as saídas. O replay deve refletir o que for registrado. A versão atual de transdução sem crescimento não muda.
