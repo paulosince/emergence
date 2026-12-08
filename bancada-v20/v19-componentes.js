@@ -48,9 +48,13 @@ function ajustarSensibilidadeCamera() {
   // gestures retain their previous sensitivity; the transition is continuous.
   const closeDistance=Math.min(dist,ctrl.sdomDepth??Infinity);
   const micro = 1 - THREE.MathUtils.smoothstep(closeDistance, .20, 1.6);
-  ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .48 * micro);
-  ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .34 * micro);
-  ctrl.panSpeed = 1.2 * (1 - .34 * micro);
+  // OrbitControls scales a pan by the distance to its pivot, not the
+  // nearby tissue. Inspection can be microscopic while that pivot is far
+  // away (e.g. 32×), so also reduce gestures by camera-to-nucleus distance.
+  const inspection = 1 - THREE.MathUtils.smoothstep(ctrl.sdomDepth??Infinity, .55, 1.9);
+  ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .48 * micro) * (1 - .72 * inspection);
+  ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .34 * micro) * (1 - .62 * inspection);
+  ctrl.panSpeed = 1.2 * (1 - .34 * micro) * (1 - .84 * inspection);
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
 ajustarSensibilidadeCamera();
