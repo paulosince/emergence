@@ -4,7 +4,7 @@ const pi=Math.PI, dt=1, end=240, rate=0.8/60, tau=60, expiry=180, peakThreshold=
 const angles=Array.from({length:11},(_,i)=>(15*i-75)*pi/180);
 const ray=(a)=>[Math.cos(a),Math.sin(a)];
 const d2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2;
-const makeTip=(k,sector,pos=[0,0],created=0)=>({k,sector,pos:[...pos],marks:[],length:0,lastCue:created,paused:false,cue:false});
+const makeTip=(k,sector,pos=[0,0],created=0)=>({k,sector,pos:[...pos],marks:[],length:0,lastCue:created,paused:false,cue:false,everCue:false,searchStart:0});
 const schedule=[0,10,20,30];
 // Orthogonal branch cues supported inside a radius of 5 µm; intensities synthetic.
 // The simulated tip sees scalar samples and never a source's index or address.
@@ -21,9 +21,9 @@ function lobes(q){
   return q.flatMap((s,i)=>s>=peakThreshold && s>(q[i-1]??0) && s>(q[i+1]??0)?[{i,s}]:[])
     .sort((a,b)=>b.s-a.s||a.i-b.i);
 }
-export function run({branch=true,memory=true,emit=sources,arrivals=schedule,brake=null,brakeAudit=false}={}){
+export function run({branch=true,memory=true,emit=sources,arrivals=schedule,brake=null,brakeAudit=false,endAt=end}={}){
   const log=[], snapshots={}, track={};let tips=[makeTip(0,null)],fork=false;
-  for(let t=0;t<=end;t+=dt){
+  for(let t=0;t<=endAt;t+=dt){
     for(const tip of tips)tip.marks=tip.marks.filter(m=>t-m.t<expiry);
     const hit=arrivals.includes(t);
     if(hit){
@@ -32,7 +32,7 @@ export function run({branch=true,memory=true,emit=sources,arrivals=schedule,brak
         const {tip,peaks}=read[0];
         // One split at most in this control. Peaks arise from local samples, not a target list.
         tips=peaks.slice(0,2).map(({i,s},k)=>{
-          const child=makeTip(k+1,i,tip.pos,t);child.length=tip.length;child.marks=[{t,i,s}];return child;
+          const child=makeTip(k+1,i,tip.pos,t);child.length=tip.length;child.searchStart=tip.length;child.everCue=true;child.marks=[{t,i,s}];return child;
         });
         fork=true;log.push({t,event:"fork",sectors:tips.map(x=>angles[x.sector]*180/pi)});
         for(const x of tips)log.push({t,event:"marked",tip:x.k,origin:"A",sectors:x.marks.map(v=>v.i)});
@@ -58,16 +58,24 @@ export function run({branch=true,memory=true,emit=sources,arrivals=schedule,brak
         const cue=q.some((strength,i)=>(tip.sector==null||Math.abs(i-tip.sector)<=2)&&strength>=(tip.cue?off:on));
         if(cue!==tip.cue)log.push({t,event:cue?"cue_on":"cue_off",tip:tip.k});
         tip.cue=cue;
-        if(cue)tip.lastCue=t;
-        const paused=Boolean(brake&&!cue&&t-tip.lastCue>=brake.grace);
-        if(paused!==tip.paused)log.push({t,event:paused?"pause":"resume",tip:tip.k,xyz:tip.pos});
+        if(cue){tip.lastCue=t;tip.everCue=true;}
+        const virgin=brake?.searchBudget!=null&&!tip.everCue;
+        const exhausted=virgin&&brake.searchBudget-(tip.length-tip.searchStart)<1e-10;
+        const paused=Boolean(virgin?exhausted:brake&&!cue&&t-tip.lastCue>=brake.grace);
+        if(paused!==tip.paused)log.push({t,event:paused?"pause":"resume",tip:tip.k,xyz:tip.pos,
+          ...(brake?.searchBudget!=null?{reason:paused?(exhausted?"orçamento esgotado":"perdeu pista"):"pista local"}:{})});
         tip.paused=paused;
       }
       (track[tip.k]??=[]).push([t,...tip.pos,a,tip.length,max,tip.paused]);
       obs.push({tip:tip.k,len:tip.length,pos:tip.pos,heading:a,score:max,paused:tip.paused,cue:tip.cue});
-      if(t<end&&!tip.paused){tip.pos=tip.pos.map((x,k)=>x+rate*dt*v[k]);tip.length+=rate*dt;}
+      if(t<endAt&&!tip.paused){
+         const budget=brake?.searchBudget;
+         const room=budget!=null&&!tip.everCue?Math.max(0,budget-(tip.length-tip.searchStart)):Infinity;
+         const step=Math.min(rate*dt,room);
+         tip.pos=tip.pos.map((x,k)=>x+step*v[k]);tip.length+=step;
+      }
     }
-    if([0,20,34,120,210,240].includes(t))snapshots[t]=obs;
+    if(t===endAt||[0,20,34,120,210,240].includes(t))snapshots[t]=obs;
   }
   const endingWhileStillGrowing=tips.every(tip=>{const steps=track[tip.k];return steps.at(-1)[4]>steps.at(-2)[4];});
   return {log,snapshots,track,origins:arrivals.length?1:0,endingWhileStillGrowing};
@@ -131,4 +139,51 @@ export function checkBrake(){
    samples:Object.entries(c.track).map(([tip,points])=>({tip, points:points.filter(p=>p[0]%10===0).map(([t,x,y,a,l,m,paused])=>[t,x,y,l,paused])}))
  };
  return report;
+}
+
+export function checkSearch(){
+ const endAt=360, settings={on:.15,off:.10,grace:25};
+ const times=Array.from({length:37},(_,i)=>i*10);
+ const cue=(x,strength=1,t=times)=>({p:[x,0],strength,times:t});
+ const scenarios={
+   noCue: [],
+   near:[cue(14.4)],
+   moderate:[cue(15.55)],
+   moderateWeak:[cue(15.55,.23)],
+   farther:[cue(17.4)],
+   beyond:[cue(18.3)],
+   lateLocal:[cue(10,1,[220,230,240])]
+ };
+ const budgets=[.5,1,2,4];
+ const evidence={conditions:{},horizon_s:endAt,search_budget_um:budgets,settings};
+ const require=(v,m)=>{if(!v)throw Error(m);};
+ const measure=(r)=>{
+   const events=r.log.filter(e=>e.event==="pause"||e.event==="resume").map(({event,t,reason,xyz})=>({t,event,...(reason?{reason}:{}),x_um:+xyz[0].toFixed(6)}));
+   const first=r.log.find(e=>e.event==="cue_on");
+   const [o]=r.snapshots[endAt];
+   return {firstCue_s:first?.t??null,finalAdvance_um:+o.len.toFixed(6),paused:o.paused,events};
+ };
+ for(const [name,emit] of Object.entries(scenarios)){
+   const vanilla={emit,arrivals:[],brakeAudit:true,endAt};
+   const c=evidence.conditions[name]={withoutBrake:measure(run(vanilla)),
+     brakeFromStart:measure(run({...vanilla,brake:settings})),budgets:{}};
+   for(const searchBudget of budgets){
+     const r=run({...vanilla,brake:{...settings,searchBudget}});
+     const rows=Object.values(r.track)[0];
+     const report=c.budgets[searchBudget]=measure(r);
+     for(let i=1;i<rows.length;i++){
+        const step=rows[i][4]-rows[i-1][4];
+        require(step>=0&&step<=rate*dt+1e-10,"constant upper bound, no recuo");
+        if(rows[i-1][6])require(step===0&&d2(rows[i].slice(1,3),rows[i-1].slice(1,3))===0,"paused keeps trace");
+     }
+     if(report.firstCue_s==null)require(report.paused&&Math.abs(report.finalAdvance_um-searchBudget)<1e-8,"bounded blind search");
+   }
+ }
+ const z=evidence.conditions;
+ require(z.moderate.brakeFromStart.firstCue_s==null&&z.moderate.budgets[2].firstCue_s!==null,"recover arrival at accessible cue");
+ require(z.farther.budgets[2].firstCue_s==null&&z.farther.budgets[4].firstCue_s!==null,"larger budget reaches farther cue");
+ require(z.beyond.budgets[4].firstCue_s==null&&z.beyond.withoutBrake.firstCue_s!==null,"bounded search can miss cue");
+ require(z.lateLocal.budgets[0.5].events.some(e=>e.event==="resume"&&e.t===220),"exhaustion is reversible, if cue reaches stationary tip");
+ require(z.noCue.withoutBrake.finalAdvance_um===4.8,"unbounded control still extending");
+ return evidence;
 }

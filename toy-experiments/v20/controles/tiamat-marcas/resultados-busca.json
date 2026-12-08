@@ -1,0 +1,537 @@
+{
+  "conditions": {
+    "noCue": {
+      "withoutBrake": {
+        "firstCue_s": null,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": null,
+        "finalAdvance_um": 0.333333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": null,
+          "finalAdvance_um": 1,
+          "paused": true,
+          "events": [
+            {
+              "t": 75,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 1
+            }
+          ]
+        },
+        "2": {
+          "firstCue_s": null,
+          "finalAdvance_um": 2,
+          "paused": true,
+          "events": [
+            {
+              "t": 150,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 2
+            }
+          ]
+        },
+        "4": {
+          "firstCue_s": null,
+          "finalAdvance_um": 4,
+          "paused": true,
+          "events": [
+            {
+              "t": 300,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 4
+            }
+          ]
+        },
+        "0.5": {
+          "firstCue_s": null,
+          "finalAdvance_um": 0.5,
+          "paused": true,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "near": {
+      "withoutBrake": {
+        "firstCue_s": 40,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": null,
+        "finalAdvance_um": 0.333333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": 40,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "2": {
+          "firstCue_s": 40,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "4": {
+          "firstCue_s": 40,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "0.5": {
+          "firstCue_s": 40,
+          "finalAdvance_um": 4.766667,
+          "paused": false,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            },
+            {
+              "t": 40,
+              "event": "resume",
+              "reason": "pista local",
+              "x_um": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "moderate": {
+      "withoutBrake": {
+        "firstCue_s": 130,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": null,
+        "finalAdvance_um": 0.333333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": null,
+          "finalAdvance_um": 1,
+          "paused": true,
+          "events": [
+            {
+              "t": 75,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 1
+            }
+          ]
+        },
+        "2": {
+          "firstCue_s": 130,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "4": {
+          "firstCue_s": 130,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "0.5": {
+          "firstCue_s": null,
+          "finalAdvance_um": 0.5,
+          "paused": true,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "moderateWeak": {
+      "withoutBrake": {
+        "firstCue_s": 260,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": null,
+        "finalAdvance_um": 0.333333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": null,
+          "finalAdvance_um": 1,
+          "paused": true,
+          "events": [
+            {
+              "t": 75,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 1
+            }
+          ]
+        },
+        "2": {
+          "firstCue_s": null,
+          "finalAdvance_um": 2,
+          "paused": true,
+          "events": [
+            {
+              "t": 150,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 2
+            }
+          ]
+        },
+        "4": {
+          "firstCue_s": 260,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "0.5": {
+          "firstCue_s": null,
+          "finalAdvance_um": 0.5,
+          "paused": true,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "farther": {
+      "withoutBrake": {
+        "firstCue_s": 270,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": null,
+        "finalAdvance_um": 0.333333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": null,
+          "finalAdvance_um": 1,
+          "paused": true,
+          "events": [
+            {
+              "t": 75,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 1
+            }
+          ]
+        },
+        "2": {
+          "firstCue_s": null,
+          "finalAdvance_um": 2,
+          "paused": true,
+          "events": [
+            {
+              "t": 150,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 2
+            }
+          ]
+        },
+        "4": {
+          "firstCue_s": 270,
+          "finalAdvance_um": 4.8,
+          "paused": false,
+          "events": []
+        },
+        "0.5": {
+          "firstCue_s": null,
+          "finalAdvance_um": 0.5,
+          "paused": true,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "beyond": {
+      "withoutBrake": {
+        "firstCue_s": 330,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": null,
+        "finalAdvance_um": 0.333333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": null,
+          "finalAdvance_um": 1,
+          "paused": true,
+          "events": [
+            {
+              "t": 75,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 1
+            }
+          ]
+        },
+        "2": {
+          "firstCue_s": null,
+          "finalAdvance_um": 2,
+          "paused": true,
+          "events": [
+            {
+              "t": 150,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 2
+            }
+          ]
+        },
+        "4": {
+          "firstCue_s": null,
+          "finalAdvance_um": 4,
+          "paused": true,
+          "events": [
+            {
+              "t": 300,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 4
+            }
+          ]
+        },
+        "0.5": {
+          "firstCue_s": null,
+          "finalAdvance_um": 0.5,
+          "paused": true,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "lateLocal": {
+      "withoutBrake": {
+        "firstCue_s": 220,
+        "finalAdvance_um": 4.8,
+        "paused": false,
+        "events": []
+      },
+      "brakeFromStart": {
+        "firstCue_s": 220,
+        "finalAdvance_um": 0.973333,
+        "paused": true,
+        "events": [
+          {
+            "t": 25,
+            "event": "pause",
+            "x_um": 0.333333
+          },
+          {
+            "t": 220,
+            "event": "resume",
+            "x_um": 0.333333
+          },
+          {
+            "t": 268,
+            "event": "pause",
+            "x_um": 0.973333
+          }
+        ]
+      },
+      "budgets": {
+        "1": {
+          "firstCue_s": 220,
+          "finalAdvance_um": 1.64,
+          "paused": true,
+          "events": [
+            {
+              "t": 75,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 1
+            },
+            {
+              "t": 220,
+              "event": "resume",
+              "reason": "pista local",
+              "x_um": 1
+            },
+            {
+              "t": 268,
+              "event": "pause",
+              "reason": "perdeu pista",
+              "x_um": 1.64
+            }
+          ]
+        },
+        "2": {
+          "firstCue_s": 220,
+          "finalAdvance_um": 2.64,
+          "paused": true,
+          "events": [
+            {
+              "t": 150,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 2
+            },
+            {
+              "t": 220,
+              "event": "resume",
+              "reason": "pista local",
+              "x_um": 2
+            },
+            {
+              "t": 268,
+              "event": "pause",
+              "reason": "perdeu pista",
+              "x_um": 2.64
+            }
+          ]
+        },
+        "4": {
+          "firstCue_s": 220,
+          "finalAdvance_um": 3.573333,
+          "paused": true,
+          "events": [
+            {
+              "t": 268,
+              "event": "pause",
+              "reason": "perdeu pista",
+              "x_um": 3.573333
+            }
+          ]
+        },
+        "0.5": {
+          "firstCue_s": 220,
+          "finalAdvance_um": 1.14,
+          "paused": true,
+          "events": [
+            {
+              "t": 38,
+              "event": "pause",
+              "reason": "orçamento esgotado",
+              "x_um": 0.5
+            },
+            {
+              "t": 220,
+              "event": "resume",
+              "reason": "pista local",
+              "x_um": 0.5
+            },
+            {
+              "t": 268,
+              "event": "pause",
+              "reason": "perdeu pista",
+              "x_um": 1.14
+            }
+          ]
+        }
+      }
+    }
+  },
+  "horizon_s": 360,
+  "search_budget_um": [
+    0.5,
+    1,
+    2,
+    4
+  ],
+  "settings": {
+    "on": 0.15,
+    "off": 0.1,
+    "grace": 25
+  }
+}
