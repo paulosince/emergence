@@ -175,6 +175,7 @@ function selectExperiment() {
     if(new URLSearchParams(location.search).get("crescimento")==="1")src.searchParams.set("crescimento","1");
     const sala=new URLSearchParams(location.search).get("sala");
     if(sala==="1"||sala==="minuto")src.searchParams.set("sala",sala);
+    if(new URLSearchParams(location.search).get("transducao")==="1")src.searchParams.set("transducao","1");
     if(new URLSearchParams(location.search).get("piloto")==="vm")src.searchParams.set("piloto","vm");
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
     replay.hidden=false;

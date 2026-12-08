@@ -51,9 +51,14 @@ audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFini
 let diagnosticMusic=0;
 const params=new URLSearchParams(location.search);
 const pilotRequested=params.get("piloto")==="vm";
-const minutoRequested=!pilotRequested&&params.get("sala")==="minuto";
-const salaRequested=!pilotRequested&&(minutoRequested||params.get("sala")==="1");
-const growthRequested=!pilotRequested&&(salaRequested||params.get("crescimento")==="1");
+const salaMode=params.get("sala");
+const growthProbe=params.get("crescimento")==="1";
+const onlyTransduction=params.get("transducao")==="1"||params.get("mapa")==="sdom";
+// V20 opens the last replay prepared for inspection, not the V18 soundtrack.
+const minutoRequested=!pilotRequested&&(salaMode==="minuto"||
+  (salaMode!=="1"&&!growthProbe&&!onlyTransduction));
+const salaRequested=!pilotRequested&&(minutoRequested||salaMode==="1");
+const growthRequested=!pilotRequested&&(salaRequested||growthProbe);
 async function carregarSalaMinuto(){
   const trace=await get("sala-minuto.json.gz");
   if(!Number.isInteger(trace.release_parts)||trace.release_parts<1||trace.release_parts>16)throw Error("Registro incompleto");
