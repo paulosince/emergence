@@ -14,7 +14,7 @@ const loadCache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=28").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=29").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -46,6 +46,8 @@ audio.hidden=true;document.body.append(audio);
 let t=0, playing=false, key=registry.inicial, model, previous=0, af=0, token=0, sound=true,audioError=false;
 audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFinite(audio.duration))model.duration=audio.duration;});
 let diagnosticMusic=0;
+const growthRequested=new URLSearchParams(location.search).get("crescimento")==="1";
+let growthError=false;
 const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
 function adapt(run){
@@ -70,7 +72,11 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 function state(){
   const info=ensaios.get(key);
-  if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:info.titulo,credit:info.credito,
+  if(model?.growth)return {time:t,duration:model.duration,playing,
+    title:"Mozart · Crescimento das Upros",
+    credit:"Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
+    source:key,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
+  if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:growthError?"Registro de crescimento indisponível neste navegador":info.titulo,credit:info.credito,
     zoomLevel:scene.zoomLevel(),source:key,loading:false,sound:false,audioPlaying:false,audioError:false,readOnly:true,atlasRegions,atlasAvailable:webgl||projected};
   const duration=model?.duration??1;
   const title=ensaios.get(key).titulo+(model&&(t>=(model.diagnostic?diagnosticMusic:model.second))?" · Reapresentação":"");
@@ -92,6 +98,7 @@ function diagnose(){
 }
 function show(){
   if(!model)return;
+  if(model.growth){scene.time(t,t);return;}
   const sim=diagnose();
   const f=Math.max(0,Math.min(model.frames.length-1,Math.floor((sim+1e-9)*100)));
   model.tips=model.frames[f].flat();
@@ -107,10 +114,13 @@ function seek(seconds){
   }
 }
 function speed(){return +dom("#vel").value;}
+function syncRate(){
+  if(model?.growth&&speed()<.25){audio.pause();return false;}
+  try{audio.playbackRate=speed();return true;}catch{audio.pause();return false;}
+}
 function launchAudio(){
   audioError=false;
-  if(!sound||!playing)return;
-  audio.playbackRate=speed();
+  if(!sound||!playing||!syncRate())return;
   if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
@@ -121,7 +131,7 @@ function tick(now){
   show();if(t>=model.duration)pause();else af=requestAnimationFrame(tick);
 }
 function toggle(){
-  if(ensaios.get(key)?.tipo==="atlas"||!model)return;if(playing){pause();return;}
+  if(!model)return;if(playing){pause();return;}
   if(t>=model.duration)seek(0);
   playing=true;previous=performance.now();dom("#play").textContent="Pausar";
   launchAudio();af=requestAnimationFrame(tick);
@@ -143,6 +153,20 @@ async function choose(next){
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
     scene.setAtlasRegions(atlasRegions);scene.show(true);
+    if(growthRequested){
+      try{
+        if(!webgl)throw Error("WebGL indisponível");
+        const trace=await get("crescimento-mozart.json.gz");
+        if(n!==token)return;
+        await scene.setGrowth(trace);
+        if(n!==token)return;
+        model={growth:true,duration:trace.duration_ms/1000};
+        audio.src=new URL("crescimento-mozart.wav",import.meta.url).href;
+        for(const [value,label] of [[".1","0,1×"],[".02","0,02×"]])
+          if(![...dom("#vel").options].some(o=>o.value===value))dom("#vel").append(new Option(label,value));
+        dom("#sala").disabled=true;scene.inspectGrowth(trace.focus_mm);show();
+      }catch(err){growthError=true;console.warn(err);}
+    }
     window.dispatchEvent(new Event("emergence-v18-ready"));
     return;
   }
@@ -163,7 +187,7 @@ for(const e of ensaios.values()){
   b.onclick=()=>choose(e.id);dom("#obras").append(b);
 }
 dom("#som").onclick=()=>{sound=!sound;if(sound)launchAudio();else audio.pause();};
-dom("#vel").onchange=()=>{audio.playbackRate=speed();};
+dom("#vel").onchange=()=>{if(model?.growth&&playing){previous=performance.now();launchAudio();}else syncRate();};
 dom("#play").onclick=toggle;
 if(webgl){
   // Use one path for mouse and touch; a pinch or drag cannot count as a tap.

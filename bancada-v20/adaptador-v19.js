@@ -42,6 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
+  let growth=null;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
@@ -99,7 +100,7 @@ export async function createScene(placeholder) {
     v.altos.luz.fill(.13+.75*r);v.altos.aLuz.needsUpdate=true;
   }
   function update(){
-    if(atlasActive){atlas.update();return;}
+    if(atlasActive){atlas.update();growth?.update(simClock);return;}
     if(!model)return;
     const stamp=[simClock,audioClock].join("/");
     if(stamp===lastStamp)return;lastStamp=stamp;
@@ -188,6 +189,19 @@ export async function createScene(placeholder) {
       atlasActive=true;
       if(!atlas)atlas=mapaSdom(THREE,v,data,cochlearReference);
       atlas.setVisible(true);focus("geral");
+    },
+    async setGrowth(trace){
+      if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
+      const {replayCrescimento}=await import("./crescimento-replay.js?v=1");
+      growth=replayCrescimento(v,atlas.group,trace);
+      schedule();
+    },
+    inspectGrowth(p){
+      if(!growth)return;
+      overview=false;
+      ctrl.target.fromArray(p);
+      camera.position.copy(ctrl.target).add(new THREE.Vector3(-.64,1.4,2.4));
+      ctrl.update();schedule();
     },
     setModel(m){
       if(atlasActive){

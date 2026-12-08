@@ -50,6 +50,8 @@ function paint(){
   paintRegions(s);paintZoom(s.zoomLevel);
   transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
+  if(s.growth)seek.step="0.0001";
+  else seek.step="0.01";
   const t=s.duration-s.time<.005?s.duration:s.time;
   if(!scrubbing)seek.value=t;
   $(".track").style.setProperty("--played",`${100*t/s.duration}%`);

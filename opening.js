@@ -172,6 +172,7 @@ function selectExperiment() {
   if(shared&&!replay.hasAttribute("src")){
     const src=new URL(replay.dataset.src,location.href);
 
+    if(new URLSearchParams(location.search).get("crescimento")==="1")src.searchParams.set("crescimento","1");
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
     replay.hidden=false;
   }else if(shared)syncSharedDataset();
