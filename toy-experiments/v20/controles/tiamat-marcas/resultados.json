@@ -1,0 +1,1066 @@
+{
+  "two": {
+    "splits": [
+      {
+        "t": 0,
+        "event": "fork",
+        "sectors": [
+          45,
+          -45
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      }
+    ],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 1,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 45,
+          "score": 1
+        },
+        {
+          "tip": 2,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": -45,
+          "score": 0.85
+        }
+      ],
+      "20": [
+        {
+          "tip": 1,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.1886,
+            0.1886
+          ],
+          "heading_deg": 45,
+          "score": 2.55613
+        },
+        {
+          "tip": 2,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.1886,
+            -0.1886
+          ],
+          "heading_deg": -45,
+          "score": 2.17271
+        }
+      ],
+      "34": [
+        {
+          "tip": 1,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.3206,
+            0.3206
+          ],
+          "heading_deg": 45,
+          "score": 2.94774
+        },
+        {
+          "tip": 2,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.3206,
+            -0.3206
+          ],
+          "heading_deg": -45,
+          "score": 2.50558
+        }
+      ],
+      "120": [
+        {
+          "tip": 1,
+          "len_um": 1.6,
+          "xy_um": [
+            1.1314,
+            1.1314
+          ],
+          "heading_deg": 45,
+          "score": 0.70307
+        },
+        {
+          "tip": 2,
+          "len_um": 1.6,
+          "xy_um": [
+            1.1314,
+            -1.1314
+          ],
+          "heading_deg": -45,
+          "score": 0.59761
+        }
+      ],
+      "210": [
+        {
+          "tip": 1,
+          "len_um": 2.8,
+          "xy_um": [
+            1.9799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 2.8,
+          "xy_um": [
+            1.9799,
+            -1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 1,
+          "len_um": 3.2,
+          "xy_um": [
+            2.3799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 3.2,
+          "xy_um": [
+            2.3799,
+            -1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 1,
+    "endingWhileStillGrowing": true
+  },
+  "singleTip": {
+    "splits": [],
+    "marks": [
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8,
+          2
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8,
+          2
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8,
+          2
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8,
+          2
+        ]
+      }
+    ],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 0,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 45,
+          "score": 1
+        }
+      ],
+      "20": [
+        {
+          "tip": 0,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.1886,
+            0.1886
+          ],
+          "heading_deg": 45,
+          "score": 2.55613
+        }
+      ],
+      "34": [
+        {
+          "tip": 0,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.3206,
+            0.3206
+          ],
+          "heading_deg": 45,
+          "score": 2.94774
+        }
+      ],
+      "120": [
+        {
+          "tip": 0,
+          "len_um": 1.6,
+          "xy_um": [
+            1.1314,
+            1.1314
+          ],
+          "heading_deg": 45,
+          "score": 0.70307
+        }
+      ],
+      "210": [
+        {
+          "tip": 0,
+          "len_um": 2.8,
+          "xy_um": [
+            1.9799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 0,
+          "len_um": 3.2,
+          "xy_um": [
+            2.3799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 1,
+    "endingWhileStillGrowing": true
+  },
+  "oneCue": {
+    "splits": [],
+    "marks": [
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 0,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      }
+    ],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 0,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 45,
+          "score": 1
+        }
+      ],
+      "20": [
+        {
+          "tip": 0,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.1886,
+            0.1886
+          ],
+          "heading_deg": 45,
+          "score": 2.55613
+        }
+      ],
+      "34": [
+        {
+          "tip": 0,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.3206,
+            0.3206
+          ],
+          "heading_deg": 45,
+          "score": 2.94774
+        }
+      ],
+      "120": [
+        {
+          "tip": 0,
+          "len_um": 1.6,
+          "xy_um": [
+            1.1314,
+            1.1314
+          ],
+          "heading_deg": 45,
+          "score": 0.70307
+        }
+      ],
+      "210": [
+        {
+          "tip": 0,
+          "len_um": 2.8,
+          "xy_um": [
+            1.9799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 0,
+          "len_um": 3.2,
+          "xy_um": [
+            2.3799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 1,
+    "endingWhileStillGrowing": true
+  },
+  "noCue": {
+    "splits": [],
+    "marks": [],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 0,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "20": [
+        {
+          "tip": 0,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.2667,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "34": [
+        {
+          "tip": 0,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.4533,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "120": [
+        {
+          "tip": 0,
+          "len_um": 1.6,
+          "xy_um": [
+            1.6,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "210": [
+        {
+          "tip": 0,
+          "len_um": 2.8,
+          "xy_um": [
+            2.8,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 0,
+          "len_um": 3.2,
+          "xy_um": [
+            3.2,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 1,
+    "endingWhileStillGrowing": true
+  },
+  "noArrivals": {
+    "splits": [],
+    "marks": [],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 0,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "20": [
+        {
+          "tip": 0,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.2667,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "34": [
+        {
+          "tip": 0,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.4533,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "120": [
+        {
+          "tip": 0,
+          "len_um": 1.6,
+          "xy_um": [
+            1.6,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "210": [
+        {
+          "tip": 0,
+          "len_um": 2.8,
+          "xy_um": [
+            2.8,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 0,
+          "len_um": 3.2,
+          "xy_um": [
+            3.2,
+            0
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 0,
+    "endingWhileStillGrowing": true
+  },
+  "noMemory": {
+    "splits": [
+      {
+        "t": 0,
+        "event": "fork",
+        "sectors": [
+          45,
+          -45
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      }
+    ],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 1,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 45,
+          "score": 1
+        },
+        {
+          "tip": 2,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": -45,
+          "score": 0.85
+        }
+      ],
+      "20": [
+        {
+          "tip": 1,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.2589,
+            0.0189
+          ],
+          "heading_deg": 45,
+          "score": 0.99462
+        },
+        {
+          "tip": 2,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.2589,
+            -0.0189
+          ],
+          "heading_deg": -45,
+          "score": 0.84543
+        }
+      ],
+      "34": [
+        {
+          "tip": 1,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.4377,
+            0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.4377,
+            -0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "120": [
+        {
+          "tip": 1,
+          "len_um": 1.6,
+          "xy_um": [
+            1.5844,
+            0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 1.6,
+          "xy_um": [
+            1.5844,
+            -0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "210": [
+        {
+          "tip": 1,
+          "len_um": 2.8,
+          "xy_um": [
+            2.7844,
+            0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 2.8,
+          "xy_um": [
+            2.7844,
+            -0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 1,
+          "len_um": 3.2,
+          "xy_um": [
+            3.1844,
+            0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 3.2,
+          "xy_um": [
+            3.1844,
+            -0.0377
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 1,
+    "endingWhileStillGrowing": true
+  },
+  "mirrored": {
+    "splits": [
+      {
+        "t": 0,
+        "event": "fork",
+        "sectors": [
+          -45,
+          45
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 0,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 10,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 20,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 1,
+        "origin": "A",
+        "sectors": [
+          2
+        ]
+      },
+      {
+        "t": 30,
+        "event": "marked",
+        "tip": 2,
+        "origin": "A",
+        "sectors": [
+          8
+        ]
+      }
+    ],
+    "outcomes": {
+      "0": [
+        {
+          "tip": 1,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": -45,
+          "score": 1
+        },
+        {
+          "tip": 2,
+          "len_um": 0,
+          "xy_um": [
+            0,
+            0
+          ],
+          "heading_deg": 45,
+          "score": 0.85
+        }
+      ],
+      "20": [
+        {
+          "tip": 1,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.1886,
+            -0.1886
+          ],
+          "heading_deg": -45,
+          "score": 2.55613
+        },
+        {
+          "tip": 2,
+          "len_um": 0.2667,
+          "xy_um": [
+            0.1886,
+            0.1886
+          ],
+          "heading_deg": 45,
+          "score": 2.17271
+        }
+      ],
+      "34": [
+        {
+          "tip": 1,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.3206,
+            -0.3206
+          ],
+          "heading_deg": -45,
+          "score": 2.94774
+        },
+        {
+          "tip": 2,
+          "len_um": 0.4533,
+          "xy_um": [
+            0.3206,
+            0.3206
+          ],
+          "heading_deg": 45,
+          "score": 2.50558
+        }
+      ],
+      "120": [
+        {
+          "tip": 1,
+          "len_um": 1.6,
+          "xy_um": [
+            1.1314,
+            -1.1314
+          ],
+          "heading_deg": -45,
+          "score": 0.70307
+        },
+        {
+          "tip": 2,
+          "len_um": 1.6,
+          "xy_um": [
+            1.1314,
+            1.1314
+          ],
+          "heading_deg": 45,
+          "score": 0.59761
+        }
+      ],
+      "210": [
+        {
+          "tip": 1,
+          "len_um": 2.8,
+          "xy_um": [
+            1.9799,
+            -1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 2.8,
+          "xy_um": [
+            1.9799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ],
+      "240": [
+        {
+          "tip": 1,
+          "len_um": 3.2,
+          "xy_um": [
+            2.3799,
+            -1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        },
+        {
+          "tip": 2,
+          "len_um": 3.2,
+          "xy_um": [
+            2.3799,
+            1.9799
+          ],
+          "heading_deg": 0,
+          "score": 0
+        }
+      ]
+    },
+    "origins": 1,
+    "endingWhileStillGrowing": true
+  }
+}
