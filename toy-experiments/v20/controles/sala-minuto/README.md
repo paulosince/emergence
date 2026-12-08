@@ -2,6 +2,8 @@
 
 Uma apresentação dos primeiros 60,000 s da renderização integral do Rondó alla turca. Fade cosseno de 3 s, de 57 a 60 s, aplicado na fonte antes das reflexões, microfones e transdução. Cauda acústica de 100 ms; o WAV dos microfones dura 60,100 s. O MP3 reproduz o estéreo dos microfones com normalização única, não é outro estímulo. SHA-256 da fonte: afdf19832320787593789dbe9f512f715be5be01b6bce95a4cf29c4a943c0e12. O render integral não é literalmente o mesmo arquivo do motivo curto.
 
+> **Limite do modelo:** a Ustr pode constituir uma Uint como ação local. Ustr não é astrócito, Uint não é neurônio, e o evento registrado não equivale a neurogênese. [Decisão de arquitetura e regra do piloto](../../USTr-UINT-ORIGEM-FUNCIONAL.md).
+
 ## Escopo e resultado
 
 Sala 2 × 2 × 3 m, caixas nas extremidades, robô a 0,60 m da esquerda e 1,40 m da direita. Geometria, sombra, reflexões, controle de crescimento, seis pontos por cóclea, e rajadas endógenas do piloto curto permanecem como ensaio instrumental. Transdução V18 dos seis pontos pré-declarados por lado apenas: o estado dos demais pontos não é necessário para integrar o estado dos pontos escolhidos nessa implementação. A igualdade exata de instantes e magnitudes nesses pontos foi verificada **nos primeiros 250 ms de ambos os ouvidos**, comparando a execução reduzida à execução integral do mesmo sinal. Durante o minuto, a transdução foi contínua, sem reinicializar a borda a cada bloco. As luzes verdes mostram apenas as incidências das faixas amostradas.
