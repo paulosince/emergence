@@ -96,7 +96,7 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
   const detailed=forma>1.5;
   if(detailed)g.setAttribute("pontasLigadas",new THREE.InstancedBufferAttribute(new Float32Array(luz.length),1).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma } },
+    uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma }, opacidadeUnidade:{value:1} },
     vertexShader: `attribute vec3 centro; attribute float luz; ${detailed?"attribute float pontasLigadas;":""} uniform float raio, minPx, uPix, uFoco, semNevoa, forma; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
       void main(){ vec4 mv = modelViewMatrix * vec4(centro, 1.0); float r = max(raio, 0.5 * minPx * (-mv.z) * uPix);
         // Use true projected size, not the minimum distant glyph size.
@@ -106,7 +106,7 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
           vOrg.y = fract(dot(centro, vec3(29.7, 121.3, 57.1)));
         }
         mv.xy += position.xy * r; vC = position.xy; vL = luz; ${NEVOA} vFog = max(vFog, semNevoa); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
+    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma, opacidadeUnidade; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
       ${SOMBRA_UNIDADE}
       float juntaSuave(float a,float b,float k){
         float h=max(k-abs(a-b),0.0)/k;
@@ -138,7 +138,7 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
             if (rr > R) discard; q = vC / max(R, 0.32) * 0.9;
           } }
         if (dot(q, q) > 1.0) discard;
-        gl_FragColor = vec4(mix(uFundo, sombraUnidade(q, cor, ativa, vL), vFog), 1.0); }` });
+        gl_FragColor = vec4(mix(uFundo, sombraUnidade(q, cor, ativa, vL), vFog), opacidadeUnidade); }` });
   m.userData.min0 = minPx;
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.luz = luz; o.aLuz = aL; return o;
 }

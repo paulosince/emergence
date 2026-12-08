@@ -5,6 +5,27 @@ import {feixeCoclear} from "./feixe-coclear.js";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
+// Read-only provenance for the recorded room pilots. The local rule records
+// target = body + 60 μm to the sensor + 20 μm along the same cardinal axis.
+// Require exactly one matching body; never pick the closest astrocyte.
+export function criadorasDoRegistro(units,worlds){
+  const key=p=>p.map(Math.fround).join("|"), candidates=new Map();
+  const matches=units.map(()=>[]);
+  units.forEach((row,i)=>{
+    for(let ax=0;ax<3;ax++)for(const d of [-.08,.08]){
+      const q=row.slice(1);q[ax]+=d;
+      const k=key(q);if(!candidates.has(k))candidates.set(k,[]);candidates.get(k).push(i);
+    }
+  });
+  if(!candidates.size)return [];
+  worlds.forEach((xyz,side)=>{
+    for(let k=0;k<xyz.length;k+=3){
+      const match=candidates.get(xyz[k]+"|"+xyz[k+1]+"|"+xyz[k+2]);
+      if(match)for(const i of match)matches[i].push({side,index:k/3});
+    }
+  });
+  return matches.flatMap((rows,i)=>rows.length===1?[{...rows[0],time:units[i][0]}]:[]);
+}
 export function mapaSdom(T, v, data, cochlearReference) {
   if(data.schema!=="emergence.sdom-map.v1" || data.units!=="mm")throw new Error("Mapa incompatível");
   const {cena,camera,ctrl}=v, group=new T.Group();
@@ -52,6 +73,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
     for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
     const color=v.cor("--ustr");
     const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,2);
+    points.material.transparent=true;
+    points.material.depthWrite=false;
+    points.material.uniforms.opacidadeUnidade.value=.70;
     points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null,mascara:new Map()});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
@@ -163,7 +187,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
   // Contacts and glyphs use the same pigment, illumination and fog.
   // Draw them in the opaque pass so nearby bodies occlude distant processes.
   const contactLines=v.tubos(from,to,DIAMETRO,0,[["ta",ta,3],["tb",tb,3],["wa",wa,1],["wb",wb,1]],
-    "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), 1.0);",{
+    "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), .65);",{
       decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr, uInspecao; "+v.sombraUnidade,
       corpo:"vSecao = perp * position.y;"
     });
@@ -179,9 +203,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
      if (norm2 > 1e-18) perp = vec2(-projetada.y, projetada.x) * inversesqrt(norm2);
      mv.xy += perp * w * 0.5 * position.y;`);
   contactLines.material.depthTest=true;
-  contactLines.material.depthWrite=true;
-  contactLines.material.transparent=false;
-  contactLines.material.blending=T.NoBlending;
+  contactLines.material.depthWrite=false;
+  contactLines.material.transparent=true;
+  contactLines.material.blending=T.NormalBlending;
   contactLines.renderOrder=-1;
   const contactAttrs=contactLines.geometry.attributes;
   for(const key of ["pa","pb","ta","tb","wa","wb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
@@ -348,7 +372,49 @@ export function mapaSdom(T, v, data, cochlearReference) {
   }
   cena.add(group); update();
   const exterior=(x,y,z)=>foraDaCabeca(x,y,z,head);
-  return {group,focus,update,exterior,focusCochlea(){
+  const criadoras=new Map();
+  let sobreposicao=null;
+  function carregarCriadoras(units){
+    for(const p of criadoras.values())if(p.ativa){p.origem.points.luz[p.index]=luzUstr;p.origem.points.aLuz.needsUpdate=true;}
+    criadoras.clear();
+    if(sobreposicao){
+      group.remove(sobreposicao);sobreposicao.material.dispose();sobreposicao.geometry.dispose();sobreposicao=null;
+    }
+    const pos=[];
+    for(const {side,index,time} of criadorasDoRegistro(units,ustrs.map(u=>u.world))){
+      const id=side+":"+index;
+      if(!criadoras.has(id)){
+        const origem=ustrs[side];
+        criadoras.set(id,{origem,index,slot:pos.length/3,tempos:[],ativa:false});
+        pos.push(...origem.world.subarray(3*index,3*index+3));
+      }
+      criadoras.get(id).tempos.push(time);
+    }
+    if(!criadoras.size)return;
+    const color=v.cor("--ustr");
+    sobreposicao=v.bolas(Float32Array.from(pos),USTR_RAIO_MM,1.25,color,color,2);
+    sobreposicao.luz.fill(-1);sobreposicao.aLuz.needsUpdate=true;
+    group.add(sobreposicao);
+  }
+  function marcarCriadoras(t){
+    if(!sobreposicao)return;
+    const ponta=sobreposicao.geometry.attributes.pontasLigadas;
+    for(const p of criadoras.values()){
+      // 16 ms of simulated time = 0.4 s at 1× in the slowed room replay.
+      // This is a visual cue, not an earlier event in the PCRT.
+      const ativa=p.tempos.some(u=>t>=u-16&&t<u+30);
+      if(ativa!==p.ativa){
+        p.ativa=ativa;
+        p.origem.points.luz[p.index]=ativa?-1:luzUstr;p.origem.points.aLuz.needsUpdate=true;
+        sobreposicao.luz[p.slot]=ativa?luzUstr:-1;sobreposicao.aLuz.needsUpdate=true;
+      }
+      if(ativa){
+        const mask=p.origem.points.geometry.attributes.pontasLigadas.array[p.index];
+        if(ponta.array[p.slot]!==mask){ponta.array[p.slot]=mask;ponta.needsUpdate=true;}
+      }
+    }
+  }
+  return {group,focus,update,exterior,carregarCriadoras,marcarCriadoras,focusCochlea(){
       const [x,y,z]=data.cochleae_mm[0];
       ctrl.target.set(x,z,-y);
       camera.position.copy(ctrl.target).add(new T.Vector3(1.10,.95,3.25));

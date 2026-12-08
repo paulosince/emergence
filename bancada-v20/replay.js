@@ -15,7 +15,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=inspecao3").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=ustr1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -110,7 +110,7 @@ function state(){
   if(model?.growth)return {time:t,duration:model.duration,playing,
     title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
     credit:model.sala?(t<model.audioEnd?(minutoRequested?"Piloto · 1 min, fade no fim · verde: faixas amostradas":"Piloto · apresentação única · verde: incidências na cóclea"):
-      t<model.lateAt?"Silêncio externo · a espera está acelerada":"Atividade espontânea · esfera: criação registrada, não crescimento de soma"):
+      t<model.lateAt?"Silêncio externo · a espera está acelerada":"Atividade espontânea · a Ustr criadora ganha destaque antes da Uint"):
       "Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
     source:key,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:pilotError?"Replay do piloto indisponível":growthError?"Registro de crescimento indisponível neste navegador":transError?"Não foi possível carregar a transdução":info.titulo,credit:info.credito,

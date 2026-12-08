@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=inspecao3";
-import {mapaSdom} from "./mapa-sdom.js?v=33";
+import {componentesV19} from "./v19-componentes.js?v=ustr1";
+import {mapaSdom} from "./mapa-sdom.js?v=ustr1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -101,7 +101,7 @@ export async function createScene(placeholder) {
   }
   function update(){
     if(atlasActive){
-      atlas.update();growth?.update(simClock);pilot?.update(simClock);
+      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d,frame);
@@ -192,6 +192,7 @@ export async function createScene(placeholder) {
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
+      atlas?.carregarCriadoras([]);
       ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(!atlasActive){
         hidden=cena.children.filter(x=>x!==atlas?.group).map(x=>[x,x.visible]);
@@ -220,6 +221,7 @@ export async function createScene(placeholder) {
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
       const {replayCrescimento}=await import("./crescimento-replay.js?v=inspecao2");
       transduction=null;growth=replayCrescimento(v,atlas.group,trace);
+      atlas.carregarCriadoras(trace.meta?.positions_m?trace.units:[]);
       ctrl.growthFine=true;v.ajustarSensibilidadeCamera();
       schedule();
     },
