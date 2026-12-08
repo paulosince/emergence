@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js?v=ustr1";
+import {componentesV19} from "./v19-componentes.js?v=pin1";
 import {mapaSdom} from "./mapa-sdom.js?v=ustr1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
@@ -175,8 +175,7 @@ export async function createScene(placeholder) {
     camera.position.add(hit.clone().sub(ctrl.target));
     ctrl.target.copy(hit);ctrl.update();schedule();
   }
-  const zoomLevel=()=>atlasActive?Math.max(154,128/Math.max(.24,camera.aspect))/
-    Math.max(.0005,camera.position.distanceTo(ctrl.target)):null;
+  const zoomLevel=()=>atlasActive?v.zoomSdomDaCamera():null;
   let lastNotifiedZoom=null;
   function schedule(){if(visible&&!frame)frame=requestAnimationFrame(()=>{
     frame=0;update();v.quadroV19(atlasActive,soundOutside?atlas.exterior:null);
@@ -192,6 +191,7 @@ export async function createScene(placeholder) {
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
+      ctrl.atlasPinchLivre=true;
       atlas?.carregarCriadoras([]);
       ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(!atlasActive){
@@ -233,6 +233,7 @@ export async function createScene(placeholder) {
       ctrl.update();schedule();
     },
     setModel(m){
+      ctrl.atlasPinchLivre=false;
       ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(atlasActive){
         atlasActive=false;atlas.setVisible(false);
@@ -273,7 +274,6 @@ export async function createScene(placeholder) {
     time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
     focus,centerAt,zoom(f){overview=false;
-      if(atlasActive&&ctrl.sdomDepth<=.20)f=Math.pow(f,.58);
       camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();
     },
     zoomLevel,canvas:v.canvas

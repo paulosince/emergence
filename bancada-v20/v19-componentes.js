@@ -36,6 +36,12 @@ composer.addPass(new OutputPass());
 const ctrl = new OrbitControls(camera, render.domElement);
 // Camera distances are display units (mm); these constants do not modify the replay.
 const MIN_ORBIT = 0.0005;
+const SDOM_FOCO_REFERENCIA_MM=154*Math.hypot(.56,.31,1);
+function zoomSdomDaCamera(){
+  // World-space scale relative to one fixed overview; no viewport terms.
+  const foco=camera.position.distanceTo(ctrl.target);
+  return SDOM_FOCO_REFERENCIA_MM/Math.max(MIN_ORBIT,foco);
+}
 ctrl.enableDamping = true;
 ctrl.minDistance = MIN_ORBIT;
 ctrl.maxDistance = 4000;
@@ -53,10 +59,12 @@ function ajustarSensibilidadeCamera() {
   // away (e.g. 32×), so also reduce gestures by camera-to-nucleus distance.
   const inspection = 1 - THREE.MathUtils.smoothstep(ctrl.sdomDepth??Infinity, .80, 2.6);
   ctrl.rotateSpeed = (.035 + .865 * scale) * (1 - .48 * micro) * (1 - .91 * inspection);
-  ctrl.zoomSpeed = (.55 + .85 * scale) * (1 - .34 * micro) * (1 - .81 * inspection);
+  // OrbitControls uses zoomSpeed for pinch as well as the wheel. Leave
+  // full 1:1 dolly response in the SDOM, including inside either nucleus.
+  ctrl.zoomSpeed = ctrl.atlasPinchLivre ? 1 : (.55 + .85 * scale) * (1 - .34 * micro) * (1 - .81 * inspection);
   ctrl.panSpeed = 1.2 * (1 - .34 * micro) * (1 - .935 * inspection);
   if(ctrl.growthFine){
-    // Same zoom ratio as the readout; a distant pivot must not suppress the brake.
+    // Keep the previously tuned drag curve, separate from the readout.
     const viewZoom=Math.max(154,128/Math.max(.24,camera.aspect))/Math.max(MIN_ORBIT,dist);
     const inspect=THREE.MathUtils.smoothstep(viewZoom,1.8,5.4);
     // Ease off the second brake when already inspecting individual units.
@@ -64,7 +72,7 @@ function ajustarSensibilidadeCamera() {
     const relief=THREE.MathUtils.smoothstep(viewZoom,82,168);
     ctrl.rotateSpeed *= 1-.94*inspect+.26*relief;
     ctrl.panSpeed *= 1-.90*inspect+.32*relief;
-    ctrl.zoomSpeed *= 1-.63*inspect+.33*relief;
+    // Do not apply the drag brake to zoom.
   }
 }
 ctrl.addEventListener("change", ajustarSensibilidadeCamera);
@@ -445,7 +453,7 @@ function quadroV19(modoMapa=false, somExterno=null) {
     if (vis) { r.d.style.left = x + "px"; r.d.style.top = y + "px"; postos.push({ x, y, w: r.w }); }
   }
 }
-return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, sombraUnidade:SOMBRA_UNIDADE, cor, bolas, tubos, particulas, marcar, W_UPRO,
+return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, zoomSdomDaCamera, sombraUnidade:SOMBRA_UNIDADE, cor, bolas, tubos, particulas, marcar, W_UPRO,
  dados, MM, R_UINT, R_USTR, R_UN, LADO, meia, mics, altos, ALTO, MIC, MIC_ESP,
  fios, fiosEspiral, moverOndas, nivel01, pontos, ustr, grade, rotulo, tamanho, quadroV19,
  tempo(t){ Tv=t;T=t; }, canvas:render.domElement};
