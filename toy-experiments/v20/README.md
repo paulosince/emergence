@@ -40,6 +40,10 @@ Volumétrica encurtada. Os IDs antigos são aceitos por compatibilidade.
 
 Para acompanhar o código linha a linha, veja o [mapa do PCRT](mapa-pcrt.md).
 
+## Decisões orientadoras da V20
+
+- [08/12/2026 — Orientação espacial do órgão de Corti](decisao-orientacao-cortiana.md): divergência morfológica deliberada, critérios de preservação temporotopológica e limites da equivalência funcional; consultar na redação do artigo.
+
 ## Auditoria e mudanças deste passo
 
 1. **Configuração duplicada**: na referência, `territorio,territorio` somava
