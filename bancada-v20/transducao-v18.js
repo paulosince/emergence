@@ -26,7 +26,7 @@ export function agregarV18(meta, grade, som){
     }
     CAN[ear*NF+f]=Math.max(0,Math.min(255,Math.round(10*Math.log10(total+1e-9)/90*255)));
   }
-  return {NF,FR,dur,green,CAN};
+  return {NF,FR,dur,green,CAN,som};
 }
 export async function lerTransducaoV18(id){
   if(!Object.hasOwn(obrasV18,id))throw Error("Obra V18 desconhecida");

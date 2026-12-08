@@ -1,12 +1,12 @@
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
-import {placeCochlea,caboMicrofone,amostrarCabo} from "./geometria-coclear.js?v=2";
+import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {
   const ctx=canvas.getContext("2d");
   const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
   if(!ctx||!ink)return null;
-  let bands, doses=null, wireLevels=null, frames=0, lastFrame=-1, cables=[];
+  let bands, doses=null, wireLevels=null, frames=0, lastFrame=-1, cables=[], outlines=[];
   let data, population=[], cochleae=[], bundles=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
@@ -110,17 +110,29 @@ export function mapaSdom2D(palco, canvas) {
         const pinna=data.pavilions_mm[i];
         path([project(pinna[0],pinna[1]+3.8,pinna[2]),project(...p)],"#c8dbe4a0",1.2);
         const gain=lastFrame>=0&&wireLevels?(wireLevels[i*frames+lastFrame]||0)/255:0;
-        path(cables[i].map(([x,y,z])=>project(x,-z,y)),`rgba(219,231,250,${.58+.26*gain})`,Math.max(1,.36*scale));
+        const drawWire=(wire,alpha,w)=>path(wire.map(([x,y,z])=>project(x,-z,y)),`rgba(219,231,250,${alpha})`,w);
+        const {hub,ctrl,mic,ends,controls}=cables[i];
+        const q=(a,c,b,n)=>Array.from({length:n+1},(_,i)=>{
+          const t=i/n,s=1-t;return a.map((x,j)=>s*s*x+2*s*t*c[j]+t*t*b[j]);
+        });
+        drawWire(q(mic,ctrl,hub,24),.44+.24*gain,Math.max(.8,.058*scale));
+        for(const [j,end] of ends.entries())drawWire(q(hub,controls[j],end,12),.12+.13*gain,.58);
+        ctx.beginPath();
+        for(const [j,[x,y,z]] of outlines[i].entries()){
+          const [u,v]=project(x,-z,y); if(j)ctx.lineTo(u,v);else ctx.moveTo(u,v);
+        }
+        ctx.closePath();ctx.fillStyle="#9882ba45";ctx.fill();
+
         point(p,.8,"#d6e4ee");
         for(const {points,band} of bundles[i]){
           path(points.map(([x,y,z])=>project(x,-z,y)),band<32?"#d3dbe82e":"#bcaff035",.8);
         }
         const xyz=cochleae[i],dot=Math.max(.58,.0045*scale);
-        ctx.fillStyle="#61ad88";
+        ctx.fillStyle="#a0a2b4";
         for(let j=0;j<xyz.length;j+=3){
           const [x,y]=project(xyz[j],-xyz[j+2],xyz[j+1]);
           const a=doses?.[i]?.[lastFrame*64+bands[j/3]]??0;
-          if(doses)ctx.fillStyle=a?`rgb(${97-Math.round(44*a)},${173+Math.round(81*a)},${136-Math.round(19*a)})`:"#61ad88";
+          if(doses)ctx.fillStyle=a?`rgb(${160-Math.round(107*a)},${162+Math.round(92*a)},${180-Math.round(63*a)})`:"#a0a2b4";
           ctx.fillRect(x-dot*.5,y-dot*.5,dot,dot);
         }
       }
@@ -139,7 +151,11 @@ export function mapaSdom2D(palco, canvas) {
   return {setData(value,reference){if(value.units!=="mm")throw Error("Unidade do atlas inválida");data=value;population=ustrIniciais(value);
     bands=reference.bands;
     cochleae=value.cochleae_mm.map((c,i)=>placeCochlea(reference,c,i));
-    cables=value.microphones_mm.map(([x,y,z],i)=>amostrarCabo(caboMicrofone(cochleae[i],bands,[x,z,-y])));
+    cables=value.microphones_mm.map(([x,y,z],i)=>entradaCoclear(cochleae[i],bands,[x,z,-y],i?1:-1));
+    outlines=value.cochleae_mm.map(([,y,z],i)=>{
+      const s=bordasEspiral(cochleae[i],z,-y).filter((_,i,a)=>i%4===0||i===a.length-1);
+      return [...s.map(x=>x.inner),...s.map(x=>x.outer).reverse()];
+    });
     const [rx]=eixosNucleo(value.cn_reference_mm3);
     bundles=value.cochleae_mm.map((c,i)=>feixeCoclear(reference,c,value.nuclei_mm[i],i,rx));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));

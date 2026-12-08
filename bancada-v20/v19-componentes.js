@@ -313,7 +313,7 @@ const fios = (() => {
 })();
 cena.add(fios);
 // fios do ouvido E até uma espiral (entrada compacta): do microfone a um ponto no eixo, depois um fio por banda até o centro da banda
-function fiosEspiral(ancora) {                            // ancora: Float32Array 64 × 3 (cena), centro das origens de cada banda
+function fiosEspiral(ancora,atlas=null) {                            // ancora: Float32Array 64 × 3 (cena), centro das origens de cada banda
   const P = [], D = [], A = [], ARC = [], COL = [], RAI = [], IDX = [], R = 5, up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0);
   function tubo(pts, atr, col, raio, arc0) {
     const base = P.length / 3; let arc = arc0;
@@ -328,19 +328,31 @@ function fiosEspiral(ancora) {                            // ancora: Float32Arra
     return arc;
   }
   let cx = 0; for (let b = 0; b < 64; b++) cx = Math.min(cx, ancora[3 * b]);
-  const m = MIC_ESP, p0 = new THREE.Vector3(cx - 0.6, 0, 0), ctl = new THREE.Vector3((m.x + p0.x) / 2, -0.5, m.z * 0.4), cab = [];
+  const m = atlas?new THREE.Vector3(...atlas.mic):MIC_ESP,
+    p0 = atlas?new THREE.Vector3(...atlas.hub):new THREE.Vector3(cx - 0.6, 0, 0),
+    ctl = atlas?new THREE.Vector3(...atlas.ctrl):new THREE.Vector3((m.x + p0.x) / 2, -0.5, m.z * 0.4), cab = [];
   for (let i = 0; i <= 28; i++) { const t = i / 28; cab.push(new THREE.Vector3().copy(m).multiplyScalar((1 - t) ** 2).addScaledVector(ctl, 2 * t * (1 - t)).addScaledVector(p0, t * t)); }
-  const arcCab = tubo(cab, cab.map(() => 0), 64, 0.03, 0);
+  const off=atlas?.ear===1?65:0;
+  const arcCab = tubo(cab, cab.map(() => 0), off+64, 0.03, 0);
   for (let b = 0; b < 64; b++) {
-    const q = new THREE.Vector3(ancora[3 * b], ancora[3 * b + 1], ancora[3 * b + 2]), c1 = new THREE.Vector3(p0.x + 0.3, q.y * 0.5, q.z * 0.5), pts = [], atr = [];
-    for (let s = 0; s <= 16; s++) { const t = s / 16; pts.push(new THREE.Vector3().copy(p0).multiplyScalar((1 - t) ** 2).addScaledVector(c1, 2 * t * (1 - t)).addScaledVector(q, t * t)); atr.push(TAU[b] * t); }
-    tubo(pts, atr, b, 0.0025, arcCab);
+    const q = new THREE.Vector3(ancora[3 * b], ancora[3 * b + 1], ancora[3 * b + 2]),
+      c1 = atlas?new THREE.Vector3(...atlas.controls[b]):new THREE.Vector3(p0.x + 0.3, q.y * 0.5, q.z * 0.5), pts = [], atr = [];
+    for (let s = 0; s <= 16; s++) { const t = s / 16; pts.push(new THREE.Vector3().copy(p0).multiplyScalar((1 - t) ** 2).addScaledVector(c1, 2 * t * (1 - t)).addScaledVector(q, t * t)); atr.push(atlas?0:TAU[b] * t); }
+    tubo(pts, atr, off+b, 0.0025, arcCab);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("dir", new THREE.Float32BufferAttribute(D, 3));
   g.setAttribute("atraso", new THREE.Float32BufferAttribute(A, 1)); g.setAttribute("arco", new THREE.Float32BufferAttribute(ARC, 1));
   g.setAttribute("coluna", new THREE.Float32BufferAttribute(COL, 1)); g.setAttribute("raio", new THREE.Float32BufferAttribute(RAI, 1)); g.setIndex(IDX);
-  const o = new THREE.Mesh(g, fios.material); o.frustumCulled = false; o.visible = false; cena.add(o); return o;
+  const material=atlas?fios.material.clone():fios.material;
+  if(atlas){
+    for(const k of ["uPix","uFoco"])material.uniforms[k]=COMUM[k];
+    material.userData.min0=1.05;material.uniforms.minPx.value=1.05;
+    material.uniforms.ativo.value=0;
+    material.fragmentShader=material.fragmentShader.replace("0.03 + 0.45 * vB","0.10 + 0.30 * vB");
+  }
+  const o = new THREE.Mesh(g, material); o.frustumCulled = false; o.visible = Boolean(atlas);
+  if(!atlas)cena.add(o);return o;
 }
 
 // microfones (acendem com o nível total do ouvido) e alto-falantes (referência)

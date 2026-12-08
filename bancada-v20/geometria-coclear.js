@@ -25,23 +25,33 @@ export function placeCochlea({positions},[right,anterior,superior],side){
   return xyz;
 }
 
-// Visual link only. Shares the endpoints of this Utrd, never the Cpro path.
-export function caboMicrofone(xyz,bands,mic){
-  const base=Math.max(...bands);
-  let idx=-1, distance=Infinity;
-  for(let k=0;k<bands.length;k++){
-    if(bands[k]!==base)continue;
-    const d=(xyz[3*k]-mic[0])**2+(xyz[3*k+1]-mic[1])**2+(xyz[3*k+2]-mic[2])**2;
-    if(d<distance){idx=k;distance=d;}
+// Physical point coordinates are unchanged. The same V19 fan now terminates
+// on the centers of the 64 bands in the coordinate frame of the V20 atlas.
+export function entradaCoclear(xyz,bands,mic,side){
+  const groups=Array.from({length:64},()=>({n:0,p:[0,0,0]}));
+  for(let i=0;i<bands.length;i++){
+    const g=groups[bands[i]];g.n++;
+    for(let j=0;j<3;j++)g.p[j]+=xyz[3*i+j];
   }
-  if(idx<0)throw Error("Ponto basal da cóclea ausente");
-  const end=Array.from(xyz.slice(3*idx,3*idx+3));
-  const interp=(f,dy,dz)=>[mic[0]+f*(end[0]-mic[0]),mic[1]+f*(end[1]-mic[1])+dy,mic[2]+f*(end[2]-mic[2])+dz];
-  return [mic,interp(.30,-.52,.32),interp(.73,-.16,.22),end];
+  if(groups.some(g=>g.n===0))throw Error("Faixa sem ponto transdutivo");
+  const ends=groups.map(g=>g.p.map(x=>x/g.n));
+  const front=side<0?Math.min(...ends.map(p=>p[0])):Math.max(...ends.map(p=>p[0]));
+  const [cy,cz]=[1,2].map(j=>ends.reduce((sum,q)=>sum+q[j],0)/64);
+  const hub=[front+side*.60,cy,cz];
+  const ctrl=[(mic[0]+hub[0])/2,(mic[1]+hub[1])/2-.65,mic[2]*.4+hub[2]*.6];
+  const controls=ends.map(q=>[hub[0]-side*.30,(hub[1]+q[1])*.5,(hub[2]+q[2])*.5]);
+  return {mic,hub,ctrl,ends,controls};
 }
-export function amostrarCabo(c,n=24){
-  return Array.from({length:n+1},(_,i)=>{
-    const t=i/n,s=1-t;
-    return c[0].map((x,j)=>s**3*x+3*s*s*t*c[1][j]+3*s*t*t*c[2][j]+t**3*c[3][j]);
-  });
+export function bordasEspiral(xyz,cy,cz){
+  // The native sweep already has one x per angular step. Connect the existing
+  // inner and outer points to finish the same spiral, not draw a new anatomy.
+  const slices=new Map();
+  for(let i=0;i<xyz.length;i+=3){
+    const p=[xyz[i],xyz[i+1],xyz[i+2]],r=(p[1]-cy)**2+(p[2]-cz)**2;
+    let v=slices.get(p[0]);
+    if(!v){slices.set(p[0],{inner:p,outer:p,lo:r,hi:r});continue;}
+    if(r<v.lo){v.inner=p;v.lo=r;}
+    if(r>v.hi){v.outer=p;v.hi=r;}
+  }
+  return [...slices.values()].sort((a,b)=>a.inner[0]-b.inner[0]);
 }

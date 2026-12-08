@@ -3,7 +3,7 @@ import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
-import {placeCochlea,caboMicrofone} from "./geometria-coclear.js?v=2";
+import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 export function mapaSdom(T, v, data, cochlearReference) {
   if(data.schema!=="emergence.sdom-map.v1" || data.units!=="mm")throw new Error("Mapa incompatível");
@@ -55,7 +55,8 @@ export function mapaSdom(T, v, data, cochlearReference) {
     points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null,mascara:new Map()});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
-  const white=0xc8dbe4, leds=[], cabos=[];
+  const white=0xc8dbe4, leds=[], cabos=[], mics=[];
+  let wireSource,wireTex;
   let ultimoQuadro=null;
   data.microphones_mm.forEach((p,i)=>{
     const m=marker(p,[.8,.8,.8],white);
@@ -69,15 +70,32 @@ export function mapaSdom(T, v, data, cochlearReference) {
     group.add(tube);
     const c=data.cochleae_mm[i];
     const xyz=placeCochlea(cochlearReference,c,i);
-    const curve=new T.CubicBezierCurve3(...caboMicrofone(xyz,cochlearReference.bands,m.position.toArray())
-      .map(p=>new T.Vector3(...p)));
-    const material=new T.MeshStandardMaterial({color:0x97a7b5,emissive:v.cor("--eletrico"),
-      emissiveIntensity:.11,roughness:.57,metalness:.02});
-    const cabo=new T.Mesh(new T.TubeGeometry(curve,32,.19,8,false),material);
-    cabo.name="Cabo do microfone "+side(i)+" à cóclea";group.add(cabo);cabos.push(material);
-    const cochlea=v.bolas(xyz,v.R_UN,1.45,v.cor("--ponto"),v.cor("--excit"));
+    const entrada=entradaCoclear(xyz,cochlearReference.bands,m.position.toArray(),i?1:-1);
+    const fio=v.fiosEspiral(Float32Array.from(entrada.ends.flat()),{...entrada,ear:i});
+    fio.name="Fio e leque de entrada "+side(i);group.add(fio);cabos.push(fio.material.uniforms);
+    m.material.emissive=v.cor("--eletrico");m.material.emissiveIntensity=.15;mics.push(m.material);
+    const edges=bordasEspiral(xyz,c[2],-c[1]), pts=[], tris=[];
+    for(const [j,{inner,outer}] of edges.entries()){
+      pts.push(...inner,...outer);
+      if(j){const a=(j-1)*2;tris.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    const skin=new T.BufferGeometry();
+    skin.setAttribute("position",new T.Float32BufferAttribute(pts,3));
+    skin.setIndex(tris);skin.computeVertexNormals();
+    const surface=new T.Mesh(skin,new T.MeshStandardMaterial({
+      color:0x7f729a,emissive:0x262038,emissiveIntensity:.24,roughness:.47,
+      side:T.DoubleSide,transparent:true,opacity:.37,depthWrite:false
+    }));
+    surface.name="Acabamento translúcido da espiral "+side(i);
+    group.add(surface);
+    // Draw the exact two existing edges as a subtle highlight at grazing angles.
+    for(const key of ["inner","outer"]){
+      const edge=new T.BufferGeometry().setFromPoints(edges.map(s=>new T.Vector3(...s[key])));
+      group.add(new T.Line(edge,new T.LineBasicMaterial({color:0xbdc3d2,transparent:true,opacity:.28,depthWrite:false})));
+    }
+    const cochlea=v.bolas(xyz,v.R_UN,1.45,new T.Color(0xb5b6c3),v.cor("--excit"));
     // Static reference: visibility is not an incidence or a firing.
-    cochlea.luz.fill(.19);cochlea.aLuz.needsUpdate=true;
+    cochlea.luz.fill(0);cochlea.aLuz.needsUpdate=true;
     group.add(cochlea);
     leds.push(luzCoclearV18(T,cochlea,cochlearReference.bands));
     const guides=feixeCoclear(cochlearReference,c,data.nuclei_mm[i],i,ra);
@@ -335,17 +353,31 @@ export function mapaSdom(T, v, data, cochlearReference) {
       ctrl.target.set(x,z,-y);
       camera.position.copy(ctrl.target).add(new T.Vector3(1.10,.95,3.25));
       ctrl.update();update();
-    },luzV18(green,ix,CAN,NF){
+    },luzV18(d,ix){
+      const green=d?.green;
       if(ix===ultimoQuadro?.ix&&green===ultimoQuadro.green)return;
       ultimoQuadro={green,ix};
-      for(const [i,mat] of cabos.entries()){
-        const level=ix>=0&&CAN?(CAN[i*NF+ix]||0)/255:0;
-        mat.emissiveIntensity=.11+.32*level;
+      if(d&&d!==wireSource){
+        wireTex?.dispose();wireSource=d;
+        const texels=new Uint8Array(d.NF*130);
+        for(let f=0;f<d.NF;f++)for(let ear=0;ear<2;ear++){
+          texels.set(d.som[ear].subarray(f*64,f*64+64),f*130+ear*65);
+          texels[f*130+ear*65+64]=d.CAN[ear*d.NF+f];
+        }
+        wireTex=new T.DataTexture(texels,130,d.NF,T.RedFormat,T.UnsignedByteType);
+        wireTex.unpackAlignment=1;wireTex.magFilter=wireTex.minFilter=T.NearestFilter;wireTex.needsUpdate=true;
+        for(const u of cabos){u.tex.value=wireTex;u.quadro.value=d.FR;u.nq.value=d.NF;}
+      }
+      for(const [i,u] of cabos.entries()){
+        const level=ix>=0&&d?(d.CAN[i*d.NF+ix]||0)/255:0;
+        mics[i].emissiveIntensity=.15+.32*level;
+        u.ativo.value=ix>=0?.70:0;
+        u.uT.value=ix>=0?(ix+.1)*d.FR:0;u.uTv.value=u.uT.value;
       }
       for(const [i,light] of leds.entries())if(ix<0||!green)light.fill(0);
         else light.set(green[i].subarray(ix*64,ix*64+64));
     },setVisible(on){visible=on;group.visible=on;update();},
     setRegions(on){regionsVisible=Boolean(on);update();},
-    dispose(){cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
+    dispose(){wireTex?.dispose();cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
 }
 

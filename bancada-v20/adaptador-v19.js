@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=21";
-import {mapaSdom} from "./mapa-sdom.js?v=32";
+import {componentesV19} from "./v19-componentes.js?v=33";
+import {mapaSdom} from "./mapa-sdom.js?v=33";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -104,7 +104,7 @@ export async function createScene(placeholder) {
       atlas.update();growth?.update(simClock);pilot?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
-      atlas.luzV18(d?.green,frame,d?.CAN,d?.NF);
+      atlas.luzV18(d,frame);
       const p=camera.position;
       soundOutside=Boolean(frame>=0&&atlas.exterior(p.x,p.y,p.z));
       if(soundOutside&&lastWaves!==simClock){
