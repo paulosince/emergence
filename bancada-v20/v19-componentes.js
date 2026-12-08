@@ -110,11 +110,13 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
             float soma = rr - 0.40;
             float along = dot(vC,direction), across = dot(vC,vec2(-direction.y,direction.x));
             vec2 sleeve = vC-direction*clamp(along,0.27,0.88);
-            float arm = connected > 0.5 ? 2.0 : length(sleeve)-${USTR_PONTA_FRACAO};
+            // Broaden the emerging shoulder, not the cylindrical end.
+            float armRadius = ${USTR_PONTA_FRACAO} + .135*(1.0-smoothstep(.28,.71,along));
+            float arm = connected > 0.5 ? 2.0 : length(sleeve)-armRadius;
             float contour = mix(rr-R,juntaSuave(soma,arm,0.15),vOrg.x);
             if(contour>0.0)discard;
             vec2 roundSoma=vC / max(0.40,rr);
-            vec2 roundArm=clamp(across/${USTR_PONTA_FRACAO},-1.0,1.0)*vec2(-direction.y,direction.x);
+            vec2 roundArm=clamp(across/armRadius,-1.0,1.0)*vec2(-direction.y,direction.x);
             vec2 detail=mix(roundSoma,roundArm,(1.0-connected)*smoothstep(.28,.60,along));
             q=mix(vC/max(R,0.32)*0.9,detail*0.90,vOrg.x);
           }else{

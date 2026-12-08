@@ -126,12 +126,15 @@ export function mapaSdom(T, v, data, cochlearReference) {
   const onlyGross=new Set(["frontal","parietal","temporal","occipital"]);
   // A close view shows a slice of the true contact graph. Never build or
   // upload millions of curves to the renderer. Indexes are built only on zoom.
-  const MAX_LINKS=210, NEAR_DEPTH=.64, FIELD=.72;
+  const MAX_LINKS=210, STEPS=14, NEAR_DEPTH=.64, FIELD=.72;
   const DIAMETRO=2*USTR_RAIO_MM*USTR_PONTA_FRACAO;
-  const from=new Float32Array(MAX_LINKS*3),to=new Float32Array(from.length);
+  const from=new Float32Array(MAX_LINKS*STEPS*3),to=new Float32Array(from.length);
+  const ta=new Float32Array(from.length),tb=new Float32Array(from.length);
+  const wa=new Float32Array(MAX_LINKS*STEPS),wb=new Float32Array(wa.length);
+  const samples=Array.from({length:STEPS+1},(_,i)=>(1-Math.cos(Math.PI*i/STEPS))/2);
   // Contacts and glyphs use the same pigment, illumination and fog.
   // Draw them in the opaque pass so nearby bodies occlude distant processes.
-  const contactLines=v.tubos(from,to,DIAMETRO,0,[],
+  const contactLines=v.tubos(from,to,DIAMETRO,0,[["ta",ta,3],["tb",tb,3],["wa",wa,1],["wb",wb,1]],
     "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), 1.0);",{
       decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr; "+v.sombraUnidade,
       corpo:"vSecao = perp * position.y;"
@@ -140,19 +143,31 @@ export function mapaSdom(T, v, data, cochlearReference) {
   Object.assign(contactLines.material.uniforms,{cor:somaUniforms.cor,ativa:somaUniforms.ativa,luzUstr:{value:luzUstr}});
   contactLines.material.vertexShader=contactLines.material.vertexShader.replace(
     "float w = max(max(W, 0.1 * max(2.0 * uRU, uMinU * px1)), minPx * px1);",
-    "float w = W;");
+    "float w = mix(wa, wb, position.x);").replace(
+    "mv.xy += perp * w * 0.5 * position.y;",
+    `vec3 tangente = mat3(modelViewMatrix) * mix(ta, tb, position.x);
+     vec2 projetada = tangente.xy * -mv.z + mv.xy * tangente.z;
+     float norm2 = dot(projetada, projetada);
+     if (norm2 > 1e-18) perp = vec2(-projetada.y, projetada.x) * inversesqrt(norm2);
+     mv.xy += perp * w * 0.5 * position.y;`);
   contactLines.material.depthTest=true;
   contactLines.material.depthWrite=true;
   contactLines.material.transparent=false;
   contactLines.material.blending=T.NoBlending;
   contactLines.renderOrder=-1;
   const contactAttrs=contactLines.geometry.attributes;
-  for(const key of ["pa","pb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
+  for(const key of ["pa","pb","ta","tb","wa","wb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
   contactLines.name="Contatos locais entre territórios · raio de 3 cubos";
   contactLines.frustumCulled=false;contactLines.visible=false;group.add(contactLines);
   const right=new T.Vector3(), up=new T.Vector3(), dv=new T.Vector3();
   const a=new T.Vector3(), b=new T.Vector3(), av=new T.Vector3(), bv=new T.Vector3();
-  const anchorA=new T.Vector3(), anchorB=new T.Vector3();
+  const anchorA=new T.Vector3(), anchorB=new T.Vector3(), delta=new T.Vector3(), bend=new T.Vector3();
+  const prev=new T.Vector3(), next=new T.Vector3(), tangentA=new T.Vector3(), tangentB=new T.Vector3();
+  function larguraPertoDoSoma(dist,length){
+    const edge=Math.min(dist,length-dist), u=T.MathUtils.clamp(edge/(.57*USTR_RAIO_MM),0,1);
+    const fade=1-u*u*(3-2*u);
+    return DIAMETRO+2*.135*USTR_RAIO_MM*fade;
+  }
   function mostrarPontas(u, next){
     const attr=u.points.geometry.attributes.pontasLigadas;
     let dirty=false;
@@ -217,12 +232,30 @@ export function mapaSdom(T, v, data, cochlearReference) {
           const ma=1<<setorUstr(a,angle), mb=1<<setorUstr(b,angle+Math.PI);
           const oldA=mask.get(i)||0,oldB=mask.get(j)||0;
           if((oldA&ma)||(oldB&mb))return;
-          // Start within the soma; draw one uninterrupted cylinder instead
-          // of joining a separate arc to a tapered spike.
+          // Start inside the soma. Keep the curve and its derivative
+          // continuous and let the same tube taper out of both shoulders.
           const inset=Math.min(.27*USTR_RAIO_MM,a.distanceTo(b)*.20);
           anchorA.copy(a).addScaledVector(right,inset*ax).addScaledVector(up,inset*ay);
           anchorB.copy(b).addScaledVector(right,-inset*ax).addScaledVector(up,-inset*ay);
-          anchorA.toArray(from,n*3);anchorB.toArray(to,n*3);
+          delta.subVectors(anchorB,anchorA);
+          const length=delta.length();
+          if(length<1e-6)return;
+          // Fixed sign per pair; zero bend/tangent change at either soma.
+          const side=(((i+j)&1)?1:-1)*(i<j?1:-1);
+          const bulge=side*Math.min(.11*length,.011);
+          bend.copy(right).multiplyScalar(-ay*bulge).addScaledVector(up,ax*bulge);
+          prev.copy(anchorA);tangentA.copy(delta);
+          let widthA=larguraPertoDoSoma(0,length);
+          for(let k=1;k<=STEPS;k++){
+            const t=samples[k], u=1-t, ix=n*STEPS+k-1, idx=ix*3;
+            next.copy(anchorA).addScaledVector(delta,t).addScaledVector(bend,16*t*t*u*u);
+            tangentB.copy(delta).addScaledVector(bend,32*t*u*(u-t));
+            prev.toArray(from,idx);next.toArray(to,idx);
+            tangentA.toArray(ta,idx);tangentB.toArray(tb,idx);
+            const widthB=larguraPertoDoSoma(t*length,length);
+            wa[ix]=widthA;wb[ix]=widthB;
+            prev.copy(next);tangentA.copy(tangentB);widthA=widthB;
+          }
           mask.set(i,oldA|ma);mask.set(j,oldB|mb);
           n++;emitted.add(arc);
           degree.set(i,(degree.get(i)||0)+1);degree.set(j,(degree.get(j)||0)+1);
@@ -230,8 +263,8 @@ export function mapaSdom(T, v, data, cochlearReference) {
       }
       mostrarPontas(u,mask);
     }
-    contactLines.geometry.instanceCount=n;
-    for(const key of ["pa","pb"])contactAttrs[key].needsUpdate=true;
+    contactLines.geometry.instanceCount=n*STEPS;
+    for(const key of ["pa","pb","ta","tb","wa","wb"])contactAttrs[key].needsUpdate=true;
     contactLines.visible=n>0;
   }
   function update(){
