@@ -1,4 +1,4 @@
-import {pontaUstr} from "./ponta-ustr.js";
+import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=2";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js";
@@ -51,7 +51,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
     const color=v.cor("--ustr");
     const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,2);
-    points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null});
+    points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null,mascara:new Map()});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
   const white=0xc8dbe4;
@@ -126,12 +126,12 @@ export function mapaSdom(T, v, data, cochlearReference) {
   const onlyGross=new Set(["frontal","parietal","temporal","occipital"]);
   // A close view shows a slice of the true contact graph. Never build or
   // upload millions of curves to the renderer. Indexes are built only on zoom.
-  const MAX_LINKS=210, STEPS=12, NEAR_DEPTH=.64, FIELD=.72;
-  const from=new Float32Array(MAX_LINKS*STEPS*3),to=new Float32Array(from.length);
-  const widthsA=new Float32Array(MAX_LINKS*STEPS),widthsB=new Float32Array(widthsA.length);
+  const MAX_LINKS=210, NEAR_DEPTH=.64, FIELD=.72;
+  const DIAMETRO=2*USTR_RAIO_MM*USTR_PONTA_FRACAO;
+  const from=new Float32Array(MAX_LINKS*3),to=new Float32Array(from.length);
   // Contacts and glyphs use the same pigment, illumination and fog.
   // Draw them in the opaque pass so nearby bodies occlude distant processes.
-  const contactLines=v.tubos(from,to,0,0,[["wa",widthsA,1],["wb",widthsB,1]],
+  const contactLines=v.tubos(from,to,DIAMETRO,0,[],
     "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), 1.0);",{
       decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr; "+v.sombraUnidade,
       corpo:"vSecao = perp * position.y;"
@@ -140,23 +140,33 @@ export function mapaSdom(T, v, data, cochlearReference) {
   Object.assign(contactLines.material.uniforms,{cor:somaUniforms.cor,ativa:somaUniforms.ativa,luzUstr:{value:luzUstr}});
   contactLines.material.vertexShader=contactLines.material.vertexShader.replace(
     "float w = max(max(W, 0.1 * max(2.0 * uRU, uMinU * px1)), minPx * px1);",
-    "float w = mix(wa, wb, position.x);");
+    "float w = W;");
   contactLines.material.depthTest=true;
   contactLines.material.depthWrite=true;
   contactLines.material.transparent=false;
   contactLines.material.blending=T.NoBlending;
-  contactLines.renderOrder=3;
+  contactLines.renderOrder=-1;
   const contactAttrs=contactLines.geometry.attributes;
-  for(const key of ["pa","pb","wa","wb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
+  for(const key of ["pa","pb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
   contactLines.name="Contatos locais entre territórios · raio de 3 cubos";
   contactLines.frustumCulled=false;contactLines.visible=false;group.add(contactLines);
   const right=new T.Vector3(), up=new T.Vector3(), dv=new T.Vector3();
-  const a=new T.Vector3(), b=new T.Vector3(), hA=new T.Vector3(), hB=new T.Vector3();
-  const anchorA=new T.Vector3(), anchorB=new T.Vector3(), prev=new T.Vector3(), current=new T.Vector3();
+  const a=new T.Vector3(), b=new T.Vector3(), av=new T.Vector3(), bv=new T.Vector3();
+  const anchorA=new T.Vector3(), anchorB=new T.Vector3();
+  function mostrarPontas(u, next){
+    const attr=u.points.geometry.attributes.pontasLigadas;
+    let dirty=false;
+    for(const [i,mask] of u.mascara)if(!next.has(i)){attr.array[i]=0;dirty=true;}
+    for(const [i,mask] of next)if(mask!==u.mascara.get(i)){attr.array[i]=mask;dirty=true;}
+    if(dirty)attr.needsUpdate=true;
+    u.mascara=next;
+  }
   let lastView=null;
   function updateContacts(pos,view){
     if(!visible||ctrl.sdomDepth>.52){
-      contactLines.visible=false;lastView=null;return;
+      contactLines.visible=false;
+      if(lastView)for(const u of ustrs)mostrarPontas(u,new Map());
+      lastView=null;return;
     }
     const layout=[pos.x,pos.y,pos.z,view.x,view.y,view.z,camera.aspect,v.canvas.clientHeight,
       ...ustrs.map(x=>x.points.geometry.instanceCount)];
@@ -168,9 +178,12 @@ export function mapaSdom(T, v, data, cochlearReference) {
     let n=0;
     for(const u of ustrs){
       const {x,y,z}=u.center;
-      if(Math.abs(x-pos.x)>ra+FIELD||Math.abs(y-pos.y)>rc+FIELD||Math.abs(z-pos.z)>rb+FIELD)continue;
+      if(Math.abs(x-pos.x)>ra+FIELD||Math.abs(y-pos.y)>rc+FIELD||Math.abs(z-pos.z)>rb+FIELD){
+        if(u.mascara.size)mostrarPontas(u,new Map());
+        continue;
+      }
       u.index??=indexarTerritorios(u.world,RAIO_TERRITORIAL_USTR_MM);
-      const candidates=[], emitted=new Set(), degree=new Map();
+      const candidates=[], emitted=new Set(), degree=new Map(), mask=new Map();
       const minDepth=camera.near*1.12;
       const drawn=u.points.geometry.instanceCount;
       u.index.naCaixa(sampleCenter.map(q=>q-FIELD),sampleCenter.map(q=>q+FIELD),i=>{
@@ -195,35 +208,30 @@ export function mapaSdom(T, v, data, cochlearReference) {
           b.fromArray(u.world,3*j);
           const depth=dv.copy(b).sub(pos).dot(view);
           if(depth<minDepth||depth>NEAR_DEPTH)return;
-          a.fromArray(u.world,3*i);dv.subVectors(b,a);
-          const len=dv.length();if(len<1e-6)return;
-          const angle=Math.atan2(dv.dot(up),dv.dot(right));
-          const tipA=pontaUstr(a,angle,USTR_RAIO_MM),tipB=pontaUstr(b,angle+Math.PI,USTR_RAIO_MM);
-          // Continue the outward tangent of each rendered process, then
-          // bend smoothly between the two ends. Widths match at both joints.
-          const origin=(p,tip,out,length)=>out.copy(p)
-            .addScaledVector(right,Math.cos(tip.angulo)*length)
-            .addScaledVector(up,Math.sin(tip.angulo)*length);
-          origin(a,tipA,anchorA,tipA.distancia);origin(b,tipB,anchorB,tipB.distancia);
-          origin(anchorA,tipA,hA,.25*len);origin(anchorB,tipB,hB,.25*len);
-          prev.copy(anchorA);
-          for(let k=1;k<=STEPS;k++){
-            const t=k/STEPS,u=1-t;
-            current.copy(anchorA).multiplyScalar(u*u*u).addScaledVector(hA,3*u*u*t)
-              .addScaledVector(hB,3*u*t*t).addScaledVector(anchorB,t*t*t);
-            const ix=n*STEPS+k-1, offset=ix*3;
-            prev.toArray(from,offset);current.toArray(to,offset);
-            widthsA[ix]=tipA.diametro+(tipB.diametro-tipA.diametro)*(k-1)/STEPS;
-            widthsB[ix]=tipA.diametro+(tipB.diametro-tipA.diametro)*t;
-            prev.copy(current);
-          }
+          a.fromArray(u.world,3*i);
+          av.copy(a).sub(pos);bv.copy(b).sub(pos);
+          const da=av.dot(view), db=bv.dot(view);
+          const dx=bv.dot(right)/db-av.dot(right)/da, dy=bv.dot(up)/db-av.dot(up)/da;
+          if(dx*dx+dy*dy<1e-9)return;
+          const angle=Math.atan2(dy,dx), ax=Math.cos(angle), ay=Math.sin(angle);
+          const ma=1<<setorUstr(a,angle), mb=1<<setorUstr(b,angle+Math.PI);
+          const oldA=mask.get(i)||0,oldB=mask.get(j)||0;
+          if((oldA&ma)||(oldB&mb))return;
+          // Start within the soma; draw one uninterrupted cylinder instead
+          // of joining a separate arc to a tapered spike.
+          const inset=Math.min(.27*USTR_RAIO_MM,a.distanceTo(b)*.20);
+          anchorA.copy(a).addScaledVector(right,inset*ax).addScaledVector(up,inset*ay);
+          anchorB.copy(b).addScaledVector(right,-inset*ax).addScaledVector(up,-inset*ay);
+          anchorA.toArray(from,n*3);anchorB.toArray(to,n*3);
+          mask.set(i,oldA|ma);mask.set(j,oldB|mb);
           n++;emitted.add(arc);
           degree.set(i,(degree.get(i)||0)+1);degree.set(j,(degree.get(j)||0)+1);
         },false);
       }
+      mostrarPontas(u,mask);
     }
-    contactLines.geometry.instanceCount=n*STEPS;
-    for(const key of ["pa","pb","wa","wb"])contactAttrs[key].needsUpdate=true;
+    contactLines.geometry.instanceCount=n;
+    for(const key of ["pa","pb"])contactAttrs[key].needsUpdate=true;
     contactLines.visible=n>0;
   }
   function update(){

@@ -1,3 +1,4 @@
+import {USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -77,31 +78,48 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
   g.setAttribute("centro", new THREE.InstancedBufferAttribute(centros, 3));
   const luz = new Float32Array(centros.length / 3), aL = new THREE.InstancedBufferAttribute(luz, 1);
   aL.setUsage(THREE.DynamicDrawUsage); g.setAttribute("luz", aL); g.instanceCount = luz.length;
+  const detailed=forma>1.5;
+  if(detailed)g.setAttribute("pontasLigadas",new THREE.InstancedBufferAttribute(new Float32Array(luz.length),1).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.ShaderMaterial({
     uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma } },
-    vertexShader: `attribute vec3 centro; attribute float luz; uniform float raio, minPx, uPix, uFoco, semNevoa, forma; varying vec2 vC, vOrg; varying float vL, vFog;
+    vertexShader: `attribute vec3 centro; attribute float luz; ${detailed?"attribute float pontasLigadas;":""} uniform float raio, minPx, uPix, uFoco, semNevoa, forma; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
       void main(){ vec4 mv = modelViewMatrix * vec4(centro, 1.0); float r = max(raio, 0.5 * minPx * (-mv.z) * uPix);
         // Use true projected size, not the minimum distant glyph size.
-        vOrg = vec2(0.0);
+        vOrg = vec2(0.0); vMask = ${detailed?"pontasLigadas":"0.0"};
         if (forma > 1.5) {
           vOrg.x = smoothstep(5.0, 14.0, 2.0 * raio / max(0.000001, -mv.z * uPix));
           vOrg.y = fract(dot(centro, vec3(29.7, 121.3, 57.1)));
         }
         mv.xy += position.xy * r; vC = position.xy; vL = luz; ${NEVOA} vFog = max(vFog, semNevoa); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC, vOrg; varying float vL, vFog;
+    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
       ${SOMBRA_UNIDADE}
+      float juntaSuave(float a,float b,float k){
+        float h=max(k-abs(a-b),0.0)/k;
+        return min(a,b)-.25*k*h*h;
+      }
       void main(){ if (vL < -0.5) discard; vec2 q = vC; if (forma > 0.5) { float ang = atan(vC.y, vC.x), rr = length(vC);
           float R = 0.32 + 0.68 * pow(abs(cos(3.0 * ang)), 5.0);
           if (vOrg.x > 0.0) {
-            // Rounded soma with a broad shoulder and a thin, gently curved tip.
-            // Still one existing billboard per Ustr, with no territorial meaning.
+            // At inspection scale, use straight capsules with rounded caps.
+            // A connected capsule is replaced by one continuous bridge.
             float a = ang + vOrg.y * 6.2831853;
-            float lobe = abs(cos(3.0 * (a + 0.43 * rr * rr)));
-            float taper = 0.34 + 0.10 * cos(2.0 * a + 0.5) + 0.09 * sin(3.0 * a);
-            float organic = 0.39 + 0.18 * lobe * lobe + taper * pow(lobe, 12.0);
-            R = mix(R, min(organic, 1.0), vOrg.x);
-          }
-          if (rr > R) discard; q = vC / max(R, 0.32) * 0.9; }
+            float sector = floor(a / 1.04719755 + 0.5);
+            float alongAngle = sector * 1.04719755 - vOrg.y * 6.2831853;
+            vec2 direction = vec2(cos(alongAngle),sin(alongAngle));
+            float connected = mod(floor(vMask / exp2(mod(sector+6.0,6.0))),2.0);
+            float soma = rr - 0.40;
+            float along = dot(vC,direction), across = dot(vC,vec2(-direction.y,direction.x));
+            vec2 sleeve = vC-direction*clamp(along,0.27,0.88);
+            float arm = connected > 0.5 ? 2.0 : length(sleeve)-${USTR_PONTA_FRACAO};
+            float contour = mix(rr-R,juntaSuave(soma,arm,0.15),vOrg.x);
+            if(contour>0.0)discard;
+            vec2 roundSoma=vC / max(0.40,rr);
+            vec2 roundArm=clamp(across/${USTR_PONTA_FRACAO},-1.0,1.0)*vec2(-direction.y,direction.x);
+            vec2 detail=mix(roundSoma,roundArm,(1.0-connected)*smoothstep(.28,.60,along));
+            q=mix(vC/max(R,0.32)*0.9,detail*0.90,vOrg.x);
+          }else{
+            if (rr > R) discard; q = vC / max(R, 0.32) * 0.9;
+          } }
         if (dot(q, q) > 1.0) discard;
         gl_FragColor = vec4(mix(uFundo, sombraUnidade(q, cor, ativa, vL), vFog), 1.0); }` });
   m.userData.min0 = minPx;
