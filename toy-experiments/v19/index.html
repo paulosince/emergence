@@ -254,7 +254,16 @@ details.pop > summary.opc.redondo { display: grid; }
 .log-painel .estado { margin-bottom: 8px; }
 .log-painel #diario-todos { max-height: none; }
 @media (min-width: 900px) { .log-painel { left: auto; width: 400px; } .p-controles { left: 50%; right: auto; width: 560px; transform: translateX(-50%); border-radius: 22px; bottom: 16px; } }
+html[data-embedded-v19] body > :is(.topo,.intro,#catalogo,.sobre,#reserva,#mini) { display:none !important; }
+html[data-embedded-v19] #player { transform:none;visibility:visible;transition:none; }
+html[data-embedded-v19] .alca { display:none; }
+html[data-embedded-v19] #escala { top:28px; }
+html[data-embedded-v19] .p-controles.vidro { background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none; }
+#historico-v19 { position:absolute;top:2px;left:12px;z-index:2;font:600 12px var(--corpo);color:#bdd4e0;pointer-events:none; }
+#historico-v19:not([hidden]) { display:block; }
+html[data-embedded-v19] #carregando { z-index:2; }
 </style>
+<script>if (new URLSearchParams(location.search).get("embedded")==="1") document.documentElement.dataset.embeddedV19="";</script>
 </head>
 <body>
 <header class="topo fixo">
@@ -305,7 +314,7 @@ details.pop > summary.opc.redondo { display: grid; }
 <section id="player" aria-label="Player do estudo">
   <div class="p-cena">
     <div id="palco" aria-label="Espaço 3D do Sdom: arraste para girar, pince para aproximar">
-      <div id="carregando">carregando as coordenadas…</div>
+      <div id="historico-v19" hidden></div><div id="carregando">carregando as coordenadas…</div>
     </div>
   </div>
   <div class="alca vidro-topo" id="alca"><span class="puxador" aria-hidden="true"></span>
@@ -362,6 +371,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
+const EMBEDDED = document.documentElement.hasAttribute("data-embedded-v19");
 const BASE = document.querySelector('meta[name="dados"]')?.content || "";
 const palco = document.getElementById("palco");
 const css = getComputedStyle(document.documentElement);
@@ -376,7 +386,7 @@ const bin = async n => new Uint8Array(await (await fetch(V18 + n)).arrayBuffer()
 const G = { E: await bin("grade-esq.bin"), D: await bin("grade-dir.bin") };
 const S = { E: await bin("som-esq.bin"), D: await bin("som-dir.bin") };
 const CAN = await bin("canais.bin");                             // nível de cada canal da gravação, quadros de 5 ms
-document.getElementById("carregando").remove();
+if (!EMBEDDED) document.getElementById("carregando").remove();
 const MM = dados.cubo_mm, O = dados.ouvidos, LARG = dados.largura;
 const NF = meta.quadros, FR = meta.quadro, SUB = meta.sub, DUR = meta.dur, P99 = meta.verde_p99 || 255;
 const meia = 2500 * MM, LADO = { E: -1, D: 1 };
@@ -386,7 +396,13 @@ const meia = 2500 * MM, LADO = { E: -1, D: 1 };
 const cena = new THREE.Scene();
 cena.background = cor("--palco");
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 5000);
-const render = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+let render;
+try { render = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); }
+catch (error) {
+  const status = document.getElementById("carregando");
+  if (status) status.textContent = "O navegador não conseguiu abrir a cena 3D da V19 (WebGL).";
+  throw error;
+}
 render.setPixelRatio(Math.min(devicePixelRatio, 2));
 palco.appendChild(render.domElement);
 const alvoMSAA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -724,7 +740,7 @@ function moverFotons(dtv, fr, esc) {
 
 
 // ---------- malha do piloto: o que o motor constituiu (só o que está nos registros dele) ----------
-const malha = await (async () => {
+const malha = EMBEDDED ? null : await (async () => {
   try {
     const mj = await (await fetch(BASE + "piloto-esq.json")).json();
     const buf = await (await fetch(BASE + "piloto-esq.bin")).arrayBuffer();
@@ -766,7 +782,7 @@ const malha = await (async () => {
 
 
 // ---------- janela de observação do piloto: cada incidência andando pelo ramo até a Uint (como as bolinhas na esteira) ----------
-const obs = await (async () => {
+const obs = EMBEDDED ? null : await (async () => {
   try {
     const mj = await (await fetch(BASE + "obs-esq.json")).json(); if (!malha) return null;
     const buf = await (await fetch(BASE + "obs-esq.bin")).arrayBuffer();
@@ -815,7 +831,7 @@ const obs = await (async () => {
   } catch (e) { console.warn("sem janela de observação", e); return null; }
 })();
 // ---------- ensaio com as 4 gravações (planar, com o nervo): estado do Sdom em cada instante, só dos registros ----------
-const sessoes = await (async () => {
+const sessoes = EMBEDDED ? null : await (async () => {
   let mj; try { const r = await fetch(BASE + "sessoes.json"); if (!r.ok) return null; mj = await r.json(); } catch (e) { return null; }
   const aps = mj.ouvidos.esq.apresentacoes, NOMES = ["forma", "forma", "volta", "volta"], NERVO = mj.ouvidos.esq.nervo || 0;
   const FIM = aps[aps.length - 1].inicio + aps[aps.length - 1].dur;
@@ -906,7 +922,7 @@ const sessoes = await (async () => {
 
 // ---------- teste A × B (90 s, ouvido E): as "pontes" crescendo, passo a passo, como o motor registrou ----------
 // O traçado curvo é desenho (o motor guarda o comprimento em cubos e o atraso, não o caminho).
-const teste = await (async () => {
+const teste = EMBEDDED ? null : await (async () => {
   let mj; try { const r = await fetch(BASE + "teste-ab.json"); if (!r.ok) return null; mj = await r.json(); } catch (e) { return null; }
   const FIMT = mj.condicoes.A.dur, NERVO = mj.nervo;
   const NOVA = cor("--nova"), FEITA = cor("--uint"), ACESSO = cor("--acesso");
@@ -1164,7 +1180,7 @@ async function fabricaBracos(ARQ) {                    // um conjunto de braços
     liberar() { for (const k of Object.keys(D)) { D[k].objs.forEach(o => { cena.remove(o); o.geometry.dispose(); if (o.material !== fios.material) o.material.dispose(); }); delete D[k]; } buf = null; },
     caixa: (b, qual) => D[b] && D[b].cx[qual] };
 }
-const bracos = await fabricaBracos("teste-c"), duas = await fabricaBracos("teste-d"), principal = await fabricaBracos("principal"), MODB = { bracos, duas, principal };
+const bracos = EMBEDDED ? null : await fabricaBracos("teste-c"), duas = await fabricaBracos("teste-d"), principal = EMBEDDED ? null : await fabricaBracos("principal"), MODB = { bracos, duas, principal };
 // ---------- rótulos (com prioridade: os de trás somem se sobrepõem os da frente) ----------
 const rotulos = [];
 function rotulo(texto, x, y, z, ate = Infinity, cls = "") {
@@ -1465,6 +1481,7 @@ async function abrir(fid, { tocar = false } = {}) {
 }
 function montarCabeca() {
   const e = ESTUDOS.find(x => x.id === P.f.estudo);
+  if (EMBEDDED) el("historico-v19").textContent="V19 · Cena histórica · "+P.f.sub;
   el("p-titulo").textContent = e.titulo; el("p-sub").textContent = P.f.sub; el("mini-titulo").textContent = e.titulo;
   el("b-prof").hidden = P.f.estudo !== "ab"; el("b-prof").setAttribute("aria-pressed", P.fid === "B");
   el("b-braco").hidden = !P.f.braco; document.querySelectorAll("[data-braco]").forEach(b => b.setAttribute("aria-pressed", b.dataset.braco === P.f.braco));
@@ -1570,7 +1587,26 @@ const c0 = dados.contagem;
 el("contagem").innerHTML = `pontos transdutivos <b>${fmt(c0.pontos)}</b> · Ustr <b>${fmt(c0.ustr)}</b><br>instante zero: Uint ${c0.uint} · Upro ${c0.upro} · Cpro ${c0.cpro} · ramos ${c0.ramos} — nada representacional.`;
 const escalaEl = el("escala");
 new ResizeObserver(() => { if (P.aberto) tamanho(); }).observe(palco);
-montarCatalogo(); vista("geral");
+if (EMBEDDED) {
+  const status=el("carregando");
+  status.textContent="Carregando a cóclea e o trajeto das Cpros…";
+  el("historico-v19").hidden=false;
+  P.usado=true; expandir();
+  window.emergenceV19=Object.freeze({
+    setVisible(on){if(!on)alternar(false); P.aberto=!!on; if(on)requestAnimationFrame(tamanho);},
+  });
+  if (duas?.NOMES.includes("compacta263")) {
+    abrir("dc263").then(()=>{
+      status.remove();
+      if(el("p-falha").hidden){
+        // Start at a recorded frame in which most of the completed paths can be inspected.
+        const arrivals=duas.D.compacta263.chegou;
+        if(arrivals.length)ir(arrivals[Math.floor((arrivals.length-1)*.90)]);
+        vista("b-nervo");
+      }
+    }).catch(error=>{console.error(error);status.textContent="Não foi possível carregar a cena histórica da V19.";});
+  } else status.textContent="O arquivo da cena histórica da V19 não está disponível.";
+} else { montarCatalogo(); vista("geral"); }
 
 const tmp = new THREE.Vector3(); let nq = 0, ultimoQ = performance.now();
 (function quadro() {

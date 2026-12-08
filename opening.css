@@ -103,7 +103,7 @@ body[data-view="main"] .scene-footer{opacity:1;pointer-events:auto}
 #v18-key p,#v20-key p{font-size:14px;margin-top:10px}
 
 /* V19 scientific results: aggregate observations, not simulated playback. */
-body:not([data-experiment="v18"]) #v18, body:not([data-experiment="v20"]) #v20-cena, body[data-experiment="v19"] #v18-controls, body:not([data-experiment="v19"]) #v19-results{display:none}
+body:not([data-experiment="v18"]) #v18, body:not([data-experiment="v20"]) #v20-cena, body[data-experiment="v19"] #v18-controls, body:not([data-experiment="v19"]) #v19-cena{display:none}
 .v19-results{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;color:#eef5ff;background:radial-gradient(ellipse at 80% 14%,#172c41 0,transparent 65%),#071321}
 .v19-wrap{width:min(100%,47rem);margin:auto;padding:calc(var(--header-space) + 18px) clamp(20px,5vw,42px) calc(36px + env(safe-area-inset-bottom))}
 .v19-kicker{margin:0 0 8px;color:#a8c4de;font-size:.77rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
@@ -142,3 +142,7 @@ body[data-view="main"][data-experiment="v20"] .scene-footer .gesture-guide butto
 #sdom-key .sdom-unit-key svg{display:block;width:3.25rem;height:auto}
 #sdom-key .sdom-unit-key strong{font-size:14px}
 #sdom-key .sdom-legend-ruler{color:var(--fine)}
+
+/* The V19 archive uses its own original playback controls, under the shared header. */
+#v19-cena{position:absolute;inset:var(--header-space) 0 0;width:100%;height:calc(100% - var(--header-space));border:0}
+.r7-details{margin-top:14px}.r7-details summary{cursor:pointer;font-weight:650}.r7-details .v19-results{position:relative;inset:auto;margin-top:12px;border-radius:14px;overflow:hidden}.r7-details .v19-wrap{padding:16px}.r7-details .v19-wrap h2{font-size:1.3rem}
