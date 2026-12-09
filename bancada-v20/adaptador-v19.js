@@ -228,7 +228,7 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import("./crescimento-replay.js?v=cone1");
+      const {replayCrescimento}=await import("./crescimento-replay.js?v=fosco1");
       const local=trace.world==="local-fixture";
       const next=replayCrescimento(v,local?cena:atlas.group,trace);
       growth?.dispose();growth=next;transduction=null;

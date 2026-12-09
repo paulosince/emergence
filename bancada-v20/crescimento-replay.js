@@ -54,15 +54,26 @@ function cameraEmCabeca(p){
   return p.y>=-23&&(p.x/56)**2+((p.y-19)/64)**2+((p.z+2)/65)**2<=1;
 }
 // Use the logged polyline as the centerline. No spline, added bends, or new time samples.
-export function volumeUpro(T,records,radius,sides=8){
+export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
   const points=records.filter((p,i)=>!i||Math.hypot(p[1]-records[i-1][1],p[2]-records[i-1][2],p[3]-records[i-1][3])>1e-9);
   const centers=points.map(p=>new T.Vector3(p[1],p[2],p[3]));
-  const vertices=new Float32Array(points.length*sides*3),normals=new Float32Array(vertices.length),indices=[];
+  // Additional rings sample only the exact spatial segments; time stays discrete.
+  const rings=detail===1?centers.slice():centers.flatMap((p,i)=>i===0?[p]:Array.from({length:detail},(_,j)=>
+    centers[i-1].clone().lerp(p,(j+1)/detail)));
+  if(projection&&rings.length>=2){
+    const sleeve=rings[0].clone().sub(rings[1]).normalize().multiplyScalar(.0033);
+    rings.unshift(rings[0].clone().add(sleeve));
+  }
+  const capRings=rings.length>centers.length*detail-detail+1?1:0;
+  const vertices=new Float32Array(rings.length*sides*3),normals=new Float32Array(vertices.length),indices=[];
   const t=new T.Vector3(), inDir=new T.Vector3(),outDir=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
-  for(let i=0;i<points.length;i++){
-    const p=centers[i];
-    inDir.subVectors(p,centers[Math.max(0,i-1)]).normalize();
-    outDir.subVectors(centers[Math.min(i+1,points.length-1)],p).normalize();
+  let arc=0;
+  for(let i=0;i<rings.length;i++){
+    const p=rings[i];
+    if(i)arc+=p.distanceTo(rings[i-1]);
+    inDir.subVectors(p,rings[Math.max(0,i-1)]).normalize();
+    outDir.subVectors(rings[Math.min(i+1,rings.length-1)],p).normalize();
+    const turn=i>0&&i+1<rings.length?(1-Math.max(-1,Math.min(1,inDir.dot(outDir)))):0;
     t.addVectors(inDir,outDir);
     if(t.lengthSq()<1e-10)t.copy(outDir.lengthSq()?outDir:inDir);
     if(!t.lengthSq())t.set(0,0,1);
@@ -76,8 +87,15 @@ export function volumeUpro(T,records,radius,sides=8){
     for(let j=0;j<sides;j++){
       const alpha=2*Math.PI*j/sides, c=Math.cos(alpha),s=Math.sin(alpha),k=(i*sides+j)*3;
       normals[k]=c*u.x+s*v.x;normals[k+1]=c*u.y+s*v.y;normals[k+2]=c*u.z+s*v.z;
-      vertices[k]=p.x+radius*normals[k];vertices[k+1]=p.y+radius*normals[k+1];vertices[k+2]=p.z+radius*normals[k+2];
-      if(i+1<points.length){
+      // Clay-like folds, locked to distance along the measured centerline.
+      // Fold depth varies around the cross-section instead of forming uniform rings.
+      const phase=arc/.0015+.74*Math.sin(alpha*2+.5)+.32*Math.sin(alpha*3-arc/.0041);
+      const crease=Math.pow(.5+.5*Math.cos(phase),7);
+      const bulge=.10*Math.sin(arc/.0067+alpha*2)+.065*Math.cos(arc/.0039-alpha*3);
+      const root=projection?1+3.05*Math.exp(-arc/.006):1;
+      const surface=radius*root*(1+bulge-(.24+.20*turn)*crease);
+      vertices[k]=p.x+surface*normals[k];vertices[k+1]=p.y+surface*normals[k+1];vertices[k+2]=p.z+surface*normals[k+2];
+      if(i+1<rings.length){
         const a=i*sides+j,b=i*sides+(j+1)%sides,d=a+sides,e=b+sides;
         indices.push(a,b,d,b,e,d);
       }
@@ -86,8 +104,8 @@ export function volumeUpro(T,records,radius,sides=8){
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.BufferAttribute(vertices,3));
   geometry.setAttribute("normal",new T.BufferAttribute(normals,3));
-  geometry.setIndex(indices);geometry.setDrawRange(0,0);
-  return {geometry,points,centers,stride:sides*6};
+  geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();geometry.setDrawRange(0,0);
+  return {geometry,points,centers,stride:sides*6,detail,capRings};
 }
 export function replayCrescimento(v,group,r){
   abrirCrescimento(r);
@@ -114,7 +132,10 @@ export function replayCrescimento(v,group,r){
   const membrane=growthCone.getAttribute("position");
   for(let i=0;i<membrane.count;i++){
     const k=membrane.getZ(i)/displayRadius;
-    membrane.setX(i,membrane.getX(i)+displayRadius*.22*Math.exp(-.6*(k+.45)**2));
+    const x=membrane.getX(i)/displayRadius,y=membrane.getY(i)/displayRadius;
+    const grain=1-.15*Math.pow(.5+.5*Math.cos(4.6*k+1.3*Math.atan2(y,x)),5);
+    membrane.setX(i,(x*grain+.26*Math.exp(-.6*(k+.45)**2))*displayRadius);
+    membrane.setY(i,y*grain*displayRadius);
   }
   growthCone.computeVertexNormals();
   // Cosmetic silhouette only. No data is written and no shaft is recorded.
@@ -145,7 +166,7 @@ export function replayCrescimento(v,group,r){
   const wires=[...r.paths,...(r.extensions??[])].map(({points:p},i)=>{
     const extending=i>=r.paths.length;
     // A recorded dendritic projection reads as a fine process, not another Upro.
-    const w=volumeUpro(T,p,displayRadius*(extending ? .34 : 1),10);
+    const w=volumeUpro(T,p,displayRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1);
     const tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
     if(extending)tip.scale.setScalar(.34);
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
@@ -163,68 +184,72 @@ export function replayCrescimento(v,group,r){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
   
   let cap=1;for(let j=0;j<rows.length;j++)cap=Math.max(cap,j+1-upper(rows,rows[j][0]-expiry));
-  const centers=new Float32Array(cap*3), weights=new Float32Array(cap);
+  const centers=new Float32Array(cap*3),weights=new Float32Array(cap),ages=new Float32Array(cap);
   const g=new T.InstancedBufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
   const cc=new T.InstancedBufferAttribute(centers,3).setUsage(T.DynamicDrawUsage);
   const ww=new T.InstancedBufferAttribute(weights,1).setUsage(T.DynamicDrawUsage);
-  g.setAttribute("centro",cc);g.setAttribute("massa",ww);g.instanceCount=0;
-  // An optically thin projection of the actual compact spatial kernel.
-  // Integral of (1-r²/R²)^2 through the sphere, normalized by 16R/15.
-  // It changes intensity with age/magnitude; the model does not expand R.
+  const aa=new T.InstancedBufferAttribute(ages,1).setUsage(T.DynamicDrawUsage);
+  g.setAttribute("centro",cc);g.setAttribute("massa",ww);g.setAttribute("idade",aa);g.instanceCount=0;
+  // Artistic density view of logged releases, not the receiver's field.
+  // Old puffs stay where emitted and fade; none outlives/exceeds the recorded kernel.
   const field=new T.Mesh(g,new T.ShaderMaterial({
     uniforms:{radius:{value:radius},tint:{value:new T.Vector3(...color)}},
-    vertexShader:`attribute vec3 centro; attribute float massa; uniform float radius;
-      varying vec3 vC,vRay; varying float vM;
+    vertexShader:`attribute vec3 centro; attribute float massa, idade; uniform float radius;
+      varying vec3 vC,vRay; varying float vM,vR,vAge;
       void main(){
         vec4 c=modelViewMatrix*vec4(centro,1.0);
+        float R=radius*mix(.15,1.0,sqrt(idade));
         vec4 p=c;
-        float guard=(-c.z>radius)? (length(c.xyz)+radius)/max(.0001,-c.z-radius): 1.0;
-        p.xy+=position.xy*radius*guard;
-        vC=c.xyz;vRay=p.xyz;vM=massa;gl_Position=projectionMatrix*p;
+        float guard=(-c.z>R)?(length(c.xyz)+R)/max(.0001,-c.z-R):1.0;
+        p.xy+=position.xy*R*guard;
+        vC=c.xyz;vRay=p.xyz;vM=massa;vR=R;vAge=idade;gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader:`uniform float radius;uniform vec3 tint; varying vec3 vC,vRay; varying float vM;
+    fragmentShader:`uniform vec3 tint; varying vec3 vC,vRay; varying float vM,vR,vAge;
       void main(){
         vec3 ray=normalize(vRay);
         float along=dot(vC,ray);
-        vec3 delta=vC-along*ray;
-        float a=max(1.0-dot(delta,delta)/(radius*radius),0.0);
+        vec3 q=(along*ray-vC)/vR;
+        float a=max(1.0-dot(q,q),0.0);
         if(a<=0.0||along<=0.0)discard;
-        float intensity=vM*a*a*sqrt(a);
-        gl_FragColor=vec4(tint,1.0-exp(-intensity*2.5));
+        float chord=sqrt(a);
+        vec3 p=q+ray*(chord*.35);
+        float folds=.62+.19*sin(dot(p,vec3(15.1,8.7,11.4))+2.*vAge)
+                         +.15*sin(dot(p,vec3(-5.8,20.4,-10.1))-3.*vAge);
+        float opacity=.41*(1.0-exp(-vM))*pow(1.-vAge,1.25)*a*chord*folds;
+        gl_FragColor=vec4(tint,opacity);
       }`,
-    transparent:true, depthWrite:false, blending:T.AdditiveBlending
+    transparent:true, depthWrite:false, blending:T.NormalBlending
   }));
   field.frustumCulled=false;field.renderOrder=5;layer.add(field);
   return {update(t){
     const end=upper(rows,t),start=upper(rows,t-expiry);
     for(let j=start;j<end;j++){
-      const e=rows[j];centers[(j-start)*3]=e[1];centers[(j-start)*3+1]=e[2];centers[(j-start)*3+2]=e[3];
-      weights[j-start]=e[4]*Math.exp(-(t-e[0])/decay);
+      const e=rows[j], age=t-e[0];centers[(j-start)*3]=e[1];centers[(j-start)*3+1]=e[2];centers[(j-start)*3+2]=e[3];
+      weights[j-start]=e[4]*Math.exp(-age/decay);ages[j-start]=age/expiry;
     }
-    g.instanceCount=end-start;cc.needsUpdate=ww.needsUpdate=true;
+    g.instanceCount=end-start;cc.needsUpdate=ww.needsUpdate=aa.needsUpdate=true;
   },show(on){field.visible=on&&g.instanceCount>0;}};
   }
-  const fields=[chemical(r.releases,r.release,[.21,1,.44])];
+  const fields=[chemical(r.releases,r.release,[.39,.63,.49])];
   const its=r.its_releases??r.its;
   // The historical sala traces store ITS event rows but not their kernel.
   // Both room runners use C.its = .06 mm and the same 2 ms expiry/decay.
-  if(its?.length)fields.push(chemical(its,r.its_releases?r.its:{...r.release,radius_mm:.06},[1,.65,.14]));
+  if(its?.length)fields.push(chemical(its,r.its_releases?r.its:{...r.release,radius_mm:.06},[.75,.52,.29]));
 
   // Sculpted soma: decorative envelope around the logged center, no implied branches.
   const R=r.soma_radius_mm??v.R_UINT;
-  const soma=new T.SphereGeometry(R,24,16);
+  const soma=new T.SphereGeometry(R,48,32);
   const a=soma.attributes.position;
   for(let i=0;i<a.count;i++){
     const x=a.getX(i)/R,y=a.getY(i)/R,z=a.getZ(i)/R;
-    const local=r.world==="local-fixture";
-    // Low-frequency lobes and a subtle membrane relief. In the fixture,
-    // all six field receptors remain exactly on the recorded cardinal surface.
-    const axisFade=local?Math.pow(Math.max(0,1-Math.max(x*x,y*y,z*z)),.56):1;
-    const relief=.16*Math.sin(3.2*x+2.8*y)*Math.cos(3.1*z-y)
-      +.066*Math.sin(7*y+3*z)+.033*Math.cos(9*z-4*x+2*y);
-    const q=1+relief*axisFade;
-    a.setXYZ(i,a.getX(i)*q,a.getY(i)*q*(local?1:.9),a.getZ(i)*q*(local?1:.95));
+    // Puckered, directional pull in the membrane. Recorded receptor points
+    // stay at radius R; no cosmetic protrusion is added as a connection.
+    const axisFade=Math.pow(Math.max(0,1-Math.max(x*x,y*y,z*z)-1e-6),.66);
+    const lobe=Math.sin(3.5*x+2.7*y)*Math.cos(3.6*z-y);
+    const pleat=Math.pow(.5+.5*Math.cos(14*x+5*y-9*z+1.2*lobe),5);
+    const q=1+axisFade*(.42*lobe-.37*y*y+.17*Math.sin(5*y+4*z)-.19*pleat);
+    a.setXYZ(i,R*(x*q+.24*axisFade*(z*z-y*y)),R*y*q,R*z*q);
   }
   soma.computeVertexNormals();
   const units=r.units.map(e=>{
@@ -236,7 +261,7 @@ export function replayCrescimento(v,group,r){
     if(t!==last){
       for(const w of wires){
         const n=upper(w.points,t);if(n===w.lastN)continue;w.lastN=n;
-        w.geometry.setDrawRange(0,Math.max(0,n-1)*w.stride);
+        w.geometry.setDrawRange(0,n>1?((n-1)*w.detail+w.capRings)*w.stride:0);
         w.tip.visible=n>0;if(n>0)w.tip.position.copy(w.centers[n-1]);
         if(w.filaments){
           w.displayFree=false;
