@@ -188,17 +188,23 @@ export function replayCrescimento(v,group,r){
     return {mesh,root};
   });
   const z=new T.Vector3(0,0,1), direction=new T.Vector3(), prior=new T.Vector3();
+  const benchmarkCollision=r.fixture==="colisao-local";
+  const palette=[".52,.57,.96",".55,.85,.72",".83,.52,.63",".92,.64,.29",".64,.53,.86"];
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
   const wires=[...r.paths,...(r.extensions??[])].map(({points:p},i)=>{
     const extending=i>=r.paths.length;
     // A recorded dendritic projection reads as a fine process, not another Upro.
     const w=volumeUpro(T,p,displayRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1);
-    const tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
+    const coat=benchmarkCollision&&!extending?new T.ShaderMaterial({
+      vertexShader:shell.vertexShader,
+      fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
+    }):shell;
+    const tube=new T.Mesh(w.geometry,coat), tip=new T.Mesh(tipGeometry,coat);
     if(extending)tip.scale.setScalar(.34);
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
-    const filaments=extending?null:new T.Group();
-    const cone=extending?null:new T.Mesh(growthCone,shell);
+    const filaments=extending||benchmarkCollision?null:new T.Group();
+    const cone=filaments?new T.Mesh(growthCone,shell):null;
     if(filaments){
       cone.visible=false;layer.add(cone);
       filaments.visible=false;
@@ -370,7 +376,7 @@ export function replayCrescimento(v,group,r){
     const close=(r.world==="local-fixture"||cameraEmCabeca(v.camera.position))&&v.camera.position.distanceTo(v.ctrl.target)<25;
     fields.forEach(field=>field.show(close));
     const inspect=v.camera.position.distanceTo(v.ctrl.target)<4;
-    if(cellDetail){const detail=v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
+    if(cellDetail){const detail=!benchmarkCollision&&v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
     for(const w of wires)if(w.filaments){
       const lastPoint=w.points[w.lastN-1];
       const active=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
