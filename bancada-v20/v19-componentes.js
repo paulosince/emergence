@@ -63,7 +63,14 @@ function ajustarSensibilidadeCamera() {
   // full 1:1 dolly response in the SDOM, including inside either nucleus.
   ctrl.zoomSpeed = ctrl.atlasPinchLivre ? 1 : (.55 + .85 * scale) * (1 - .34 * micro) * (1 - .81 * inspection);
   ctrl.panSpeed = 1.2 * (1 - .34 * micro) * (1 - .935 * inspection);
-  if(ctrl.growthFine){
+  if(ctrl.localGrowthNavigation){
+    // The fixture is already framed in sub-millimetre units. The atlas
+    // distance brakes nearly zeroed its drag response. Use a bounded orbit
+    // in screen pixels; OrbitControls already scales pan by pivot distance.
+    const near=THREE.MathUtils.smoothstep(dist,.035,.8);
+    ctrl.rotateSpeed=.28+.24*near;
+    ctrl.panSpeed=.78+.22*near;
+  }else if(ctrl.growthFine){
     // Keep the previously tuned drag curve, separate from the readout.
     const viewZoom=Math.max(154,128/Math.max(.24,camera.aspect))/Math.max(MIN_ORBIT,dist);
     const inspect=THREE.MathUtils.smoothstep(viewZoom,1.8,5.4);

@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js?v=pin1";
+import {componentesV19} from "./v19-componentes.js?v=giro1";
 import {mapaSdom} from "./mapa-sdom.js?v=ustr1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
@@ -202,7 +202,7 @@ export async function createScene(placeholder) {
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=true;
       atlas?.carregarCriadoras([]);
-      ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
+      ctrl.localGrowthNavigation=false;ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(!atlasActive){
         hidden=cena.children.filter(x=>x!==atlas?.group).map(x=>[x,x.visible]);
         for(const [x] of hidden)x.visible=false;
@@ -236,7 +236,7 @@ export async function createScene(placeholder) {
       atlas.setVisible(!local);
       if(local)focusGrowthFixture();
       atlas.carregarCriadoras(trace.meta?.positions_m?trace.units:[]);
-      ctrl.growthFine=true;v.ajustarSensibilidadeCamera();
+      ctrl.localGrowthNavigation=local;ctrl.growthFine=true;v.ajustarSensibilidadeCamera();
       schedule();
     },
     inspectGrowth(p){
@@ -249,7 +249,7 @@ export async function createScene(placeholder) {
     setModel(m){
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=false;
-      ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
+      ctrl.localGrowthNavigation=false;ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(atlasActive){
         atlasActive=false;atlas.setVisible(false);
         for(const [x,on] of hidden)x.visible=on;
