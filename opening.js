@@ -174,7 +174,7 @@ function selectExperiment() {
 
     if(new URLSearchParams(location.search).get("crescimento")==="1")src.searchParams.set("crescimento","1");
     const exploracao=new URLSearchParams(location.search).get("exploracao");
-    if(exploracao==="1"||exploracao==="colisao")src.searchParams.set("exploracao",exploracao);
+    if(exploracao==="1"||exploracao==="colisao"||exploracao==="tateio")src.searchParams.set("exploracao",exploracao);
     const sala=new URLSearchParams(location.search).get("sala");
     if(sala==="1"||sala==="minuto")src.searchParams.set("sala",sala);
     if(new URLSearchParams(location.search).get("transducao")==="1")src.searchParams.set("transducao","1");

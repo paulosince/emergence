@@ -37,6 +37,7 @@ export function validarCrescimento(r){
      !Array.isArray(r.focus_mm)||r.focus_mm.length!==3||!r.focus_mm.every(Number.isFinite)||
      !Array.isArray(r.paths)||(r.paths.length===0&&!r.pilotSensor)||
      !r.paths.every(p=>ordered(p.points,4)&&p.points.length>=1)||
+     (r.fixture==="colisao-tateio"&&!(Number.isFinite(r.skin_radius_mm)&&r.skin_radius_mm>r.soma_radius_mm&&r.soma_radius_mm>0))||
      !ordered(r.releases,5)||!r.releases.every(x=>x[4]>0)||!ordered(r.units,4)||
      (r.its_releases!=null&&(!ordered(r.its_releases,5)||!r.its_releases.every(x=>x[4]>0)))||
      (r.extensions!=null&&(!Array.isArray(r.extensions)||!r.extensions.every(e=>
@@ -188,7 +189,8 @@ export function replayCrescimento(v,group,r){
     return {mesh,root};
   });
   const z=new T.Vector3(0,0,1), direction=new T.Vector3(), prior=new T.Vector3();
-  const benchmarkCollision=r.fixture==="colisao-local";
+  const tactile=r.fixture==="colisao-tateio";
+  const benchmarkCollision=r.fixture==="colisao-local"||tactile;
   const palette=[".52,.57,.96",".55,.85,.72",".83,.52,.63",".92,.64,.29",".64,.53,.86"];
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
@@ -281,6 +283,15 @@ export function replayCrescimento(v,group,r){
     const x=a.getX(i)/R,y=a.getY(i)/R,z=a.getZ(i)/R;
     // Puckered, directional pull in the membrane. Recorded receptor points
     // stay at radius R; no cosmetic protrusion is added as a connection.
+    if(tactile){
+      // Freehand asymmetry without lobes, corners or protruding shoulders;
+      // the cosmetic cell remains strictly inside the logged passive skin.
+      const q=1+.052*(x*x-y*y)+.041*Math.sin(3*x+2*y-z)*Math.cos(2*z-x)
+                +.028*Math.sin(4*y-2*z+1.4*x);
+      const k=Math.min(q,(r.skin_radius_mm/R)*.965);
+      a.setXYZ(i,R*x*k,R*y*k,R*z*k);
+      continue;
+    }
     const axisFade=Math.pow(Math.max(0,1-Math.max(x*x,y*y,z*z)-1e-6),.66);
     // Unitary, smooth, slightly pinched body. Pull the shoulder towards
     // the longer axis instead of sculpting multiple lobes.
@@ -307,6 +318,18 @@ export function replayCrescimento(v,group,r){
                          .60+.34*rim);
       }`
   });
+  const skinShape=tactile?new T.SphereGeometry(r.skin_radius_mm,48,32):null;
+  const skinCoat=tactile?new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec3 n,v;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+        n=normalize(normalMatrix*normal);v=-p.xyz;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying vec3 n,v;
+      void main(){
+        float edge=pow(1.-max(0.,dot(normalize(n),normalize(v))),2.1);
+        gl_FragColor=vec4(mix(vec3(.39,.49,.61),vec3(.61,.76,.87),edge),.034+.34*edge);
+      }`
+  }):null;
   const coreShape=new T.SphereGeometry(R*.40,20,14);
   const coreMaterial=new T.ShaderMaterial({
     vertexShader:`varying vec3 n;
@@ -324,6 +347,7 @@ export function replayCrescimento(v,group,r){
     m.position.set(e[1],e[2],e[3]);m.visible=false;layer.add(m);m.add(body);
     const core=cellDetail?new T.Mesh(coreShape,coreMaterial):null;
     if(core){core.visible=false;m.add(core);}
+    if(tactile){const skin=new T.Mesh(skinShape,skinCoat);skin.renderOrder=2;m.add(skin);}
     return {m,body,core,tracks:unitTracks[i]};
   });
   const offset=new T.Vector3();
@@ -376,7 +400,7 @@ export function replayCrescimento(v,group,r){
     const close=(r.world==="local-fixture"||cameraEmCabeca(v.camera.position))&&v.camera.position.distanceTo(v.ctrl.target)<25;
     fields.forEach(field=>field.show(close));
     const inspect=v.camera.position.distanceTo(v.ctrl.target)<4;
-    if(cellDetail){const detail=!benchmarkCollision&&v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
+    if(cellDetail){const detail=(!benchmarkCollision||tactile)&&v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
     for(const w of wires)if(w.filaments){
       const lastPoint=w.points[w.lastN-1];
       const active=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);

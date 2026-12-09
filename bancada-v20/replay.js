@@ -15,7 +15,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=colisao2").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=tateio1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -51,7 +51,8 @@ audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFini
 let diagnosticMusic=0;
 const params=new URLSearchParams(location.search);
 const collisionRequested=params.get("exploracao")==="colisao";
-const explorationRequested=collisionRequested||params.get("exploracao")==="1";
+const tactileRequested=params.get("exploracao")==="tateio";
+const explorationRequested=tactileRequested||collisionRequested||params.get("exploracao")==="1";
 const pilotRequested=!explorationRequested&&params.get("piloto")==="vm";
 const salaMode=params.get("sala");
 const growthProbe=params.get("crescimento")==="1";
@@ -115,7 +116,7 @@ function state(){
     source:model.transduction,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:webgl||projected,
     transduction:true,zoomLevel:scene.zoomLevel()};
   if(model?.exploration)return {time:t,duration:model.duration,playing,
-    title:model.collision?"Bancada local · exclusão de volume":"Bancada local · exploração em passos",credit:model.collision?"Três testes: soma, cruzamento perpendicular e encontro de frente · cores distinguem Upros, não conexões · sem áudio nem teste de aceite":"Entradas sintéticas, sem áudio · roxo: Upro e Uint · verde: glutamato · âmbar: ITS · névoa ilustrativa de liberações discretas · sem conexão neste teste",
+    title:model.tactile?"Bancada local · tateio tridimensional":model.collision?"Bancada local · exclusão de volume":"Bancada local · exploração em passos",credit:model.tactile?"Exploração em passos curtos · camada passiva da Uint · cores distinguem Upros · sem áudio nem teste de aceite":model.collision?"Três testes: soma, cruzamento perpendicular e encontro de frente · cores distinguem Upros, não conexões · sem áudio nem teste de aceite":"Entradas sintéticas, sem áudio · roxo: Upro e Uint · verde: glutamato · âmbar: ITS · névoa ilustrativa de liberações discretas · sem conexão neste teste",
     source:key,loading:false,sound:false,audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:false,growth:true,zoomLevel:scene.zoomLevel()};
   if(model?.growth)return {time:t,duration:model.duration,playing,
     title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
@@ -239,13 +240,13 @@ async function choose(next){
     if(explorationRequested){
       try{
         if(!webgl)throw Error("WebGL indisponível");
-        const trace=await get(collisionRequested?"colisao-local.json?v=1":"exploracao-local.json?v=1");
+        const trace=await get(tactileRequested?"colisao-tateio.json?v=1":collisionRequested?"colisao-local.json?v=1":"exploracao-local.json?v=1");
         if(n!==token)return;
         if(trace.world!=="local-fixture")throw Error("Referencial da bancada inválido");
         await scene.setGrowth(trace);
         if(n!==token)return;
         const slow=500;
-        model={growth:true,exploration:true,collision:collisionRequested,slow,duration:trace.duration_ms/1000*slow};
+        model={growth:true,exploration:true,collision:collisionRequested,tactile:tactileRequested,slow,duration:trace.duration_ms/1000*slow};
         audio.removeAttribute("src");audio.load();
         dom("#sala").disabled=true;dom("#coclea").disabled=true;show();
       }catch(err){growthError=true;console.warn(err);}
