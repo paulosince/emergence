@@ -1,0 +1,92 @@
+{
+  "principal": {
+    "counts": {
+      "outra Upro/desviou": 10,
+      "outra Upro/aproximou": 6,
+      "pele Uint/aproximou": 5,
+      "pele Uint/desviou": 5
+    },
+    "summary": {
+      "ponta livre libera glutamato": 60,
+      "barreira local": 26,
+      "ITS liberado": 4,
+      "Upro marcada": 2
+    },
+    "geometry": {
+      "skin_clearance_um": 1.0969840260992292e-05,
+      "between_upros_um": 1.5136096630403995e-05,
+      "segments": 212,
+      "cross_pairs": 11236
+    }
+  },
+  "sem-curva": {
+    "counts": {
+      "pele Uint/aproximou": 2,
+      "pele Uint/desviou": 2,
+      "Upro própria/pausou": 81
+    },
+    "summary": {
+      "ponta livre libera glutamato": 60,
+      "ITS liberado": 3,
+      "Upro marcada": 2,
+      "barreira local": 85
+    },
+    "geometry": {
+      "skin_clearance_um": 4.2437396477988665e-05,
+      "between_upros_um": 1.4283415657488312,
+      "segments": 131,
+      "cross_pairs": 2650
+    }
+  },
+  "sem-espinha": {
+    "counts": {
+      "outra Upro/desviou": 10,
+      "outra Upro/aproximou": 6,
+      "pele Uint/aproximou": 5,
+      "pele Uint/desviou": 5
+    },
+    "summary": {
+      "ponta livre libera glutamato": 60,
+      "barreira local": 26,
+      "ITS liberado": 4,
+      "Upro marcada": 2
+    },
+    "geometry": {
+      "skin_clearance_um": 1.0969840260992292e-05,
+      "between_upros_um": 1.5136096630403995e-05,
+      "segments": 212,
+      "cross_pairs": 11236
+    }
+  },
+  "sem-its": {
+    "counts": {
+      "outra Upro/desviou": 10,
+      "outra Upro/aproximou": 4
+    },
+    "summary": {
+      "ponta livre libera glutamato": 60,
+      "barreira local": 14,
+      "contato local": 1
+    },
+    "geometry": {
+      "skin_clearance_um": 0.8580778155577199,
+      "between_upros_um": 3.059582964325819e-05,
+      "segments": 212,
+      "cross_pairs": 11236
+    }
+  },
+  "controle-sem-barreira": {
+    "summary": {
+      "ponta livre libera glutamato": 60,
+      "ITS liberado": 6,
+      "Upro marcada": 2,
+      "contato local": 3
+    },
+    "geometry": {
+      "skin_clearance_um": -18.09739652840747,
+      "between_upros_um": -7.199999999999998,
+      "segments": 212,
+      "cross_pairs": 11236
+    }
+  }
+}

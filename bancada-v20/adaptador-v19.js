@@ -158,7 +158,8 @@ export async function createScene(placeholder) {
     const k=Math.max(1,1.2/Math.max(.35,camera.aspect));
     // Tilt the collision fixture enough to read the Z clearance between
     // the ascending and descending shafts before the first orbit.
-    const view=["colisao-local","colisao-tateio"].includes(localGrowth.fixture)?
+    const view=localGrowth.fixture==="exploracao-local-colisao"?new THREE.Vector3(-.10,-.53,1):
+      ["colisao-local","colisao-tateio"].includes(localGrowth.fixture)?
       new THREE.Vector3(-.16,1.13,1).setLength(Math.hypot(.10,.28,1)):
       new THREE.Vector3(-.10,.28,1);
     camera.position.copy(ctrl.target).addScaledVector(view,d*k);
@@ -233,7 +234,7 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import("./crescimento-replay.js?v=filopodios2");
+      const {replayCrescimento}=await import("./crescimento-replay.js?v=geometria1");
       const local=trace.world==="local-fixture";
       const next=replayCrescimento(v,local?cena:atlas.group,trace);
       growth?.dispose();growth=next;transduction=null;

@@ -37,7 +37,8 @@ export function validarCrescimento(r){
      !Array.isArray(r.focus_mm)||r.focus_mm.length!==3||!r.focus_mm.every(Number.isFinite)||
      !Array.isArray(r.paths)||(r.paths.length===0&&!r.pilotSensor)||
      !r.paths.every(p=>ordered(p.points,4)&&p.points.length>=1)||
-     (r.fixture==="colisao-tateio"&&!(Number.isFinite(r.skin_radius_mm)&&r.skin_radius_mm>r.soma_radius_mm&&r.soma_radius_mm>0))||
+     (["colisao-tateio","exploracao-local-colisao"].includes(r.fixture)&&!(Number.isFinite(r.skin_radius_mm)&&r.skin_radius_mm>r.soma_radius_mm&&r.soma_radius_mm>0))||
+     (r.fixture==="exploracao-local-colisao"&&!(Number.isFinite(r.shaft_radius_mm)&&r.shaft_radius_mm>0))||
      !ordered(r.releases,5)||!r.releases.every(x=>x[4]>0)||!ordered(r.units,4)||
      (r.its_releases!=null&&(!ordered(r.its_releases,5)||!r.its_releases.every(x=>x[4]>0)))||
      (r.extensions!=null&&(!Array.isArray(r.extensions)||!r.extensions.every(e=>
@@ -193,6 +194,8 @@ export function replayCrescimento(v,group,r){
   });
   const z=new T.Vector3(0,0,1), direction=new T.Vector3(), prior=new T.Vector3();
   const tactile=r.fixture==="colisao-tateio";
+  const corrected=r.fixture==="exploracao-local-colisao";
+  const roundCell=tactile||corrected;
   const benchmarkCollision=r.fixture==="colisao-local"||tactile;
   const palette=[".52,.57,.96",".55,.85,.72",".83,.52,.63",".92,.64,.29",".64,.53,.86"];
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
@@ -200,13 +203,16 @@ export function replayCrescimento(v,group,r){
   const wires=[...r.paths,...(r.extensions??[])].map(({points:p},i)=>{
     const extending=i>=r.paths.length;
     // A recorded dendritic projection reads as a fine process, not another Upro.
-    const w=volumeUpro(T,p,displayRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1);
+    // Match the occupied capsule even at the thickest point of the illustrative folds.
+    const shaftRadius=corrected&&!extending?Math.min(displayRadius,r.shaft_radius_mm/1.165):displayRadius;
+    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1);
     const coat=benchmarkCollision&&!extending?new T.ShaderMaterial({
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
     }):shell;
     const tube=new T.Mesh(w.geometry,coat), tip=new T.Mesh(tipGeometry,coat);
     if(extending)tip.scale.setScalar(.34);
+    else if(corrected)tip.scale.setScalar(Math.min(1,r.shaft_radius_mm/displayRadius));
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
     const filaments=extending||benchmarkCollision?null:new T.Group();
     const cone=filaments?new T.Mesh(growthCone,shell):null;
@@ -216,7 +222,7 @@ export function replayCrescimento(v,group,r){
       for(const {mesh,root} of filamentShapes){const f=new T.Mesh(mesh,shell);f.position.copy(root);f.frustumCulled=false;filaments.add(f);}
       layer.add(filaments);
     }
-    return {...w,tip,cone,filaments,displayFree:false,turn:0,lastN:-1};
+    return {...w,tip,cone,filaments,extending,displayFree:false,turn:0,lastN:-1};
   });
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
@@ -286,12 +292,12 @@ export function replayCrescimento(v,group,r){
     const x=a.getX(i)/R,y=a.getY(i)/R,z=a.getZ(i)/R;
     // Puckered, directional pull in the membrane. Recorded receptor points
     // stay at radius R; no cosmetic protrusion is added as a connection.
-    if(tactile){
+    if(roundCell){
       // Freehand asymmetry without lobes, corners or protruding shoulders;
       // the cosmetic cell remains strictly inside the logged passive skin.
       const q=1+.052*(x*x-y*y)+.041*Math.sin(3*x+2*y-z)*Math.cos(2*z-x)
                 +.028*Math.sin(4*y-2*z+1.4*x);
-      const k=Math.min(q,(r.skin_radius_mm/R)*.965);
+      const k=Math.min(q,corrected?1:(r.skin_radius_mm/R)*.965);
       a.setXYZ(i,R*x*k,R*y*k,R*z*k);
       continue;
     }
@@ -321,8 +327,8 @@ export function replayCrescimento(v,group,r){
                          .60+.34*rim);
       }`
   });
-  const skinShape=tactile?new T.SphereGeometry(r.skin_radius_mm,48,32):null;
-  const skinCoat=tactile?new T.ShaderMaterial({
+  const skinShape=roundCell?new T.SphereGeometry(r.skin_radius_mm,48,32):null;
+  const skinCoat=roundCell?new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:`varying vec3 n,v;
       void main(){vec4 p=modelViewMatrix*vec4(position,1.);
@@ -350,7 +356,7 @@ export function replayCrescimento(v,group,r){
     m.position.set(e[1],e[2],e[3]);m.visible=false;layer.add(m);m.add(body);
     const core=cellDetail?new T.Mesh(coreShape,coreMaterial):null;
     if(core){core.visible=false;m.add(core);}
-    if(tactile){const skin=new T.Mesh(skinShape,skinCoat);skin.renderOrder=2;m.add(skin);}
+    if(roundCell){const skin=new T.Mesh(skinShape,skinCoat);skin.renderOrder=2;m.add(skin);}
     return {m,body,core,tracks:unitTracks[i]};
   });
   const offset=new T.Vector3();
@@ -373,6 +379,20 @@ export function replayCrescimento(v,group,r){
     }
     if(offset.lengthSq()>(R*.22)**2)offset.setLength(R*.22);
     unit.core.position.copy(offset);
+  }
+  const sep=new T.Vector3(), rel=new T.Vector3();
+  function otherShaftClearance(w){
+    let clearance=Infinity;
+    for(const other of wires)if(other!==w&&!other.extending){
+      for(let i=0;i<other.lastN;i++){
+        const a=other.centers[i],b=other.centers[Math.max(0,i-1)];
+        sep.subVectors(b,a);rel.subVectors(w.tip.position,a);
+        const q=sep.lengthSq();
+        if(q>0)rel.addScaledVector(sep,-Math.max(0,Math.min(1,rel.dot(sep)/q)));
+        clearance=Math.min(clearance,rel.length()-r.shaft_radius_mm);
+      }
+    }
+    return clearance;
   }
   let last=-1;
   return {update(seconds){
@@ -406,7 +426,20 @@ export function replayCrescimento(v,group,r){
     if(cellDetail){const detail=(!benchmarkCollision||tactile)&&v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
     for(const w of wires)if(w.filaments){
       const lastPoint=w.points[w.lastN-1];
-      const active=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
+      let active=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
+      let clearance=Infinity;
+      if(active){
+        const surface=corrected?r.skin_radius_mm:rSoma;
+        for(let i=0;i<nearSoma.length;i++)if(r.units[i][0]<=t){
+          clearance=Math.min(clearance,nearSoma[i].distanceTo(w.tip.position)-surface);
+        }
+        // Cosmetics cannot change an observed collision. Compress the cone near
+        // other occupied volumes, and only show feelers that fit in free space.
+        if(corrected){
+          clearance=Math.min(clearance,otherShaftClearance(w));
+          active=clearance>2.5*displayRadius;
+        }
+      }
       w.filaments.visible=w.cone.visible=active;
       w.tip.visible=w.lastN>0&&!active;
       if(active){
@@ -414,10 +447,7 @@ export function replayCrescimento(v,group,r){
         w.cone.quaternion.copy(w.filaments.quaternion);
         // Motion stays continuous across recorded axial steps. Individual
         // fingers curl and extend asynchronously from fixed membrane roots.
-        let clearance=Infinity;
-        for(let i=0;i<nearSoma.length;i++)if(r.units[i][0]<=t){
-          clearance=Math.min(clearance,nearSoma[i].distanceTo(w.tip.position)-rSoma);
-        }
+        if(corrected)w.cone.scale.setScalar(Math.min(1,clearance/(4*displayRadius)));
         const reach=Math.min(1,Math.max(0,(clearance/displayRadius-2)/20));
         w.filaments.children.forEach((f,k)=>{
           f.scale.setScalar(reach);
