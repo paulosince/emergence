@@ -103,6 +103,20 @@ export function replayCrescimento(v,group,r){
   // Intentional display thickness only. Centerlines and hit radii are untouched.
   const displayRadius=v.W_UPRO*1.1;
   const tipGeometry=new T.SphereGeometry(displayRadius,10,8);
+  // Growth-cone silhouette: rounded shoulders, taper into the logged shaft.
+  // Local +z points along the last logged displacement. All dimensions here are visual.
+  const growthCone=new T.LatheGeometry([
+    [.72,-4.3],[.88,-3.8],[1.02,-3],[1.23,-2.05],
+    [1.72,-1.1],[2.24,-.34],[2.05,.14],[1.23,.61],[0,.82]
+  ].map(([rad,z])=>new T.Vector2(rad*displayRadius,z*displayRadius)),16);
+  growthCone.rotateX(Math.PI/2);
+  growthCone.scale(1,.58,1);
+  const membrane=growthCone.getAttribute("position");
+  for(let i=0;i<membrane.count;i++){
+    const k=membrane.getZ(i)/displayRadius;
+    membrane.setX(i,membrane.getX(i)+displayRadius*.22*Math.exp(-.6*(k+.45)**2));
+  }
+  growthCone.computeVertexNormals();
   // Cosmetic silhouette only. No data is written and no shaft is recorded.
   // Each set uses one shared geometry, posed by the last recorded displacement.
   const filamentMaterial=new T.MeshBasicMaterial({color:0xa989ca});
@@ -111,7 +125,7 @@ export function replayCrescimento(v,group,r){
     const length=displayRadius*[1.28,2.75,1.7,3.4,2.34,1.62][j];
     const pitch=[.75,.47,1.04,.57,-.16,.15][j];
     const path=new T.QuadraticBezierCurve3(
-      side.clone().multiplyScalar(displayRadius*.62).setZ(displayRadius*.65),
+      side.clone().multiplyScalar(displayRadius*1.42).setZ(displayRadius*.08),
       side.clone().multiplyScalar(length*.67).setZ(length*(pitch*.55+.11)),
       side.clone().multiplyScalar(length).setZ(length*pitch));
     const mesh=new T.TubeGeometry(path,6,displayRadius*.15,5,false);
@@ -129,15 +143,21 @@ export function replayCrescimento(v,group,r){
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
   const wires=[...r.paths,...(r.extensions??[])].map(({points:p},i)=>{
-    const w=volumeUpro(T,p,displayRadius,10), tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
+    const extending=i>=r.paths.length;
+    // A recorded dendritic projection reads as a fine process, not another Upro.
+    const w=volumeUpro(T,p,displayRadius*(extending ? .34 : 1),10);
+    const tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
+    if(extending)tip.scale.setScalar(.34);
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
-    const filaments=i<r.paths.length?new T.Group():null;
+    const filaments=extending?null:new T.Group();
+    const cone=extending?null:new T.Mesh(growthCone,shell);
     if(filaments){
+      cone.visible=false;layer.add(cone);
       filaments.visible=false;
       for(const shape of filamentShapes)filaments.add(new T.Mesh(shape,filamentMaterial));
       layer.add(filaments);
     }
-    return {...w,tip,filaments,displayFree:false,turn:0,lastN:-1};
+    return {...w,tip,cone,filaments,displayFree:false,turn:0,lastN:-1};
   });
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
@@ -198,7 +218,12 @@ export function replayCrescimento(v,group,r){
   for(let i=0;i<a.count;i++){
     const x=a.getX(i)/R,y=a.getY(i)/R,z=a.getZ(i)/R;
     const local=r.world==="local-fixture";
-    const q=1+(.105*Math.sin(4*x+2*y)*Math.cos(3*z-y)+.035*Math.sin(7*y+3*z))*(local?1-Math.max(x*x,y*y,z*z):1);
+    // Low-frequency lobes and a subtle membrane relief. In the fixture,
+    // all six field receptors remain exactly on the recorded cardinal surface.
+    const axisFade=local?Math.pow(Math.max(0,1-Math.max(x*x,y*y,z*z)),.56):1;
+    const relief=.16*Math.sin(3.2*x+2.8*y)*Math.cos(3.1*z-y)
+      +.066*Math.sin(7*y+3*z)+.033*Math.cos(9*z-4*x+2*y);
+    const q=1+relief*axisFade;
     a.setXYZ(i,a.getX(i)*q,a.getY(i)*q*(local?1:.9),a.getZ(i)*q*(local?1:.95));
   }
   soma.computeVertexNormals();
@@ -236,14 +261,21 @@ export function replayCrescimento(v,group,r){
     const inspect=v.camera.position.distanceTo(v.ctrl.target)<4;
     for(const w of wires)if(w.filaments){
       const lastPoint=w.points[w.lastN-1];
-      w.filaments.visible=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
-      if(w.filaments.visible){
+      const active=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
+      w.filaments.visible=w.cone.visible=active;
+      w.tip.visible=w.lastN>0&&!active;
+      if(active){
+        w.cone.position.copy(w.filaments.position);
+        w.cone.quaternion.copy(w.filaments.quaternion);
         // Visual opening and closing only, synchronized to recorded steps.
         const previous=w.points[w.lastN-2][0];
         const p=Math.max(0,Math.min(1,(t-lastPoint[0])/Math.max(.1,lastPoint[0]-previous)));
         w.filaments.children.forEach((f,k)=>{
           const envelope=Math.sin(Math.PI*Math.min(1,p*(1+.08*k)));
-          f.scale.setScalar(.44+.45*envelope+(k%2?.09:0)+Math.min(.22,w.turn*.9));
+          const extension=.36+.47*envelope+(k%2?.09:0)+Math.min(.22,w.turn*.9);
+          // Keep filament roots linked to the widened membrane as their ends flex.
+          f.scale.set(.84+.2*extension,.60+.25*extension,.64+.44*extension);
+          f.rotation.z=Math.sin((p+k*.17)*Math.PI*2)*.13;
         });
       }
     }
