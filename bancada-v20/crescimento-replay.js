@@ -280,12 +280,67 @@ export function replayCrescimento(v,group,r){
     // the longer axis instead of sculpting multiple lobes.
     const shoulder=-.26+.24*Math.sin(2.3*y+1.1*x)-.18*z*z+.10*x*z;
     const q=1+axisFade*shoulder;
-    a.setXYZ(i,R*(x*q+.19*axisFade*y),R*y*q*(1+.51*axisFade),R*z*q*(1-.28*axisFade));
+    a.setXYZ(i,R*(x*q+.19*axisFade*y),R*y*q*(1+.60*axisFade),R*z*q*(1-.31*axisFade));
   }
   soma.computeVertexNormals();
-  const units=r.units.map(e=>{
-    const m=new T.Mesh(soma,shell);m.position.set(e[1],e[2],e[3]);m.visible=false;layer.add(m);return m;
+  // The nucleus is an illustrative material cue, not a simulated organelle.
+  // Only the close local replay needs an extra mesh per visible unit.
+  const cellDetail=r.world==="local-fixture";
+  const membraneMaterial=new T.ShaderMaterial({
+    uniforms:{},transparent:true,depthWrite:false,
+    vertexShader:`varying vec3 n,v;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+        n=normalize(normalMatrix*normal);v=-p.xyz;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying vec3 n,v;
+      void main(){
+        vec3 u=normalize(n);
+        float facing=max(0.,dot(u,normalize(v)));
+        float light=.31+.59*max(0.,dot(u,normalize(vec3(-.38,.66,.64))));
+        float rim=(1.-facing)*(1.-facing);
+        gl_FragColor=vec4(vec3(.67,.44,.91)*light+vec3(.06,.03,.10)+rim*vec3(.045,.025,.065),
+                         .60+.34*rim);
+      }`
   });
+  const coreShape=new T.SphereGeometry(R*.40,20,14);
+  const coreMaterial=new T.ShaderMaterial({
+    vertexShader:`varying vec3 n;
+      void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 n;
+      void main(){vec3 u=normalize(n);float l=.28+.63*max(0.,dot(u,normalize(vec3(-.31,.65,.69))));
+        gl_FragColor=vec4(vec3(.72,.38,.72)*l+vec3(.11,.04,.15),1.);}`
+  });
+  const unitTracks=r.units.map(()=>[]);
+  if(cellDetail)for(const e of r.extensions??[])unitTracks[e.unit].push(e.points);
+  const units=r.units.map((e,i)=>{
+    const body=new T.Mesh(soma,shell);
+    if(!cellDetail){body.position.set(e[1],e[2],e[3]);body.visible=false;layer.add(body);return {m:body};}
+    const m=new T.Group();
+    m.position.set(e[1],e[2],e[3]);m.visible=false;layer.add(m);m.add(body);
+    const core=cellDetail?new T.Mesh(coreShape,coreMaterial):null;
+    if(core){core.visible=false;m.add(core);}
+    return {m,body,core,tracks:unitTracks[i]};
+  });
+  const offset=new T.Vector3();
+  function floatCore(unit,t,detail){
+    if(!unit.core||!unit.m.visible)return;
+    unit.core.visible=detail;unit.body.material=detail?membraneMaterial:shell;
+    if(!detail)return;
+    offset.set(-R*.07,R*.045,0);
+    // Damped, seekable motion keyed to recent recorded extension steps.
+    // Center and tip coordinates used by the replay never change.
+    for(const rows of unit.tracks){
+      const start=Math.max(1,upper(rows,t-2.4)),end=upper(rows,t);
+      for(let j=start;j<end;j++){
+        const a=rows[j-1],b=rows[j],age=t-b[0];
+        const w=-.44*Math.sin(age*2.75)*Math.exp(-age*1.38)*(1-age/2.4);
+        offset.x+=(b[1]-a[1])*w;
+        offset.y+=(b[2]-a[2])*w;
+        offset.z+=(b[3]-a[3])*w;
+      }
+    }
+    if(offset.lengthSq()>(R*.22)**2)offset.setLength(R*.22);
+    unit.core.position.copy(offset);
+  }
   let last=-1;
   return {update(seconds){
     const t=seconds*1000;
@@ -308,13 +363,14 @@ export function replayCrescimento(v,group,r){
         }
       }
       const born=upper(r.units,t);
-      units.forEach((unit,i)=>{unit.visible=i<born;});
+      units.forEach((unit,i)=>{unit.m.visible=i<born;});
       fields.forEach(field=>field.update(t));last=t;
     }
     // The recorded chemical signal is not an acoustic particle emitter.
     const close=(r.world==="local-fixture"||cameraEmCabeca(v.camera.position))&&v.camera.position.distanceTo(v.ctrl.target)<25;
     fields.forEach(field=>field.show(close));
     const inspect=v.camera.position.distanceTo(v.ctrl.target)<4;
+    if(cellDetail){const detail=v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
     for(const w of wires)if(w.filaments){
       const lastPoint=w.points[w.lastN-1];
       const active=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
@@ -336,7 +392,7 @@ export function replayCrescimento(v,group,r){
     }
   },dispose(){
     layer.removeFromParent();
-    const geometries=new Set(),materials=new Set();
+    const geometries=new Set([coreShape]),materials=new Set([membraneMaterial,coreMaterial]);
     layer.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
   }};
