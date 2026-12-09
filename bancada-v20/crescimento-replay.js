@@ -151,28 +151,31 @@ export function replayCrescimento(v,group,r){
   // Longer asymmetric feelers, animated in their own phase. These are visual
   // membrane shapes only: never feed their length or pose to PCRT.
   const filamentShapes=[
-    [-1.10,-.04,-.20,-.87,-.28,.55,6.8],
-    [-.63,.35,.17,-.42,.38,.83,8.0],
-    [.02,.47,.35,-.12,.69,.49,5.1],
-    [.56,.33,.18,.40,.32,.88,9.0],
-    [1.08,-.05,-.17,.85,-.24,.60,6.15],
-    [.25,-.39,.18,.28,-.62,.73,4.4]
+    [-1.17,-.12,-.25,-.91,-.25,.44,8.4],
+    [-.88,.29,-.03,-.67,.50,.55,10.3],
+    [-.46,.43,.23,-.38,.63,.66,11.1],
+    [.03,.46,.36,-.09,.44,.89,8.5],
+    [.48,.38,.29,.32,.53,.79,12.3],
+    [.91,.21,.05,.73,.34,.60,9.5],
+    [1.15,-.13,-.22,.86,-.28,.45,8.7],
+    [.56,-.36,.12,.40,-.57,.70,10.4],
+    [-.43,-.41,.10,-.32,-.64,.69,9.2]
   ].map(([x,y,z,sx,sy,sz,len],j)=>{
     const root=new T.Vector3(x,y,z).multiplyScalar(displayRadius);
     const heading=new T.Vector3(sx,sy,sz).normalize();
     const side=new T.Vector3(-heading.y,heading.x,0).normalize();
     const lift=new T.Vector3().crossVectors(heading,side).normalize();
-    const length=displayRadius*len*.82;
+    const length=displayRadius*len;
     const path=new T.QuadraticBezierCurve3(new T.Vector3(),
-      heading.clone().multiplyScalar(.46*length).addScaledVector(side,.14*length*(j%2?1:-1)),
+      heading.clone().multiplyScalar(.46*length).addScaledVector(side,.19*length*(j%2?1:-1)),
       heading.clone().multiplyScalar(length).addScaledVector(lift,.13*length));
     const steps=13,sides=6;
-    const mesh=new T.TubeGeometry(path,steps,displayRadius*.26,sides,false);
+    const mesh=new T.TubeGeometry(path,steps,displayRadius*.34,sides,false);
     const attr=mesh.attributes.position;
     const flex=new Float32Array(attr.count*3),roll=new Float32Array(attr.count*3),reach=new Float32Array(attr.count*3);
     for(let i=0;i<=steps;i++){
       const u=i/steps,c=path.getPointAt(u);
-      const taper=Math.pow(1-u,.8)*.98+.02;
+      const taper=Math.pow(1-u,.50)*.96+.04;
       const bend=u*u*length*.32, twist=u*u*length*.23;
       for(let j=0;j<=sides;j++){
         const k=i*(sides+1)+j, b=k*3;
@@ -411,11 +414,17 @@ export function replayCrescimento(v,group,r){
         w.cone.quaternion.copy(w.filaments.quaternion);
         // Motion stays continuous across recorded axial steps. Individual
         // fingers curl and extend asynchronously from fixed membrane roots.
+        let clearance=Infinity;
+        for(let i=0;i<nearSoma.length;i++)if(r.units[i][0]<=t){
+          clearance=Math.min(clearance,nearSoma[i].distanceTo(w.tip.position)-rSoma);
+        }
+        const reach=Math.min(1,Math.max(0,(clearance/displayRadius-2)/20));
         w.filaments.children.forEach((f,k)=>{
+          f.scale.setScalar(reach);
           const phase=t*(1.35+.13*k)+k*2.41;
           const w0=f.morphTargetInfluences;
-          w0[0]=.85*Math.sin(phase)+Math.min(.18,w.turn*.65);
-          w0[1]=.70*Math.cos(phase*.81+k*.46);
+          w0[0]=1.05*Math.sin(phase)+Math.min(.18,w.turn*.65);
+          w0[1]=.89*Math.cos(phase*.81+k*.46);
           w0[2]=.12+.80*Math.sin(phase*.64+.41);
         });
       }
