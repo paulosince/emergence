@@ -15,7 +15,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=pin1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=explora1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -50,12 +50,13 @@ let t=0, playing=false, key=registry.inicial, model, previous=0, af=0, token=0, 
 audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFinite(audio.duration))model.duration=audio.duration;});
 let diagnosticMusic=0;
 const params=new URLSearchParams(location.search);
-const pilotRequested=params.get("piloto")==="vm";
+const explorationRequested=params.get("exploracao")==="1";
+const pilotRequested=!explorationRequested&&params.get("piloto")==="vm";
 const salaMode=params.get("sala");
 const growthProbe=params.get("crescimento")==="1";
 const onlyTransduction=params.get("transducao")==="1"||params.get("mapa")==="sdom";
 // V20 opens the last replay prepared for inspection, not the V18 soundtrack.
-const minutoRequested=!pilotRequested&&(salaMode==="minuto"||
+const minutoRequested=!explorationRequested&&!pilotRequested&&(salaMode==="minuto"||
   (salaMode!=="1"&&!growthProbe&&!onlyTransduction));
 const salaRequested=!pilotRequested&&(minutoRequested||salaMode==="1");
 const growthRequested=!pilotRequested&&(salaRequested||growthProbe);
@@ -112,10 +113,13 @@ function state(){
     title:obrasV18[model.transduction].titulo,credit:"Incidências da V18 agregadas por faixa · "+obrasV18[model.transduction].credito,
     source:model.transduction,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:webgl||projected,
     transduction:true,zoomLevel:scene.zoomLevel()};
+  if(model?.exploration)return {time:t,duration:model.duration,playing,
+    title:"Bancada local · exploração em passos",credit:"Entradas sintéticas, sem áudio · roxo: Upro e Uint · verde: glutamato · âmbar: ITS · sem conexão neste teste",
+    source:key,loading:false,sound:false,audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:false,growth:true,zoomLevel:scene.zoomLevel()};
   if(model?.growth)return {time:t,duration:model.duration,playing,
     title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
     credit:model.sala?(t<model.audioEnd?(minutoRequested?"Piloto · 1 min, fade no fim · verde: faixas amostradas":"Piloto · apresentação única · verde: incidências na cóclea"):
-      t<model.lateAt?"Silêncio externo · a espera está acelerada":"Atividade espontânea · a Ustr criadora ganha destaque antes da Uint"):
+      t<model.lateAt?"Silêncio externo · a espera está acelerada":"Rajadas instrumentais · glutamato verde · ITS âmbar · não mede conexão"):
       "Controle instrumental da PCRT · azul: Upro · verde: concentração de glutamato",
     source:key,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   if(info?.tipo==="atlas")return {time:0,duration:1,playing:false,title:pilotError?"Replay do piloto indisponível":growthError?"Registro de crescimento indisponível neste navegador":transError?"Não foi possível carregar a transdução":info.titulo,credit:info.credito,
@@ -140,6 +144,7 @@ function diagnose(){
 }
 function show(){
   if(!model)return;
+  if(model.exploration){scene.time(t/model.slow,t);return;}
   if(model.sala){
     const sim=t<model.audioEnd?t:t<model.lateAt? model.audioEnd+(t-model.audioEnd)*180:
       model.probeAt+(t-model.lateAt)/25;
@@ -168,7 +173,7 @@ function syncRate(){
 }
 function launchAudio(){
   audioError=false;
-  if(model?.pilot||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
+  if(model?.pilot||model?.exploration||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
   if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
@@ -230,7 +235,20 @@ async function choose(next){
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
     scene.setAtlasRegions(atlasRegions);scene.show(true);
-    if(pilotRequested){
+    if(explorationRequested){
+      try{
+        if(!webgl)throw Error("WebGL indisponível");
+        const trace=await get("exploracao-local.json?v=1");
+        if(n!==token)return;
+        if(trace.world!=="local-fixture")throw Error("Referencial da bancada inválido");
+        await scene.setGrowth(trace);
+        if(n!==token)return;
+        const slow=500;
+        model={growth:true,exploration:true,slow,duration:trace.duration_ms/1000*slow};
+        audio.removeAttribute("src");audio.load();
+        dom("#sala").disabled=true;dom("#coclea").disabled=true;show();
+      }catch(err){growthError=true;console.warn(err);}
+    }else if(pilotRequested){
       try{
         if(!webgl)throw Error("WebGL indisponível");
         await choosePilot("sintetico",n);

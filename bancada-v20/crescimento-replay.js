@@ -37,7 +37,10 @@ export function validarCrescimento(r){
      !Array.isArray(r.focus_mm)||r.focus_mm.length!==3||!r.focus_mm.every(Number.isFinite)||
      !Array.isArray(r.paths)||(r.paths.length===0&&!r.pilotSensor)||
      !r.paths.every(p=>ordered(p.points,4)&&p.points.length>=1)||
-     !ordered(r.releases,5)||!r.releases.every(x=>x[4]>0)||!ordered(r.units,4))
+     !ordered(r.releases,5)||!r.releases.every(x=>x[4]>0)||!ordered(r.units,4)||
+     (r.its_releases!=null&&(!ordered(r.its_releases,5)||!r.its_releases.every(x=>x[4]>0)))||
+     (r.extensions!=null&&(!Array.isArray(r.extensions)||!r.extensions.every(e=>
+       Number.isInteger(e.unit)&&r.units[e.unit]&&ordered(e.points,4)&&e.points.length>0&&e.points[0][0]>=r.units[e.unit][0]))))
     throw Error("Registro da formação inválido");
   return r;
 }
@@ -95,16 +98,20 @@ export function replayCrescimento(v,group,r){
       void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 n;
       void main(){vec3 u=normalize(n);float light=.28+.63*max(0.,dot(u,normalize(vec3(-.38,.66,.64))));
-        gl_FragColor=vec4(vec3(.34,.73,.96)*light+vec3(.035,.075,.10),1.);}`
+        gl_FragColor=vec4(vec3(.70,.42,.96)*light+vec3(.075,.035,.10),1.);}`
   });
-  const tipGeometry=new T.SphereGeometry(v.W_UPRO/2,8,6);
-  const wires=r.paths.map(({points:p})=>{
-    const w=volumeUpro(T,p,v.W_UPRO/2), tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
+  // Intentional display thickness only. Centerlines and hit radii are untouched.
+  const displayRadius=v.W_UPRO*1.1;
+  const tipGeometry=new T.SphereGeometry(displayRadius,10,8);
+  const wires=[...r.paths,...(r.extensions??[])].map(({points:p})=>{
+    const w=volumeUpro(T,p,displayRadius,10), tube=new T.Mesh(w.geometry,shell), tip=new T.Mesh(tipGeometry,shell);
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
     return {...w,tip,lastN:-1};
   });
-  const {radius_mm:radius,expiry_ms:expiry,decay_ms:decay}=r.release;
-  let cap=1;for(let j=0;j<r.releases.length;j++)cap=Math.max(cap,j+1-upper(r.releases,r.releases[j][0]-expiry));
+  function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
+  if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
+  
+  let cap=1;for(let j=0;j<rows.length;j++)cap=Math.max(cap,j+1-upper(rows,rows[j][0]-expiry));
   const centers=new Float32Array(cap*3), weights=new Float32Array(cap);
   const g=new T.InstancedBufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
@@ -115,7 +122,7 @@ export function replayCrescimento(v,group,r){
   // Integral of (1-r²/R²)^2 through the sphere, normalized by 16R/15.
   // It changes intensity with age/magnitude; the model does not expand R.
   const field=new T.Mesh(g,new T.ShaderMaterial({
-    uniforms:{radius:{value:radius}},
+    uniforms:{radius:{value:radius},tint:{value:new T.Vector3(...color)}},
     vertexShader:`attribute vec3 centro; attribute float massa; uniform float radius;
       varying vec3 vC,vRay; varying float vM;
       void main(){
@@ -125,7 +132,7 @@ export function replayCrescimento(v,group,r){
         p.xy+=position.xy*radius*guard;
         vC=c.xyz;vRay=p.xyz;vM=massa;gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader:`uniform float radius; varying vec3 vC,vRay; varying float vM;
+    fragmentShader:`uniform float radius;uniform vec3 tint; varying vec3 vC,vRay; varying float vM;
       void main(){
         vec3 ray=normalize(vRay);
         float along=dot(vC,ray);
@@ -133,13 +140,40 @@ export function replayCrescimento(v,group,r){
         float a=max(1.0-dot(delta,delta)/(radius*radius),0.0);
         if(a<=0.0||along<=0.0)discard;
         float intensity=vM*a*a*sqrt(a);
-        gl_FragColor=vec4(.22,1.0,.57,1.0-exp(-intensity*.68));
+        gl_FragColor=vec4(tint,1.0-exp(-intensity*2.5));
       }`,
     transparent:true, depthWrite:false, blending:T.AdditiveBlending
   }));
-  field.frustumCulled=false;layer.add(field);
-  const units=v.bolas(Float32Array.from(r.units.flatMap(p=>p.slice(1))),v.R_UINT,1.8,v.cor("--uint"),v.cor("--nova"));
-  units.luz.fill(.85);units.aLuz.needsUpdate=true;units.geometry.instanceCount=0;layer.add(units);
+  field.frustumCulled=false;field.renderOrder=5;layer.add(field);
+  return {update(t){
+    const end=upper(rows,t),start=upper(rows,t-expiry);
+    for(let j=start;j<end;j++){
+      const e=rows[j];centers[(j-start)*3]=e[1];centers[(j-start)*3+1]=e[2];centers[(j-start)*3+2]=e[3];
+      weights[j-start]=e[4]*Math.exp(-(t-e[0])/decay);
+    }
+    g.instanceCount=end-start;cc.needsUpdate=ww.needsUpdate=true;
+  },show(on){field.visible=on&&g.instanceCount>0;}};
+  }
+  const fields=[chemical(r.releases,r.release,[.21,1,.44])];
+  const its=r.its_releases??r.its;
+  // The historical sala traces store ITS event rows but not their kernel.
+  // Both room runners use C.its = .06 mm and the same 2 ms expiry/decay.
+  if(its?.length)fields.push(chemical(its,r.its_releases?r.its:{...r.release,radius_mm:.06},[1,.65,.14]));
+
+  // Sculpted soma: decorative envelope around the logged center, no implied branches.
+  const R=r.soma_radius_mm??v.R_UINT;
+  const soma=new T.SphereGeometry(R,24,16);
+  const a=soma.attributes.position;
+  for(let i=0;i<a.count;i++){
+    const x=a.getX(i)/R,y=a.getY(i)/R,z=a.getZ(i)/R;
+    const local=r.world==="local-fixture";
+    const q=1+(.105*Math.sin(4*x+2*y)*Math.cos(3*z-y)+.035*Math.sin(7*y+3*z))*(local?1-Math.max(x*x,y*y,z*z):1);
+    a.setXYZ(i,a.getX(i)*q,a.getY(i)*q*(local?1:.9),a.getZ(i)*q*(local?1:.95));
+  }
+  soma.computeVertexNormals();
+  const units=r.units.map(e=>{
+    const m=new T.Mesh(soma,shell);m.position.set(e[1],e[2],e[3]);m.visible=false;layer.add(m);return m;
+  });
   let last=-1;
   return {update(seconds){
     const t=seconds*1000;
@@ -149,16 +183,17 @@ export function replayCrescimento(v,group,r){
         w.geometry.setDrawRange(0,Math.max(0,n-1)*w.stride);
         w.tip.visible=n>0;if(n>0)w.tip.position.copy(w.centers[n-1]);
       }
-      units.geometry.instanceCount=upper(r.units,t);
-      const end=upper(r.releases,t),start=upper(r.releases,t-expiry);
-      for(let j=start;j<end;j++){
-        const e=r.releases[j];centers.set(e.slice(1,4),(j-start)*3);
-        weights[j-start]=e[4]*Math.exp(-(t-e[0])/decay);
-      }
-      g.instanceCount=end-start;cc.needsUpdate=ww.needsUpdate=true;last=t;
+      const born=upper(r.units,t);
+      units.forEach((unit,i)=>{unit.visible=i<born;});
+      fields.forEach(field=>field.update(t));last=t;
     }
-    // No chemical field shader outside the close structural view; it is not
-    // an acoustic particle emitter. The bench records no air propagation.
-    field.visible=g.instanceCount>0&&cameraEmCabeca(v.camera.position)&&v.camera.position.distanceTo(v.ctrl.target)<25;
+    // The recorded chemical signal is not an acoustic particle emitter.
+    const close=(r.world==="local-fixture"||cameraEmCabeca(v.camera.position))&&v.camera.position.distanceTo(v.ctrl.target)<25;
+    fields.forEach(field=>field.show(close));
+  },dispose(){
+    layer.removeFromParent();
+    const geometries=new Set(),materials=new Set();
+    layer.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
   }};
 }

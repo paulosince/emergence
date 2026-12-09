@@ -42,7 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
-  let growth=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null;
+  let growth=null, localGrowth=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
@@ -152,7 +152,15 @@ export async function createScene(placeholder) {
     ctrl.target.copy(target);camera.position.copy(target).addScaledVector(back,distance);
     ctrl.update();
   }
+  function focusGrowthFixture(){
+    const d=localGrowth.camera_span_mm;
+    overview=false;ctrl.target.fromArray(localGrowth.focus_mm);
+    const k=Math.max(1,1.2/Math.max(.35,camera.aspect));
+    camera.position.copy(ctrl.target).add(new THREE.Vector3(-.10,.28,1).multiplyScalar(d*k));
+    ctrl.update();schedule();
+  }
   function focus(name){
+    if(localGrowth){focusGrowthFixture();return;}
     if(atlasActive){overview=true;atlasFocus=name==="tronco"?"tronco":"mapa";atlas.focus(atlasFocus);schedule();return;}
     overview=name!=="sala";
     if(overview)fitBothNuclei();
@@ -191,6 +199,7 @@ export async function createScene(placeholder) {
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
+      growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=true;
       atlas?.carregarCriadoras([]);
       ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
@@ -219,8 +228,13 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import("./crescimento-replay.js?v=inspecao2");
-      transduction=null;growth=replayCrescimento(v,atlas.group,trace);
+      const {replayCrescimento}=await import("./crescimento-replay.js?v=explora1");
+      const local=trace.world==="local-fixture";
+      const next=replayCrescimento(v,local?cena:atlas.group,trace);
+      growth?.dispose();growth=next;transduction=null;
+      localGrowth=local?trace:null;
+      atlas.setVisible(!local);
+      if(local)focusGrowthFixture();
       atlas.carregarCriadoras(trace.meta?.positions_m?trace.units:[]);
       ctrl.growthFine=true;v.ajustarSensibilidadeCamera();
       schedule();
@@ -233,6 +247,7 @@ export async function createScene(placeholder) {
       ctrl.update();schedule();
     },
     setModel(m){
+      growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=false;
       ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(atlasActive){
