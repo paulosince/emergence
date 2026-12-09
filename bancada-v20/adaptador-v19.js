@@ -156,7 +156,12 @@ export async function createScene(placeholder) {
     const d=localGrowth.camera_span_mm;
     overview=false;ctrl.target.fromArray(localGrowth.focus_mm);
     const k=Math.max(1,1.2/Math.max(.35,camera.aspect));
-    camera.position.copy(ctrl.target).add(new THREE.Vector3(-.10,.28,1).multiplyScalar(d*k));
+    // Tilt the collision fixture enough to read the Z clearance between
+    // the ascending and descending shafts before the first orbit.
+    const view=localGrowth.fixture==="colisao-local"?
+      new THREE.Vector3(-.16,1.13,1).setLength(Math.hypot(.10,.28,1)):
+      new THREE.Vector3(-.10,.28,1);
+    camera.position.copy(ctrl.target).addScaledVector(view,d*k);
     ctrl.update();schedule();
   }
   function focus(name){
