@@ -113,7 +113,14 @@ export function replayCrescimento(v,group,r){
   group.add(layer);
   const shell=new T.ShaderMaterial({
     vertexShader:`varying vec3 n;
-      void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      #include <common>
+      #include <morphtarget_pars_vertex>
+      void main(){
+        #include <begin_vertex>
+        #include <morphtarget_vertex>
+        n=normalize(normalMatrix*normal);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);
+      }`,
     fragmentShader:`varying vec3 n;
       void main(){vec3 u=normalize(n);float light=.28+.63*max(0.,dot(u,normalize(vec3(-.38,.66,.64))));
         gl_FragColor=vec4(vec3(.70,.42,.96)*light+vec3(.075,.035,.10),1.);}`
@@ -124,41 +131,61 @@ export function replayCrescimento(v,group,r){
   // Growth-cone silhouette: rounded shoulders, taper into the logged shaft.
   // Local +z points along the last logged displacement. All dimensions here are visual.
   const growthCone=new T.LatheGeometry([
-    [.72,-4.3],[.88,-3.8],[1.02,-3],[1.23,-2.05],
-    [1.72,-1.1],[2.24,-.34],[2.05,.14],[1.23,.61],[0,.82]
+    [.91,-3.45],[.98,-2.85],[1.10,-2.0],[1.27,-1.26],
+    [1.54,-.60],[1.66,-.08],[1.39,.29],[.76,.52],[0,.68]
   ].map(([rad,z])=>new T.Vector2(rad*displayRadius,z*displayRadius)),16);
   growthCone.rotateX(Math.PI/2);
-  growthCone.scale(1,.58,1);
+  growthCone.scale(1,.50,1);
   const membrane=growthCone.getAttribute("position");
   for(let i=0;i<membrane.count;i++){
     const k=membrane.getZ(i)/displayRadius;
     const x=membrane.getX(i)/displayRadius,y=membrane.getY(i)/displayRadius;
-    const grain=1-.15*Math.pow(.5+.5*Math.cos(4.6*k+1.3*Math.atan2(y,x)),5);
-    membrane.setX(i,(x*grain+.26*Math.exp(-.6*(k+.45)**2))*displayRadius);
+    const grain=1-.085*Math.pow(.5+.5*Math.cos(4.6*k+1.3*Math.atan2(y,x)),5);
+    membrane.setX(i,(x*grain+.13*Math.exp(-.6*(k+.45)**2))*displayRadius);
     membrane.setY(i,y*grain*displayRadius);
   }
   growthCone.computeVertexNormals();
   // Cosmetic silhouette only. No data is written and no shaft is recorded.
   // Each set uses one shared geometry, posed by the last recorded displacement.
-  const filamentMaterial=new T.MeshBasicMaterial({color:0xa989ca});
-  const filamentShapes=Array.from({length:6},(_,j)=>{
-    const a=j*2.39996323+.38, side=new T.Vector3(Math.cos(a),Math.sin(a),0);
-    const length=displayRadius*[1.28,2.75,1.7,3.4,2.34,1.62][j];
-    const pitch=[.75,.47,1.04,.57,-.16,.15][j];
-    const path=new T.QuadraticBezierCurve3(
-      side.clone().multiplyScalar(displayRadius*1.42).setZ(displayRadius*.08),
-      side.clone().multiplyScalar(length*.67).setZ(length*(pitch*.55+.11)),
-      side.clone().multiplyScalar(length).setZ(length*pitch));
-    const mesh=new T.TubeGeometry(path,6,displayRadius*.15,5,false);
+  // Longer asymmetric feelers, animated in their own phase. These are visual
+  // membrane shapes only: never feed their length or pose to PCRT.
+  const filamentShapes=[
+    [-1.10,-.04,-.20,-.87,-.28,.55,6.8],
+    [-.63,.35,.17,-.42,.38,.83,8.0],
+    [.02,.47,.35,-.12,.69,.49,5.1],
+    [.56,.33,.18,.40,.32,.88,9.0],
+    [1.08,-.05,-.17,.85,-.24,.60,6.15],
+    [.25,-.39,.18,.28,-.62,.73,4.4]
+  ].map(([x,y,z,sx,sy,sz,len],j)=>{
+    const root=new T.Vector3(x,y,z).multiplyScalar(displayRadius);
+    const heading=new T.Vector3(sx,sy,sz).normalize();
+    const side=new T.Vector3(-heading.y,heading.x,0).normalize();
+    const lift=new T.Vector3().crossVectors(heading,side).normalize();
+    const length=displayRadius*len*.82;
+    const path=new T.QuadraticBezierCurve3(new T.Vector3(),
+      heading.clone().multiplyScalar(.46*length).addScaledVector(side,.14*length*(j%2?1:-1)),
+      heading.clone().multiplyScalar(length).addScaledVector(lift,.13*length));
+    const steps=13,sides=6;
+    const mesh=new T.TubeGeometry(path,steps,displayRadius*.26,sides,false);
     const attr=mesh.attributes.position;
-    for(let i=0;i<=6;i++){
-      const c=path.getPointAt(i/6), fall=1-.98*i/6;
-      for(let j=0;j<=5;j++){
-        const k=i*6+j;
-        attr.setXYZ(k,c.x+(attr.getX(k)-c.x)*fall,c.y+(attr.getY(k)-c.y)*fall,c.z+(attr.getZ(k)-c.z)*fall);
+    const flex=new Float32Array(attr.count*3),roll=new Float32Array(attr.count*3),reach=new Float32Array(attr.count*3);
+    for(let i=0;i<=steps;i++){
+      const u=i/steps,c=path.getPointAt(u);
+      const taper=Math.pow(1-u,.8)*.98+.02;
+      const bend=u*u*length*.32, twist=u*u*length*.23;
+      for(let j=0;j<=sides;j++){
+        const k=i*(sides+1)+j, b=k*3;
+        attr.setXYZ(k,c.x+(attr.getX(k)-c.x)*taper,c.y+(attr.getY(k)-c.y)*taper,c.z+(attr.getZ(k)-c.z)*taper);
+        flex[b]=side.x*bend;flex[b+1]=side.y*bend;flex[b+2]=side.z*bend;
+        roll[b]=lift.x*twist;roll[b+1]=lift.y*twist;roll[b+2]=lift.z*twist;
+        reach[b]=c.x*.46;reach[b+1]=c.y*.46;reach[b+2]=c.z*.46;
       }
     }
-    return mesh;
+    mesh.computeVertexNormals();
+    mesh.morphTargetsRelative=true;
+    const morph=data=>new T.Float32BufferAttribute(data,3);
+    mesh.morphAttributes.position=[morph(flex),morph(roll),morph(reach)];
+    return {mesh,root};
   });
   const z=new T.Vector3(0,0,1), direction=new T.Vector3(), prior=new T.Vector3();
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
@@ -175,7 +202,7 @@ export function replayCrescimento(v,group,r){
     if(filaments){
       cone.visible=false;layer.add(cone);
       filaments.visible=false;
-      for(const shape of filamentShapes)filaments.add(new T.Mesh(shape,filamentMaterial));
+      for(const {mesh,root} of filamentShapes){const f=new T.Mesh(mesh,shell);f.position.copy(root);f.frustumCulled=false;filaments.add(f);}
       layer.add(filaments);
     }
     return {...w,tip,cone,filaments,displayFree:false,turn:0,lastN:-1};
@@ -199,7 +226,7 @@ export function replayCrescimento(v,group,r){
       varying vec3 vC,vRay; varying float vM,vR,vAge;
       void main(){
         vec4 c=modelViewMatrix*vec4(centro,1.0);
-        float R=radius*mix(.15,1.0,sqrt(idade));
+        float R=radius*mix(.45,1.0,sqrt(idade));
         vec4 p=c;
         float guard=(-c.z>R)?(length(c.xyz)+R)/max(.0001,-c.z-R):1.0;
         p.xy+=position.xy*R*guard;
@@ -214,9 +241,12 @@ export function replayCrescimento(v,group,r){
         if(a<=0.0||along<=0.0)discard;
         float chord=sqrt(a);
         vec3 p=q+ray*(chord*.35);
-        float folds=.62+.19*sin(dot(p,vec3(15.1,8.7,11.4))+2.*vAge)
-                         +.15*sin(dot(p,vec3(-5.8,20.4,-10.1))-3.*vAge);
-        float opacity=.41*(1.0-exp(-vM))*pow(1.-vAge,1.25)*a*chord*folds;
+        float folds=.80+.11*sin(dot(p,vec3(6.1,4.7,5.4))+vAge)
+                         +.08*sin(dot(p,vec3(-5.8,7.4,-4.1))-vAge);
+        // Smooth the *display* inside each active release, not its timing,
+        // range or sampling. No fog before first release or after expiry.
+        float envelope=smoothstep(0.,.28,vAge)*(1.-smoothstep(.46,1.,vAge));
+        float opacity=.31*(1.0-exp(-vM))*envelope*a*chord*folds;
         gl_FragColor=vec4(tint,opacity);
       }`,
     transparent:true, depthWrite:false, blending:T.NormalBlending
@@ -246,10 +276,11 @@ export function replayCrescimento(v,group,r){
     // Puckered, directional pull in the membrane. Recorded receptor points
     // stay at radius R; no cosmetic protrusion is added as a connection.
     const axisFade=Math.pow(Math.max(0,1-Math.max(x*x,y*y,z*z)-1e-6),.66);
-    const lobe=Math.sin(3.5*x+2.7*y)*Math.cos(3.6*z-y);
-    const pleat=Math.pow(.5+.5*Math.cos(14*x+5*y-9*z+1.2*lobe),5);
-    const q=1+axisFade*(.42*lobe-.37*y*y+.17*Math.sin(5*y+4*z)-.19*pleat);
-    a.setXYZ(i,R*(x*q+.24*axisFade*(z*z-y*y)),R*y*q,R*z*q);
+    // Unitary, smooth, slightly pinched body. Pull the shoulder towards
+    // the longer axis instead of sculpting multiple lobes.
+    const shoulder=-.26+.24*Math.sin(2.3*y+1.1*x)-.18*z*z+.10*x*z;
+    const q=1+axisFade*shoulder;
+    a.setXYZ(i,R*(x*q+.19*axisFade*y),R*y*q*(1+.51*axisFade),R*z*q*(1-.28*axisFade));
   }
   soma.computeVertexNormals();
   const units=r.units.map(e=>{
@@ -292,15 +323,14 @@ export function replayCrescimento(v,group,r){
       if(active){
         w.cone.position.copy(w.filaments.position);
         w.cone.quaternion.copy(w.filaments.quaternion);
-        // Visual opening and closing only, synchronized to recorded steps.
-        const previous=w.points[w.lastN-2][0];
-        const p=Math.max(0,Math.min(1,(t-lastPoint[0])/Math.max(.1,lastPoint[0]-previous)));
+        // Motion stays continuous across recorded axial steps. Individual
+        // fingers curl and extend asynchronously from fixed membrane roots.
         w.filaments.children.forEach((f,k)=>{
-          const envelope=Math.sin(Math.PI*Math.min(1,p*(1+.08*k)));
-          const extension=.36+.47*envelope+(k%2?.09:0)+Math.min(.22,w.turn*.9);
-          // Keep filament roots linked to the widened membrane as their ends flex.
-          f.scale.set(.84+.2*extension,.60+.25*extension,.64+.44*extension);
-          f.rotation.z=Math.sin((p+k*.17)*Math.PI*2)*.13;
+          const phase=t*(1.35+.13*k)+k*2.41;
+          const w0=f.morphTargetInfluences;
+          w0[0]=.85*Math.sin(phase)+Math.min(.18,w.turn*.65);
+          w0[1]=.70*Math.cos(phase*.81+k*.46);
+          w0[2]=.12+.80*Math.sin(phase*.64+.41);
         });
       }
     }

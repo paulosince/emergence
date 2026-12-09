@@ -15,7 +15,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=fosco1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=dedos1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -114,7 +114,7 @@ function state(){
     source:model.transduction,loading:false,sound,audioPlaying:!audio.paused,audioError,atlasRegions,atlasAvailable:webgl||projected,
     transduction:true,zoomLevel:scene.zoomLevel()};
   if(model?.exploration)return {time:t,duration:model.duration,playing,
-    title:"Bancada local · exploração em passos",credit:"Entradas sintéticas, sem áudio · roxo: Upro e Uint · verde: glutamato · âmbar: ITS · dispersão ilustrada · sem conexão neste teste",
+    title:"Bancada local · exploração em passos",credit:"Entradas sintéticas, sem áudio · roxo: Upro e Uint · verde: glutamato · âmbar: ITS · névoa ilustrativa de liberações discretas · sem conexão neste teste",
     source:key,loading:false,sound:false,audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:false,growth:true,zoomLevel:scene.zoomLevel()};
   if(model?.growth)return {time:t,duration:model.duration,playing,
     title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
