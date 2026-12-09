@@ -106,13 +106,14 @@ export function replayCrescimento(v,group,r){
   // Cosmetic silhouette only. No data is written and no shaft is recorded.
   // Each set uses one shared geometry, posed by the last recorded displacement.
   const filamentMaterial=new T.MeshBasicMaterial({color:0xa989ca});
-  const filamentShapes=Array.from({length:4},(_,j)=>{
-    const a=j*Math.PI/2+.38, side=new T.Vector3(Math.cos(a),Math.sin(a),0);
-    const length=displayRadius*(1.9+.3*(j%3));
+  const filamentShapes=Array.from({length:6},(_,j)=>{
+    const a=j*2.39996323+.38, side=new T.Vector3(Math.cos(a),Math.sin(a),0);
+    const length=displayRadius*[1.28,2.75,1.7,3.4,2.34,1.62][j];
+    const pitch=[.75,.47,1.04,.57,-.16,.15][j];
     const path=new T.QuadraticBezierCurve3(
       side.clone().multiplyScalar(displayRadius*.62).setZ(displayRadius*.65),
-      side.clone().multiplyScalar(length*.67).setZ(length*.76),
-      side.clone().multiplyScalar(length).setZ(length*1.05));
+      side.clone().multiplyScalar(length*.67).setZ(length*(pitch*.55+.11)),
+      side.clone().multiplyScalar(length).setZ(length*pitch));
     const mesh=new T.TubeGeometry(path,6,displayRadius*.15,5,false);
     const attr=mesh.attributes.position;
     for(let i=0;i<=6;i++){
@@ -124,7 +125,7 @@ export function replayCrescimento(v,group,r){
     }
     return mesh;
   });
-  const z=new T.Vector3(0,0,1), direction=new T.Vector3();
+  const z=new T.Vector3(0,0,1), direction=new T.Vector3(), prior=new T.Vector3();
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
   const wires=[...r.paths,...(r.extensions??[])].map(({points:p},i)=>{
@@ -136,7 +137,7 @@ export function replayCrescimento(v,group,r){
       for(const shape of filamentShapes)filaments.add(new T.Mesh(shape,filamentMaterial));
       layer.add(filaments);
     }
-    return {...w,tip,filaments,displayFree:false,lastN:-1};
+    return {...w,tip,filaments,displayFree:false,turn:0,lastN:-1};
   });
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
@@ -218,6 +219,7 @@ export function replayCrescimento(v,group,r){
           if(n>=2&&n<w.points.length&&!nearSoma.some((c,i)=>
             r.units[i][0]<=t&&c.distanceToSquared(w.tip.position)<(rSoma+displayRadius*6)**2)){
             direction.subVectors(w.centers[n-1],w.centers[n-2]).normalize();
+            w.turn=n>2?1-Math.max(-1,Math.min(1,prior.subVectors(w.centers[n-2],w.centers[n-3]).normalize().dot(direction))):0;
             w.filaments.position.copy(w.tip.position);
             w.filaments.quaternion.setFromUnitVectors(z,direction);
             w.displayFree=true;
@@ -235,6 +237,15 @@ export function replayCrescimento(v,group,r){
     for(const w of wires)if(w.filaments){
       const lastPoint=w.points[w.lastN-1];
       w.filaments.visible=inspect&&w.displayFree&&!!lastPoint&&t-lastPoint[0]<=Math.max(1.2,(r.chunk_ms??0)*1.5);
+      if(w.filaments.visible){
+        // Visual opening and closing only, synchronized to recorded steps.
+        const previous=w.points[w.lastN-2][0];
+        const p=Math.max(0,Math.min(1,(t-lastPoint[0])/Math.max(.1,lastPoint[0]-previous)));
+        w.filaments.children.forEach((f,k)=>{
+          const envelope=Math.sin(Math.PI*Math.min(1,p*(1+.08*k)));
+          f.scale.setScalar(.44+.45*envelope+(k%2?.09:0)+Math.min(.22,w.turn*.9));
+        });
+      }
     }
   },dispose(){
     layer.removeFromParent();
