@@ -149,7 +149,7 @@ function renderPanel(key){
     if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
   }else if(key==="config"){
     if(api.state().readOnly){
-      const atlas=pills(l.zoom,innerAll("#tudo,#tronco,#menos,#mais"));
+      const atlas=pills(l.zoom,innerAll("#tudo,#coclea,#tronco,#menos,#mais"));
       if(atlas)sheetContent.append(atlas);
       sheetContent.append(note(document.documentElement.lang==="en"
         ?"Anatomical map, no simulation. *Cochlear nuclei and robotic hearing hardware are reference landmarks, not measured neonatal positions."

@@ -1,3 +1,4 @@
+import {modoV20} from "./modo-v20.js";
 import {loadCochlearReference} from "./geometria-coclear.js";
 import {mapaSdom2D} from "./mapa-sdom-2d.js?v=34";
 import {obrasV18,lerTransducaoV18} from "./transducao-v18.js?v=2";
@@ -49,21 +50,8 @@ audio.hidden=true;document.body.append(audio);
 let t=0, playing=false, key=registry.inicial, model, previous=0, af=0, token=0, sound=true,audioError=false;
 audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFinite(audio.duration))model.duration=audio.duration;});
 let diagnosticMusic=0;
-const params=new URLSearchParams(location.search);
-const collisionRequested=params.get("exploracao")==="colisao";
-const tactileRequested=params.get("exploracao")==="tateio";
-const correctedRequested=params.get("exploracao")==="1";
-const historicRequested=params.get("exploracao")==="historico";
-const explorationRequested=tactileRequested||collisionRequested||correctedRequested||historicRequested;
-const pilotRequested=!explorationRequested&&params.get("piloto")==="vm";
-const salaMode=params.get("sala");
-const growthProbe=params.get("crescimento")==="1";
-const onlyTransduction=params.get("transducao")==="1"||params.get("mapa")==="sdom";
-// V20 opens the last replay prepared for inspection, not the V18 soundtrack.
-const minutoRequested=!explorationRequested&&!pilotRequested&&(salaMode==="minuto"||
-  (salaMode!=="1"&&!growthProbe&&!onlyTransduction));
-const salaRequested=!pilotRequested&&(minutoRequested||salaMode==="1");
-const growthRequested=!pilotRequested&&(salaRequested||growthProbe);
+const {collisionRequested,tactileRequested,correctedRequested,explorationRequested,
+  pilotRequested,minutoRequested,salaRequested,growthRequested,onlyTransduction}=modoV20(new URLSearchParams(location.search));
 async function carregarSalaMinuto(){
   const trace=await get("sala-minuto.json.gz");
   if(!Number.isInteger(trace.release_parts)||trace.release_parts<1||trace.release_parts>16)throw Error("Registro incompleto");
@@ -293,7 +281,10 @@ async function choose(next){
     }else{
       if(!webgl||!scene.focusCochlea)dom("#coclea").disabled=true;
       dom("#sala").disabled=true;
-      try{await chooseV18("bach",n);}catch(err){if(n===token)transError=true;console.warn(err);}
+      // The atlas alone is the initial state; no audio or growth record is loaded.
+      if(onlyTransduction){
+        try{await chooseV18("bach",n);}catch(err){if(n===token)transError=true;console.warn(err);}
+      }
     }
     window.dispatchEvent(new Event("emergence-v18-ready"));
     return;
@@ -318,7 +309,7 @@ if(pilotRequested)for(const [id,[title]] of Object.entries(pilotLabels)){
   const b=document.createElement("button");b.type="button";b.textContent=title;b.dataset.obra=id;
   b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
 }
-if(!growthRequested&&!pilotRequested)for(const [id,info] of Object.entries(obrasV18)){
+if(onlyTransduction)for(const [id,info] of Object.entries(obrasV18)){
   const b=document.createElement("button");b.type="button";b.textContent=info.titulo;b.dataset.obra=id;
   b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
 }
