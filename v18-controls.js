@@ -135,7 +135,8 @@ function versionPicker(api){
   const current=api.version();
   list.append(new Option(en?"V20 · Anatomical atlas":"V20 · Atlas anatômico","v20"),
     new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
-    new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"));
+    new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"),
+    new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"));
   if(!current){
     const legacy=new Option(en?"Current demo":"Demonstração atual","");
     legacy.disabled=true;list.prepend(legacy);
@@ -166,10 +167,10 @@ function renderPanel(key){
     const list=document.createElement("select");
     for(const [i,selector] of ['[aria-label="Obra"] [data-obra]','[aria-label="Bateria de testes"] [data-obra]'].entries()){
       const group=document.createElement("optgroup");group.label=i?l.tests:l.works;
-      const version=api.version?.(), prefix={"v20.1":"disputa-","v20.2":"nasce-"}[version];
+      const version=api.version?.(), prefix={"v20.1":"disputa-","v20.2":"nasce-","v20.3":"auditivo-"}[version];
       for(const b of innerAll(selector)){
         const id=b.dataset.obra;
-        if(v20On()&&(prefix?!id.startsWith(prefix):/^(disputa|nasce)-/.test(id)))continue;
+        if(v20On()&&(prefix?!id.startsWith(prefix):/^(disputa|nasce|auditivo)-/.test(id)))continue;
         group.append(new Option(b.textContent,id));
       }
       list.append(group);
@@ -199,7 +200,7 @@ function renderPanel(key){
     const ear=pills(l.ear,innerAll("[data-ouvido]"));
     if(ear)sheetContent.append(ear);
     sheetContent.append(namedSelect(l.speed,copySelect(inner("#vel"))));
-    const zoom=pills(l.zoom,innerAll(api.state().transduction?"#menos,#mais,#tudo,#coclea,#tronco":"#menos,#mais,#tudo,#sala"));
+    const zoom=pills(l.zoom,innerAll(api.version?.()==="v20.3"?"#menos,#mais,#tudo,#coclea,#nucleo-e,#nucleo-d":api.state().transduction?"#menos,#mais,#tudo,#coclea,#tronco":"#menos,#mais,#tudo,#sala"));
     const bands=pills(l.bands,innerAll("#destaques button"));
     if(zoom)sheetContent.append(zoom);
     if(bands)sheetContent.append(bands);

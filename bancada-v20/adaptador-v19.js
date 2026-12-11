@@ -256,22 +256,22 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import("./crescimento-replay.js?v=geometria1");
+      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=ensaio203r1":"./crescimento-replay.js?v=geometria1");
       const local=trace.world==="local-fixture";
       const next=replayCrescimento(v,local?cena:atlas.group,trace);
       growth?.dispose();growth=next;transduction=null;
       localGrowth=local?trace:null;
       atlas.setVisible(!local);
       if(local)focusGrowthFixture();
-      atlas.carregarCriadoras(trace.meta?.positions_m?trace.units:[]);
-      ctrl.localGrowthNavigation=local;ctrl.growthFine=true;v.ajustarSensibilidadeCamera();
+      atlas.carregarCriadoras(trace.criacao?.map(e=>[e.t,...e.ustr])??(trace.meta?.positions_m?trace.units:[]));
+      ctrl.localGrowthNavigation=local;ctrl.growthFine=trace.fixture!=="v203-auditivo";v.ajustarSensibilidadeCamera();
       schedule();
     },
-    inspectGrowth(p){
+    inspectGrowth(p,close=false){
       if(!growth)return;
       overview=false;
       ctrl.target.fromArray(p);
-      camera.position.copy(ctrl.target).add(new THREE.Vector3(-.64,1.4,2.4));
+      camera.position.copy(ctrl.target).add(new THREE.Vector3(...(close?[-.060,.07,.22]:[-.64,1.4,2.4])));
       ctrl.update();schedule();
     },
     setModel(m){

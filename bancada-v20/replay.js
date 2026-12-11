@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=broto1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=ensaio203r1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -52,11 +52,10 @@ audio.addEventListener("loadedmetadata",()=>{if(model?.diagnostic&&Number.isFini
 let diagnosticMusic=0;
 const {collisionRequested,tactileRequested,correctedRequested,explorationRequested,
   pilotRequested,minutoRequested,salaRequested,growthRequested,onlyTransduction}=modoV20(new URLSearchParams(location.search));
-async function carregarSalaMinuto(){
-  const trace=await get("sala-minuto.json.gz");
+async function signalParts(trace,base){
   if(!Number.isInteger(trace.release_parts)||trace.release_parts<1||trace.release_parts>16)throw Error("Registro incompleto");
   const parts=await Promise.all(Array.from({length:trace.release_parts},async (_,i)=>{
-    const response=await fetch(new URL(`sala-minuto-sinais-${i}.bin.gz`,import.meta.url));
+    const response=await fetch(new URL(`${base}-sinais-${i}.bin.gz`,import.meta.url));
     if(!response.ok)throw Error("Sinais não disponíveis");
     const bytes=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     if(bytes.byteLength%40)throw Error("Registro truncado");
@@ -64,9 +63,77 @@ async function carregarSalaMinuto(){
     for(let t=0;t<bytes.byteLength;t+=40)rows.push(Array.from({length:5},(_,j)=>v.getFloat64(t+8*j,true)));
     return rows;
   }));
-  trace.releases=parts.flat();
-  if(trace.releases.length!==trace.release_count)throw Error("Contagem de sinais inválida");
+  const rows=parts.flat();
+  if(rows.length!==trace.release_count)throw Error("Contagem de sinais inválida");
+  return rows;
+}
+async function carregarSalaMinuto(){
+  const trace=await get("sala-minuto.json.gz");
+  trace.releases=await signalParts(trace,"sala-minuto");
   return trace;
+}
+const AUDITIVO={
+  "auditivo-com-guia":"Mozart · Com guiamento local",
+  "auditivo-sem-guia":"Mozart · Controle sem guiamento das Ustrs"
+};
+let auditivo;
+function prepararAuditivo(){
+  return auditivo??=(async()=>{
+    const data=await get("v203r1-auditivo.json.gz");
+    if(data.schema!=="emergence.v20.3.v1"||!Object.keys(AUDITIVO).every(k=>data.cases[k]?.meta?.room_audio_sha==="44ffb7671784ac6286ac0dddbece3e49594565dd4f379c1765bae1c78541f7a6"))
+      throw Error("Registro auditivo inválido");
+    data.common=await signalParts(data,"v203r1");
+    for(const [id,name] of Object.entries(AUDITIVO)){
+      const b=document.createElement("button");
+      b.type="button";b.textContent=name;b.dataset.obra=id;
+      b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
+    }
+    return data;
+  })().catch(e=>{auditivo=null;throw e;});
+}
+function timeSala(m,s){
+  if(s<m.audioEnd)return s;
+  if(s<m.lateAt)return m.audioEnd+(s-m.audioEnd)*180;
+  let elapsed=s-m.lateAt;
+  for(const {start,len,extra} of m.birthPacing??[]){
+    const where=(start-m.probeAt)*25;
+    if(elapsed<where)break;
+    if(elapsed<where+len*25+extra)return start+len*(elapsed-where)/(len*25+extra);
+    elapsed-=extra;
+  }
+  return m.probeAt+elapsed/25;
+}
+async function chooseAuditivo(id,n){
+  const data=await prepararAuditivo();
+  if(n!==token)return;
+  const run=data.cases[id],trace={...run,releases:data.common.concat(run.releases)};
+  await scene.setGrowth(trace);
+  if(n!==token)return;
+  const audioEnd=run.audio_s,probeAt=run.auditoria.phase_start_ms/1000,lateAt=audioEnd+(probeAt-audioEnd)/180;
+  // Lengthen only the replay clock at each recorded birth; the same mapping
+  // drives motion, fields, the event counter and seek. Audio ends before it.
+  const birthPacing=[];
+  for(const e of run.criacao){
+    const start=e.quadros[0][0]/1000,end=e.quadros.at(-1)[0]/1000;
+    const prev=birthPacing.at(-1),len=end-start;
+    if(!Number.isFinite(start)||!(len>0)||start<probeAt)throw Error("Nascimento fora do relógio");
+    if(prev&&prev.start+prev.len>start)prev.len=Math.max(prev.len,end-prev.start);
+    else birthPacing.push({start,len,extra:2.4});
+  }
+  model={growth:true,sala:true,auditivo:id,trace:run,audioEnd,probeAt,lateAt,birthPacing,
+    duration:lateAt+25*(run.duration_ms/1000-probeAt)+birthPacing.reduce((sum,x)=>sum+x.extra,0)};
+  t=0;audioError=false;audio.src=new URL("sala-minuto.mp3",import.meta.url).href;
+  dom("#sala").disabled=true;
+  const NF=run.green[0].length;
+  const green=run.green.map(frames=>{
+    const packed=new Float32Array(NF*64);
+    frames.forEach((values,i)=>run.green_bands.forEach((band,k)=>{packed[i*64+band]=values[k];}));
+    return packed;
+  });
+  scene.setTransduction({NF,FR:1/run.green_fps,dur:audioEnd,green,CAN:new Uint8Array(NF*2),
+    som:[new Uint8Array(NF*64),new Uint8Array(NF*64)]});
+  for(const b of dom("#obras").querySelectorAll("[data-obra]"))b.setAttribute("aria-pressed",String(b.dataset.obra===id));
+  show();
 }
 const pilotLabels={
   sintetico:["Piloto VM · Carga sintética","Glutamato reposicionado só para medir custo; âmbar: sensor detectou. Sem crescimento ou conexão."],
@@ -172,6 +239,18 @@ function state(){
   if(model?.exploration)return {time:t,duration:model.duration,playing,
     title:model.corrected?"Bancada local · geometria com colisão":model.tactile?"Bancada local · tateio tridimensional":model.collision?"Bancada local · exclusão de volume":"Bancada local · exploração em passos",credit:model.corrected?"Trajetórias recalculadas · camada passiva da Uint · filopódios das Upros ilustrativos · sem áudio · conexão não avaliada":model.tactile?"Exploração em passos curtos · camada passiva da Uint · cores distinguem Upros · sem áudio nem teste de aceite":model.collision?"Três testes: soma, cruzamento perpendicular e encontro de frente · cores distinguem Upros, não conexões · sem áudio nem teste de aceite":"Entradas sintéticas, sem áudio · roxo: Upro e Uint · verde: glutamato · âmbar: ITS · névoa ilustrativa de liberações discretas · sem conexão neste teste",
     source:key,loading:false,sound:false,audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:false,growth:true,zoomLevel:scene.zoomLevel()};
+  if(model?.auditivo){
+    const m=model, ms=timeSala(m,t)*1000, local=ms-m.probeAt*1000;
+    const born=m.trace.units.filter(x=>x[0]<=ms).length;
+    const paths=m.trace.paths.filter(x=>x.points[0][0]<=ms).length;
+    const num=k=>m.trace.eventos_locais.filter(x=>x[0]<=local&&x[1]===k).length;
+    const arrived=m.trace.chegadas_uint.filter(x=>x[0]<=local).length;
+    return {time:t,duration:m.duration,playing,title:"V20.3 · "+AUDITIVO[m.auditivo],
+      credit:`${paths} Upros · ${born} Uints · ${num("contato")} contatos · ${num("aceite")} aceites · ${arrived} chegadas à Uint. `+
+        (t<m.audioEnd?"Uma apresentação; seis pontos por cóclea.":t<m.lateAt?"Silêncio externo; espera acelerada.":"Rajadas espontâneas instrumentais após o som."),
+      source:m.auditivo,loading:false,sound,audioPlaying:!audio.paused,audioError,
+      atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
+  }
   if(model?.growth)return {time:t,duration:model.duration,playing,
     title:model.sala?"Mozart · Sala simulada · mais perto à esquerda":"Mozart · Crescimento das Upros",
     credit:model.sala?(t<model.audioEnd?(minutoRequested?"Piloto · 1 min, fade no fim · verde: faixas amostradas":"Piloto · apresentação única · verde: incidências na cóclea"):
@@ -202,8 +281,7 @@ function show(){
   if(!model)return;
   if(model.exploration){scene.time(t/model.slow,t);return;}
   if(model.sala){
-    const sim=t<model.audioEnd?t:t<model.lateAt? model.audioEnd+(t-model.audioEnd)*180:
-      model.probeAt+(t-model.lateAt)/25;
+    const sim=timeSala(model,t);
     scene.time(sim,t);return;
   }
   if(model.growth||model.transduction||model.pilot){scene.time(t,t);return;}
@@ -271,6 +349,7 @@ async function choosePilot(id,n){
   show();
 }
 async function choose(next,version){
+  if(model?.auditivo&&Object.hasOwn(AUDITIVO,next)){const n=++token;pause();return chooseAuditivo(next,n);}
   if(model?.nascimento&&birthData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseNascimento(next,n);}
   if(model?.dispute&&disputeData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseDispute(next,n);}
   if(pilotRequested&&Object.hasOwn(pilotLabels,next)&&model?.pilot){const n=++token;pause();return choosePilot(next,n);}
@@ -297,6 +376,9 @@ async function choose(next,version){
       dom("#coclea").disabled=!webgl||!scene.focusCochlea;
       dom("#sala").disabled=true;
       audio.removeAttribute("src");audio.load();
+    }else if(version==="v20.3"){
+      dom("#coclea").disabled=false;
+      await chooseAuditivo("auditivo-com-guia",n);
     }else if(version==="v20.2"){
       dom("#coclea").disabled=false;
       dom("#sala").disabled=true;
@@ -438,12 +520,12 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
     else token++;
   },
-  version(){return model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},
+  version(){return model?.auditivo?"v20.3":model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},
   async selectVersion(version){
-    if(!["v20","v20.1","v20.2"].includes(version))throw Error("Versão indisponível");
+    if(!["v20","v20.1","v20.2","v20.3"].includes(version))throw Error("Versão indisponível");
     if(version!=="v20"){
       if(!webgl)throw Error("A bancada requer WebGL");
-      await (version==="v20.2"?prepareNascimento():prepareDisputes());
+      await (version==="v20.3"?prepararAuditivo():version==="v20.2"?prepareNascimento():prepareDisputes());
     }
     growthError=false;pilotError=false;transError=false;
     await choose("sdom-mapa",version);

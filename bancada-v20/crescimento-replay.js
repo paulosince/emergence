@@ -138,6 +138,11 @@ export function replayCrescimento(v,group,r){
   ].map(([rad,z])=>new T.Vector2(rad*displayRadius,z*displayRadius)),16);
   growthCone.rotateX(Math.PI/2);
   growthCone.scale(1,.50,1);
+  const tip203=r.fixture==="v203-auditivo"?new T.LatheGeometry([
+    [.88,-2.7],[.97,-1.8],[1.14,-.85],[1.52,-.22],[1.64,.02],
+    [1.56,.16],[1.37,.11],[.88,-.08],[.34,-.32],[0,-.38]
+  ].map(([rad,z])=>new T.Vector2(rad*displayRadius,z*displayRadius)),20):null;
+  tip203?.rotateX(Math.PI/2);
   const membrane=growthCone.getAttribute("position");
   for(let i=0;i<membrane.count;i++){
     const k=membrane.getZ(i)/displayRadius;
@@ -210,11 +215,11 @@ export function replayCrescimento(v,group,r){
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
     }):shell;
-    const tube=new T.Mesh(w.geometry,coat), tip=new T.Mesh(tipGeometry,coat);
+    const tube=new T.Mesh(w.geometry,coat), tip=new T.Mesh(!extending&&tip203?tip203:tipGeometry,coat);
     if(extending)tip.scale.setScalar(.34);
     else if(corrected)tip.scale.setScalar(Math.min(1,r.shaft_radius_mm/displayRadius));
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
-    const filaments=extending||benchmarkCollision?null:new T.Group();
+    const filaments=extending||benchmarkCollision||r.fixture==="v203-auditivo"?null:new T.Group();
     const cone=filaments?new T.Mesh(growthCone,shell):null;
     if(filaments){
       cone.visible=false;layer.add(cone);
@@ -351,6 +356,14 @@ export function replayCrescimento(v,group,r){
   if(cellDetail)for(const e of r.extensions??[])unitTracks[e.unit].push(e.points);
   const units=r.units.map((e,i)=>{
     const body=new T.Mesh(soma,shell);
+    if(r.criacao){
+      const u=r.criacao[i];
+      const mat=shell.clone();
+      mat.uniforms.uParent={value:new T.Vector3().fromArray(u.ustr)};
+      mat.vertexShader="varying vec3 localWorld;\n"+mat.vertexShader.replace("n=normalize", "localWorld=(modelMatrix*vec4(transformed,1.)).xyz; n=normalize");
+      mat.fragmentShader="uniform vec3 uParent; varying vec3 localWorld;\n"+mat.fragmentShader.replace("void main(){","void main(){if(length(localWorld-uParent)<.00336)discard; ");
+      body.material=mat;body.visible=false;layer.add(body);return {m:body,birth:u.quadros};
+    }
     if(!cellDetail){body.position.set(e[1],e[2],e[3]);body.visible=false;layer.add(body);return {m:body};}
     const m=new T.Group();
     m.position.set(e[1],e[2],e[3]);m.visible=false;layer.add(m);m.add(body);
@@ -402,6 +415,10 @@ export function replayCrescimento(v,group,r){
         const n=upper(w.points,t);if(n===w.lastN)continue;w.lastN=n;
         w.geometry.setDrawRange(0,n>1?((n-1)*w.detail+w.capRings)*w.stride:0);
         w.tip.visible=n>0;if(n>0)w.tip.position.copy(w.centers[n-1]);
+        if(tip203&&!w.extending&&n>=2){
+          direction.subVectors(w.centers[n-1],w.centers[n-2]).normalize();
+          w.tip.quaternion.setFromUnitVectors(z,direction);
+        }
         if(w.filaments){
           w.displayFree=false;
           // Avoid visually suggesting contact with a soma; an extension is never decorated.
@@ -416,7 +433,15 @@ export function replayCrescimento(v,group,r){
         }
       }
       const born=upper(r.units,t);
-      units.forEach((unit,i)=>{unit.m.visible=i<born;});
+      units.forEach((unit,i)=>{
+        unit.m.visible=i<born;
+        if(unit.m.visible&&unit.birth){
+          const j=upper(unit.birth,t)-1,a=unit.birth[j],b=unit.birth[Math.min(j+1,unit.birth.length-1)];
+          const f=a===b?0:(t-a[0])/(b[0]-a[0]);
+          unit.m.position.set(...a.slice(1,4).map((x,k)=>x+(b[k+1]-x)*f));
+          unit.m.scale.setScalar((a[4]+(b[4]-a[4])*f)/R);
+        }
+      });
       fields.forEach(field=>field.update(t));last=t;
     }
     // The recorded chemical signal is not an acoustic particle emitter.
