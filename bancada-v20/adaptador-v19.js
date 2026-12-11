@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=giro1";
-import {mapaSdom} from "./mapa-sdom.js?v=nascimento2";
+import {mapaSdom} from "./mapa-sdom.js?v=ustr-vizinha1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));

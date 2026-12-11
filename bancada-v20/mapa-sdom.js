@@ -1,5 +1,5 @@
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
-import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=3";
+import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js?v=circular1";
 import {malhaCpros} from "./canais-cpro.js?v=circular1";
@@ -267,7 +267,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
         continue;
       }
       u.index??=indexarTerritorios(u.world,RAIO_TERRITORIAL_USTR_MM);
-      const mask=new Map(), drawn=u.points.geometry.instanceCount;
+      const mask=new Map(), shown=new Set(), drawn=u.points.geometry.instanceCount;
       u.index.naCaixa(lo,hi,i=>{
         if(i>=drawn)return;
         a.fromArray(u.world,3*i);av.copy(a).sub(pos);
@@ -275,8 +275,10 @@ export function mapaSdom(T, v, data, cochlearReference) {
         if(da < -reach || da > NEAR_DEPTH+reach ||
            Math.abs(xa) > halfWidth*(da+reach)+reach+pad ||
            Math.abs(ya) > tan*(da+reach)+reach+pad)return;
-        u.index.contatosVisuais(i,j=>{
+        u.index.contatosDesenhaveis(i,j=>{
           if(j>=drawn)return;
+          const edge=Math.min(i,j)*(u.world.length/3)+Math.max(i,j);
+          if(shown.has(edge))return;
           b.fromArray(u.world,3*j);bv.copy(b).sub(pos);
           const db=bv.dot(view), xb=bv.dot(right), yb=bv.dot(up);
           if(Math.max(da,db)<camera.near-pad||Math.min(da,db)>NEAR_DEPTH||
@@ -296,7 +298,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
           delta.subVectors(anchorB,anchorA);
           const length=delta.length();
           if(Math.abs(lateral.z)<.85)bend.set(0,0,1);else bend.set(0,1,0);
-          bend.cross(lateral).normalize().multiplyScalar((((i+j)&1)?1:-1)*Math.min(.11*length,.011));
+          // Prefer the same bend even if the camera only sees the other end.
+          bend.cross(lateral).normalize().multiplyScalar((((i+j)&1)?1:-1)*(i<j?1:-1)*Math.min(.11*length,.011));
+          shown.add(edge);
           reservar(n+1);
           prev.copy(anchorA);tangentA.copy(delta);
           let widthA=larguraPertoDoSoma(0,length);
