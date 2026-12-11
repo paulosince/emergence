@@ -1,0 +1,136 @@
+// Read-only renderer of an isolated bench, in atlas millimeters. Clock stretched
+// for inspection. The creator's animated surface and nucleus are visual only.
+export function validarNascimento(d){
+  const point=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite);
+  if(d?.schema!=="emergence.v20.2.v1"||!point(d.anchor)||!Number.isInteger(d.index)||d.index<0||
+    !Number.isInteger(d.steps)||d.duration<=0||d.cases?.length!==3)throw Error("Registro V20.2 inválido");
+  const seen=new Set();
+  for(const c of d.cases){
+    if(!/^nasce-[a-z]+$/.test(c.id)||seen.has(c.id)||c.frames.length!==d.steps+1||c.frames[0].u!==null)
+      throw Error("Ensaio V20.2 inválido");
+    seen.add(c.id);
+    let birth=null, last=0;const hits=new Set();
+    for(const e of c.events){
+      const f=c.frames[e.tick];
+      if(!Number.isInteger(e.tick)||e.tick<last||!f||!point(e.at))throw Error("Ordem V20.2 inválida");
+      last=e.tick;
+      if(e.kind==="nascimento"){
+        if(birth!==null||!f.u||c.frames[e.tick-1].u)throw Error("Gênese V20.2 inconsistente");
+        birth=e.tick;
+      }else if(e.kind==="contato"){
+        if(!f.u||!f.p[e.upro]||hits.has(e.upro)||
+          Math.abs(Math.hypot(...e.at.map((x,i)=>x-f.u[i]))-f.u[3])>2e-6)throw Error("Contato V20.2 inválido");
+        hits.add(e.upro);
+      }else if((e.kind==="aceite"||e.kind==="recusa")&&!hits.has(e.upro))throw Error("Decisão sem contato");
+    }
+    c.frames.forEach((f,t)=>{
+      if(f.p.length!==4||!f.p.every(point)||(f.u!==null&&(!Array.isArray(f.u)||f.u.length!==4||!f.u.every(Number.isFinite)||f.u[3]<=0))||
+         Boolean(f.u)!==(birth!==null&&t>=birth))throw Error("Quadro V20.2 inválido");
+      if(f.u&&f.p.some(p=>Math.hypot(...p.map((v,i)=>v-f.u[i]))<f.u[3]-2e-6))throw Error("Penetração V20.2");
+    });
+  }
+  return d;
+}
+
+export function replayNascimento(T,parent,atlas,d,c){
+  const anchor=new T.Vector3(...d.anchor), vec=p=>new T.Vector3(...p.slice(0,3));
+  const real=atlas.benchCreator(d.index);
+  if(!real||real.distanceTo(anchor)>2e-6)throw Error("Ustr do registro não está no atlas");
+  const group=new T.Group();group.name="V20.2 · Nascimento e acoplamento";group.position.copy(anchor);parent.add(group);
+  const material=(color,opt={})=>new T.MeshStandardMaterial({color,roughness:.48,metalness:0,...opt});
+  const purple=0xb08cf0, pink=0xc887a6;
+  const common=material(purple,{emissive:0x7952b8,emissiveIntensity:.20});
+  const somaMat=material(purple,{transparent:true,opacity:.86,emissive:0x7952b8,emissiveIntensity:.20});
+  const nucleusMat=material(0x9168c4,{roughness:.53});
+  const sphere=new T.SphereGeometry(1,40,28);
+  const birth=c.events.find(e=>e.kind==="nascimento"), bornAxis=birth?vec(birth.at).normalize():new T.Vector3(0,0,1);
+  const born=new T.Group();group.add(born);
+  const cell=new T.Mesh(sphere,somaMat), nucleus=new T.Mesh(sphere,nucleusMat);
+  cell.renderOrder=4;nucleus.scale.setScalar(.42);nucleus.position.copy(bornAxis).multiplyScalar(-.12);
+  born.add(nucleus,cell);
+  const parentMat=material(pink);
+  const creator=new T.Group();group.add(creator);
+  const body=new T.Mesh(sphere,parentMat);body.scale.set(.0091,.0080,.0087);creator.add(body);
+  const Y=new T.Vector3(0,1,0);
+  const n=bornAxis.clone().cross(new T.Vector3(0,1,0)).normalize(), b=bornAxis.clone().cross(n).normalize();
+  const tentacles=[];
+  // Drawn locally only while the corresponding real atlas instance is hidden.
+  const spikeGeo=new T.LatheGeometry([[.0031,0],[.00255,.002],[.00155,.0062],[.00071,.0105],[0,.0118]]
+    .map(([r,h])=>new T.Vector2(r,h)),14);
+  for(let i=0;i<12;i++){
+    const phi=i*Math.PI*(3-Math.sqrt(5)), h=1-2*(i+.5)/12, w=Math.sqrt(1-h*h);
+    const axis=bornAxis.clone().multiplyScalar(h).addScaledVector(n,w*Math.cos(phi)).addScaledVector(b,w*Math.sin(phi));
+    const side=axis.clone().addScaledVector(bornAxis,-h).normalize();
+    const m=new T.Mesh(spikeGeo,parentMat);creator.add(m);tentacles.push({m,axis,side,h});
+  }
+  const tipGeo=new T.LatheGeometry([[.0034,-.008],[.00345,-.004],[.0063,-.001],[.0061,0],[.003,-.0013],[0,-.0021]]
+    .map(([r,h])=>new T.Vector2(r,h)),24);
+  // Junction lip matches the spherical contact surface in the trace.
+  const R=.032, profile=[[.0034,-.009],[.00345,-.005],[.0046,-.002],[.006,.0001],[.00655,R-Math.sqrt(R*R-.00655**2)+.0001],[0,.00015]];
+  const socketGeo=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),28);
+  const rows=c.frames[0].p.map((_,j)=>{
+    const points=[vec(c.frames[0].p[j])], sizes=[0];
+    for(const f of c.frames.slice(1)){
+      const next=vec(f.p[j]);if(next.distanceToSquared(points.at(-1))>1e-14)points.push(next);
+      sizes.push(points.length-1);
+    }
+    // Buffered circular sections follow the recorded centerline, with no
+    // spline or repositioning of endpoints. Draw range reveals real chunks.
+    const rings=12, pos=[], id=[];
+    for(let i=0;i<points.length;i++){
+      const p=points[i], tang=points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(i-1,0)]).normalize();
+      const h=tang.clone().cross(Math.abs(tang.y)>.85?new T.Vector3(1,0,0):Y).normalize();
+      const k=tang.clone().cross(h).normalize();
+      for(let q=0;q<rings;q++){
+        const a=2*Math.PI*q/rings;
+        pos.push(...p.clone().addScaledVector(h,.0034*Math.cos(a)).addScaledVector(k,.0034*Math.sin(a)).toArray());
+        if(i){const l=(i-1)*rings+q,r=(i-1)*rings+(q+1)%rings;
+          id.push(l,r,l+rings,r,r+rings,l+rings);}
+      }
+    }
+    const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+    geom.setIndex(id);geom.computeVertexNormals();
+    const m=new T.Mesh(geom,common), tip=new T.Mesh(tipGeo,common), socket=new T.Mesh(socketGeo,common);
+    group.add(m,tip,socket);
+    return {points,sizes,geom,tip,socket,accepted:c.events.find(e=>e.kind==="aceite"&&e.upro===j)};
+  });
+  let tick=-1, hides=false;
+  function update(t){
+    const q=Math.max(0,Math.min(d.steps,t*d.steps/d.duration));
+    const i=Math.floor(q+1e-8), f=c.frames[i], next=c.frames[Math.min(d.steps,i+1)];
+    const making=!!birth&&q>=birth.tick&&q<birth.tick+13;
+    if(making!==hides){atlas.hideBenchCreator(d.index,making);hides=making;}
+    creator.visible=making;
+    if(making)for(const {m,axis,side,h} of tentacles){
+      const p=Math.sin(Math.PI*Math.min(1,(q-birth.tick)/13));
+      const dir=axis.clone().addScaledVector(side,p*Math.max(0,h)*1.55).normalize();
+      m.position.copy(dir).multiplyScalar(.0072);m.quaternion.setFromUnitVectors(Y,dir);
+    }
+    born.visible=!!f.u;
+    if(f.u){
+      born.position.copy(vec(f.u)).lerp(vec(next.u),q-i);
+      const rad=f.u[3]+(next.u[3]-f.u[3])*(q-i);
+      born.scale.setScalar(rad);
+      const phase=Math.max(0,Math.min(1,(q-birth.tick)/12));
+      somaMat.color.setHex(pink).lerp(new T.Color(purple),phase);
+      nucleus.visible=phase>.7;
+    }
+    if(tick===i)return;tick=i;
+    for(const {points,sizes,geom,tip,socket,accepted} of rows){
+      const count=sizes[i], p=points[count], old=points[Math.max(0,count-1)];
+      const coupled=!!accepted&&accepted.tick<=i;
+      geom.setDrawRange(0,count*72);
+      tip.visible=!coupled;tip.position.copy(p);
+      tip.quaternion.setFromUnitVectors(Y,count?p.clone().sub(old).normalize():new T.Vector3(0,0,-1));
+      socket.visible=coupled;
+      if(coupled){socket.position.copy(vec(accepted.at));socket.quaternion.setFromUnitVectors(Y,vec(f.u).sub(socket.position).normalize());}
+    }
+  }
+  update(0);
+  return {group,focus:anchor.clone().add(new T.Vector3(0,0,.09)),update,dispose(){
+    if(hides)atlas.hideBenchCreator(d.index,false);
+    const geoms=new Set(),mats=new Set();
+    group.traverse(o=>{if(o.geometry)geoms.add(o.geometry);if(o.material)mats.add(o.material);});
+    geoms.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());group.removeFromParent();
+  }};
+}

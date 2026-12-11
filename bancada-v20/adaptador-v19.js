@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=giro1";
-import {mapaSdom} from "./mapa-sdom.js?v=inspecao1";
+import {mapaSdom} from "./mapa-sdom.js?v=nascimento1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -42,7 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
-  let growth=null, localGrowth=null, disputes=null, atlasData=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null;
+  let growth=null, localGrowth=null, disputes=null, nascimento=null, atlasData=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
@@ -101,7 +101,7 @@ export async function createScene(placeholder) {
   }
   function update(){
     if(atlasActive){
-      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
+      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);nascimento?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d,frame);
@@ -205,7 +205,7 @@ export async function createScene(placeholder) {
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
-      disputes?.dispose();disputes=null;atlasData=data;
+      disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
       pilot?.dispose();pilot=null;transduction=null;lastWaves=null;simClock=0;
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=true;
@@ -244,6 +244,15 @@ export async function createScene(placeholder) {
       camera.position.copy(ctrl.target).add(new THREE.Vector3(-.20,.34,1).normalize().multiplyScalar(distance));
       ctrl.update();schedule();
     },
+    async setNascimento(data,trace){
+      if(!atlasActive||!atlas)throw Error("Atlas indisponível");
+      const {replayNascimento}=await import("./nascimento-atlas.js?v=1");
+      nascimento?.dispose();nascimento=replayNascimento(THREE,atlas.group,atlas,data,trace);
+      simClock=0;overview=false;ctrl.target.copy(nascimento.focus);
+      const distance=Math.max(.41,.22/Math.max(.24,camera.aspect));
+      camera.position.copy(ctrl.target).add(new THREE.Vector3(-.74,.21,.46).normalize().multiplyScalar(distance));
+      ctrl.update();schedule();
+    },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
       const {replayCrescimento}=await import("./crescimento-replay.js?v=geometria1");
@@ -265,7 +274,7 @@ export async function createScene(placeholder) {
       ctrl.update();schedule();
     },
     setModel(m){
-      disputes?.dispose();disputes=null;
+      disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=false;
       ctrl.localGrowthNavigation=false;ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
@@ -313,4 +322,3 @@ export async function createScene(placeholder) {
     zoomLevel,canvas:v.canvas
   };
 }
-
