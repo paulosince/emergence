@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=atlas-disputas1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=versoes-v20-1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -236,8 +236,8 @@ async function choosePilot(id,n){
     node.setAttribute("aria-pressed",String(node.dataset.obra===id));
   show();
 }
-async function choose(next){
-  if(disputesRequested&&disputeData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseDispute(next,n);}
+async function choose(next,version){
+  if(model?.dispute&&disputeData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseDispute(next,n);}
   if(pilotRequested&&Object.hasOwn(pilotLabels,next)&&model?.pilot){const n=++token;pause();return choosePilot(next,n);}
   if(!growthRequested&&Object.hasOwn(obrasV18,next)&&ensaios.get(key)?.tipo==="atlas"&&model?.transduction){
     const n=++token;pause();return chooseV18(next,n);
@@ -258,7 +258,15 @@ async function choose(next){
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
     scene.setAtlasRegions(atlasRegions);scene.show(true);
-    if(disputesRequested){
+    if(version==="v20"){
+      dom("#coclea").disabled=!webgl||!scene.focusCochlea;
+      dom("#sala").disabled=true;
+      audio.removeAttribute("src");audio.load();
+    }else if(version==="v20.1"){
+      dom("#coclea").disabled=false;
+      dom("#sala").disabled=false;
+      await chooseDispute("disputa-iguais",n);
+    }else if(disputesRequested){
       try{
         if(!webgl)throw Error("A bancada requer WebGL");
         await chooseDispute("disputa-iguais",n);
@@ -385,6 +393,16 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     const want=mode==="sdom"?"sdom-mapa":registry.inicial;
     if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
     else token++;
+  },
+  version(){return model?.dispute?"v20.1":model?"":"v20";},
+  async selectVersion(version){
+    if(version!=="v20"&&version!=="v20.1")throw Error("Versão indisponível");
+    if(version==="v20.1"){
+      if(!webgl)throw Error("A bancada requer WebGL");
+      await prepareDisputes();
+    }
+    growthError=false;pilotError=false;transError=false;
+    await choose("sdom-mapa",version);
   },
   setAtlasRegions(on){
     if(ensaios.get(key)?.tipo!=="atlas"||(!webgl&&!projected))return;
