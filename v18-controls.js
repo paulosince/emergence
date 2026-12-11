@@ -10,8 +10,6 @@ const sheetContent = $("#v18-sheet-content");
 const tabs = [...footer.querySelectorAll("[data-panel]")];
 const seek = $("#v18-seek"), play = $("#v18-play"), back = $("#v18-back"), forward = $("#v18-forward");
 const transport = [seek, play, back, forward, ...tabs];
-const atlasIdle=$(".atlas-idle"), atlasPlay=$("#sdom-play-bench"), atlasStatus=$("#sdom-atlas-status");
-let atlasPlayError=false;
 const times = [...footer.querySelectorAll(".track-times span")];
 const copy = {
   pt:{stimuli:"Estímulos", config:"Ajustes", legend:"Legendas", done:"Concluir", title:"Controles da visualização", loading:"Carregando V18…", loadError:"Não consegui carregar esse estímulo.", play:"Reproduzir", pause:"Pausar", rewind:"Voltar 2 segundos", forward:"Avançar 2 segundos", progress:"Posição no tempo", choice:"Escolher estímulo", works:"Obras", tests:"Bateria de testes", condition:"Condição", ear:"Ouvido", speed:"Velocidade", zoom:"Zoom", bands:"Incidências individuais", sound:"Som", gest:"Use dois dedos para dar zoom, arraste para explorar ou toque duas vezes para ver tudo.", soundError:"O navegador não iniciou o áudio. Pause e toque em Reproduzir novamente."},
@@ -43,22 +41,12 @@ window.addEventListener("emergence:camera",()=>paintZoom(v18()?.state().zoomLeve
 function paint(){
   const l=labels(), api=v18();
   if(!api){
-    atlasIdle.hidden=true;delete footer.dataset.atlasIdle;
     paintRegions(null);paintZoom(null);
     transport.forEach(el=>el.disabled=true);
     set($("#v18-title"),v20On()?(document.documentElement.lang==="en"?"Loading replay…":"Carregando o replay…"):l.loading);
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
-  const atlasStatic=v20On()&&s.readOnly&&!!api.selectVersion;
-  const en=document.documentElement.lang==="en";
-  atlasIdle.hidden=!atlasStatic;
-  footer.dataset.atlasIdle=String(!!atlasStatic);
-  atlasPlay.disabled=!ready;
-  set(atlasPlay,en?"Play V20.1":"Reproduzir V20.1");
-  set(atlasStatus,atlasPlayError?
-    (en?"Could not open V20.1. The replay needs WebGL.":"Não consegui abrir a V20.1. O replay precisa de WebGL."):
-    (en?"Anatomical atlas · no playback":"Atlas anatômico · sem reprodução"));
   paintRegions(s);paintZoom(s.zoomLevel);
   transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
@@ -105,17 +93,6 @@ new MutationObserver(()=>{
 }).observe(document.body,{attributes:true,attributeFilter:["data-view"]});
 regions.addEventListener("click",()=>{const api=v18();if(!api?.setAtlasRegions)return;api.setAtlasRegions(!api.state().atlasRegions);paintRegions(api.state());});
 play.addEventListener("click",()=>{v18()?.toggle();paint();});
-atlasPlay.addEventListener("click",async()=>{
-  const api=v18();if(pending||!v20On()||!api?.state().readOnly||!api.selectVersion)return;
-  pending=true;atlasPlayError=false;paint();
-  try{
-    await api.selectVersion("v20.1");
-    if(v18()===api&&document.body.dataset.view==="main"){
-      close(false);api.toggle();
-    }
-  }catch{atlasPlayError=true;}
-  finally{pending=false;paint();if(!atlasPlayError&&!play.disabled)play.focus({preventScroll:true});}
-});
 back.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time-2);paint();});
 forward.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time+2);paint();});
 seek.addEventListener("pointerdown",()=>{scrubbing=true;});
@@ -157,7 +134,8 @@ function versionPicker(api){
   list.id="sdom-version";
   const current=api.version();
   list.append(new Option(en?"V20 · Anatomical atlas":"V20 · Atlas anatômico","v20"),
-    new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"));
+    new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
+    new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"));
   if(!current){
     const legacy=new Option(en?"Current demo":"Demonstração atual","");
     legacy.disabled=true;list.prepend(legacy);
@@ -174,7 +152,7 @@ function versionPicker(api){
     }catch{
       if(panel==="config"&&list.isConnected){
         list.value=api.version();
-        const error=note(en?"Unable to open this version. V20.1 requires WebGL.":"Não foi possível abrir esta versão. A V20.1 precisa de WebGL.");
+        const error=note(en?"Unable to open this version. The 3D benches require WebGL.":"Não foi possível abrir esta versão. As bancadas 3D precisam de WebGL.");
         error.className="sdom-version-error";error.setAttribute("role","status");label.after(error);
       }
     }finally{pending=false;list.disabled=false;paint();}
@@ -188,10 +166,11 @@ function renderPanel(key){
     const list=document.createElement("select");
     for(const [i,selector] of ['[aria-label="Obra"] [data-obra]','[aria-label="Bateria de testes"] [data-obra]'].entries()){
       const group=document.createElement("optgroup");group.label=i?l.tests:l.works;
-      const dispute=api.version?.()==="v20.1";
+      const version=api.version?.(), prefix={"v20.1":"disputa-","v20.2":"nasce-"}[version];
       for(const b of innerAll(selector)){
-        if(v20On()&&b.dataset.obra.startsWith("disputa-")!==dispute)continue;
-        group.append(new Option(b.textContent,b.dataset.obra));
+        const id=b.dataset.obra;
+        if(v20On()&&(prefix?!id.startsWith(prefix):/^(disputa|nasce)-/.test(id)))continue;
+        group.append(new Option(b.textContent,id));
       }
       list.append(group);
     }
@@ -224,7 +203,7 @@ function renderPanel(key){
     const bands=pills(l.bands,innerAll("#destaques button"));
     if(zoom)sheetContent.append(zoom);
     if(bands)sheetContent.append(bands);
-    if(api.state().pilot||api.version?.()==="v20.1")return;
+    if(api.state().pilot||["v20.1","v20.2"].includes(api.version?.()))return;
     const audio=document.createElement("label"), checkbox=document.createElement("input");
     checkbox.type="checkbox";checkbox.checked=api.state().sound;
     checkbox.addEventListener("change",()=>{inner("#som").click();paint();});

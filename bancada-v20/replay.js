@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=inspecao1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=nascimento1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -99,6 +99,28 @@ async function chooseDispute(id,n){
   for(const b of dom("#obras").querySelectorAll("[data-obra]"))b.setAttribute("aria-pressed",String(b.dataset.obra===id));
   audio.removeAttribute("src");audio.load();show();
 }
+let birthData;
+async function prepareNascimento(){
+  if(!birthData){
+    const {validarNascimento}=await import("./nascimento-atlas.js?v=1");
+    birthData=validarNascimento(await get("v202-nascimento.json?v=1"));
+    for(const c of birthData.cases){
+      const b=document.createElement("button");b.type="button";b.textContent=c.name;b.dataset.obra=c.id;
+      b.onclick=()=>choose(c.id).catch(console.warn);dom("#obras").append(b);
+    }
+  }
+  return birthData;
+}
+async function chooseNascimento(id,n){
+  const data=await prepareNascimento();
+  const trace=data.cases.find(c=>c.id===id);
+  if(n!==token||!trace)return;
+  await scene.setNascimento(data,trace);
+  if(n!==token)return;
+  model={nascimento:trace,duration:data.duration,steps:data.steps,growth:true};t=0;
+  for(const b of dom("#obras").querySelectorAll("[data-obra]"))b.setAttribute("aria-pressed",String(b.dataset.obra===id));
+  audio.removeAttribute("src");audio.load();show();
+}
 let growthError=false,transError=false;
 const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
@@ -124,6 +146,16 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 function state(){
   const info=ensaios.get(key);
+  if(model?.nascimento){
+    const trace=model.nascimento, tick=t/model.duration*model.steps;
+    const events=trace.events.filter(e=>e.tick<=tick+1e-8);
+    const count=kind=>events.filter(e=>e.kind===kind).length;
+    const phase=count("nascimento")?"Uint criada":"Sem Uint";
+    return {time:t,duration:model.duration,playing,source:trace.id,title:"V20.2 · "+trace.name,
+      credit:"Bancada local, sem áudio · "+phase+" · "+count("contato")+" contato(s), "+
+        count("aceite")+" aceite(s), "+count("recusa")+" recusa(s).",
+      loading:false,sound:false,audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
+  }
   if(model?.dispute)return {time:t,duration:model.duration,playing,source:model.dispute.id,
     title:"Bancada · "+model.dispute.name,
     credit:"Quatro Upros · focos introduzidos · marcas douradas: contato, não ligação · sem filopódios.",
@@ -195,7 +227,7 @@ function syncRate(){
 }
 function launchAudio(){
   audioError=false;
-  if(model?.pilot||model?.dispute||model?.exploration||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
+  if(model?.pilot||model?.dispute||model?.nascimento||model?.exploration||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
   if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
@@ -237,6 +269,7 @@ async function choosePilot(id,n){
   show();
 }
 async function choose(next,version){
+  if(model?.nascimento&&birthData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseNascimento(next,n);}
   if(model?.dispute&&disputeData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseDispute(next,n);}
   if(pilotRequested&&Object.hasOwn(pilotLabels,next)&&model?.pilot){const n=++token;pause();return choosePilot(next,n);}
   if(!growthRequested&&Object.hasOwn(obrasV18,next)&&ensaios.get(key)?.tipo==="atlas"&&model?.transduction){
@@ -262,6 +295,10 @@ async function choose(next,version){
       dom("#coclea").disabled=!webgl||!scene.focusCochlea;
       dom("#sala").disabled=true;
       audio.removeAttribute("src");audio.load();
+    }else if(version==="v20.2"){
+      dom("#coclea").disabled=false;
+      dom("#sala").disabled=true;
+      await chooseNascimento("nasce-base",n);
     }else if(version==="v20.1"){
       dom("#coclea").disabled=false;
       dom("#sala").disabled=false;
@@ -399,12 +436,12 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
     else token++;
   },
-  version(){return model?.dispute?"v20.1":model?"":"v20";},
+  version(){return model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},
   async selectVersion(version){
-    if(version!=="v20"&&version!=="v20.1")throw Error("Versão indisponível");
-    if(version==="v20.1"){
+    if(!["v20","v20.1","v20.2"].includes(version))throw Error("Versão indisponível");
+    if(version!=="v20"){
       if(!webgl)throw Error("A bancada requer WebGL");
-      await prepareDisputes();
+      await (version==="v20.2"?prepareNascimento():prepareDisputes());
     }
     growthError=false;pilotError=false;transError=false;
     await choose("sdom-mapa",version);
@@ -413,4 +450,3 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     if(ensaios.get(key)?.tipo!=="atlas"||(!webgl&&!projected))return;
     atlasRegions=Boolean(on);scene.setAtlasRegions(atlasRegions);
   }});
-

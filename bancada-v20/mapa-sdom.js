@@ -409,7 +409,14 @@ export function mapaSdom(T, v, data, cochlearReference) {
       }
     }
   }
-  return {group,focus,update,exterior,carregarCriadoras,marcarCriadoras,focusCochlea(){
+  return {group,focus,update,exterior,carregarCriadoras,marcarCriadoras,
+    benchCreator(index){
+      const u=ustrs[0];return index>=0&&index<u.world.length/3?new T.Vector3().fromArray(u.world,index*3):null;
+    },
+    hideBenchCreator(index,on){
+      const u=ustrs[0];u.points.luz[index]=on?-1:luzUstr;u.points.aLuz.needsUpdate=true;
+    },
+    focusCochlea(){
       const [x,y,z]=data.cochleae_mm[0];
       ctrl.target.set(x,z,-y);
       camera.position.copy(ctrl.target).add(new T.Vector3(1.10,.95,3.25));
@@ -447,4 +454,3 @@ export function mapaSdom(T, v, data, cochlearReference) {
     setRegions(on){regionsVisible=Boolean(on);update();},
     dispose(){wireTex?.dispose();cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
 }
-
