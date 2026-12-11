@@ -152,13 +152,33 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
             float connected = mod(floor(vMask / exp2(mod(sector+6.0,6.0))),2.0);
             float soma = rr - 0.40;
             float along = dot(vC,direction), across = dot(vC,vec2(-direction.y,direction.x));
-            // Ease back the original free caps facing the site of birth.
-            // Connected bridges retain their geometry; the soma stays visible.
-            float clears = max(0.0,dot(direction,vBirth));
-            vec2 sleeve = vC-direction*clamp(along,0.27,0.88-0.36*clears);
+            vec2 sleeve = vC-direction*clamp(along,0.27,0.88);
             // Broaden the emerging shoulder, not the cylindrical end.
             float armRadius = ${USTR_PONTA_FRACAO} + .135*(1.0-smoothstep(.28,.71,along));
             float arm = connected > 0.5 ? 2.0 : length(sleeve)-armRadius;
+            // Move free projections sideways around the soma, keeping the
+            // exact capsule bounds, tip lengths and connected bridges.
+            float opening=length(vBirth);
+            if(opening>0.0001){
+              vec2 aim=vBirth/opening;
+              arm=2.0;
+              for(int j=0;j<6;j++){
+                float s=float(j);
+                if(mod(floor(vMask / exp2(s)),2.0)>0.5)continue;
+                float initial=s*1.04719755-vOrg.y*6.2831853;
+                vec2 base=vec2(cos(initial),sin(initial));
+                float lr=aim.x*base.y-aim.y*base.x;
+                float signSide=lr>=0.0?1.0:-1.0;
+                float theta=initial+signSide*0.58*opening*smoothstep(.20,.98,dot(base,aim));
+                vec2 moved=vec2(cos(theta),sin(theta));
+                float aMoved=dot(vC,moved);
+                float rMoved=${USTR_PONTA_FRACAO}+.135*(1.0-smoothstep(.28,.71,aMoved));
+                float dMoved=length(vC-moved*clamp(aMoved,0.27,0.88))-rMoved;
+                if(dMoved<arm){
+                  arm=dMoved;direction=moved;along=aMoved;across=dot(vC,vec2(-moved.y,moved.x));armRadius=rMoved;connected=0.0;
+                }
+              }
+            }
             float contour = mix(rr-R,juntaSuave(soma,arm,0.15),vOrg.x);
             if(contour>0.0)discard;
             vec2 roundSoma=vC / max(0.40,rr);

@@ -12,6 +12,7 @@ for(let i=0;i<pool.length;i+=3){
 }
 const [a,b,c]=pool.subarray(index*3,index*3+3), anchor=[a,c,-b];
 const N=104, duration=14, R=.032, STEP=.00335, MARK_TOL=4, MAX_AGE=85;
+const BIRTH_R=.003, BIRTH_OFFSET=.40*USTR_RAIO_MM+BIRTH_R+.0004, FINAL_OFFSET=.051;
 const offsets=[[0,0],[.027,-.008],[-.020,-.019],[-.011,.026]];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function collide(p,q,h,r){
@@ -33,7 +34,7 @@ function run(id,name,{quiet=false,late=false}={}){
     if(!u&&local.reduce((sum,[a])=>sum+a,0)>=.23){
       const incoming=local.reduce((a,[w,x])=>add(a,unit(x),w),[0,0,0]);
       const axis=unit(incoming);
-      creation=tick; u={axis,p:axis.map(x=>x*.019),r:.003};
+      creation=tick; u={axis,p:axis.map(x=>x*BIRTH_OFFSET),r:BIRTH_R};
       events.push({kind:"nascimento",tick,at:round(u.p)});
     }
     if(u){
@@ -42,7 +43,7 @@ function run(id,name,{quiet=false,late=false}={}){
       // are simulated and recorded; the renderer only interpolates them.
       const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
       const depart=smooth(age/6), grow=smooth((age-6)/6);
-      u.p=u.axis.map(x=>x*(.019+.032*depart));u.r=.003+(R-.003)*grow;
+      u.p=u.axis.map(x=>x*(BIRTH_OFFSET+(FINAL_OFFSET-BIRTH_OFFSET)*depart));u.r=BIRTH_R+(R-BIRTH_R)*grow;
       if(age===12){releaseTick=tick;events.push({kind:"ITS",tick,at:round(u.p)});}
     }
     // The steering code reads an ITS concentration at nearby sample points,
