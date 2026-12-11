@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=giro1";
-import {mapaSdom} from "./mapa-sdom.js?v=circular1";
+import {mapaSdom} from "./mapa-sdom.js?v=inspecao1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -225,6 +225,7 @@ export async function createScene(placeholder) {
       schedule();
     },
     focusCochlea(){if(atlasActive){overview=false;atlas.focusCochlea();schedule();}},
+    focusNucleus(side){if(atlasActive){overview=false;atlas.focusNucleus(side);schedule();}},
     async setPilot(trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
       const {replayPilotoVm}=await import("./piloto-vm-replay.js?v=1");

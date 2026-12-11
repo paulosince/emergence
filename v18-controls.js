@@ -10,6 +10,8 @@ const sheetContent = $("#v18-sheet-content");
 const tabs = [...footer.querySelectorAll("[data-panel]")];
 const seek = $("#v18-seek"), play = $("#v18-play"), back = $("#v18-back"), forward = $("#v18-forward");
 const transport = [seek, play, back, forward, ...tabs];
+const atlasIdle=$(".atlas-idle"), atlasPlay=$("#sdom-play-bench"), atlasStatus=$("#sdom-atlas-status");
+let atlasPlayError=false;
 const times = [...footer.querySelectorAll(".track-times span")];
 const copy = {
   pt:{stimuli:"Estímulos", config:"Ajustes", legend:"Legendas", done:"Concluir", title:"Controles da visualização", loading:"Carregando V18…", loadError:"Não consegui carregar esse estímulo.", play:"Reproduzir", pause:"Pausar", rewind:"Voltar 2 segundos", forward:"Avançar 2 segundos", progress:"Posição no tempo", choice:"Escolher estímulo", works:"Obras", tests:"Bateria de testes", condition:"Condição", ear:"Ouvido", speed:"Velocidade", zoom:"Zoom", bands:"Incidências individuais", sound:"Som", gest:"Use dois dedos para dar zoom, arraste para explorar ou toque duas vezes para ver tudo.", soundError:"O navegador não iniciou o áudio. Pause e toque em Reproduzir novamente."},
@@ -41,12 +43,22 @@ window.addEventListener("emergence:camera",()=>paintZoom(v18()?.state().zoomLeve
 function paint(){
   const l=labels(), api=v18();
   if(!api){
+    atlasIdle.hidden=true;delete footer.dataset.atlasIdle;
     paintRegions(null);paintZoom(null);
     transport.forEach(el=>el.disabled=true);
     set($("#v18-title"),v20On()?(document.documentElement.lang==="en"?"Loading replay…":"Carregando o replay…"):l.loading);
     return;
   }
   const s=api.state(), ready=!(pending||s.loading);
+  const atlasStatic=v20On()&&s.readOnly&&!!api.selectVersion;
+  const en=document.documentElement.lang==="en";
+  atlasIdle.hidden=!atlasStatic;
+  footer.dataset.atlasIdle=String(!!atlasStatic);
+  atlasPlay.disabled=!ready;
+  set(atlasPlay,en?"Play V20.1":"Reproduzir V20.1");
+  set(atlasStatus,atlasPlayError?
+    (en?"Could not open V20.1. The replay needs WebGL.":"Não consegui abrir a V20.1. O replay precisa de WebGL."):
+    (en?"Anatomical atlas · no playback":"Atlas anatômico · sem reprodução"));
   paintRegions(s);paintZoom(s.zoomLevel);
   transport.forEach(el=>{el.disabled=!ready || (!!s.readOnly && (!tabs.includes(el)||el.dataset.panel==="stimuli"));});
   if(+seek.max!==s.duration)seek.max=s.duration;
@@ -93,6 +105,17 @@ new MutationObserver(()=>{
 }).observe(document.body,{attributes:true,attributeFilter:["data-view"]});
 regions.addEventListener("click",()=>{const api=v18();if(!api?.setAtlasRegions)return;api.setAtlasRegions(!api.state().atlasRegions);paintRegions(api.state());});
 play.addEventListener("click",()=>{v18()?.toggle();paint();});
+atlasPlay.addEventListener("click",async()=>{
+  const api=v18();if(pending||!v20On()||!api?.state().readOnly||!api.selectVersion)return;
+  pending=true;atlasPlayError=false;paint();
+  try{
+    await api.selectVersion("v20.1");
+    if(v18()===api&&document.body.dataset.view==="main"){
+      close(false);api.toggle();
+    }
+  }catch{atlasPlayError=true;}
+  finally{pending=false;paint();if(!atlasPlayError&&!play.disabled)play.focus({preventScroll:true});}
+});
 back.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time-2);paint();});
 forward.addEventListener("click",()=>{const a=v18();if(a)a.seek(a.state().time+2);paint();});
 seek.addEventListener("pointerdown",()=>{scrubbing=true;});
@@ -117,7 +140,8 @@ function pills(name,native){
   group.append(title(name));
   const row=document.createElement("div");row.className="v18-pills";
   const buttons=native.map(n=>{
-    const b=document.createElement("button");b.type="button";b.disabled=n.disabled;set(b,n.hasAttribute("data-ouvido")&&document.documentElement.lang==="en"?({ambos:"Both",esq:"Left",dir:"Right"}[n.dataset.ouvido]):n.textContent);
+    const b=document.createElement("button");b.type="button";b.disabled=n.disabled;set(b,document.documentElement.lang==="en"?(({ambos:"Both",esq:"Left",dir:"Right"}[n.dataset.ouvido])||
+      ({"nucleo-e":"Left nucleus","nucleo-d":"Right nucleus"}[n.id])||n.textContent):n.textContent);
     const label=n.getAttribute("aria-label");if(label)b.setAttribute("aria-label",label);
     b.addEventListener("click",()=>{
       n.click();paint();
@@ -184,6 +208,9 @@ function renderPanel(key){
     if(v20On()&&api.selectVersion)sheetContent.append(versionPicker(api));
     if(api.state().readOnly){
       const atlas=pills(l.zoom,innerAll("#tudo,#coclea,#tronco,#menos,#mais"));
+      const nuclei=pills(document.documentElement.lang==="en"?"Inspect Ustrs":"Inspecionar Ustrs",
+        innerAll("#nucleo-e,#nucleo-d").filter(button=>!button.disabled));
+      if(nuclei)sheetContent.append(nuclei);
       if(atlas)sheetContent.append(atlas);
       sheetContent.append(note(document.documentElement.lang==="en"
         ?"Anatomical map, no simulation. *Cochlear nuclei and robotic hearing hardware are reference landmarks, not measured neonatal positions."
