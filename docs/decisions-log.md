@@ -44,3 +44,7 @@ Ver [CONTINUITY.md](../CONTINUITY.md), seções 2 a 4, e os documentos citados a
 ## 08/12/2026 — EMERGENCE V20: orientação espacial do órgão de Corti
 
 **Decisão do responsável:** manter a orientação coclear herdada da V19, sem copiar a orientação anatômica humana por si só. Registrar e justificar a divergência morfológica no método e no artigo. A equivalência funcional permanece não demonstrada; reavaliar caso a orientação afete relações temporotopológicas relevantes. Ver [decisão orientadora da V20](https://github.com/paulosince/emergence/blob/clara/v20-base-auditavel/toy-experiments/v20/decisao-orientacao-cortiana.md).
+
+## 11/12/2026 — Registro de hipótese, NÃO decisão de implementação
+
+O responsável propôs investigar orientação do crescimento de Upros mediada por Ustrs interligadas, por comunicação de atividade local e respostas seletivas recíprocas entre regiões compatíveis, com possível convergência de múltiplas Upros e constituição posterior de Uint. **Estatuto: hipótese do responsável, não regra aprovada do motor; nenhuma implementação ou validação.** Detalhes, lacunas e alternativas: [documento da hipótese](v20-hipotese-rede-ustr-convergencia-2026-12-11.md). [Matriz de reconciliação](v20-matriz-reconciliacao-2026-12-11.md). A magnitude segue como conflito aberto entre contratos de novembro; não reconciliar automaticamente.
