@@ -63,6 +63,11 @@ function ajustarSensibilidadeCamera() {
   // full 1:1 dolly response in the SDOM, including inside either nucleus.
   ctrl.zoomSpeed = ctrl.atlasPinchLivre ? 1 : (.55 + .85 * scale) * (1 - .34 * micro) * (1 - .81 * inspection);
   ctrl.panSpeed = 1.2 * (1 - .34 * micro) * (1 - .935 * inspection);
+  if(ctrl.birthNavigation){
+    // Soften close drag only in V20.2. Pinch retains its previous gain.
+    ctrl.rotateSpeed*=1+.75*inspection;
+    ctrl.panSpeed*=1+.75*inspection;
+  }
   if(ctrl.localGrowthNavigation){
     // The fixture is already framed in sub-millimetre units. The atlas
     // distance brakes nearly zeroed its drag response. Use a bounded orbit

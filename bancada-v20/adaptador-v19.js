@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js?v=ustr-continua1";
+import {componentesV19} from "./v19-componentes.js?v=quadro-nasce1";
 import {mapaSdom} from "./mapa-sdom.js?v=ustr-continua1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
@@ -101,7 +101,8 @@ export async function createScene(placeholder) {
   }
   function update(){
     if(atlasActive){
-      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);nascimento?.update(simClock);
+      nascimento?.update(simClock,camera,ctrl);
+      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d,frame);
@@ -166,6 +167,7 @@ export async function createScene(placeholder) {
     ctrl.update();schedule();
   }
   function focus(name){
+    nascimento?.releaseCamera();
     if(localGrowth){focusGrowthFixture();return;}
     if(atlasActive){overview=true;atlasFocus=name==="tronco"?"tronco":"mapa";atlas.focus(atlasFocus);schedule();return;}
     overview=name!=="sala";
@@ -177,6 +179,7 @@ export async function createScene(placeholder) {
     schedule();
   }
   function centerAt(x,y){
+    nascimento?.releaseCamera();
     overview=false;
     const box=v.canvas.getBoundingClientRect();
     if(!box.width||!box.height)return;
@@ -199,7 +202,7 @@ export async function createScene(placeholder) {
     }
   });}
   ctrl.addEventListener("change",schedule);
-  ctrl.addEventListener("start",()=>{overview=false;});
+  ctrl.addEventListener("start",()=>{overview=false;nascimento?.releaseCamera();});
   new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
   v.tamanho();focus("geral");
   return {
@@ -208,7 +211,7 @@ export async function createScene(placeholder) {
       disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
       pilot?.dispose();pilot=null;transduction=null;lastWaves=null;simClock=0;
       growth?.dispose();growth=null;localGrowth=null;
-      ctrl.atlasPinchLivre=true;
+      ctrl.atlasPinchLivre=true;ctrl.birthNavigation=false;
       atlas?.carregarCriadoras([]);
       ctrl.localGrowthNavigation=false;ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(!atlasActive){
@@ -224,8 +227,8 @@ export async function createScene(placeholder) {
       transduction=d;lastWaves=null;simClock=0;
       schedule();
     },
-    focusCochlea(){if(atlasActive){overview=false;atlas.focusCochlea();schedule();}},
-    focusNucleus(side){if(atlasActive){overview=false;atlas.focusNucleus(side);schedule();}},
+    focusCochlea(){if(atlasActive){nascimento?.releaseCamera();overview=false;atlas.focusCochlea();schedule();}},
+    focusNucleus(side){if(atlasActive){nascimento?.releaseCamera();overview=false;atlas.focusNucleus(side);schedule();}},
     async setPilot(trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
       const {replayPilotoVm}=await import("./piloto-vm-replay.js?v=1");
@@ -246,12 +249,10 @@ export async function createScene(placeholder) {
     },
     async setNascimento(data,trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
-      const {replayNascimento}=await import("./nascimento-atlas.js?v=4");
+      const {replayNascimento}=await import("./nascimento-atlas.js?v=5");
       nascimento?.dispose();nascimento=replayNascimento(THREE,atlas.group,atlas,data,trace);
-      simClock=0;overview=false;ctrl.target.copy(nascimento.focus);
-      const distance=Math.max(.41,.22/Math.max(.24,camera.aspect));
-      camera.position.copy(ctrl.target).add(new THREE.Vector3(-.74,.21,.46).normalize().multiplyScalar(distance));
-      ctrl.update();schedule();
+      simClock=0;overview=false;ctrl.birthNavigation=true;
+      nascimento.update(0,camera,ctrl);schedule();
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
@@ -276,7 +277,7 @@ export async function createScene(placeholder) {
     setModel(m){
       disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;
       growth?.dispose();growth=null;localGrowth=null;
-      ctrl.atlasPinchLivre=false;
+      ctrl.atlasPinchLivre=false;ctrl.birthNavigation=false;
       ctrl.localGrowthNavigation=false;ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(atlasActive){
         atlasActive=false;atlas.setVisible(false);
@@ -316,7 +317,7 @@ export async function createScene(placeholder) {
     },
     time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
-    focus,centerAt,zoom(f){overview=false;
+    focus,centerAt,zoom(f){overview=false;nascimento?.releaseCamera();
       camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();
     },
     zoomLevel,canvas:v.canvas

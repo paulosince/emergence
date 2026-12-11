@@ -32,6 +32,15 @@ export function validarNascimento(d){
   return d;
 }
 
+// Presentation clock. The trace and its causal ordering are unchanged.
+// Hold more screen time around the recorded birth, in all three controls.
+export const NASCIMENTO_TEMPO_EXTRA=2.8;
+export function passoNascimento(d,t){
+  const first=22*d.duration/d.steps, last=36*d.duration/d.steps;
+  const extra=NASCIMENTO_TEMPO_EXTRA;
+  const raw=t<=first?t:t>=last+extra?t-extra:first+(t-first)*(last-first)/(last-first+extra);
+  return Math.max(0,Math.min(d.steps,raw*d.steps/d.duration));
+}
 export function replayNascimento(T,parent,atlas,d,c){
   const anchor=new T.Vector3(...d.anchor), vec=p=>new T.Vector3(...p.slice(0,3));
   const real=atlas.benchCreator(d.index);
@@ -45,6 +54,31 @@ export function replayNascimento(T,parent,atlas,d,c){
   const sphere=new T.SphereGeometry(1,40,28);
   const birth=c.events.find(e=>e.kind==="nascimento"), bornAxis=birth?vec(birth.at).normalize():new T.Vector3(0,0,1);
   const born=new T.Group();group.add(born);
+  // A world-space annotation, anchored to the existing instance, not a new Ustr.
+  const halo=new T.Mesh(new T.RingGeometry(.011,.01165,56),
+    new T.MeshBasicMaterial({color:0xffdfc8,transparent:true,opacity:.72,depthTest:false,depthWrite:false}));
+  halo.name="Marca visual da Ustr criadora";halo.renderOrder=8;group.add(halo);
+  let autoView=true, prevView=-1, prevAspect=-1;
+  const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  const wideFocus=anchor.clone().add(new T.Vector3(0,0,.09));
+  const nearFocus=anchor.clone().addScaledVector(bornAxis,.025);
+  const forward=new T.Vector3(-1,-.45,.08).addScaledVector(bornAxis,
+    -new T.Vector3(-1,-.45,.08).dot(bornAxis)).normalize();
+  const wideDir=new T.Vector3(-.74,.21,.46).normalize();
+  function updateView(q,camera,ctrl){
+    if(!camera||!ctrl)return;
+    const mix=birth?ease((q-birth.tick-10)/5):1;
+    if(autoView&&(mix!==prevView||camera.aspect!==prevAspect)){
+      const aspect=Math.max(.24,camera.aspect);
+      const nearDist=Math.min(.155,.065/(Math.tan(camera.fov*Math.PI/360)*aspect));
+      const wideDist=Math.max(.41,.22/aspect);
+      ctrl.target.copy(nearFocus).lerp(wideFocus,mix);
+      const offset=forward.clone().multiplyScalar(nearDist).lerp(wideDir.clone().multiplyScalar(wideDist),mix);
+      camera.position.copy(ctrl.target).add(offset);ctrl.update();
+      prevView=mix;prevAspect=camera.aspect;
+    }
+    halo.quaternion.copy(camera.quaternion);
+  }
   // Cut small caps from the drawn surface only where an actual acceptance
   // exists. Their replacement collars meet the sphere with matching normals.
   const R=.032, lip=.00935, cut=.00925, capCos=Math.sqrt(1-(cut/R)**2);
@@ -119,11 +153,13 @@ export function replayNascimento(T,parent,atlas,d,c){
     return {points,sizes,geom,tip,socket,accepted,outward,trim};
   });
   let tick=-1, lastPose=0;
-  function update(t){
-    const q=Math.max(0,Math.min(d.steps,t*d.steps/d.duration));
+  function update(t,camera,ctrl){
+    const q=passoNascimento(d,t);
+    updateView(q,camera,ctrl);
+    halo.visible=!!birth&&q<birth.tick+16;
+    halo.material.opacity=.72*(1-ease((q-(birth?.tick??0)-11)/5));
     const i=Math.floor(q+1e-8), f=c.frames[i], next=c.frames[Math.min(d.steps,i+1)];
     // The Ustr is always the original atlas instance, never a proxy.
-    const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
     const age=birth?q-birth.tick:Infinity;
     const pose=ease((age+2)/2)*(1-ease((age-6)/7));
     if(pose!==lastPose){atlas.poseBenchCreator(d.index,bornAxis,pose);lastPose=pose;}
@@ -149,7 +185,7 @@ export function replayNascimento(T,parent,atlas,d,c){
     }
   }
   update(0);
-  return {group,focus:anchor.clone().add(new T.Vector3(0,0,.09)),update,dispose(){
+  return {group,update,releaseCamera(){autoView=false;},dispose(){
     if(lastPose)atlas.poseBenchCreator(d.index,bornAxis,0);
     const geoms=new Set(),mats=new Set();
     group.traverse(o=>{if(o.geometry)geoms.add(o.geometry);if(o.material)mats.add(o.material);});
