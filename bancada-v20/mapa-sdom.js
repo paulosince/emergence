@@ -1,7 +1,8 @@
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=3";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
-import {feixeCoclear} from "./feixe-coclear.js";
+import {feixeCoclear} from "./feixe-coclear.js?v=canais1";
+import {malhaCpros} from "./canais-cpro.js?v=1";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
@@ -123,23 +124,17 @@ export function mapaSdom(T, v, data, cochlearReference) {
     group.add(cochlea);
     leds.push(luzCoclearV18(T,cochlea,cochlearReference.bands));
     const guides=feixeCoclear(cochlearReference,c,data.nuclei_mm[i],i,ra);
-    const endpoints=[],inks=[];
-    const bright=new T.Color(0xd3dbe8), violet=new T.Color(0xbcaff0);
-    for(const {points,band} of guides){
-      const color=bright.clone().lerp(violet,band/63);
-      for(let j=1;j<points.length;j++){
-        endpoints.push(...points[j-1],...points[j]);
-        inks.push(color.r,color.g,color.b,color.r,color.g,color.b);
-      }
-    }
+    const shellData=malhaCpros(guides);
     const geometry=new T.BufferGeometry();
-    geometry.setAttribute("position",new T.Float32BufferAttribute(endpoints,3));
-    geometry.setAttribute("color",new T.Float32BufferAttribute(inks,3));
-    const guidesMesh=new T.LineSegments(geometry,new T.LineBasicMaterial({
-      vertexColors:true,transparent:true,opacity:.23,depthWrite:false
+    geometry.setAttribute("position",new T.Float32BufferAttribute(shellData.position,3));
+    geometry.setAttribute("normal",new T.Float32BufferAttribute(shellData.normal,3));
+    geometry.setAttribute("color",new T.Float32BufferAttribute(shellData.color,3));
+    geometry.setIndex(shellData.index);
+    geometry.computeBoundingSphere();
+    const guidesMesh=new T.Mesh(geometry,new T.MeshStandardMaterial({
+      vertexColors:true,roughness:.78,metalness:0,side:T.FrontSide
     }));
-    guidesMesh.name="Referência visual das Cpros "+side(i);
-    guidesMesh.renderOrder=2;
+    guidesMesh.name="Cpros · paredes ocas de 64 canais "+side(i);
     group.add(guidesMesh);
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"orelha","#c4d8c9");
   });
