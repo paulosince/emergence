@@ -34,11 +34,19 @@ export function validarNascimento(d){
 
 // Presentation clock. The trace and its causal ordering are unchanged.
 // Hold more screen time around the recorded birth, in all three controls.
-export const NASCIMENTO_TEMPO_EXTRA=2.8;
+const ENQUADRAMENTO_EXTRA=2.8, AFASTAMENTO_EXTRA=3;
+export const NASCIMENTO_TEMPO_EXTRA=ENQUADRAMENTO_EXTRA+AFASTAMENTO_EXTRA;
 export function passoNascimento(d,t){
   const first=22*d.duration/d.steps, last=36*d.duration/d.steps;
-  const extra=NASCIMENTO_TEMPO_EXTRA;
-  const raw=t<=first?t:t>=last+extra?t-extra:first+(t-first)*(last-first)/(last-first+extra);
+  const rate=(last-first+ENQUADRAMENTO_EXTRA)/(last-first);
+  // Only the six steps of small-soma detachment get additional screen time.
+  // Growth, camera cues and accepts keep their prior pacing after this interval.
+  const start=first+(24-22)*d.duration/d.steps*rate;
+  const stop=first+(30-22)*d.duration/d.steps*rate;
+  const base=t<=start?t:t>=stop+AFASTAMENTO_EXTRA?t-AFASTAMENTO_EXTRA:
+    start+(t-start)*(stop-start)/(stop-start+AFASTAMENTO_EXTRA);
+  const raw=base<=first?base:base>=last+ENQUADRAMENTO_EXTRA?base-ENQUADRAMENTO_EXTRA:
+    first+(base-first)/rate;
   return Math.max(0,Math.min(d.steps,raw*d.steps/d.duration));
 }
 export function replayNascimento(T,parent,atlas,d,c){
