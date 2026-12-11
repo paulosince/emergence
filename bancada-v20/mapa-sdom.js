@@ -65,6 +65,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
   };
   const side=x=>x===0?"E":"D", [ra,rb,rc]=eixosNucleo(data.cn_reference_mm3);
   const nuclei=[],ustrs=[], population=ustrIniciais(data), luzUstr=.56;
+  // Keep the muted pink as pigment instead of getting it by blending with
+  // each layer behind the unit. Bodies and their contacts both write depth.
+  const ustrPigment=v.cor("--ustr").lerp(new T.Color(0x696165),.27);
   data.nuclei_mm.forEach((p,i)=>{
     const center=toWorld(p);
     const ball=new T.SphereGeometry(1,20,12);
@@ -72,11 +75,10 @@ export function mapaSdom(T, v, data, cochlearReference) {
     m.position.copy(center);m.scale.set(ra,rc,rb);group.add(m);nuclei.push(m);
     const ras=population[i], world=new Float32Array(ras.length);
     for(let j=0;j<ras.length;j+=3){world[j]=ras[j];world[j+1]=ras[j+2];world[j+2]=-ras[j+1];}
-    const color=v.cor("--ustr");
-    const points=v.bolas(world,USTR_RAIO_MM,1.25,color,color,2);
-    points.material.transparent=true;
-    points.material.depthWrite=false;
-    points.material.uniforms.opacidadeUnidade.value=.70;
+    const points=v.bolas(world,USTR_RAIO_MM,1.25,ustrPigment,ustrPigment,2);
+    points.material.transparent=false;
+    points.material.depthWrite=true;
+    points.material.uniforms.opacidadeUnidade.value=1;
     points.luz.fill(luzUstr);points.aLuz.needsUpdate=true;group.add(points);ustrs.push({points,center,world,index:null,mascara:new Map()});
     label(labels,center.clone().add(new T.Vector3(i?1:-1,3.7,0)),"Núcleo coclear "+side(i)+"*","nucleo","#ffd292");
   });
@@ -182,7 +184,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
   // Contacts and glyphs use the same pigment, illumination and fog.
   // Draw them in the opaque pass so nearby bodies occlude distant processes.
   const contactLines=v.tubos(from,to,DIAMETRO,0,[["ta",ta,3],["tb",tb,3],["wa",wa,1],["wb",wb,1]],
-    "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), .65);",{
+    "gl_FragColor = vec4(mix(uFundo, sombraUnidade(vSecao, cor, ativa, luzUstr), vFog), 1.0);",{
       decl:"varying vec2 vSecao; uniform vec3 uFundo, cor, ativa; uniform float luzUstr, uInspecao; "+v.sombraUnidade,
       corpo:"vSecao = perp * position.y;"
     });
@@ -198,9 +200,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
      if (norm2 > 1e-18) perp = vec2(-projetada.y, projetada.x) * inversesqrt(norm2);
      mv.xy += perp * w * 0.5 * position.y;`);
   contactLines.material.depthTest=true;
-  contactLines.material.depthWrite=false;
-  contactLines.material.transparent=true;
-  contactLines.material.blending=T.NormalBlending;
+  contactLines.material.depthWrite=true;
+  contactLines.material.transparent=false;
+  contactLines.material.blending=T.NoBlending;
   contactLines.renderOrder=-1;
   const contactAttrs=contactLines.geometry.attributes;
   for(const key of ["pa","pb","ta","tb","wa","wb"])contactAttrs[key].setUsage(T.DynamicDrawUsage);
@@ -386,8 +388,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
       criadoras.get(id).tempos.push(time);
     }
     if(!criadoras.size)return;
-    const color=v.cor("--ustr");
-    sobreposicao=v.bolas(Float32Array.from(pos),USTR_RAIO_MM,1.25,color,color,2);
+    sobreposicao=v.bolas(Float32Array.from(pos),USTR_RAIO_MM,1.25,ustrPigment,ustrPigment,2);
     sobreposicao.luz.fill(-1);sobreposicao.aLuz.needsUpdate=true;
     group.add(sobreposicao);
   }
@@ -409,7 +410,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
       }
     }
   }
-  return {group,focus,update,exterior,carregarCriadoras,marcarCriadoras,
+  return {group,focus,update,exterior,carregarCriadoras,marcarCriadoras,ustrPigment,
     benchCreator(index){
       const u=ustrs[0];return index>=0&&index<u.world.length/3?new T.Vector3().fromArray(u.world,index*3):null;
     },

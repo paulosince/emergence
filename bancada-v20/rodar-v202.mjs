@@ -37,9 +37,12 @@ function run(id,name,{quiet=false,late=false}={}){
       events.push({kind:"nascimento",tick,at:round(u.p)});
     }
     if(u){
-      const age=tick-creation, ease=clamp(age/12);
-      const phase=ease*ease*(3-2*ease);
-      u.p=u.axis.map(x=>x*(.019+.032*phase));u.r=.003+(R-.003)*phase;
+      const age=tick-creation;
+      // Detach with a small fixed radius before any growth. Both phases
+      // are simulated and recorded; the renderer only interpolates them.
+      const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
+      const depart=smooth(age/6), grow=smooth((age-6)/6);
+      u.p=u.axis.map(x=>x*(.019+.032*depart));u.r=.003+(R-.003)*grow;
       if(age===12){releaseTick=tick;events.push({kind:"ITS",tick,at:round(u.p)});}
     }
     // The steering code reads an ITS concentration at nearby sample points,
