@@ -11,7 +11,7 @@ for(let i=0;i<pool.length;i+=3){
   const d=norm(sub(roi,pool.subarray(i,i+3)));if(d<best){best=d;index=i/3;}
 }
 const [a,b,c]=pool.subarray(index*3,index*3+3), anchor=[a,c,-b];
-const UP=[0,0,1], N=104, duration=14, R=.032, STEP=.00335, MARK_TOL=4, MAX_AGE=85;
+const N=104, duration=14, R=.032, STEP=.00335, MARK_TOL=4, MAX_AGE=85;
 const offsets=[[0,0],[.027,-.008],[-.020,-.019],[-.011,.026]];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function collide(p,q,h,r){
@@ -23,7 +23,7 @@ function kernel(d,r){return Math.max(0,1-(d/r)**2)**2;}
 function run(id,name,{quiet=false,late=false}={}){
   let u=null, releaseTick=null, creation=null;
   const events=[],frames=[];
-  const p=offsets.map(([x,y],i)=>({p:[x,y,.207+i*.004],direction:[0,0,-1],mark:null,accepted:false,contact:false,away:null,trail:[]}));
+  const p=offsets.map(([x,y],i)=>({p:[x,y,.207+i*.004],direction:[0,0,-1],mark:null,sensedAt:null,accepted:false,contact:false,away:null,trail:[]}));
   const save=()=>frames.push({p:p.map(v=>round(v.p)),u:u?[...round(u.p),+u.r.toFixed(7)]:null});
   save();
   for(let tick=1;tick<=N;tick++){
@@ -50,7 +50,8 @@ function run(id,name,{quiet=false,late=false}={}){
       const before=e.p.slice();
       const gradient=before.map((_,i)=>{const a=before.slice(),b=before.slice();a[i]+=.003;b[i]-=.003;return field(a)-field(b);});
       const sensing=norm(gradient)>1e-7;
-      if(sensing&&e.mark===null&&(tick+j)%4===0&&(!late||tick-releaseTick>=14)){
+      if(sensing&&e.sensedAt===null)e.sensedAt=tick;
+      if(sensing&&e.mark===null&&(tick+j)%4===0&&(!late||tick-e.sensedAt>=14)){
         e.mark=tick;events.push({kind:"marca",tick,upro:j,at:round(before)});
       }
       const perturb=[.030*Math.sin(tick*.28+j),.041*Math.cos(tick*.27+j),0];
