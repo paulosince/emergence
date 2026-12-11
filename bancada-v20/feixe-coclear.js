@@ -5,11 +5,22 @@ export const RAIO_CPRO_EXTERNO_MM=.043;
 export const RAIO_CPRO_INTERNO_MM=.035;
 export const PASSO_CPRO_MM=.105;
 
-// A compact, filled cross-section of distinct lumens, not a ring of wires.
+// Circular outline of densely packed, independent lumens. Select 32
+// antipodal pairs of the triangular lattice closest to its centre.
+// The even count stays centred; no outer wall or empty central cavity.
+const SLOTS_CPRO=(()=>{
+  const pairs=[];
+  for(let row=-6;row<=6;row++)for(let col=-6;col<=6;col++){
+    const y=col+.5+row*.5,z=row*Math.sqrt(3)/2;
+    if(z>0||(row===0&&y>0))pairs.push({y,z,r:y*y+z*z});
+  }
+  pairs.sort((a,b)=>a.r-b.r||Math.atan2(a.z,a.y)-Math.atan2(b.z,b.y));
+  return pairs.slice(0,32).flatMap(({y,z})=>[
+    [y*PASSO_CPRO_MM,z*PASSO_CPRO_MM],[-y*PASSO_CPRO_MM,-z*PASSO_CPRO_MM]
+  ]);
+})();
 export function secaoFeixe(slot){
-  const row=Math.floor(slot/8), column=slot%8;
-  const col=row%2?7-column:column;
-  return [(row-3.5)*PASSO_CPRO_MM,(col-3.5)*PASSO_CPRO_MM];
+  return [...SLOTS_CPRO[slot]];
 }
 import {placeCochlea} from "./geometria-coclear.js";
 

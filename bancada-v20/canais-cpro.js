@@ -1,5 +1,5 @@
 // Observer-only hollow, open-ended Cpro sheaths. No Upro or signal is created.
-import {RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner} from "./feixe-coclear.js?v=canais1";
+import {RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner} from "./feixe-coclear.js?v=circular1";
 const N=16, TAU=2*Math.PI;
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
