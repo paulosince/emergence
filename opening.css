@@ -119,7 +119,7 @@ body:not([data-experiment="v18"]) #v18, body:not([data-experiment="v20"]) #v20-c
 @media (prefers-reduced-motion:reduce){.v19-tabs button{transition:none}}
 
 
-/* Shared 3D view: the original gesture guide and a truly transparent footer. */
+/* Shared 3D view: neutral glass behind controls, without capturing gestures. */
 .gesture-guide{display:none;justify-content:flex-end;align-items:center;gap:11px;height:31px;pointer-events:none}.gesture-guide>svg{opacity:.5}
 .pinch-still{display:none}
 @media(prefers-reduced-motion:reduce){.pinch-moving{display:none}.pinch-still{display:block}}
@@ -128,6 +128,9 @@ body[data-experiment="v20"] .gesture-guide{display:flex;position:absolute;top:0;
 body[data-experiment="v20"] .scene-controls{position:relative}
 body[data-experiment="v20"] .now-playing{padding-right:138px;min-height:31px}
 body[data-view="main"][data-experiment="v20"] .scene-footer{pointer-events:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-view="main"][data-experiment="v20"] .scene-footer::before{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,.20);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(transparent,#000 35%);mask-image:linear-gradient(transparent,#000 35%)}
+body[data-experiment="v20"] .v18-sheet[data-panel="config"]{background:rgba(0,0,0,.44)}
+body[data-experiment="v20"] .v18-sheet[data-panel="config"] select{background:rgba(255,255,255,.09);color-scheme:dark}
 body[data-view="main"][data-experiment="v20"] .scene-footer :is(button,.track input){pointer-events:auto}
 
 body[data-view="main"][data-experiment="v20"] .scene-footer .gesture-guide button{display:grid;place-items:center;min-width:44px;min-height:44px;pointer-events:auto;filter:none}

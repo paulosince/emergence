@@ -128,6 +128,35 @@ function pills(name,native){
   });
   row.append(...buttons);group.append(row);return group;
 }
+function versionPicker(api){
+  const en=document.documentElement.lang==="en", list=document.createElement("select");
+  list.id="sdom-version";
+  const current=api.version();
+  list.append(new Option(en?"V20 · Anatomical atlas":"V20 · Atlas anatômico","v20"),
+    new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"));
+  if(!current){
+    const legacy=new Option(en?"Current demo":"Demonstração atual","");
+    legacy.disabled=true;list.prepend(legacy);
+  }
+  list.value=current;
+  list.addEventListener("change",async()=>{
+    if(pending){list.value=api.version();return;}
+    pending=true;list.disabled=true;paint();
+    const label=list.closest("label");
+    label.nextElementSibling?.matches(".sdom-version-error")&&label.nextElementSibling.remove();
+    try{
+      await api.selectVersion(list.value);
+      if(panel==="config"){renderPanel(panel);sheetContent.querySelector("#sdom-version")?.focus({preventScroll:true});}
+    }catch{
+      if(panel==="config"&&list.isConnected){
+        list.value=api.version();
+        const error=note(en?"Unable to open this version. V20.1 requires WebGL.":"Não foi possível abrir esta versão. A V20.1 precisa de WebGL.");
+        error.className="sdom-version-error";error.setAttribute("role","status");label.after(error);
+      }
+    }finally{pending=false;list.disabled=false;paint();}
+  });
+  return namedSelect(en?"Version":"Versão",list);
+}
 function renderPanel(key){
   const l=labels(), api=v18();if(!api)return;
   set($("#v18-sheet-title"),l[key]);sheetContent.replaceChildren();
@@ -135,7 +164,11 @@ function renderPanel(key){
     const list=document.createElement("select");
     for(const [i,selector] of ['[aria-label="Obra"] [data-obra]','[aria-label="Bateria de testes"] [data-obra]'].entries()){
       const group=document.createElement("optgroup");group.label=i?l.tests:l.works;
-      for(const b of innerAll(selector))group.append(new Option(b.textContent,b.dataset.obra));
+      const dispute=api.version?.()==="v20.1";
+      for(const b of innerAll(selector)){
+        if(v20On()&&b.dataset.obra.startsWith("disputa-")!==dispute)continue;
+        group.append(new Option(b.textContent,b.dataset.obra));
+      }
       list.append(group);
     }
     list.value=api.state().source;list.addEventListener("change",async()=>{
@@ -148,6 +181,7 @@ function renderPanel(key){
     const cond=inner("#condicao");
     if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
   }else if(key==="config"){
+    if(v20On()&&api.selectVersion)sheetContent.append(versionPicker(api));
     if(api.state().readOnly){
       const atlas=pills(l.zoom,innerAll("#tudo,#coclea,#tronco,#menos,#mais"));
       if(atlas)sheetContent.append(atlas);
@@ -163,7 +197,7 @@ function renderPanel(key){
     const bands=pills(l.bands,innerAll("#destaques button"));
     if(zoom)sheetContent.append(zoom);
     if(bands)sheetContent.append(bands);
-    if(api.state().pilot)return;
+    if(api.state().pilot||api.version?.()==="v20.1")return;
     const audio=document.createElement("label"), checkbox=document.createElement("input");
     checkbox.type="checkbox";checkbox.checked=api.state().sound;
     checkbox.addEventListener("change",()=>{inner("#som").click();paint();});
@@ -175,14 +209,14 @@ function renderPanel(key){
 function open(key,button){
   if(panel===key){close(true);return;}
   panel=key;opener=button;renderPanel(key);
-  sheet.inert=false;sheet.setAttribute("aria-hidden","false");sheet.dataset.open="true";
+  sheet.inert=false;sheet.setAttribute("aria-hidden","false");sheet.dataset.open="true";sheet.dataset.panel=key;
   for(const el of tabs)if(el.dataset.panel!=="legend")el.setAttribute("aria-expanded",String(el===button));
   $("#v18-close").focus({preventScroll:true});
 }
 function close(focus){
   if(!panel)return;
   if(focus)opener?.focus({preventScroll:true});
-  panel=null;opener=null;sheet.inert=true;sheet.dataset.open="false";sheet.setAttribute("aria-hidden","true");
+  panel=null;opener=null;sheet.inert=true;sheet.dataset.open="false";delete sheet.dataset.panel;sheet.setAttribute("aria-hidden","true");
   for(const el of tabs)if(el.dataset.panel!=="legend")el.setAttribute("aria-expanded","false");
 }
 for(const b of tabs)b.addEventListener("click",()=>{

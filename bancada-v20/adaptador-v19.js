@@ -206,6 +206,7 @@ export async function createScene(placeholder) {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
       disputes?.dispose();disputes=null;atlasData=data;
+      pilot?.dispose();pilot=null;transduction=null;lastWaves=null;simClock=0;
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=true;
       atlas?.carregarCriadoras([]);
