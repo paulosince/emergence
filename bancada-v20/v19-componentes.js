@@ -111,17 +111,25 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
   const detailed=forma>1.5;
   if(detailed)g.setAttribute("pontasLigadas",new THREE.InstancedBufferAttribute(new Float32Array(luz.length),1).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma }, opacidadeUnidade:{value:1} },
-    vertexShader: `attribute vec3 centro; attribute float luz; ${detailed?"attribute float pontasLigadas;":""} uniform float raio, minPx, uPix, uFoco, semNevoa, forma; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
+    uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma }, opacidadeUnidade:{value:1},
+      uBirthCenter:{value:new THREE.Vector3()},uBirthAxis:{value:new THREE.Vector3()},uBirthOpen:{value:0} },
+    vertexShader: `attribute vec3 centro; attribute float luz; ${detailed?"attribute float pontasLigadas;":""} uniform float raio, minPx, uPix, uFoco, semNevoa, forma, uBirthOpen;
+      uniform vec3 uBirthCenter, uBirthAxis;
+      varying vec2 vC, vOrg, vBirth; varying float vL, vFog, vMask;
       void main(){ vec4 mv = modelViewMatrix * vec4(centro, 1.0); float r = max(raio, 0.5 * minPx * (-mv.z) * uPix);
         // Use true projected size, not the minimum distant glyph size.
         vOrg = vec2(0.0); vMask = ${detailed?"pontasLigadas":"0.0"};
+        vBirth=vec2(0.0);
+        if(uBirthOpen>0.0 && distance(centro,uBirthCenter)<0.000001){
+          vec2 facing=(mat3(modelViewMatrix)*uBirthAxis).xy;
+          vBirth=uBirthOpen*facing/max(0.25,length(facing));
+        }
         if (forma > 1.5) {
           vOrg.x = smoothstep(5.0, 14.0, 2.0 * raio / max(0.000001, -mv.z * uPix));
           vOrg.y = fract(dot(centro, vec3(29.7, 121.3, 57.1)));
         }
         mv.xy += position.xy * r; vC = position.xy; vL = luz; ${NEVOA} vFog = max(vFog, semNevoa); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma, opacidadeUnidade; varying vec2 vC, vOrg; varying float vL, vFog, vMask;
+    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma, opacidadeUnidade; varying vec2 vC, vOrg, vBirth; varying float vL, vFog, vMask;
       ${SOMBRA_UNIDADE}
       float juntaSuave(float a,float b,float k){
         float h=max(k-abs(a-b),0.0)/k;
@@ -139,7 +147,10 @@ function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
             float connected = mod(floor(vMask / exp2(mod(sector+6.0,6.0))),2.0);
             float soma = rr - 0.40;
             float along = dot(vC,direction), across = dot(vC,vec2(-direction.y,direction.x));
-            vec2 sleeve = vC-direction*clamp(along,0.27,0.88);
+            // Ease back the original free caps facing the site of birth.
+            // Connected bridges retain their geometry; the soma stays visible.
+            float clears = max(0.0,dot(direction,vBirth));
+            vec2 sleeve = vC-direction*clamp(along,0.27,0.88-0.36*clears);
             // Broaden the emerging shoulder, not the cylindrical end.
             float armRadius = ${USTR_PONTA_FRACAO} + .135*(1.0-smoothstep(.28,.71,along));
             float arm = connected > 0.5 ? 2.0 : length(sleeve)-armRadius;
@@ -465,4 +476,3 @@ return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, zoomSdomDaCamera,
  fios, fiosEspiral, moverOndas, nivel01, pontos, ustr, grade, rotulo, tamanho, quadroV19,
  tempo(t){ Tv=t;T=t; }, canvas:render.domElement};
 }
-

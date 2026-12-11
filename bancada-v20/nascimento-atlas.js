@@ -62,21 +62,7 @@ export function replayNascimento(T,parent,atlas,d,c){
   const cell=new T.Mesh(new T.SphereGeometry(1,112,72),somaMat), nucleus=new T.Mesh(sphere,nucleusMat);
   cell.renderOrder=4;nucleus.scale.setScalar(.42);nucleus.position.copy(bornAxis).multiplyScalar(-.12);
   born.add(nucleus,cell);
-  const parentMat=material(pink);
-  const creator=new T.Group();group.add(creator);
-  const body=new T.Mesh(sphere,parentMat);body.scale.set(.0091,.0080,.0087);creator.add(body);
   const Y=new T.Vector3(0,1,0);
-  const n=bornAxis.clone().cross(new T.Vector3(0,1,0)).normalize(), b=bornAxis.clone().cross(n).normalize();
-  const tentacles=[];
-  // Drawn locally only while the corresponding real atlas instance is hidden.
-  const spikeGeo=new T.LatheGeometry([[.0031,0],[.00255,.002],[.00155,.0062],[.00071,.0105],[0,.0118]]
-    .map(([r,h])=>new T.Vector2(r,h)),14);
-  for(let i=0;i<12;i++){
-    const phi=i*Math.PI*(3-Math.sqrt(5)), h=1-2*(i+.5)/12, w=Math.sqrt(1-h*h);
-    const axis=bornAxis.clone().multiplyScalar(h).addScaledVector(n,w*Math.cos(phi)).addScaledVector(b,w*Math.sin(phi));
-    const side=axis.clone().addScaledVector(bornAxis,-h).normalize();
-    const m=new T.Mesh(spikeGeo,parentMat);creator.add(m);tentacles.push({m,axis,side,h});
-  }
   const tipGeo=new T.LatheGeometry([[.0034,-.008],[.00345,-.004],[.0063,-.001],[.0061,0],[.003,-.0013],[0,-.0021]]
     .map(([r,h])=>new T.Vector2(r,h)),24);
   const dome=r=>R-Math.sqrt(R*R-r*r);
@@ -132,18 +118,15 @@ export function replayNascimento(T,parent,atlas,d,c){
     group.add(m,tip,socket);
     return {points,sizes,geom,tip,socket,accepted,outward,trim};
   });
-  let tick=-1, hides=false;
+  let tick=-1, lastPose=0;
   function update(t){
     const q=Math.max(0,Math.min(d.steps,t*d.steps/d.duration));
     const i=Math.floor(q+1e-8), f=c.frames[i], next=c.frames[Math.min(d.steps,i+1)];
-    const making=!!birth&&q>=birth.tick&&q<birth.tick+13;
-    if(making!==hides){atlas.hideBenchCreator(d.index,making);hides=making;}
-    creator.visible=making;
-    if(making)for(const {m,axis,side,h} of tentacles){
-      const p=Math.sin(Math.PI*Math.min(1,(q-birth.tick)/13));
-      const dir=axis.clone().addScaledVector(side,p*Math.max(0,h)*1.55).normalize();
-      m.position.copy(dir).multiplyScalar(.0072);m.quaternion.setFromUnitVectors(Y,dir);
-    }
+    // The Ustr is always the original atlas instance, never a proxy.
+    const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+    const age=birth?q-birth.tick:Infinity;
+    const pose=ease((age+2)/2)*(1-ease((age-6)/7));
+    if(pose!==lastPose){atlas.poseBenchCreator(d.index,bornAxis,pose);lastPose=pose;}
     born.visible=!!f.u;
     if(f.u){
       born.position.copy(vec(f.u)).lerp(vec(next.u),q-i);
@@ -167,7 +150,7 @@ export function replayNascimento(T,parent,atlas,d,c){
   }
   update(0);
   return {group,focus:anchor.clone().add(new T.Vector3(0,0,.09)),update,dispose(){
-    if(hides)atlas.hideBenchCreator(d.index,false);
+    if(lastPose)atlas.poseBenchCreator(d.index,bornAxis,0);
     const geoms=new Set(),mats=new Set();
     group.traverse(o=>{if(o.geometry)geoms.add(o.geometry);if(o.material)mats.add(o.material);});
     geoms.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());group.removeFromParent();
