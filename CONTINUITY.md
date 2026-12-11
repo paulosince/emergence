@@ -71,3 +71,7 @@ Leia **inteiro** antes de mudar qualquer coisa. Atualizado em 10/11/2026 (fim da
 - `framequat` com `objtype="body"` dá o referencial de **inércia**; usar `xbody` (erro já corrigido; medidas antigas de inclinação estavam distorcidas).
 - A simulação dos mundos antigos leva ~85 s por mundo; o motor roda em menos de 2 s.
 - Latência dos instrumentos imita estrutura do mundo; sementes independentes para cada fluxo aleatório; contar unidades não mede formação.
+
+
+## Alerta metodológico vinculante — V19 (11/12/2026)
+O responsável registrou que a V19 foi cientificamente comprometida pela importação de mecanismos de modelos computacionais sem fundamentação neurobiológica suficiente (“xerox de xerox”), descoberta **após 29 horas de testes e sem seu conhecimento**. A **NB é a referência primária e obrigatória**; outras ciências só podem fundamentar mecanismos em exceções pontuais, específicas e **determinadas exclusivamente pelo responsável**. Não presumir autorização. Ver [registro do incidente](docs/v19-incidente-metodologico-xerox-de-xerox-2026-12-11.md). Este alerta não implica correção do código ou repetição dos testes.
