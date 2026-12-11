@@ -44,15 +44,22 @@ export function indexarTerritorios(centros, raio) {
     },false);
     return base;
   }
-  function contatosVisuais(i,visitar){
+  function contatosVisuais(i,visitar,unilateral=true){
     const base=melhores(i);
     for(let a=0;a<k;a++){
       const j=nearest[base+a];
-      if(j<=i)continue;
+      if(j<0||(unilateral&&j<=i))continue;
       const other=melhores(j);
       for(let b=0;b<k;b++)if(nearest[other+b]===i){visitar(j);break;}
     }
   }
-  return {naCaixa,contatos,contatosVisuais};
+  // Preserve one territorial contact for a unit the reciprocal filter
+  // would make look isolated. This never adds a relationship to the model.
+  function contatosDesenhaveis(i,visitar){
+    let mutual=false;
+    contatosVisuais(i,j=>{mutual=true;visitar(j);},false);
+    const nearestTerritorial=nearest[melhores(i)];
+    if(!mutual&&nearestTerritorial>=0)visitar(nearestTerritorial);
+  }
+  return {naCaixa,contatos,contatosVisuais,contatosDesenhaveis};
 }
-

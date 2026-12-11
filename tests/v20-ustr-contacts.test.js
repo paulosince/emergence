@@ -21,3 +21,15 @@ test("o índice espacial retorna os mesmos pares que a busca exaustiva",()=>{
   }
   assert.deepEqual(keyed(p,R),expected.sort());
 });
+
+test("o desenho mantém uma vizinha real para cada Ustr excluída pelo filtro recíproco",()=>{
+  const points=[[0,0,0],[.01,0,0],[.02,0,0],[.03,0,0],[.14,0,0],[.35,0,0]];
+  const x=indexarTerritorios(Float64Array.from(points.flat()),R);
+  const collect=(method,i)=>{const out=[];x[method](i,j=>out.push(j),false);return out};
+  assert.deepEqual(collect("contatosVisuais",4),[]);
+  assert.deepEqual(collect("contatosDesenhaveis",4),[3]);
+  assert.deepEqual(collect("contatosDesenhaveis",5),[]);
+  for(let i=0;i<points.length;i++){
+    for(const j of collect("contatosDesenhaveis",i))assert(collect("contatos",i).includes(j));
+  }
+});
