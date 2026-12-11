@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=circular1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=atlas-disputas1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -73,6 +73,32 @@ const pilotLabels={
   original:["Piloto VM · Depósitos originais","Glutamato do registro original de Mozart, longe das Ustrs. Nenhum sensor detectou."],
 };
 let pilotData, pilotError=false;
+const params=new URLSearchParams(location.search);
+const disputesRequested=params.get("disputas")==="1";
+let disputeData;
+async function prepareDisputes(){
+  if(!disputeData){
+    const {validarDisputas}=await import("./disputas-atlas.js?v=1");
+    disputeData=validarDisputas(await get("disputas-atlas-1.json"));
+    for(const c of disputeData.cases){
+      const b=document.createElement("button");b.type="button";b.textContent=c.name;b.dataset.obra=c.id;
+      b.onclick=()=>choose(c.id).catch(console.warn);dom("#obras").append(b);
+    }
+  }
+  return disputeData;
+}
+async function chooseDispute(id,n){
+  const data=await prepareDisputes();
+  const trace=data.cases.find(c=>c.id===id);
+  if(n!==token||!trace)return;
+  if(!webgl)throw Error("A bancada requer WebGL");
+  await scene.setDispute(trace);
+  if(n!==token)return;
+  const {duracaoDisputa}=await import("./disputas-atlas.js?v=1");
+  model={dispute:trace,duration:duracaoDisputa,growth:true};t=0;
+  for(const b of dom("#obras").querySelectorAll("[data-obra]"))b.setAttribute("aria-pressed",String(b.dataset.obra===id));
+  audio.removeAttribute("src");audio.load();show();
+}
 let growthError=false,transError=false;
 const xyz=p=>p.map(x=>x*42), stride=4;
 const asset=k=>new URL(ensaios.get(k).audio,import.meta.url).href;
@@ -98,6 +124,10 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 function state(){
   const info=ensaios.get(key);
+  if(model?.dispute)return {time:t,duration:model.duration,playing,source:model.dispute.id,
+    title:"Bancada · "+model.dispute.name,
+    credit:"Quatro Upros · focos introduzidos · marcas douradas: contato, não ligação · sem filopódios.",
+    loading:false,sound:false,audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   if(model?.pilot)return {time:t,duration:model.duration,playing,source:model.pilot,
     title:pilotLabels[model.pilot][0],credit:pilotLabels[model.pilot][1],loading:false,sound:false,
     audioPlaying:false,audioError:false,atlasRegions,atlasAvailable:true,pilot:true,zoomLevel:scene.zoomLevel()};
@@ -165,7 +195,7 @@ function syncRate(){
 }
 function launchAudio(){
   audioError=false;
-  if(model?.pilot||model?.exploration||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
+  if(model?.pilot||model?.dispute||model?.exploration||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
   if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
@@ -207,6 +237,7 @@ async function choosePilot(id,n){
   show();
 }
 async function choose(next){
+  if(disputesRequested&&disputeData?.cases.some(c=>c.id===next)){const n=++token;pause();return chooseDispute(next,n);}
   if(pilotRequested&&Object.hasOwn(pilotLabels,next)&&model?.pilot){const n=++token;pause();return choosePilot(next,n);}
   if(!growthRequested&&Object.hasOwn(obrasV18,next)&&ensaios.get(key)?.tipo==="atlas"&&model?.transduction){
     const n=++token;pause();return chooseV18(next,n);
@@ -227,7 +258,12 @@ async function choose(next){
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
     scene.setAtlasRegions(atlasRegions);scene.show(true);
-    if(explorationRequested){
+    if(disputesRequested){
+      try{
+        if(!webgl)throw Error("A bancada requer WebGL");
+        await chooseDispute("disputa-iguais",n);
+      }catch(err){growthError=true;console.warn(err);}
+    }else if(explorationRequested){
       try{
         if(!webgl)throw Error("WebGL indisponível");
         const trace=await get(tactileRequested?"colisao-tateio.json?v=1":collisionRequested?"colisao-local.json?v=1":correctedRequested?"exploracao-local-colisao.json?v=1":"exploracao-local.json?v=1");
@@ -309,7 +345,7 @@ if(pilotRequested)for(const [id,[title]] of Object.entries(pilotLabels)){
   const b=document.createElement("button");b.type="button";b.textContent=title;b.dataset.obra=id;
   b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
 }
-if(onlyTransduction)for(const [id,info] of Object.entries(obrasV18)){
+if(onlyTransduction&&!disputesRequested)for(const [id,info] of Object.entries(obrasV18)){
   const b=document.createElement("button");b.type="button";b.textContent=info.titulo;b.dataset.obra=id;
   b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
 }
