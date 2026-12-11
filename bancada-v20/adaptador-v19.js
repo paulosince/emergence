@@ -1,4 +1,4 @@
-import {componentesV19} from "./v19-componentes.js?v=quadro-nasce1";
+import {componentesV19} from "./v19-componentes.js?v=saida-na-ustr1";
 import {mapaSdom} from "./mapa-sdom.js?v=ustr-continua1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
@@ -249,7 +249,7 @@ export async function createScene(placeholder) {
     },
     async setNascimento(data,trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
-      const {replayNascimento}=await import("./nascimento-atlas.js?v=6");
+      const {replayNascimento}=await import("./nascimento-atlas.js?v=7");
       nascimento?.dispose();nascimento=replayNascimento(THREE,atlas.group,atlas,data,trace);
       simClock=0;overview=false;ctrl.birthNavigation=true;
       nascimento.update(0,camera,ctrl);schedule();

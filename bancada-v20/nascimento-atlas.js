@@ -34,7 +34,7 @@ export function validarNascimento(d){
 
 // Presentation clock. The trace and its causal ordering are unchanged.
 // Hold more screen time around the recorded birth, in all three controls.
-const ENQUADRAMENTO_EXTRA=2.8, AFASTAMENTO_EXTRA=3;
+const ENQUADRAMENTO_EXTRA=2.8, AFASTAMENTO_EXTRA=4.9;
 export const NASCIMENTO_TEMPO_EXTRA=ENQUADRAMENTO_EXTRA+AFASTAMENTO_EXTRA;
 export function passoNascimento(d,t){
   const first=22*d.duration/d.steps, last=36*d.duration/d.steps;

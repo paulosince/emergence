@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=saida-lenta1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=saida-na-ustr1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -102,8 +102,8 @@ async function chooseDispute(id,n){
 let birthData;
 async function prepareNascimento(){
   if(!birthData){
-    const {validarNascimento}=await import("./nascimento-atlas.js?v=6");
-    birthData=validarNascimento(await get("v202-nascimento.json?v=2"));
+    const {validarNascimento}=await import("./nascimento-atlas.js?v=7");
+    birthData=validarNascimento(await get("v202-nascimento.json?v=3"));
     for(const c of birthData.cases){
       const b=document.createElement("button");b.type="button";b.textContent=c.name;b.dataset.obra=c.id;
       b.onclick=()=>choose(c.id).catch(console.warn);dom("#obras").append(b);
@@ -117,7 +117,7 @@ async function chooseNascimento(id,n){
   if(n!==token||!trace)return;
   await scene.setNascimento(data,trace);
   if(n!==token)return;
-  const {passoNascimento,NASCIMENTO_TEMPO_EXTRA}=await import("./nascimento-atlas.js?v=6");
+  const {passoNascimento,NASCIMENTO_TEMPO_EXTRA}=await import("./nascimento-atlas.js?v=7");
   if(n!==token)return;
   model={nascimento:trace,duration:data.duration+NASCIMENTO_TEMPO_EXTRA,passo:t=>passoNascimento(data,t),growth:true};t=0;
   for(const b of dom("#obras").querySelectorAll("[data-obra]"))b.setAttribute("aria-pressed",String(b.dataset.obra===id));
