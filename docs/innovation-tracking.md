@@ -110,3 +110,11 @@
 - Potjans, W., Morrison, A., e Diesmann, M. (2010). Enabling functional neural circuit simulations with distributed computing of neuromodulated plasticity. *Frontiers in Computational Neuroscience* 4, 141.
 - Tadros, T., Krishnan, G. P., Ramyaa, R., e Bazhenov, M. (2022). Sleep-like unsupervised replay reduces catastrophic forgetting in artificial neural networks. *Nature Communications* 13, 7742.
 - Zubler, F., e Douglas, R. (2009). A framework for modeling the growth and development of neurons and networks. *Frontiers in Computational Neuroscience* 3, 25.
+
+## 11/12/2026 — Hipótese de orientação recíproca Ustr–Upro (rastreamento inicial)
+
+**Origem:** hipótese do responsável. **Estado:** proposta conceitual; não implementada, não demonstrada, não replicada. **Confiança na novidade:** indeterminada, sem busca de anterioridade sistemática nesta atualização. **Candidato de contribuição:** uma rede de Ustrs comunica atividade local de Upros, responde seletivamente à correspondência de outras regiões e altera localmente as condições de crescimento, sem destino Uint previamente constituído. A convergência de várias Upros e a formação posterior de Uint são resultados a investigar, não saídas garantidas.
+
+**Precedentes:** há uma referência parcial citada no [registro científico](v20-hipotese-rede-ustr-convergencia-2026-12-11.md), cuja leitura integral e correspondência funcional ainda precisam ser verificadas; não usá-la para alegar equivalência nem originalidade.
+
+**Para alegar:** revisão bibliográfica dirigida e comparação de mecanismo, velocidades, meios de comunicação, resposta recíproca, discriminação de múltiplos sinais, atuação no crescimento e constituição de destinos; ablações e controles adversariais pré-especificados. **Não transformar a hipótese em mecanismo normativo antes da decisão do responsável.**
