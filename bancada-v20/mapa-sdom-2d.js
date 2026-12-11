@@ -1,6 +1,6 @@
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
-import {feixeCoclear,RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner} from "./feixe-coclear.js?v=canais1";
-import {secoesCpro,anelCpro} from "./canais-cpro.js?v=1";
+import {feixeCoclear,RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner} from "./feixe-coclear.js?v=circular1";
+import {secoesCpro,anelCpro} from "./canais-cpro.js?v=circular1";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {

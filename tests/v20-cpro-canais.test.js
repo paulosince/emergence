@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {feixeCoclear,secaoFeixe,RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner} from "../bancada-v20/feixe-coclear.js";
+import {feixeCoclear,secaoFeixe,RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner,PASSO_CPRO_MM as pitch} from "../bancada-v20/feixe-coclear.js";
 import {malhaCpros,secoesCpro,anelCpro} from "../bancada-v20/canais-cpro.js";
 import {parseCochlearReference} from "../bancada-v20/geometria-coclear.js";
 import {eixosNucleo} from "../bancada-v20/ustr-iniciais.js";
@@ -10,6 +10,13 @@ test("64 separate lumens have distinct centres and no overlapping cross-sections
   const sections=Array.from({length:64},(_,i)=>secaoFeixe(i));
   for(let a=0;a<64;a++)for(let b=a+1;b<64;b++)
     assert(Math.hypot(sections[a][0]-sections[b][0],sections[a][1]-sections[b][1])>2*outer);
+});
+test("64 lumens fill a centred circular outline rather than a square grid",()=>{
+  const sections=Array.from({length:64},(_,i)=>secaoFeixe(i));
+  for(let k=0;k<2;k++)assert(Math.abs(sections.reduce((sum,p)=>sum+p[k],0))<1e-10);
+  assert(Math.max(...sections.map(p=>Math.hypot(...p)))<4.2*pitch);
+  assert(Math.min(...sections.map(p=>Math.hypot(...p)))<pitch);
+  for(const p of sections)assert(sections.some(q=>Math.hypot(p[0]+q[0],p[1]+q[1])<1e-10));
 });
 test("open-ended shell has an inner wall, outer wall and annular lips, no lumen cap",()=>{
   const points=[[0,0,0],[1,0,0],[2,1,0]],s=secoesCpro(points);
