@@ -1,3 +1,5 @@
+> **Estado de continuidade — 11/12/2026:** o panorama histórico abaixo não representa integralmente a V20. Há interface/controles V20 no projeto, enquanto documentação normativa permanece em `clara/v20-base-auditavel`; os ramos divergem e não foram mesclados. Consulte [guia de consolidação e hipótese de convergência Ustr–Upro](docs/v20-hipotese-rede-ustr-convergencia-2026-12-11.md) e [base V20 no ramo auditável](https://github.com/paulosince/emergence/blob/clara/v20-base-auditavel/toy-experiments/v20/README.md). A frase histórica sobre o robô “sem interface” refere-se ao estado anterior, **não à V20**. Nenhuma implementação da nova hipótese foi realizada.
+
 # EMERGENCE
 
 > **Organização das três gerações:** consulte [PROJECT_GENERATIONS.md](PROJECT_GENERATIONS.md) antes de interpretar motores, protocolos ou resultados. A reescrita atual está em [research/](research/README.md); as tentativas v1 e v2 estão classificadas em [archive/](archive/README.md). **Os arquivos legados não serão migrados**; a terceira geração cria arquivos novos.
