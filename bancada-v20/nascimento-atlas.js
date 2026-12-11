@@ -45,7 +45,21 @@ export function replayNascimento(T,parent,atlas,d,c){
   const sphere=new T.SphereGeometry(1,40,28);
   const birth=c.events.find(e=>e.kind==="nascimento"), bornAxis=birth?vec(birth.at).normalize():new T.Vector3(0,0,1);
   const born=new T.Group();group.add(born);
-  const cell=new T.Mesh(sphere,somaMat), nucleus=new T.Mesh(sphere,nucleusMat);
+  // Cut small caps from the drawn surface only where an actual acceptance
+  // exists. Their replacement collars meet the sphere with matching normals.
+  const R=.032, lip=.00935, cut=.00925, capCos=Math.sqrt(1-(cut/R)**2);
+  const caps=Array.from({length:4},()=>new T.Vector3());
+  somaMat.onBeforeCompile=shader=>{
+    shader.uniforms.uJoinCaps={value:caps};
+    shader.uniforms.uJoinCos={value:capCos};
+    shader.vertexShader="varying vec3 vJoinPosition;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nvJoinPosition=position;");
+    shader.fragmentShader="varying vec3 vJoinPosition;\nuniform vec3 uJoinCaps[4];\nuniform float uJoinCos;\n"+
+      shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+      vec3 joinDir=normalize(vJoinPosition);
+      for(int j=0;j<4;j++){if(dot(joinDir,uJoinCaps[j])>uJoinCos)discard;}`);
+  };
+  const cell=new T.Mesh(new T.SphereGeometry(1,112,72),somaMat), nucleus=new T.Mesh(sphere,nucleusMat);
   cell.renderOrder=4;nucleus.scale.setScalar(.42);nucleus.position.copy(bornAxis).multiplyScalar(-.12);
   born.add(nucleus,cell);
   const parentMat=material(pink);
@@ -65,9 +79,28 @@ export function replayNascimento(T,parent,atlas,d,c){
   }
   const tipGeo=new T.LatheGeometry([[.0034,-.008],[.00345,-.004],[.0063,-.001],[.0061,0],[.003,-.0013],[0,-.0021]]
     .map(([r,h])=>new T.Vector2(r,h)),24);
-  // Junction lip matches the spherical contact surface in the trace.
-  const R=.032, profile=[[.0034,-.009],[.00345,-.005],[.0046,-.002],[.006,.0001],[.00655,R-Math.sqrt(R*R-.00655**2)+.0001],[0,.00015]];
-  const socketGeo=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),28);
+  const dome=r=>R-Math.sqrt(R*R-r*r);
+  const pole=lip+.00016;
+  const end=dome(lip)-.000075;
+  const slope=lip/Math.sqrt(R*R-lip*lip);
+  // Cubic fillet: starts tangent to the shaft and ends tangent to the soma.
+  // A thin overlap follows the same sphere to cover differences in sampling.
+  const curve=new T.CubicBezierCurve(new T.Vector2(.0034,-.017),
+    new T.Vector2(.0034,-.0078),new T.Vector2(lip-.0017,end-.0017*slope),
+    new T.Vector2(lip,end));
+  const fillet=curve.getPoints(32);
+  fillet.push(new T.Vector2(pole,dome(pole)-.000075));
+  const socketGeo=new T.LatheGeometry(fillet,64);
+  const {position:posSocket,normal:normalSocket}=socketGeo.attributes;
+  const colors=[];
+  for(let i=0;i<posSocket.count;i++){
+    const x=posSocket.getX(i), y=posSocket.getY(i), z=posSocket.getZ(i);
+    const r=Math.hypot(x,z), f=T.MathUtils.smoothstep(r,.005,cut);
+    colors.push(1,1,1,1-(1-somaMat.opacity)*f);
+    if(r>=cut){const normal=new T.Vector3(x,y-R,z).normalize();normalSocket.setXYZ(i,normal.x,normal.y,normal.z);}
+  }
+  socketGeo.setAttribute("color",new T.Float32BufferAttribute(colors,4));
+  const socketMat=material(purple,{emissive:0x7952b8,emissiveIntensity:.20,transparent:true,vertexColors:true});
   const rows=c.frames[0].p.map((_,j)=>{
     const points=[vec(c.frames[0].p[j])], sizes=[0];
     for(const f of c.frames.slice(1)){
@@ -90,9 +123,14 @@ export function replayNascimento(T,parent,atlas,d,c){
     }
     const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));
     geom.setIndex(id);geom.computeVertexNormals();
-    const m=new T.Mesh(geom,common), tip=new T.Mesh(tipGeo,common), socket=new T.Mesh(socketGeo,common);
+    const m=new T.Mesh(geom,common), tip=new T.Mesh(tipGeo,common), socket=new T.Mesh(socketGeo,socketMat);
+    socket.renderOrder=3;
+    const accepted=c.events.find(e=>e.kind==="aceite"&&e.upro===j);
+    const outward=accepted?vec(accepted.at).sub(vec(c.frames[accepted.tick].u)).normalize():null;
+    let trim=points.length-1;
+    if(accepted)while(trim>0&&points.at(-1).distanceTo(points[trim])<.010)trim--;
     group.add(m,tip,socket);
-    return {points,sizes,geom,tip,socket,accepted:c.events.find(e=>e.kind==="aceite"&&e.upro===j)};
+    return {points,sizes,geom,tip,socket,accepted,outward,trim};
   });
   let tick=-1, hides=false;
   function update(t){
@@ -116,14 +154,15 @@ export function replayNascimento(T,parent,atlas,d,c){
       nucleus.visible=phase>.7;
     }
     if(tick===i)return;tick=i;
-    for(const {points,sizes,geom,tip,socket,accepted} of rows){
+    for(const [j,{points,sizes,geom,tip,socket,accepted,outward,trim}] of rows.entries()){
       const count=sizes[i], p=points[count], old=points[Math.max(0,count-1)];
       const coupled=!!accepted&&accepted.tick<=i;
-      geom.setDrawRange(0,count*72);
+      geom.setDrawRange(0,(coupled?trim:count)*72);
+      if(coupled)caps[j].copy(outward);else caps[j].set(0,0,0);
       tip.visible=!coupled;tip.position.copy(p);
       tip.quaternion.setFromUnitVectors(Y,count?p.clone().sub(old).normalize():new T.Vector3(0,0,-1));
       socket.visible=coupled;
-      if(coupled){socket.position.copy(vec(accepted.at));socket.quaternion.setFromUnitVectors(Y,vec(f.u).sub(socket.position).normalize());}
+      if(coupled){socket.position.copy(vec(accepted.at));socket.quaternion.setFromUnitVectors(Y,outward.clone().negate());}
     }
   }
   update(0);
