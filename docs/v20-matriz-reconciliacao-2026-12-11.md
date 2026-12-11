@@ -37,3 +37,7 @@
 6. Executar testes apenas depois de especificar ambiente, commit, sementes, critérios e autorização para o protocolo correspondente.
 
 **Condição de conclusão:** não declarar a consolidação científica final enquanto itens de código, protocolos e conflitos acima permanecerem sem verificação.
+
+
+## Restrição metodológica e incidente V19 — 11/12/2026
+**Regra expressa do responsável:** NB como referência primária e obrigatória para fundamentar mecanismos; exceções de outras ciências somente pontuais, específicas e autorizadas exclusivamente por ele. O incidente “xerox de xerox” foi percebido após 29 horas de testes, sem que o responsável soubesse das substituições metodológicas. [Relato e orientação](v19-incidente-metodologico-xerox-de-xerox-2026-12-11.md). **Consequência para esta matriz:** divergências entre regras e NB não devem ser resolvidas por analogia com outros modelos sem autorização; auditoria de código e experimentos continua pendente.
