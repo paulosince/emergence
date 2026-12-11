@@ -1,5 +1,6 @@
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
-import {feixeCoclear} from "./feixe-coclear.js";
+import {feixeCoclear,RAIO_CPRO_EXTERNO_MM as outer,RAIO_CPRO_INTERNO_MM as inner} from "./feixe-coclear.js?v=canais1";
+import {secoesCpro,anelCpro} from "./canais-cpro.js?v=1";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
 export function mapaSdom2D(palco, canvas) {
@@ -124,8 +125,20 @@ export function mapaSdom2D(palco, canvas) {
         ctx.closePath();ctx.fillStyle="#9882ba45";ctx.fill();
 
         point(p,.8,"#d6e4ee");
-        for(const {points,band} of bundles[i]){
-          path(points.map(([x,y,z])=>project(x,-z,y)),band<32?"#d3dbe82e":"#bcaff035",.8);
+        // In projection, show shaded channel walls and their open terminal rims.
+        const proj=([x,y,z])=>project(x,-z,y);
+        for(const {points,band,ends} of bundles[i]){
+          const axis=points.map(proj),diameter=2*outer*scale;
+          path(axis,band<32?"#8d8cb7c0":"#a391c8c0",Math.max(.45,diameter));
+          if(diameter>1.8)path(axis,"#4c456b",2*inner*scale);
+          if(diameter>1.2)for(const {outside,inside} of ends){
+            ctx.beginPath();
+            for(const ring of [outside,inside]){
+              ring.map(proj).forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+              ctx.closePath();
+            }
+            ctx.fillStyle="#b5a9df";ctx.fill("evenodd");
+          }
         }
         const xyz=cochleae[i],dot=Math.max(.58,.0045*scale);
         ctx.fillStyle="#a0a2b4";
@@ -157,7 +170,10 @@ export function mapaSdom2D(palco, canvas) {
       return [...s.map(x=>x.inner),...s.map(x=>x.outer).reverse()];
     });
     const [rx]=eixosNucleo(value.cn_reference_mm3);
-    bundles=value.cochleae_mm.map((c,i)=>feixeCoclear(reference,c,value.nuclei_mm[i],i,rx));
+    bundles=value.cochleae_mm.map((c,i)=>feixeCoclear(reference,c,value.nuclei_mm[i],i,rx).map(g=>{
+      const s=secoesCpro(g.points);
+      return {...g,ends:[s[0],s.at(-1)].map(section=>({outside:anelCpro(section,outer),inside:anelCpro(section,inner)}))};
+    }));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},
     luzV18(green,f,CAN,NF){if(doses===green&&lastFrame===f)return;doses=f>=0?green:null;
