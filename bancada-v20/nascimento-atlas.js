@@ -38,7 +38,7 @@ export function replayNascimento(T,parent,atlas,d,c){
   if(!real||real.distanceTo(anchor)>2e-6)throw Error("Ustr do registro não está no atlas");
   const group=new T.Group();group.name="V20.2 · Nascimento e acoplamento";group.position.copy(anchor);parent.add(group);
   const material=(color,opt={})=>new T.MeshStandardMaterial({color,roughness:.48,metalness:0,...opt});
-  const purple=0xb08cf0, pink=0xc887a6;
+  const purple=0xb08cf0, pink=atlas.ustrPigment?.getHex()??0x956975;
   const common=material(purple,{emissive:0x7952b8,emissiveIntensity:.20});
   const somaMat=material(purple,{transparent:true,opacity:.86,emissive:0x7952b8,emissiveIntensity:.20});
   const nucleusMat=material(0x9168c4,{roughness:.53});
@@ -111,7 +111,7 @@ export function replayNascimento(T,parent,atlas,d,c){
       born.position.copy(vec(f.u)).lerp(vec(next.u),q-i);
       const rad=f.u[3]+(next.u[3]-f.u[3])*(q-i);
       born.scale.setScalar(rad);
-      const phase=Math.max(0,Math.min(1,(q-birth.tick)/12));
+      const phase=Math.max(0,Math.min(1,(q-birth.tick-6)/6));
       somaMat.color.setHex(pink).lerp(new T.Color(purple),phase);
       nucleus.visible=phase>.7;
     }
