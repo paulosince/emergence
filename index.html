@@ -6,15 +6,15 @@
 <meta name="theme-color" content="#edf1f5">
 <title>EMERGENCE</title>
 <meta name="description" content="Experimentos de implementação da arquitetura do programa CLEAR">
-<link rel="stylesheet" href="./opening.css?v=14">
+<link rel="stylesheet" href="./opening.css?v=15">
 <script src="./opening.js?v=atlas-disputas1" defer></script>
-<script type="module" src="./v18-controls.js?v=versoes-v20-1"></script>
+<script type="module" src="./v18-controls.js?v=inspecao1"></script>
 <script src="./v19-results.js?v=1" defer></script>
 </head>
 <body data-experiment="v20">
 <main id="scene">
   <iframe id="v18" title="Cóclea em luz · V18" src="./toy-experiments/v18/index.html?embedded=1&amp;ui=5" inert></iframe>
-  <iframe id="v20-cena" class="scene-surface" title="Cena 3D do EMERGENCE" data-src="./bancada-v20/replay.html?v=versoes-v20-1" inert hidden></iframe>
+  <iframe id="v20-cena" class="scene-surface" title="Cena 3D do EMERGENCE" data-src="./bancada-v20/replay.html?v=inspecao1" inert hidden></iframe>
   <iframe id="v19-cena" title="V19 · Cóclea, Cpros e núcleo coclear" data-src="./toy-experiments/v19/index.html?embedded=1&amp;ui=1" inert></iframe>
 </main>
 <header id="scene-chrome" class="fixed scene-header" inert aria-hidden="true">
@@ -53,6 +53,10 @@
           <button type="button" disabled id="v18-forward" data-control="forward" aria-label="Avançar"><svg viewBox="0 0 40 30" width="39" height="29" fill="currentColor" aria-hidden="true"><path transform="translate(40 0) scale(-1 1)" d="M20 6.6v16.8c0 1.8-1.8 2.8-3.3 1.9L2.2 16.8a2.1 2.1 0 0 1 0-3.6l14.5-8.5C18.2 3.8 20 4.8 20 6.6Zm19 0v16.8c0 1.8-1.8 2.8-3.3 1.9l-14.5-8.5a2.1 2.1 0 0 1 0-3.6l14.5-8.5C37.2 3.8 39 4.8 39 6.6Z"/></svg></button>
         </div>
       </div>
+    <div class="atlas-idle" hidden>
+      <button id="sdom-play-bench" type="button">Reproduzir V20.1</button>
+      <p id="sdom-atlas-status" role="status">Atlas anatômico · sem reprodução</p>
+    </div>
     <div class="aux">
       <button type="button" disabled data-panel="stimuli" aria-controls="v18-sheet" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2l2-5 3 10 3-12 3 14 2-7h3"/></svg><span data-copy="stimuli">Estímulos</span></button>
       <button type="button" disabled data-panel="config" aria-controls="v18-sheet" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h8m4 0h4M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span data-copy="config">Ajustes</span></button>

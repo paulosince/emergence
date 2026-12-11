@@ -414,6 +414,12 @@ export function mapaSdom(T, v, data, cochlearReference) {
       ctrl.target.set(x,z,-y);
       camera.position.copy(ctrl.target).add(new T.Vector3(1.10,.95,3.25));
       ctrl.update();update();
+    },focusNucleus(side){
+      const nucleus=nuclei[side];if(!nucleus)return;
+      // Re-aim the orbit inside the actual atlas region, not the visual Cpro mouth.
+      ctrl.target.copy(nucleus.position);
+      camera.position.copy(ctrl.target).add(new T.Vector3(side===0?-.08:.08,.06,.22));
+      ctrl.update();update();
     },luzV18(d,ix){
       const green=d?.green;
       if(ix===ultimoQuadro?.ix&&green===ultimoQuadro.green)return;

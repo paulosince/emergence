@@ -132,6 +132,10 @@ body[data-view="main"][data-experiment="v20"] .scene-footer::before{content:"";p
 body[data-experiment="v20"] .v18-sheet[data-panel="config"]{background:rgba(0,0,0,.44)}
 body[data-experiment="v20"] .v18-sheet[data-panel="config"] select{background:rgba(255,255,255,.09);color-scheme:dark}
 body[data-view="main"][data-experiment="v20"] .scene-footer :is(button,.track input){pointer-events:auto}
+.scene-footer[data-atlas-idle="true"] .playback{display:none}
+.atlas-idle:not([hidden]){display:grid;align-content:center;justify-items:center;min-height:0;padding-top:12px}
+.atlas-idle #sdom-play-bench{padding:0 16px;border:1px solid #fff4;border-radius:999px;background:#ffffff13;color:#fff;font-size:13px}
+.atlas-idle p{font-size:11px;margin:5px 0;color:#f5f6fbc4;text-align:center}
 
 body[data-view="main"][data-experiment="v20"] .scene-footer .gesture-guide button{display:grid;place-items:center;min-width:44px;min-height:44px;pointer-events:auto;filter:none}
 .region-switch-track{display:block;position:relative;width:34px;height:21px;flex:none;border-radius:999px;background:#394755;transition:background .2s ease}

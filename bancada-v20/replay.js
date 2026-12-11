@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=versoes-v20-1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=inspecao1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -358,6 +358,11 @@ if(onlyTransduction&&!disputesRequested)for(const [id,info] of Object.entries(ob
   b.onclick=()=>choose(id).catch(console.warn);dom("#obras").append(b);
 }
 dom("#coclea").onclick=()=>scene.focusCochlea?.();
+for(const [id,side] of [["#nucleo-e",0],["#nucleo-d",1]]){
+  const button=dom(id);
+  button.disabled=!webgl||!scene.focusNucleus;
+  button.onclick=()=>scene.focusNucleus?.(side);
+}
 dom("#som").onclick=()=>{sound=!sound;if(sound)launchAudio();else audio.pause();};
 dom("#vel").onchange=()=>{if(model?.growth&&playing){previous=performance.now();launchAudio();}else syncRate();};
 dom("#play").onclick=toggle;
