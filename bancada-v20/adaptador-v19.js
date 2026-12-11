@@ -246,7 +246,7 @@ export async function createScene(placeholder) {
     },
     async setNascimento(data,trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
-      const {replayNascimento}=await import("./nascimento-atlas.js?v=2");
+      const {replayNascimento}=await import("./nascimento-atlas.js?v=3");
       nascimento?.dispose();nascimento=replayNascimento(THREE,atlas.group,atlas,data,trace);
       simClock=0;overview=false;ctrl.target.copy(nascimento.focus);
       const distance=Math.max(.41,.22/Math.max(.24,camera.aspect));
