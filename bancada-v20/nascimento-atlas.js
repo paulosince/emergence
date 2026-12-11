@@ -1,5 +1,6 @@
 // Read-only renderer of an isolated bench, in atlas millimeters. Clock stretched
 // for inspection. The creator's animated surface and nucleus are visual only.
+import {RAIO_SOMA_VISUAL_USTR_MM,RAIO_GUIA_USTR_MM,RAIO_INICIAL_UINT_MM} from "./nascimento-medidas.js";
 export function validarNascimento(d){
   const point=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite);
   if(d?.schema!=="emergence.v20.2.v1"||!point(d.anchor)||!Number.isInteger(d.index)||d.index<0||
@@ -39,8 +40,8 @@ export const NASCIMENTO_TEMPO_EXTRA=ENQUADRAMENTO_EXTRA+AFASTAMENTO_EXTRA;
 export function passoNascimento(d,t){
   const first=22*d.duration/d.steps, last=36*d.duration/d.steps;
   const rate=(last-first+ENQUADRAMENTO_EXTRA)/(last-first);
-  // Only the six steps of small-soma detachment get additional screen time.
-  // Growth, camera cues and accepts keep their prior pacing after this interval.
+  // The six steps around early emergence get additional screen time.
+  // The camera and accept cues keep their prior pacing after this interval.
   const start=first+(24-22)*d.duration/d.steps*rate;
   const stop=first+(30-22)*d.duration/d.steps*rate;
   const base=t<=start?t:t>=stop+AFASTAMENTO_EXTRA?t-AFASTAMENTO_EXTRA:
@@ -63,7 +64,7 @@ export function replayNascimento(T,parent,atlas,d,c){
   const birth=c.events.find(e=>e.kind==="nascimento"), bornAxis=birth?vec(birth.at).normalize():new T.Vector3(0,0,1);
   const born=new T.Group();group.add(born);
   // A world-space annotation, anchored to the existing instance, not a new Ustr.
-  const halo=new T.Mesh(new T.RingGeometry(.011,.01165,56),
+  const halo=new T.Mesh(new T.RingGeometry(.011,RAIO_GUIA_USTR_MM,56),
     new T.MeshBasicMaterial({color:0xffdfc8,transparent:true,opacity:.72,depthTest:false,depthWrite:false}));
   halo.name="Marca visual da Ustr criadora";halo.renderOrder=8;group.add(halo);
   let autoView=true, prevView=-1, prevAspect=-1;
@@ -94,10 +95,17 @@ export function replayNascimento(T,parent,atlas,d,c){
   somaMat.onBeforeCompile=shader=>{
     shader.uniforms.uJoinCaps={value:caps};
     shader.uniforms.uJoinCos={value:capCos};
-    shader.vertexShader="varying vec3 vJoinPosition;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\nvJoinPosition=position;");
-    shader.fragmentShader="varying vec3 vJoinPosition;\nuniform vec3 uJoinCaps[4];\nuniform float uJoinCos;\n"+
+    shader.uniforms.uBudAnchor={value:anchor};
+    shader.uniforms.uParentSurface={value:RAIO_SOMA_VISUAL_USTR_MM};
+    // The newborn cap becomes visible only outside the parent's body.
+    // The same recorded positions drive this occlusion and the motion.
+    shader.vertexShader="varying vec3 vJoinPosition,vBudOffset;\nuniform vec3 uBudAnchor;\n"+
+      shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      vJoinPosition=position;
+      vBudOffset=(modelMatrix*vec4(transformed,1.0)).xyz-uBudAnchor;`);
+    shader.fragmentShader="varying vec3 vJoinPosition,vBudOffset;\nuniform vec3 uJoinCaps[4];\nuniform float uJoinCos,uParentSurface;\n"+
       shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+      if(dot(vBudOffset,vBudOffset)<uParentSurface*uParentSurface)discard;
       vec3 joinDir=normalize(vJoinPosition);
       for(int j=0;j<4;j++){if(dot(joinDir,uJoinCaps[j])>uJoinCos)discard;}`);
   };
@@ -176,7 +184,7 @@ export function replayNascimento(T,parent,atlas,d,c){
       born.position.copy(vec(f.u)).lerp(vec(next.u),q-i);
       const rad=f.u[3]+(next.u[3]-f.u[3])*(q-i);
       born.scale.setScalar(rad);
-      const phase=Math.max(0,Math.min(1,(q-birth.tick-6)/6));
+      const phase=Math.max(0,Math.min(1,(rad-RAIO_INICIAL_UINT_MM)/(R-RAIO_INICIAL_UINT_MM)));
       somaMat.color.setHex(pink).lerp(new T.Color(purple),phase);
       nucleus.visible=phase>.7;
     }

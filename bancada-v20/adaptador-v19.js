@@ -249,7 +249,7 @@ export async function createScene(placeholder) {
     },
     async setNascimento(data,trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
-      const {replayNascimento}=await import("./nascimento-atlas.js?v=7");
+      const {replayNascimento}=await import("./nascimento-atlas.js?v=8");
       nascimento?.dispose();nascimento=replayNascimento(THREE,atlas.group,atlas,data,trace);
       simClock=0;overview=false;ctrl.birthNavigation=true;
       nascimento.update(0,camera,ctrl);schedule();

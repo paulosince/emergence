@@ -1,5 +1,6 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {ustrIniciais,USTR_RAIO_MM} from "./ustr-iniciais.js";
+import {RAIO_GUIA_USTR_MM,RAIO_INICIAL_UINT_MM as BIRTH_R} from "./nascimento-medidas.js";
 const data=JSON.parse(readFileSync(new URL("mapa-sdom.json",import.meta.url)));
 const pool=ustrIniciais(data)[0];
 const [x,y,z]=data.nuclei_mm[0], roi=[x+.30,y,z];
@@ -12,7 +13,8 @@ for(let i=0;i<pool.length;i+=3){
 }
 const [a,b,c]=pool.subarray(index*3,index*3+3), anchor=[a,c,-b];
 const N=104, duration=14, R=.032, STEP=.00335, MARK_TOL=4, MAX_AGE=85;
-const BIRTH_R=.003, BIRTH_OFFSET=.40*USTR_RAIO_MM+BIRTH_R+.0004, FINAL_OFFSET=.051;
+const BIRTH_OFFSET=.0002, FINAL_OFFSET=.051;
+const CLEAR_OFFSET=RAIO_GUIA_USTR_MM+BIRTH_R;
 const offsets=[[0,0],[.027,-.008],[-.020,-.019],[-.011,.026]];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function collide(p,q,h,r){
@@ -39,11 +41,12 @@ function run(id,name,{quiet=false,late=false}={}){
     }
     if(u){
       const age=tick-creation;
-      // Detach with a small fixed radius before any growth. Both phases
-      // are simulated and recorded; the renderer only interpolates them.
+      // Start inside the parent soma. Keep the small radius until the
+      // rear of the bud clears the guide; then advance and grow together.
       const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
-      const depart=smooth(age/6), grow=smooth((age-6)/6);
-      u.p=u.axis.map(x=>x*(BIRTH_OFFSET+(FINAL_OFFSET-BIRTH_OFFSET)*depart));u.r=BIRTH_R+(R-BIRTH_R)*grow;
+      const offset=BIRTH_OFFSET+(FINAL_OFFSET-BIRTH_OFFSET)*smooth(age/12);
+      const grow=smooth((offset-CLEAR_OFFSET)/(FINAL_OFFSET-CLEAR_OFFSET));
+      u.p=u.axis.map(x=>x*offset);u.r=BIRTH_R+(R-BIRTH_R)*grow;
       if(age===12){releaseTick=tick;events.push({kind:"ITS",tick,at:round(u.p)});}
     }
     // The steering code reads an ITS concentration at nearby sample points,
