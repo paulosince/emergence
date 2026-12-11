@@ -418,8 +418,12 @@ export function mapaSdom(T, v, data, cochlearReference) {
     benchCreator(index){
       const u=ustrs[0];return index>=0&&index<u.world.length/3?new T.Vector3().fromArray(u.world,index*3):null;
     },
-    hideBenchCreator(index,on){
-      const u=ustrs[0];u.points.luz[index]=on?-1:luzUstr;u.points.aLuz.needsUpdate=true;
+    poseBenchCreator(index,axis,amount){
+      const u=ustrs[0], {uBirthCenter,uBirthAxis,uBirthOpen}=u.points.material.uniforms;
+      if(index<0||index>=u.world.length/3)return;
+      uBirthCenter.value.fromArray(u.world,index*3);
+      uBirthAxis.value.copy(axis);
+      uBirthOpen.value=amount;
     },
     focusCochlea(){
       const [x,y,z]=data.cochleae_mm[0];

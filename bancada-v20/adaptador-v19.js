@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=giro1";
-import {mapaSdom} from "./mapa-sdom.js?v=ustr-vizinha1";
+import {componentesV19} from "./v19-componentes.js?v=ustr-continua1";
+import {mapaSdom} from "./mapa-sdom.js?v=ustr-continua1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -246,7 +246,7 @@ export async function createScene(placeholder) {
     },
     async setNascimento(data,trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
-      const {replayNascimento}=await import("./nascimento-atlas.js?v=3");
+      const {replayNascimento}=await import("./nascimento-atlas.js?v=4");
       nascimento?.dispose();nascimento=replayNascimento(THREE,atlas.group,atlas,data,trace);
       simClock=0;overview=false;ctrl.target.copy(nascimento.focus);
       const distance=Math.max(.41,.22/Math.max(.24,camera.aspect));
