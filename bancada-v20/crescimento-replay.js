@@ -109,9 +109,58 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
   geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();geometry.setDrawRange(0,0);
   return {geometry,points,centers,stride:sides*6,detail,capRings};
 }
+// Observer of registered source incidences. Same propagation velocity as the
+// pilot; stop at the measured growing tip, never light an empty Cpro.
+export function criarPulsos(v,layer,paths,raw){
+  if(raw.velocity_mm_ms!==.3)throw Error("Velocidade de condução incompatível");
+  const tracks=paths.map(path=>{
+    const rows=raw.byOrigin[[path.side,path.band,path.point].join(":")];
+    if(!ArrayBuffer.isView(rows)||rows.length%2)throw Error("Incidências por origem incompletas");
+    const points=path.points, dist=new Float64Array(points.length);
+    for(let i=1;i<points.length;i++)dist[i]=dist[i-1]+Math.hypot(...points[i].slice(1).map((x,k)=>x-points[i-1][k+1]));
+    const lastTime=dist.at(-1)/raw.velocity_mm_ms;
+    return {rows,points,dist,lastTime};
+  });
+  const cutoff=(rows,t)=>{
+    let l=0,h=rows.length/2;
+    while(l<h){const m=(l+h)>>>1;if(rows[2*m]<=t)l=m+1;else h=m;}return l;
+  };
+  let capacity=0;
+  for(const {rows,lastTime} of tracks){
+    let start=0,peak=0;for(let j=0;j<rows.length/2;j++){
+      while(rows[2*j]-rows[2*start]>lastTime)start++;
+      peak=Math.max(peak,j-start+1);
+    }capacity+=peak;
+  }
+  const glow=v.particulas(capacity,.009,2.7,new v.THREE.Color(0xcfb4ff));
+  glow.name="Incidências registradas em trânsito nas Upros";layer.add(glow);
+  function posicao(dist,l,lim){
+    let a=0,b=lim;
+    while(a<b){const m=(a+b)>>>1;if(dist[m]<l)a=m+1;else b=m;}
+    return Math.max(1,a);
+  }
+  return {update(t,on){
+    if(!on){glow.visible=false;return;}
+    let n=0;
+    for(const {rows,points,dist,lastTime} of tracks){
+      const lim=upper(points,t)-1;
+      if(lim<1)continue;
+      for(let j=cutoff(rows,t-lastTime),end=cutoff(rows,t);j<end;j++){
+        const l=(t-rows[2*j])*raw.velocity_mm_ms;
+        if(l<=0||l>=dist[lim])continue;
+        const i=posicao(dist,l,lim),d=dist[i]-dist[i-1];
+        if(d<=0)continue;
+        const z=(l-dist[i-1])/d;
+        for(let k=0;k<3;k++)glow.pos[3*n+k]=points[i-1][k+1]+z*(points[i][k+1]-points[i-1][k+1]);
+        glow.luz[n]=.6*Math.min(1,Math.sqrt(rows[2*j+1]));n++;
+      }
+    }
+    glow.geometry.setDrawRange(0,n);v.marcar(glow);glow.visible=n>0;
+  }};
+}
 export function replayCrescimento(v,group,r){
   abrirCrescimento(r);
-  const T=v.THREE, layer=new T.Group();
+  const T=v.THREE, layer=new T.Group(), shown={upro:true,uint:true,sinais:true};
   group.add(layer);
   const shell=new T.ShaderMaterial({
     vertexShader:`varying vec3 n;
@@ -227,8 +276,9 @@ export function replayCrescimento(v,group,r){
       for(const {mesh,root} of filamentShapes){const f=new T.Mesh(mesh,shell);f.position.copy(root);f.frustumCulled=false;filaments.add(f);}
       layer.add(filaments);
     }
-    return {...w,tip,cone,filaments,extending,displayFree:false,turn:0,lastN:-1};
+    return {...w,body:tube,tip,cone,filaments,extending,displayFree:false,turn:0,lastN:-1};
   });
+  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro):null;
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
   
@@ -297,6 +347,10 @@ export function replayCrescimento(v,group,r){
     const x=a.getX(i)/R,y=a.getY(i)/R,z=a.getZ(i)/R;
     // Puckered, directional pull in the membrane. Recorded receptor points
     // stay at radius R; no cosmetic protrusion is added as a connection.
+    if(r.fixture==='v203-auditivo'){
+      const k=1+.022*(x*x-y*y)+.018*Math.sin(4*x+2*y-z)*Math.cos(3*z-x);
+      a.setXYZ(i,R*x*k,R*y*k,R*z*k);continue;
+    }
     if(roundCell){
       // Freehand asymmetry without lobes, corners or protruding shoulders;
       // the cosmetic cell remains strictly inside the logged passive skin.
@@ -408,7 +462,7 @@ export function replayCrescimento(v,group,r){
     return clearance;
   }
   let last=-1;
-  return {update(seconds){
+  return {setLayer(id,on){if(Object.hasOwn(shown,id))shown[id]=Boolean(on);},update(seconds){
     const t=seconds*1000;
     if(t!==last){
       for(const w of wires){
@@ -446,7 +500,8 @@ export function replayCrescimento(v,group,r){
     }
     // The recorded chemical signal is not an acoustic particle emitter.
     const close=(r.world==="local-fixture"||cameraEmCabeca(v.camera.position))&&v.camera.position.distanceTo(v.ctrl.target)<25;
-    fields.forEach(field=>field.show(close));
+    fields.forEach(field=>field.show(close&&shown.sinais));
+    impulsos?.update(t,shown.upro&&shown.sinais);
     const inspect=v.camera.position.distanceTo(v.ctrl.target)<4;
     if(cellDetail){const detail=(!benchmarkCollision||tactile)&&v.camera.position.distanceTo(v.ctrl.target)<.9;for(const unit of units)floatCore(unit,t,detail);}
     for(const w of wires)if(w.filaments){
@@ -484,6 +539,9 @@ export function replayCrescimento(v,group,r){
         });
       }
     }
+    for(const w of wires){w.body&&(w.body.visible=shown.upro);if(!shown.upro){w.tip.visible=false;if(w.filaments)w.filaments.visible=false;if(w.cone)w.cone.visible=false;}else if(!w.filaments)w.tip.visible=w.lastN>0;}
+    const born=upper(r.units,t);
+    units.forEach((unit,i)=>{unit.m.visible=shown.uint&&i<born;});
   },dispose(){
     layer.removeFromParent();
     const geometries=new Set([coreShape]),materials=new Set([membraneMaterial,coreMaterial]);
@@ -491,3 +549,4 @@ export function replayCrescimento(v,group,r){
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
   }};
 }
+
