@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {Pontos} from './pontos.mjs';
+const p=new Pontos();
+p.add([1,2,-3.14159265],.000321,30,-1);
+p.add([1.3,2.6,-3.14159265],.002,30,0);
+for(let i=2;i<=65536;i++)p.add([i+1,2,3],i+.1,20,i-1);
+assert.equal(p.prev(0),0);assert.equal(p.prev(65536),65535);
+assert.deepEqual(p.xyz(65536,[]),[65537,2,3]);
+assert.equal(p.time(1),.002);
+const bytes=Buffer.concat([...p.binary()]);
+assert.equal(bytes.toString('ascii',0,4),'UPRO');
+assert.equal(bytes.length,16+p.size*40);
+assert.equal(bytes.readDoubleLE(16+40+24),.002);
+assert.equal(bytes.readUInt32LE(16+40+32),30);
+assert.equal(bytes.readUInt32LE(16+40+36),0);

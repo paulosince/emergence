@@ -1,0 +1,22 @@
+# Registro compacto do crescimento de Upros — V20
+
+Este formato não muda o estímulo, a regra de crescimento ou a distribuição
+das Cpros. Registra todo trecho aceito, inclusive quando a trajetória para
+antes de atingir a boca. Um ponto é identificado pelo índice no fluxo, não
+por um endereço que a unidade usa na simulação.
+
+O gzip contém bytes `UPRO`, versão uint32 e contagem uint64; cada evento
+de 40 bytes guarda quatro float64 (x, y, z, tempo) e dois uint32 (origem
+para auditoria e índice do predecessor). Ordem little endian. Coordenadas
+locais em µm, tempo em segundos. O JSON associado guarda a transformação
+para o atlas e metadados por origem. A produção não usa este formato ainda.
+
+A regressão com um registro existente compara cada ponto, o respectivo
+relógio e predecessor, sem quantização e sem incluir eventos descartados:
+121.661 eventos idênticos. Esse teste verifica a refatoração de armazenamento;
+não é uma nova rodada e não demonstra que a execução integral caiba na VM.
+
+O índice espacial considera segmentos de todas as faixas da orelha. O
+relatório de interpenetração verifica pares depois do crescimento, além
+da verificação durante o avanço. A distância mínima é consultada apenas
+na vizinhança de colisão; `null` indica nenhum par candidato nela.
