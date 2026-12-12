@@ -1,0 +1,28 @@
+{
+  "ear": 1,
+  "step": 20,
+  "limit": "boca da Cpro",
+  "bands": [
+    {
+      "band": 22,
+      "origens": 420,
+      "nascidas": 420,
+      "cruzaram": 328,
+      "primeira_passagem_s": 2.835065797125353
+    },
+    {
+      "band": 23,
+      "origens": 419,
+      "nascidas": 419,
+      "cruzaram": 341,
+      "primeira_passagem_s": 2.8309935082935773
+    }
+  ],
+  "menor_distancia_auditada_um": 2.0000297884248517,
+  "pares_com_penetracao": 0,
+  "pares_interfaixa_com_penetracao": 0,
+  "propostas_rejeitadas_por_outra_faixa": 9146,
+  "max_passo_um": 14.562720151483015,
+  "passos_negados": 3400,
+  "pontos_registrados": 1805681
+}

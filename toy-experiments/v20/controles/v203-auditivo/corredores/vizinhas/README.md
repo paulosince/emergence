@@ -15,3 +15,17 @@ node "$DIR/vizinhas.mjs" /tmp/atlas-origens.json /tmp/registro-E.json 0 14 22,23
 node "$DIR/vizinhas.mjs" /tmp/atlas-origens.json /tmp/registro-D.json 1 14 22,23 10
 node "$DIR/verificar-vizinhas.mjs" /tmp/atlas-origens.json /tmp/registro-E.json /tmp/registro-D.json
 ```
+
+## Passagem de ponta a ponta, nas mesmas duas faixas por lado
+
+Com horizonte `-1` e passo instrumental máximo de 20 µm, a auditoria confirmou
+671 de 849 passagens E (335 faixa 22; 336 faixa 23) e 669 de 839 D
+(328 faixa 22; 341 faixa 23). Nenhum segmento penetrou outro. O verificador
+confirmou nascimentos, passo de crescimento e travessia na abertura real.
+Os 178 E e 170 D que não chegaram ficaram nas suas últimas posições.
+Os resultados de 10/20 µm não são diretamente comparáveis: variaram tanto
+o horizonte quanto a discretização; a sensibilidade ao passo precisa de
+uma comparação com horizonte fixo. Há ~3,7 milhões de pontos de trajetória
+só nessas quatro faixas; um ensaio com todas precisa testar representação
+compacta e consumo de memória, mantendo origem e relógio e sem interpolar
+movimentos que não aconteceram.
