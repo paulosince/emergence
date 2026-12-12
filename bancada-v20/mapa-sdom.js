@@ -2,7 +2,7 @@ import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {feixeCoclear} from "./feixe-coclear.js?v=circular1";
-import {malhaCpros} from "./canais-cpro.js?v=circular1";
+import {malhaCpros} from "./canais-cpro.js?v=cpro-azul1";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
