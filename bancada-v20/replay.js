@@ -539,7 +539,15 @@ dom("#tronco").onclick=()=>scene.focus("tronco");
 dom("#tudo").onclick=()=>scene.focus("geral");dom("#sala").onclick=()=>scene.focus("sala");
 dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.625);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
-await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial).catch(console.warn);
+const initialView=params.get("mapa")==="sdom"?"sdom-mapa":registry.inicial;
+const requestedVersion=params.get("versao");
+const initialVersion=["v20","v20.1","v20.2","v20.3"].includes(requestedVersion)?requestedVersion:undefined;
+try{
+  await choose(initialView,webgl?initialVersion:initialVersion&&"v20");
+}catch(err){
+  console.warn(err);
+  if(initialVersion&&initialVersion!=="v20")await choose(initialView,"v20").catch(console.warn);
+}
 window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
   layers(){return model?.auditivo?{...layers203}:null;},
   setLayer(id,on){if(!model?.auditivo||!Object.hasOwn(layers203,id))return;layers203[id]=Boolean(on);scene.setLayer(id,on);show();},

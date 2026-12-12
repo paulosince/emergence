@@ -180,6 +180,10 @@ function selectExperiment() {
     if(sala==="1"||sala==="minuto")src.searchParams.set("sala",sala);
     if(new URLSearchParams(location.search).get("transducao")==="1")src.searchParams.set("transducao","1");
     if(new URLSearchParams(location.search).get("piloto")==="vm")src.searchParams.set("piloto","vm");
+    const version=query.get("versao");
+    const explicitVersion=/^v20(?:\.[123])?$/.test(version??"");
+    const explicitReplay=[...src.searchParams.keys()].some(key=>key!=="v");
+    if(explicitVersion||!explicitReplay)src.searchParams.set("versao",explicitVersion?version:"v20.3");
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
     replay.hidden=false;
   }else if(shared)syncSharedDataset();
