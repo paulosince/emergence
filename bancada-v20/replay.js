@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=inspecao203").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=trajetos203").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -544,6 +544,24 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
   layers(){return model?.auditivo?{...layers203}:null;},
   setLayer(id,on){if(!model?.auditivo||!Object.hasOwn(layers203,id))return;layers203[id]=Boolean(on);scene.setLayer(id,on);show();},
   births(){return model?.auditivo?model.trace.criacao.map((e,i)=>({i,left:e.destino[0]<0})):[];},
+  inspectUpro(side,phase){
+    const m=model;if(!m?.auditivo||![0,1].includes(side)||!['cpro','nucleo'].includes(phase))return;
+    const path=m.trace.paths.find(p=>p.side===side);if(!path)return;
+    const points=path.points,local=phase==='nucleo';
+    const first=points[0][0],corridor=points.find(row=>row[0]>3000);
+    const last=points.at(-1);
+    const near=points.find(row=>row[0]>m.audioEnd*1000&&Math.hypot(...row.slice(1).map((x,i)=>x-last[i+1]))<=.060);
+    const start=local ? (near?.[0]??m.probeAt*1000) : first;
+    const end=local ? m.probeAt*1000 : (corridor?points[points.indexOf(corridor)-1][0]:first+2500);
+    let lo=0,hi=m.duration;
+    for(let n=0;n<38;n++){const mid=(lo+hi)/2;if(timeSala(m,mid)*1e3<start)lo=mid;else hi=mid;}
+    pause();
+    dom('#vel').value=local?'1':'0.25';
+    if(!dom('#vel').value)dom('#vel').value=local?'1':'.25';
+    layers203.upro=true;layers203.sinais=true;syncLayers(true);
+    atlasRegions=false;scene.setAtlasRegions(false);
+    seek(Math.max(0,hi-.16));scene.followUpro?.(points,start,end,local);toggle();
+  },
   inspectBirth(i){
     const m=model;if(!m?.auditivo||!Number.isInteger(i)||!m.trace.criacao[i])return;
     const e=m.trace.criacao[i],target=e.quadros[0][0]/1000;

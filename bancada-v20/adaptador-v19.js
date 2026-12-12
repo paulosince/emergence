@@ -44,6 +44,7 @@ export async function createScene(placeholder) {
   nucleiLabels.forEach(label=>{label.oculto=true;});
   let growth=null, localGrowth=null, disputes=null, nascimento=null, atlasData=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null, brilhoAuditivo=0;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
+  let follow=null;
   let frame=0, visible=true, model, objetos=[], dynamic={}, audioData, audioClock=0, simClock=0, lastStamp="";
   const deck=new Map();
   const stage=(x,y,z)=>[x/2.45,z/2.45,-y/2.45];
@@ -102,6 +103,16 @@ export async function createScene(placeholder) {
   function update(){
     if(atlasActive){
       nascimento?.update(simClock,camera,ctrl);
+      if(follow){
+        if(simClock*1000>follow.end||simClock*1000<follow.start-750)follow=null;
+        else {
+          const at=simClock*1000,a=follow.points;
+          let l=0,h=a.length;while(l<h){const i=(l+h)>>>1;if(a[i][0]<=at)l=i+1;else h=i;}
+          const b=a[Math.min(l,a.length-1)], c=a[Math.max(0,l-1)], f=b===c?0:Math.max(0,Math.min(1,(at-c[0])/(b[0]-c[0])));
+          const target=new THREE.Vector3(...c.slice(1).map((x,j)=>x+(b[j+1]-x)*f));
+          camera.position.add(target.clone().sub(ctrl.target));ctrl.target.copy(target);camera.lookAt(ctrl.target);
+        }
+      }
       atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
@@ -203,13 +214,13 @@ export async function createScene(placeholder) {
     }
   });}
   ctrl.addEventListener("change",schedule);
-  ctrl.addEventListener("start",()=>{overview=false;nascimento?.releaseCamera();});
+  ctrl.addEventListener("start",()=>{overview=false;follow=null;nascimento?.releaseCamera();});
   new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
   v.tamanho();focus("geral");
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
-      disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
+      follow=null;disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
       pilot?.dispose();pilot=null;transduction=null;lastWaves=null;simClock=0;
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=true;ctrl.birthNavigation=false;
@@ -228,8 +239,8 @@ export async function createScene(placeholder) {
       transduction=d;lastWaves=null;simClock=0;
       schedule();
     },
-    focusCochlea(){if(atlasActive){nascimento?.releaseCamera();overview=false;atlas.focusCochlea();schedule();}},
-    focusNucleus(side){if(atlasActive){nascimento?.releaseCamera();overview=false;atlas.focusNucleus(side);schedule();}},
+    focusCochlea(){follow=null;if(atlasActive){nascimento?.releaseCamera();overview=false;atlas.focusCochlea();schedule();}},
+    focusNucleus(side){follow=null;if(atlasActive){nascimento?.releaseCamera();overview=false;atlas.focusNucleus(side);schedule();}},
     async setPilot(trace){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
       const {replayPilotoVm}=await import("./piloto-vm-replay.js?v=1");
@@ -257,7 +268,7 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=inspecao203":"./crescimento-replay.js?v=geometria1");
+      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=trajetos203":"./crescimento-replay.js?v=geometria1");
       const local=trace.world==="local-fixture";
       const next=replayCrescimento(v,local?cena:atlas.group,trace);
       growth?.dispose();growth=next;transduction=null;
@@ -269,7 +280,15 @@ export async function createScene(placeholder) {
       schedule();
     },
     setLayer(id,on){atlas?.setLayer(id,on);growth?.setLayer?.(id,on);schedule();},
+    followUpro(points,start,end,close){
+      if(!growth||points.length<2)return;
+      const at=points.findLast(row=>row[0]<=start)??points[0];
+      overview=false;ctrl.target.fromArray(at,1);
+      camera.position.copy(ctrl.target).add(new THREE.Vector3(...(close?[-.06,.05,.30]:[-.6,1.2,3.6])));
+      ctrl.update();follow={points,start,end};schedule();
+    },
     inspectGrowth(p,close=false){
+      follow=null;
       if(!growth)return;
       overview=false;
       ctrl.target.fromArray(p);

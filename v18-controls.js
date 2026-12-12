@@ -207,6 +207,13 @@ function renderPanel(key){
         b.onclick=()=>{const on=!api.layers()?.[id];api.setLayer(id,on);b.setAttribute('aria-pressed',String(on));};row.append(b);
       }
       sheetContent.append(section);
+      const paths=document.createElement('section'), options=document.createElement('div');options.className='v18-pills';
+      paths.append(title(pt?'Ver Upros crescendo':'Inspect Upro growth'),options);
+      for(const [side,phase,label] of [[0,'cpro',pt?'Cpro E · ¼×':'Left Cpro · ¼×'],[1,'cpro',pt?'Cpro D · ¼×':'Right Cpro · ¼×'],[0,'nucleo',pt?'Entrada no núcleo E':'Left nucleus entrance']]){
+        const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+        btn.onclick=()=>{api.inspectUpro(side,phase);close(false);paint();};options.append(btn);
+      }
+      sheetContent.append(paths);
       const births=api.births?.()??[];
       if(births.length){
         const area=document.createElement('section'), r=document.createElement('div');r.className='v18-pills';area.append(title(pt?'Ver nascimento':'Inspect birth'),r);
