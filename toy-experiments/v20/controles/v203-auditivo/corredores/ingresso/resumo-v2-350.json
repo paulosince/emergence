@@ -1,0 +1,38 @@
+[
+  {
+    "ear": 0,
+    "band": 23,
+    "funnel_um": 350,
+    "diameter_um": 2,
+    "approximation": "reta por faixa, isolada",
+    "pontos_com_primeira_incidencia": 425,
+    "nascidas": 425,
+    "cruzaram_secao_de_35um": 345,
+    "aguardando_ou_bloqueadas": 80,
+    "primeira_passagem_s": 0.25153497309751793,
+    "ultima_passagem_s": 37.3048597635494,
+    "menor_distancia_auditada_um": 2.0001077556652853,
+    "pares_com_penetracao": 0,
+    "max_passo_um": 2.980791007396595,
+    "passos_negados": 1600,
+    "pontos_registrados": 81280
+  },
+  {
+    "ear": 1,
+    "band": 23,
+    "funnel_um": 350,
+    "diameter_um": 2,
+    "approximation": "reta por faixa, isolada",
+    "pontos_com_primeira_incidencia": 419,
+    "nascidas": 419,
+    "cruzaram_secao_de_35um": 345,
+    "aguardando_ou_bloqueadas": 74,
+    "primeira_passagem_s": 0.25199350829377987,
+    "ultima_passagem_s": 7.504963616646585,
+    "menor_distancia_auditada_um": 2.000049630956544,
+    "pares_com_penetracao": 0,
+    "max_passo_um": 2.996240457018447,
+    "passos_negados": 1480,
+    "pontos_registrados": 80097
+  }
+]
