@@ -1,0 +1,28 @@
+{
+  "ear": 1,
+  "step": 10,
+  "limit": "seção intermediária 14",
+  "bands": [
+    {
+      "band": 22,
+      "origens": 420,
+      "nascidas": 420,
+      "cruzaram": 349,
+      "primeira_passagem_s": 0.5590806109050332
+    },
+    {
+      "band": 23,
+      "origens": 419,
+      "nascidas": 419,
+      "cruzaram": 362,
+      "primeira_passagem_s": 0.5559896243187079
+    }
+  ],
+  "menor_distancia_auditada_um": 2.0000655131415765,
+  "pares_com_penetracao": 0,
+  "pares_interfaixa_com_penetracao": 0,
+  "propostas_rejeitadas_por_outra_faixa": 8137,
+  "max_passo_um": 7.281360075741512,
+  "passos_negados": 2560,
+  "pontos_registrados": 560515
+}
