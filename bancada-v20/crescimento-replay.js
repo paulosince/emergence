@@ -132,16 +132,25 @@ export function criarPulsos(v,layer,paths,raw){
       peak=Math.max(peak,j-start+1);
     }capacity+=peak;
   }
-  const glow=v.particulas(capacity,.009,2.7,new v.THREE.Color(0xcfb4ff));
+  const glow=v.particulas(capacity,.012,4.6,new v.THREE.Color(0xcdb2ff));
+  // Não deixe o realce das incidências desaparecer na névoa de inspeção.
+  glow.material.fragmentShader=glow.material.fragmentShader.replace('1.5 * vFog','3.25');
+  glow.renderOrder=20;
   glow.name="Incidências registradas em trânsito nas Upros";layer.add(glow);
+  // Halo de inspeção, preso ao mesmo ponto de cada incidência real.
+  // O leque do atlas reúne as Cpros em torno dos 5 mm iniciais.
+  const saida=v.particulas(capacity,.064,11,new v.THREE.Color(0xdfc9ff));
+  saida.material.fragmentShader=saida.material.fragmentShader.replace('1.5 * vFog','2.6');
+  saida.renderOrder=21;
+  saida.name="Halo das incidências no leque da saída coclear";layer.add(saida);
   function posicao(dist,l,lim){
     let a=0,b=lim;
     while(a<b){const m=(a+b)>>>1;if(dist[m]<l)a=m+1;else b=m;}
     return Math.max(1,a);
   }
   return {update(t,on){
-    if(!on){glow.visible=false;return;}
-    let n=0;
+    if(!on){glow.visible=saida.visible=false;return;}
+    let n=0,nSaida=0;
     for(const {rows,points,dist,lastTime} of tracks){
       const lim=upper(points,t)-1;
       if(lim<1)continue;
@@ -152,10 +161,17 @@ export function criarPulsos(v,layer,paths,raw){
         if(d<=0)continue;
         const z=(l-dist[i-1])/d;
         for(let k=0;k<3;k++)glow.pos[3*n+k]=points[i-1][k+1]+z*(points[i][k+1]-points[i-1][k+1]);
-        glow.luz[n]=.6*Math.min(1,Math.sqrt(rows[2*j+1]));n++;
+        glow.luz[n]=.52+.48*Math.min(1,Math.sqrt(rows[2*j+1]));
+        const envelope=Math.exp(-Math.pow((l-5.2)/1.7,2));
+        if(envelope>.07){
+          for(let k=0;k<3;k++)saida.pos[3*nSaida+k]=glow.pos[3*n+k];
+          saida.luz[nSaida++]=.7*envelope*glow.luz[n];
+        }
+        n++;
       }
     }
     glow.geometry.setDrawRange(0,n);v.marcar(glow);glow.visible=n>0;
+    saida.geometry.setDrawRange(0,nSaida);v.marcar(saida);saida.visible=nSaida>0;
   }};
 }
 export function replayCrescimento(v,group,r){
