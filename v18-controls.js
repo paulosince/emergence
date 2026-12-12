@@ -133,13 +133,13 @@ function versionPicker(api){
   const en=document.documentElement.lang==="en", list=document.createElement("select");
   list.id="sdom-version";
   const current=api.version();
-  list.append(new Option(en?"V20 · Anatomical atlas":"V20 · Atlas anatômico","v20"),
-    new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
+  list.append(new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"),
     new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"),
-    new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"));
+    new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
+    new Option(en?"V20 · Anatomical atlas":"V20 · Atlas anatômico","v20"));
   if(!current){
     const legacy=new Option(en?"Current demo":"Demonstração atual","");
-    legacy.disabled=true;list.prepend(legacy);
+    legacy.disabled=true;list.append(legacy);
   }
   list.value=current;
   list.addEventListener("change",async()=>{
