@@ -34,7 +34,8 @@ export function malhaCpros(guides){
   for(const {band,points} of guides){
     const sections=secoesCpro(points);
     // Slight band-to-band variation helps separate adjacent channels.
-    const tint=band/63,wall=[.34+.10*tint,.36-.045*tint,.56+.06*tint];
+    // Azul-cinza estrutural; o roxo continua reservado a Upros/Uints.
+    const tint=band/63,wall=[.215+.045*tint,.355+.045*tint,.47+.055*tint];
     const lumen=wall.map(x=>x*.47),rim=wall.map(x=>Math.min(1,x*1.6));
     for(const [radius,c,reverse] of [[outer,wall,false],[inner,lumen,true]]){
       const start=position.length/3;
