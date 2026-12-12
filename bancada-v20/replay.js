@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=ensaio203r1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=inspecao203").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -77,12 +77,32 @@ const AUDITIVO={
   "auditivo-sem-guia":"Mozart · Controle sem guiamento das Ustrs"
 };
 let auditivo;
+const layers203={upro:true,uint:true,ustr:true,microfone:true,coclea:true,cpro:true,cabos:true,sinais:true};
+function syncLayers(on){for(const [id,show] of Object.entries(layers203))scene.setLayer?.(id,on?show:true);}
 function prepararAuditivo(){
   return auditivo??=(async()=>{
     const data=await get("v203r1-auditivo.json.gz");
     if(data.schema!=="emergence.v20.3.v1"||!Object.keys(AUDITIVO).every(k=>data.cases[k]?.meta?.room_audio_sha==="44ffb7671784ac6286ac0dddbece3e49594565dd4f379c1765bae1c78541f7a6"))
       throw Error("Registro auditivo inválido");
+    const som=await get("v203-som-real.json.gz");
+    if(som.room_audio_sha!==data.cases["auditivo-com-guia"].meta.room_audio_sha||som.audio_s!==data.cases["auditivo-com-guia"].audio_s)
+      throw Error("Áudio e transdução não correspondem");
+    const pulseResponse=await fetch(new URL("./v203-pulsos-cpro.bin.gz",import.meta.url));
+    if(!pulseResponse.ok)throw Error("Incidências indisponíveis");
+    const buf=await new Response(pulseResponse.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    const raw=new DataView(buf),len=raw.getUint32(0,true),pulses=JSON.parse(new TextDecoder().decode(buf.slice(4,4+len)));
+    let offset=4+len;pulses.byOrigin={};
+    for(const [key,n] of pulses.origins){
+      if(!Number.isInteger(n)||n<1||offset+12*n>buf.byteLength)throw Error("Incidências truncadas");
+      const rows=pulses.byOrigin[key]=new Float64Array(2*n);
+      for(let j=0;j<n;j++,offset+=12){rows[2*j]=raw.getFloat64(offset,true);rows[2*j+1]=raw.getFloat32(offset+8,true);}
+    }
+    if(offset!==buf.byteLength)throw Error("Registros de propagação incompatíveis");
+    if(pulses.room_audio_sha!==som.room_audio_sha)throw Error("Traço das incidências não corresponde ao áudio");
     data.common=await signalParts(data,"v203r1");
+    data.som=som;data.pulses=pulses;
+    data.borda=await fetch(new URL("./v203-transducao-todas.json.gz",import.meta.url),{cache:"no-store"}).then(r=>r.ok?new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json():null).catch(()=>null);
+    if(data.borda&&(data.borda.room_audio_sha!==som.room_audio_sha||!data.borda.visual_only))data.borda=null;
     for(const [id,name] of Object.entries(AUDITIVO)){
       const b=document.createElement("button");
       b.type="button";b.textContent=name;b.dataset.obra=id;
@@ -106,7 +126,7 @@ function timeSala(m,s){
 async function chooseAuditivo(id,n){
   const data=await prepararAuditivo();
   if(n!==token)return;
-  const run=data.cases[id],trace={...run,releases:data.common.concat(run.releases)};
+  const run=data.cases[id],trace={...run,releases:data.common.concat(run.releases),pulsosCpro:data.pulses};
   await scene.setGrowth(trace);
   if(n!==token)return;
   const audioEnd=run.audio_s,probeAt=run.auditoria.phase_start_ms/1000,lateAt=audioEnd+(probeAt-audioEnd)/180;
@@ -120,20 +140,21 @@ async function chooseAuditivo(id,n){
     if(prev&&prev.start+prev.len>start)prev.len=Math.max(prev.len,end-prev.start);
     else birthPacing.push({start,len,extra:2.4});
   }
-  model={growth:true,sala:true,auditivo:id,trace:run,audioEnd,probeAt,lateAt,birthPacing,
+  model={growth:true,sala:true,auditivo:id,bordaCompleta:!!data.borda,trace:run,audioEnd,probeAt,lateAt,birthPacing,
     duration:lateAt+25*(run.duration_ms/1000-probeAt)+birthPacing.reduce((sum,x)=>sum+x.extra,0)};
   t=0;audioError=false;audio.src=new URL("sala-minuto.mp3",import.meta.url).href;
   dom("#sala").disabled=true;
-  const NF=run.green[0].length;
-  const green=run.green.map(frames=>{
+  const dataGreen=data.borda??run,NF=data.som.CAN.length/2,FR=1/data.som.green_fps;
+  if(!Number.isInteger(NF)||!data.som.som.every(rows=>rows.length===NF*64))throw Error("Espectro binaural incompleto");
+  const green=dataGreen.green.map(frames=>{
     const packed=new Float32Array(NF*64);
-    frames.forEach((values,i)=>run.green_bands.forEach((band,k)=>{packed[i*64+band]=values[k];}));
+    frames.slice(0,NF).forEach((values,i)=>dataGreen.green_bands.forEach((band,k)=>{packed[i*64+band]=values[k];}));
     return packed;
   });
-  scene.setTransduction({NF,FR:1/run.green_fps,dur:audioEnd,green,CAN:new Uint8Array(NF*2),
-    som:[new Uint8Array(NF*64),new Uint8Array(NF*64)]});
+  scene.setTransduction({NF,FR,dur:audioEnd,green,CAN:Uint8Array.from(data.som.CAN),
+    som:data.som.som.map(rows=>Uint8Array.from(rows)),v203Glow:true});
   for(const b of dom("#obras").querySelectorAll("[data-obra]"))b.setAttribute("aria-pressed",String(b.dataset.obra===id));
-  show();
+  syncLayers(true);show();
 }
 const pilotLabels={
   sintetico:["Piloto VM · Carga sintética","Glutamato reposicionado só para medir custo; âmbar: sensor detectou. Sem crescimento ou conexão."],
@@ -247,7 +268,7 @@ function state(){
     const arrived=m.trace.chegadas_uint.filter(x=>x[0]<=local).length;
     return {time:t,duration:m.duration,playing,title:"V20.3 · "+AUDITIVO[m.auditivo],
       credit:`${paths} Upros · ${born} Uints · ${num("contato")} contatos · ${num("aceite")} aceites · ${arrived} chegadas à Uint. `+
-        (t<m.audioEnd?"Uma apresentação; seis pontos por cóclea.":t<m.lateAt?"Silêncio externo; espera acelerada.":"Rajadas espontâneas instrumentais após o som."),
+        (t<m.audioEnd?(m.bordaCompleta?"Verde: transdução completa. Crescimento: seis pontos por cóclea.":"Uma apresentação; crescimento de seis pontos por cóclea."):t<m.lateAt?"Silêncio externo; espera acelerada.":"Rajadas espontâneas instrumentais após o som."),
       source:m.auditivo,loading:false,sound,audioPlaying:!audio.paused,audioError,
       atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   }
@@ -292,10 +313,15 @@ function show(){
   scene.time(sim,t);
 }
 function pause(){playing=false;cancelAnimationFrame(af);af=0;audio.pause();dom("#play").textContent="Tocar";}
+function alinharAudio(){
+  if(!Number.isFinite(t))return;
+  const tempo=Number.isFinite(audio.duration)?Math.min(t,audio.duration):t;
+  try{audio.currentTime=tempo;}catch{}
+}
 function seek(seconds){
   if(model&&Number.isFinite(seconds)){
     t=Math.max(0,Math.min(model.duration,seconds));previous=performance.now();
-    if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
+    alinharAudio();
     if(model.sala&&playing){if(t>=model.audioEnd)audio.pause();else launchAudio();}
     show();
   }
@@ -308,12 +334,12 @@ function syncRate(){
 function launchAudio(){
   audioError=false;
   if(model?.pilot||model?.dispute||model?.nascimento||model?.exploration||(model?.sala&&t>=model.audioEnd)||!sound||!playing||!syncRate())return;
-  if(audio.readyState)audio.currentTime=Math.min(t,audio.duration);
+  alinharAudio();
   audio.play().catch(e=>{if(playing&&sound&&e.name!=="AbortError")audioError=true;});
 }
 function tick(now){
   if(!playing)return;
-  const audible=sound&&!audio.paused&&Number.isFinite(audio.currentTime)&&(!model.sala||t<model.audioEnd);
+  const audible=sound&&!audio.paused&&!audio.seeking&&audio.readyState>=2&&Number.isFinite(audio.currentTime)&&(!model.sala||t<model.audioEnd);
   if(model.sala&&t>=model.audioEnd&&!audio.paused)audio.pause();
   t=Math.min(model.duration,audible?audio.currentTime:t+(now-previous)/1000*speed()); previous=now;
   show();if(t>=model.duration)pause();else af=requestAnimationFrame(tick);
@@ -371,7 +397,7 @@ async function choose(next,version){
     model=null;key=next;t=0;audioError=false;
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
-    scene.setAtlasRegions(atlasRegions);scene.show(true);
+    scene.setAtlasRegions(atlasRegions);syncLayers(false);scene.show(true);
     if(version==="v20"){
       dom("#coclea").disabled=!webgl||!scene.focusCochlea;
       dom("#sala").disabled=true;
@@ -515,6 +541,19 @@ dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.6
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 await choose(new URLSearchParams(location.search).get("mapa")==="sdom"?"sdom-mapa":registry.inicial).catch(console.warn);
 window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
+  layers(){return model?.auditivo?{...layers203}:null;},
+  setLayer(id,on){if(!model?.auditivo||!Object.hasOwn(layers203,id))return;layers203[id]=Boolean(on);scene.setLayer(id,on);show();},
+  births(){return model?.auditivo?model.trace.criacao.map((e,i)=>({i,left:e.destino[0]<0})):[];},
+  inspectBirth(i){
+    const m=model;if(!m?.auditivo||!Number.isInteger(i)||!m.trace.criacao[i])return;
+    const e=m.trace.criacao[i],target=e.quadros[0][0]/1000;
+    let a=m.lateAt,b=m.duration;
+    for(let n=0;n<36;n++){const mid=(a+b)/2;if(timeSala(m,mid)<target)a=mid;else b=mid;}
+    pause();seek(Math.max(m.lateAt,b-.30));
+    layers203.uint=true;scene.setLayer('uint',true);
+    scene.inspectGrowth(e.ustr.map((x,j)=>(x+e.destino[j])/2),true);
+    toggle();
+  },
   async selectView(mode){
     const want=mode==="sdom"?"sdom-mapa":registry.inicial;
     if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
@@ -534,3 +573,4 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     if(ensaios.get(key)?.tipo!=="atlas"||(!webgl&&!projected))return;
     atlasRegions=Boolean(on);scene.setAtlasRegions(atlasRegions);
   }});
+

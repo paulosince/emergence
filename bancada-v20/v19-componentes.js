@@ -411,7 +411,7 @@ function fiosEspiral(ancora,atlas=null) {                            // ancora: 
     for(const k of ["uPix","uFoco"])material.uniforms[k]=COMUM[k];
     material.userData.min0=1.05;material.uniforms.minPx.value=1.05;
     material.uniforms.ativo.value=0;
-    material.fragmentShader=material.fragmentShader.replace("0.03 + 0.45 * vB","0.115 + 0.34 * vB");
+    material.fragmentShader=material.fragmentShader.replace("0.03 + 0.45 * vB","0.115 + 1.20 * vB");
   }
   const o = new THREE.Mesh(g, material); o.frustumCulled = false; o.visible = Boolean(atlas);
   if(!atlas)cena.add(o);return o;
@@ -469,7 +469,7 @@ function tamanho() {
   COMUM.uMinU.value = 1.5 * pr;
   cena.traverse(o => { const m = o.material; if (m && m.userData && m.userData.min0 !== undefined && m.uniforms.minPx) m.uniforms.minPx.value = m.userData.min0 * pr; });   // mínimo em pixels de tela, também em telas densas
 }
-function quadroV19(modoMapa=false, somExterno=null) {
+function quadroV19(modoMapa=false, somExterno=null, brilhoAuditivo=0) {
   const tmp = new THREE.Vector3();
   ctrl.update();
   const dist = camera.position.distanceTo(ctrl.target);
@@ -483,7 +483,7 @@ function quadroV19(modoMapa=false, somExterno=null) {
   mics.visible=altos.visible=!modoMapa&&exterior;
   const p=camera.position;
   ondas.visible=modoMapa?Boolean(somExterno?.(p.x,p.y,p.z)):exterior;
-  bloom.strength=modoMapa?.17:.7*THREE.MathUtils.smoothstep(dist,1,35);
+  bloom.strength=modoMapa?.17+.42*brilhoAuditivo:.7*THREE.MathUtils.smoothstep(dist,1,35);
   COMUM.uFoco.value = dist;
   composer.render();
   const w = palco.clientWidth, h = palco.clientHeight, postos = [];
@@ -501,3 +501,4 @@ return {THREE, cena, camera, ctrl, ajustarSensibilidadeCamera, zoomSdomDaCamera,
  fios, fiosEspiral, moverOndas, nivel01, pontos, ustr, grade, rotulo, tamanho, quadroV19,
  tempo(t){ Tv=t;T=t; }, canvas:render.domElement};
 }
+

@@ -197,6 +197,24 @@ function renderPanel(key){
         :"Mapa anatômico, sem simulação. *Núcleos cocleares e componentes do robô são referências de posição, não estruturas medidas no atlas neonatal."));
       return;
     }
+    if(api.layers?.()){
+      const pt=document.documentElement.lang!=='en';
+      const names={upro:'Upros',uint:'Uints',ustr:'Ustrs',microfone:pt?'Microfones':'Microphones',coclea:pt?'Cócleas':'Cochleae',cpro:'Cpros',cabos:pt?'Fios elétricos':'Electrical leads',sinais:pt?'ITS e glutamato':'ITS and glutamate'};
+      const section=document.createElement('section'), row=document.createElement('div');
+      row.className='v18-pills';section.append(title(pt?'Exibir na cena':'Show in scene'),row);
+      for(const [id,shown] of Object.entries(api.layers())){
+        const b=document.createElement('button');b.type='button';b.textContent=names[id];b.setAttribute('aria-pressed',String(shown));
+        b.onclick=()=>{const on=!api.layers()?.[id];api.setLayer(id,on);b.setAttribute('aria-pressed',String(on));};row.append(b);
+      }
+      sheetContent.append(section);
+      const births=api.births?.()??[];
+      if(births.length){
+        const area=document.createElement('section'), r=document.createElement('div');r.className='v18-pills';area.append(title(pt?'Ver nascimento':'Inspect birth'),r);
+        for(const {i,left} of births){const b=document.createElement('button');b.type='button';b.textContent=`Uint ${i+1} · ${left?(pt?'E':'L'):(pt?'D':'R')}`;
+          b.onclick=()=>{api.inspectBirth(i);close(false);paint();};r.append(b);}
+        sheetContent.append(area);
+      }
+    }
     const ear=pills(l.ear,innerAll("[data-ouvido]"));
     if(ear)sheetContent.append(ear);
     sheetContent.append(namedSelect(l.speed,copySelect(inner("#vel"))));
@@ -237,3 +255,4 @@ $("#v18-close").addEventListener("click",()=>close(true));
 sheet.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}});
 syncLang();
 if(document.body.dataset.view==="main" && document.body.dataset.experiment!=="v19"){footer.inert=false;connect();}
+
