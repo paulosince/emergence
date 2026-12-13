@@ -179,7 +179,7 @@ async function syncSharedDataset(){
 }
 replay.addEventListener("load",syncSharedDataset);
 // Revalidate the visual source without changing the installed app URL.
-const versaoVisualPadrao="v20.4";
+const versaoVisualPadrao="v20.5";
 const versaoExplicita=()=>/^v20(?:\.[12345])?$/.test(query.get("versao")??"")?query.get("versao"):null;
 const fonteCanonica=new URL(replay.dataset.src,location.href);
 const paginaCanonica=new URL("./",fonteCanonica);

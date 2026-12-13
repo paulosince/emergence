@@ -234,18 +234,19 @@ function adapt(run){
     second:run.segunda/1000,diagnostic:run.diagnostico};
 }
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
-let registro204, regioesAntes204;
+let registro204, regioesAntes204, camada205;
 async function carregar204(adaptar=false){
   const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=4");
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
-  const fabricar=adaptar?(await import("./pele-adaptativa-v205.mjs?v=2")).peleDosTrajetos:null;
-  return {registro:await registro204,criar:(...args)=>criarCamadaUpros(...args,fabricar)};
+  if(!adaptar)return {registro:await registro204,criar:criarCamadaUpros};
+  const render=(await import("./crescimento-contagem-v205.mjs?v=1")).criarCamadaUpros;
+  return {registro:await registro204,criar:(...args)=>(camada205=render(...args))};
 }
 function state(){
   if(model?.integral){
     const a=model.integral.lados.map(x=>x.auditoria),f=new Intl.NumberFormat("pt-BR");
-    return {time:t,duration:model.duration,playing,title:model.versao==="v20.5"?"V20.5 · Feixes pelo traçado":"V20.4 · Crescimento das Upros",
+    return {time:t,duration:model.duration,playing,title:model.versao==="v20.5"?"V20.5 · Abertura por contagem":"V20.4 · Crescimento das Upros",
       credit:`Nascidas: ${f.format(a[0].nascidas)} E / ${f.format(a[1].nascidas)} D. Na saída: ${f.format(a[0].saidas)} E / ${f.format(a[1].saidas)} D. Sala: robô a 0,6 m e 1,4 m das caixas. Pele visual do feixe e trajetos auditados até a boca das Cpros, sem áudio.`,
       source:model.versao,loading:false,sound:false,audioPlaying:false,audioError:false,
       atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
@@ -566,8 +567,8 @@ let requestedVersion=params.get("versao");
 // Respect explicit historical links. A cached shell may still inject an
 // old implicit default; the canonical launch follows the restored baseline.
 try{
-  if(["v20.3","v20.5"].includes(requestedVersion)&&window.parent!==window&&window.parent.location.origin===location.origin&&
-    !new URLSearchParams(window.parent.location.search).has("versao"))requestedVersion="v20.4";
+  if(["v20.3","v20.4"].includes(requestedVersion)&&window.parent!==window&&window.parent.location.origin===location.origin&&
+    !new URLSearchParams(window.parent.location.search).has("versao"))requestedVersion="v20.5";
 }catch{}
 
 const initialVersion=["v20","v20.1","v20.2","v20.3","v20.4","v20.5"].includes(requestedVersion)?requestedVersion:undefined;
@@ -614,6 +615,8 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
     else token++;
   },
+  mostrarContagem205(on){if(model?.versao==="v20.5"&&camada205){camada205.ativarContagem(on);scene.modoIntegral(false);}},
+  estadoContagem205(){return model?.versao==="v20.5"?camada205?.estadoContagem():null;},
   mostrarTrilhas204(interno){if(model?.integral)scene.modoIntegral(interno);},
   mostrarOuvido204(lado){if(model?.integral&&[0,1,null].includes(lado))scene.mostrarOuvidoIntegral(lado);},
   version(){return model?.integral?model.versao:model?.auditivo?"v20.3":model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},

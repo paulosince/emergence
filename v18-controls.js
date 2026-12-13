@@ -133,7 +133,7 @@ function versionPicker(api){
   const en=document.documentElement.lang==="en", list=document.createElement("select");
   list.id="sdom-version";
   const current=api.version();
-  list.append(new Option(en?"V20.5 · Bundles from the trace":"V20.5 · Feixes pelo traçado","v20.5"), new Option(en?"V20.4 · Upro growth":"V20.4 · Crescimento das Upros","v20.4"),
+  list.append(new Option(en?"V20.5 · Count-triggered opening":"V20.5 · Abertura por contagem","v20.5"), new Option(en?"V20.4 · Upro growth":"V20.4 · Crescimento das Upros","v20.4"),
     new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"),
     new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"),
     new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
@@ -203,7 +203,16 @@ function renderPanel(key){
         for(const [dentro,txt] of [[false,en?"Organic bundle":"Feixe orgânico"],[true,en?"Inspect Upros":"Inspecionar Upros"]]){
           const b=document.createElement("button");b.type="button";b.textContent=txt;b.onclick=()=>api.mostrarTrilhas204(dentro);vista.append(b);
         }
-        sec.append(o,vista,note(api.state().credit));
+        sec.append(o,vista);
+        if(api.version()==="v20.5"){
+          const alternar=document.createElement("button");alternar.type="button";
+          alternar.textContent=en?"Count-triggered openings":"Abertura por contagem (teste)";
+          const sync=()=>alternar.setAttribute("aria-pressed",String(!!api.estadoContagem205?.()?.ativa));
+          sync();alternar.onclick=()=>{api.mostrarContagem205(!api.estadoContagem205?.()?.ativa);sync();};
+          const cont=document.createElement("div");cont.className="v18-pills";
+          cont.append(alternar);sec.append(cont);
+        }
+        sec.append(note(api.state().credit));
       }
       openPreview.onclick=async()=>{
         const back=opener;
