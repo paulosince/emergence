@@ -199,7 +199,7 @@ function renderPanel(key){
     }
     if(api.layers?.()){
       const pt=document.documentElement.lang!=='en';
-      const names={upro:'Upros',uint:'Uints',ustr:'Ustrs',microfone:pt?'Microfones':'Microphones',coclea:pt?'Cócleas':'Cochleae',cpro:'Cpros',cabos:pt?'Fios elétricos':'Electrical leads',sinais:pt?'ITS e glutamato':'ITS and glutamate'};
+      const names={upro:'Upros',uint:'Uints',ustr:'Ustrs',microfone:pt?'Microfones':'Microphones',coclea:pt?'Cócleas':'Cochleae',cpro:pt?'Feixe de Cpros':'Cpro fascicle',cabos:pt?'Fios elétricos':'Electrical leads',sinais:pt?'ITS e glutamato':'ITS and glutamate'};
       const section=document.createElement('section'), row=document.createElement('div');
       row.className='v18-pills';section.append(title(pt?'Exibir na cena':'Show in scene'),row);
       for(const [id,shown] of Object.entries(api.layers())){

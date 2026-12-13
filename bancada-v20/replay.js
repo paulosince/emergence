@@ -1,6 +1,6 @@
 import {modoV20} from "./modo-v20.js";
 import {loadCochlearReference} from "./geometria-coclear.js";
-import {mapaSdom2D} from "./mapa-sdom-2d.js?v=continuidade203";
+import {mapaSdom2D} from "./mapa-sdom-2d.js?v=feixeorganico";
 import {obrasV18,lerTransducaoV18} from "./transducao-v18.js?v=2";
 const dom = s => document.querySelector(s);
 const get = async file => {
@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=continuidade203").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=feixeorganico").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -77,7 +77,7 @@ const AUDITIVO={
   "auditivo-sem-guia":"Mozart · Controle sem guiamento das Ustrs"
 };
 let auditivo;
-const layers203={upro:true,uint:true,ustr:true,microfone:true,coclea:true,cabos:true,sinais:true};
+const layers203={upro:true,uint:true,ustr:true,microfone:true,coclea:true,cpro:true,cabos:true,sinais:true};
 function syncLayers(on){for(const [id,show] of Object.entries(layers203))scene.setLayer?.(id,on?show:true);}
 function prepararAuditivo(){
   return auditivo??=(async()=>{

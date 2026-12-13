@@ -17,3 +17,13 @@ amostras, áudio e contagens experimentais não foram alterados.
 O piloto continua com seis origens por lado, sem acoplamento. Ele não
 valida a execução integral da PCRT nem antecede os resultados das quatro
 VMs oficiais. Nenhuma nova rodada foi executada para produzi-lo.
+
+## Acabamento do feixe
+
+A referência visual foi refinada: o atlas exibe um único envelope
+translúcido por cóclea. Ele não representa canais individuais nem
+crescimento medido. Só Upros presentes no replay podem produzir saídas
+visíveis. A saída mais larga afina ao longo do mesmo trajeto registrado
+até a espessura visual da Upro; não se acrescentam ramos, mielina, polos
+ou pontos de contato. O ciano representa acabamento visual, não uma
+incidência nova nem uma variável biológica.

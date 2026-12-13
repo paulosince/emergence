@@ -35,3 +35,31 @@ test("the official atlas has no pre-drawn Cpro shell, in 3D or in projection",()
     assert.doesNotMatch(String(read(name)),/malhaCpros|feixeCoclear|anelCpro|cproLayer/);
   assert.match(String(read("replay.js")),/cabos:true/); // mic → cochlea is separate
 });
+
+test("organic fascicle is one continuous skin per ear and only recorded exits match the collar",async()=>{
+  const {envelopeCpro,aspectoSaidaCpro,luzCpro}=await import("../bancada-v20/feixe-organico.js");
+  const {parseCochlearReference}=await import("../bancada-v20/geometria-coclear.js");
+  const {eixosNucleo}=await import("../bancada-v20/ustr-iniciais.js");
+  const bin=read("v19-origens.bin");
+  const ref=parseCochlearReference(bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength));
+  const map=JSON.parse(read("mapa-sdom.json"));
+  const [ra]=eixosNucleo(map.cn_reference_mm3);
+  for(let i=0;i<2;i++){
+    const f=envelopeCpro(ref,map.cochleae_mm[i],map.nuclei_mm[i],i,ra);
+    assert(f.position.every(Number.isFinite));
+    assert.equal(f.position.length/3,f.alpha.length);
+    assert.equal(f.index.length,(f.alpha.length-32)*6);
+    assert.equal(f.alpha[0],0);
+    assert.equal(f.alpha.at(-1),0);
+    assert(f.alpha.some(a=>a>.95));
+    for(const p of Object.values(trace.cases)[0].paths.filter(p=>p.side===i)){
+      const q = p.points.find((r,j)=>j&&r[0]-p.points[j-1][0]>100);
+      assert(Math.abs(q[1]-f.boca)<.001);
+    }
+  }
+  assert.equal(aspectoSaidaCpro(-10,1).brilho,0);
+  assert.equal(aspectoSaidaCpro(-10,-1).brilho,1);
+  assert(aspectoSaidaCpro(-.68).largura>1);
+  assert.deepEqual(aspectoSaidaCpro(.10),{brilho:1,largura:1});
+  assert(luzCpro.light[2]>luzCpro.light[1]&&luzCpro.light[1]>luzCpro.light[0]);
+});

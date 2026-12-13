@@ -1,3 +1,4 @@
+import {aspectoSaidaCpro,luzCpro} from "./feixe-organico.js?v=1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){
@@ -64,7 +65,7 @@ function cameraEmCabeca(p){
   return p.y>=-23&&(p.x/56)**2+((p.y-19)/64)**2+((p.z+2)/65)**2<=1;
 }
 // Use the logged polyline as the centerline. No spline, added bends, or new time samples.
-export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
+export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,saida=null){
   const points=[],recordedRings=new Uint32Array(records.length);
   for(let i=0;i<records.length;i++){
     const p=records[i],a=points.at(-1);
@@ -82,9 +83,10 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
   const capRings=rings.length>centers.length*detail-detail+1?1:0;
   const vertices=new Float32Array(rings.length*sides*3),normals=new Float32Array(vertices.length),indices=[];
   const t=new T.Vector3(), inDir=new T.Vector3(),outDir=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
+  const brilho=new Float32Array(rings.length*sides);
   let arc=0;
   for(let i=0;i<rings.length;i++){
-    const p=rings[i];
+    const p=rings[i], aspecto=saida?aspectoSaidaCpro((p.x-saida.boca)*saida.sinal,(p.x-saida.entrada)*saida.sinal):null;
     if(i)arc+=p.distanceTo(rings[i-1]);
     inDir.subVectors(p,rings[Math.max(0,i-1)]).normalize();
     outDir.subVectors(rings[Math.min(i+1,rings.length-1)],p).normalize();
@@ -108,7 +110,8 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
       const crease=Math.pow(.5+.5*Math.cos(phase),7);
       const bulge=.10*Math.sin(arc/.0067+alpha*2)+.065*Math.cos(arc/.0039-alpha*3);
       const root=projection?1+3.05*Math.exp(-arc/.006):1;
-      const surface=radius*root*(1+bulge-(.24+.20*turn)*crease);
+      brilho[i*sides+j]=aspecto?.brilho??1;
+      const surface=radius*root*(aspecto?.largura??1)*(1+bulge-(.24+.20*turn)*crease);
       vertices[k]=p.x+surface*normals[k];vertices[k+1]=p.y+surface*normals[k+1];vertices[k+2]=p.z+surface*normals[k+2];
       if(i+1<rings.length){
         const a=i*sides+j,b=i*sides+(j+1)%sides,d=a+sides,e=b+sides;
@@ -119,6 +122,7 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.BufferAttribute(vertices,3));
   geometry.setAttribute("normal",new T.BufferAttribute(normals,3));
+  geometry.setAttribute("aEmergencia",new T.BufferAttribute(brilho,1));
   geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();geometry.setDrawRange(0,0);
   return {geometry,points,centers,records,recordedRings,stride:sides*6,detail,capRings};
 }
@@ -187,7 +191,7 @@ export function criarPulsos(v,layer,paths,raw){
     saida.geometry.setDrawRange(0,nSaida);v.marcar(saida);saida.visible=nSaida>0;
   }};
 }
-export function replayCrescimento(v,group,r){
+export function replayCrescimento(v,group,r,feixes){
   abrirCrescimento(r);
   const T=v.THREE, layer=new T.Group(), shown={upro:true,uint:true,sinais:true};
   group.add(layer);
@@ -283,16 +287,30 @@ export function replayCrescimento(v,group,r){
   const palette=[".52,.57,.96",".55,.85,.72",".83,.52,.63",".92,.64,.29",".64,.53,.86"];
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
-  const wires=[...r.paths,...(r.extensions??[])].map(({points:p},i)=>{
+  const cyan=tip203?shell.clone():null;
+  if(cyan){
+    const {shadow,body,light,peak}=luzCpro;
+    cyan.vertexShader=cyan.vertexShader.replace("varying vec3 n;","varying vec3 n,v;")
+      .replace("gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);",
+        "vec4 p=modelViewMatrix*vec4(transformed,1.);v=-p.xyz;gl_Position=projectionMatrix*p;");
+    cyan.fragmentShader=`varying vec3 n,v;
+      void main(){vec3 u=normalize(n);float key=.33+.67*max(0.,dot(u,normalize(vec3(-.50,.77,.39))));
+        float rim=pow(1.-max(0.,dot(u,normalize(v))),1.65);
+        vec3 tint=mix(vec3(${shadow}),vec3(${body}),key)+vec3(${light})*.43+vec3(${peak})*(.25*rim);
+        gl_FragColor=vec4(tint,1.);
+      }`;
+  }
+  const wires=[...r.paths,...(r.extensions??[])].map(({points:p,side},i)=>{
     const extending=i>=r.paths.length;
     // A recorded dendritic projection reads as a fine process, not another Upro.
     // Match the occupied capsule even at the thickest point of the illustrative folds.
     const shaftRadius=corrected&&!extending?Math.min(displayRadius,r.shaft_radius_mm/1.165):displayRadius;
-    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1);
+    const saida=tip203&&!extending&&Number.isFinite(feixes?.[side]?.boca)?{...feixes[side],sinal:side?-1:1}:null;
+    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1,saida);
     const coat=benchmarkCollision&&!extending?new T.ShaderMaterial({
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
-    }):shell;
+    }):(!extending&&cyan?cyan:shell);
     const smooth=Boolean(tip203)&&!extending;
     let shaftCoat=coat;
     if(smooth){
@@ -301,10 +319,12 @@ export function replayCrescimento(v,group,r){
         Float32Array.from({length:pos},(_,k)=>Math.floor(k/(w.stride/6))),1));
       shaftCoat=coat.clone();
       shaftCoat.uniforms.uRing={value:0};
-      shaftCoat.vertexShader="attribute float aRing; varying float vRing;\n"+
-        coat.vertexShader.replace("void main(){","void main(){vRing=aRing;");
-      shaftCoat.fragmentShader="uniform float uRing; varying float vRing;\n"+
-        coat.fragmentShader.replace("void main(){","void main(){if(vRing>uRing)discard;");
+      shaftCoat.transparent=Boolean(saida);shaftCoat.depthWrite=!saida;
+      shaftCoat.vertexShader="attribute float aRing,aEmergencia; varying float vRing,vEmergencia;\n"+
+        coat.vertexShader.replace("void main(){","void main(){vRing=aRing;vEmergencia=aEmergencia;");
+      shaftCoat.fragmentShader="uniform float uRing; varying float vRing,vEmergencia;\n"+
+        coat.fragmentShader.replace("void main(){","void main(){if(vRing>uRing||vEmergencia<=.002)discard;")
+          .replace("vec4(tint,1.)","vec4(tint,vEmergencia)");
     }
     const tube=new T.Mesh(w.geometry,shaftCoat), tip=new T.Mesh(!extending&&tip203?tip203:tipGeometry,coat);
     if(extending)tip.scale.setScalar(.34);
@@ -318,7 +338,7 @@ export function replayCrescimento(v,group,r){
       for(const {mesh,root} of filamentShapes){const f=new T.Mesh(mesh,shell);f.position.copy(root);f.frustumCulled=false;filaments.add(f);}
       layer.add(filaments);
     }
-    return {...w,body:tube,tip,cone,filaments,extending,smooth,displayFree:false,turn:0,lastN:-1};
+    return {...w,body:tube,tip,cone,filaments,extending,smooth,saida,displayFree:false,turn:0,lastN:-1};
   });
   const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro):null;
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
@@ -521,6 +541,12 @@ export function replayCrescimento(v,group,r){
           w.body.material.uniforms.uRing.value=ring;
           w.tip.position.copy(w.centers[from]);
           if(to!==from)w.tip.position.lerp(w.centers[to],sample.frac);
+          w.tip.visible=!w.saida||aspectoSaidaCpro((w.tip.position.x-w.saida.boca)*w.saida.sinal,(w.tip.position.x-w.saida.entrada)*w.saida.sinal).brilho>.08;
+          w.tipEmergiu=w.tip.visible;
+          if(w.saida){
+            const a=aspectoSaidaCpro((w.tip.position.x-w.saida.boca)*w.saida.sinal,(w.tip.position.x-w.saida.entrada)*w.saida.sinal);
+            w.tip.scale.setScalar(Math.sqrt(a.largura));
+          }
           if(to!==from||from){
             direction.subVectors(w.centers[to],w.centers[to===from?from-1:from]).normalize();
             w.tip.quaternion.setFromUnitVectors(z,direction);
@@ -597,7 +623,7 @@ export function replayCrescimento(v,group,r){
         });
       }
     }
-    for(const w of wires){w.body&&(w.body.visible=shown.upro);if(!shown.upro){w.tip.visible=false;if(w.filaments)w.filaments.visible=false;if(w.cone)w.cone.visible=false;}else if(!w.filaments)w.tip.visible=w.lastN>0;}
+    for(const w of wires){w.body&&(w.body.visible=shown.upro);if(!shown.upro){w.tip.visible=false;if(w.filaments)w.filaments.visible=false;if(w.cone)w.cone.visible=false;}else if(!w.filaments)w.tip.visible=w.lastN>0&&(!w.smooth||w.tipEmergiu);}
     const born=upper(r.units,t);
     units.forEach((unit,i)=>{unit.m.visible=shown.uint&&i<born;});
   },dispose(){

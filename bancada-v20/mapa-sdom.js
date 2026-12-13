@@ -1,3 +1,4 @@
+import {envelopeCpro,materialFeixe} from "./feixe-organico.js?v=1";
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
@@ -83,7 +84,8 @@ export function mapaSdom(T, v, data, cochlearReference) {
   });
   const white=0xc8dbe4, leds=[], cabos=[], mics=[], capas=[];
   const layers={}, layer=(id)=>{const o=new T.Group();group.add(o);layers[id]=o;return o;};
-  const micLayer=layer('microfone'), cochlearLayer=layer('coclea'), cableLayer=layer('cabos');
+  const micLayer=layer('microfone'), cochlearLayer=layer('coclea'), cableLayer=layer('cabos'), feixeLayer=layer('cpro');
+  const regioesFeixe=[];
   let ustrVisible=true;
   let wireSource,wireTex;
   let ultimoQuadro=null;
@@ -130,7 +132,14 @@ export function mapaSdom(T, v, data, cochlearReference) {
     cochlea.luz.fill(0);cochlea.aLuz.needsUpdate=true;
     cochlearLayer.add(cochlea);
     leds.push(luzCoclearV18(T,cochlea,cochlearReference.bands));
-    // Empty Cpros have no displayed walls. The replay adds only measured Upros.
+    const skinData=envelopeCpro(cochlearReference,c,data.nuclei_mm[i],i,ra);
+    const envelope=new T.BufferGeometry();
+    envelope.setAttribute("position",new T.Float32BufferAttribute(skinData.position,3));
+    envelope.setAttribute("aAlpha",new T.Float32BufferAttribute(skinData.alpha,1));
+    envelope.setIndex(skinData.index);envelope.computeVertexNormals();
+    const fascicle=new T.Mesh(envelope,materialFeixe(T));
+    fascicle.name="Feixe contínuo · "+side(i);feixeLayer.add(fascicle);
+    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada});
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"coclea","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is
@@ -409,7 +418,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
       }
     }
   }
-  return {group,focus,update,exterior,carregarCriadoras,marcarCriadoras,ustrPigment,
+  return {group,focus,update,exterior,regioesFeixe,carregarCriadoras,marcarCriadoras,ustrPigment,
     setLayer(id,on){if(id==='ustr')ustrVisible=Boolean(on);else if(layers[id])layers[id].visible=Boolean(on);update();},
     benchCreator(index){
       const u=ustrs[0];return index>=0&&index<u.world.length/3?new T.Vector3().fromArray(u.world,index*3):null;

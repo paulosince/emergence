@@ -1,3 +1,4 @@
+import {envelopeCpro} from "./feixe-organico.js?v=1";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
@@ -6,7 +7,7 @@ export function mapaSdom2D(palco, canvas) {
   const anatomy=document.createElement("canvas"), ink=anatomy.getContext("2d");
   if(!ctx||!ink)return null;
   let bands, doses=null, wireLevels=null, frames=0, lastFrame=-1, cables=[], outlines=[];
-  let data, population=[], cochleae=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
+  let data, population=[], cochleae=[], feixes=[], mesh=[], enabled=false, showRegions=true, detail=false, zoom=1, frame=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label","Projeção do mapa do SDOM com escala em milímetros");
   const colors={frontal:[87,169,180],parietal:[167,139,213],temporal:[227,162,117],
@@ -123,6 +124,18 @@ export function mapaSdom2D(palco, canvas) {
         ctx.closePath();ctx.fillStyle="#9882ba45";ctx.fill();
 
         point(p,.8,"#d6e4ee");
+        const [top,bottom]=feixes[i].outlines;
+        const ring=top.slice(0,-2).concat(bottom.slice(0,-2).reverse());
+        const [x0,y0]=project(top[0][0],-top[0][2],top[0][1]);
+        const tail=top.at(-1),[x1,y1]=project(tail[0],-tail[2],tail[1]);
+        if(Math.hypot(x1-x0,y1-y0)>1){
+          const c=ctx.createLinearGradient(x0,y0,x1,y1);
+          c.addColorStop(0,"#13547400");c.addColorStop(.22,"#3980a380");
+          c.addColorStop(.83,"#559ac1a0");c.addColorStop(1,"#77d8ef00");
+          ctx.beginPath();
+          ring.forEach(([x,y,z],n)=>{const [a,b]=project(x,-z,y);if(n)ctx.lineTo(a,b);else ctx.moveTo(a,b);});
+          ctx.closePath();ctx.fillStyle=c;ctx.fill();
+        }
 
         const xyz=cochleae[i],dot=Math.max(.58,.0045*scale);
         ctx.fillStyle="#a0a2b4";
@@ -153,6 +166,8 @@ export function mapaSdom2D(palco, canvas) {
       const s=bordasEspiral(cochleae[i],z,-y).filter((_,i,a)=>i%4===0||i===a.length-1);
       return [...s.map(x=>x.inner),...s.map(x=>x.outer).reverse()];
     });
+    const [ra]=eixosNucleo(value.cn_reference_mm3);
+    feixes=value.cochleae_mm.map((c,i)=>envelopeCpro(reference,c,value.nuclei_mm[i],i,ra));
     mesh=value.meshes.map(m=>({id:m.id,vertices:decode(m.v,Int16Array),index:decode(m.index,Uint16Array)}));
     detail=false;zoom=1;this.show(true);},
     luzV18(green,f,CAN,NF){if(doses===green&&lastFrame===f)return;doses=f>=0?green:null;
