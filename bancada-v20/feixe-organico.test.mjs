@@ -94,3 +94,36 @@ for(const side of [0,1])test(`subfeixes · ouvido ${side}: agrupamento conserva 
   assert.equal(new Set(grupos.flat()).size,64);
   assert.ok(teste64.every(p=>grupos.flat().includes(p)));
 });
+import {dividirFrenteDoBulbo} from './cornetas-feixe.js';
+for(const side of [0,1])test(`lado ${side}: a partição usa toda a frente do bulbo sem sobrepor bases`,()=>{
+  const dados=envelopeCpro(ref,atlas.cochleae_mm[side],atlas.nuclei_mm[side],side,eixosNucleo(atlas.cn_reference_mm3)[0]);
+  const m={
+    position:{count:dados.position.length/3,getX:i=>dados.position[i*3],getY:i=>dados.position[i*3+1],getZ:i=>dados.position[i*3+2]},
+    normal:{getX:()=>dados.sinal,getY:()=>0,getZ:()=>0}
+  };
+  const original=new Indices(dados.index);
+  const geo={attributes:m,index:original,setIndex(i){this.index=i;}};
+  const feixe={...dados,malha:{geometry:geo},indicesInteiros:original};
+  const paths=traces['auditivo-com-guia'].paths.filter(p=>p.side===side);
+  for(const n of [1,2,3,4]){
+    const portas=dividirFrenteDoBulbo(feixe,paths.slice(0,n));
+    assert.equal(portas.length,n);
+    const todos=portas.flatMap(p=>p.triangulos);
+    const inicio=portas[0].anel*feixe.lados*6;
+    assert.equal(todos.length,(original.count-inicio)/3);
+    assert.deepEqual(todos.slice().sort((a,b)=>a-b),
+      Array.from({length:todos.length},(_,j)=>inicio+j*3));
+    const recorte=recortarPele({Uint16BufferAttribute:Indices},feixe,portas);
+    recorte(portas.map((_,i)=>i===0));
+    assert.equal(geo.index.count,original.count-portas[0].triangulos.length*3);
+    recorte(portas.map(()=>true));
+    assert.equal(geo.index.count,inicio);
+    recorte(portas.map(()=>false));
+    assert.equal(geo.index,original);
+    for(const p of portas){
+      assert.ok(p.rBase>0&&p.borda.length>=8&&p.borda.every(b=>b.every(Number.isFinite)));
+      const distal=p.path.points.at(-1).slice(1);
+      assert.deepEqual(p.visual(...distal),distal);
+    }
+  }
+});

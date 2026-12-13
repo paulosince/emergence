@@ -1,7 +1,7 @@
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
-import {distribuirCornetas,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=2";
-import {materialFeixe,suave} from "./feixe-organico.js?v=escalonado2";
+import {distribuirCornetas,dividirFrenteDoBulbo,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=3";
+import {materialFeixe,suave} from "./feixe-organico.js?v=face-bulbo1";
 
 const tau=2*Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -69,7 +69,7 @@ function skin(T,node,feixe,port,depth){
   const reste=(absolute-a)*sg;
   // Deliberately unequal junctions. All hierarchy ends before the measured mouth.
   const stagger=[.42,.65,.81][node.ordinal%3];
-  const cap=a+sg*(depth===0 ? Math.min(reste-.20,.77+1.42*stagger) : reste*.77);
+  const cap=a+sg*(depth===0 ? Math.min(reste-.20,(port.frente?1.14:.77)+1.42*stagger) : reste*.77);
   const extent=(cap-a)*sg;
   const profile=[], verts=[], alpha=[], ix=[];
   const borda=sg>0 ? port.borda : [...port.borda].reverse();
@@ -80,16 +80,18 @@ function skin(T,node,feixe,port,depth){
     const p=pontoNoPlano(node.guia.points,x,sg);
     return port.visual(...p);
   };
-  const throat=Math.min(.155,.092+.019*Math.sqrt(node.paths.length)) * Math.min(1,extent/.53);
+  const scale=Math.min(1,extent/.53), throat=Math.min(.155,.092+.019*Math.sqrt(node.paths.length))*scale;
+  const barriga=port.frente?Math.max(0,Math.min(.33,port.rBase*.60)*scale-throat):0;
   for(let i=0;i<=slices;i++){
     const f=i/slices, x=mix(a,cap,f), p=point(x);
     // O ramo axial continua pela última circunferência. A última seção
     // não vai além dos filhos: sua tampa é substituída pelo filho terminal.
-    const r=throat*(1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
+    const r=(throat+barriga*(1-smooth((f-.10)/.57)))*
+      (1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
     profile.push({x,y:p[1],z:p[2],f,r});
     for(let j=0;j<sides;j++){
       const b=borda[j],theta=phase+(j/sides)*tau;
-      const w=(1-smooth(Math.min(1,f/.38)))**1.6;
+      const w=(1-smooth(Math.min(1,f/(port.frente?.61:.38))))**1.6;
       verts.push(x+w*(b[0]-a),p[1]+mix(r*Math.cos(theta),b[1]-port.root[1],w),
         p[2]+mix(r*Math.sin(theta),b[2]-port.root[2],w));
       alpha.push(.92);
@@ -112,9 +114,10 @@ function skin(T,node,feixe,port,depth){
   geom.setAttribute("aAlpha",new T.Float32BufferAttribute(alpha,1));
   geom.setIndex(ix);geom.computeVertexNormals();
   const attr=geom.attributes.normal, dest=new T.Vector3(),src=new T.Vector3();
-  for(let i=0;i<Math.ceil(slices*.22);i++)for(let j=0;j<sides;j++){
+  const junta=port.frente?.34:.22;
+  for(let i=0;i<Math.ceil(slices*junta);i++)for(let j=0;j<sides;j++){
     const k=i*sides+j;
-    dest.fromArray(rootNormals[j]).lerp(src.fromBufferAttribute(attr,k),smooth(i/(slices*.22))).normalize();
+    dest.fromArray(rootNormals[j]).lerp(src.fromBufferAttribute(attr,k),smooth(i/(slices*junta))).normalize();
     attr.setXYZ(k,dest.x,dest.y,dest.z);
   }
   const material=materialFeixe(T);
@@ -133,7 +136,7 @@ function skin(T,node,feixe,port,depth){
       return [x,y+w*dY,z+w*dZ];
     };
     return {path,root:centroFinal,visual,
-      face:Array.from({length:sides/2},(_,j)=>inicioTampa+6*j),
+      triangulos:Array.from({length:sides},(_,j)=>inicioTampa+3*j),
       borda:ids.map(i=>new T.Vector3().fromBufferAttribute(pos,i).toArray()),
       normais:ids.map(i=>new T.Vector3().fromBufferAttribute(attr,i).toArray()),
       raioTransicao:Math.min(.34,extent*.39)};
@@ -173,7 +176,7 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade}){
       terminal=guias.reduce((a,b)=>custo(a)<=custo(b)?a:b);
       guias=guias.filter(p=>p!==terminal);
     }
-    const portas=distribuirCornetas(f,guias);
+    const portas=depth===0?dividirFrenteDoBulbo(f,guias):distribuirCornetas(f,guias);
     if(terminal)portas.push(f.trilhaTerminal(terminal));
     const group={f,portas,recortar:recortarPele(T,f,portas),ancestro,nodes};
     peliculas.push(group);

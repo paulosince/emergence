@@ -1,5 +1,5 @@
-import {montarSubfeixes} from "./subfeixes-cpro.js?v=2";
-import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=escalonado2";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=3";
+import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=face-bulbo1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){

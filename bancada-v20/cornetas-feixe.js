@@ -28,7 +28,7 @@ export function distribuirCornetas(feixe,paths){
     const erro=lanes.reduce((s,l,i)=>s+1-Math.cos(l.ang-fase-tau*(k+Math.round(i*passo))/lados),0);
     if(erro<custo){custo=erro;shift=k;}
   }
-  const meia=Math.min(2,Math.floor((Math.floor(passo)-1)/2));
+  const meia=Math.min(Math.max(2,Math.floor(lados/18)),Math.floor((Math.floor(passo)-1)/2));
   if(meia<1)throw Error('Sem espaço para bases distintas das cornetas');
   const pos=malha.geometry.attributes.position,normal=malha.geometry.attributes.normal;
   const val=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)];
@@ -59,6 +59,68 @@ export function distribuirCornetas(feixe,paths){
     return {path,face,root,visual,raioTransicao:feixe.raioTransicao,borda:border.map(i=>val(pos,i)),normais:border.map(i=>val(normal,i))};
   });
 }
+// The first section is a division of the whole common skin, not three
+// small holes drilled in an otherwise unused cap. Every triangle in the
+// frontal cap belongs to exactly one visible outlet's footprint.
+export function dividirFrenteDoBulbo(feixe,paths){
+  if(!paths.length)return [];
+  const {sinal,bulbo,perfil,lados,malha}=feixe;
+  const ultimo=perfil.length-1;
+  const prox=d=>perfil.reduce((a,p,i)=>Math.abs((p.x-bulbo)*sinal-d)<
+    Math.abs((perfil[a].x-bulbo)*sinal-d)?i:a,0);
+  const anel=prox(-1.31), centro=perfil[anel];
+  const lanes=paths.map(path=>{
+    const [,y,z]=pontoNoPlano(path.points,feixe.boca,sinal);
+    return {path,ang:(Math.atan2(z-centro.z,y-centro.y)+tau)%tau};
+  }).sort((a,b)=>a.ang-b.ang);
+  const passo=lados/lanes.length;
+  let shift=0,custo=Infinity;
+  for(let k=0;k<lados;k++){
+    const e=lanes.reduce((s,l,i)=>s+1-Math.cos(l.ang-tau*(k+(i+.5)*passo)/lados),0);
+    if(e<custo){custo=e;shift=k;}
+  }
+  const {position,normal}=malha.geometry.attributes;
+  const val=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)];
+  const wrap=j=>(j%lados+lados)%lados;
+  const v=(i,j)=>i*lados+wrap(j);
+  const polo=position.count-1, parFinal=(ultimo-1)*lados*6;
+  return lanes.map(({path},k)=>{
+    const j0=shift+Math.round(k*passo),j1=shift+Math.round((k+1)*passo);
+    const triangulos=[],b=[];
+    if(lanes.length===1){
+      for(let j=j0;j<j1;j++)b.push(v(anel,j));
+    }else{
+      // Both neighbours use the very same meridian vertices; no overlap
+      // or independently rounded edge is introduced at the seam.
+      for(let j=j0;j<j1;j++)b.push(v(anel,j));
+      for(let a=anel;a<ultimo;a++)b.push(v(a,j1));
+      b.push(polo);
+      for(let a=ultimo-1;a>anel;a--)b.push(v(a,j0));
+    }
+    if(sinal<0)b.reverse();
+    for(let j=j0;j<j1;j++){
+      for(let a=anel;a<ultimo-1;a++){
+        const t=(a*lados+wrap(j))*6;triangulos.push(t,t+3);
+      }
+      triangulos.push(parFinal+wrap(j)*3);
+    }
+    const theta=(j0+j1)*.5*tau/lados;
+    const dy=Math.cos(theta),dz=Math.sin(theta);
+    const rBase=centro.r*Math.sqrt((j1-j0)/lados);
+    const escala=lanes.length===1?0:.48;
+    const root=[centro.x,centro.y+escala*centro.r*dy,centro.z+escala*centro.r*.93*dz];
+    const [,y,z]=pontoNoPlano(path.points,root[0],sinal),delta=[root[1]-y,root[2]-z];
+    const resto=(feixe.boca-root[0])*sinal;
+    const visual=(x,y,z)=>{
+      const d=(x-root[0])*sinal;
+      const w=d<0?curva((d+2.8)/2.8):1-curva((d-.46)/Math.max(.01,resto-.50));
+      const lateral=d>0?.14*(1-Math.exp(-d/.31))*(1-curva(d/1.4)):0;
+      return [x,y+(delta[0]+lateral*dy)*w,z+(delta[1]+lateral*dz)*w];
+    };
+    return {path,triangulos,frente:true,anel,setor:[j0,j1],rBase,root,visual,
+      borda:b.map(i=>val(position,i)),normais:b.map(i=>val(normal,i))};
+  });
+}
 export function recortarPele(T,feixe,portas){
   const geo=feixe.malha.geometry, original=feixe.indicesInteiros;
   let ultimo=null;
@@ -70,9 +132,9 @@ export function recortarPele(T,feixe,portas){
     if(!ativas.some(Boolean)){geo.setIndex(original);return;}
     let idx=cache.get(chave);
     if(!idx){
-      const omitir=new Set(portas.flatMap((p,i)=>ativas[i]?p.face:[]));
+      const omitir=new Set(portas.flatMap((p,i)=>ativas[i]?(p.triangulos??p.face.flatMap(j=>[j,j+3])):[]));
       const novo=[];
-      for(let i=0;i<original.count;i+=omitir.has(i)?6:3)
+      for(let i=0;i<original.count;i+=3)
         if(!omitir.has(i))novo.push(original.array[i],original.array[i+1],original.array[i+2]);
       idx=new T.Uint16BufferAttribute(novo,1);
       cache.set(chave,idx);
