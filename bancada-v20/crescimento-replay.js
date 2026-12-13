@@ -1,5 +1,6 @@
+import {dimensoesEntrada} from "./pele-continua-cpro.js?v=5";
 import {abrirRamoPai} from "./abertura-local.mjs?v=1";
-import {montarSubfeixes} from "./subfeixes-cpro.js?v=8";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=9";
 import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=pele-continua1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
@@ -156,7 +157,9 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
       const root=projection?1+4.1*(1-Math.min(1,arc/.0085))**2.15:1;
       const textura=saida?suave(-.06,.24,(p.x-saida.boca)*saida.sinal):1;
       const distal=saida?(p.x-saida.boca)*saida.sinal:0;
-      const haste=porta?radius*(1+13*(1-suave(-.48,.045,distal))):acabamento?.r??radius;
+      const curso=porta?.raioFolha?(p.x-porta.root[0])*saida.sinal/porta.trechoFolha:0;
+      const haste=porta?.raioFolha?radius+(porta.raioFolha-radius)*(1-suave(.41,.96,curso)):
+        porta?radius*(1+13*(1-suave(-.48,.045,distal))):acabamento?.r??radius;
       const surface=haste*root*(1+textura*(bulge-(.24+.20*turn)*crease));
       vertices[k]=p.x+surface*normals[k];vertices[k+1]=p.y+surface*normals[k+1];vertices[k+2]=p.z+surface*normals[k+2];
       if(porta&&i>=raiz){
@@ -366,9 +369,10 @@ export function replayCrescimento(v,group,r,feixes){
     o.name="Ordenação de superfície · "+mesh.name;
     o.frustumCulled=false;parent.add(o);return o;
   };
+  const raioPrimario=feixes?.length ? .95*feixes.reduce((a,f)=>a+dimensoesEntrada(f).raio,0)/feixes.length : undefined;
   const peles=tip203&&feixes?.map((f,side)=>{
     const membros=r.paths.filter(p=>p.side===side);
-    const arvore=montarSubfeixes(T,f,membros,{parent:layer,profundidade});
+    const arvore=montarSubfeixes(T,f,membros,{parent:layer,profundidade,raioPrimario});
     for(const [path,p] of arvore.folhas)porCaminho.set(path,p);
     for(const [path,visual] of arvore.sinais)porSinal.set(path,visual);
     return {arvore};

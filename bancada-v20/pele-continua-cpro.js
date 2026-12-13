@@ -24,7 +24,7 @@ export function dimensoesEntrada(feixe){
   const raio=perfilEmX(feixe,corte-sinal*Math.min(2.55,alcance*.12)).r;
   return {entrada,corte,raio,boca,sinal};
 }
-export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados){
+export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raioPrimario){
   const {entrada:entradaOriginal,corte,raio,boca,sinal}=dimensoesEntrada(antigo);
   const primeiro=Math.min(...pathsRegistrados.map(p=>p.points[0][1]*sinal));
   const entrada=Math.min(entradaOriginal*sinal,Math.max(primeiro,entradaOriginal*sinal-2.15))*sinal;
@@ -120,7 +120,7 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados){
       }
       if(sinal<0){contorno.reverse();normais.reverse();}
       for(let j=j0;j<j1;j++)triangulos.push(inicioTampa+idx(j)*3);
-      const raioSubfeixe=.95*raio;
+      const raioSubfeixe=raioPrimario??.95*raio;
       const radial=dirs.length===1?0:1.43*raioSubfeixe/Math.sin(Math.floor(w)*Math.PI/N);
       // Externamente o grupo conserva o calibre, se afasta e segue uma
       // curva longa. A única volta às trilhas originais é no trecho fino.

@@ -1,7 +1,8 @@
-import {instalarPeleContinua} from "./pele-continua-cpro.js?v=4";
+import {repartirTampa,calibreNivel} from "./divisao-irma.mjs?v=1";
+import {instalarPeleContinua} from "./pele-continua-cpro.js?v=5";
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
-import {distribuirCornetas,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=5";
+import {pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=5";
 import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
 
 const tau=2*Math.PI;
@@ -71,7 +72,7 @@ function skin(T,node,feixe,port,depth){
   // Deliberately unequal junctions. All hierarchy ends before the measured mouth.
   const stagger=[.42,.65,.81][node.ordinal%3];
   const cap=a+sg*(port.precoce
-    ?Math.min(reste-.72,reste*(.67+node.ordinal*.059))
+    ?Math.min(reste-.72,reste*(.54+node.ordinal*.051))
     :depth===0?Math.min(reste-.20,.77+1.42*stagger):reste*.77);
   const extent=(cap-a)*sg;
   const profile=[], verts=[], alpha=[], ix=[];
@@ -89,10 +90,10 @@ function skin(T,node,feixe,port,depth){
 
   for(let i=0;i<=slices;i++){
     const f=i/slices, x=mix(a,cap,f), p=point(x);
-    // O ramo axial continua pela última circunferência. A última seção
-    // não vai além dos filhos: sua tampa é substituída pelo filho terminal.
+    // A circunferência final vira a base comum das saídas irmãs.
     const rRegular=throat*(1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
-    const r=port.precoce?port.raioSubfeixe*(1-.845*smooth((f-.58)/.42)):rRegular;
+    const raioDeNivel=port.raioSubfeixe??port.raioFolha??rRegular;
+    const r=raioDeNivel*(1-.28*smooth((f-.60)/.40));
     const rz=r*(port.precoce?.93:1);
     profile.push({x,y:p[1],z:p[2],f,r});
     for(let j=0;j<sides;j++){
@@ -120,7 +121,7 @@ function skin(T,node,feixe,port,depth){
   const geom=new T.BufferGeometry();
   geom.setAttribute("position",new T.Float32BufferAttribute(verts,3));
   geom.setAttribute("aAlpha",new T.Float32BufferAttribute(alpha,1));
-  geom.setIndex(ix);geom.computeVertexNormals();
+  geom.setIndex(ix.slice(0,inicioTampa));geom.computeVertexNormals();geom.setIndex(ix);
   const attr=geom.attributes.normal, dest=new T.Vector3(),src=new T.Vector3();
   const junta=port.precoce?.21:.22;
   for(let i=0;i<Math.ceil(slices*junta);i++)for(let j=0;j<sides;j++){
@@ -135,27 +136,16 @@ function skin(T,node,feixe,port,depth){
     "void main(){",`void main(){if(vX*${sg>0?"1.":"-1."}>uPonta)discard;`);
   const pos=geom.attributes.position;
   const ids=Array.from({length:sides},(_,j)=>last+j);
-  if(sg<0)ids.reverse();
-  const trilhaTerminal=path=>{
-    const [,y,z]=pontoNoPlano(path.points,cap,sg), dY=centroFinal[1]-y,dZ=centroFinal[2]-z;
-    const visual=(x,y,z)=>{
-      const d=(x-cap)*sg;
-      const w=1-smooth(d/Math.max(.008,(absolute-cap)*sg*.93));
-      return [x,y+w*dY,z+w*dZ];
-    };
-    return {path,root:centroFinal,visual,
-      triangulos:Array.from({length:sides},(_,j)=>inicioTampa+3*j),
-      borda:ids.map(i=>new T.Vector3().fromBufferAttribute(pos,i).toArray()),
-      normais:ids.map(i=>new T.Vector3().fromBufferAttribute(attr,i).toArray()),
-      raioTransicao:Math.min(.34,extent*.39)};
-  };
   const malha=new T.Mesh(geom,material);malha.name="Subfeixe visual das Cpros";malha.visible=false;
+  const comoArray=(attr,i)=>new T.Vector3().fromBufferAttribute(attr,i).toArray();
+  const raioDeNivel=port.raioSubfeixe??port.raioFolha??throat;
+  const portas=paths=>repartirTampa({paths,sides,sinal:sg,centro:centroFinal,
+    raio:profile.at(-1).r,raioIrmas:calibreNivel(raioDeNivel,1),
+    boca:absolute,firstCap:inicioTampa,
+    arco:ids.map(i=>comoArray(pos,i)),normais:ids.map(i=>comoArray(attr,i)),
+    centroAtras:point(cap-sg*Math.min(.16,extent*.2)),lerBoca:path=>pontoNoPlano(path.points,absolute,sg)});
   return {malha,indicesInteiros:geom.index,perfil:profile,lados:sides,sinal:sg,boca:absolute,bulbo:cap,
-    base:a,point,trilhaTerminal,anguloZero:phase,janela:[-.32*extent,-.14*extent,-.23*extent],
-    janelasLocais:node.ordinal===2&&node.paths.length===2?
-      [[-.55*extent,-.38*extent,-.46*extent],[-.21*extent,-.075*extent,-.14*extent]]:null,
-    abertura:.085,
-    raioTransicao:Math.min(.49,extent*.48)};
+    base:a,point,portas};
 }
 
 function pontaReal(rows,t){
@@ -166,27 +156,16 @@ function pontaReal(rows,t){
   return !q||q[0]===p[0]?p[1]:mix(p[1],q[1],(t-p[0])/(q[0]-p[0]));
 }
 
-export function montarSubfeixes(T,feixe,paths,{parent,profundidade}){
+export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario}){
   const folhas=new Map(),peliculas=[],camadas=[],sinais=new Map();
-  const pele=paths.length?instalarPeleContinua(T,feixe,profundidade,paths):null;
+  const pele=paths.length?instalarPeleContinua(T,feixe,profundidade,paths,raioPrimario):null;
   const expand=(f,membros,depth,ancestro)=>{
     const {n,cap}=planoAbertura(membros.length,depth===0);
     const grupos=agruparSaidas(membros,f,n,cap);
     const nodes=grupos.map((ps,ordinal)=>({paths:ps,ordinal,
       guia:ps.length===1?ps[0]:proxy(ps,f)}));
-    let guias=nodes.map(n=>n.guia), terminal=null;
-    if(f.trilhaTerminal){
-      const fim=f.point(f.bulbo);
-      const x=f.bulbo+f.sinal*Math.min(.21,(f.boca-f.bulbo)*f.sinal*.45);
-      const custo=p=>{
-        const [,y,z]=pontoNoPlano(p.points,x,f.sinal);
-        return (y-fim[1])**2+(z-fim[2])**2;
-      };
-      terminal=guias.reduce((a,b)=>custo(a)<=custo(b)?a:b);
-      guias=guias.filter(p=>p!==terminal);
-    }
-    const portas=depth===0?pele.portas(guias):distribuirCornetas(f,guias);
-    if(terminal)portas.push(f.trilhaTerminal(terminal));
+    const guias=nodes.map(n=>n.guia);
+    const portas=depth===0?pele.portas(guias):f.portas(guias);
     const group={f,portas,recortar:recortarPele(T,f,portas),ancestro,nodes};
     peliculas.push(group);
     for(const p of portas){
