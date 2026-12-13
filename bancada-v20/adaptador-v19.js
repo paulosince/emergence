@@ -42,6 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
+  let integral=null;
   let growth=null, localGrowth=null, disputes=null, nascimento=null, atlasData=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null, brilhoAuditivo=0;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let follow=null;
@@ -220,6 +221,7 @@ export async function createScene(placeholder) {
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
+      integral?.dispose();integral=null;
       follow=null;disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
       pilot?.dispose();pilot=null;transduction=null;lastWaves=null;simClock=0;
       growth?.dispose();growth=null;localGrowth=null;
@@ -235,6 +237,13 @@ export async function createScene(placeholder) {
       if(!atlas)atlas=mapaSdom(THREE,v,data,cochlearReference);
       atlas.setVisible(true);focus("geral");
     },
+    setIntegral(registro,criar){
+      if(!atlasActive||!atlas)throw Error("Atlas indisponível");
+      integral?.dispose();integral=criar(THREE,atlas.group,registro,atlas.regioesFeixe,on=>atlas.setLayer("cpro",on));
+      atlas.focusCochlea();schedule();
+    },
+    modoIntegral(interno){integral?.mostrarTrilhas(interno);schedule();},
+    mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);schedule();},
     setTransduction(d){
       transduction=d;lastWaves=null;simClock=0;
       schedule();
@@ -296,6 +305,7 @@ export async function createScene(placeholder) {
       ctrl.update();schedule();
     },
     setModel(m){
+      integral?.dispose();integral=null;
       disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=false;ctrl.birthNavigation=false;
@@ -336,7 +346,7 @@ export async function createScene(placeholder) {
       if(!deck.has(work))deck.set(work,raw(work+".nivel.bin").then(makeTexture));
       audioData=await deck.get(work);lastStamp="";schedule();
     },
-    time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
+    time(t,clock=t){integral?.setTempo(t);simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
     focus,centerAt,zoom(f){overview=false;nascimento?.releaseCamera();
       camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();

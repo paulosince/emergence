@@ -133,7 +133,8 @@ function versionPicker(api){
   const en=document.documentElement.lang==="en", list=document.createElement("select");
   list.id="sdom-version";
   const current=api.version();
-  list.append(new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"),
+  list.append(new Option(en?"V20.4 · Upro growth":"V20.4 · Crescimento das Upros","v20.4"),
+    new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"),
     new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"),
     new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
     new Option(en?"V20 · Anatomical atlas":"V20 · Atlas anatômico","v20"));
@@ -193,6 +194,17 @@ function renderPanel(key){
       const openPreview=document.createElement("button");openPreview.type="button";
       openPreview.textContent=en?"Defasciculation preview":"Prévia de desfasciculação";
       row.append(openPreview);sec.append(row);sheetContent.append(sec);
+      if(api.version()==="v20.4"){
+        const o=document.createElement("div");o.className="v18-pills";
+        for(const [lado,label] of [[null,en?"Both ears":"Dois ouvidos"],[0,en?"Left":"Esquerdo"],[1,en?"Right":"Direito"]]){
+          const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>api.mostrarOuvido204(lado);o.append(b);
+        }
+        const vista=document.createElement("div");vista.className="v18-pills";
+        for(const [dentro,txt] of [[false,en?"Organic bundle":"Feixe orgânico"],[true,en?"Inspect Upros":"Inspecionar Upros"]]){
+          const b=document.createElement("button");b.type="button";b.textContent=txt;b.onclick=()=>api.mostrarTrilhas204(dentro);vista.append(b);
+        }
+        sec.append(o,vista,note(api.state().credit));
+      }
       openPreview.onclick=async()=>{
         const back=opener;
         openPreview.disabled=true;

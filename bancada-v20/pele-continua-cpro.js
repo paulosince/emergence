@@ -1,3 +1,4 @@
+import {abertura204} from "./perfil-organico-v204.mjs";
 import {aberturaLocal} from "./abertura-local.mjs?v=1";
 // Somente observador do piloto. Um corte curto e contínuo substitui o
 // empilhamento de cascas no bulbo. Nenhuma coordenada física é regravada.
@@ -24,7 +25,7 @@ export function dimensoesEntrada(feixe){
   const raio=perfilEmX(feixe,corte-sinal*Math.min(2.55,alcance*.12)).r;
   return {entrada,corte,raio,boca,sinal};
 }
-export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raioPrimario){
+export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raioPrimario,perfil204=false){
   const {entrada:entradaOriginal,corte,raio,boca,sinal}=dimensoesEntrada(antigo);
   const primeiro=Math.min(...pathsRegistrados.map(p=>p.points[0][1]*sinal));
   const entrada=Math.min(entradaOriginal*sinal,Math.max(primeiro,entradaOriginal*sinal-2.15))*sinal;
@@ -43,7 +44,7 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
     // Circular and gently flared, no ripples, lobes, or sudden rim.
     const espera=(dRaiz>0?.47:.73)+(dRaiz>0?.53:.27)*suave(0,.38,t);
     const largo=1+.49*(1-suave(.15,Math.min(2.65,span*.70),d));
-    return {...c,r:raio*espera*largo};
+    return {...c,r:raio*espera*largo*(perfil204?1+.12*suave(.71,1,t):1)};
   };
   for(let i=0;i<=n;i++){
     const x=mist(entrada,corte,i/n),c=fiso(x);
@@ -137,7 +138,8 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
         // A corneta nasce na mesma seção e vira para fora logo depois.
         // A derivada no encaixe é zero; a inclinação aparece ao sair dele.
         const span=(boca-corte)*sinal;
-        const virada=dirs.length===1?0:aberturaLocal(d,1/1.42,Math.min(3.85,span*.32),Math.min(3.1,span*.24),span*.83);
+        const viradaBruta=dirs.length===1?0:aberturaLocal(d,1/1.42,Math.min(3.85,span*.32),Math.min(3.1,span*.24),span*.83);
+        const virada=perfil204?abertura204(viradaBruta,d/span):viradaBruta;
         const osc=.14*raio*Math.sin(d*.61+i)*suave(1.3,3.8,d);
         return [x,c.y+mist(root[1]-centro.y,leque*dy+osc*dz,abertura)+virada*dy,
           c.z+mist(root[2]-centro.z,leque*dz-osc*dy,abertura)+virada*dz];
