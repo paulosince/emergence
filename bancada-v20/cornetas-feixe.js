@@ -1,0 +1,77 @@
+// Acabamento do observador V20.3: cada abertura toma faces distintas da pele
+// do bulbo. A borda é compartilhada, não uma corneta desenhada por cima.
+const mix=(a,b,t)=>a+(b-a)*t, tau=Math.PI*2;
+const curva=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+export function pontoNoPlano(rows,x,sinal){
+  const n=rows.findIndex(p=>(p[1]-x)*sinal>=0);
+  if(n===0)return rows[0].slice(1);
+  if(n<0)return rows.at(-1).slice(1);
+  const a=rows[n-1],b=rows[n],t=(x-a[1])/(b[1]-a[1]);
+  return [x,mix(a[2],b[2],t),mix(a[3],b[3],t)];
+}
+export function distribuirCornetas(feixe,paths){
+  if(!paths.length)return [];
+  const {sinal,bulbo,perfil,lados,malha}=feixe;
+  const maisPerto=d=>perfil.reduce((a,p,i)=>Math.abs((p.x-bulbo)*sinal-d)<Math.abs((perfil[a].x-bulbo)*sinal-d)?i:a,0);
+  const i0=maisPerto(-.79),i1=maisPerto(-.41),im=maisPerto(-.60);
+  const centro=perfil[im];
+  const lanes=paths.map(path=>{
+    const [,y,z]=pontoNoPlano(path.points,feixe.boca,sinal);
+    return {path,ang:(Math.atan2(z-centro.z,y-centro.y)+tau)%tau};
+  }).sort((a,b)=>a.ang-b.ang);
+  const passo=lados/lanes.length;
+  // Equal sectors have distinct footprints; rotating the set keeps the order
+  // of the measured mouth instead of swapping the later paths over each other.
+  let custo=Infinity,shift=0;
+  for(let k=0;k<lados;k++){
+    const erro=lanes.reduce((s,l,i)=>s+1-Math.cos(l.ang-tau*(k+Math.round(i*passo))/lados),0);
+    if(erro<custo){custo=erro;shift=k;}
+  }
+  const meia=Math.min(2,Math.floor((Math.floor(passo)-1)/2));
+  if(meia<1)throw Error('Sem espaço para bases distintas das cornetas');
+  const pos=malha.geometry.attributes.position,normal=malha.geometry.attributes.normal;
+  const val=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)];
+  const v=(i,j)=>i*lados+(j%lados+lados)%lados;
+  return lanes.map(({path},k)=>{
+    const j=shift+Math.round(k*passo), face=[];
+    const border=[];
+    for(let b=j-meia;b<j+meia;b++)border.push(v(i0,b));
+    for(let a=i0;a<i1;a++)border.push(v(a,j+meia));
+    for(let b=j+meia;b>j-meia;b--)border.push(v(i1,b));
+    for(let a=i1;a>i0;a--)border.push(v(a,j-meia));
+    if(sinal<0)border.reverse();
+    for(let a=i0+1;a<=i1;a++)for(let b=j-meia;b<j+meia;b++)
+      face.push(((a-1)*lados+(b%lados+lados)%lados)*6);
+    const root=val(pos,v(im,j)),n=val(normal,v(im,j));
+    const [,y,z]=pontoNoPlano(path.points,root[0],sinal);
+    const delta=[root[1]-y,root[2]-z];
+    const visual=(x,y,z)=>{
+      const d=(x-root[0])*sinal;
+      const w=d<0?curva((d+2.8)/2.8):(1-curva((d-.46)/((feixe.boca-root[0])*sinal-.56)));
+      const abre=d>0?.19*(1-Math.exp(-d/.23))*(1-curva((d-.57)/1.36)):0;
+      return [x,y+(delta[0]+abre*n[1])*w,z+(delta[1]+abre*n[2])*w];
+    };
+    return {path,face,root,visual,borda:border.map(i=>val(pos,i)),normais:border.map(i=>val(normal,i))};
+  });
+}
+export function recortarPele(T,feixe,portas){
+  const geo=feixe.malha.geometry, original=feixe.indicesInteiros;
+  let ultimo=null;
+  const cache=new Map();
+  return ativas=>{
+    const chave=ativas.map(on=>on?1:0).join('');
+    if(chave===ultimo)return;
+    ultimo=chave;
+    if(!ativas.some(Boolean)){geo.setIndex(original);return;}
+    let idx=cache.get(chave);
+    if(!idx){
+      const omitir=new Set(portas.flatMap((p,i)=>ativas[i]?p.face:[]));
+      const novo=[];
+      for(let i=0;i<original.count;i+=omitir.has(i)?6:3)
+        if(!omitir.has(i))novo.push(original.array[i],original.array[i+1],original.array[i+2]);
+      idx=new T.Uint16BufferAttribute(novo,1);
+      cache.set(chave,idx);
+    }
+    geo.setIndex(idx);
+  };
+}

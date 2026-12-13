@@ -14,3 +14,5 @@ O replay mostra apenas o estado e o instante registrados. Para demonstrar expans
 
 ## Acabamento visual do V20.3
 O bulbo oculta as camadas individuais. Só as saídas ocupadas pelo traço ganham uma gola cônica visível fora da superfície comum. O pequeno leque até a boca é um acabamento da visualização: não recalcula o trajeto distal registrado, relógios ou incidências e não demonstra afastamento no experimento antigo. O leque, o bulbo e as Upros usam a mesma paleta, com uma única regra de luz para as incidências registradas, sem multiplicador na saída.
+
+A junção agora substitui uma zona própria da superfície do bulbo por cada corneta. As bases usam setores disjuntos e a malha da corneta parte dos mesmos vértices e normais da pele, sem placa ou aro sobreposto. O replay oculta cada abertura até a ponta alcançar aquela seção do desenho e restaura a pele ao voltar no tempo. A distribuição é só visual e não muda o nascimento, as chegadas ou o traço distal medido.

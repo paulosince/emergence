@@ -1,4 +1,5 @@
-import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=saida-organica3";
+import {distribuirCornetas,recortarPele} from "./cornetas-feixe.js?v=1";
+import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=cornetas1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){
@@ -70,7 +71,7 @@ function aspecto(p,saida,radius){
   const d=foraDoFeixe(saida,p.x,p.y,p.z);
   return {d,r:larguraSaida(d,(p.x-saida.boca)*saida.sinal,radius)};
 }
-export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,saida=null){
+export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,saida=null,porta=null){
   const points=[],recordedRings=new Uint32Array(records.length);
   for(let i=0;i<records.length;i++){
     const p=records[i],a=points.at(-1);
@@ -78,7 +79,8 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
     recordedRings[i]=points.length-1;
   }
   const centers=points.map(p=>new T.Vector3(p[1],p[2],p[3]));
-  const visual=p=>saida?new T.Vector3(...saidaVisual(saida,p.x,p.y,p.z)):p;
+  const visual=p=>porta?new T.Vector3(...porta.visual(p.x,p.y,p.z)):
+    saida?new T.Vector3(...saidaVisual(saida,p.x,p.y,p.z)):p;
   const passo=new Uint32Array(centers.length);
   const rings=[visual(centers[0])];
   for(let i=1;i<centers.length;i++){
@@ -94,10 +96,15 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
     const sleeve=rings[0].clone().sub(rings[1]).normalize().multiplyScalar(.0033);
     rings.unshift(rings[0].clone().add(sleeve));
   }
+  const raiz=porta?rings.findIndex(p=>(p.x-porta.root[0])*saida.sinal>=0):0;
+  // The first ring is the exact perimeter of the removed bulb patch.
+  if(porta){if(raiz<0)throw Error("Corneta sem saída registrada");sides=porta.borda.length;}
   const capRings=rings.length>centers.length*detail-detail+1?1:0;
   const vertices=new Float32Array(rings.length*sides*3),normals=new Float32Array(vertices.length),indices=[];
   const t=new T.Vector3(), inDir=new T.Vector3(),outDir=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
   const brilho=new Float32Array(rings.length*sides);
+  let ordem=null, deltaRaiz=null;
+  const v0=new T.Vector3();
   let arc=0;
   for(let i=0;i<rings.length;i++){
     const p=rings[i], acabamento=saida?aspecto(p,saida,radius):null;
@@ -115,8 +122,17 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
       u.addScaledVector(t,-u.dot(t));
     }
     u.normalize();v.crossVectors(t,u).normalize();
+    if(porta&&i===raiz){
+      const harmonica=porta.borda.map((q,j)=>{
+        v0.fromArray(q).sub(p);
+        return {j,a:Math.atan2(v0.dot(v),v0.dot(u))};
+      });
+      ordem=harmonica;
+      // A corneta conserva a ordem cíclica da borda da pele.
+      deltaRaiz=ordem.map(o=>new T.Vector3().fromArray(porta.borda[o.j]).sub(p));
+    }
     for(let j=0;j<sides;j++){
-      const alpha=2*Math.PI*j/sides, c=Math.cos(alpha),s=Math.sin(alpha),k=(i*sides+j)*3;
+      const alpha=(ordem?.[0]?.a??0)+2*Math.PI*j/sides, c=Math.cos(alpha),s=Math.sin(alpha),k=(i*sides+j)*3;
       normals[k]=c*u.x+s*v.x;normals[k+1]=c*u.y+s*v.y;normals[k+2]=c*u.z+s*v.z;
       // Clay-like folds, locked to distance along the measured centerline.
       // Fold depth varies around the cross-section instead of forming uniform rings.
@@ -125,9 +141,16 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
       const bulge=.10*Math.sin(arc/.0067+alpha*2)+.065*Math.cos(arc/.0039-alpha*3);
       const root=projection?1+3.05*Math.exp(-arc/.006):1;
       const textura=saida?suave(-.06,.24,(p.x-saida.boca)*saida.sinal):1;
-      const surface=(acabamento?.r??radius)*root*(1+textura*(bulge-(.24+.20*turn)*crease));
+      const distal=saida?(p.x-saida.boca)*saida.sinal:0;
+      const haste=porta?radius*(1+13*(1-suave(-.48,.045,distal))):acabamento?.r??radius;
+      const surface=haste*root*(1+textura*(bulge-(.24+.20*turn)*crease));
       vertices[k]=p.x+surface*normals[k];vertices[k+1]=p.y+surface*normals[k+1];vertices[k+2]=p.z+surface*normals[k+2];
-      brilho[i*sides+j]=saida?foraDoFeixe(saida,vertices[k],vertices[k+1],vertices[k+2]):1;
+      if(porta&&i>=raiz){
+        const afastamento=Math.max(0,(p.x-rings[raiz].x)*saida.sinal);
+        const f=(1-Math.min(1,afastamento/.92))**2.55;
+        for(let k1=0;k1<3;k1++)vertices[k+k1]+=f*(deltaRaiz[j].getComponent(k1)-surface*normals[k+k1]);
+      }
+      brilho[i*sides+j]=porta?1:saida?foraDoFeixe(saida,vertices[k],vertices[k+1],vertices[k+2]):1;
       if(i+1<rings.length){
         const a=i*sides+j,b=i*sides+(j+1)%sides,d=a+sides,e=b+sides;
         indices.push(a,b,d,b,e,d);
@@ -138,12 +161,26 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
   geometry.setAttribute("position",new T.BufferAttribute(vertices,3));
   geometry.setAttribute("normal",new T.BufferAttribute(normals,3));
   geometry.setAttribute("aEmergencia",new T.BufferAttribute(brilho,1));
-  geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();geometry.setDrawRange(0,0);
-  return {geometry,points,centers,passo,visual,radius,records,recordedRings,stride:sides*6,detail,capRings};
+  geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();
+  if(porta){
+    const n=geometry.attributes.normal;
+    for(let i=raiz;i<rings.length;i++){
+      const d=(rings[i].x-rings[raiz].x)*saida.sinal;
+      if(d>.48)break;
+      const blend=suave(0,.48,d);
+      for(let j=0;j<sides;j++){
+        const k=i*sides+j;
+        v0.fromArray(porta.normais[ordem[j].j]).lerp(new T.Vector3().fromBufferAttribute(n,k),blend).normalize();
+        n.setXYZ(k,v0.x,v0.y,v0.z);
+      }
+    }
+  }
+  geometry.setDrawRange(0,0);
+  return {geometry,points,centers,passo,visual,raiz,porta,radius,records,recordedRings,stride:sides*6,detail,capRings};
 }
 // Observer of registered source incidences. Same propagation velocity as the
 // pilot; stop at the measured growing tip, never light an empty Cpro.
-export function criarPulsos(v,layer,paths,raw,feixes){
+export function criarPulsos(v,layer,paths,raw,feixes,porCaminho=new Map()){
   if(raw.velocity_mm_ms!==.3)throw Error("Velocidade de condução incompatível");
   const tracks=paths.map(path=>{
     const rows=raw.byOrigin[[path.side,path.band,path.point].join(":")];
@@ -151,7 +188,7 @@ export function criarPulsos(v,layer,paths,raw,feixes){
     const points=path.points, dist=new Float64Array(points.length);
     for(let i=1;i<points.length;i++)dist[i]=dist[i-1]+Math.hypot(...points[i].slice(1).map((x,k)=>x-points[i-1][k+1]));
     const lastTime=dist.at(-1)/raw.velocity_mm_ms;
-    return {rows,points,dist,lastTime,feixe:feixes?.[path.side]};
+    return {rows,points,dist,lastTime,porta:porCaminho.get(path),feixe:feixes?.[path.side]};
   });
   const cutoff=(rows,t)=>{
     let l=0,h=rows.length/2;
@@ -166,6 +203,8 @@ export function criarPulsos(v,layer,paths,raw,feixes){
   }
   const glow=v.particulas(capacity,.016,5.4,new v.THREE.Color(0x9ee6f0));
   glow.material.fragmentShader=glow.material.fragmentShader.replace('1.5 * vFog','1.35');
+  // Os sinais são uma leitura do interior; a máscara da pele só ordena as superfícies.
+  glow.material.depthTest=false;
   glow.renderOrder=20;
   glow.name="Incidências registradas · mesma luz no feixe e nas saídas";layer.add(glow);
   function posicao(dist,l,lim){
@@ -176,7 +215,7 @@ export function criarPulsos(v,layer,paths,raw,feixes){
   return {update(t,on){
     if(!on){glow.visible=false;return;}
     let n=0;
-    for(const {rows,points,dist,lastTime,feixe} of tracks){
+    for(const {rows,points,dist,lastTime,feixe,porta} of tracks){
       const lim=upper(points,t)-1;
       if(lim<1)continue;
       for(let j=cutoff(rows,t-lastTime),end=cutoff(rows,t);j<end;j++){
@@ -186,7 +225,7 @@ export function criarPulsos(v,layer,paths,raw,feixes){
         if(d<=0)continue;
         const z=(l-dist[i-1])/d;
         const p=points[i-1].slice(1).map((a,k)=>a+z*(points[i][k+1]-a));
-        glow.pos.set(feixe?saidaVisual(feixe,...p):p,3*n);
+        glow.pos.set(porta?porta.visual(...p):feixe?saidaVisual(feixe,...p):p,3*n);
         glow.luz[n]=.40+.40*Math.min(1,Math.sqrt(rows[2*j+1]));
         n++;
       }
@@ -300,13 +339,28 @@ export function replayCrescimento(v,group,r,feixes){
       ${luzDaMembrana}
       void main(){gl_FragColor=membrana(n,v);}`;
   }
-  const wires=[...r.paths,...(r.extensions??[])].map(({points:p,side},i)=>{
+  const porCaminho=new Map(), porPorta=new Map();
+  const profundidade=(mesh,parent)=>{
+    const m=mesh.material.clone();
+    m.colorWrite=false;m.transparent=false;m.depthWrite=true;
+    m.uniforms=mesh.material.uniforms;
+    const o=new T.Mesh(mesh.geometry,m);
+    o.name="Ordenação de superfície · "+mesh.name;
+    o.frustumCulled=false;parent.add(o);return o;
+  };
+  const peles=tip203&&feixes?.map((f,side)=>{
+    const portas=distribuirCornetas(f,r.paths.filter(p=>p.side===side));
+    for(const p of portas)porCaminho.set(p.path,p);
+    return {portas,recortar:recortarPele(T,f,portas),mascara:profundidade(f.malha,f.malha)};
+  });
+  const wires=[...r.paths,...(r.extensions??[])].map((path,i)=>{
+    const {points:p,side}=path,porta=porCaminho.get(path);
     const extending=i>=r.paths.length;
     // A recorded dendritic projection reads as a fine process, not another Upro.
     // Match the occupied capsule even at the thickest point of the illustrative folds.
     const shaftRadius=corrected&&!extending?Math.min(displayRadius,r.shaft_radius_mm/1.165):displayRadius;
     const saida=tip203&&!extending&&Number.isFinite(feixes?.[side]?.boca)?{...feixes[side],sinal:side?-1:1}:null;
-    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1,saida);
+    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1,saida,porta);
     const coat=benchmarkCollision&&!extending?new T.ShaderMaterial({
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
@@ -338,9 +392,12 @@ export function replayCrescimento(v,group,r,feixes){
       for(const {mesh,root} of filamentShapes){const f=new T.Mesh(mesh,shell);f.position.copy(root);f.frustumCulled=false;filaments.add(f);}
       layer.add(filaments);
     }
-    return {...w,body:tube,tip,cone,filaments,extending,smooth,saida,displayFree:false,turn:0,lastN:-1};
+    const mascara=porta?profundidade(tube,layer):null;
+    const wire={...w,mascara,body:tube,tip,cone,filaments,extending,smooth,saida,displayFree:false,turn:0,lastN:-1};
+    if(porta)porPorta.set(porta,wire);
+    return wire;
   });
-  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro,feixes):null;
+  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro,feixes,porCaminho):null;
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
   
@@ -534,18 +591,20 @@ export function replayCrescimento(v,group,r,feixes){
           const sample=intervaloVisualUpro(w.records,t);
           w.lastN=sample?sample.i+1:0;
           w.tip.visible=Boolean(sample);
-          if(!sample){w.geometry.setDrawRange(0,0);continue;}
+          if(!sample){w.geometry.setDrawRange(0,0);w.aberta=false;continue;}
           const from=w.recordedRings[sample.i],to=w.recordedRings[sample.i+1]??from;
           const ring=w.passo[from]+(w.passo[to]-w.passo[from])*sample.frac;
-          w.geometry.setDrawRange(0,Math.ceil(ring)*w.stride);
+          w.aberta=ring>w.raiz;
+          w.geometry.setDrawRange(w.raiz*w.stride,Math.max(0,Math.ceil(ring)-w.raiz)*w.stride);
           w.body.material.uniforms.uRing.value=ring;
           w.tip.position.copy(w.centers[from]);
           if(to!==from)w.tip.position.lerp(w.centers[to],sample.frac);
           w.tip.position.copy(w.visual(w.tip.position));
           const acabamento=w.saida?aspecto(w.tip.position,w.saida,w.radius):null;
-          w.tipEmergiu=!acabamento||acabamento.d>.016;
+          w.tipEmergiu=w.porta?(w.aberta&&ring>w.raiz+4):!acabamento||acabamento.d>.016;
           w.tip.visible=w.tipEmergiu;
-          if(acabamento)w.tip.scale.setScalar(Math.min(1.8,acabamento.r/w.radius)*suave(.016,.075,acabamento.d));
+          if(w.porta)w.tip.scale.setScalar((1+.8*(1-suave(-.48,.045,(w.tip.position.x-w.saida.boca)*w.saida.sinal)))*suave(w.raiz+4,w.raiz+8,ring));
+          else if(acabamento)w.tip.scale.setScalar(Math.min(1.8,acabamento.r/w.radius)*suave(.016,.075,acabamento.d));
           if(to!==from||from){
             direction.subVectors(w.centers[to],w.centers[to===from?from-1:from]).normalize();
             w.tip.quaternion.setFromUnitVectors(z,direction);
@@ -622,10 +681,12 @@ export function replayCrescimento(v,group,r,feixes){
         });
       }
     }
-    for(const w of wires){w.body&&(w.body.visible=shown.upro);if(!shown.upro){w.tip.visible=false;if(w.filaments)w.filaments.visible=false;if(w.cone)w.cone.visible=false;}else if(!w.filaments)w.tip.visible=w.lastN>0&&(!w.smooth||w.tipEmergiu);}
+    if(peles)for(const p of peles)p.recortar(p.portas.map(porta=>Boolean(shown.upro&&porPorta.get(porta)?.aberta)));
+    for(const w of wires){if(w.mascara)w.mascara.visible=shown.upro;w.body&&(w.body.visible=shown.upro);if(!shown.upro){w.tip.visible=false;if(w.filaments)w.filaments.visible=false;if(w.cone)w.cone.visible=false;}else if(!w.filaments)w.tip.visible=w.lastN>0&&(!w.smooth||w.tipEmergiu);}
     const born=upper(r.units,t);
     units.forEach((unit,i)=>{unit.m.visible=shown.uint&&i<born;});
   },dispose(){
+    if(peles)for(const p of peles){p.recortar(p.portas.map(()=>false));p.mascara.removeFromParent();p.mascara.material.dispose();}
     layer.removeFromParent();
     const geometries=new Set([coreShape]),materials=new Set([membraneMaterial,coreMaterial]);
     layer.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});

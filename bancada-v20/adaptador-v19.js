@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=inspecao203";
-import {mapaSdom} from "./mapa-sdom.js?v=saida-organica3";
+import {mapaSdom} from "./mapa-sdom.js?v=cornetas1";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -268,7 +268,7 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=saida-organica3":"./crescimento-replay.js?v=geometria1");
+      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=cornetas1":"./crescimento-replay.js?v=geometria1");
       const local=trace.world==="local-fixture";
       const next=replayCrescimento(v,local?cena:atlas.group,trace,atlas.regioesFeixe);
       growth?.dispose();growth=next;transduction=null;

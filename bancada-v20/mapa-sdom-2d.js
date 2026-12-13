@@ -1,4 +1,4 @@
-import {envelopeCpro} from "./feixe-organico.js?v=saida-organica3";
+import {envelopeCpro} from "./feixe-organico.js?v=cornetas1";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.

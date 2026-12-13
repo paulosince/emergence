@@ -41,3 +41,34 @@ for(const [name,r] of Object.entries(traces))for(const side of [0,1]){
     assert.equal(larguraSaida(1.1,.10,.0022),.0022);
   });
 }
+
+import {distribuirCornetas, recortarPele} from './cornetas-feixe.js';
+class Indices {
+  constructor(array){this.array=array;this.count=array.length;}
+}
+for(const side of [0,1])test(`cornetas · ouvido ${side}: bases sem sobreposição, pele fecha ao recuar`,()=>{
+  const dados=envelopeCpro(ref,atlas.cochleae_mm[side],atlas.nuclei_mm[side],side,eixosNucleo(atlas.cn_reference_mm3)[0]);
+  const m={
+    position:{getX:i=>dados.position[i*3],getY:i=>dados.position[i*3+1],getZ:i=>dados.position[i*3+2]},
+    normal:{getX:()=>dados.sinal,getY:()=>0,getZ:()=>0}
+  };
+  const original=new Indices(dados.index);
+  const geo={attributes:m,index:original,setIndex(i){this.index=i;}};
+  const feixe={...dados,malha:{geometry:geo},indicesInteiros:original};
+  const paths=traces['auditivo-com-guia'].paths.filter(p=>p.side===side);
+  const portas=distribuirCornetas(feixe,paths);
+  assert.equal(portas.length,6);
+  const faces=portas.flatMap(p=>p.face);
+  assert.equal(new Set(faces).size,faces.length);
+  for(const p of portas){
+    assert.ok(p.borda.length>=8);
+    assert.deepEqual(p.visual(...p.path.points.at(-1).slice(1)),p.path.points.at(-1).slice(1));
+  }
+  const roots=portas.map(p=>p.root);
+  assert.ok(mediaDist(roots)>.70);
+  const recortar=recortarPele({Uint16BufferAttribute:Indices},feixe,portas);
+  recortar(portas.map(()=>true));
+  assert.equal(geo.index.count,original.count-faces.length*6);
+  recortar(portas.map(()=>false));
+  assert.equal(geo.index,original);
+});
