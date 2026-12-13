@@ -30,6 +30,7 @@ function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
   for(const c of cases){
     if(c.ear!==ear)throw Error("Uma orelha por domínio");
     const axis=c.axis_mm.map(transform);
+    if(!c.origins.length)continue; // faixa silenciosa fica na auditoria, não constitui Upro
     const x1=axis.at(limit)[0];
     const center=x=>{
       if(x<=axis[0][0])return axis[0].slice(1);
@@ -149,9 +150,15 @@ function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
 if(process.argv[1]?.endsWith('/rodar.mjs')){
   const [input,path,ear='0',limit='-1',sel='todas',step='20']=process.argv.slice(2);
   const bands=sel==='todas'?null:sel.split(',').map(Number);
-  const cases=JSON.parse(fs.readFileSync(input)).filter(c=>c.ear===Number(ear)&&(!bands||bands.includes(c.band)));
+  const raw=JSON.parse(fs.readFileSync(input));
+  const oficial=raw.schema==="emergence.v20.cpros-todas.v1";
+  if(oficial&&(sel!=="todas"||Number(limit)!==-1||!["0","1"].includes(ear)||!Number.isFinite(Number(step))||Number(step)<=0))
+    throw Error("Registro integral exige todas as faixas e horizonte na boca");
+  if(oficial&&(raw.cases.length!==128||raw.cases.some((c,i)=>c.ear!==Math.floor(i/64)||c.band!==i%64)))
+    throw Error("A rodada integral exige 64 faixas por ouvido, mesmo as silenciosas");
+  const cases=(oficial?raw.cases:raw).filter(c=>c.ear===Number(ear)&&(!bands||bands.includes(c.band)));
   const {rows,store,...metrics}=trial(cases,{limit:Number(limit),step:Number(step)});
-  fs.writeFileSync(path+'.json',JSON.stringify({metrics,rows}));
+  fs.writeFileSync(path+'.json',JSON.stringify({metrics,rows,...(oficial?{proveniencia:{alistamento_sha256:raw.alistamento_sha256,atlas_sha256:raw.atlas_sha256,mic_sha256:raw.mic_sha256}}:{})}));
   await pipeline(Readable.from(store.binary()),createGzip({level:3}),fs.createWriteStream(path+'.upro.gz'));
   console.log(JSON.stringify(metrics,null,2));
   if(metrics.pares_com_penetracao||rows.length!==cases.reduce((n,c)=>n+c.origins.length,0))process.exitCode=1;

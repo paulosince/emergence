@@ -24,3 +24,22 @@ verificado com a trilha existente de 121.661 eventos e rejeitou usá-la como
 saída por ser um corte intermediário. O executável final ainda deve ligar
 esses adaptadores ao estado vivo compartilhado da PCRT e a seu relógio.
 Nenhuma execução nas quatro VMs ou publicação decorre desses testes.
+
+## Entrada sem seleção de seis pontos
+
+Recebe a matriz original das pressões calibradas (Pa, E/D, float64, 48 kHz).
+A primeira incidência realmente positiva alista a posição. Guardamos o
+primeiro tempo e magnitude, a contagem total positiva e os hashes dos
+microfones; não convertemos luz agregada ou MP3 normalizado em pressão.
+O atlas confere as capacidades, a chave física e todas as 64 faixas de
+cada lado. As silenciosas ficam no denominador, mas não ganham Upro.
+A entrada integral não permite escolher faixa ou parar em corte intermediário.
+
+    bash toy-experiments/v20/rodada-oficial/entrada/rodar-ate-boca.sh \
+        PRESSOES_CALIBRADAS.npy DIRETORIO_NOVO PASSO_MAX_UM
+
+O passo é explicitado pelo protocolo, não escolhido para produzir uma
+contagem. Esta primeira etapa entrega nascimentos, saídas e a trilha UPRO
+v1 auditada; não simula/reivindica guiamento distal, Uint, aceite ou
+reutilização. Para a PCRT, a condução ainda deve receber o histórico de
+incidências do áudio existente, não apenas os primeiros instantes.
