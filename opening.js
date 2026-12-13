@@ -65,6 +65,7 @@ reopen.addEventListener("click",()=>{
   setProgress(0);
   glass.dataset.state="reopen";
   delete document.body.dataset.view;
+  atualizarCenaSeParada();
   syncV19();
   flag.focus({preventScroll:true});
 });
@@ -160,16 +161,69 @@ function playSplash() {
   }, 1650);
 }
 function usesSharedScene(choice){return choice==="v20";}
-function syncSharedDataset(){
+async function syncSharedDataset(){
   const choice=experiment.value;
   if(!usesSharedScene(choice))return;
   const api=replay.contentWindow?.emergenceReplay;
-  if(api?.selectView)api.selectView(choice).then(()=>window.dispatchEvent(new Event("emergence:dataset"))).catch(console.warn);
+  if(!api?.selectView)return;
+  const restaurar=restaurarCena;restaurarCena=null;
+  try{
+    await api.selectView(choice);
+    if(restaurar&&api.version()==="v20.3"){
+      if(restaurar.source==="auditivo-sem-guia")await api.choose(restaurar.source);
+      api.seek(restaurar.time);
+      api.setAtlasRegions(restaurar.atlasRegions);
+    }
+    dispatchEvent(new Event("emergence:dataset"));
+  }catch(error){console.warn(error);}
 }
 replay.addEventListener("load",syncSharedDataset);
-function selectExperiment() {
-  const choice=experiment.value, shared=usesSharedScene(choice);
-  if(shared&&!replay.hasAttribute("src")){
+// Revalidate the visual source without changing the installed app URL.
+const fonteCanonica=new URL(replay.dataset.src,location.href);
+const paginaCanonica=new URL("./",fonteCanonica);
+paginaCanonica.pathname=paginaCanonica.pathname.replace(/bancada-v20\/$/,"");
+let consultaCena=null,ultimaConsulta=0,restaurarCena=null;
+function atualizarCenaSeParada(){
+  if(!replay.hasAttribute("src")||document.body.dataset.view==="main")return;
+  const atual=new URL(replay.src), nova=new URL(replay.dataset.src,location.href);
+  if(atual.searchParams.get("v")===nova.searchParams.get("v"))return;
+  const api=replay.contentWindow?.emergenceReplay;
+  if(api?.version?.()==="v20.3"){
+    const e=api.state();
+    restaurarCena={time:e.time,source:e.source,atlasRegions:e.atlasRegions};
+    atual.searchParams.set("versao","v20.3");
+  }
+  atual.searchParams.set("v",nova.searchParams.get("v"));
+  replay.src=atual.href;
+}
+function checarFonteDaCena(){
+  if(consultaCena)return consultaCena;
+  if(navigator.onLine===false||Date.now()-ultimaConsulta<2500)return Promise.resolve();
+  ultimaConsulta=Date.now();
+  const url=new URL(paginaCanonica);
+  url.searchParams.set("_cena",Date.now().toString(36));
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2200);
+  consultaCena=fetch(url,{cache:"no-store",signal:ctrl.signal}).then(async result=>{
+    if(!result.ok)return;
+    const page=new DOMParser().parseFromString(await result.text(),"text/html");
+    const value=page.querySelector("#v20-cena")?.getAttribute("data-src");
+    if(!value)return;
+    const fonte=new URL(value,paginaCanonica);
+    const revision=fonte.searchParams.get("v");
+    if(fonte.origin!==fonteCanonica.origin||fonte.pathname!==fonteCanonica.pathname||
+       !revision||!/^[-A-Za-z0-9_.]{1,80}$/.test(revision))return;
+    const safe=new URL(fonteCanonica);
+    safe.searchParams.set("v",revision);
+    replay.dataset.src=safe.href;
+    atualizarCenaSeParada();
+  }).catch(()=>{}).finally(()=>{clearTimeout(timer);consultaCena=null;});
+  return consultaCena;
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checarFonteDaCena();});
+addEventListener("online",checarFonteDaCena);
+addEventListener("pageshow",event=>{if(event.persisted)checarFonteDaCena();});
+function iniciarCenaCompartilhada(){
+  if(!usesSharedScene(experiment.value)||replay.hasAttribute("src"))return;
     const src=new URL(replay.dataset.src,location.href);
 
     if(new URLSearchParams(location.search).get("crescimento")==="1")src.searchParams.set("crescimento","1");
@@ -186,7 +240,11 @@ function selectExperiment() {
     if(explicitVersion||!explicitReplay)src.searchParams.set("versao",explicitVersion?version:"v20.3");
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
     replay.hidden=false;
-  }else if(shared)syncSharedDataset();
+}
+function selectExperiment() {
+  const choice=experiment.value, shared=usesSharedScene(choice);
+  if(shared&&!replay.hasAttribute("src"))checarFonteDaCena().then(iniciarCenaCompartilhada);
+  else if(shared)syncSharedDataset();
   document.body.dataset.experiment=shared?"v20":choice;
   $("#sdom-guide").hidden=choice!=="v20";
   $("#v18-guide").hidden=choice!=="v18";
