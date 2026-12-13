@@ -142,7 +142,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
   for(const [lado,f] of feixes.entries()){
     const group=new T.Group();organico.add(group);
     if(pele){
-      const mesh=pele(T,registro.grupos.filter(g=>g.lado===lado).flatMap(g=>g.trilhas),tempo);
+      const mesh=pele(T,registro.grupos.filter(g=>g.lado===lado).flatMap(g=>g.trilhas),tempo,f);
       if(mesh)group.add(mesh);
       adaptativas.push({lado,group});
       continue;

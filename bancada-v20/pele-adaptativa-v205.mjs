@@ -5,7 +5,7 @@ const corners=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
 const tets=[[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6],[0,5,1,6]];
 const iso=.33, NEVER=1e9;
 
-export function campoDosTrajetos(trilhas){
+export function campoDosTrajetos(trilhas,limite=null){
   if(!trilhas.length)return null;
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(const {xyz} of trilhas)for(let j=0;j<xyz.length;j++){
@@ -52,6 +52,17 @@ export function campoDosTrajetos(trilhas){
   for(let i=1;i<N-1;i++)smooth[i]=.20*field[i-1]+.60*field[i]+.20*field[i+1];
   for(let i=1;i<N-1;i++)if(smooth[i]>=iso*.32&&arrival[i]===NEVER)
     arrival[i]=Math.min(arrival[i-1],arrival[i+1]);
+  if(limite){
+    // The cochlea is an atlas landmark, not part of the bundled envelope.
+    // Keep the spiral and emergence fan free; start the skin where the
+    // atlas converges onto the Cpro, without moving any of the tracks.
+    const rampa=Math.max(.8,2*passo[0]);
+    for(let i=0;i<N;i++){
+      const dist=(origem[0]+(i%nx)*passo[0]-limite.entrada)*limite.sinal;
+      const u=Math.max(0,Math.min(1,dist/rampa));
+      smooth[i]*=u*u*(3-2*u);
+    }
+  }
   return {n,origem,passo,field:smooth,arrival,iso};
 }
 
@@ -95,8 +106,8 @@ export function contornoOcupado(g){
   return {pos:new Float32Array(pos),normal:new Float32Array(normal),time:new Float32Array(time)};
 }
 
-export function peleDosTrajetos(T,trilhas,tempo){
-  const m=contornoOcupado(campoDosTrajetos(trilhas));
+export function peleDosTrajetos(T,trilhas,tempo,limite){
+  const m=contornoOcupado(campoDosTrajetos(trilhas,limite));
   if(!m?.pos.length)return null;
   const geo=new T.BufferGeometry();
   geo.setAttribute("position",new T.BufferAttribute(m.pos,3));
