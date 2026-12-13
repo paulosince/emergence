@@ -1,4 +1,6 @@
 import {Pontos} from './pontos.mjs';
+import {Checkpoint} from './checkpoint.mjs';
+import {createHash} from 'node:crypto';
 import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
 import {createGzip} from 'node:zlib';
@@ -22,7 +24,7 @@ export function segdist(a,b,c,d){
   }
   return best;
 }
-function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
+export function trial(cases,{diameter=2,step=10,hold=20,limit=14,checkpoint=null,salvarCada=6_000,maxPassos=Infinity}={}){
   const ear=cases[0].ear,dir=ear===0?1:-1,q=cases[0].axis_mm[0],speed=20000;
   const transform=p=>p.map((x,i)=>(x-q[i])*1000*(i===0?dir:1));
   const mouth=35-diameter/2;
@@ -77,22 +79,55 @@ function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
     }
     return true;
   };
+  function localizar(a,b,idx){
+    for(const k of cells(a,b,0)){ if(!grid.has(k))grid.set(k,[]);grid.get(k).push(idx); }
+  }
   function insert(a,b,u,t){
     const idx=store.add(b,t,u.index,u.last);
-    for(const k of cells(a,b,0)){ if(!grid.has(k))grid.set(k,[]);grid.get(k).push(idx); }
+    localizar(a,b,idx);
     u.last=idx;
   }
   const heap=[];
   const less=(a,b)=>a.t<b.t || a.t===b.t && (a.u.p[1]<b.u.p[1] || a.u.p[1]===b.u.p[1]&&a.u.p[2]<b.u.p[2]);
   function push(e){let i=heap.length;heap.push(e);while(i){let j=(i-1)>>1;if(!less(e,heap[j]))break;heap[i]=heap[j];i=j;}heap[i]=e;}
   function pop(){const e=heap[0],tail=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&less(heap[j+1],heap[j]))j++;if(!less(heap[j],tail))break;heap[i]=heap[j];i=j;}heap[i]=tail;}return e;}
-  for(const u of rows){u.last=-1;u.refusals=0;push({t:u.b,u});}
+  const salvo=checkpoint?.state;
+  if(salvo){
+    if(rows.length!==salvo.rows.length)throw Error("Origens incompatíveis com o checkpoint");
+    checkpoint.restaurar(store,(a,b,i,id)=>{if(!rows[id])throw Error("Origem inexistente");localizar(a,b,i);});
+    denied=salvo.denied;crossDenied=salvo.crossDenied;
+    for(let i=0;i<rows.length;i++){
+      const u=rows[i],r=salvo.rows[i];
+      u.last=r[0];u.refusals=r[1];
+      if(u.last>=0){
+        if(u.last>=store.size||store.owner(u.last)!==i)throw Error("Último evento divergente");
+        u.p=store.xyz(u.last,[0,0,0]);
+      }
+      if(r[2]!==null)u.passou=r[2];
+      if(r[3])u.nascimento_bloqueado=true;
+    }
+    for(const [t,id] of salvo.heap){
+      if(!Number.isFinite(t)||!rows[id])throw Error("Fila do checkpoint inválida");
+      heap.push({t,u:rows[id]});
+    }
+  }else for(const u of rows){u.last=-1;u.refusals=0;push({t:u.b,u});}
+  let ultima=Date.now(),trabalhados=0;
+  function salvar(auditoria=null){
+    if(!checkpoint)return;
+    checkpoint.gravar(store,{denied,crossDenied,rows:rows.map(u=>[u.last,u.refusals,u.passou??null,!!u.nascimento_bloqueado]),
+      heap:heap.map(({t,u})=>[t,u.index]),auditoria});
+    ultima=Date.now();
+    if(Number.isFinite(maxPassos))return;
+    console.error(JSON.stringify({checkpoint:ear,segmentos:store.size,eventosPendentes:heap.length,auditoria:auditoria?.i??null}));
+  }
   const look=[ [0,0], ...Array.from({length:12},(_,i)=>2*Math.PI*i/12).flatMap(a=>[.4,1,1.7,2.3].map(r=>[r*Math.cos(a),r*Math.sin(a)])) ];
   // A posição futura não é conhecida. Só a orientação do corredor, seu
   // contorno no próximo passo e interações com os segmentos já ocupados.
   // O comprimento pode avançar até step por atualização; nenhum salto por bloqueio.
   const dt=step/speed;
   while(heap.length){
+    if(trabalhados++>=maxPassos){salvar();return null;}
+    if(checkpoint&&(trabalhados%2048===0||Number.isFinite(maxPassos))&&Date.now()-ultima>=salvarCada)salvar();
     const {t,u}=pop();
     if(u.last<0){
       if(!safe(u.p,u.p,u)){u.nascimento_bloqueado=true;continue;}
@@ -121,9 +156,14 @@ function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
     push({t:t+dt,u});
   }
   // Auditoria retrospectiva dos segmentos, sem a ordem de chegada do simulador.
-  let min=Infinity,conflicts=0,crossConflicts=0,maxStep=0;
+  const audit=salvo?.auditoria;
+  let min=audit?.min??Infinity,conflicts=audit?.conflicts??0,crossConflicts=audit?.crossConflicts??0,maxStep=audit?.maxStep??0;
   const a=[0,0,0],b=[0,0,0],broad=diameter+.1;
-  for(let i=0;i<store.size;i++){
+  const auditarAte=i=>salvar({i,min:Number.isFinite(min)?min:null,conflicts,crossConflicts,maxStep});
+  if(checkpoint&&!audit)auditarAte(0);
+  for(let i=audit?.i??0;i<store.size;i++){
+    if(trabalhados++>=maxPassos){auditarAte(i);return null;}
+    if(checkpoint&&i%2048===0&&Date.now()-ultima>=salvarCada)auditarAte(i);
     store.xyz(store.prev(i),a);store.xyz(i,b);
     maxStep=Math.max(maxStep,Math.sqrt(d2(sub(a,b))));
     const u=store.owner(i);
@@ -135,6 +175,7 @@ function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
       if(val<(diameter-1e-8)**2){conflicts++;if(rows[u].band!==rows[store.owner(j)].band)crossConflicts++;}
     }
   }
+  auditarAte(store.size);
   const bands=cases.map(c=>{
      const b=rows.filter(u=>u.band===c.band),passed=b.filter(u=>u.passou!==undefined);
      return {band:c.band,origens:b.length,nascidas:b.filter(u=>u.last>=0).length,
@@ -150,14 +191,20 @@ function trial(cases,{diameter=2,step=10,hold=20,limit=14}={}){
 if(process.argv[1]?.endsWith('/rodar.mjs')){
   const [input,path,ear='0',limit='-1',sel='todas',step='20']=process.argv.slice(2);
   const bands=sel==='todas'?null:sel.split(',').map(Number);
-  const raw=JSON.parse(fs.readFileSync(input));
+  const bytes=fs.readFileSync(input),raw=JSON.parse(bytes);
   const oficial=raw.schema==="emergence.v20.cpros-todas.v1";
   if(oficial&&(sel!=="todas"||Number(limit)!==-1||!["0","1"].includes(ear)||!Number.isFinite(Number(step))||Number(step)<=0))
     throw Error("Registro integral exige todas as faixas e horizonte na boca");
   if(oficial&&(raw.cases.length!==128||raw.cases.some((c,i)=>c.ear!==Math.floor(i/64)||c.band!==i%64)))
     throw Error("A rodada integral exige 64 faixas por ouvido, mesmo as silenciosas");
   const cases=(oficial?raw.cases:raw).filter(c=>c.ear===Number(ear)&&(!bands||bands.includes(c.band)));
-  const {rows,store,...metrics}=trial(cases,{limit:Number(limit),step:Number(step)});
+  const config={limit:Number(limit),step:Number(step)};
+  if(process.env.EMERGENCE_CPRO_CHECKPOINT==="1"){
+    const h=createHash("sha256").update(bytes).update(JSON.stringify([ear,sel,config]));
+    for(const n of ["rodar.mjs","pontos.mjs","checkpoint.mjs"])h.update(fs.readFileSync(new URL(n,import.meta.url)));
+    config.checkpoint=new Checkpoint(path,h.digest("hex"));
+  }
+  const {rows,store,...metrics}=trial(cases,config);
   fs.writeFileSync(path+'.json',JSON.stringify({metrics,rows,...(oficial?{proveniencia:{alistamento_sha256:raw.alistamento_sha256,atlas_sha256:raw.atlas_sha256,mic_sha256:raw.mic_sha256}}:{})}));
   await pipeline(Readable.from(store.binary()),createGzip({level:3}),fs.createWriteStream(path+'.upro.gz'));
   console.log(JSON.stringify(metrics,null,2));

@@ -26,13 +26,18 @@ export class Pontos {
     const h=Buffer.alloc(16);
     h.write('UPRO',0);h.writeUInt32LE(1,4);h.writeBigUInt64LE(BigInt(this.size),8);
     yield h;
-    for(let i=0;i<this.#blocks.length;i++){
-      const n=Math.min(CHUNK,this.size-i*CHUNK),b=this.#blocks[i];
+    yield* this.events();
+  }
+  *events(from=0){
+    if(!Number.isInteger(from)||from<0||from>this.size)throw RangeError('Ponto inicial inválido');
+    for(let i=from>>>16;i<this.#blocks.length;i++){
+      const first=i===(from>>>16)?from&MASK:0;
+      const n=Math.min(CHUNK,this.size-i*CHUNK)-first,b=this.#blocks[i];
       // Explicit little endian encoding to keep the replay portable.
       const bytes=Buffer.allocUnsafe(n*40);
       for(let j=0;j<n;j++){
-        for(let k=0;k<4;k++)bytes.writeDoubleLE(b.v[4*j+k],40*j+8*k);
-        for(let k=0;k<2;k++)bytes.writeUInt32LE(b.u[2*j+k],40*j+32+4*k);
+        for(let k=0;k<4;k++)bytes.writeDoubleLE(b.v[4*(first+j)+k],40*j+8*k);
+        for(let k=0;k<2;k++)bytes.writeUInt32LE(b.u[2*(first+j)+k],40*j+32+4*k);
       }
       yield bytes;
     }

@@ -20,3 +20,10 @@ O índice espacial considera segmentos de todas as faixas da orelha. O
 relatório de interpenetração verifica pares depois do crescimento, além
 da verificação durante o avanço. A distância mínima é consultada apenas
 na vizinhança de colisão; `null` indica nenhum par candidato nela.
+
+Para permitir que a etapa pare e retome após uma interrupção, execute
+`rodar.mjs` com `EMERGENCE_CPRO_CHECKPOINT=1`. O mesmo prefixo conserva
+`.segmentos` (journal binário) e `.estado.json` (fila, estados das pontas,
+contadores e cursor de auditoria). Validação de hash impede retomar com
+outro áudio, código ou parâmetros. Não substitui os arquivos finais
+`.json` e `.upro.gz`: só estes, juntos e auditados, indicam conclusão.
