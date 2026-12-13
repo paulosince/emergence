@@ -42,6 +42,7 @@ export async function createScene(placeholder) {
   const sala=[400,900,1900];
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
+  let integral=null;
   let growth=null, localGrowth=null, disputes=null, nascimento=null, atlasData=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null, brilhoAuditivo=0;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let follow=null;
@@ -217,9 +218,20 @@ export async function createScene(placeholder) {
   ctrl.addEventListener("start",()=>{overview=false;follow=null;nascimento?.releaseCamera();});
   new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
   v.tamanho();focus("geral");
+  function enquadrarV204(lado){
+    const f=atlas?.regioesFeixe?.[lado];if(!f)return;
+    overview=false;follow=null;
+    const x=f.entrada+(f.boca-f.entrada)*.71;
+    const p=f.perfil.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);
+    ctrl.target.set(x,p.y,p.z);
+    const d=Math.max(12,Math.min(35,Math.abs(f.boca-f.entrada)*.69));
+    camera.position.copy(ctrl.target).add(new THREE.Vector3(0,.25,1).normalize().multiplyScalar(d));
+    ctrl.update();schedule();
+  }
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
+      integral?.dispose();integral=null;
       follow=null;disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
       pilot?.dispose();pilot=null;transduction=null;lastWaves=null;simClock=0;
       growth?.dispose();growth=null;localGrowth=null;
@@ -235,6 +247,13 @@ export async function createScene(placeholder) {
       if(!atlas)atlas=mapaSdom(THREE,v,data,cochlearReference);
       atlas.setVisible(true);focus("geral");
     },
+    setIntegral(registro,criar){
+      if(!atlasActive||!atlas)throw Error("Atlas indisponível");
+      integral?.dispose();integral=criar(THREE,atlas.group,registro,atlas.regioesFeixe,on=>atlas.setLayer("cpro",on));
+      enquadrarV204(0);schedule();
+    },
+    modoIntegral(interno){integral?.mostrarTrilhas(interno);schedule();},
+    mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);if(lado===null)focus("geral");else enquadrarV204(lado);schedule();},
     setTransduction(d){
       transduction=d;lastWaves=null;simClock=0;
       schedule();
@@ -296,6 +315,7 @@ export async function createScene(placeholder) {
       ctrl.update();schedule();
     },
     setModel(m){
+      integral?.dispose();integral=null;
       disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;
       growth?.dispose();growth=null;localGrowth=null;
       ctrl.atlasPinchLivre=false;ctrl.birthNavigation=false;
@@ -336,7 +356,7 @@ export async function createScene(placeholder) {
       if(!deck.has(work))deck.set(work,raw(work+".nivel.bin").then(makeTexture));
       audioData=await deck.get(work);lastStamp="";schedule();
     },
-    time(t,clock=t){simClock=t;audioClock=clock;update();schedule();},
+    time(t,clock=t){integral?.setTempo(t);simClock=t;audioClock=clock;update();schedule();},
     show(on){visible=on;schedule();},refresh:schedule,
     focus,centerAt,zoom(f){overview=false;nascimento?.releaseCamera();
       camera.position.sub(ctrl.target).multiplyScalar(f).add(ctrl.target);ctrl.update();schedule();

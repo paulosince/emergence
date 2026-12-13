@@ -1,9 +1,10 @@
-import {repartirTampa,calibreNivel} from "./divisao-irma.mjs?v=1";
-import {instalarPeleContinua} from "./pele-continua-cpro.js?v=5";
+import {fatorRaio204} from "./perfil-organico-v204.mjs";
+import {repartirTampa,calibreNivel} from "./divisao-irma.mjs?v=v204";
+import {instalarPeleContinua} from "./pele-continua-cpro.js?v=v204";
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
 import {pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=5";
-import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
+import {materialFeixe,suave} from "./feixe-organico.js?v=v204";
 
 const tau=2*Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -65,7 +66,7 @@ function proxy(paths,feixe){
   return {points:w};
 }
 
-function skin(T,node,feixe,port,depth){
+function skin(T,node,feixe,port,depth,perfil204){
   const sg=feixe.sinal, a=port.root[0];
   const absolute=feixe.boca;
   const reste=(absolute-a)*sg;
@@ -91,9 +92,9 @@ function skin(T,node,feixe,port,depth){
   for(let i=0;i<=slices;i++){
     const f=i/slices, x=mix(a,cap,f), p=point(x);
     // A circunferência final vira a base comum das saídas irmãs.
-    const rRegular=throat*(1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
+    const rRegular=perfil204?throat:throat*(1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
     const raioDeNivel=port.raioSubfeixe??port.raioFolha??rRegular;
-    const r=raioDeNivel*(1-.28*smooth((f-.60)/.40));
+    const r=raioDeNivel*(perfil204?fatorRaio204(f,true):1-.28*smooth((f-.60)/.40));
     const rz=r*(port.precoce?.93:1);
     profile.push({x,y:p[1],z:p[2],f,r});
     for(let j=0;j<sides;j++){
@@ -129,7 +130,7 @@ function skin(T,node,feixe,port,depth){
     dest.fromArray(rootNormals[j]).lerp(src.fromBufferAttribute(attr,k),smooth(i/(slices*junta))).normalize();
     attr.setXYZ(k,dest.x,dest.y,dest.z);
   }
-  const material=materialFeixe(T);
+  const material=materialFeixe(T,{brilho204:perfil204?.060:0});
   material.uniforms.uPonta={value:a*sg};
   material.vertexShader="varying float vX;\n"+material.vertexShader.replace("void main(){","void main(){vX=position.x;");
   material.fragmentShader="uniform float uPonta; varying float vX;\n"+material.fragmentShader.replace(
@@ -140,7 +141,7 @@ function skin(T,node,feixe,port,depth){
   const comoArray=(attr,i)=>new T.Vector3().fromBufferAttribute(attr,i).toArray();
   const raioDeNivel=port.raioSubfeixe??port.raioFolha??throat;
   const portas=paths=>repartirTampa({paths,sides,sinal:sg,centro:centroFinal,
-    raio:profile.at(-1).r,raioIrmas:calibreNivel(raioDeNivel,1),
+    raio:profile.at(-1).r,perfil204,raioIrmas:calibreNivel(raioDeNivel,1),
     boca:absolute,firstCap:inicioTampa,
     arco:ids.map(i=>comoArray(pos,i)),normais:ids.map(i=>comoArray(attr,i)),
     centroAtras:point(cap-sg*Math.min(.16,extent*.2)),lerBoca:path=>pontoNoPlano(path.points,absolute,sg)});
@@ -156,9 +157,9 @@ function pontaReal(rows,t){
   return !q||q[0]===p[0]?p[1]:mix(p[1],q[1],(t-p[0])/(q[0]-p[0]));
 }
 
-export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario}){
+export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario,perfil204=false}){
   const folhas=new Map(),peliculas=[],camadas=[],sinais=new Map();
-  const pele=paths.length?instalarPeleContinua(T,feixe,profundidade,paths,raioPrimario):null;
+  const pele=paths.length?instalarPeleContinua(T,feixe,profundidade,paths,raioPrimario,perfil204):null;
   const expand=(f,membros,depth,ancestro)=>{
     const {n,cap}=planoAbertura(membros.length,depth===0);
     const grupos=agruparSaidas(membros,f,n,cap);
@@ -181,7 +182,7 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario}
         };
       }
       if(node.paths.length===1){folhas.set(node.paths[0],p);continue;}
-      const film=skin(T,node,f,p,depth);node.filme=film;
+      const film=skin(T,node,f,p,depth,perfil204);node.filme=film;
       parent.add(film.malha);
       const mask=profundidade(film.malha,film.malha);
       camadas.push({p,film,mask});
@@ -199,7 +200,7 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario}
       for(const {p,film} of camadas){
         const sg=film.sinal;
         const x=Math.max(...p.node.paths.map(path=>{
-          const x=pontaReal(path.points,t);
+          const x=perfil204&&path.frente?path.frente(t):pontaReal(path.points,t);
           return x===null?-Infinity:x*sg;
         }));
         film.malha.visible=shown&&x>p.root[0]*sg;

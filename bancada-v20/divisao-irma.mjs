@@ -1,3 +1,4 @@
+import {abertura204} from "./perfil-organico-v204.mjs";
 import {aberturaLocal} from "./abertura-local.mjs?v=1";
 const tau=2*Math.PI;
 const s=(a,b,d)=>{const u=Math.max(0,Math.min(1,(d-a)/(b-a)));return u*u*(3-2*u);};
@@ -5,7 +6,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 export const calibreNivel= (raioRaiz,nivel)=>raioRaiz*.41**nivel;
 // The children divide the parent's actual cap, instead of cutting a lateral
 // window and leaving the axial child as a thicker continuation.
-export function repartirTampa({paths,sides,sinal,centro,raio,raioIrmas,boca,firstCap,arco,normais,centroAtras,lerBoca}){
+export function repartirTampa({paths,sides,sinal,centro,raio,perfil204=false,raioIrmas,boca,firstCap,arco,normais,centroAtras,lerBoca}){
   if(!paths.length)return [];
   const step=sides/paths.length, span=(boca-centro[0])*sinal;
   const lanes=paths.map(path=>{const [,y,z]=lerBoca(path);return {path,a:(Math.atan2(z-centro[2],y-centro[1])+tau)%tau};}).sort((a,b)=>a.a-b.a);
@@ -41,7 +42,7 @@ export function repartirTampa({paths,sides,sinal,centro,raio,raioIrmas,boca,firs
       const p=Math.max(0,d),retorno=s(span*.51,span*.99,p);
       const ganho=lanes.length===1?0:aberturaLocal(p,Math.min(.48,span*.12),Math.min(1.85,span*.34),
         span*.55,span*.995);
-      const avanco=span*.42*(1-Math.exp(-p/(span*.42))), r=off+ganho;
+      const avanco=span*.42*(1-Math.exp(-p/(span*.42))), r=off+(perfil204?abertura204(ganho,p/span):ganho);
       return [x,mix(centro[1]+vy*avanco+r*dy,y,retorno),mix(centro[2]+vz*avanco+r*dz,z,retorno)];
     };
     return {path,root,visual,face:[],triangulos,borda,normais:nn,raioFolha:raioIrmas,

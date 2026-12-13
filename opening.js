@@ -235,7 +235,7 @@ function iniciarCenaCompartilhada(){
     if(new URLSearchParams(location.search).get("transducao")==="1")src.searchParams.set("transducao","1");
     if(new URLSearchParams(location.search).get("piloto")==="vm")src.searchParams.set("piloto","vm");
     const version=query.get("versao");
-    const explicitVersion=/^v20(?:\.[123])?$/.test(version??"");
+    const explicitVersion=/^v20(?:\.[1234])?$/.test(version??"");
     const explicitReplay=[...src.searchParams.keys()].some(key=>key!=="v");
     if(explicitVersion||!explicitReplay)src.searchParams.set("versao",explicitVersion?version:"v20.3");
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.

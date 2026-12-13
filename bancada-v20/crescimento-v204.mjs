@@ -1,0 +1,189 @@
+import {lerUprosVisuais} from "./upros-visual.mjs?v=1";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=v204";
+import {materialFeixe} from "./feixe-organico.js?v=v204";
+import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
+import {fatorRaio204,suave204} from "./perfil-organico-v204.mjs";
+const digest=async b=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",b))]
+  .map(x=>x.toString(16).padStart(2,"0")).join("");
+const inteira=x=>Number.isSafeInteger(x)&&x>=0;
+const q=(p,i)=>[p.xyz[3*i],p.xyz[3*i+1],p.xyz[3*i+2]];
+const m=(a,b,t)=>a+(b-a)*t;
+
+export async function carregarCrescimento(url){
+  const res=await fetch(url);if(!res.ok)throw Error("Resultado V20.4 indisponível");
+  const manifesto=await res.json();
+  if(manifesto.schema!=="emergence.v20.upros-visual.v1"||manifesto.lados?.length!==2)
+    throw Error("Resultado sem os dois ouvidos");
+  const grupos=[],partes=[];let ultimo=0;
+  for(const [lado,l] of manifesto.lados.entries()){
+    if(l.lado!==lado||l.arquivos?.length!==8||l.faixas?.length!==64||l.auditoria?.penetracoes!==0||
+       l.proveniencia?.run!=="v20.4-crescimento-cpro")
+      throw Error("Auditoria ou versão incompatível");
+    for(const [i,a] of l.arquivos.entries()){
+      const prefixo=String(i*8).padStart(2,"0");
+      if(a.faixa_inicial!==i*8||a.url!=="upros-"+lado+"-"+prefixo+".bin.gz"||
+         !inteira(a.bytes)||!inteira(a.upros)||!inteira(a.amostras)||!/^[a-f0-9]{64}$/.test(a.sha256))
+        throw Error("Bloco UVIS inválido");
+      partes.push([l,a]);
+    }
+  }
+  if(JSON.stringify(manifesto.lados[0].proveniencia)!==JSON.stringify(manifesto.lados[1].proveniencia))
+    throw Error("Os dois lados precisam ser da mesma execução");
+  for(let i=0;i<partes.length;i+=3)grupos.push(...await Promise.all(partes.slice(i,i+3).map(async ([l,a])=>{
+    const r=await fetch(new URL(a.url,url));if(!r.ok)throw Error("Trajeto UVIS indisponível");
+    const b=await r.arrayBuffer();
+    if(b.byteLength!==a.bytes||await digest(b)!==a.sha256)throw Error("Trajeto UVIS alterado");
+    const bytes=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    return {lado:l.lado,trilhas:lerUprosVisuais(bytes,l,a)};
+  })));
+  for(const l of manifesto.lados){
+    const ns=new Uint32Array(64),ss=new Uint32Array(64);
+    for(const g of grupos)if(g.lado===l.lado)for(const t of g.trilhas){
+      ns[t.faixa]++;if(t.saiu)ss[t.faixa]++;
+      ultimo=Math.max(ultimo,t.tempos.at(-1));
+    }
+    if(l.faixas.some((b,i)=>b.band!==i||b.nascidas!==ns[i]||b.cruzaram!==ss[i])||
+       ns.reduce((a,b)=>a+b,0)!==l.auditoria.nascidas||ss.reduce((a,b)=>a+b,0)!==l.auditoria.saidas)
+      throw Error("Contagens e faixas não conferem com a auditoria");
+  }
+  return {manifesto,grupos,ultimo};
+}
+
+function borda(t,lista,sinal){
+  let extremo=-Infinity;
+  for(const p of lista){
+    const a=p.tempos,n=a.length;if(t<a[0])continue;
+    let lo=0,hi=n;while(lo+1<hi){const k=(lo+hi)>>>1;if(a[k]<=t)lo=k;else hi=k;}
+    const x=hi===n?p.xyz[3*lo]:m(p.xyz[3*lo],p.xyz[3*hi],(t-a[lo])/(a[hi]-a[lo]));
+    extremo=Math.max(extremo,x*sinal);
+  }
+  return Number.isFinite(extremo)?extremo*sinal:null;
+}
+function guias(grupos,lado,feixe,ultimo){
+  const f=Array.from({length:64},()=>[]);
+  for(const g of grupos)if(g.lado===lado)for(const p of g.trilhas)f[p.faixa].push(p);
+  return f.flatMap(lista=>{
+    const s=feixe.sinal;
+    // Uma pele por faixa, só onde pelo menos um trajeto atinge sua zona.
+    const max=p=>p.xyz.at(-3)*s;
+    const rep=lista.reduce((a,b)=>a===null||max(b)>max(a)?b:a,null);
+    if(!rep||rep.tempos.length<2||max(rep)<feixe.bulbo*s)return [];
+    const passo=.040,n=1+Math.ceil(ultimo/passo),lider=new Float32Array(n);lider.fill(-Infinity);
+    for(const p of lista)for(let j=0;j<p.tempos.length;j++){
+      const ta=p.tempos[j],tb=p.tempos[j+1]??ta,x=p.xyz[3*j]*s;
+      const ini=Math.ceil(ta/passo),fim=Math.min(n-1,Math.floor(tb/passo));
+      for(let k=ini;k<=fim;k++){
+        const v=j+1<p.tempos.length?m(x,p.xyz[3*(j+1)]*s,(k*passo-ta)/(tb-ta)):x;
+        lider[k]=Math.max(lider[k],v);
+      }
+      const k=Math.min(n-1,Math.ceil(tb/passo));if(j+1===p.tempos.length)lider[k]=Math.max(lider[k],x);
+    }
+    for(let k=1;k<n;k++)lider[k]=Math.max(lider[k-1],lider[k]);
+    return [{faixa:rep.faixa,saiu:rep.saiu,points:Array.from(rep.tempos,(t,i)=>[t,...q(rep,i)]),
+      frente(t){const x=lider[Math.min(n-1,Math.max(0,Math.floor(t/passo)))];
+        return Number.isFinite(x)?s*x:borda(t,lista,s);}}];
+  });
+}
+function folha(T,f,porto,path){
+  const s=f.sinal,a=porto.root[0],b=path.points.at(-1)[1];
+  if((b-a)*s<=.001)return null;
+  const borda=porto.borda,n=borda.length,R=(porto.raioFolha??porto.raioSubfeixe??.15)*.74;
+  const verts=[],tri=[],alpha=[],steps=35;
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,x=m(a,b,u),p=pontoNoPlano(path.points,x,s),c=porto.visual(x,p[1],p[2]);
+    // A primeira seção usa os mesmos vértices da abertura do pai.
+    const vert0=Math.atan2(borda[0][2]-porto.root[2],borda[0][1]-porto.root[1]);
+    for(let j=0;j<n;j++){
+      const a0=vert0+s*2*Math.PI*j/n, r=R*fatorRaio204(u,false), w=suave204(u/.44);
+      verts.push(m(borda[j][0],x,w),m(borda[j][1]+c[1]-porto.root[1],c[1]+r*Math.cos(a0),w),
+                 m(borda[j][2]+c[2]-porto.root[2],c[2]+r*Math.sin(a0),w));
+      alpha.push(.90);
+      if(i){const k=(i-1)*n+j,k1=(i-1)*n+(j+1)%n;
+        if(s>0)tri.push(k,k1,k+n,k1,k1+n,k+n);else tri.push(k,k+n,k1,k1,k+n,k1+n);}
+    }
+  }
+  const geom=new T.BufferGeometry(),mat=materialFeixe(T,{brilho204:.100});
+  geom.setAttribute("position",new T.Float32BufferAttribute(verts,3));
+  geom.setAttribute("aAlpha",new T.Float32BufferAttribute(alpha,1));geom.setIndex(tri);geom.computeVertexNormals();
+  mat.uniforms.ponta204={value:a*s};
+  mat.vertexShader="varying float uX;\n"+mat.vertexShader.replace("void main(){","void main(){uX=position.x;");
+  mat.fragmentShader="varying float uX;uniform float ponta204;\n"+mat.fragmentShader.replace("void main(){",
+    "void main(){if(uX*"+(s===1?"1.0":"-1.0")+">ponta204)discard;");
+  const obj=new T.Mesh(geom,mat);obj.name="Invólucro visual por faixa "+path.faixa;
+  return {obj,b,a};
+}
+function trilhasGPU(T,g,tempo){
+  const n=g.trilhas.reduce((x,p)=>x+p.tempos.length-1,0),N=g.trilhas.length;
+  const ini=new Float32Array(n*6),fim=new Float32Array(n*6),time=new Float32Array(n*4),e=new Uint8Array(n*2);
+  const origem=new Float32Array(N*3),nasc=new Float32Array(N);let k=0;
+  for(const [j,t] of g.trilhas.entries()){
+    origem.set(t.xyz.subarray(0,3),j*3);nasc[j]=t.tempos[0];
+    for(let i=1;i<t.tempos.length;i++,k++){
+      const a=t.xyz.subarray((i-1)*3,i*3),b=t.xyz.subarray(i*3,(i+1)*3);
+      ini.set(a,6*k);ini.set(a,6*k+3);fim.set(b,6*k);fim.set(b,6*k+3);
+      time.set([t.tempos[i-1],t.tempos[i],t.tempos[i-1],t.tempos[i]],4*k);e[k*2+1]=1;
+    }
+  }
+  const geo=new T.BufferGeometry(),p=new T.BufferGeometry();
+  for(const [name,a,stride] of [["position",fim,3],["inicio",ini,3],["intervalo",time,2],["extremidade",e,1]])geo.setAttribute(name,new T.BufferAttribute(a,stride));
+  p.setAttribute("position",new T.BufferAttribute(origem,3));p.setAttribute("nasc",new T.BufferAttribute(nasc,1));
+  const props={uniforms:{tempo},transparent:true,depthWrite:false,
+    fragmentShader:"varying float vivo;void main(){if(vivo<.5)discard;gl_FragColor=vec4(.16,.79,1.,.18);}"};
+  const linha=new T.LineSegments(geo,new T.ShaderMaterial({...props,
+    vertexShader:"uniform float tempo;attribute vec3 inicio;attribute vec2 intervalo;attribute float extremidade;varying float vivo;void main(){float f=clamp((tempo-intervalo.x)/(intervalo.y-intervalo.x),0.,1.);vivo=step(intervalo.x,tempo);gl_Position=projectionMatrix*modelViewMatrix*vec4(mix(inicio,position,extremidade*f),1.);}"}));
+  const pontos=new T.Points(p,new T.ShaderMaterial({...props,
+    vertexShader:"uniform float tempo;attribute float nasc;varying float vivo;void main(){vivo=step(nasc,tempo);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.8;}"}));
+  const grupo=new T.Group();linha.frustumCulled=false;grupo.add(linha,pontos);return grupo;
+}
+export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia){
+  const organico=new T.Group(),trilhas=new T.Group(),tempo={value:0},arvores=[];
+  let ouvido=null,interno=false,preparou=false;
+  for(const [lado,f] of feixes.entries()){
+    const group=new T.Group();organico.add(group);
+    const paths=guias(registro.grupos,lado,f,registro.ultimo), nasFolhas=new Map();
+    if(!paths.length)continue;
+    const profundidade=(mesh,parent)=>{const mat=mesh.material.clone();mat.colorWrite=false;mat.transparent=false;mat.depthWrite=true;mat.uniforms=mesh.material.uniforms;
+      const o=new T.Mesh(mesh.geometry,mat);o.frustumCulled=false;parent.add(o);return o;};
+    const a=montarSubfeixes(T,f,paths,{parent:group,profundidade,perfil204:true});
+    for(const [path,porto] of a.folhas){
+      const m=folha(T,f,porto,path);
+      if(m){m.obj.visible=false;group.add(m.obj);nasFolhas.set(porto,m);}
+    }
+    arvores.push({lado,group,a,f,nasFolhas});
+  }
+  pai.add(organico,trilhas);
+  function pintar(t){
+    tempo.value=t;
+    for(const {lado,group,a,f,nasFolhas} of arvores){
+      const ativo=!interno&&(ouvido===null||lado===ouvido);
+      group.visible=ativo;
+      if(a.pele?.f?.malha)a.pele.f.malha.visible=ativo;
+      for(const [porto,m] of nasFolhas){
+        const p=porto.path.frente(t);
+        m.obj.visible=ativo&&p!==null&&(p-m.a)*f.sinal>0;
+        if(m.obj.visible)m.obj.material.uniforms.ponta204.value=Math.min(p*f.sinal,m.b*f.sinal);
+      }
+      a.atualizar(t,ativo,p=>nasFolhas.get(p)?.obj.visible===true);
+    }
+    trilhas.visible=interno;
+    for(const g of trilhas.children)g.visible=ouvido===null||g.userData.lado===ouvido;
+  }
+  mostrarReferencia(true);
+  for(const f of feixes)f.malha.visible=false;
+  return {setTempo(t){pintar(Math.max(0,t));},
+    setOuvido(n){ouvido=n;pintar(tempo.value);},
+    mostrarTrilhas(on){interno=Boolean(on);
+      if(interno&&!preparou){
+        for(const a of registro.grupos)if(a.trilhas.length){
+          const o=trilhasGPU(T,a,tempo);o.userData.lado=a.lado;trilhas.add(o);
+        }
+        preparou=true;
+      }
+      pintar(tempo.value);
+    },
+    dispose(){for(const {a} of arvores)a.restaurar();
+      for(const f of feixes)f.malha.visible=true;
+      mostrarReferencia(true);
+      for(const g of [organico,trilhas]){g.removeFromParent();g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}}
+  };
+}

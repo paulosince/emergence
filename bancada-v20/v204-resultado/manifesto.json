@@ -1,0 +1,1135 @@
+{
+  "schema": "emergence.v20.upros-visual.v1",
+  "tolerancia_interpolacao_um": 4.0,
+  "quantizacao": "float32 (µm, s)",
+  "lados": [
+    {
+      "lado": 0,
+      "referencia_mm": [
+        -42.98163604736328,
+        10.157368659973145,
+        1.0834927558898926
+      ],
+      "direcao": 1,
+      "auditoria": {
+        "alistadas": 19367,
+        "nascidas": 19367,
+        "saidas": 18197,
+        "penetracoes": 0,
+        "pontos": 49438946
+      },
+      "faixas": [
+        {
+          "band": 0,
+          "origens": 0,
+          "nascidas": 0,
+          "cruzaram": 0,
+          "primeira_passagem_s": null
+        },
+        {
+          "band": 1,
+          "origens": 0,
+          "nascidas": 0,
+          "cruzaram": 0,
+          "primeira_passagem_s": null
+        },
+        {
+          "band": 2,
+          "origens": 27,
+          "nascidas": 27,
+          "cruzaram": 27,
+          "primeira_passagem_s": 23.285695741749038
+        },
+        {
+          "band": 3,
+          "origens": 71,
+          "nascidas": 71,
+          "cruzaram": 71,
+          "primeira_passagem_s": 3.2811578872217835
+        },
+        {
+          "band": 4,
+          "origens": 92,
+          "nascidas": 92,
+          "cruzaram": 92,
+          "primeira_passagem_s": 3.2759097241310755
+        },
+        {
+          "band": 5,
+          "origens": 77,
+          "nascidas": 77,
+          "cruzaram": 77,
+          "primeira_passagem_s": 2.9223707519030504
+        },
+        {
+          "band": 6,
+          "origens": 81,
+          "nascidas": 81,
+          "cruzaram": 81,
+          "primeira_passagem_s": 2.7832008093011313
+        },
+        {
+          "band": 7,
+          "origens": 138,
+          "nascidas": 138,
+          "cruzaram": 138,
+          "primeira_passagem_s": 2.7743506548518306
+        },
+        {
+          "band": 8,
+          "origens": 223,
+          "nascidas": 223,
+          "cruzaram": 220,
+          "primeira_passagem_s": 2.7711208637144895
+        },
+        {
+          "band": 9,
+          "origens": 280,
+          "nascidas": 280,
+          "cruzaram": 280,
+          "primeira_passagem_s": 2.767330518009099
+        },
+        {
+          "band": 10,
+          "origens": 312,
+          "nascidas": 312,
+          "cruzaram": 312,
+          "primeira_passagem_s": 2.7620790746102983
+        },
+        {
+          "band": 11,
+          "origens": 320,
+          "nascidas": 320,
+          "cruzaram": 320,
+          "primeira_passagem_s": 2.7584800630629984
+        },
+        {
+          "band": 12,
+          "origens": 328,
+          "nascidas": 328,
+          "cruzaram": 326,
+          "primeira_passagem_s": 2.755100837673333
+        },
+        {
+          "band": 13,
+          "origens": 336,
+          "nascidas": 336,
+          "cruzaram": 336,
+          "primeira_passagem_s": 2.75180274357276
+        },
+        {
+          "band": 14,
+          "origens": 342,
+          "nascidas": 342,
+          "cruzaram": 342,
+          "primeira_passagem_s": 2.7485614108880094
+        },
+        {
+          "band": 15,
+          "origens": 351,
+          "nascidas": 351,
+          "cruzaram": 351,
+          "primeira_passagem_s": 2.7443919532216863
+        },
+        {
+          "band": 16,
+          "origens": 361,
+          "nascidas": 361,
+          "cruzaram": 351,
+          "primeira_passagem_s": 2.741208037195949
+        },
+        {
+          "band": 17,
+          "origens": 366,
+          "nascidas": 366,
+          "cruzaram": 365,
+          "primeira_passagem_s": 2.7380428220080066
+        },
+        {
+          "band": 18,
+          "origens": 369,
+          "nascidas": 369,
+          "cruzaram": 369,
+          "primeira_passagem_s": 2.734897543707905
+        },
+        {
+          "band": 19,
+          "origens": 381,
+          "nascidas": 381,
+          "cruzaram": 338,
+          "primeira_passagem_s": 2.7307905971176254
+        },
+        {
+          "band": 20,
+          "origens": 396,
+          "nascidas": 396,
+          "cruzaram": 345,
+          "primeira_passagem_s": 2.727675018241971
+        },
+        {
+          "band": 21,
+          "origens": 413,
+          "nascidas": 413,
+          "cruzaram": 352,
+          "primeira_passagem_s": 2.7245662192927766
+        },
+        {
+          "band": 22,
+          "origens": 424,
+          "nascidas": 424,
+          "cruzaram": 334,
+          "primeira_passagem_s": 2.720484312410872
+        },
+        {
+          "band": 23,
+          "origens": 424,
+          "nascidas": 424,
+          "cruzaram": 328,
+          "primeira_passagem_s": 2.717388653477983
+        },
+        {
+          "band": 24,
+          "origens": 417,
+          "nascidas": 417,
+          "cruzaram": 351,
+          "primeira_passagem_s": 2.7142992290549204
+        },
+        {
+          "band": 25,
+          "origens": 413,
+          "nascidas": 413,
+          "cruzaram": 383,
+          "primeira_passagem_s": 2.711217614147104
+        },
+        {
+          "band": 26,
+          "origens": 415,
+          "nascidas": 415,
+          "cruzaram": 394,
+          "primeira_passagem_s": 2.7081474782329056
+        },
+        {
+          "band": 27,
+          "origens": 415,
+          "nascidas": 415,
+          "cruzaram": 390,
+          "primeira_passagem_s": 2.705076262128532
+        },
+        {
+          "band": 28,
+          "origens": 412,
+          "nascidas": 412,
+          "cruzaram": 362,
+          "primeira_passagem_s": 2.7020150524579454
+        },
+        {
+          "band": 29,
+          "origens": 409,
+          "nascidas": 409,
+          "cruzaram": 359,
+          "primeira_passagem_s": 2.698964649685569
+        },
+        {
+          "band": 30,
+          "origens": 405,
+          "nascidas": 405,
+          "cruzaram": 330,
+          "primeira_passagem_s": 2.69590528925819
+        },
+        {
+          "band": 31,
+          "origens": 399,
+          "nascidas": 399,
+          "cruzaram": 352,
+          "primeira_passagem_s": 2.6928513248612425
+        },
+        {
+          "band": 32,
+          "origens": 397,
+          "nascidas": 397,
+          "cruzaram": 351,
+          "primeira_passagem_s": 2.6907635620238493
+        },
+        {
+          "band": 33,
+          "origens": 396,
+          "nascidas": 396,
+          "cruzaram": 338,
+          "primeira_passagem_s": 2.6877129258928
+        },
+        {
+          "band": 34,
+          "origens": 392,
+          "nascidas": 392,
+          "cruzaram": 314,
+          "primeira_passagem_s": 2.6846537364107657
+        },
+        {
+          "band": 35,
+          "origens": 390,
+          "nascidas": 390,
+          "cruzaram": 344,
+          "primeira_passagem_s": 2.6825845407228286
+        },
+        {
+          "band": 36,
+          "origens": 391,
+          "nascidas": 391,
+          "cruzaram": 329,
+          "primeira_passagem_s": 2.6795414256901324
+        },
+        {
+          "band": 37,
+          "origens": 390,
+          "nascidas": 390,
+          "cruzaram": 293,
+          "primeira_passagem_s": 2.6774925848037285
+        },
+        {
+          "band": 38,
+          "origens": 386,
+          "nascidas": 386,
+          "cruzaram": 386,
+          "primeira_passagem_s": 2.6744539740372955
+        },
+        {
+          "band": 39,
+          "origens": 382,
+          "nascidas": 382,
+          "cruzaram": 379,
+          "primeira_passagem_s": 2.672410806091391
+        },
+        {
+          "band": 40,
+          "origens": 372,
+          "nascidas": 372,
+          "cruzaram": 343,
+          "primeira_passagem_s": 2.6693867478275175
+        },
+        {
+          "band": 41,
+          "origens": 364,
+          "nascidas": 364,
+          "cruzaram": 364,
+          "primeira_passagem_s": 2.667347648556421
+        },
+        {
+          "band": 42,
+          "origens": 355,
+          "nascidas": 355,
+          "cruzaram": 351,
+          "primeira_passagem_s": 2.6653215499753786
+        },
+        {
+          "band": 43,
+          "origens": 347,
+          "nascidas": 347,
+          "cruzaram": 347,
+          "primeira_passagem_s": 2.6632852289893716
+        },
+        {
+          "band": 44,
+          "origens": 340,
+          "nascidas": 340,
+          "cruzaram": 340,
+          "primeira_passagem_s": 2.6612604453063446
+        },
+        {
+          "band": 45,
+          "origens": 333,
+          "nascidas": 333,
+          "cruzaram": 333,
+          "primeira_passagem_s": 2.6592381575570303
+        },
+        {
+          "band": 46,
+          "origens": 326,
+          "nascidas": 326,
+          "cruzaram": 326,
+          "primeira_passagem_s": 2.6572166810720064
+        },
+        {
+          "band": 47,
+          "origens": 320,
+          "nascidas": 320,
+          "cruzaram": 318,
+          "primeira_passagem_s": 2.6551963091338853
+        },
+        {
+          "band": 48,
+          "origens": 315,
+          "nascidas": 315,
+          "cruzaram": 312,
+          "primeira_passagem_s": 2.653177261995571
+        },
+        {
+          "band": 49,
+          "origens": 309,
+          "nascidas": 309,
+          "cruzaram": 298,
+          "primeira_passagem_s": 2.6521539243380334
+        },
+        {
+          "band": 50,
+          "origens": 304,
+          "nascidas": 304,
+          "cruzaram": 304,
+          "primeira_passagem_s": 2.650135880727672
+        },
+        {
+          "band": 51,
+          "origens": 297,
+          "nascidas": 297,
+          "cruzaram": 297,
+          "primeira_passagem_s": 2.6481280590755056
+        },
+        {
+          "band": 52,
+          "origens": 288,
+          "nascidas": 288,
+          "cruzaram": 288,
+          "primeira_passagem_s": 2.6461176135250115
+        },
+        {
+          "band": 53,
+          "origens": 279,
+          "nascidas": 279,
+          "cruzaram": 279,
+          "primeira_passagem_s": 2.6450998613685908
+        },
+        {
+          "band": 54,
+          "origens": 271,
+          "nascidas": 271,
+          "cruzaram": 267,
+          "primeira_passagem_s": 2.6431005121420306
+        },
+        {
+          "band": 55,
+          "origens": 263,
+          "nascidas": 263,
+          "cruzaram": 263,
+          "primeira_passagem_s": 2.6420852576284006
+        },
+        {
+          "band": 56,
+          "origens": 255,
+          "nascidas": 255,
+          "cruzaram": 249,
+          "primeira_passagem_s": 2.6401229596504434
+        },
+        {
+          "band": 57,
+          "origens": 246,
+          "nascidas": 246,
+          "cruzaram": 246,
+          "primeira_passagem_s": 2.6391460516426655
+        },
+        {
+          "band": 58,
+          "origens": 235,
+          "nascidas": 235,
+          "cruzaram": 235,
+          "primeira_passagem_s": 2.6381822424209678
+        },
+        {
+          "band": 59,
+          "origens": 225,
+          "nascidas": 225,
+          "cruzaram": 225,
+          "primeira_passagem_s": 2.63646006424347
+        },
+        {
+          "band": 60,
+          "origens": 216,
+          "nascidas": 216,
+          "cruzaram": 216,
+          "primeira_passagem_s": 2.6353063252124205
+        },
+        {
+          "band": 61,
+          "origens": 205,
+          "nascidas": 205,
+          "cruzaram": 205,
+          "primeira_passagem_s": 2.634252466682125
+        },
+        {
+          "band": 62,
+          "origens": 196,
+          "nascidas": 196,
+          "cruzaram": 196,
+          "primeira_passagem_s": 2.633227086508642
+        },
+        {
+          "band": 63,
+          "origens": 185,
+          "nascidas": 185,
+          "cruzaram": 185,
+          "primeira_passagem_s": 2.6321963796622745
+        }
+      ],
+      "fonte_sha256": "286f630cccd78b84a11d2777ca2514c17c418c3391a009dbd6f7e2589253d90e",
+      "proveniencia": {
+        "alistamento_sha256": "fbef07201defac407b9e22057fbd27ddb6d32c99927672a38f3e4a645fe633b3",
+        "atlas_sha256": "ef1f123c28bc45263e0538ab96b9e9823efd3ca0639bb2f55ae4c8f06830b5e7",
+        "mic_sha256": [
+          "f6ff8b3406dbce72340ec617f7cc93887c20edaeb5d9185da4e7c7d0c5b58adb",
+          "f95395408c4b691ec64319fa38d5ce1ea4ccf91ce2284346b4a873b72febb57b"
+        ],
+        "run": "v20.4-crescimento-cpro",
+        "clock": {
+          "eventos": [
+            49462346,
+            47390417
+          ],
+          "primeiro": 0.0020567163652743963,
+          "ultimo": 59.72733745744613,
+          "instantesCompartilhados": 0
+        },
+        "separacao": {
+          "limites_x_mm": [
+            [
+              -42.932132720947266,
+              -6.82
+            ],
+            [
+              8.219999999999999,
+              42.96346664428711
+            ]
+          ],
+          "folga_x_mm": 15.04
+        }
+      },
+      "arquivos": [
+        {
+          "url": "upros-0-00.bin.gz",
+          "faixa_inicial": 0,
+          "upros": 486,
+          "amostras": 16524,
+          "bytes": 216183,
+          "sha256": "c41f860db77c8de1d7b5ba36ab6656d7c8f2151ba82db49ce3143ddc569b51ca"
+        },
+        {
+          "url": "upros-0-08.bin.gz",
+          "faixa_inicial": 8,
+          "upros": 2492,
+          "amostras": 85141,
+          "bytes": 1072761,
+          "sha256": "402d3ea35176253800b0bec2e3c93b46001384643f16a0c64d151645f7b02832"
+        },
+        {
+          "url": "upros-0-16.bin.gz",
+          "faixa_inicial": 16,
+          "upros": 3134,
+          "amostras": 101861,
+          "bytes": 1277693,
+          "sha256": "e6d4a0107175979d957d5a814b120a5e8a73c5c99b0bac50fe09f805705e2540"
+        },
+        {
+          "url": "upros-0-24.bin.gz",
+          "faixa_inicial": 24,
+          "upros": 3285,
+          "amostras": 107587,
+          "bytes": 1358085,
+          "sha256": "c2e368165592901a6fe43ba7015d1350b33171ce3652c5bf51ba205752e00610"
+        },
+        {
+          "url": "upros-0-32.bin.gz",
+          "faixa_inicial": 32,
+          "upros": 3124,
+          "amostras": 106110,
+          "bytes": 1312110,
+          "sha256": "134efe9e53deb076b0aaae0bbd6ad3213ad300f9d5f0ca3ad8c0152cc9dc3ec2"
+        },
+        {
+          "url": "upros-0-40.bin.gz",
+          "faixa_inicial": 40,
+          "upros": 2757,
+          "amostras": 100291,
+          "bytes": 1214641,
+          "sha256": "3b8a95c3ab25736ebfe49790d062b42672fa369f27382f0aaafa288422e99940"
+        },
+        {
+          "url": "upros-0-48.bin.gz",
+          "faixa_inicial": 48,
+          "upros": 2326,
+          "amostras": 82664,
+          "bytes": 1013004,
+          "sha256": "75ff6df8f740f2a007ebdd671ce1eea4045d67cf15494b613e437c7bd8ce3db8"
+        },
+        {
+          "url": "upros-0-56.bin.gz",
+          "faixa_inicial": 56,
+          "upros": 1763,
+          "amostras": 62677,
+          "bytes": 790028,
+          "sha256": "58792ceb4b36251fe46f484224c1c6f1909c25d77da4ee1c4dcf0572340ace8f"
+        }
+      ]
+    },
+    {
+      "lado": 1,
+      "referencia_mm": [
+        42.98163604736328,
+        10.157368659973145,
+        1.0834927558898926
+      ],
+      "direcao": -1,
+      "auditoria": {
+        "alistadas": 19380,
+        "nascidas": 19380,
+        "saidas": 18132,
+        "penetracoes": 0,
+        "pontos": 47365457
+      },
+      "faixas": [
+        {
+          "band": 0,
+          "origens": 0,
+          "nascidas": 0,
+          "cruzaram": 0,
+          "primeira_passagem_s": null
+        },
+        {
+          "band": 1,
+          "origens": 2,
+          "nascidas": 2,
+          "cruzaram": 2,
+          "primeira_passagem_s": 32.951632245051606
+        },
+        {
+          "band": 2,
+          "origens": 34,
+          "nascidas": 34,
+          "cruzaram": 34,
+          "primeira_passagem_s": 3.4455351702630965
+        },
+        {
+          "band": 3,
+          "origens": 94,
+          "nascidas": 94,
+          "cruzaram": 94,
+          "primeira_passagem_s": 3.173024454926546
+        },
+        {
+          "band": 4,
+          "origens": 116,
+          "nascidas": 116,
+          "cruzaram": 116,
+          "primeira_passagem_s": 2.8040710981762436
+        },
+        {
+          "band": 5,
+          "origens": 100,
+          "nascidas": 100,
+          "cruzaram": 100,
+          "primeira_passagem_s": 2.6807218608117735
+        },
+        {
+          "band": 6,
+          "origens": 125,
+          "nascidas": 125,
+          "cruzaram": 125,
+          "primeira_passagem_s": 2.6709924815632347
+        },
+        {
+          "band": 7,
+          "origens": 171,
+          "nascidas": 171,
+          "cruzaram": 171,
+          "primeira_passagem_s": 2.6674204349468895
+        },
+        {
+          "band": 8,
+          "origens": 227,
+          "nascidas": 227,
+          "cruzaram": 224,
+          "primeira_passagem_s": 2.6641869944380647
+        },
+        {
+          "band": 9,
+          "origens": 280,
+          "nascidas": 280,
+          "cruzaram": 280,
+          "primeira_passagem_s": 2.6607576144210383
+        },
+        {
+          "band": 10,
+          "origens": 309,
+          "nascidas": 309,
+          "cruzaram": 309,
+          "primeira_passagem_s": 2.6563572395238273
+        },
+        {
+          "band": 11,
+          "origens": 314,
+          "nascidas": 314,
+          "cruzaram": 314,
+          "primeira_passagem_s": 2.6519291924637245
+        },
+        {
+          "band": 12,
+          "origens": 319,
+          "nascidas": 319,
+          "cruzaram": 318,
+          "primeira_passagem_s": 2.6476129759710942
+        },
+        {
+          "band": 13,
+          "origens": 327,
+          "nascidas": 327,
+          "cruzaram": 327,
+          "primeira_passagem_s": 2.644300965544285
+        },
+        {
+          "band": 14,
+          "origens": 338,
+          "nascidas": 338,
+          "cruzaram": 338,
+          "primeira_passagem_s": 2.641046130006715
+        },
+        {
+          "band": 15,
+          "origens": 350,
+          "nascidas": 350,
+          "cruzaram": 350,
+          "primeira_passagem_s": 2.6378372193917174
+        },
+        {
+          "band": 16,
+          "origens": 362,
+          "nascidas": 362,
+          "cruzaram": 341,
+          "primeira_passagem_s": 2.633686588588423
+        },
+        {
+          "band": 17,
+          "origens": 370,
+          "nascidas": 370,
+          "cruzaram": 358,
+          "primeira_passagem_s": 2.6305171604746405
+        },
+        {
+          "band": 18,
+          "origens": 374,
+          "nascidas": 374,
+          "cruzaram": 374,
+          "primeira_passagem_s": 2.6273699780718864
+        },
+        {
+          "band": 19,
+          "origens": 387,
+          "nascidas": 387,
+          "cruzaram": 335,
+          "primeira_passagem_s": 2.624238877529779
+        },
+        {
+          "band": 20,
+          "origens": 399,
+          "nascidas": 399,
+          "cruzaram": 347,
+          "primeira_passagem_s": 2.6201410161843555
+        },
+        {
+          "band": 21,
+          "origens": 410,
+          "nascidas": 410,
+          "cruzaram": 352,
+          "primeira_passagem_s": 2.617028437410523
+        },
+        {
+          "band": 22,
+          "origens": 420,
+          "nascidas": 420,
+          "cruzaram": 323,
+          "primeira_passagem_s": 2.613925103213875
+        },
+        {
+          "band": 23,
+          "origens": 420,
+          "nascidas": 420,
+          "cruzaram": 323,
+          "primeira_passagem_s": 2.6098486651128083
+        },
+        {
+          "band": 24,
+          "origens": 414,
+          "nascidas": 414,
+          "cruzaram": 345,
+          "primeira_passagem_s": 2.606760906475498
+        },
+        {
+          "band": 25,
+          "origens": 411,
+          "nascidas": 411,
+          "cruzaram": 372,
+          "primeira_passagem_s": 2.6036821179502927
+        },
+        {
+          "band": 26,
+          "origens": 416,
+          "nascidas": 416,
+          "cruzaram": 399,
+          "primeira_passagem_s": 2.6006122744902678
+        },
+        {
+          "band": 27,
+          "origens": 417,
+          "nascidas": 417,
+          "cruzaram": 391,
+          "primeira_passagem_s": 2.5975450752963987
+        },
+        {
+          "band": 28,
+          "origens": 414,
+          "nascidas": 414,
+          "cruzaram": 365,
+          "primeira_passagem_s": 2.59448451451498
+        },
+        {
+          "band": 29,
+          "origens": 410,
+          "nascidas": 410,
+          "cruzaram": 355,
+          "primeira_passagem_s": 2.591435680474424
+        },
+        {
+          "band": 30,
+          "origens": 404,
+          "nascidas": 404,
+          "cruzaram": 351,
+          "primeira_passagem_s": 2.5883919728047533
+        },
+        {
+          "band": 31,
+          "origens": 398,
+          "nascidas": 398,
+          "cruzaram": 350,
+          "primeira_passagem_s": 2.5863148326088807
+        },
+        {
+          "band": 32,
+          "origens": 391,
+          "nascidas": 391,
+          "cruzaram": 344,
+          "primeira_passagem_s": 2.5832583742737203
+        },
+        {
+          "band": 33,
+          "origens": 391,
+          "nascidas": 391,
+          "cruzaram": 335,
+          "primeira_passagem_s": 2.580207550099435
+        },
+        {
+          "band": 34,
+          "origens": 392,
+          "nascidas": 392,
+          "cruzaram": 309,
+          "primeira_passagem_s": 2.578118088597508
+        },
+        {
+          "band": 35,
+          "origens": 393,
+          "nascidas": 393,
+          "cruzaram": 325,
+          "primeira_passagem_s": 2.5750558589800936
+        },
+        {
+          "band": 36,
+          "origens": 389,
+          "nascidas": 389,
+          "cruzaram": 318,
+          "primeira_passagem_s": 2.57200937629684
+        },
+        {
+          "band": 37,
+          "origens": 384,
+          "nascidas": 384,
+          "cruzaram": 307,
+          "primeira_passagem_s": 2.5699412157043144
+        },
+        {
+          "band": 38,
+          "origens": 387,
+          "nascidas": 387,
+          "cruzaram": 387,
+          "primeira_passagem_s": 2.566900913735919
+        },
+        {
+          "band": 39,
+          "origens": 383,
+          "nascidas": 383,
+          "cruzaram": 367,
+          "primeira_passagem_s": 2.564851992942321
+        },
+        {
+          "band": 40,
+          "origens": 372,
+          "nascidas": 372,
+          "cruzaram": 339,
+          "primeira_passagem_s": 2.5628085933507814
+        },
+        {
+          "band": 41,
+          "origens": 361,
+          "nascidas": 361,
+          "cruzaram": 361,
+          "primeira_passagem_s": 2.5607665297634816
+        },
+        {
+          "band": 42,
+          "origens": 352,
+          "nascidas": 352,
+          "cruzaram": 345,
+          "primeira_passagem_s": 2.5577463718869544
+        },
+        {
+          "band": 43,
+          "origens": 344,
+          "nascidas": 344,
+          "cruzaram": 344,
+          "primeira_passagem_s": 2.555720084736812
+        },
+        {
+          "band": 44,
+          "origens": 337,
+          "nascidas": 337,
+          "cruzaram": 337,
+          "primeira_passagem_s": 2.5536851025956255
+        },
+        {
+          "band": 45,
+          "origens": 328,
+          "nascidas": 328,
+          "cruzaram": 328,
+          "primeira_passagem_s": 2.551660289451407
+        },
+        {
+          "band": 46,
+          "origens": 322,
+          "nascidas": 322,
+          "cruzaram": 322,
+          "primeira_passagem_s": 2.5496390410178003
+        },
+        {
+          "band": 47,
+          "origens": 316,
+          "nascidas": 316,
+          "cruzaram": 314,
+          "primeira_passagem_s": 2.547619041395491
+        },
+        {
+          "band": 48,
+          "origens": 310,
+          "nascidas": 310,
+          "cruzaram": 308,
+          "primeira_passagem_s": 2.5465947842725427
+        },
+        {
+          "band": 49,
+          "origens": 306,
+          "nascidas": 306,
+          "cruzaram": 292,
+          "primeira_passagem_s": 2.5445771110009754
+        },
+        {
+          "band": 50,
+          "origens": 301,
+          "nascidas": 301,
+          "cruzaram": 301,
+          "primeira_passagem_s": 2.542565134871808
+        },
+        {
+          "band": 51,
+          "origens": 295,
+          "nascidas": 295,
+          "cruzaram": 295,
+          "primeira_passagem_s": 2.5405668212584223
+        },
+        {
+          "band": 52,
+          "origens": 285,
+          "nascidas": 285,
+          "cruzaram": 285,
+          "primeira_passagem_s": 2.539548756137973
+        },
+        {
+          "band": 53,
+          "origens": 274,
+          "nascidas": 274,
+          "cruzaram": 274,
+          "primeira_passagem_s": 2.537607210845951
+        },
+        {
+          "band": 54,
+          "origens": 267,
+          "nascidas": 267,
+          "cruzaram": 265,
+          "primeira_passagem_s": 2.536610599771416
+        },
+        {
+          "band": 55,
+          "origens": 259,
+          "nascidas": 259,
+          "cruzaram": 259,
+          "primeira_passagem_s": 2.534759901802147
+        },
+        {
+          "band": 56,
+          "origens": 249,
+          "nascidas": 249,
+          "cruzaram": 228,
+          "primeira_passagem_s": 2.5338383367751134
+        },
+        {
+          "band": 57,
+          "origens": 241,
+          "nascidas": 241,
+          "cruzaram": 241,
+          "primeira_passagem_s": 2.532098757331123
+        },
+        {
+          "band": 58,
+          "origens": 231,
+          "nascidas": 231,
+          "cruzaram": 231,
+          "primeira_passagem_s": 2.5320290452748035
+        },
+        {
+          "band": 59,
+          "origens": 220,
+          "nascidas": 220,
+          "cruzaram": 220,
+          "primeira_passagem_s": 2.5319798659760164
+        },
+        {
+          "band": 60,
+          "origens": 209,
+          "nascidas": 209,
+          "cruzaram": 209,
+          "primeira_passagem_s": 2.52943367881903
+        },
+        {
+          "band": 61,
+          "origens": 199,
+          "nascidas": 199,
+          "cruzaram": 199,
+          "primeira_passagem_s": 2.528312159909671
+        },
+        {
+          "band": 62,
+          "origens": 187,
+          "nascidas": 187,
+          "cruzaram": 187,
+          "primeira_passagem_s": 2.5277354968621863
+        },
+        {
+          "band": 63,
+          "origens": 173,
+          "nascidas": 173,
+          "cruzaram": 173,
+          "primeira_passagem_s": 2.526694433827186
+        }
+      ],
+      "fonte_sha256": "06eab9539916f64ad5969c70cabf487731f8b30d6b5063335cb4a0711df65575",
+      "proveniencia": {
+        "alistamento_sha256": "fbef07201defac407b9e22057fbd27ddb6d32c99927672a38f3e4a645fe633b3",
+        "atlas_sha256": "ef1f123c28bc45263e0538ab96b9e9823efd3ca0639bb2f55ae4c8f06830b5e7",
+        "mic_sha256": [
+          "f6ff8b3406dbce72340ec617f7cc93887c20edaeb5d9185da4e7c7d0c5b58adb",
+          "f95395408c4b691ec64319fa38d5ce1ea4ccf91ce2284346b4a873b72febb57b"
+        ],
+        "run": "v20.4-crescimento-cpro",
+        "clock": {
+          "eventos": [
+            49462346,
+            47390417
+          ],
+          "primeiro": 0.0020567163652743963,
+          "ultimo": 59.72733745744613,
+          "instantesCompartilhados": 0
+        },
+        "separacao": {
+          "limites_x_mm": [
+            [
+              -42.932132720947266,
+              -6.82
+            ],
+            [
+              8.219999999999999,
+              42.96346664428711
+            ]
+          ],
+          "folga_x_mm": 15.04
+        }
+      },
+      "arquivos": [
+        {
+          "url": "upros-1-00.bin.gz",
+          "faixa_inicial": 0,
+          "upros": 642,
+          "amostras": 21685,
+          "bytes": 281842,
+          "sha256": "7eb923ec4b68bc30fbb4369f2c1bb4d0693dd07993c90bfca55b17ecc4144ca6"
+        },
+        {
+          "url": "upros-1-08.bin.gz",
+          "faixa_inicial": 8,
+          "upros": 2464,
+          "amostras": 83732,
+          "bytes": 1057302,
+          "sha256": "3c43e5f26866f22802e2a66266e28688ec41af5ca8c74c4f47587474eaa5193a"
+        },
+        {
+          "url": "upros-1-16.bin.gz",
+          "faixa_inicial": 16,
+          "upros": 3142,
+          "amostras": 98932,
+          "bytes": 1247493,
+          "sha256": "0882ca2051f38a0fa3f11363f1d5ba932fd511a756c3335a5f40e9f6abddb81a"
+        },
+        {
+          "url": "upros-1-24.bin.gz",
+          "faixa_inicial": 24,
+          "upros": 3284,
+          "amostras": 109419,
+          "bytes": 1385770,
+          "sha256": "02ccb00681cc994d8d2b23220fb07bc93ec3127e07f95e4c0897b7f0550bbca4"
+        },
+        {
+          "url": "upros-1-32.bin.gz",
+          "faixa_inicial": 32,
+          "upros": 3110,
+          "amostras": 103378,
+          "bytes": 1292732,
+          "sha256": "df047563f684d67de658ed6127d0742bffa32942b593562f68cb7f6fedd94dba"
+        },
+        {
+          "url": "upros-1-40.bin.gz",
+          "faixa_inicial": 40,
+          "upros": 2732,
+          "amostras": 96835,
+          "bytes": 1180269,
+          "sha256": "4f269e2e01f8c5bd856162912433ce2fffa3f1dde73d8c9540095ee42047c4a2"
+        },
+        {
+          "url": "upros-1-48.bin.gz",
+          "faixa_inicial": 48,
+          "upros": 2297,
+          "amostras": 83151,
+          "bytes": 1031668,
+          "sha256": "9d5976595a037b291757b5d21748de130c7b4f754133a264102f62d8c97f2de8"
+        },
+        {
+          "url": "upros-1-56.bin.gz",
+          "faixa_inicial": 56,
+          "upros": 1709,
+          "amostras": 62114,
+          "bytes": 795230,
+          "sha256": "d38e722190b3f065e6ee7d5a30c589812a22a62e8d2f687579308204f86f84e8"
+        }
+      ]
+    }
+  ]
+}
