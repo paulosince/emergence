@@ -49,3 +49,19 @@ Para conferir a entrada contra o Rondó de referência do diagnóstico, use
 a partir deste diretório. O reprodutor exige o SHA da gravação original
 e confere bit a bit a pressão de cada lado. Esta recuperação de entrada
 não substitui as outras condições da campanha oficial.
+
+## Retomar a transdução sem perder blocos completos
+
+`python entrada/alistar-retomavel.py BORDA PRESSOES_CALIBRADAS.npy ALISTAMENTO.json.gz CHECKPOINTS`
+
+A variante de entrada mantém os blocos de 2 s e chama a mesma Borda V18
+com a mesma configuração dos microfones. Por faixa, conta todos os eventos
+positivos e escolhe a primeira chegada por posição pelo menor timestamp
+(evitar confundir ordem de emissão com chegada). Empates na mesma posição
+mantêm o primeiro evento original. Não é um substituto do fluxo completo
+de incidências para a PCRT; produz o catálogo da primeira passagem.
+
+Cada checkpoint contém o estado da cóclea, a reserva, os acumuladores e
+contadores de um ouvido. É escrito atomicamente após o bloco; a retomada
+confere versões, amostras e hashes. O produto continua sendo alistamento,
+não uma contagem de Upros constituídas, saídas ou aceites.
