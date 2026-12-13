@@ -125,10 +125,14 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados){
       // curva longa. A única volta às trilhas originais é no trecho fino.
       const eixo=x=>{
         const d=(x-corte)*sinal,c=perfilEmX(antigo,x);
-        const abertura=suave(0,Math.max(3.1,raio*4.2),d);
+        // Antecipar a inclinação, sem degrau no início da corneta
+        // nem aumentar o afastamento no fim do trecho.
+        const u=Math.max(0,Math.min(1,d/Math.max(3.1,raio*4.2)));
+        const curva=u+1.75*u*(1-u)**2;
+        const abertura=suave(0,1,curva);
         // Os três ramos continuam abrindo em direções distintas depois
         // da primeira forquilha, em vez de se alinharem em tubos paralelos.
-        const leque=radial*(1+(.92+.13*i)*suave(1.2,(boca-corte)*sinal*.66,d));
+        const leque=radial*(1+(.92+.13*i)*suave(.35,Math.max(3.5,(boca-corte)*sinal*.48),d));
         const osc=.14*raio*Math.sin(d*.61+i)*suave(1.3,3.8,d);
         return [x,c.y+mist(root[1]-centro.y,leque*dy+osc*dz,abertura),
           c.z+mist(root[2]-centro.z,leque*dz-osc*dy,abertura)];
