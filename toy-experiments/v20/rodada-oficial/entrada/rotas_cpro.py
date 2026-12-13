@@ -27,7 +27,7 @@ class SaidaCpro:
     xyz_atlas_mm: tuple[float, float, float]
 
 
-def saidas_cpro(prefixo, *, aceitar_corte_para_auditoria=False):
+def saidas_cpro(prefixo, *, aceitar_corte_para_auditoria=False, registrar=None, lado_esperado=None):
     """Saídas validadas, indexadas pela entrada física da Utrd.
 
     O arquivo bruto conserva a cadeia completa. A posição aqui não é alvo,
@@ -40,6 +40,8 @@ def saidas_cpro(prefixo, *, aceitar_corte_para_auditoria=False):
     if metricas["limit"] != _BOCA and not aceitar_corte_para_auditoria:
         raise ValueError("Um corte intermediário não pode alimentar a PCRT")
     lado = metricas["ear"]
+    if lado_esperado is not None and lado!=lado_esperado:
+        raise ValueError("O registro não corresponde à orelha esperada")
     sentido = metricas["ear_x_direction"]
     origem = metricas["reference_mm"]
     if (lado not in (0, 1) or sentido != 1 - 2*lado or len(origem) != 3
@@ -81,6 +83,9 @@ def saidas_cpro(prefixo, *, aceitar_corte_para_auditoria=False):
                         raise ValueError(f"Trecho UPRO fora da escala (índice {i})")
                     comprimentos[u] += trecho
                 ultimos[u] = (i, t, x, y, z)
+                if registrar is not None:
+                    xyz = (origem[0] + sentido*x/1000, origem[1] + y/1000, origem[2] + z/1000)
+                    registrar(chaves[u], i, t, comprimentos[u]/1000, xyz)
         if f.read(1):
             raise ValueError("Registro UPRO tem dados excedentes")
     rotas = {}
