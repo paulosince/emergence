@@ -43,3 +43,9 @@ contagem. Esta primeira etapa entrega nascimentos, saídas e a trilha UPRO
 v1 auditada; não simula/reivindica guiamento distal, Uint, aceite ou
 reutilização. Para a PCRT, a condução ainda deve receber o histórico de
 incidências do áudio existente, não apenas os primeiros instantes.
+
+Para conferir a entrada contra o Rondó de referência do diagnóstico, use
+`python entrada/pressao-mozart.py BORDA RONDO_INTEGRO.mp3 PRESSOES_CALIBRADAS.npy`
+a partir deste diretório. O reprodutor exige o SHA da gravação original
+e confere bit a bit a pressão de cada lado. Esta recuperação de entrada
+não substitui as outras condições da campanha oficial.
