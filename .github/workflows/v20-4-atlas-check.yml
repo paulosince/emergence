@@ -23,3 +23,5 @@ jobs:
             if [[ "$f" != *.mjs ]]; then f="$f.js"; fi
             node --input-type=module --check < "$f"
           done
+
+# Smoke test da revisão do material ciano.

@@ -1,6 +1,6 @@
 import {lerUprosVisuais} from "./upros-visual.mjs?v=1";
 import {montarSubfeixes} from "./subfeixes-cpro.js?v=v204";
-import {materialFeixe} from "./feixe-organico.js?v=v204;
+import {materialFeixe} from "./feixe-organico.js?v=v204";
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
 import {fatorRaio204,suave204} from "./perfil-organico-v204.mjs";
 const digest=async b=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",b))]

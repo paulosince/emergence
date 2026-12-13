@@ -2,7 +2,7 @@ import {abertura204} from "./perfil-organico-v204.mjs";
 import {aberturaLocal} from "./abertura-local.mjs?v=1";
 // Somente observador do piloto. Um corte curto e contínuo substitui o
 // empilhamento de cascas no bulbo. Nenhuma coordenada física é regravada.
-import {materialFeixe,suave} from "./feixe-organico.js?v=v204;
+import {materialFeixe,suave} from "./feixe-organico.js?v=v204";
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
 const TAU=Math.PI*2, N=48, mist=(a,b,t)=>a+(b-a)*t;
 export function perfilEmX(feixe,x){
