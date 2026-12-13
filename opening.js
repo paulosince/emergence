@@ -179,6 +179,8 @@ async function syncSharedDataset(){
 }
 replay.addEventListener("load",syncSharedDataset);
 // Revalidate the visual source without changing the installed app URL.
+const versaoMaisRecente="v20.5";
+const versaoExplicita=()=>/^v20(?:\.[12345])?$/.test(query.get("versao")??"")?query.get("versao"):null;
 const fonteCanonica=new URL(replay.dataset.src,location.href);
 const paginaCanonica=new URL("./",fonteCanonica);
 paginaCanonica.pathname=paginaCanonica.pathname.replace(/bancada-v20\/$/,"");
@@ -188,11 +190,11 @@ function atualizarCenaSeParada(){
   const atual=new URL(replay.src), nova=new URL(replay.dataset.src,location.href);
   if(atual.searchParams.get("v")===nova.searchParams.get("v"))return;
   const api=replay.contentWindow?.emergenceReplay;
-  if(api?.version?.()==="v20.3"){
+  if(versaoExplicita()==="v20.3"&&api?.version?.()==="v20.3"){
     const e=api.state();
     restaurarCena={time:e.time,source:e.source,atlasRegions:e.atlasRegions};
-    atual.searchParams.set("versao","v20.3");
   }
+  if(atual.searchParams.has("versao"))atual.searchParams.set("versao",versaoExplicita()??versaoMaisRecente);
   atual.searchParams.set("v",nova.searchParams.get("v"));
   replay.src=atual.href;
 }
@@ -234,10 +236,9 @@ function iniciarCenaCompartilhada(){
     if(sala==="1"||sala==="minuto")src.searchParams.set("sala",sala);
     if(new URLSearchParams(location.search).get("transducao")==="1")src.searchParams.set("transducao","1");
     if(new URLSearchParams(location.search).get("piloto")==="vm")src.searchParams.set("piloto","vm");
-    const version=query.get("versao");
-    const explicitVersion=/^v20(?:\.[12345])?$/.test(version??"");
+    const version=versaoExplicita();
     const explicitReplay=[...src.searchParams.keys()].some(key=>key!=="v");
-    if(explicitVersion||!explicitReplay)src.searchParams.set("versao",explicitVersion?version:"v20.3");
+    if(version||!explicitReplay)src.searchParams.set("versao",version??versaoMaisRecente);
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
     replay.hidden=false;
 }
