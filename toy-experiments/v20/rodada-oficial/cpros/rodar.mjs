@@ -1,5 +1,6 @@
 import {Pontos} from './pontos.mjs';
 import {Checkpoint} from './checkpoint.mjs';
+import {Grade} from './grade.mjs';
 import {createHash} from 'node:crypto';
 import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
@@ -49,7 +50,7 @@ export function trial(cases,{diameter=2,step=10,hold=20,limit=14,checkpoint=null
     const radius=x=>shell+(mouth-shell)*clamp((x-x0)/(axis[14][0]-x0));
     for(const r of group){r.radius=radius;r.index=rows.length;rows.push(r);}
   }
-  const cell=8,grid=new Map(),store=new Pontos();
+  const cell=8,grid=new Grade(),store=new Pontos();
   let denied=0, crossDenied=0;
   function* cells(a,b,pad){
     const lo=a.map((x,i)=>Math.floor((Math.min(x,b[i])-pad)/cell));
@@ -59,7 +60,7 @@ export function trial(cases,{diameter=2,step=10,hold=20,limit=14,checkpoint=null
   }
   const cat=(a,b,pad)=>{
     const seen=new Set();
-    for(const k of cells(a,b,pad))for(const idx of grid.get(k)??[])seen.add(idx);
+    for(const k of cells(a,b,pad))grid.coletar(k,seen);
     return seen;
   };
   const c=[0,0,0],d=[0,0,0];
@@ -80,7 +81,7 @@ export function trial(cases,{diameter=2,step=10,hold=20,limit=14,checkpoint=null
     return true;
   };
   function localizar(a,b,idx){
-    for(const k of cells(a,b,0)){ if(!grid.has(k))grid.set(k,[]);grid.get(k).push(idx); }
+    for(const k of cells(a,b,0))grid.adicionar(k,idx);
   }
   function insert(a,b,u,t){
     const idx=store.add(b,t,u.index,u.last);
@@ -201,7 +202,7 @@ if(process.argv[1]?.endsWith('/rodar.mjs')){
   const config={limit:Number(limit),step:Number(step)};
   if(process.env.EMERGENCE_CPRO_CHECKPOINT==="1"){
     const h=createHash("sha256").update(bytes).update(JSON.stringify([ear,sel,config]));
-    for(const n of ["rodar.mjs","pontos.mjs","checkpoint.mjs"])h.update(fs.readFileSync(new URL(n,import.meta.url)));
+    for(const n of ["rodar.mjs","pontos.mjs","checkpoint.mjs","grade.mjs"])h.update(fs.readFileSync(new URL(n,import.meta.url)));
     config.checkpoint=new Checkpoint(path,h.digest("hex"));
   }
   const {rows,store,...metrics}=trial(cases,config);

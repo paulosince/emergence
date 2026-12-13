@@ -27,3 +27,9 @@ Para permitir que a etapa pare e retome após uma interrupção, execute
 contadores e cursor de auditoria). Validação de hash impede retomar com
 outro áudio, código ou parâmetros. Não substitui os arquivos finais
 `.json` e `.upro.gz`: só estes, juntos e auditados, indicam conclusão.
+
+A grade espacial usa blocos de arrays tipados e uma tabela por fatia X:
+não muda o tamanho das células, a ordem de consulta, a prioridade ou a
+distância de rejeição. A grade é refeita lendo o journal. Uma migração de
+checkpoint de versão exige preservar exatamente segmentos, relógios e fila,
+e verificar a equivalência de bytes e métricas antes de trocar a assinatura.
