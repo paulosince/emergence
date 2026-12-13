@@ -1,4 +1,4 @@
-import {envelopeCpro,materialFeixe} from "./feixe-organico.js?v=proporcao-bulbo1";
+import {envelopeCpro,materialFeixe} from "./feixe-organico.js?v=pele-continua1";
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";

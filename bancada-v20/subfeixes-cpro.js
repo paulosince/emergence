@@ -1,7 +1,8 @@
+import {instalarPeleContinua} from "./pele-continua-cpro.js?v=1";
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
-import {distribuirCornetas,dividirFrenteDoBulbo,patamarDoSubfeixe,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=4";
-import {materialFeixe,suave} from "./feixe-organico.js?v=proporcao-bulbo1";
+import {distribuirCornetas,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=4";
+import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
 
 const tau=2*Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -69,45 +70,38 @@ function skin(T,node,feixe,port,depth){
   const reste=(absolute-a)*sg;
   // Deliberately unequal junctions. All hierarchy ends before the measured mouth.
   const stagger=[.42,.65,.81][node.ordinal%3];
-  const cap=a+sg*(depth===0 ? Math.min(reste-.20,(port.frente?2.29:.77)+1.42*stagger) : reste*.77);
+  const cap=a+sg*(port.precoce
+    ?Math.min(reste-.72,reste*(.67+node.ordinal*.059))
+    :depth===0?Math.min(reste-.20,.77+1.42*stagger):reste*.77);
   const extent=(cap-a)*sg;
   const profile=[], verts=[], alpha=[], ix=[];
   const borda=sg>0 ? port.borda : [...port.borda].reverse();
   const rootNormals=sg>0 ? port.normais : [...port.normais].reverse();
-  const sides=borda.length, slices=Math.max(39,Math.ceil(extent/.028));
+  const sides=borda.length, slices=Math.max(39,Math.ceil(extent/(port.precoce?.078:.028)));
   const phase=Math.atan2(borda[0][2]-port.root[2],borda[0][1]-port.root[1]);
+  const angulos=borda.map(([x,y,z])=>(Math.atan2(z-port.root[2],y-port.root[1])-phase+tau)%tau);
+  angulos[0]=0;
   const point=x=>{
     const p=pontoNoPlano(node.guia.points,x,sg);
     return port.visual(...p);
   };
   const scale=Math.min(1,extent/.53), throat=Math.min(.155,.092+.019*Math.sqrt(node.paths.length))*scale;
 
-  const tangent=new T.Vector3(),axisY=new T.Vector3(),axisZ=new T.Vector3();
   for(let i=0;i<=slices;i++){
     const f=i/slices, x=mix(a,cap,f), p=point(x);
     // O ramo axial continua pela última circunferência. A última seção
     // não vai além dos filhos: sua tampa é substituída pelo filho terminal.
     const rRegular=throat*(1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
-    const largo=port.frente?patamarDoSubfeixe((x-a)*sg):0;
-    const r=port.frente?mix(rRegular,port.raioSubfeixe,largo):rRegular;
-    const rz=r*(1-.07*largo);
+    const r=port.precoce?port.raioSubfeixe*(1-.845*smooth((f-.58)/.42)):rRegular;
+    const rz=r*(port.precoce?.93:1);
     profile.push({x,y:p[1],z:p[2],f,r});
-    // O corte circula perpendicular ao rumo do subfeixe. Assim ele
-    // continua grosso ao sair de lado, sem virar um disco no contorno.
-    if(port.frente){
-      const antes=point(Math.max(Math.min(a,cap),x-.019));
-      const depois=point(Math.min(Math.max(a,cap),x+.019));
-      tangent.set(...depois.map((v,k)=>v-antes[k])).normalize();
-      axisY.set(0,1,0).addScaledVector(tangent,-tangent.y).normalize();
-      axisZ.crossVectors(tangent,axisY);
-    }else{axisY.set(0,1,0);axisZ.set(0,0,1);}
     for(let j=0;j<sides;j++){
-      const b=borda[j],theta=phase+(j/sides)*tau;
-      const w=(1-smooth(Math.min(1,port.frente?(x-a)*sg/.78:f/.38)))**1.6;
+      const b=borda[j],theta=phase+(port.precoce
+        ?mix(angulos[j],j/sides*tau,smooth(f/.64)):j/sides*tau);
+      const junta=port.precoce?(x-a)*sg/Math.max(2.35,port.raioSubfeixe*3.05):f/.38;
+      const w=(1-smooth(Math.min(1,junta)))**1.6;
       const yf=r*Math.cos(theta),zf=rz*Math.sin(theta);
-      verts.push(x+mix(yf*axisY.x+zf*axisZ.x,b[0]-a,w),
-        p[1]+mix(yf*axisY.y+zf*axisZ.y,b[1]-port.root[1],w),
-        p[2]+mix(yf*axisY.z+zf*axisZ.z,b[2]-port.root[2],w));
+      verts.push(x+w*(b[0]-a),p[1]+mix(yf,b[1]-port.root[1],w),p[2]+mix(zf,b[2]-port.root[2],w));
       alpha.push(.92);
       if(i){
         const a=(i-1)*sides+j,b=(i-1)*sides+(j+1)%sides;
@@ -128,7 +122,7 @@ function skin(T,node,feixe,port,depth){
   geom.setAttribute("aAlpha",new T.Float32BufferAttribute(alpha,1));
   geom.setIndex(ix);geom.computeVertexNormals();
   const attr=geom.attributes.normal, dest=new T.Vector3(),src=new T.Vector3();
-  const junta=port.frente?.34:.22;
+  const junta=port.precoce?.21:.22;
   for(let i=0;i<Math.ceil(slices*junta);i++)for(let j=0;j<sides;j++){
     const k=i*sides+j;
     dest.fromArray(rootNormals[j]).lerp(src.fromBufferAttribute(attr,k),smooth(i/(slices*junta))).normalize();
@@ -173,7 +167,8 @@ function pontaReal(rows,t){
 }
 
 export function montarSubfeixes(T,feixe,paths,{parent,profundidade}){
-  const folhas=new Map(),peliculas=[],camadas=[];
+  const folhas=new Map(),peliculas=[],camadas=[],sinais=new Map();
+  const pele=paths.length?instalarPeleContinua(T,feixe,profundidade,paths):null;
   const expand=(f,membros,depth,ancestro)=>{
     const {n,cap}=planoAbertura(membros.length,depth===0);
     const grupos=agruparSaidas(membros,f,n,cap);
@@ -190,7 +185,7 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade}){
       terminal=guias.reduce((a,b)=>custo(a)<=custo(b)?a:b);
       guias=guias.filter(p=>p!==terminal);
     }
-    const portas=depth===0?dividirFrenteDoBulbo(f,guias):distribuirCornetas(f,guias);
+    const portas=depth===0?pele.portas(guias):distribuirCornetas(f,guias);
     if(terminal)portas.push(f.trilhaTerminal(terminal));
     const group={f,portas,recortar:recortarPele(T,f,portas),ancestro,nodes};
     peliculas.push(group);
@@ -214,8 +209,13 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade}){
       expand(film,node.paths,depth+1,node);
     }
   };
-  if(paths.length)expand(feixe,paths,0,null);
-  return {folhas,camadas,peliculas,
+  if(pele){
+    expand(pele.f,paths,0,null);
+    for(const p of paths)sinais.set(p,(x,y,z)=>(
+      (x-pele.f.bulbo)*pele.f.sinal<0?pele.pontoIncidencia(x,y,z):folhas.get(p).visual(x,y,z)
+    ));
+  }
+  return {folhas,camadas,peliculas,sinais,pele,
     atualizar(t,shown,folhaAberta){
       for(const {p,film} of camadas){
         const sg=film.sinal;
@@ -229,6 +229,6 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade}){
       for(const g of peliculas)g.recortar(g.portas.map(p=>Boolean(shown&&(p.node.filme?
         p.node.filme.malha.visible:folhaAberta(p)))));
     },
-    restaurar(){for(const g of peliculas)g.recortar(g.portas.map(()=>false));}
+    restaurar(){for(const g of peliculas)g.recortar(g.portas.map(()=>false));pele?.soltar();}
   };
 }

@@ -134,3 +134,14 @@ for(const side of [0,1])test(`lado ${side}: a partição usa toda a frente do bu
     }
   }
 });
+
+import {dimensoesEntrada,perfilEmX} from './pele-continua-cpro.js';
+for(const side of [0,1])test(`lado ${side}: o primeiro leque encurta de fato o trecho comum`,()=>{
+  const f=envelopeCpro(ref,atlas.cochleae_mm[side],atlas.nuclei_mm[side],side,eixosNucleo(atlas.cn_reference_mm3)[0]);
+  const d=dimensoesEntrada(f);
+  assert.ok((d.corte-d.entrada)*d.sinal>0);
+  assert.ok(Math.abs(d.corte-d.entrada)<.55*Math.abs(f.bulbo-f.entrada));
+  assert.equal(d.boca,f.boca);
+  const p=perfilEmX(f,d.corte);
+  assert.ok(p.r>0&&p.x===d.corte&&Number.isFinite(p.y)&&Number.isFinite(p.z));
+});

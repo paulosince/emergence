@@ -1,5 +1,5 @@
-import {montarSubfeixes} from "./subfeixes-cpro.js?v=4";
-import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=proporcao-bulbo1";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=5";
+import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=pele-continua1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){
@@ -182,7 +182,7 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
 }
 // Observer of registered source incidences. Same propagation velocity as the
 // pilot; stop at the measured growing tip, never light an empty Cpro.
-export function criarPulsos(v,layer,paths,raw,feixes,porCaminho=new Map()){
+export function criarPulsos(v,layer,paths,raw,feixes,porCaminho=new Map(),porSinal=new Map()){
   if(raw.velocity_mm_ms!==.3)throw Error("Velocidade de condução incompatível");
   const tracks=paths.map(path=>{
     const rows=raw.byOrigin[[path.side,path.band,path.point].join(":")];
@@ -190,7 +190,7 @@ export function criarPulsos(v,layer,paths,raw,feixes,porCaminho=new Map()){
     const points=path.points, dist=new Float64Array(points.length);
     for(let i=1;i<points.length;i++)dist[i]=dist[i-1]+Math.hypot(...points[i].slice(1).map((x,k)=>x-points[i-1][k+1]));
     const lastTime=dist.at(-1)/raw.velocity_mm_ms;
-    return {rows,points,dist,lastTime,porta:porCaminho.get(path),feixe:feixes?.[path.side]};
+    return {rows,points,dist,lastTime,visualizar:porSinal.get(path),porta:porCaminho.get(path),feixe:feixes?.[path.side]};
   });
   const cutoff=(rows,t)=>{
     let l=0,h=rows.length/2;
@@ -217,7 +217,7 @@ export function criarPulsos(v,layer,paths,raw,feixes,porCaminho=new Map()){
   return {update(t,on){
     if(!on){glow.visible=false;return;}
     let n=0;
-    for(const {rows,points,dist,lastTime,feixe,porta} of tracks){
+    for(const {rows,points,dist,lastTime,feixe,porta,visualizar} of tracks){
       const lim=upper(points,t)-1;
       if(lim<1)continue;
       for(let j=cutoff(rows,t-lastTime),end=cutoff(rows,t);j<end;j++){
@@ -227,7 +227,9 @@ export function criarPulsos(v,layer,paths,raw,feixes,porCaminho=new Map()){
         if(d<=0)continue;
         const z=(l-dist[i-1])/d;
         const p=points[i-1].slice(1).map((a,k)=>a+z*(points[i][k+1]-a));
-        glow.pos.set(porta?porta.visual(...p):feixe?saidaVisual(feixe,...p):p,3*n);
+        const q=visualizar?visualizar(...p):porta?porta.visual(...p):feixe?saidaVisual(feixe,...p):p;
+        if(!q)continue;
+        glow.pos.set(q,3*n);
         glow.luz[n]=.40+.40*Math.min(1,Math.sqrt(rows[2*j+1]));
         n++;
       }
@@ -343,7 +345,7 @@ export function replayCrescimento(v,group,r,feixes){
       ${luzDaMembrana}
       void main(){gl_FragColor=membrana(n,v);}`;
   }
-  const porCaminho=new Map(), porPorta=new Map();
+  const porCaminho=new Map(), porPorta=new Map(), porSinal=new Map();
   const profundidade=(mesh,parent)=>{
     const m=mesh.material.clone();
     m.colorWrite=false;m.transparent=false;m.depthWrite=true;
@@ -356,7 +358,8 @@ export function replayCrescimento(v,group,r,feixes){
     const membros=r.paths.filter(p=>p.side===side);
     const arvore=montarSubfeixes(T,f,membros,{parent:layer,profundidade});
     for(const [path,p] of arvore.folhas)porCaminho.set(path,p);
-    return {arvore,mascara:profundidade(f.malha,f.malha)};
+    for(const [path,visual] of arvore.sinais)porSinal.set(path,visual);
+    return {arvore};
   });
   const wires=[...r.paths,...(r.extensions??[])].map((path,i)=>{
     const {points:p,side}=path,porta=porCaminho.get(path);
@@ -402,7 +405,7 @@ export function replayCrescimento(v,group,r,feixes){
     if(porta)porPorta.set(porta,wire);
     return wire;
   });
-  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro,feixes,porCaminho):null;
+  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro,feixes,porCaminho,porSinal):null;
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
   
@@ -691,7 +694,7 @@ export function replayCrescimento(v,group,r,feixes){
     const born=upper(r.units,t);
     units.forEach((unit,i)=>{unit.m.visible=shown.uint&&i<born;});
   },dispose(){
-    if(peles)for(const p of peles){p.arvore.restaurar();p.mascara.removeFromParent();p.mascara.material.dispose();}
+    if(peles)for(const p of peles)p.arvore.restaurar();
     layer.removeFromParent();
     const geometries=new Set([coreShape]),materials=new Set([membraneMaterial,coreMaterial]);
     layer.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});
