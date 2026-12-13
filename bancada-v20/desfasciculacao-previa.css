@@ -1,0 +1,20 @@
+.df-previa{box-sizing:border-box;width:min(92vw,820px);max-width:none;max-height:calc(100dvh - 22px);padding:0;overflow:auto;border:1px solid #72c7e137;border-radius:23px;background:#0c1b25;color:#edf7fa;color-scheme:dark;box-shadow:0 22px 70px #02080cc9;font:14px/1.38 system-ui,sans-serif}
+.df-previa::backdrop{background:#050e16be;backdrop-filter:blur(7px)}
+.df-previa header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 8px}
+.df-previa h2,.df-previa p{margin:0}
+.df-previa h2{font-size:clamp(21px,5vw,28px);line-height:1.12;letter-spacing:-.026em}
+.df-previa header p{color:#9fb9c7;margin-top:5px;font-size:12px}
+.df-previa button{min-height:42px;padding:7px 13px;border:1px solid #79bbd03d;border-radius:13px;background:#142c3b;color:#e1f5fb;font:650 13px/1.14 system-ui;text-align:center;cursor:pointer}
+.df-previa button:hover,.df-previa button:focus-visible{border-color:#adf0ff}
+.df-previa button[aria-pressed=true]{background:#264e63;border-color:#7fddedaf;color:#f0fcff}
+.df-modos{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 20px 12px}
+.df-cena{height:min(48dvh,420px);min-height:174px;position:relative;display:grid;place-items:center;overflow:hidden;border-block:1px solid #7dc9df21;background:radial-gradient(ellipse at 42% 46%,#122d3c 0,#091820 59%,#08141d 100%)}
+.df-cena svg,.df-cena canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.df-cena canvas{touch-action:none;cursor:grab}
+.df-cena canvas:active{cursor:grabbing}
+.df-rod{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px 4px}
+.df-rod label{display:grid;gap:2px;min-width:120px;flex:1;font-size:13px;font-weight:600}
+.df-rod input{width:100%;max-width:350px;min-height:28px;accent-color:#83d9ed;margin:0}
+.df-status{padding:1px 20px 15px;color:#9fb9c7;font-size:12px}
+@media(max-width:480px){.df-previa{width:calc(100vw - 18px);border-radius:19px}.df-previa header,.df-modos,.df-rod,.df-status{padding-left:13px;padding-right:13px}.df-cena{height:min(44dvh,350px)}.df-modos button{font-size:12px;padding-inline:7px}}
+@media(prefers-reduced-motion:no-preference){.df-previa[open]{animation:df-entrada .22s ease-out both}@keyframes df-entrada{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}

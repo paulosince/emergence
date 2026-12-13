@@ -185,7 +185,26 @@ function renderPanel(key){
     const cond=inner("#condicao");
     if(cond&&!cond.disabled)sheetContent.append(namedSelect(l.condition,copySelect(cond)));
   }else if(key==="config"){
-    if(v20On()&&api.selectVersion)sheetContent.append(versionPicker(api));
+    if(v20On()&&api.selectVersion){
+      sheetContent.append(versionPicker(api));
+      const en=document.documentElement.lang==="en";
+      const sec=document.createElement("section"),row=document.createElement("div");
+      row.className="v18-pills";
+      const openPreview=document.createElement("button");openPreview.type="button";
+      openPreview.textContent=en?"Defasciculation preview":"Prévia de desfasciculação";
+      row.append(openPreview);sec.append(row);sheetContent.append(sec);
+      openPreview.onclick=async()=>{
+        const back=opener;
+        openPreview.disabled=true;
+        try{
+          const {abrirPreviaDesfasciculacao}=await import("./bancada-v20/desfasciculacao-previa.js?v=1");
+          api.pause?.();close(false);paint();
+          await abrirPreviaDesfasciculacao({en,retorno:back});
+        }catch{
+          sec.append(note(en?"Unable to open the preview.":"A prévia não abriu. Tente novamente."));
+        }finally{openPreview.disabled=false;}
+      };
+    }
     if(api.state().readOnly){
       const atlas=pills(l.zoom,innerAll("#tudo,#coclea,#tronco,#menos,#mais"));
       const nuclei=pills(document.documentElement.lang==="en"?"Inspect Ustrs":"Inspecionar Ustrs",
