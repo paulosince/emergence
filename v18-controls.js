@@ -197,7 +197,7 @@ function renderPanel(key){
         const back=opener;
         openPreview.disabled=true;
         try{
-          const {abrirPreviaDesfasciculacao}=await import("./bancada-v20/desfasciculacao-previa.js?v=2");
+          const {abrirPreviaDesfasciculacao}=await import("./bancada-v20/desfasciculacao-previa.js?v=3");
           api.pause?.();close(false);paint();
           await abrirPreviaDesfasciculacao({en,retorno:back});
         }catch{

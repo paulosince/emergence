@@ -1,4 +1,4 @@
-import {exemploDesfasciculacao,pontoCano} from "./desfasciculacao-previa-modelo.mjs?v=2";
+import {exemploDesfasciculacao,pontoCano} from "./desfasciculacao-previa-modelo.mjs?v=3";
 import {luzDaMembrana,suave} from "./feixe-organico.js?v=escalonado2";
 const cdn="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 let ativa=null;
@@ -171,7 +171,7 @@ export async function abrirPreviaDesfasciculacao({en=false,retorno}={}){
     const qtd=n?model.contagens[n]:1;
     caption.textContent=t(`Nível ${n} de ${model.maximo} · ${qtd} ${qtd===1?"saída":"saídas"}`,
       `Level ${n} of ${model.maximo} · ${qtd} ${qtd===1?"outlet":"outlets"}`);
-    const seq=model.dentro?"4 → 20 → 100 → 500":"4 → 16 → 64";
+    const seq=model.capacidadePorNivel.join(" → ");
     const formato=model.dentro?t("445 pontas no exemplo (capacidade de uma faixa).","445 example tips (capacity of one band)."):t("64 faixas no exemplo.","64 example bands.");
     status.textContent=t(`Tetos cumulativos: ${seq}. ${formato} Sem escala anatômica.`,`Cumulative ceilings: ${seq}. ${formato} Not anatomically scaled.`);
     view.paint(model,n);

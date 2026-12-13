@@ -1,5 +1,5 @@
 import {aberturaLocal} from "./abertura-local.mjs?v=1";
-import {montarDesfasciculacao} from "../toy-experiments/v20/rodada-oficial/visual/desfasciculacao.mjs?v=444-4555";
+import {montarDesfasciculacao,TETOS_CPRO,TETOS_UPRO,capacidadeAcumulada} from "../toy-experiments/v20/rodada-oficial/visual/desfasciculacao.mjs?v=444-788";
 const cap=Array.from({length:64},(_,i)=>i===23?445:200);
 const distance=(a,b)=>Math.hypot(...a.map((v,k)=>v-b[k]));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -19,7 +19,8 @@ export function exemploDesfasciculacao(modo){
   }));
   const raiz=montarDesfasciculacao(linhas,cap)[0];
   const no=dentro?raiz.filhos[0]:raiz;
-  const maximo=dentro?4:3;
+  const tetos=dentro?TETOS_UPRO:TETOS_CPRO;
+  const maximo=tetos.length, capacidadePorNivel=capacidadeAcumulada(tetos);
   const canos=[],contagens=Array(maximo+1).fill(0), comprimento=9.65;
   const corpo=dentro?.68:.83;
   function ramificar(n,p,r,depth=0){
@@ -48,7 +49,7 @@ export function exemploDesfasciculacao(modo){
     });
   }
   ramificar(no,[0,0,0],corpo);
-  return {dentro,n,maximo,corpo,comprimento,canos,contagens};
+  return {dentro,n,maximo,corpo,comprimento,canos,contagens,capacidadePorNivel};
 }
 export function pontoCubico([a,b,c,d],t){
   const s=1-t;

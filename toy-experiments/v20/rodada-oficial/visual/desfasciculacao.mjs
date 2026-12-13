@@ -1,7 +1,8 @@
 // A topologia abaixo pertence ao observador. A PCRT não recebe seus nós.
 export const TETOS_CPRO = Object.freeze([4,4,4]);
-export const TETOS_UPRO = Object.freeze([4,5,5,5]);
+export const TETOS_UPRO = Object.freeze([7,8,8]);
 const capacidade = tetos => tetos.reduce((a,b)=>a*b,1);
+export const capacidadeAcumulada = tetos => tetos.map((_,i)=>capacidade(tetos.slice(0,i+1)));
 const media = itens => [0,1,2].map(k=>itens.reduce((s,p)=>s+p.ancora_mm[k],0)/itens.length);
 const xyz=x=>Array.isArray(x)&&x.length===3&&x.every(Number.isFinite);
 const indice=(n,lim)=>Number.isSafeInteger(n)&&n>=0&&n<lim;
@@ -43,7 +44,7 @@ function dividir(itens,tetos,tipo,id){
  *  lado: 0/1; faixa: 0..63; ponto: posição V18 na faixa.
  *  ancora_mm é uma referência espacial fixa (não ponta instantânea).
  *  nasceu_s é obrigatório; saiu_s pode ser null para a Upro que não saiu.
- *  capacidadePorFaixa vem da V18: as 64 capacidades, não o teto 500.
+ *  capacidadePorFaixa vem da V18: as 64 capacidades, não o teto 448.
  *  IDs daqui não são parceiros, fontes de pulsos, rotas ou destinos.
  */
 export function montarDesfasciculacao(registros,capacidadePorFaixa){

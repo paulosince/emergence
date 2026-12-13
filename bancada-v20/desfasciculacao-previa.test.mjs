@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {exemploDesfasciculacao,pontoCubico,pontoCano} from "./desfasciculacao-previa-modelo.mjs";
-for(const [modo,esperado] of [["cpros",[0,4,16,64]],["upros",[0,4,20,100,445]]]){
+for(const [modo,esperado] of [["cpros",[0,4,16,64]],["upros",[0,7,56,445]]]){
   test(`${modo}: preserva o teto por nível e o total do desenho`,()=>{
     const ex=exemploDesfasciculacao(modo);
     assert.deepEqual(ex.contagens,esperado);
+    assert.deepEqual(ex.capacidadePorNivel,modo==="upros"?[7,56,448]:[4,16,64]);
     assert.equal(ex.canos.filter(x=>x.folha).length,esperado.at(-1));
     for(const x of ex.canos){
       assert.ok(x.ponta>0&&x.base>x.ponta);
