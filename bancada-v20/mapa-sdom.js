@@ -1,8 +1,6 @@
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
-import {feixeCoclear} from "./feixe-coclear.js?v=circular1";
-import {malhaCpros} from "./canais-cpro.js?v=cpro-azul1";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
@@ -85,7 +83,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
   });
   const white=0xc8dbe4, leds=[], cabos=[], mics=[], capas=[];
   const layers={}, layer=(id)=>{const o=new T.Group();group.add(o);layers[id]=o;return o;};
-  const micLayer=layer('microfone'), cochlearLayer=layer('coclea'), cableLayer=layer('cabos'), cproLayer=layer('cpro');
+  const micLayer=layer('microfone'), cochlearLayer=layer('coclea'), cableLayer=layer('cabos');
   let ustrVisible=true;
   let wireSource,wireTex;
   let ultimoQuadro=null;
@@ -132,20 +130,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     cochlea.luz.fill(0);cochlea.aLuz.needsUpdate=true;
     cochlearLayer.add(cochlea);
     leds.push(luzCoclearV18(T,cochlea,cochlearReference.bands));
-    const guides=feixeCoclear(cochlearReference,c,data.nuclei_mm[i],i,ra);
-    const shellData=malhaCpros(guides);
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute("position",new T.Float32BufferAttribute(shellData.position,3));
-    geometry.setAttribute("normal",new T.Float32BufferAttribute(shellData.normal,3));
-    geometry.setAttribute("color",new T.Float32BufferAttribute(shellData.color,3));
-    geometry.setIndex(shellData.index);
-    geometry.computeBoundingSphere();
-    const guidesMesh=new T.Mesh(geometry,new T.MeshStandardMaterial({
-      vertexColors:true,roughness:.78,metalness:0,side:T.FrontSide,
-      transparent:true,opacity:.24,depthWrite:false
-    }));
-    guidesMesh.name="Cpros · paredes ocas de 64 canais "+side(i);
-    cproLayer.add(guidesMesh);
+    // Empty Cpros have no displayed walls. The replay adds only measured Upros.
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"coclea","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is

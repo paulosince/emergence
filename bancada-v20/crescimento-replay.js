@@ -51,13 +51,26 @@ export function upper(rows,t){
   while(lo<hi){const m=(lo+hi)>>>1;if(rows[m][0]<=t)lo=m+1;else hi=m;}
   return lo;
 }
+// Rendering only: exact on samples; linear on the very same segment between
+// samples. Do not advance before birth, past the last sample or across a hold.
+export function intervaloVisualUpro(rows,t,n=upper(rows,t)){
+  if(!n)return null;
+  const i=n-1,a=rows[i],b=rows[n];
+  const frac=b&&b[0]>a[0]?(t-a[0])/(b[0]-a[0]):0;
+  return {i,frac};
+}
 function cameraEmCabeca(p){
   // Same enclosure as the SDOM's displayed head; not a sound boundary.
   return p.y>=-23&&(p.x/56)**2+((p.y-19)/64)**2+((p.z+2)/65)**2<=1;
 }
 // Use the logged polyline as the centerline. No spline, added bends, or new time samples.
 export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
-  const points=records.filter((p,i)=>!i||Math.hypot(p[1]-records[i-1][1],p[2]-records[i-1][2],p[3]-records[i-1][3])>1e-9);
+  const points=[],recordedRings=new Uint32Array(records.length);
+  for(let i=0;i<records.length;i++){
+    const p=records[i],a=points.at(-1);
+    if(!a||Math.hypot(p[1]-a[1],p[2]-a[2],p[3]-a[3])>1e-9)points.push(p);
+    recordedRings[i]=points.length-1;
+  }
   const centers=points.map(p=>new T.Vector3(p[1],p[2],p[3]));
   // Additional rings sample only the exact spatial segments; time stays discrete.
   const rings=detail===1?centers.slice():centers.flatMap((p,i)=>i===0?[p]:Array.from({length:detail},(_,j)=>
@@ -107,7 +120,7 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1){
   geometry.setAttribute("position",new T.BufferAttribute(vertices,3));
   geometry.setAttribute("normal",new T.BufferAttribute(normals,3));
   geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();geometry.setDrawRange(0,0);
-  return {geometry,points,centers,stride:sides*6,detail,capRings};
+  return {geometry,points,centers,records,recordedRings,stride:sides*6,detail,capRings};
 }
 // Observer of registered source incidences. Same propagation velocity as the
 // pilot; stop at the measured growing tip, never light an empty Cpro.
@@ -280,7 +293,20 @@ export function replayCrescimento(v,group,r){
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
     }):shell;
-    const tube=new T.Mesh(w.geometry,coat), tip=new T.Mesh(!extending&&tip203?tip203:tipGeometry,coat);
+    const smooth=Boolean(tip203)&&!extending;
+    let shaftCoat=coat;
+    if(smooth){
+      const pos=w.geometry.getAttribute("position").count;
+      w.geometry.setAttribute("aRing",new T.Float32BufferAttribute(
+        Float32Array.from({length:pos},(_,k)=>Math.floor(k/(w.stride/6))),1));
+      shaftCoat=coat.clone();
+      shaftCoat.uniforms.uRing={value:0};
+      shaftCoat.vertexShader="attribute float aRing; varying float vRing;\n"+
+        coat.vertexShader.replace("void main(){","void main(){vRing=aRing;");
+      shaftCoat.fragmentShader="uniform float uRing; varying float vRing;\n"+
+        coat.fragmentShader.replace("void main(){","void main(){if(vRing>uRing)discard;");
+    }
+    const tube=new T.Mesh(w.geometry,shaftCoat), tip=new T.Mesh(!extending&&tip203?tip203:tipGeometry,coat);
     if(extending)tip.scale.setScalar(.34);
     else if(corrected)tip.scale.setScalar(Math.min(1,r.shaft_radius_mm/displayRadius));
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
@@ -292,7 +318,7 @@ export function replayCrescimento(v,group,r){
       for(const {mesh,root} of filamentShapes){const f=new T.Mesh(mesh,shell);f.position.copy(root);f.frustumCulled=false;filaments.add(f);}
       layer.add(filaments);
     }
-    return {...w,body:tube,tip,cone,filaments,extending,displayFree:false,turn:0,lastN:-1};
+    return {...w,body:tube,tip,cone,filaments,extending,smooth,displayFree:false,turn:0,lastN:-1};
   });
   const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro):null;
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
@@ -482,13 +508,29 @@ export function replayCrescimento(v,group,r){
     const t=seconds*1000;
     if(t!==last){
       for(const w of wires){
-        const n=upper(w.points,t);if(n===w.lastN)continue;w.lastN=n;
+        if(w.smooth){
+          // Preserve the timestamps of holds even when coincident rings are
+          // shared in the mesh. Never turn a hold into a slow crawl.
+          const sample=intervaloVisualUpro(w.records,t);
+          w.lastN=sample?sample.i+1:0;
+          w.tip.visible=Boolean(sample);
+          if(!sample){w.geometry.setDrawRange(0,0);continue;}
+          const from=w.recordedRings[sample.i],to=w.recordedRings[sample.i+1]??from;
+          const ring=from+(to-from)*sample.frac;
+          w.geometry.setDrawRange(0,Math.ceil(ring)*w.stride);
+          w.body.material.uniforms.uRing.value=ring;
+          w.tip.position.copy(w.centers[from]);
+          if(to!==from)w.tip.position.lerp(w.centers[to],sample.frac);
+          if(to!==from||from){
+            direction.subVectors(w.centers[to],w.centers[to===from?from-1:from]).normalize();
+            w.tip.quaternion.setFromUnitVectors(z,direction);
+          }
+          continue;
+        }
+        const n=upper(w.points,t);
+        if(n===w.lastN)continue;w.lastN=n;
         w.geometry.setDrawRange(0,n>1?((n-1)*w.detail+w.capRings)*w.stride:0);
         w.tip.visible=n>0;if(n>0)w.tip.position.copy(w.centers[n-1]);
-        if(tip203&&!w.extending&&n>=2){
-          direction.subVectors(w.centers[n-1],w.centers[n-2]).normalize();
-          w.tip.quaternion.setFromUnitVectors(z,direction);
-        }
         if(w.filaments){
           w.displayFree=false;
           // Avoid visually suggesting contact with a soma; an extension is never decorated.
