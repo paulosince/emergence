@@ -15,3 +15,9 @@ test('quatro, depois cinco vizinhas; não repete Upros nem conta resto',()=>{
  assert.equal(new Set(l.flatMap(g=>g.grupo.map(x=>x.ponto))).size,19);
  assert.equal(rows[0].ponto,19);
 });
+test('irmãs têm relógios independentes: as quatro de A não abrem B',()=>{
+ const cedo=nascimentoN([.01,.03,.07,.08],4), tarde=nascimentoN([.7,.8,.9,1],4);
+ assert(pontaDaAbertura(.1,cedo,1,2,4)>2);
+ assert.equal(pontaDaAbertura(.1,tarde,1,2,4),-Infinity);
+ assert(pontaDaAbertura(1,tarde,1,2,4)>2);
+});

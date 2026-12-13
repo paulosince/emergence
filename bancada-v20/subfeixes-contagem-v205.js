@@ -164,7 +164,7 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario,
   const expand=(f,membros,depth,ancestro)=>{
     const {n,cap}=planoAbertura(membros.length,depth===0);
     const grupos=agruparSaidas(membros,f,n,cap);
-    const nodes=grupos.map((ps,ordinal)=>({paths:ps,ordinal,
+    const nodes=grupos.map((ps,ordinal)=>({paths:ps,ordinal,quando:nascimentoN(ps.map(p=>p.nasceu),4),
       guia:ps.length===1?ps[0]:proxy(ps,f)}));
     const guias=nodes.map(n=>n.guia);
     const portas=depth===0?pele.portas(guias):f.portas(guias);
@@ -208,7 +208,7 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario,
         const base=p.root[0]*sg,limite=film.bulbo*sg+.08;
         const ligada=!porContagem||!p.grupo.ancestro||
           (p.grupo.ancestro.filme.malha.visible&&p.grupo.ancestro.filme.malha.material.uniforms.uPonta.value>=base-.08);
-        const ponta=porContagem?pontaDaAbertura(t,p.grupo.quando,x,base,limite):Math.min(limite,x);
+        const ponta=porContagem?pontaDaAbertura(t,p.node.quando,x,base,limite):Math.min(limite,x);
         film.malha.visible=shown&&ligada&&ponta>base;
         film.malha.material.uniforms.uPonta.value=film.malha.visible?ponta:base;
         if(porContagem&&film.malha.visible&&x<=base)antecipadas++;
