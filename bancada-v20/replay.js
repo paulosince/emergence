@@ -236,10 +236,10 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 let registro204, regioesAntes204;
 async function carregar204(adaptar=false){
-  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=3");
+  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=4");
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
-  const fabricar=adaptar?(await import("./pele-adaptativa-v205.mjs?v=1")).peleDosTrajetos:null;
+  const fabricar=adaptar?(await import("./pele-adaptativa-v205.mjs?v=2")).peleDosTrajetos:null;
   return {registro:await registro204,criar:(...args)=>criarCamadaUpros(...args,fabricar)};
 }
 function state(){
@@ -419,7 +419,7 @@ async function choose(next,version){
       scene.setIntegral(registro,criar);
       regioesAntes204??=atlasRegions;atlasRegions=false;scene.setAtlasRegions(false);
       model={versao:version,integral:registro.manifesto,growth:true,duration:Math.max(60.1,registro.ultimo)};
-      audio.removeAttribute("src");audio.load();t=model.duration;show();
+      audio.removeAttribute("src");audio.load();t=version==='v20.5'?0:model.duration;show();
     }else if(version==="v20"){
       dom("#coclea").disabled=!webgl||!scene.focusCochlea;
       dom("#sala").disabled=true;
