@@ -1,7 +1,7 @@
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
-import {distribuirCornetas,dividirFrenteDoBulbo,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=3";
-import {materialFeixe,suave} from "./feixe-organico.js?v=face-bulbo1";
+import {distribuirCornetas,dividirFrenteDoBulbo,patamarDoSubfeixe,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=4";
+import {materialFeixe,suave} from "./feixe-organico.js?v=proporcao-bulbo1";
 
 const tau=2*Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -69,7 +69,7 @@ function skin(T,node,feixe,port,depth){
   const reste=(absolute-a)*sg;
   // Deliberately unequal junctions. All hierarchy ends before the measured mouth.
   const stagger=[.42,.65,.81][node.ordinal%3];
-  const cap=a+sg*(depth===0 ? Math.min(reste-.20,(port.frente?1.14:.77)+1.42*stagger) : reste*.77);
+  const cap=a+sg*(depth===0 ? Math.min(reste-.20,(port.frente?2.29:.77)+1.42*stagger) : reste*.77);
   const extent=(cap-a)*sg;
   const profile=[], verts=[], alpha=[], ix=[];
   const borda=sg>0 ? port.borda : [...port.borda].reverse();
@@ -81,19 +81,33 @@ function skin(T,node,feixe,port,depth){
     return port.visual(...p);
   };
   const scale=Math.min(1,extent/.53), throat=Math.min(.155,.092+.019*Math.sqrt(node.paths.length))*scale;
-  const barriga=port.frente?Math.max(0,Math.min(.33,port.rBase*.60)*scale-throat):0;
+
+  const tangent=new T.Vector3(),axisY=new T.Vector3(),axisZ=new T.Vector3();
   for(let i=0;i<=slices;i++){
     const f=i/slices, x=mix(a,cap,f), p=point(x);
     // O ramo axial continua pela última circunferência. A última seção
     // não vai além dos filhos: sua tampa é substituída pelo filho terminal.
-    const r=(throat+barriga*(1-smooth((f-.10)/.57)))*
-      (1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
+    const rRegular=throat*(1-(1-f)**4*.20)*(1-.46*smooth((f-.71)/.29));
+    const largo=port.frente?patamarDoSubfeixe((x-a)*sg):0;
+    const r=port.frente?mix(rRegular,port.raioSubfeixe,largo):rRegular;
+    const rz=r*(1-.07*largo);
     profile.push({x,y:p[1],z:p[2],f,r});
+    // O corte circula perpendicular ao rumo do subfeixe. Assim ele
+    // continua grosso ao sair de lado, sem virar um disco no contorno.
+    if(port.frente){
+      const antes=point(Math.max(Math.min(a,cap),x-.019));
+      const depois=point(Math.min(Math.max(a,cap),x+.019));
+      tangent.set(...depois.map((v,k)=>v-antes[k])).normalize();
+      axisY.set(0,1,0).addScaledVector(tangent,-tangent.y).normalize();
+      axisZ.crossVectors(tangent,axisY);
+    }else{axisY.set(0,1,0);axisZ.set(0,0,1);}
     for(let j=0;j<sides;j++){
       const b=borda[j],theta=phase+(j/sides)*tau;
-      const w=(1-smooth(Math.min(1,f/(port.frente?.61:.38))))**1.6;
-      verts.push(x+w*(b[0]-a),p[1]+mix(r*Math.cos(theta),b[1]-port.root[1],w),
-        p[2]+mix(r*Math.sin(theta),b[2]-port.root[2],w));
+      const w=(1-smooth(Math.min(1,port.frente?(x-a)*sg/.78:f/.38)))**1.6;
+      const yf=r*Math.cos(theta),zf=rz*Math.sin(theta);
+      verts.push(x+mix(yf*axisY.x+zf*axisZ.x,b[0]-a,w),
+        p[1]+mix(yf*axisY.y+zf*axisZ.y,b[1]-port.root[1],w),
+        p[2]+mix(yf*axisY.z+zf*axisZ.z,b[2]-port.root[2],w));
       alpha.push(.92);
       if(i){
         const a=(i-1)*sides+j,b=(i-1)*sides+(j+1)%sides;

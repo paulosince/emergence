@@ -62,13 +62,19 @@ export function distribuirCornetas(feixe,paths){
 // The first section is a division of the whole common skin, not three
 // small holes drilled in an otherwise unused cap. Every triangle in the
 // frontal cap belongs to exactly one visible outlet's footprint.
+export const PROPORCAO_DIAMETRO_SUBFEIXE=.95;
+export function patamarDoSubfeixe(d){
+  return curva((d-.25)/.79)*(1-curva((d-1.79)/.99));
+}
 export function dividirFrenteDoBulbo(feixe,paths){
   if(!paths.length)return [];
   const {sinal,bulbo,perfil,lados,malha}=feixe;
   const ultimo=perfil.length-1;
   const prox=d=>perfil.reduce((a,p,i)=>Math.abs((p.x-bulbo)*sinal-d)<
     Math.abs((perfil[a].x-bulbo)*sinal-d)?i:a,0);
-  const anel=prox(-1.31), centro=perfil[anel];
+  const anel=prox(-1.94), centro=perfil[anel];
+  const raioAntes=perfil[prox(-3.38)].r;
+  const raioSubfeixe=raioAntes*PROPORCAO_DIAMETRO_SUBFEIXE;
   const lanes=paths.map(path=>{
     const [,y,z]=pontoNoPlano(path.points,feixe.boca,sinal);
     return {path,ang:(Math.atan2(z-centro.z,y-centro.y)+tau)%tau};
@@ -111,13 +117,18 @@ export function dividirFrenteDoBulbo(feixe,paths){
     const root=[centro.x,centro.y+escala*centro.r*dy,centro.z+escala*centro.r*.93*dz];
     const [,y,z]=pontoNoPlano(path.points,root[0],sinal),delta=[root[1]-y,root[2]-z];
     const resto=(feixe.boca-root[0])*sinal;
+    // A largura é individual. O afastamento dos centros, calculado
+    // para o menor ângulo entre setores, abre espaço para todos.
+    const menorPasso=Math.floor(passo)*tau/lados;
+    const radial=lanes.length===1?0:1.085*raioSubfeixe/Math.sin(menorPasso/2);
+    const alvoY=centro.y+radial*dy,alvoZ=centro.z+radial*dz;
     const visual=(x,y,z)=>{
       const d=(x-root[0])*sinal;
       const w=d<0?curva((d+2.8)/2.8):1-curva((d-.46)/Math.max(.01,resto-.50));
-      const lateral=d>0?.14*(1-Math.exp(-d/.31))*(1-curva(d/1.4)):0;
-      return [x,y+(delta[0]+lateral*dy)*w,z+(delta[1]+lateral*dz)*w];
+      const aberto=curva((d-.03)/.98)*(1-curva((d-2.69)/.86));
+      return [x,mix(y+delta[0]*w,alvoY,aberto),mix(z+delta[1]*w,alvoZ,aberto)];
     };
-    return {path,triangulos,frente:true,anel,setor:[j0,j1],rBase,root,visual,
+    return {path,triangulos,frente:true,anel,setor:[j0,j1],rBase,raioAntes,raioSubfeixe,root,visual,
       borda:b.map(i=>val(position,i)),normais:b.map(i=>val(normal,i))};
   });
 }

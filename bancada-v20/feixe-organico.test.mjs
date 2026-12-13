@@ -94,7 +94,7 @@ for(const side of [0,1])test(`subfeixes · ouvido ${side}: agrupamento conserva 
   assert.equal(new Set(grupos.flat()).size,64);
   assert.ok(teste64.every(p=>grupos.flat().includes(p)));
 });
-import {dividirFrenteDoBulbo} from './cornetas-feixe.js';
+import {dividirFrenteDoBulbo,patamarDoSubfeixe} from './cornetas-feixe.js';
 for(const side of [0,1])test(`lado ${side}: a partição usa toda a frente do bulbo sem sobrepor bases`,()=>{
   const dados=envelopeCpro(ref,atlas.cochleae_mm[side],atlas.nuclei_mm[side],side,eixosNucleo(atlas.cn_reference_mm3)[0]);
   const m={
@@ -109,6 +109,13 @@ for(const side of [0,1])test(`lado ${side}: a partição usa toda a frente do bu
     const portas=dividirFrenteDoBulbo(feixe,paths.slice(0,n));
     assert.equal(portas.length,n);
     const todos=portas.flatMap(p=>p.triangulos);
+    assert.equal(patamarDoSubfeixe(1.20),1);
+    const centros=portas.map(p=>{
+      assert.ok(Math.abs(p.raioSubfeixe/p.raioAntes-.95)<1e-12);
+      return p.visual(p.root[0]+1.20*feixe.sinal,p.root[1],p.root[2]);
+    });
+    for(let a=0;a<centros.length;a++)for(let b=0;b<a;b++)
+      assert.ok(Math.hypot(...centros[a].map((v,i)=>v-centros[b][i]))>2*portas[0].raioSubfeixe);
     const inicio=portas[0].anel*feixe.lados*6;
     assert.equal(todos.length,(original.count-inicio)/3);
     assert.deepEqual(todos.slice().sort((a,b)=>a-b),
