@@ -5,7 +5,8 @@ import {campoDosTrajetos} from './pele-adaptativa-v205.mjs';
 const r=new URL('./v204-resultado/',import.meta.url),m=JSON.parse(readFileSync(new URL('manifesto.json',r)));
 for(const l of m.lados){
  const trails=l.arquivos.flatMap(p=>{const b=gunzipSync(readFileSync(new URL(p.url,r)));return lerUprosVisuais(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),l,p);});
- const g=campoDosTrajetos(trails),[nx,ny,nz]=g.n;
+ for(const resolucao of [76,102,140]){
+ const g=campoDosTrajetos(trails,{resolucao}),[nx,ny,nz]=g.n;
  const a=[];
  for(let x=4;x<nx-4;x+=4){
   const seen=new Set();let sizes=[];
@@ -20,5 +21,6 @@ for(const l of m.lados){
   }
   a.push([Number((g.origem[0]+x*g.passo[0]).toFixed(2)),sizes.sort((a,b)=>b-a).slice(0,12)]);
  }
- console.log('lado',l.lado,'passo',g.passo,'componentes por seção (em células)',JSON.stringify(a));
+ console.log('lado',l.lado,'resolucao',resolucao,'passo',g.passo,'componentes por seção (em células)',JSON.stringify(a));
+ }
 }

@@ -5,14 +5,14 @@ const corners=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
 const tets=[[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6],[0,5,1,6]];
 const iso=.33, NEVER=1e9;
 
-export function campoDosTrajetos(trilhas){
+export function campoDosTrajetos(trilhas,{resolucao=51}={}){
   if(!trilhas.length)return null;
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(const {xyz} of trilhas)for(let j=0;j<xyz.length;j++){
     const k=j%3,v=xyz[j];lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);
   }
   // Resolution and smoothing are display scale only, never a diameter in the model.
-  const transversal=Math.max(.50,hi[1]-lo[1],hi[2]-lo[2])/51;
+  const transversal=Math.max(.50,hi[1]-lo[1],hi[2]-lo[2])/resolucao;
   const passo=[Math.max(transversal,(hi[0]-lo[0])/112),transversal,transversal];
   const n=lo.map((v,k)=>Math.ceil((hi[k]-v)/passo[k])+9);
   const origem=lo.map((v,k)=>v-4*passo[k]);
