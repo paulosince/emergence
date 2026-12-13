@@ -236,7 +236,7 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 let registro204, regioesAntes204;
 async function carregar204(adaptar=false){
-  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=2");
+  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=3");
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
   const fabricar=adaptar?(await import("./pele-adaptativa-v205.mjs?v=1")).peleDosTrajetos:null;

@@ -1,4 +1,4 @@
-import {lerUprosVisuais} from "./upros-visual.mjs?v=1";
+import {lerUprosVisuais} from "./upros-visual.mjs?v=2";
 import {montarSubfeixes} from "./subfeixes-cpro.js?v=v204";
 import {materialFeixe} from "./feixe-organico.js?v=v204";
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
