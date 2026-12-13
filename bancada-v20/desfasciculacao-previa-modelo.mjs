@@ -1,3 +1,4 @@
+import {aberturaLocal} from "./abertura-local.mjs?v=1";
 import {montarDesfasciculacao} from "../toy-experiments/v20/rodada-oficial/visual/desfasciculacao.mjs?v=444-4555";
 const cap=Array.from({length:64},(_,i)=>i===23?445:200);
 const distance=(a,b)=>Math.hypot(...a.map((v,k)=>v-b[k]));
@@ -24,6 +25,7 @@ export function exemploDesfasciculacao(modo){
   function ramificar(n,p,r,depth=0){
     if(depth>=maximo||(!dentro&&n.tipo==="Cpro")||n.tipo==="Upro")return;
     const stage=depth+1;
+    const centro=[1,2].map(k=>n.filhos.reduce((a,f)=>a+f.ancora_mm[k],0)/n.filhos.length);
     n.filhos.forEach((f,i)=>{
       const bruto=f.ancora_mm;
       const peso=lerp(.63,1,stage/maximo),hint=(i-(n.filhos.length-1)/2)*.036;
@@ -37,8 +39,10 @@ export function exemploDesfasciculacao(modo){
       const controles=[raiz,
         [raiz[0]+dx*.26,lerp(p[1],q[1],.41),lerp(p[2],q[2],.38)],
         [q[0]-dx*.24,lerp(p[1],q[1],.86),lerp(p[2],q[2],.89)],q];
+      const lateral=[bruto[1]-centro[0],bruto[2]-centro[1]];
+      const norma=Math.hypot(...lateral)||1;
       canos.push({stage,controles,base:n.filhos.length===1?r:r*.70,
-                  ponta:afunila,d,folha:ultimo});
+                  ponta:afunila,d,folha:ultimo,lado:lateral.map(v=>v/norma),amplitude:Math.min(r*1.38,dx*.27)});
       contagens[stage]++;
       ramificar(f,q,afunila,stage);
     });
@@ -49,4 +53,10 @@ export function exemploDesfasciculacao(modo){
 export function pontoCubico([a,b,c,d],t){
   const s=1-t;
   return a.map((x,k)=>s**3*x+3*s*s*t*b[k]+3*s*t*t*c[k]+t**3*d[k]);
+}
+
+export function pontoCano(c,t){
+  const p=pontoCubico(c.controles,t);
+  const a=aberturaLocal(t,.16,c.amplitude,.38,.94);
+  return [p[0],p[1]+a*c.lado[0],p[2]+a*c.lado[1]];
 }

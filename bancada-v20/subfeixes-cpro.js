@@ -1,7 +1,7 @@
-import {instalarPeleContinua} from "./pele-continua-cpro.js?v=3";
+import {instalarPeleContinua} from "./pele-continua-cpro.js?v=4";
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
-import {distribuirCornetas,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=4";
+import {distribuirCornetas,pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=5";
 import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
 
 const tau=2*Math.PI;

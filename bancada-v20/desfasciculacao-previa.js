@@ -1,4 +1,4 @@
-import {exemploDesfasciculacao,pontoCubico} from "./desfasciculacao-previa-modelo.mjs?v=1";
+import {exemploDesfasciculacao,pontoCano} from "./desfasciculacao-previa-modelo.mjs?v=2";
 import {luzDaMembrana,suave} from "./feixe-organico.js?v=escalonado2";
 const cdn="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 let ativa=null;
@@ -37,7 +37,7 @@ function mesh(T,canos,corpo,inicio){
   }
   for(const c of canos){
     const steps=c.folha?12:21;
-    const pts=Array.from({length:steps+1},(_,i)=>pontoCubico(c.controles,i/steps));
+    const pts=Array.from({length:steps+1},(_,i)=>pontoCano(c,i/steps));
     if(!c.folha){
       const last=pts.at(-1);
       const along=last.map((v,k)=>v-pts.at(-2)[k]),norm=Math.hypot(...along);
@@ -67,15 +67,14 @@ function modoGrafico(stage){
     const bulb=node("path",{d:"M56 181 C103 168 138 140 187 150 C229 160 242 230 198 244 C146 248 115 208 56 207 Z",fill:"#32617b"});
     const g=node("g",{fill:"none","stroke-linecap":"round"});
     for(const c of cords){
-      const line=c.controles.map(proj);
       if(c.folha){
-        const [a,b,d,e]=line;
-        g.append(node("path",{d:`M${a[0]},${a[1]} C${b[0]},${b[1]} ${d[0]},${d[1]} ${e[0]},${e[1]}`,
-          stroke:"#70b2c9","stroke-width":model.dentro?1.15:3.1,opacity:.76}));
+        const linha=Array.from({length:15},(_,i)=>proj(pontoCano(c,i/14)));
+        const d=linha.map(([x,y],i)=>`${i?"L":"M"}${x},${y}`).join(" ");
+        g.append(node("path",{d,stroke:"#70b2c9","stroke-width":model.dentro?1.15:3.1,opacity:.76}));
         continue;
       }
       for(let k=0;k<14;k++){
-        const t=k/14,u=(k+1)/14, a=pontoCubico(line,t),b=pontoCubico(line,u);
+        const t=k/14,u=(k+1)/14, a=proj(pontoCano(c,t)),b=proj(pontoCano(c,u));
         if(!Number.isFinite(a[0]))continue;
         const width=Math.max(.52,98*(c.ponta+(c.base-c.ponta)*(1-t)**2.6));
         g.append(node("path",{d:`M${a[0]},${a[1]} L${b[0]},${b[1]}`,

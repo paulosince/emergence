@@ -1,4 +1,5 @@
-import {montarSubfeixes} from "./subfeixes-cpro.js?v=7";
+import {abrirRamoPai} from "./abertura-local.mjs?v=1";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=8";
 import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=pele-continua1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
@@ -46,6 +47,17 @@ export function validarCrescimento(r){
      (r.extensions!=null&&(!Array.isArray(r.extensions)||!r.extensions.every(e=>
        Number.isInteger(e.unit)&&r.units[e.unit]&&ordered(e.points,4)&&e.points.length>0&&e.points[0][0]>=r.units[e.unit][0]))))
     throw Error("Registro da formação inválido");
+  if(r.ramificacoes!=null){
+    const trilhas=r.paths.map(p=>p.points);
+    if(!Array.isArray(r.ramificacoes))throw Error("Registro de ramos inválido");
+    for(const ramo of r.ramificacoes){
+      if(!Number.isInteger(ramo?.pai)||!trilhas[ramo.pai]||
+         !ordered(ramo.points,4)||!ramo.points.length||
+         !abrirRamoPai(ramo.points,trilhas[ramo.pai],1))
+        throw Error("O ramo precisa de pai anterior e origem já percorrida");
+      trilhas.push(ramo.points);
+    }
+  }
   return r;
 }
 export function upper(rows,t){
@@ -333,7 +345,7 @@ export function replayCrescimento(v,group,r,feixes){
   const palette=[".52,.57,.96",".55,.85,.72",".83,.52,.63",".92,.64,.29",".64,.53,.86"];
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
-  const temUintCiano=Boolean(tip203||r.extensions?.length);
+  const temUintCiano=Boolean(tip203||r.extensions?.length||r.ramificacoes?.length);
   const unitCoat=temUintCiano?shell.clone():shell;
   const cyan=tip203?unitCoat:null;
   if(temUintCiano){
@@ -361,19 +373,49 @@ export function replayCrescimento(v,group,r,feixes){
     for(const [path,visual] of arvore.sinais)porSinal.set(path,visual);
     return {arvore};
   });
-  const wires=[...r.paths,...(r.extensions??[])].map((path,i)=>{
-    const {points:p,side}=path,porta=porCaminho.get(path);
-    const extending=i>=r.paths.length;
+  const trilhasRamificadas=[...r.paths];
+  for(const ramo of r.ramificacoes??[]){
+    const pai=trilhasRamificadas[ramo.pai];
+    const curva=abrirRamoPai(ramo.points,pai.source??pai.points,displayRadius*.82);
+    if(!curva)throw Error("Origem de ramo sem contato no registro");
+    const mapa=porCaminho.get(pai)?.visual;
+    const p=curva.raiz;
+    const desenhada=pai.ramo?pai.mapPoint(p):mapa?mapa(...p):p;
+    const recuo=desenhada.map((v,j)=>v-p[j]);
+    const tempoOrigem=ramo.points[0][0], final=ramo.points.at(-1)[0];
+    const visual=(xyz,i,f,t)=>{
+      const delta=final>tempoOrigem?1-suave(tempoOrigem,final,t):0;
+      return curva.deslocar(xyz,i,f).map((v,k)=>v+recuo[k]*delta);
+    };
+    // Samples are interpolated on recorded segments only, with the same
+    // times. Physical coordinates stay in source and are never rewritten.
+    const points=ramo.points.flatMap((p,i)=>{
+      const q=ramo.points[i+1],out=[[p[0],...visual(p.slice(1),i,0,p[0])]];
+      if(q&&q[0]>p[0])for(let f=.125;f<1;f+=.125){
+        const x=p.map((v,k)=>v+(q[k]-v)*f);
+        out.push([x[0],...visual(x.slice(1),i,f,x[0])]);
+      }
+      return out;
+    });
+    const mapPoint=xyz=>{
+      const sourceIndex=ramo.points.findIndex(p=>Math.hypot(...xyz.map((x,k)=>x-p[k+1]))<=1e-8);
+      return sourceIndex<0?xyz:visual(xyz,sourceIndex,0,ramo.points[sourceIndex][0]);
+    };
+    trilhasRamificadas.push({points,source:ramo.points,ramo:true,mapPoint});
+  }
+  const wires=[...trilhasRamificadas,...(r.extensions??[])].map((path,i)=>{
+    const {points:p,side,ramo}=path,porta=porCaminho.get(path);
+    const extending=i>=trilhasRamificadas.length;
     // A recorded dendritic projection reads as a fine process, not another Upro.
     // Match the occupied capsule even at the thickest point of the illustrative folds.
     const shaftRadius=corrected&&!extending?Math.min(displayRadius,r.shaft_radius_mm/1.165):displayRadius;
     const saida=tip203&&!extending&&Number.isFinite(feixes?.[side]?.boca)?{...feixes[side],sinal:side?-1:1}:null;
-    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1,saida,porta);
-    const coat=extending?unitCoat:benchmarkCollision?new T.ShaderMaterial({
+    const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : ramo ? .82 : 1),r.world==="local-fixture"?16:10,extending||Boolean(ramo),r.world==="local-fixture"&&!extending?5:1,saida,porta);
+    const coat=extending||ramo?unitCoat:benchmarkCollision?new T.ShaderMaterial({
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
     }):(cyan??shell);
-    const smooth=Boolean(tip203)&&!extending;
+    const smooth=Boolean(tip203)&&!extending&&!ramo;
     let shaftCoat=coat;
     if(smooth){
       const pos=w.geometry.getAttribute("position").count;
@@ -389,10 +431,10 @@ export function replayCrescimento(v,group,r,feixes){
           .replace("gl_FragColor=membrana(n,v);","gl_FragColor=membrana(n,v);gl_FragColor.a*=.92*smoothstep(0.,.045,vEmergencia);");
     }
     const tube=new T.Mesh(w.geometry,shaftCoat), tip=new T.Mesh(!extending&&tip203?tip203:tipGeometry,coat);
-    if(extending)tip.scale.setScalar(.34);
+    if(extending||ramo)tip.scale.setScalar(extending?.34:.82);
     else if(corrected)tip.scale.setScalar(Math.min(1,r.shaft_radius_mm/displayRadius));
     tube.frustumCulled=false;tip.visible=false;layer.add(tube,tip);
-    const filaments=extending||benchmarkCollision||r.fixture==="v203-auditivo"?null:new T.Group();
+    const filaments=extending||ramo||benchmarkCollision||r.fixture==="v203-auditivo"?null:new T.Group();
     const cone=filaments?new T.Mesh(growthCone,shell):null;
     if(filaments){
       cone.visible=false;layer.add(cone);

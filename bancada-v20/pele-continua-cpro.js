@@ -1,7 +1,8 @@
+import {aberturaLocal} from "./abertura-local.mjs?v=1";
 // Somente observador do piloto. Um corte curto e contínuo substitui o
 // empilhamento de cascas no bulbo. Nenhuma coordenada física é regravada.
 import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
-import {pontoNoPlano} from "./cornetas-feixe.js?v=4";
+import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
 const TAU=Math.PI*2, N=48, mist=(a,b,t)=>a+(b-a)*t;
 export function perfilEmX(feixe,x){
   const {perfil,sinal}=feixe;
@@ -135,9 +136,8 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados){
         const leque=radial*(1+(.92+.13*i)*suave(.35,Math.max(3.5,(boca-corte)*sinal*.48),d));
         // A corneta nasce na mesma seção e vira para fora logo depois.
         // A derivada no encaixe é zero; a inclinação aparece ao sair dele.
-        const span=(boca-corte)*sinal,q=Math.max(0,d)*1.42;
-        const virada=dirs.length===1?0:(1-(1+q)*Math.exp(-q))
-          *Math.min(3.85,span*.32)*(1-suave(Math.min(3.1,span*.24),span*.83,d));
+        const span=(boca-corte)*sinal;
+        const virada=dirs.length===1?0:aberturaLocal(d,1/1.42,Math.min(3.85,span*.32),Math.min(3.1,span*.24),span*.83);
         const osc=.14*raio*Math.sin(d*.61+i)*suave(1.3,3.8,d);
         return [x,c.y+mist(root[1]-centro.y,leque*dy+osc*dz,abertura)+virada*dy,
           c.z+mist(root[2]-centro.z,leque*dz-osc*dy,abertura)+virada*dz];

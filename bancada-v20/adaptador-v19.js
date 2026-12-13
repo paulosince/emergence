@@ -268,7 +268,7 @@ export async function createScene(placeholder) {
     },
     async setGrowth(trace){
       if(!atlasActive||!atlas)throw Error("Mapa indisponível para o registro");
-      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=direcao-corneta1":"./crescimento-replay.js?v=direcao-corneta1");
+      const {replayCrescimento}=await import(trace.fixture==="v203-auditivo"?"./crescimento-replay.js?v=abertura-local1":"./crescimento-replay.js?v=abertura-local1");
       const local=trace.world==="local-fixture";
       const next=replayCrescimento(v,local?cena:atlas.group,trace,atlas.regioesFeixe);
       growth?.dispose();growth=next;transduction=null;

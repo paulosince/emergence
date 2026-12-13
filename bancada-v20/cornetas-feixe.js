@@ -1,3 +1,4 @@
+import {aberturaLocal} from "./abertura-local.mjs?v=1";
 // Acabamento do observador V20.3: cada abertura toma faces distintas da pele
 // do bulbo. A borda é compartilhada, não uma corneta desenhada por cima.
 const mix=(a,b,t)=>a+(b-a)*t, tau=Math.PI*2;
@@ -53,8 +54,13 @@ export function distribuirCornetas(feixe,paths){
       const restante=(feixe.boca-root[0])*sinal;
       const inicio=Math.min(.46,restante*.28),fim=Math.max(inicio+.005,restante*.94);
       const w=d<0?curva((d+2.8)/2.8):(1-curva((d-inicio)/(fim-inicio)));
-      const abre=d>0?(feixe.abertura??.19)*(1-Math.exp(-d/.23))*(1-curva((d-.57)/1.36)):0;
-      return [x,y+(delta[0]+abre*n[1])*w,z+(delta[1]+abre*n[2])*w];
+      // Along any nested sleeve the side outlet turns away from the
+      // parent's axis; its axial sibling can continue toward the mouth.
+      const escala=Math.min(.38,restante*.15,Math.max(.035,perfil[im].r*.93));
+      const fimVirada=Math.min(restante*.88,escala*7);
+      const transversal=Math.hypot(n[1],n[2])||1;
+      const abre=aberturaLocal(d,escala,escala*3.35,Math.min(escala*2.05,fimVirada*.46),fimVirada)/transversal;
+      return [x,y+delta[0]*w+abre*n[1],z+delta[1]*w+abre*n[2]];
     };
     return {path,face,root,visual,raioTransicao:feixe.raioTransicao,borda:border.map(i=>val(pos,i)),normais:border.map(i=>val(normal,i))};
   });
