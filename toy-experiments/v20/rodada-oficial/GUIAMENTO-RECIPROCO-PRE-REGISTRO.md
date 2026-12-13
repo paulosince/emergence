@@ -71,3 +71,20 @@ A implementação atual cobre um contato e o retorno ao campo local,
 não instala transporte multissalto nem define como o alcance da onda
 varia em rede. Tampouco fecha leis quantitativas, deslocamento, Tiamat
 ou constituição de Uints. Testes de contrato não são resultados do áudio.
+
+### Continuidade e exclusão no crescimento distal
+
+A entrada da condução agora pode ser gerada pela geometria no mesmo
+lote causal. Uma proposta começa na ponta física anterior, passa pela
+máscara fornecida pela rodada e é comparada com os trechos existentes e
+as outras propostas. O teste usa distância contínua entre segmentos,
+inclusive cruzamento no interior, não apenas distância entre pontas.
+A malha de busca é um índice, não uma escala de decisão. A vizinhança
+imediata ao longo do próprio cabo é isenta por continuidade, mas a ponta
+não pode retornar sobre o trecho pai. Propostas simultâneas em conflito
+são retidas; essa política conservadora não afirma precedência biológica
+e deve permanecer registrada, inclusive quando houver empates. Não se
+escolhe vencedor por ordem do arquivo ou ID. Este contrato não define
+raios, passo, proposta direcional, nascimento ou bifurcações; não
+substitui a máscara do atlas nem garante exclusão contra trechos
+intrafeixe ainda não registrados no produtor.
