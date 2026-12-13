@@ -54,3 +54,20 @@ A dose agendada usa posição e instante de chegada explícitos. Se a porta muda
 [`pcrt/conducao_distal.py`](pcrt/conducao_distal.py) instala só as bocas cujo registro UPRO v1 confirma abertura, no instante do próprio registro, e mede o comprimento real dos trechos aceitos na cena. Recebe a incidência de `BOCA` como entrada **para percorrer** o trecho distal. No horário previsto de alcance, lê novamente a posição e o comprimento disponíveis. Se já houve avanço físico, a incidência segue em percurso até o novo alcance; ela não emite na coordenada antiga por causa de uma previsão desatualizada. O relógio guarda uma próxima verificação por tronco, não uma agenda de todos os pulsos a cada passo. As magnitudes continuam independentes. O índice da origem é usado somente para localizar o próprio trajeto e não está no pulso espacial de saída. Velocidade sem valor padrão, distinta do crescimento e da velocidade do atlas.
 
 Se o horário de avanço coincidir exatamente com alcance, registra-se o empate separadamente e não se força uma liberação. Antes da execução oficial é preciso fixar explicitamente o tratamento dos empates caso ocorram; não interpretar empate omitido como ausência biológica de emissão. Um passo sem predecessor contíguo falha em vez de inventar distância ou pular espaço. O contrato termina na ponta de um tronco, não implementa Tiamat, apreensão por Uint, a geometria viva que decide cada passo, nem emissão de volta de Ustr. Testes de integração com a captação confirmam ordem, atraso e conservação de pulsos; os números são instrumentais e não são resultado experimental.
+
+### Integração causal da ida e do retorno local
+
+A captação de ponta em posição confirmada pode alimentar um contato existente
+por uma conversão local explícita. O envio usa apenas a dose que realmente
+chegou pelo campo; recepções pela rede e o retorno extracelular não são
+realimentados automaticamente. Atrasos de transporte são os do contato.
+Uma leitura seletiva habilita emissão posterior na posição da porta no
+momento de produção. Sem porta, não há emissão. O retorno é um segundo
+campo: a ponta pode amostrar a concentração na posição atual e na sua
+microvizinhança, mas não lê a identidade, a posição exata do emissor,
+nem um vetor que indique o destino. Concentração fora do suporte é nula
+e o efeito a distância depende do meio, não de endereço ou alvo no pulso.
+A implementação atual cobre um contato e o retorno ao campo local,
+não instala transporte multissalto nem define como o alcance da onda
+varia em rede. Tampouco fecha leis quantitativas, deslocamento, Tiamat
+ou constituição de Uints. Testes de contrato não são resultados do áudio.

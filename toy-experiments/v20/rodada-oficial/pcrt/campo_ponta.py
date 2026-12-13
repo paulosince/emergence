@@ -90,6 +90,10 @@ class IndicePortas:
                         if d <= self._raio:
                             yield chave, pos, d
 
+    def localizar(self, corpo, porta):
+        """Posição atual da porta no atlas. Não consulta sua história."""
+        return self._portas.get((corpo, porta))
+
     def receber(self, pulso):
         """Se a porta mudou, não deposita a dose antiga no novo lugar.
 
