@@ -1,6 +1,6 @@
 # EMERGENCE V20: desfasciculação visual do feixe
 
-**Decisão aprovada em 13/12/2026:** 444 até as Cpros; 4555 dentro de cada Cpro. Esses números limitam as saídas visíveis de um invólucro. Não limitam nascimentos, crescimento, conexões nem ramos de uma Upro.
+**Decisão aprovada em 13/12/2026 às 14h27 (São Paulo):** 4–4–4 até as Cpros; 7–8–8 dentro de cada Cpro. São no máximo seis níveis de divisão, com no máximo quatro saídas na primeira junção do feixe. Esses números limitam as saídas visíveis de um invólucro. Não limitam nascimentos, crescimento, conexões nem ramos de uma Upro.
 
 ## Nome
 
@@ -13,9 +13,9 @@ O critério é simples: se dois elementos já existiam e só deixam de compartil
 | Trecho | Máximo de filhos por nível | Capacidade acumulada |
 | --- | --- | --- |
 | Bulbo até as Cpros | 4 / 4 / 4 | 4 / 16 / 64 |
-| Dentro de **cada** Cpro, até as Upros | 4 / 5 / 5 / 5 | 4 / 20 / 100 / 500 |
+| Dentro de **cada** Cpro, até as Upros | 7 / 8 / 8 | 7 / 56 / 448 |
 
-As **500** são vagas do desenho, não o total de Upros da faixa. A tabela de capacidade da V18 vale para cada faixa: de 199 a 445 posições possíveis. A faixa de 730,6 Hz tem 445; as 64 somam 21.731 por cóclea. O replay só desenha o que o traço registrou. Nem uma posição possível nem a primeira incidência positiva, sozinha, conta como nascimento ou saída.
+As **448** são vagas do desenho, não o total de Upros da faixa. A tabela de capacidade da V18 vale para cada faixa: de 199 a 445 posições possíveis. A faixa de 730,6 Hz tem 445; as 64 somam 21.731 por cóclea. O replay só desenha o que o traço registrou. Nem uma posição possível nem a primeira incidência positiva, sozinha, conta como nascimento ou saída.
 
 ## Como montar e mostrar
 
@@ -36,7 +36,7 @@ ceil) filhos; nunca passar do teto daquele nível. Havendo folga, preferir conse
 
 ## Referências neurobiológicas primárias
 
-- [Wolman et al. (2007), interação axônio–axônio no peixe-zebra](https://pmc.ncbi.nlm.nih.gov/articles/PMC6672970/): observação in vivo de axônios agrupando-se e deixando o trajeto compartilhado. Sustenta a distinção entre fasciculação e desfasciculação, não os tetos 444 ou 4555.
+- [Wolman et al. (2007), interação axônio–axônio no peixe-zebra](https://pmc.ncbi.nlm.nih.gov/articles/PMC6672970/): observação in vivo de axônios agrupando-se e deixando o trajeto compartilhado. Sustenta a distinção entre fasciculação e desfasciculação, não os tetos 4–4–4 ou 7–8–8.
 - [Lu et al. (2014), bifurcação auditiva em camundongo](https://pmc.ncbi.nlm.nih.gov/articles/PMC4256264/): acompanha a bifurcação de um mesmo axônio do gânglio espiral e a distingue da formação de colaterais. É o contraste com a separação de um feixe de unidades já existentes.
 
 **Código de referência:** [planejador](visual/desfasciculacao.mjs) e [testes](visual/desfasciculacao.test.mjs).

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
 import test from "node:test";
-import {montarDesfasciculacao,visivelEm,TETOS_CPRO,TETOS_UPRO} from "./desfasciculacao.mjs";
+import {montarDesfasciculacao,visivelEm,TETOS_CPRO,TETOS_UPRO,capacidadeAcumulada} from "./desfasciculacao.mjs";
 const json=f=>JSON.parse(gunzipSync(readFileSync(new URL(f,import.meta.url))));
 const base="../../../../bancada-v20/";
 const v203=json(base+"v203r1-auditivo.json.gz");
@@ -50,4 +50,24 @@ test("sem saída antes da hora, sem mudar identidade ao avançar ou recuar",()=>
   assert.deepEqual(a,visivelEm(n,1.3));
   assert.throws(()=>montarDesfasciculacao([r,r],cap),/duplicada/);
   assert.throws(()=>montarDesfasciculacao([{...r,ponto:445}],cap),/registro válido/);
+});
+
+test("4–4–4 | 7–8–8: seis níveis no máximo, sem preencher níveis artificiais",()=>{
+  assert.deepEqual(TETOS_CPRO,[4,4,4]);
+  assert.deepEqual(TETOS_UPRO,[7,8,8]);
+  assert.deepEqual(capacidadeAcumulada(TETOS_UPRO),[7,56,448]);
+  const faixa=cap.indexOf(445);
+  assert(faixa>=0);
+  const registros=Array.from({length:445},(_,ponto)=>({lado:0,faixa,ponto,
+    ancora_mm:[0,ponto/445,Math.sin(ponto)],nasceu_s:0,saiu_s:1}));
+  const [umFeixe]=montarDesfasciculacao(registros,cap);
+  const niveis=[];
+  let fronteira=[umFeixe.filhos[0]];
+  while(fronteira.some(n=>n.filhos)){
+    fronteira=fronteira.flatMap(n=>n.filhos??[n]);
+    niveis.push(fronteira.length);
+  }
+  assert.deepEqual(niveis,[7,56,445]);
+  const [uma]=montarDesfasciculacao(registros.slice(0,1),cap);
+  assert.equal(uma.filhos[0].filhos[0].tipo,"Upro");
 });
