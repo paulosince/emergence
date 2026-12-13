@@ -1,0 +1,37 @@
+name: V20.5 · Verificar geometria do replay
+on:
+  push:
+    branches: [v20-5-feixes]
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar contorno sem árvore e preservar a série gravada
+        run: |
+          set -euo pipefail
+          node --test bancada-v20/pele-adaptativa-v205.test.mjs
+          for path in bancada-v20/replay.js bancada-v20/crescimento-v204.mjs opening.js v18-controls.js; do node --check "$path"; done
+          git fetch --no-tags --depth=1 origin 4a4a484da8fa56a969471dcdd0d202854c9ba2c6
+          git diff --exit-code FETCH_HEAD -- bancada-v20/v204-resultado
+      - name: Testar as duas versões no atlas móvel
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw-v205" playwright@1.51.1 three@0.160.0 pngjs@7.0.0
+          "$RUNNER_TEMP/pw-v205/node_modules/.bin/playwright" install --with-deps chromium
+          python -m http.server 8851 > "$RUNNER_TEMP/site-v205.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          NODE_PATH="$RUNNER_TEMP/pw-v205/node_modules" node bancada-v20/smoke-v205.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v20-5-capturas-mobile
+          path: ${{ runner.temp }}/v205-mobile-*.png
+          if-no-files-found: warn

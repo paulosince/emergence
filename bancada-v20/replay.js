@@ -235,18 +235,19 @@ function adapt(run){
 }
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 let registro204, regioesAntes204;
-async function carregar204(){
-  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=1");
+async function carregar204(adaptar=false){
+  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=2");
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
-  return {registro:await registro204,criar:criarCamadaUpros};
+  const fabricar=adaptar?(await import("./pele-adaptativa-v205.mjs?v=1")).peleDosTrajetos:null;
+  return {registro:await registro204,criar:(...args)=>criarCamadaUpros(...args,fabricar)};
 }
 function state(){
   if(model?.integral){
     const a=model.integral.lados.map(x=>x.auditoria),f=new Intl.NumberFormat("pt-BR");
-    return {time:t,duration:model.duration,playing,title:"V20.4 · Crescimento das Upros",
+    return {time:t,duration:model.duration,playing,title:model.versao==="v20.5"?"V20.5 · Feixes pelo traçado":"V20.4 · Crescimento das Upros",
       credit:`Nascidas: ${f.format(a[0].nascidas)} E / ${f.format(a[1].nascidas)} D. Na saída: ${f.format(a[0].saidas)} E / ${f.format(a[1].saidas)} D. Sala: robô a 0,6 m e 1,4 m das caixas. Pele visual do feixe e trajetos auditados até a boca das Cpros, sem áudio.`,
-      source:"v20.4",loading:false,sound:false,audioPlaying:false,audioError:false,
+      source:model.versao,loading:false,sound:false,audioPlaying:false,audioError:false,
       atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   }
   const info=ensaios.get(key);
@@ -411,13 +412,13 @@ async function choose(next,version){
     model=null;key=next;t=0;audioError=false;
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
-    if(version!=="v20.4"&&regioesAntes204!==undefined){atlasRegions=regioesAntes204;regioesAntes204=undefined;}
+    if(version!=="v20.4"&&version!=="v20.5"&&regioesAntes204!==undefined){atlasRegions=regioesAntes204;regioesAntes204=undefined;}
     scene.setAtlasRegions(atlasRegions);syncLayers(false);scene.show(true);
-    if(version==="v20.4"){
-      const {registro,criar}=await carregar204();if(n!==token)return;
+    if(version==="v20.4"||version==="v20.5"){
+      const {registro,criar}=await carregar204(version==="v20.5");if(n!==token)return;
       scene.setIntegral(registro,criar);
       regioesAntes204??=atlasRegions;atlasRegions=false;scene.setAtlasRegions(false);
-      model={integral:registro.manifesto,growth:true,duration:Math.max(60.1,registro.ultimo)};
+      model={versao:version,integral:registro.manifesto,growth:true,duration:Math.max(60.1,registro.ultimo)};
       audio.removeAttribute("src");audio.load();t=model.duration;show();
     }else if(version==="v20"){
       dom("#coclea").disabled=!webgl||!scene.focusCochlea;
@@ -562,7 +563,7 @@ dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.6
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 const initialView=params.get("mapa")==="sdom"?"sdom-mapa":registry.inicial;
 const requestedVersion=params.get("versao");
-const initialVersion=["v20","v20.1","v20.2","v20.3","v20.4"].includes(requestedVersion)?requestedVersion:undefined;
+const initialVersion=["v20","v20.1","v20.2","v20.3","v20.4","v20.5"].includes(requestedVersion)?requestedVersion:undefined;
 try{
   await choose(initialView,webgl?initialVersion:initialVersion&&"v20");
 }catch(err){
@@ -608,12 +609,12 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
   },
   mostrarTrilhas204(interno){if(model?.integral)scene.modoIntegral(interno);},
   mostrarOuvido204(lado){if(model?.integral&&[0,1,null].includes(lado))scene.mostrarOuvidoIntegral(lado);},
-  version(){return model?.integral?"v20.4":model?.auditivo?"v20.3":model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},
+  version(){return model?.integral?model.versao:model?.auditivo?"v20.3":model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},
   async selectVersion(version){
-    if(!["v20","v20.1","v20.2","v20.3","v20.4"].includes(version))throw Error("Versão indisponível");
+    if(!["v20","v20.1","v20.2","v20.3","v20.4","v20.5"].includes(version))throw Error("Versão indisponível");
     if(version!=="v20"){
       if(!webgl)throw Error("A bancada requer WebGL");
-      await (version==="v20.4"?carregar204():version==="v20.3"?prepararAuditivo():version==="v20.2"?prepareNascimento():prepareDisputes());
+      await (["v20.4","v20.5"].includes(version)?carregar204(version==="v20.5"):version==="v20.3"?prepararAuditivo():version==="v20.2"?prepareNascimento():prepareDisputes());
     }
     growthError=false;pilotError=false;transError=false;
     await choose("sdom-mapa",version);

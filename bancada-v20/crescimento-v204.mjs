@@ -135,11 +135,18 @@ function trilhasGPU(T,g,tempo){
     vertexShader:"uniform float tempo;attribute float nasc;varying float vivo;void main(){vivo=step(nasc,tempo);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.8;}"}));
   const grupo=new T.Group();linha.frustumCulled=false;grupo.add(linha,pontos);return grupo;
 }
-export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia){
+export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=null){
+  const adaptativas=[];
   const organico=new T.Group(),trilhas=new T.Group(),tempo={value:0},arvores=[];
   let ouvido=null,interno=false,preparou=false;
   for(const [lado,f] of feixes.entries()){
     const group=new T.Group();organico.add(group);
+    if(pele){
+      const mesh=pele(T,registro.grupos.filter(g=>g.lado===lado).flatMap(g=>g.trilhas),tempo);
+      if(mesh)group.add(mesh);
+      adaptativas.push({lado,group});
+      continue;
+    }
     const paths=guias(registro.grupos,lado,f,registro.ultimo), nasFolhas=new Map();
     if(!paths.length)continue;
     const profundidade=(mesh,parent)=>{const mat=mesh.material.clone();mat.colorWrite=false;mat.transparent=false;mat.depthWrite=true;mat.uniforms=mesh.material.uniforms;
@@ -165,6 +172,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia){
       }
       a.atualizar(t,ativo,p=>nasFolhas.get(p)?.obj.visible===true);
     }
+    for(const {lado,group} of adaptativas)group.visible=!interno&&(ouvido===null||lado===ouvido);
     trilhas.visible=interno;
     for(const g of trilhas.children)g.visible=ouvido===null||g.userData.lado===ouvido;
   }
