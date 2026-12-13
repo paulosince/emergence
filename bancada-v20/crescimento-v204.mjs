@@ -168,7 +168,8 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia){
     trilhas.visible=interno;
     for(const g of trilhas.children)g.visible=ouvido===null||g.userData.lado===ouvido;
   }
-  mostrarReferencia(false);
+  mostrarReferencia(true);
+  for(const f of feixes)f.malha.visible=false;
   return {setTempo(t){pintar(Math.max(0,t));},
     setOuvido(n){ouvido=n;pintar(tempo.value);},
     mostrarTrilhas(on){interno=Boolean(on);
@@ -181,6 +182,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia){
       pintar(tempo.value);
     },
     dispose(){for(const {a} of arvores)a.restaurar();
+      for(const f of feixes)f.malha.visible=true;
       mostrarReferencia(true);
       for(const g of [organico,trilhas]){g.removeFromParent();g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}}
   };
