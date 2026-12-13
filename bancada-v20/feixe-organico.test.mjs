@@ -73,14 +73,23 @@ for(const side of [0,1])test(`cornetas · ouvido ${side}: bases sem sobreposiç�
   assert.equal(geo.index,original);
 });
 
-import {agruparSaidas} from './subfeixes-cpro.js';
+import {agruparSaidas,planoAbertura,SAIDAS_MAXIMAS} from './subfeixes-cpro.js';
 for(const side of [0,1])test(`subfeixes · ouvido ${side}: agrupamento conserva toda origem sem teto de seis`,()=>{
   const f=envelopeCpro(ref,atlas.cochleae_mm[side],atlas.nuclei_mm[side],side,eixosNucleo(atlas.cn_reference_mm3)[0]);
   const medidas=traces["auditivo-com-guia"].paths.filter(p=>p.side===side);
   assert.deepEqual(agruparSaidas(medidas,f,3).map(g=>g.length),[2,2,2]);
   const  teste64=Array.from({length:64},(_,i)=>({...medidas[i%medidas.length],band:i}));
-  const grupos=agruparSaidas(teste64,f,3);
-  assert.equal(grupos.length,3);
+  const p=planoAbertura(64,true);
+  const grupos=agruparSaidas(teste64,f,p.n,p.cap);
+  assert.equal(grupos.length,4);
+  assert.ok(grupos.every(g=>g.length<=16));
+  for(const grupo of grupos){
+    const q=planoAbertura(grupo.length,false);
+    for(const sub of agruparSaidas(grupo,f,q.n,q.cap)){
+      assert.ok(sub.length<=4);
+      assert.ok(planoAbertura(sub.length,false).n<=SAIDAS_MAXIMAS);
+    }
+  }
   assert.equal(grupos.flat().length,64);
   assert.equal(new Set(grupos.flat()).size,64);
   assert.ok(teste64.every(p=>grupos.flat().includes(p)));
