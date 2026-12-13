@@ -1,0 +1,42 @@
+{
+  "obra": "Rond\u00f3 alla turca, K.331",
+  "gravacao": "Mutopia/Wikimedia, sintetizada",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Rondo_Alla_Turka.ogg",
+  "fonte_sha256": "b06b47cf1e40cfec386e88d1f951110ecc5c335ff8a1402f1fa7b57c517e145f",
+  "excerto_s": [
+    0,
+    60.0
+  ],
+  "fade_s": 3.0,
+  "cauda_s": 0.1,
+  "robo_m": [
+    0.6,
+    1.0,
+    0.355
+  ],
+  "caixas_m": [
+    [
+      0.0,
+      1.0,
+      0.355
+    ],
+    [
+      2.0,
+      1.0,
+      0.355
+    ]
+  ],
+  "distancia_m": [
+    0.6,
+    1.4
+  ],
+  "mic_sha256": [
+    "f6ff8b3406dbce72340ec617f7cc93887c20edaeb5d9185da4e7c7d0c5b58adb",
+    "f95395408c4b691ec64319fa38d5ce1ea4ccf91ce2284346b4a873b72febb57b"
+  ],
+  "pico_rms_db": [
+    93.19653197801998,
+    90.46312963466173
+  ],
+  "atraso_xcorr_E_menos_D_ms": -0.4375
+}
