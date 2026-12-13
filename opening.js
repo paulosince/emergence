@@ -179,7 +179,7 @@ async function syncSharedDataset(){
 }
 replay.addEventListener("load",syncSharedDataset);
 // Revalidate the visual source without changing the installed app URL.
-const versaoMaisRecente="v20.5";
+const versaoVisualPadrao="v20.4";
 const versaoExplicita=()=>/^v20(?:\.[12345])?$/.test(query.get("versao")??"")?query.get("versao"):null;
 const fonteCanonica=new URL(replay.dataset.src,location.href);
 const paginaCanonica=new URL("./",fonteCanonica);
@@ -194,7 +194,7 @@ function atualizarCenaSeParada(){
     const e=api.state();
     restaurarCena={time:e.time,source:e.source,atlasRegions:e.atlasRegions};
   }
-  if(atual.searchParams.has("versao"))atual.searchParams.set("versao",versaoExplicita()??versaoMaisRecente);
+  if(atual.searchParams.has("versao"))atual.searchParams.set("versao",versaoExplicita()??versaoVisualPadrao);
   atual.searchParams.set("v",nova.searchParams.get("v"));
   replay.src=atual.href;
 }
@@ -238,7 +238,7 @@ function iniciarCenaCompartilhada(){
     if(new URLSearchParams(location.search).get("piloto")==="vm")src.searchParams.set("piloto","vm");
     const version=versaoExplicita();
     const explicitReplay=[...src.searchParams.keys()].some(key=>key!=="v");
-    if(version||!explicitReplay)src.searchParams.set("versao",version??versaoMaisRecente);
+    if(version||!explicitReplay)src.searchParams.set("versao",version??versaoVisualPadrao);
     replay.src=src; // Uma vez: trocar o conjunto de dados não recarrega a cena.
     replay.hidden=false;
 }

@@ -563,11 +563,11 @@ dom("#menos").onclick=()=>scene.zoom(1.6);dom("#mais").onclick=()=>scene.zoom(.6
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 const initialView=params.get("mapa")==="sdom"?"sdom-mapa":registry.inicial;
 let requestedVersion=params.get("versao");
-// A shell installed before V20.5 used to inject V20.3 on canonical launches.
-// Respect explicit historical links, not that stale implicit default.
+// Respect explicit historical links. A cached shell may still inject an
+// old implicit default; the canonical launch follows the restored baseline.
 try{
-  if(requestedVersion==="v20.3"&&window.parent!==window&&window.parent.location.origin===location.origin&&
-    !new URLSearchParams(window.parent.location.search).has("versao"))requestedVersion="v20.5";
+  if(["v20.3","v20.5"].includes(requestedVersion)&&window.parent!==window&&window.parent.location.origin===location.origin&&
+    !new URLSearchParams(window.parent.location.search).has("versao"))requestedVersion="v20.4";
 }catch{}
 
 const initialVersion=["v20","v20.1","v20.2","v20.3","v20.4","v20.5"].includes(requestedVersion)?requestedVersion:undefined;
