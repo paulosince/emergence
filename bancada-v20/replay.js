@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=v204-sala1").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=v204-contagem1").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -236,7 +236,7 @@ function adapt(run){
 window.addEventListener("emergence:camera",()=>{if(window.parent!==window)window.parent.dispatchEvent(new Event("emergence:camera"));});
 let registro204, regioesAntes204;
 async function carregar204(adaptar=false){
-  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=4");
+  const {carregarCrescimento,criarCamadaUpros}=await import("./crescimento-v204.mjs?v=5");
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
   const fabricar=adaptar?(await import("./pele-adaptativa-v205.mjs?v=2")).peleDosTrajetos:null;
@@ -614,6 +614,8 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     if(key!==want || (!model&&key!=="sdom-mapa"))await choose(want);
     else token++;
   },
+  mostrarContagem204(on){if(model?.versao==="v20.4")scene.contagemIntegral(on);},
+  estadoContagem204(){return scene.estadoContagemIntegral();},
   mostrarTrilhas204(interno){if(model?.integral)scene.modoIntegral(interno);},
   mostrarOuvido204(lado){if(model?.integral&&[0,1,null].includes(lado))scene.mostrarOuvidoIntegral(lado);},
   version(){return model?.integral?model.versao:model?.auditivo?"v20.3":model?.nascimento?"v20.2":model?.dispute?"v20.1":model?"":"v20";},
