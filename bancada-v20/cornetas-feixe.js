@@ -13,8 +13,9 @@ export function distribuirCornetas(feixe,paths){
   if(!paths.length)return [];
   const {sinal,bulbo,perfil,lados,malha}=feixe;
   const maisPerto=d=>perfil.reduce((a,p,i)=>Math.abs((p.x-bulbo)*sinal-d)<Math.abs((perfil[a].x-bulbo)*sinal-d)?i:a,0);
-  const i0=maisPerto(-.79),i1=maisPerto(-.41),im=maisPerto(-.60);
-  const centro=perfil[im];
+  const janela=feixe.janela??[-.79,-.41,-.60];
+  const fase=feixe.anguloZero??0;
+  const centro=perfil[maisPerto(janela[2])];
   const lanes=paths.map(path=>{
     const [,y,z]=pontoNoPlano(path.points,feixe.boca,sinal);
     return {path,ang:(Math.atan2(z-centro.z,y-centro.y)+tau)%tau};
@@ -24,7 +25,7 @@ export function distribuirCornetas(feixe,paths){
   // of the measured mouth instead of swapping the later paths over each other.
   let custo=Infinity,shift=0;
   for(let k=0;k<lados;k++){
-    const erro=lanes.reduce((s,l,i)=>s+1-Math.cos(l.ang-tau*(k+Math.round(i*passo))/lados),0);
+    const erro=lanes.reduce((s,l,i)=>s+1-Math.cos(l.ang-fase-tau*(k+Math.round(i*passo))/lados),0);
     if(erro<custo){custo=erro;shift=k;}
   }
   const meia=Math.min(2,Math.floor((Math.floor(passo)-1)/2));
@@ -33,6 +34,8 @@ export function distribuirCornetas(feixe,paths){
   const val=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)];
   const v=(i,j)=>i*lados+(j%lados+lados)%lados;
   return lanes.map(({path},k)=>{
+    const [a,b,c]=feixe.janelasLocais?.[k]??janela;
+    const i0=maisPerto(a),i1=maisPerto(b),im=maisPerto(c);
     const j=shift+Math.round(k*passo), face=[];
     const border=[];
     for(let b=j-meia;b<j+meia;b++)border.push(v(i0,b));
@@ -47,11 +50,13 @@ export function distribuirCornetas(feixe,paths){
     const delta=[root[1]-y,root[2]-z];
     const visual=(x,y,z)=>{
       const d=(x-root[0])*sinal;
-      const w=d<0?curva((d+2.8)/2.8):(1-curva((d-.46)/((feixe.boca-root[0])*sinal-.56)));
-      const abre=d>0?.19*(1-Math.exp(-d/.23))*(1-curva((d-.57)/1.36)):0;
+      const restante=(feixe.boca-root[0])*sinal;
+      const inicio=Math.min(.46,restante*.28),fim=Math.max(inicio+.005,restante*.94);
+      const w=d<0?curva((d+2.8)/2.8):(1-curva((d-inicio)/(fim-inicio)));
+      const abre=d>0?(feixe.abertura??.19)*(1-Math.exp(-d/.23))*(1-curva((d-.57)/1.36)):0;
       return [x,y+(delta[0]+abre*n[1])*w,z+(delta[1]+abre*n[2])*w];
     };
-    return {path,face,root,visual,borda:border.map(i=>val(pos,i)),normais:border.map(i=>val(normal,i))};
+    return {path,face,root,visual,raioTransicao:feixe.raioTransicao,borda:border.map(i=>val(pos,i)),normais:border.map(i=>val(normal,i))};
   });
 }
 export function recortarPele(T,feixe,portas){

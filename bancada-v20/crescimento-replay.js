@@ -1,5 +1,5 @@
-import {distribuirCornetas,recortarPele} from "./cornetas-feixe.js?v=1";
-import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=cornetas1";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=1";
+import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=escalonado1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){
@@ -139,7 +139,9 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
       const phase=arc/.0015+.74*Math.sin(alpha*2+.5)+.32*Math.sin(alpha*3-arc/.0041);
       const crease=Math.pow(.5+.5*Math.cos(phase),7);
       const bulge=.10*Math.sin(arc/.0067+alpha*2)+.065*Math.cos(arc/.0039-alpha*3);
-      const root=projection?1+3.05*Math.exp(-arc/.006):1;
+      // Corneta côncava do prolongamento: base sob a membrana; afunila
+      // até a espessura da haste sem um aro nem outro mesh sobre o soma.
+      const root=projection?1+4.1*(1-Math.min(1,arc/.0085))**2.15:1;
       const textura=saida?suave(-.06,.24,(p.x-saida.boca)*saida.sinal):1;
       const distal=saida?(p.x-saida.boca)*saida.sinal:0;
       const haste=porta?radius*(1+13*(1-suave(-.48,.045,distal))):acabamento?.r??radius;
@@ -147,7 +149,7 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
       vertices[k]=p.x+surface*normals[k];vertices[k+1]=p.y+surface*normals[k+1];vertices[k+2]=p.z+surface*normals[k+2];
       if(porta&&i>=raiz){
         const afastamento=Math.max(0,(p.x-rings[raiz].x)*saida.sinal);
-        const f=(1-Math.min(1,afastamento/.92))**2.55;
+        const f=(1-Math.min(1,afastamento/(porta.raioTransicao??.92)))**2.55;
         for(let k1=0;k1<3;k1++)vertices[k+k1]+=f*(deltaRaiz[j].getComponent(k1)-surface*normals[k+k1]);
       }
       brilho[i*sides+j]=porta?1:saida?foraDoFeixe(saida,vertices[k],vertices[k+1],vertices[k+2]):1;
@@ -329,13 +331,15 @@ export function replayCrescimento(v,group,r,feixes){
   const palette=[".52,.57,.96",".55,.85,.72",".83,.52,.63",".92,.64,.29",".64,.53,.86"];
   const nearSoma=r.units.map(e=>new T.Vector3(e[1],e[2],e[3]));
   const rSoma=r.soma_radius_mm??v.R_UINT;
-  const cyan=tip203?shell.clone():null;
-  if(cyan){
-    cyan.transparent=true;cyan.depthWrite=false;
-    cyan.vertexShader=cyan.vertexShader.replace("varying vec3 n;","varying vec3 n,v;")
+  const temUintCiano=Boolean(tip203||r.extensions?.length);
+  const unitCoat=temUintCiano?shell.clone():shell;
+  const cyan=tip203?unitCoat:null;
+  if(temUintCiano){
+    unitCoat.transparent=true;unitCoat.depthWrite=false;
+    unitCoat.vertexShader=unitCoat.vertexShader.replace("varying vec3 n;","varying vec3 n,v;")
       .replace("gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);",
         "vec4 p=modelViewMatrix*vec4(transformed,1.);v=-p.xyz;gl_Position=projectionMatrix*p;");
-    cyan.fragmentShader=`varying vec3 n,v;
+    unitCoat.fragmentShader=`varying vec3 n,v;
       ${luzDaMembrana}
       void main(){gl_FragColor=membrana(n,v);}`;
   }
@@ -349,9 +353,10 @@ export function replayCrescimento(v,group,r,feixes){
     o.frustumCulled=false;parent.add(o);return o;
   };
   const peles=tip203&&feixes?.map((f,side)=>{
-    const portas=distribuirCornetas(f,r.paths.filter(p=>p.side===side));
-    for(const p of portas)porCaminho.set(p.path,p);
-    return {portas,recortar:recortarPele(T,f,portas),mascara:profundidade(f.malha,f.malha)};
+    const membros=r.paths.filter(p=>p.side===side);
+    const arvore=montarSubfeixes(T,f,membros,{parent:layer,profundidade});
+    for(const [path,p] of arvore.folhas)porCaminho.set(path,p);
+    return {arvore,mascara:profundidade(f.malha,f.malha)};
   });
   const wires=[...r.paths,...(r.extensions??[])].map((path,i)=>{
     const {points:p,side}=path,porta=porCaminho.get(path);
@@ -361,10 +366,10 @@ export function replayCrescimento(v,group,r,feixes){
     const shaftRadius=corrected&&!extending?Math.min(displayRadius,r.shaft_radius_mm/1.165):displayRadius;
     const saida=tip203&&!extending&&Number.isFinite(feixes?.[side]?.boca)?{...feixes[side],sinal:side?-1:1}:null;
     const w=volumeUpro(T,p,shaftRadius*(extending ? .34 : 1),r.world==="local-fixture"?16:10,extending,r.world==="local-fixture"&&!extending?5:1,saida,porta);
-    const coat=benchmarkCollision&&!extending?new T.ShaderMaterial({
+    const coat=extending?unitCoat:benchmarkCollision?new T.ShaderMaterial({
       vertexShader:shell.vertexShader,
       fragmentShader:shell.fragmentShader.replace(".70,.42,.96",palette[i%palette.length])
-    }):(!extending&&cyan?cyan:shell);
+    }):(cyan??shell);
     const smooth=Boolean(tip203)&&!extending;
     let shaftCoat=coat;
     if(smooth){
@@ -501,7 +506,7 @@ export function replayCrescimento(v,group,r,feixes){
         float facing=max(0.,dot(u,normalize(v)));
         float light=.31+.59*max(0.,dot(u,normalize(vec3(-.38,.66,.64))));
         float rim=(1.-facing)*(1.-facing);
-        gl_FragColor=vec4(vec3(.67,.44,.91)*light+vec3(.06,.03,.10)+rim*vec3(.045,.025,.065),
+        gl_FragColor=vec4(vec3(${temUintCiano?'.10,.36,.56':'.67,.44,.91'})*light+vec3(${temUintCiano?'.035,.13,.24':'.06,.03,.10'})+rim*vec3(${temUintCiano?'.12,.22,.27':'.045,.025,.065'}),
                          .60+.34*rim);
       }`
   });
@@ -523,15 +528,15 @@ export function replayCrescimento(v,group,r,feixes){
       void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 n;
       void main(){vec3 u=normalize(n);float l=.28+.63*max(0.,dot(u,normalize(vec3(-.31,.65,.69))));
-        gl_FragColor=vec4(vec3(.72,.38,.72)*l+vec3(.11,.04,.15),1.);}`
+        gl_FragColor=vec4(vec3(${temUintCiano?'.44,.81,.94':'.72,.38,.72'})*l+vec3(${temUintCiano?'.035,.13,.24':'.11,.04,.15'}),1.);}`
   });
   const unitTracks=r.units.map(()=>[]);
   if(cellDetail)for(const e of r.extensions??[])unitTracks[e.unit].push(e.points);
   const units=r.units.map((e,i)=>{
-    const body=new T.Mesh(soma,shell);
+    const body=new T.Mesh(soma,unitCoat);
     if(r.criacao){
       const u=r.criacao[i];
-      const mat=shell.clone();
+      const mat=unitCoat.clone();
       mat.uniforms.uParent={value:new T.Vector3().fromArray(u.ustr)};
       mat.vertexShader="varying vec3 localWorld;\n"+mat.vertexShader.replace("n=normalize", "localWorld=(modelMatrix*vec4(transformed,1.)).xyz; n=normalize");
       mat.fragmentShader="uniform vec3 uParent; varying vec3 localWorld;\n"+mat.fragmentShader.replace("void main(){","void main(){if(length(localWorld-uParent)<.00336)discard; ");
@@ -548,7 +553,7 @@ export function replayCrescimento(v,group,r,feixes){
   const offset=new T.Vector3();
   function floatCore(unit,t,detail){
     if(!unit.core||!unit.m.visible)return;
-    unit.core.visible=detail;unit.body.material=detail?membraneMaterial:shell;
+    unit.core.visible=detail;unit.body.material=detail?membraneMaterial:unitCoat;
     if(!detail)return;
     offset.set(-R*.07,R*.045,0);
     // Damped, seekable motion keyed to recent recorded extension steps.
@@ -681,12 +686,12 @@ export function replayCrescimento(v,group,r,feixes){
         });
       }
     }
-    if(peles)for(const p of peles)p.recortar(p.portas.map(porta=>Boolean(shown.upro&&porPorta.get(porta)?.aberta)));
+    if(peles)for(const p of peles)p.arvore.atualizar(t,shown.upro,porta=>porPorta.get(porta)?.aberta);
     for(const w of wires){if(w.mascara)w.mascara.visible=shown.upro;w.body&&(w.body.visible=shown.upro);if(!shown.upro){w.tip.visible=false;if(w.filaments)w.filaments.visible=false;if(w.cone)w.cone.visible=false;}else if(!w.filaments)w.tip.visible=w.lastN>0&&(!w.smooth||w.tipEmergiu);}
     const born=upper(r.units,t);
     units.forEach((unit,i)=>{unit.m.visible=shown.uint&&i<born;});
   },dispose(){
-    if(peles)for(const p of peles){p.recortar(p.portas.map(()=>false));p.mascara.removeFromParent();p.mascara.material.dispose();}
+    if(peles)for(const p of peles){p.arvore.restaurar();p.mascara.removeFromParent();p.mascara.material.dispose();}
     layer.removeFromParent();
     const geometries=new Set([coreShape]),materials=new Set([membraneMaterial,coreMaterial]);
     layer.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});

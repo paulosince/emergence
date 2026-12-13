@@ -72,3 +72,16 @@ for(const side of [0,1])test(`cornetas · ouvido ${side}: bases sem sobreposiç�
   recortar(portas.map(()=>false));
   assert.equal(geo.index,original);
 });
+
+import {agruparSaidas} from './subfeixes-cpro.js';
+for(const side of [0,1])test(`subfeixes · ouvido ${side}: agrupamento conserva toda origem sem teto de seis`,()=>{
+  const f=envelopeCpro(ref,atlas.cochleae_mm[side],atlas.nuclei_mm[side],side,eixosNucleo(atlas.cn_reference_mm3)[0]);
+  const medidas=traces["auditivo-com-guia"].paths.filter(p=>p.side===side);
+  assert.deepEqual(agruparSaidas(medidas,f,3).map(g=>g.length),[2,2,2]);
+  const  teste64=Array.from({length:64},(_,i)=>({...medidas[i%medidas.length],band:i}));
+  const grupos=agruparSaidas(teste64,f,3);
+  assert.equal(grupos.length,3);
+  assert.equal(grupos.flat().length,64);
+  assert.equal(new Set(grupos.flat()).size,64);
+  assert.ok(teste64.every(p=>grupos.flat().includes(p)));
+});
