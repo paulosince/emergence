@@ -20,6 +20,7 @@ XYZ = tuple[float, float, float]
 class BocaAberta:
     origem: Origem
     xyz_mm: XYZ
+    tangente_mm: XYZ | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,9 +61,14 @@ class ConducaoDistal:
         self._trajetos = {}
         self._contagem = Counter()
         self._ultimo = float("-inf")
+        self._chegadas_reais = ()
 
     def contagem(self):
         return dict(self._contagem) | {"em_percursao":sum(len(x.fila) for x in self._trajetos.values())}
+
+    def chegadas_reais(self):
+        """Envelope do mundo e incidência, apenas para o último lote."""
+        return self._chegadas_reais
 
     def _chegada(self, trajeto):
         t, _ = trajeto.fila[0]
@@ -113,7 +119,7 @@ class ConducaoDistal:
                 tocados.add(k)
                 self._contagem["entradas_distais"] += 1
 
-        saida = []
+        saida, observador = [], []
         for k in sorted(tocados):
             tr = self._trajetos.get(k)
             if tr is None:
@@ -138,7 +144,9 @@ class ConducaoDistal:
                 if mover is not None:
                     self._contagem["empates_na_ponta"] += 1
                 else:
-                    saida.append(PulsoPonta(t,atual,m))
+                    pulso = PulsoPonta(t,atual,m)
+                    saida.append(pulso)
+                    observador.append((k,pulso))
                     self._contagem["pulsos_alcancaram_ponta"] += 1
             if mover is not None:
                 novo = tr.comprimento_mm + dist(atual,proxima)
@@ -150,6 +158,7 @@ class ConducaoDistal:
                 chegada = self._chegada(tr)
                 self.agenda.agendar(chegada,_VerificarPonta(k))
                 tr.checar_s = chegada
+        self._chegadas_reais = tuple(observador)
         return tuple(saida)
 
 
@@ -158,6 +167,13 @@ def agendar_bocas_validadas(agenda, trilhas):
     n = 0
     for k,tr in trilhas.items():
         if tr.aberta:
-            agenda.agendar(float(tr.tempo[-1]),BocaAberta(k,_xyz(tr.xyz[-3:])))
+            xyz = _xyz(tr.xyz[-3:])
+            tangente = None
+            for i in range(len(tr.xyz)-6, -1, -3):
+                anterior = _xyz(tr.xyz[i:i+3])
+                if anterior != xyz:
+                    tangente = tuple(b-a for a,b in zip(anterior,xyz))
+                    break
+            agenda.agendar(float(tr.tempo[-1]),BocaAberta(k,xyz,tangente))
             n += 1
     return n

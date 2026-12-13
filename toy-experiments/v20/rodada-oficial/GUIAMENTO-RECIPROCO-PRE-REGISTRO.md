@@ -98,3 +98,37 @@ completa, com os obstáculos presentes naquele instante. Não há crescimento
 por simplesmente abrir uma boca. A fonte de oportunidades, a lei de decisão
 e o raio de sondagem precisam ser fornecidos pelo protocolo. Essa montagem
 não instala constituição de Uint, Tiamat ou matriz de VMs.
+
+### Sequência de brotamento distal autorizada em 13/12
+
+A montagem usando montar_brotamento liga pulsos que atingiram a ponta
+real à proposta de extensão. Abrir a boca ou receber um pulso que
+permaneceu intrafeixe não causa uma proposta. A tangente inicial vem
+do último segmento registrado da boca. Primeiro a ponta prolonga essa
+tangente com uma componente lateral de afastamento ponderada pelos
+deslocamentos físicos das pontas vizinhas. A consulta ao campo de
+retorno é proibida até haver um trecho aceito e folga local. Isolamento
+já satisfaz a folga, mas a ponta ainda dá o primeiro passo pela sua
+tangente. Se não houver direção lateral resultante, a política não
+escolhe um lado por ID. A geometria pode bloquear o passo.
+
+Quando há espaço, amostras simétricas do campo dentro do raio local
+podem orientar a ponta. Se o campo não apresentar gradiente acima do
+piso definido pelo protocolo, a ponta continua pela direção já
+observada; nenhum alvo é criado ou consultado. O afastamento não
+substitui as verificações de colisão, e contar um passo proposto não
+é contar movimento. A auditoria diferencia propostas e trechos aceitos
+por etapa, com o vizinho mais próximo antes/depois quando observável.
+
+Sagasti et al. (2005), DOI 10.1016/j.cub.2005.03.048, filmaram e
+observaram repulsão direta entre axônios sensoriais periféricos em
+zebrafish. Kapfhammer e Raper (1987, PMC6568850) observaram respostas
+ao contato dependentes do tipo de neurito em cultura. Esses achados
+motivam um mecanismo local, não demonstram um campo repulsivo por
+distância, um raio ou essa sequência no núcleo coclear de mamífero.
+Todas as escalas são entradas explícitas. Os testes injetam um meio
+simples exclusivamente para verificar causalidade e ordem; não fixam
+velocidade, raio, ganho, piso ou unidade biológica. A oportunidade no
+código nesta montagem vem de pulsos efetivamente chegados, sem relógio
+constitutivo basal nem rajadas artificiais. Nenhuma rodada oficial
+foi lançada para essa verificação.

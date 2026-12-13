@@ -64,6 +64,8 @@ class GeometriaDistal:
         self._ultimo = float("-inf")
         self._pontas = {}
         self._ocupado = defaultdict(list)
+        self._por_caixa = defaultdict(dict)
+        self._direcao_de_saida = {}
         self._counts = Counter()
 
     def contagem(self):
@@ -75,6 +77,30 @@ class GeometriaDistal:
             return None
         ponta, pai, _ = dado
         return ponta, (_sub(ponta, pai[1]) if pai else None)
+
+    def direcao_de_saida(self, origem):
+        return self._direcao_de_saida.get(origem)
+
+    def vizinhas_da_ponta(self, origem, *, alcance_mm):
+        """Somente deslocamentos físicos próximos, sem nome, lado ou faixa."""
+        if not (isfinite(alcance_mm) and alcance_mm > 0):
+            raise ValueError("Vizinhança exige alcance físico positivo")
+        ponta = self._pontas[origem][0]
+        return tuple(sorted(
+            _sub(pos,ponta)
+            for caixa in self._caixas(ponta,ponta,alcance_mm)
+            for outra,pos in self._por_caixa.get(caixa,{}).items()
+            if outra != origem and dist(pos,ponta) < alcance_mm))
+
+    def _reposicionar(self, origem, ponta):
+        antigo = self._pontas.get(origem)
+        if antigo is not None:
+            caixa = next(self._caixas(antigo[0],antigo[0]))
+            del self._por_caixa[caixa][origem]
+            if not self._por_caixa[caixa]:
+                del self._por_caixa[caixa]
+        caixa = next(self._caixas(ponta,ponta))
+        self._por_caixa[caixa][origem] = ponta
 
     def _caixas(self, a, b, margem=0.):
         return product(*(range(floor((min(x,y)-margem)/self._h),
@@ -104,7 +130,7 @@ class GeometriaDistal:
             if isinstance(e, BocaAberta):
                 if e.origem in aberturas or e.origem in self._pontas:
                     raise ValueError("Boca pós-Cpro duplicada")
-                aberturas[e.origem] = _xyz(e.xyz_mm)
+                aberturas[e.origem] = (_xyz(e.xyz_mm), None if e.tangente_mm is None else _xyz(e.tangente_mm))
                 outros.append(e)
             elif isinstance(e, PropostaDistal):
                 if e.origem in propostas:
@@ -152,8 +178,10 @@ class GeometriaDistal:
 
         self._counts["propostas"] += len(propostas)
         self._counts["conflito_simultaneo"] += len(bloqueados)
-        for k,pos in aberturas.items():
+        for k,(pos,tangente) in aberturas.items():
+            self._reposicionar(k,pos)
             self._pontas[k] = (pos,None,0.)
+            self._direcao_de_saida[k] = tangente
         for k,(a,b) in vivos.items():
             if k in bloqueados:
                 continue
@@ -162,6 +190,7 @@ class GeometriaDistal:
             registro = (k,a,b,fim)
             for caixa in self._caixas(a,b):
                 self._ocupado[caixa].append(registro)
+            self._reposicionar(k,b)
             self._pontas[k] = (b,registro,fim)
             self._counts["trechos_aceitos"] += 1
             outros.append(TrechoAceito(k,a,b))
