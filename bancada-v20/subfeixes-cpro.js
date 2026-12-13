@@ -1,4 +1,3 @@
-import {nascimentoN,pontaDaAbertura} from "./quando-bifurca.mjs?v=1";
 import {fatorRaio204} from "./perfil-organico-v204.mjs";
 import {repartirTampa,calibreNivel} from "./divisao-irma.mjs?v=v204";
 import {instalarPeleContinua} from "./pele-continua-cpro.js?v=v204";
@@ -168,11 +167,11 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario,
       guia:ps.length===1?ps[0]:proxy(ps,f)}));
     const guias=nodes.map(n=>n.guia);
     const portas=depth===0?pele.portas(guias):f.portas(guias);
-    const group={f,quando:nascimentoN(membros.map(p=>p.nasceu),4),portas,recortar:recortarPele(T,f,portas),ancestro,nodes};
+    const group={f,portas,recortar:recortarPele(T,f,portas),ancestro,nodes};
     peliculas.push(group);
     for(const p of portas){
       const node=nodes.find(n=>n.guia===p.path);
-      p.node=node;p.grupo=group;
+      p.node=node;
       if(ancestro){
         const branch=p.visual, parentVisual=ancestro.filme.point, sg=f.sinal;
         p.visual=(x,y,z)=>{
@@ -197,25 +196,18 @@ export function montarSubfeixes(T,feixe,paths,{parent,profundidade,raioPrimario,
     ));
   }
   return {folhas,camadas,peliculas,sinais,pele,
-    atualizar(t,shown,folhaAberta,porContagem=false){
-      let antecipadas=0;
+    atualizar(t,shown,folhaAberta){
       for(const {p,film} of camadas){
         const sg=film.sinal;
         const x=Math.max(...p.node.paths.map(path=>{
           const x=perfil204&&path.frente?path.frente(t):pontaReal(path.points,t);
           return x===null?-Infinity:x*sg;
         }));
-        const base=p.root[0]*sg,limite=film.bulbo*sg+.08;
-        const ligada=!porContagem||!p.grupo.ancestro||
-          (p.grupo.ancestro.filme.malha.visible&&p.grupo.ancestro.filme.malha.material.uniforms.uPonta.value>=base-.08);
-        const ponta=porContagem?pontaDaAbertura(t,p.grupo.quando,x,base,limite):Math.min(limite,x);
-        film.malha.visible=shown&&ligada&&ponta>base;
-        film.malha.material.uniforms.uPonta.value=film.malha.visible?ponta:base;
-        if(porContagem&&film.malha.visible&&x<=base)antecipadas++;
+        film.malha.visible=shown&&x>p.root[0]*sg;
+        film.malha.material.uniforms.uPonta.value=Math.min(film.bulbo*sg+.08,x);
       }
       for(const g of peliculas)g.recortar(g.portas.map(p=>Boolean(shown&&(p.node.filme?
         p.node.filme.malha.visible:folhaAberta(p)))));
-      return antecipadas;
     },
     restaurar(){for(const g of peliculas)g.recortar(g.portas.map(()=>false));pele?.soltar();}
   };

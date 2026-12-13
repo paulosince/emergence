@@ -252,8 +252,6 @@ export async function createScene(placeholder) {
       integral?.dispose();integral=criar(THREE,atlas.group,registro,atlas.regioesFeixe,on=>atlas.setLayer("cpro",on));
       enquadrarV204(0);schedule();
     },
-    contagemIntegral(on){integral?.ativarContagem(on);schedule();},
-    estadoContagemIntegral(){return integral?.estadoContagem();},
     modoIntegral(interno){integral?.mostrarTrilhas(interno);schedule();},
     mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);if(lado===null)focus("geral");else enquadrarV204(lado);schedule();},
     setTransduction(d){
