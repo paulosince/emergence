@@ -23,8 +23,9 @@ export function lerUprosVisuais(buffer, lado, parte) {
       const x=d.getFloat32(p,true),y=d.getFloat32(p+4,true),z=d.getFloat32(p+8,true),t=d.getFloat32(p+12,true);
       if(![x,y,z,t].every(Number.isFinite)||t<0||t<=tAnt) throw Error('Amostra UVIS inválida');
       xyz[3*i]=x0+lado.direcao*x/1000;
-      xyz[3*i+1]=z0+z/1000;
-      xyz[3*i+2]=-(y0+y/1000);
+      // UVIS references are already in Three world axes. Only local X is mirrored.
+      xyz[3*i+1]=y0+y/1000;
+      xyz[3*i+2]=z0+z/1000;
       tempos[i]=tAnt=t;
     }
     total+=n;chaveAnterior=chave;
