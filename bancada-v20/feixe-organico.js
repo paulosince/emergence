@@ -7,38 +7,51 @@ export function suave(a,b,v){
   const x=Math.max(0,Math.min(1,(v-a)/(b-a)));
   return x*x*(3-2*x);
 }
+// Dimensions of the illustration, not physiological or PCRT parameters.
+export const RECUO_BULBO_MM=2.55;
 export function envelopeCpro(ref,cochlea,nucleus,side,ra){
   const guides=feixeCoclear(ref,cochlea,nucleus,side,ra);
-  const sg=side? -1:1, total=guides[0].points.length;
-  const boca=guides[0].points.at(-1)[0];
+  const sg=side?-1:1;
+  const boca=guides[0].points.at(-1)[0],entrada=guides[0].points[14][0];
+  const bulbo=boca-sg*RECUO_BULBO_MM;
   const position=[],alpha=[],index=[],outlines=[[],[]];
-  let ring=0,entrada;
-  // One common surface per ear, not 64 superimposed walls. Use the packed
-  // portion of the actual observer guides to read the axis and its outline.
-  const density=6,last=(total-14)*density;
-  for(;ring<=last;ring++){
-    const i=13+Math.floor(ring/density),fpart=(ring%density)/density;
-    const vertices=guides.map(g=>{
-      const a=g.points[i],b=g.points[Math.min(i+1,total-1)];
-      return a.map((v,k)=>lerp(v,b[k],fpart));
-    });
+  const last=156;
+  function plano(points,x){
+    const k=points.findIndex(p=>sg*(p[0]-x)>=0);
+    if(k<=0)return points[k===0?0:points.length-1];
+    const a=points[k-1],b=points[k],f=(x-a[0])/(b[0]-a[0]);
+    return a.map((y,j)=>lerp(y,b[j],f));
+  }
+  // One continuous skin per side. The terminal rows are denser, to round off
+  // the nose without a flat face or using opacity to hide a cut.
+  for(let ring=0;ring<=last;ring++){
+    const f=1-(1-ring/last)**1.62;
+    const x=lerp(entrada,bulbo,f);
+    const vertices=guides.map(g=>plano(g.points,x));
     const center=[0,1,2].map(k=>vertices.reduce((v,p)=>v+p[k],0)/vertices.length);
-    if(!ring)entrada=center[0];
-    const axial=(boca-center[0])*sg;
-    const f=ring/last;
+    const rest=sg*(bulbo-x);
     const reach=Math.max(...vertices.map(p=>Math.hypot(p[1]-center[1],p[2]-center[2])));
-    const edge=Math.max(0,axial);
-    const neck=lerp(.81,1, suave(0,2.4,edge));
-    // The last few millimetres dissolve into the actually occupied exits.
-    // No opaque cap or ring marks where one representation gives way to the next.
-    const fade=suave(0,.11,f)*suave(.08,1.5,edge);
-    const base=(reach+.055)*neck;
-    outlines[0].push([center[0],center[1]+base,center[2]]);
-    outlines[1].push([center[0],center[1]-base,center[2]]);
+    const breadth=1+.38*suave(3.3,1.25,rest);
+    const u=Math.max(0,1-rest/1.32);
+    const rounding=Math.sqrt(Math.max(0,1-u*u));
+    const silhouette=(reach+.055)*breadth*rounding;
+    // Taper only the connection back into the fan; the rounded end remains a solid silhouette.
+    const fade=suave(0,.105,f)*.92;
+    outlines[0].push([x,center[1]+silhouette,center[2]]);
+    outlines[1].push([x,center[1]-silhouette,center[2]]);
+    if(ring===last){
+      const end=position.length/3,prev=(ring-1)*TO;
+      position.push(x,center[1],center[2]);alpha.push(fade);
+      for(let j=0;j<TO;j++){
+        const p=prev+j,q=prev+(j+1)%TO;
+        if(sg>0)index.push(p,q,end);else index.push(p,end,q);
+      }
+      break;
+    }
     for(let j=0;j<TO;j++){
       const a=j/TO*Math.PI*2;
-      const surface=base*(1+.092*Math.sin(f*9+a*3)+.045*Math.cos(f*17-a*2)+.026*Math.sin(f*21+a*5));
-      position.push(center[0],center[1]+surface*Math.cos(a),center[2]+surface*.93*Math.sin(a));
+      const r=silhouette*(1+.067*Math.sin(f*8+a*3)+.034*Math.cos(f*16-a*2)+.018*Math.sin(f*21+a*5));
+      position.push(x,center[1]+r*Math.cos(a),center[2]+r*.93*Math.sin(a));
       alpha.push(fade);
       if(ring){
         const p=(ring-1)*TO+j,q=(ring-1)*TO+(j+1)%TO;
@@ -47,14 +60,19 @@ export function envelopeCpro(ref,cochlea,nucleus,side,ra){
       }
     }
   }
-  return {position,alpha,index,outlines,boca,entrada};
+  return {position,alpha,index,outlines,boca,entrada,bulbo};
 }
-// An occupied outlet is rendered on the same recorded centreline as its Upro.
-// Distance is from the actual band outlet, signed positive toward the nucleus.
-export function aspectoSaidaCpro(distal,proximal=Infinity){
+// The profile of each occupied outlet lives on the recorded Upro path.
+// d is relative to the end of the common bulb; distal is relative to the
+// recorded Cpro mouth. Trimming to the actual tip keeps each visible extent
+// independent. Neither taper changes the geometry used by the experiment.
+export function aspectoSaidaCpro(distal,proximal=Infinity,d=distal+RECUO_BULBO_MM){
+  const aberto=suave(-.87,-.30,d);
+  const pescoço=1-suave(-.32,.88,d);
+  const transicao=1-suave(-.48,.045,distal);
   return {
-    brilho:Math.max(1-suave(-.45,.55,proximal),suave(-1.55,-.28,distal)),
-    largura:1+16*suave(-1.48,-.73,distal)*(1-suave(-.62,.023,distal))
+    brilho:Math.max(1-suave(-.45,.55,proximal),aberto),
+    largura:1+aberto*transicao*(10+17*pescoço)
   };
 }
 export function materialFeixe(T){

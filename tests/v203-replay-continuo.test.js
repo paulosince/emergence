@@ -48,10 +48,14 @@ test("organic fascicle is one continuous skin per ear and only recorded exits ma
     const f=envelopeCpro(ref,map.cochleae_mm[i],map.nuclei_mm[i],i,ra);
     assert(f.position.every(Number.isFinite));
     assert.equal(f.position.length/3,f.alpha.length);
-    assert.equal(f.index.length,(f.alpha.length-32)*6);
+    assert.equal((f.alpha.length-1)%32,0);
+    assert.equal(f.index.length,(f.alpha.length-33)*6+32*3);
     assert.equal(f.alpha[0],0);
-    assert.equal(f.alpha.at(-1),0);
-    assert(f.alpha.some(a=>a>.95));
+    assert(f.alpha.at(-1)>.8);
+    assert(Math.abs(Math.abs(f.boca-f.bulbo)-2.55)<1e-9);
+    assert.equal(f.position.at(-3),f.bulbo);
+    assert.equal(f.index.filter(v=>v===f.alpha.length-1).length,32);
+    assert.deepEqual(f.outlines[0].at(-1),f.outlines[1].at(-1));
     for(const p of Object.values(trace.cases)[0].paths.filter(p=>p.side===i)){
       const q = p.points.find((r,j)=>j&&r[0]-p.points[j-1][0]>100);
       assert(Math.abs(q[1]-f.boca)<.001);
@@ -59,7 +63,8 @@ test("organic fascicle is one continuous skin per ear and only recorded exits ma
   }
   assert.equal(aspectoSaidaCpro(-10,1).brilho,0);
   assert.equal(aspectoSaidaCpro(-10,-1).brilho,1);
-  assert(aspectoSaidaCpro(-.68).largura>1);
+  assert(aspectoSaidaCpro(-2.66).largura>aspectoSaidaCpro(-1.5).largura);
+  assert(aspectoSaidaCpro(-1.5).largura>aspectoSaidaCpro(-.05).largura);
   assert.deepEqual(aspectoSaidaCpro(.10),{brilho:1,largura:1});
   assert(luzCpro.light[2]>luzCpro.light[1]&&luzCpro.light[1]>luzCpro.light[0]);
 });

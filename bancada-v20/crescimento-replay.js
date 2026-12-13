@@ -1,4 +1,4 @@
-import {aspectoSaidaCpro,luzCpro} from "./feixe-organico.js?v=1";
+import {aspectoSaidaCpro,luzCpro} from "./feixe-organico.js?v=bulbo1";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){
@@ -65,6 +65,10 @@ function cameraEmCabeca(p){
   return p.y>=-23&&(p.x/56)**2+((p.y-19)/64)**2+((p.z+2)/65)**2<=1;
 }
 // Use the logged polyline as the centerline. No spline, added bends, or new time samples.
+function acabamentoDaSaida(x,saida){
+  return aspectoSaidaCpro((x-saida.boca)*saida.sinal,(x-saida.entrada)*saida.sinal,
+    (x-saida.bulbo)*saida.sinal);
+}
 export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,saida=null){
   const points=[],recordedRings=new Uint32Array(records.length);
   for(let i=0;i<records.length;i++){
@@ -86,7 +90,7 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
   const brilho=new Float32Array(rings.length*sides);
   let arc=0;
   for(let i=0;i<rings.length;i++){
-    const p=rings[i], aspecto=saida?aspectoSaidaCpro((p.x-saida.boca)*saida.sinal,(p.x-saida.entrada)*saida.sinal):null;
+    const p=rings[i], aspecto=saida?acabamentoDaSaida(p.x,saida):null;
     if(i)arc+=p.distanceTo(rings[i-1]);
     inDir.subVectors(p,rings[Math.max(0,i-1)]).normalize();
     outDir.subVectors(rings[Math.min(i+1,rings.length-1)],p).normalize();
@@ -541,12 +545,10 @@ export function replayCrescimento(v,group,r,feixes){
           w.body.material.uniforms.uRing.value=ring;
           w.tip.position.copy(w.centers[from]);
           if(to!==from)w.tip.position.lerp(w.centers[to],sample.frac);
-          w.tip.visible=!w.saida||aspectoSaidaCpro((w.tip.position.x-w.saida.boca)*w.saida.sinal,(w.tip.position.x-w.saida.entrada)*w.saida.sinal).brilho>.08;
-          w.tipEmergiu=w.tip.visible;
-          if(w.saida){
-            const a=aspectoSaidaCpro((w.tip.position.x-w.saida.boca)*w.saida.sinal,(w.tip.position.x-w.saida.entrada)*w.saida.sinal);
-            w.tip.scale.setScalar(Math.sqrt(a.largura));
-          }
+          const acabamento=w.saida?acabamentoDaSaida(w.tip.position.x,w.saida):null;
+          w.tipEmergiu=!acabamento||acabamento.brilho>.025;
+          w.tip.visible=w.tipEmergiu;
+          if(acabamento)w.tip.scale.setScalar(Math.sqrt(acabamento.largura)*Math.min(1,acabamento.brilho*4));
           if(to!==from||from){
             direction.subVectors(w.centers[to],w.centers[to===from?from-1:from]).normalize();
             w.tip.quaternion.setFromUnitVectors(z,direction);

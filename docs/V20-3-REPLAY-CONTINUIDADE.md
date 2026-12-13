@@ -27,3 +27,14 @@ visíveis. A saída mais larga afina ao longo do mesmo trajeto registrado
 até a espessura visual da Upro; não se acrescentam ramos, mielina, polos
 ou pontos de contato. O ciano representa acabamento visual, não uma
 incidência nova nem uma variável biológica.
+
+### Revisão da forma terminal
+
+O envelope se fecha num bulbo arredondado, 2,55 mm antes da boca de
+referência de cada Cpro (distância apenas visual). Sobre a própria
+trajetória observada, a boca larga da Cpro afina à saída do bulbo; mais
+adiante, uma segunda transição afina para a Upro. A extensão visível
+continua limitada ao trecho efetivamente percorrido no replay. Os eixos,
+contatos, incidências e tempos do registro não foram alterados. A hipótese
+de afastamento inicial seguido de orientação não foi desenhada à força
+nos registros da V20.3.

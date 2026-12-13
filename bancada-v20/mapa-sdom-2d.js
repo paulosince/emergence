@@ -1,4 +1,4 @@
-import {envelopeCpro} from "./feixe-organico.js?v=1";
+import {envelopeCpro} from "./feixe-organico.js?v=bulbo1";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
 // Atlas fallback: project the same dHCP surfaces without a WebGL context.
@@ -125,13 +125,13 @@ export function mapaSdom2D(palco, canvas) {
 
         point(p,.8,"#d6e4ee");
         const [top,bottom]=feixes[i].outlines;
-        const ring=top.slice(0,-2).concat(bottom.slice(0,-2).reverse());
+        const ring=top.concat(bottom.slice(0,-1).reverse());
         const [x0,y0]=project(top[0][0],-top[0][2],top[0][1]);
         const tail=top.at(-1),[x1,y1]=project(tail[0],-tail[2],tail[1]);
         if(Math.hypot(x1-x0,y1-y0)>1){
           const c=ctx.createLinearGradient(x0,y0,x1,y1);
           c.addColorStop(0,"#13547400");c.addColorStop(.22,"#3980a380");
-          c.addColorStop(.83,"#559ac1a0");c.addColorStop(1,"#77d8ef00");
+          c.addColorStop(.83,"#559ac1a0");c.addColorStop(1,"#70c9e3a0");
           ctx.beginPath();
           ring.forEach(([x,y,z],n)=>{const [a,b]=project(x,-z,y);if(n)ctx.lineTo(a,b);else ctx.moveTo(a,b);});
           ctx.closePath();ctx.fillStyle=c;ctx.fill();
