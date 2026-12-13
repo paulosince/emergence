@@ -17,7 +17,6 @@ jobs:
     timeout-minutes: 100
     env:
       OPENBLAS_NUM_THREADS: 2
-      NUMBA_CACHE_DIR: ${{ runner.temp }}/numba-v204
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +39,7 @@ jobs:
       - name: Construir a sala e transduzir os dois ouvidos
         run: |
           set -euo pipefail
+          export NUMBA_CACHE_DIR="$RUNNER_TEMP/numba-v204"
           d="$RUNNER_TEMP/v204"; mkdir -p "$d"
           curl -fLS --retry 3 --max-time 120 -A 'EMERGENCE-research/20.4 (https://github.com/paulosince/emergence)'             'https://upload.wikimedia.org/wikipedia/commons/b/bd/Rondo_Alla_Turka.ogg' -o "$d/stimulus.ogg"
           v=toy-experiments/v20/rodada-oficial; b=toy-experiments/v18/borda
