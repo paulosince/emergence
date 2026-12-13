@@ -133,7 +133,7 @@ function versionPicker(api){
   const en=document.documentElement.lang==="en", list=document.createElement("select");
   list.id="sdom-version";
   const current=api.version();
-  list.append(new Option(en?"V20.4 · Upro growth":"V20.4 · Crescimento das Upros","v20.4"),
+  list.append(new Option(en?"V20.5 · Bundles from the trace":"V20.5 · Feixes pelo traçado","v20.5"), new Option(en?"V20.4 · Upro growth":"V20.4 · Crescimento das Upros","v20.4"),
     new Option(en?"V20.3 · Auditory pilot":"V20.3 · Piloto auditivo","v20.3"),
     new Option(en?"V20.2 · Birth and coupling":"V20.2 · Nascimento e acoplamento","v20.2"),
     new Option(en?"V20.1 · Guidance competition":"V20.1 · Disputas de guiamento","v20.1"),
@@ -194,7 +194,7 @@ function renderPanel(key){
       const openPreview=document.createElement("button");openPreview.type="button";
       openPreview.textContent=en?"Defasciculation preview":"Prévia de desfasciculação";
       row.append(openPreview);sec.append(row);sheetContent.append(sec);
-      if(api.version()==="v20.4"){
+      if(["v20.4","v20.5"].includes(api.version())){
         const o=document.createElement("div");o.className="v18-pills";
         for(const [lado,label] of [[null,en?"Both ears":"Dois ouvidos"],[0,en?"Left":"Esquerdo"],[1,en?"Right":"Direito"]]){
           const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>api.mostrarOuvido204(lado);o.append(b);
