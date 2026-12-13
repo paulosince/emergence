@@ -108,7 +108,7 @@ export const luzDaMembrana=`
       + rim*mix(vec3(${light}),vec3(${peak}),.18)*.54;
     return vec4(c,.78+.18*rim);
   }`;
-export function materialFeixe(T){
+export function materialFeixe(T,{brilho204=0}={}){
   return new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:`attribute float aAlpha; varying float vAlpha; varying vec3 n,v;
@@ -116,6 +116,9 @@ export function materialFeixe(T){
       n=normalMatrix*normal;gl_Position=projectionMatrix*p;}`,
     fragmentShader:`varying float vAlpha; varying vec3 n,v;
       ${luzDaMembrana}
-      void main(){gl_FragColor=membrana(n,v);gl_FragColor.a*=vAlpha;}`
+      void main(){gl_FragColor=membrana(n,v);
+        float borda=pow(clamp(1.-abs(dot(normalize(n),normalize(v))),0.,1.),2.0);
+        gl_FragColor.rgb+=vec3(.15,.58,.80)*borda*${brilho204.toFixed(4)};
+        gl_FragColor.a*=vAlpha;}`
   });
 }

@@ -1,6 +1,6 @@
 import {lerUprosVisuais} from "./upros-visual.mjs?v=1";
 import {montarSubfeixes} from "./subfeixes-cpro.js?v=v204";
-import {materialFeixe} from "./feixe-organico.js?v=pele-continua1";
+import {materialFeixe} from "./feixe-organico.js?v=v204;
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
 import {fatorRaio204,suave204} from "./perfil-organico-v204.mjs";
 const digest=async b=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",b))]
@@ -102,7 +102,7 @@ function folha(T,f,porto,path){
         if(s>0)tri.push(k,k1,k+n,k1,k1+n,k+n);else tri.push(k,k+n,k1,k1,k+n,k1+n);}
     }
   }
-  const geom=new T.BufferGeometry(),mat=materialFeixe(T);
+  const geom=new T.BufferGeometry(),mat=materialFeixe(T,{brilho204:.100});
   geom.setAttribute("position",new T.Float32BufferAttribute(verts,3));
   geom.setAttribute("aAlpha",new T.Float32BufferAttribute(alpha,1));geom.setIndex(tri);geom.computeVertexNormals();
   mat.uniforms.ponta204={value:a*s};

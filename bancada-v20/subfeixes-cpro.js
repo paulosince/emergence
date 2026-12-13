@@ -4,7 +4,7 @@ import {instalarPeleContinua} from "./pele-continua-cpro.js?v=v204";
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
 import {pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=5";
-import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
+import {materialFeixe,suave} from "./feixe-organico.js?v=v204;
 
 const tau=2*Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -130,7 +130,7 @@ function skin(T,node,feixe,port,depth,perfil204){
     dest.fromArray(rootNormals[j]).lerp(src.fromBufferAttribute(attr,k),smooth(i/(slices*junta))).normalize();
     attr.setXYZ(k,dest.x,dest.y,dest.z);
   }
-  const material=materialFeixe(T);
+  const material=materialFeixe(T,{brilho204:perfil204?.060:0});
   material.uniforms.uPonta={value:a*sg};
   material.vertexShader="varying float vX;\n"+material.vertexShader.replace("void main(){","void main(){vX=position.x;");
   material.fragmentShader="uniform float uPonta; varying float vX;\n"+material.fragmentShader.replace(

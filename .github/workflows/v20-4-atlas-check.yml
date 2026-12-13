@@ -1,0 +1,25 @@
+name: V20.4 · Forma e atlas
+on:
+  push:
+    branches: [v20-4-atlas]
+    paths: ['.github/workflows/v20-4-atlas-check.yml']
+permissions:
+  contents: read
+jobs:
+  teste-interface:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --test bancada-v20/perfil-organico-v204.test.mjs
+          node --check opening.js
+          node --input-type=module --check < v18-controls.js
+          for f in bancada-v20/{replay,adaptador-v19,feixe-organico,subfeixes-cpro,pele-continua-cpro,crescimento-v204.mjs,divisao-irma.mjs}; do
+            if [[ "$f" != *.mjs ]]; then f="$f.js"; fi
+            node --input-type=module --check < "$f"
+          done

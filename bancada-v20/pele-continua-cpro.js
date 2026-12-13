@@ -2,7 +2,7 @@ import {abertura204} from "./perfil-organico-v204.mjs";
 import {aberturaLocal} from "./abertura-local.mjs?v=1";
 // Somente observador do piloto. Um corte curto e contínuo substitui o
 // empilhamento de cascas no bulbo. Nenhuma coordenada física é regravada.
-import {materialFeixe,suave} from "./feixe-organico.js?v=pele-continua1";
+import {materialFeixe,suave} from "./feixe-organico.js?v=v204;
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
 const TAU=Math.PI*2, N=48, mist=(a,b,t)=>a+(b-a)*t;
 export function perfilEmX(feixe,x){
@@ -70,7 +70,7 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
   g.setAttribute("aAlpha",new T.Float32BufferAttribute(alpha,1));
   // The temporary disk must not bend the normals of the incoming shell.
   g.setIndex(tri.slice(0,inicioTampa));g.computeVertexNormals();g.setIndex(tri);
-  const mat=materialFeixe(T),m=new T.Mesh(g,mat);m.name="Pele contínua · saída precoce";
+  const mat=materialFeixe(T,{brilho204:perfil204?.035:0}),m=new T.Mesh(g,mat);m.name="Pele contínua · saída precoce";
   const pai=antigo.malha.parent;
   pai.add(m);const mask=profundidade(m,m);
   const lease={};antigo.malha.userData.peleContinua=lease;antigo.malha.visible=false;
