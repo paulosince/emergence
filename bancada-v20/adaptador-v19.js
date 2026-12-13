@@ -218,6 +218,16 @@ export async function createScene(placeholder) {
   ctrl.addEventListener("start",()=>{overview=false;follow=null;nascimento?.releaseCamera();});
   new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
   v.tamanho();focus("geral");
+  function enquadrarV204(lado){
+    const f=atlas?.regioesFeixe?.[lado];if(!f)return;
+    overview=false;follow=null;
+    const x=f.entrada+(f.boca-f.entrada)*.71;
+    const p=f.perfil.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);
+    ctrl.target.set(x,p.y,p.z);
+    const d=Math.max(12,Math.min(35,Math.abs(f.boca-f.entrada)*.69));
+    camera.position.copy(ctrl.target).add(new THREE.Vector3(0,.25,1).normalize().multiplyScalar(d));
+    ctrl.update();schedule();
+  }
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setAtlas(data){
@@ -240,10 +250,10 @@ export async function createScene(placeholder) {
     setIntegral(registro,criar){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
       integral?.dispose();integral=criar(THREE,atlas.group,registro,atlas.regioesFeixe,on=>atlas.setLayer("cpro",on));
-      atlas.focusCochlea();schedule();
+      enquadrarV204(0);schedule();
     },
     modoIntegral(interno){integral?.mostrarTrilhas(interno);schedule();},
-    mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);schedule();},
+    mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);if(lado===null)focus("geral");else enquadrarV204(lado);schedule();},
     setTransduction(d){
       transduction=d;lastWaves=null;simClock=0;
       schedule();
