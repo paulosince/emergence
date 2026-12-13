@@ -1,0 +1,53 @@
+name: V20.4 · Verificar replay com trilhas reais
+on:
+  push:
+    branches: [v20-4-atlas]
+    paths: ['.github/workflows/v20-4-visual-real.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  validar-interface:
+    if: startsWith(github.event.head_commit.message, 'Verifica dados reais da V20.4')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: v20-4-sala-resultado-auditado
+          run-id: '49152230762'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/resultado-v204
+      - name: Conferir proveniência e hashes visualizados
+        run: |
+          python bancada-v20/verificar-assets-v204.py "$RUNNER_TEMP/resultado-v204"
+          mkdir -p bancada-v20/v204-resultado
+          cp "$RUNNER_TEMP/resultado-v204"/{manifesto.json,*.bin.gz,sala-v20.4.json,*.validado.json} bancada-v20/v204-resultado/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar atlas na interface móvel
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/play-v204" playwright@1.51.1 three@0.160.0 pngjs@7.0.0
+          "$RUNNER_TEMP/play-v204/node_modules/.bin/playwright" install --with-deps chromium
+          python -m http.server 8851 > "$RUNNER_TEMP/site-v204.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          NODE_PATH="$RUNNER_TEMP/play-v204/node_modules" node bancada-v20/smoke-v204.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v20-4-verificacao-mobile
+          path: ${{ runner.temp }}/v204-mobile-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Preservar dados auditados no branch do atlas
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- bancada-v20/v204-resultado
+          git diff --cached --quiet && exit 0
+          git commit -m 'Guarda o replay bilateral auditado da V20.4'
+          git push origin HEAD:v20-4-atlas
