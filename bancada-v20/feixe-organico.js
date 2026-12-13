@@ -84,16 +84,16 @@ export function saidaVisual(feixe,x,y,z){
 export function foraDoFeixe(feixe,x,y,z){
   const d=feixe.sinal*(x-feixe.bulbo),prox=feixe.sinal*(x-feixe.entrada);
   if(prox<0)return -.75;
-  if(d>.75)return .75;
+  if(d>1.1)return 1.1;
   const c=secao(feixe,x),dy=y-c.y,dz=(z-c.z)/.93;
   const a=Math.atan2(dz,dy),f=c.f;
   const r=c.r*(1+.067*Math.sin(f*8+a*3)+.034*Math.cos(f*16-a*2)+.018*Math.sin(f*21+a*5));
-  return Math.min(.75,Math.max(d,(Math.hypot(dy,dz)-r)*.72));
+  return Math.min(1.1,Math.max(d,(Math.hypot(dy,dz)-r)*.72));
 }
 export function larguraSaida(d,distal,radius){
-  const raiz=(1-suave(.005,.72,d))*suave(-.18,-.015,d);
+  const raiz=(1-suave(.02,.94,d))*suave(-.18,-.015,d);
   const cpro=1-suave(-.48,.045,distal);
-  return radius*(1+11*cpro)+.080*raiz;
+  return radius*(1+11*cpro)+.120*raiz;
 }
 // One lighting law for bulb, collars, Cpros and Upros. Shine on the surface,
 // not an emissive white material suddenly starting at the branch.

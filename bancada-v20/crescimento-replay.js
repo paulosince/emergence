@@ -1,4 +1,4 @@
-import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=saida-organica2";
+import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=saida-organica3";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){

@@ -37,7 +37,7 @@ for(const [name,r] of Object.entries(traces))for(const side of [0,1]){
     }
     const c=f.perfil[Math.floor(f.perfil.length*.8)];
     assert.ok(foraDoFeixe(f,c.x,c.y,c.z)<0);
-    assert.ok(larguraSaida(0,-2.55,.0022)>larguraSaida(.70,-1.85,.0022)*4);
-    assert.equal(larguraSaida(.75,.10,.0022),.0022);
+    assert.ok(larguraSaida(0,-2.55,.0022)>larguraSaida(.94,-1.61,.0022)*4);
+    assert.equal(larguraSaida(1.1,.10,.0022),.0022);
   });
 }
