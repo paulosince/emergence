@@ -69,6 +69,13 @@ class GeometriaDistal:
     def contagem(self):
         return dict(self._counts)
 
+    def estado_ponta(self, origem):
+        dado = self._pontas.get(origem)
+        if dado is None:
+            return None
+        ponta, pai, _ = dado
+        return ponta, (_sub(ponta, pai[1]) if pai else None)
+
     def _caixas(self, a, b, margem=0.):
         return product(*(range(floor((min(x,y)-margem)/self._h),
                                floor((max(x,y)+margem)/self._h)+1) for x,y in zip(a,b)))

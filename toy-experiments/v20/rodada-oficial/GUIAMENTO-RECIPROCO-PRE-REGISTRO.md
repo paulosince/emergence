@@ -88,3 +88,13 @@ escolhe vencedor por ordem do arquivo ou ID. Este contrato não define
 raios, passo, proposta direcional, nascimento ou bifurcações; não
 substitui a máscara do atlas nem garante exclusão contra trechos
 intrafeixe ainda não registrados no produtor.
+
+A montagem distal resolve cada lote no mesmo relógio: propostas passam pela
+exclusão, só trechos aceitos mudam a condução, e o campo é amostrado na
+vizinhança da ponta. A regra local recebe coordenadas, último deslocamento
+e suporte físico, não a chave de origem nem o destino. Pode não crescer;
+caso proponha, o deslocamento só é avaliado no instante futuro em que se
+completa, com os obstáculos presentes naquele instante. Não há crescimento
+por simplesmente abrir uma boca. A fonte de oportunidades, a lei de decisão
+e o raio de sondagem precisam ser fornecidos pelo protocolo. Essa montagem
+não instala constituição de Uint, Tiamat ou matriz de VMs.
