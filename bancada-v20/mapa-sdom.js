@@ -1,4 +1,4 @@
-import {envelopeCpro,materialFeixe} from "./feixe-organico.js?v=bulbo1";
+import {envelopeCpro,materialFeixe} from "./feixe-organico.js?v=saida-organica2";
 import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
@@ -139,7 +139,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     envelope.setIndex(skinData.index);envelope.computeVertexNormals();
     const fascicle=new T.Mesh(envelope,materialFeixe(T));
     fascicle.name="Feixe contínuo · "+side(i);feixeLayer.add(fascicle);
-    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo});
+    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo,perfil:skinData.perfil,sinal:skinData.sinal});
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"coclea","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is

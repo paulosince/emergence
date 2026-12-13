@@ -1,4 +1,4 @@
-import {aspectoSaidaCpro,luzCpro} from "./feixe-organico.js?v=bulbo1";
+import {saidaVisual,foraDoFeixe,larguraSaida,suave,luzDaMembrana} from "./feixe-organico.js?v=saida-organica2";
 // Observação da PCRT: sem buscar alvo, completar trajetos ou criar unidades.
 // GPU positions are Float32; encoding preserves those bits, and all clocks.
 export function abrirCrescimento(r){
@@ -64,10 +64,11 @@ function cameraEmCabeca(p){
   // Same enclosure as the SDOM's displayed head; not a sound boundary.
   return p.y>=-23&&(p.x/56)**2+((p.y-19)/64)**2+((p.z+2)/65)**2<=1;
 }
-// Use the logged polyline as the centerline. No spline, added bends, or new time samples.
-function acabamentoDaSaida(x,saida){
-  return aspectoSaidaCpro((x-saida.boca)*saida.sinal,(x-saida.entrada)*saida.sinal,
-    (x-saida.bulbo)*saida.sinal);
+// The visual sleeves are confined to the bulb/mouth; the replay clock,
+// solver coordinates and measured distal Upro remain untouched.
+function aspecto(p,saida,radius){
+  const d=foraDoFeixe(saida,p.x,p.y,p.z);
+  return {d,r:larguraSaida(d,(p.x-saida.boca)*saida.sinal,radius)};
 }
 export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,saida=null){
   const points=[],recordedRings=new Uint32Array(records.length);
@@ -77,9 +78,18 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
     recordedRings[i]=points.length-1;
   }
   const centers=points.map(p=>new T.Vector3(p[1],p[2],p[3]));
-  // Additional rings sample only the exact spatial segments; time stays discrete.
-  const rings=detail===1?centers.slice():centers.flatMap((p,i)=>i===0?[p]:Array.from({length:detail},(_,j)=>
-    centers[i-1].clone().lerp(p,(j+1)/detail)));
+  const visual=p=>saida?new T.Vector3(...saidaVisual(saida,p.x,p.y,p.z)):p;
+  const passo=new Uint32Array(centers.length);
+  const rings=[visual(centers[0])];
+  for(let i=1;i<centers.length;i++){
+    const a=centers[i-1],p=centers[i];
+    const closest=Math.min(a.x* (saida?.sinal??1),p.x*(saida?.sinal??1));
+    const furthest=Math.max(a.x*(saida?.sinal??1),p.x*(saida?.sinal??1));
+    const zona=saida&&closest<saida.sinal*saida.boca+.20&&furthest>saida.sinal*saida.bulbo-3.3;
+    const n=zona?Math.max(1,Math.ceil(p.distanceTo(a)/.047)):detail;
+    for(let j=1;j<=n;j++)rings.push(visual(a.clone().lerp(p,j/n)));
+    passo[i]=rings.length-1;
+  }
   if(projection&&rings.length>=2){
     const sleeve=rings[0].clone().sub(rings[1]).normalize().multiplyScalar(.0033);
     rings.unshift(rings[0].clone().add(sleeve));
@@ -90,7 +100,7 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
   const brilho=new Float32Array(rings.length*sides);
   let arc=0;
   for(let i=0;i<rings.length;i++){
-    const p=rings[i], aspecto=saida?acabamentoDaSaida(p.x,saida):null;
+    const p=rings[i], acabamento=saida?aspecto(p,saida,radius):null;
     if(i)arc+=p.distanceTo(rings[i-1]);
     inDir.subVectors(p,rings[Math.max(0,i-1)]).normalize();
     outDir.subVectors(rings[Math.min(i+1,rings.length-1)],p).normalize();
@@ -114,9 +124,10 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
       const crease=Math.pow(.5+.5*Math.cos(phase),7);
       const bulge=.10*Math.sin(arc/.0067+alpha*2)+.065*Math.cos(arc/.0039-alpha*3);
       const root=projection?1+3.05*Math.exp(-arc/.006):1;
-      brilho[i*sides+j]=aspecto?.brilho??1;
-      const surface=radius*root*(aspecto?.largura??1)*(1+bulge-(.24+.20*turn)*crease);
+      const textura=saida?suave(-.06,.24,(p.x-saida.boca)*saida.sinal):1;
+      const surface=(acabamento?.r??radius)*root*(1+textura*(bulge-(.24+.20*turn)*crease));
       vertices[k]=p.x+surface*normals[k];vertices[k+1]=p.y+surface*normals[k+1];vertices[k+2]=p.z+surface*normals[k+2];
+      brilho[i*sides+j]=saida?foraDoFeixe(saida,vertices[k],vertices[k+1],vertices[k+2]):1;
       if(i+1<rings.length){
         const a=i*sides+j,b=i*sides+(j+1)%sides,d=a+sides,e=b+sides;
         indices.push(a,b,d,b,e,d);
@@ -128,11 +139,11 @@ export function volumeUpro(T,records,radius,sides=8,projection=false,detail=1,sa
   geometry.setAttribute("normal",new T.BufferAttribute(normals,3));
   geometry.setAttribute("aEmergencia",new T.BufferAttribute(brilho,1));
   geometry.setIndex(indices);if(indices.length)geometry.computeVertexNormals();geometry.setDrawRange(0,0);
-  return {geometry,points,centers,records,recordedRings,stride:sides*6,detail,capRings};
+  return {geometry,points,centers,passo,visual,radius,records,recordedRings,stride:sides*6,detail,capRings};
 }
 // Observer of registered source incidences. Same propagation velocity as the
 // pilot; stop at the measured growing tip, never light an empty Cpro.
-export function criarPulsos(v,layer,paths,raw){
+export function criarPulsos(v,layer,paths,raw,feixes){
   if(raw.velocity_mm_ms!==.3)throw Error("Velocidade de condução incompatível");
   const tracks=paths.map(path=>{
     const rows=raw.byOrigin[[path.side,path.band,path.point].join(":")];
@@ -140,7 +151,7 @@ export function criarPulsos(v,layer,paths,raw){
     const points=path.points, dist=new Float64Array(points.length);
     for(let i=1;i<points.length;i++)dist[i]=dist[i-1]+Math.hypot(...points[i].slice(1).map((x,k)=>x-points[i-1][k+1]));
     const lastTime=dist.at(-1)/raw.velocity_mm_ms;
-    return {rows,points,dist,lastTime};
+    return {rows,points,dist,lastTime,feixe:feixes?.[path.side]};
   });
   const cutoff=(rows,t)=>{
     let l=0,h=rows.length/2;
@@ -153,26 +164,19 @@ export function criarPulsos(v,layer,paths,raw){
       peak=Math.max(peak,j-start+1);
     }capacity+=peak;
   }
-  const glow=v.particulas(capacity,.012,4.6,new v.THREE.Color(0xcdb2ff));
-  // Não deixe o realce das incidências desaparecer na névoa de inspeção.
-  glow.material.fragmentShader=glow.material.fragmentShader.replace('1.5 * vFog','3.25');
+  const glow=v.particulas(capacity,.016,5.4,new v.THREE.Color(0x9ee6f0));
+  glow.material.fragmentShader=glow.material.fragmentShader.replace('1.5 * vFog','1.35');
   glow.renderOrder=20;
-  glow.name="Incidências registradas em trânsito nas Upros";layer.add(glow);
-  // Halo de inspeção, preso ao mesmo ponto de cada incidência real.
-  // O leque do atlas reúne as Cpros em torno dos 5 mm iniciais.
-  const saida=v.particulas(capacity,.064,11,new v.THREE.Color(0xdfc9ff));
-  saida.material.fragmentShader=saida.material.fragmentShader.replace('1.5 * vFog','2.6');
-  saida.renderOrder=21;
-  saida.name="Halo das incidências no leque da saída coclear";layer.add(saida);
+  glow.name="Incidências registradas · mesma luz no feixe e nas saídas";layer.add(glow);
   function posicao(dist,l,lim){
     let a=0,b=lim;
     while(a<b){const m=(a+b)>>>1;if(dist[m]<l)a=m+1;else b=m;}
     return Math.max(1,a);
   }
   return {update(t,on){
-    if(!on){glow.visible=saida.visible=false;return;}
-    let n=0,nSaida=0;
-    for(const {rows,points,dist,lastTime} of tracks){
+    if(!on){glow.visible=false;return;}
+    let n=0;
+    for(const {rows,points,dist,lastTime,feixe} of tracks){
       const lim=upper(points,t)-1;
       if(lim<1)continue;
       for(let j=cutoff(rows,t-lastTime),end=cutoff(rows,t);j<end;j++){
@@ -181,18 +185,13 @@ export function criarPulsos(v,layer,paths,raw){
         const i=posicao(dist,l,lim),d=dist[i]-dist[i-1];
         if(d<=0)continue;
         const z=(l-dist[i-1])/d;
-        for(let k=0;k<3;k++)glow.pos[3*n+k]=points[i-1][k+1]+z*(points[i][k+1]-points[i-1][k+1]);
-        glow.luz[n]=.52+.48*Math.min(1,Math.sqrt(rows[2*j+1]));
-        const envelope=Math.exp(-Math.pow((l-5.2)/1.7,2));
-        if(envelope>.07){
-          for(let k=0;k<3;k++)saida.pos[3*nSaida+k]=glow.pos[3*n+k];
-          saida.luz[nSaida++]=.7*envelope*glow.luz[n];
-        }
+        const p=points[i-1].slice(1).map((a,k)=>a+z*(points[i][k+1]-a));
+        glow.pos.set(feixe?saidaVisual(feixe,...p):p,3*n);
+        glow.luz[n]=.40+.40*Math.min(1,Math.sqrt(rows[2*j+1]));
         n++;
       }
     }
     glow.geometry.setDrawRange(0,n);v.marcar(glow);glow.visible=n>0;
-    saida.geometry.setDrawRange(0,nSaida);v.marcar(saida);saida.visible=nSaida>0;
   }};
 }
 export function replayCrescimento(v,group,r,feixes){
@@ -293,16 +292,13 @@ export function replayCrescimento(v,group,r,feixes){
   const rSoma=r.soma_radius_mm??v.R_UINT;
   const cyan=tip203?shell.clone():null;
   if(cyan){
-    const {shadow,body,light,peak}=luzCpro;
+    cyan.transparent=true;cyan.depthWrite=false;
     cyan.vertexShader=cyan.vertexShader.replace("varying vec3 n;","varying vec3 n,v;")
       .replace("gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);",
         "vec4 p=modelViewMatrix*vec4(transformed,1.);v=-p.xyz;gl_Position=projectionMatrix*p;");
     cyan.fragmentShader=`varying vec3 n,v;
-      void main(){vec3 u=normalize(n);float key=.33+.67*max(0.,dot(u,normalize(vec3(-.50,.77,.39))));
-        float rim=pow(1.-max(0.,dot(u,normalize(v))),1.65);
-        vec3 tint=mix(vec3(${shadow}),vec3(${body}),key)+vec3(${light})*.43+vec3(${peak})*(.25*rim);
-        gl_FragColor=vec4(tint,1.);
-      }`;
+      ${luzDaMembrana}
+      void main(){gl_FragColor=membrana(n,v);}`;
   }
   const wires=[...r.paths,...(r.extensions??[])].map(({points:p,side},i)=>{
     const extending=i>=r.paths.length;
@@ -327,8 +323,8 @@ export function replayCrescimento(v,group,r,feixes){
       shaftCoat.vertexShader="attribute float aRing,aEmergencia; varying float vRing,vEmergencia;\n"+
         coat.vertexShader.replace("void main(){","void main(){vRing=aRing;vEmergencia=aEmergencia;");
       shaftCoat.fragmentShader="uniform float uRing; varying float vRing,vEmergencia;\n"+
-        coat.fragmentShader.replace("void main(){","void main(){if(vRing>uRing||vEmergencia<=.002)discard;")
-          .replace("vec4(tint,1.)","vec4(tint,vEmergencia)");
+        coat.fragmentShader.replace("void main(){","void main(){if(vRing>uRing||vEmergencia<=0.)discard;")
+          .replace("gl_FragColor=membrana(n,v);","gl_FragColor=membrana(n,v);gl_FragColor.a*=.92*smoothstep(0.,.045,vEmergencia);");
     }
     const tube=new T.Mesh(w.geometry,shaftCoat), tip=new T.Mesh(!extending&&tip203?tip203:tipGeometry,coat);
     if(extending)tip.scale.setScalar(.34);
@@ -344,7 +340,7 @@ export function replayCrescimento(v,group,r,feixes){
     }
     return {...w,body:tube,tip,cone,filaments,extending,smooth,saida,displayFree:false,turn:0,lastN:-1};
   });
-  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro):null;
+  const impulsos=r.pulsosCpro?criarPulsos(v,layer,r.paths,r.pulsosCpro,feixes):null;
   function chemical(rows,{radius_mm:radius,expiry_ms:expiry,decay_ms:decay},color){
   if(![radius,expiry,decay].every(x=>Number.isFinite(x)&&x>0))throw Error("Parâmetros do campo ausentes");
   
@@ -540,15 +536,16 @@ export function replayCrescimento(v,group,r,feixes){
           w.tip.visible=Boolean(sample);
           if(!sample){w.geometry.setDrawRange(0,0);continue;}
           const from=w.recordedRings[sample.i],to=w.recordedRings[sample.i+1]??from;
-          const ring=from+(to-from)*sample.frac;
+          const ring=w.passo[from]+(w.passo[to]-w.passo[from])*sample.frac;
           w.geometry.setDrawRange(0,Math.ceil(ring)*w.stride);
           w.body.material.uniforms.uRing.value=ring;
           w.tip.position.copy(w.centers[from]);
           if(to!==from)w.tip.position.lerp(w.centers[to],sample.frac);
-          const acabamento=w.saida?acabamentoDaSaida(w.tip.position.x,w.saida):null;
-          w.tipEmergiu=!acabamento||acabamento.brilho>.025;
+          w.tip.position.copy(w.visual(w.tip.position));
+          const acabamento=w.saida?aspecto(w.tip.position,w.saida,w.radius):null;
+          w.tipEmergiu=!acabamento||acabamento.d>.016;
           w.tip.visible=w.tipEmergiu;
-          if(acabamento)w.tip.scale.setScalar(Math.sqrt(acabamento.largura)*Math.min(1,acabamento.brilho*4));
+          if(acabamento)w.tip.scale.setScalar(Math.min(1.8,acabamento.r/w.radius)*suave(.016,.075,acabamento.d));
           if(to!==from||from){
             direction.subVectors(w.centers[to],w.centers[to===from?from-1:from]).normalize();
             w.tip.quaternion.setFromUnitVectors(z,direction);

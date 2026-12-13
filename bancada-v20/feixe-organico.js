@@ -14,7 +14,7 @@ export function envelopeCpro(ref,cochlea,nucleus,side,ra){
   const sg=side?-1:1;
   const boca=guides[0].points.at(-1)[0],entrada=guides[0].points[14][0];
   const bulbo=boca-sg*RECUO_BULBO_MM;
-  const position=[],alpha=[],index=[],outlines=[[],[]];
+  const position=[],alpha=[],index=[],outlines=[[],[]],perfil=[];
   const last=156;
   function plano(points,x){
     const k=points.findIndex(p=>sg*(p[0]-x)>=0);
@@ -37,6 +37,7 @@ export function envelopeCpro(ref,cochlea,nucleus,side,ra){
     const silhouette=(reach+.055)*breadth*rounding;
     // Taper only the connection back into the fan; the rounded end remains a solid silhouette.
     const fade=suave(0,.105,f)*.92;
+    perfil.push({x,y:center[1],z:center[2],r:silhouette,f});
     outlines[0].push([x,center[1]+silhouette,center[2]]);
     outlines[1].push([x,center[1]-silhouette,center[2]]);
     if(ring===last){
@@ -60,38 +61,61 @@ export function envelopeCpro(ref,cochlea,nucleus,side,ra){
       }
     }
   }
-  return {position,alpha,index,outlines,boca,entrada,bulbo};
+  return {position,alpha,index,outlines,boca,entrada,bulbo,perfil,sinal:sg};
 }
-// The profile of each occupied outlet lives on the recorded Upro path.
-// d is relative to the end of the common bulb; distal is relative to the
-// recorded Cpro mouth. Trimming to the actual tip keeps each visible extent
-// independent. Neither taper changes the geometry used by the experiment.
-export function aspectoSaidaCpro(distal,proximal=Infinity,d=distal+RECUO_BULBO_MM){
-  const aberto=suave(-.87,-.30,d);
-  const pescoço=1-suave(-.32,.88,d);
-  const transicao=1-suave(-.48,.045,distal);
-  return {
-    brilho:Math.max(1-suave(-.45,.55,proximal),aberto),
-    largura:1+aberto*transicao*(10+17*pescoço)
-  };
+// Visual deformer only, upstream of the recorded mouth. No shifts in time
+// or to the measured distal trace; the outward fan is not a replay result.
+function secao(feixe,x){
+  const {perfil,sinal}=feixe;
+  let a=0,b=perfil.length-1;
+  while(b-a>1){const i=(a+b)>>>1;if(sinal*(x-perfil[i].x)>=0)a=i;else b=i;}
+  const p=perfil[a],q=perfil[b],t=Math.max(0,Math.min(1,(x-p.x)/(q.x-p.x)));
+  return {y:lerp(p.y,q.y,t),z:lerp(p.z,q.z,t),r:lerp(p.r,q.r,t),f:lerp(p.f,q.f,t)};
 }
+export function saidaVisual(feixe,x,y,z){
+  const d=feixe.sinal*(x-feixe.bulbo);
+  if(d<=-3.3||d>=1.95)return [x,y,z];
+  const c=secao(feixe,x);
+  const abertura=1-.53*suave(-3.3,-1.7,d)*(1-suave(-1.0,1.65,d));
+  return [x,lerp(c.y,y,abertura),lerp(c.z,z,abertura)];
+}
+// Positive outside the shared envelope. Sample the same angular ripple as
+// the skin. No outlet fragment is composited inside the translucent bulb.
+export function foraDoFeixe(feixe,x,y,z){
+  const d=feixe.sinal*(x-feixe.bulbo),prox=feixe.sinal*(x-feixe.entrada);
+  if(prox<0)return -.75;
+  if(d>.75)return .75;
+  const c=secao(feixe,x),dy=y-c.y,dz=(z-c.z)/.93;
+  const a=Math.atan2(dz,dy),f=c.f;
+  const r=c.r*(1+.067*Math.sin(f*8+a*3)+.034*Math.cos(f*16-a*2)+.018*Math.sin(f*21+a*5));
+  return Math.min(.75,Math.max(d,(Math.hypot(dy,dz)-r)*.72));
+}
+export function larguraSaida(d,distal,radius){
+  const raiz=(1-suave(.005,.72,d))*suave(-.18,-.015,d);
+  const cpro=1-suave(-.48,.045,distal);
+  return radius*(1+11*cpro)+.080*raiz;
+}
+// One lighting law for bulb, collars, Cpros and Upros. Shine on the surface,
+// not an emissive white material suddenly starting at the branch.
+const {shadow,body,light,peak}=luzCpro;
+export const luzDaMembrana=`
+  vec4 membrana(vec3 n,vec3 v){
+    vec3 N=normalize(n);
+    if(!gl_FrontFacing)N=-N;
+    float rim=pow(1.-abs(dot(N,normalize(v))),2.4);
+    float key=.25+.75*max(0.,dot(N,normalize(vec3(-.65,.8,.28))));
+    vec3 c=mix(vec3(${shadow}),vec3(${body}),key)
+      + rim*mix(vec3(${light}),vec3(${peak}),.18)*.54;
+    return vec4(c,.78+.18*rim);
+  }`;
 export function materialFeixe(T){
-  const {shadow,body,light,peak}=luzCpro;
   return new T.ShaderMaterial({
-    transparent:true,depthWrite:false,side:T.DoubleSide,
-    uniforms:{},
+    transparent:true,depthWrite:false,
     vertexShader:`attribute float aAlpha; varying float vAlpha; varying vec3 n,v;
       void main(){vAlpha=aAlpha;vec4 p=modelViewMatrix*vec4(position,1.); v=-p.xyz;
       n=normalMatrix*normal;gl_Position=projectionMatrix*p;}`,
     fragmentShader:`varying float vAlpha; varying vec3 n,v;
-      void main(){
-        vec3 N=normalize(n);
-        if(!gl_FrontFacing)N=-N;
-        float rim=pow(1.-abs(dot(N,normalize(v))),2.4);
-        float light=clamp(.25+.75*max(0.,dot(N,normalize(vec3(-.65,.8,.28)))),0.,1.);
-        vec3 c=mix(vec3(${shadow}),vec3(${body}),light)
-          + rim*mix(vec3(${light}),vec3(${peak}),.18)*.43;
-        gl_FragColor=vec4(c,vAlpha*(.51+.29*rim)*(gl_FrontFacing?1.:.36));
-      }`
+      ${luzDaMembrana}
+      void main(){gl_FragColor=membrana(n,v);gl_FragColor.a*=vAlpha;}`
   });
 }
