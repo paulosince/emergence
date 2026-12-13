@@ -203,7 +203,16 @@ function renderPanel(key){
         for(const [dentro,txt] of [[false,en?"Organic bundle":"Feixe orgânico"],[true,en?"Inspect Upros":"Inspecionar Upros"]]){
           const b=document.createElement("button");b.type="button";b.textContent=txt;b.onclick=()=>api.mostrarTrilhas204(dentro);vista.append(b);
         }
-        sec.append(o,vista,note(api.state().credit));
+        sec.append(o,vista);
+        if(api.version()==="v20.4"){
+          const alternar=document.createElement("button");alternar.type="button";
+          alternar.textContent=en?"Count-triggered openings":"Abertura por contagem (teste)";
+          const sync=()=>alternar.setAttribute("aria-pressed",String(!!api.estadoContagem204?.()?.ativa));
+          sync();alternar.onclick=()=>{api.mostrarContagem204(!api.estadoContagem204?.()?.ativa);sync();};
+          const cont=document.createElement("div");cont.className="v18-pills";
+          cont.append(alternar);sec.append(cont);
+        }
+        sec.append(note(api.state().credit));
       }
       openPreview.onclick=async()=>{
         const back=opener;

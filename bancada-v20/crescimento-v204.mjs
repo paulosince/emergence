@@ -1,5 +1,6 @@
 import {lerUprosVisuais} from "./upros-visual.mjs?v=2";
-import {montarSubfeixes} from "./subfeixes-cpro.js?v=v204";
+import {montarSubfeixes} from "./subfeixes-cpro.js?v=contagem1";
+import {lotesUpro,pontaDaAbertura} from "./quando-bifurca.mjs?v=1";
 import {materialFeixe} from "./feixe-organico.js?v=v204";
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
 import {fatorRaio204,suave204} from "./perfil-organico-v204.mjs";
@@ -69,17 +70,25 @@ function guias(grupos,lado,feixe,ultimo){
     const rep=lista.reduce((a,b)=>a===null||max(b)>max(a)?b:a,null);
     if(!rep||rep.tempos.length<2||max(rep)<feixe.bulbo*s)return [];
     const passo=.040,n=1+Math.ceil(ultimo/passo),lider=new Float32Array(n);lider.fill(-Infinity);
+    const liberado=new Float32Array(n);liberado.fill(-Infinity);
+    const lotes=lotesUpro(lista), gate=new Map(lotes.flatMap(g=>g.grupo.map(p=>[p,g.tempo])));
     for(const p of lista)for(let j=0;j<p.tempos.length;j++){
       const ta=p.tempos[j],tb=p.tempos[j+1]??ta,x=p.xyz[3*j]*s;
       const ini=Math.ceil(ta/passo),fim=Math.min(n-1,Math.floor(tb/passo));
       for(let k=ini;k<=fim;k++){
         const v=j+1<p.tempos.length?m(x,p.xyz[3*(j+1)]*s,(k*passo-ta)/(tb-ta)):x;
         lider[k]=Math.max(lider[k],v);
+        if(k*passo>=gate.get(p))liberado[k]=Math.max(liberado[k],v);
       }
-      const k=Math.min(n-1,Math.ceil(tb/passo));if(j+1===p.tempos.length)lider[k]=Math.max(lider[k],x);
+      const k=Math.min(n-1,Math.ceil(tb/passo));if(j+1===p.tempos.length){lider[k]=Math.max(lider[k],x);
+        if(gate.has(p)){const v=Math.max(k,Math.ceil(gate.get(p)/passo));if(v<n)liberado[v]=Math.max(liberado[v],x);}}
     }
-    for(let k=1;k<n;k++)lider[k]=Math.max(lider[k-1],lider[k]);
-    return [{faixa:rep.faixa,saiu:rep.saiu,points:Array.from(rep.tempos,(t,i)=>[t,...q(rep,i)]),
+    for(let k=1;k<n;k++){lider[k]=Math.max(lider[k-1],lider[k]);liberado[k]=Math.max(liberado[k-1],liberado[k]);}
+    const tempos=lotes.map(g=>g.tempo).sort((a,b)=>a-b);
+    const nasceu=lista.reduce((t,p)=>Math.min(t,p.tempos[0]),Infinity);
+    return [{nasceu,abertura:tempos[0]??Infinity,temposLotes:tempos,frenteContada(t){
+      const x=liberado[Math.min(n-1,Math.max(0,Math.floor(t/passo)))];return x;
+    },faixa:rep.faixa,saiu:rep.saiu,points:Array.from(rep.tempos,(t,i)=>[t,...q(rep,i)]),
       frente(t){const x=lider[Math.min(n-1,Math.max(0,Math.floor(t/passo)))];
         return Number.isFinite(x)?s*x:borda(t,lista,s);}}];
   });
@@ -138,7 +147,8 @@ function trilhasGPU(T,g,tempo){
 export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=null){
   const adaptativas=[];
   const organico=new T.Group(),trilhas=new T.Group(),tempo={value:0},arvores=[];
-  let ouvido=null,interno=false,preparou=false;
+  let ouvido=null,interno=false,preparou=false,porContagem=false;
+  let contagem={abertas:0,antecipadas:0,lotes:0};
   for(const [lado,f] of feixes.entries()){
     const group=new T.Group();organico.add(group);
     if(pele){
@@ -160,17 +170,32 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
   }
   pai.add(organico,trilhas);
   function pintar(t){
-    tempo.value=t;
+    tempo.value=t;contagem={abertas:0,antecipadas:0,lotes:0};
     for(const {lado,group,a,f,nasFolhas} of arvores){
       const ativo=!interno&&(ouvido===null||lado===ouvido);
       group.visible=ativo;
       if(a.pele?.f?.malha)a.pele.f.malha.visible=ativo;
       for(const [porto,m] of nasFolhas){
-        const p=porto.path.frente(t);
-        m.obj.visible=ativo&&p!==null&&(p-m.a)*f.sinal>0;
-        if(m.obj.visible)m.obj.material.uniforms.ponta204.value=Math.min(p*f.sinal,m.b*f.sinal);
+        if(!porContagem){
+          const p=porto.path.frente(t);
+          m.obj.visible=ativo&&p!==null&&(p-m.a)*f.sinal>0;
+          if(m.obj.visible)m.obj.material.uniforms.ponta204.value=Math.min(p*f.sinal,m.b*f.sinal);
+        }else m.obj.visible=false;
       }
-      a.atualizar(t,ativo,p=>nasFolhas.get(p)?.obj.visible===true);
+      if(porContagem){
+        // Update the parents before deciding if a leaf can be drawn without floating.
+        contagem.antecipadas+=a.atualizar(t,ativo,()=>false,true);
+        for(const [porto,m] of nasFolhas){
+          const {path,grupo}=porto,sg=f.sinal,base=m.a*sg,parent=grupo.ancestro?.filme;
+          const conectada=!parent||(parent.malha.visible&&parent.malha.material.uniforms.uPonta.value>=base-.08);
+          const frente=path.frenteContada(t);
+          const x=pontaDaAbertura(t,Math.max(grupo.quando,path.abertura),frente,base,m.b*sg);
+          m.obj.visible=ativo&&conectada&&x>base;
+          if(m.obj.visible){m.obj.material.uniforms.ponta204.value=x;contagem.abertas++;if(frente<=base)contagem.antecipadas++;}
+          if(ativo)contagem.lotes+=path.temposLotes.filter(s=>s<=t).length;
+        }
+      }
+      a.atualizar(t,ativo,p=>nasFolhas.get(p)?.obj.visible===true,porContagem);
     }
     for(const {lado,group} of adaptativas)group.visible=!interno&&(ouvido===null||lado===ouvido);
     trilhas.visible=interno;
@@ -178,7 +203,8 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
   }
   mostrarReferencia(true);
   for(const f of feixes)f.malha.visible=false;
-  return {setTempo(t){pintar(Math.max(0,t));},
+  return {ativarContagem(on){porContagem=Boolean(on)&&!pele;pintar(tempo.value);},
+    estadoContagem(){return {...contagem,ativa:porContagem};},setTempo(t){pintar(Math.max(0,t));},
     setOuvido(n){ouvido=n;pintar(tempo.value);},
     mostrarTrilhas(on){interno=Boolean(on);
       if(interno&&!preparou){
