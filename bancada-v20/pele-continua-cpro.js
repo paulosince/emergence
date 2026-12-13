@@ -133,9 +133,14 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados){
         // Os três ramos continuam abrindo em direções distintas depois
         // da primeira forquilha, em vez de se alinharem em tubos paralelos.
         const leque=radial*(1+(.92+.13*i)*suave(.35,Math.max(3.5,(boca-corte)*sinal*.48),d));
+        // A corneta nasce na mesma seção e vira para fora logo depois.
+        // A derivada no encaixe é zero; a inclinação aparece ao sair dele.
+        const span=(boca-corte)*sinal,q=Math.max(0,d)*1.42;
+        const virada=dirs.length===1?0:(1-(1+q)*Math.exp(-q))
+          *Math.min(3.85,span*.32)*(1-suave(Math.min(3.1,span*.24),span*.83,d));
         const osc=.14*raio*Math.sin(d*.61+i)*suave(1.3,3.8,d);
-        return [x,c.y+mist(root[1]-centro.y,leque*dy+osc*dz,abertura),
-          c.z+mist(root[2]-centro.z,leque*dz-osc*dy,abertura)];
+        return [x,c.y+mist(root[1]-centro.y,leque*dy+osc*dz,abertura)+virada*dy,
+          c.z+mist(root[2]-centro.z,leque*dz-osc*dy,abertura)+virada*dz];
       };
       const visual=(x,y,z)=>eixo(x);
       return {path,root,visual,eixo,face:[],triangulos,borda:contorno,normais,
