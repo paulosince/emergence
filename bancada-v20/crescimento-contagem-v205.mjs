@@ -1,4 +1,4 @@
-import {montarSubfeixes} from "./subfeixes-contagem-v205.js?v=3";
+import {montarSubfeixes} from "./subfeixes-contagem-v205.js?v=5";
 import {lotesUpro,pontaDaAbertura} from "./quando-bifurca.mjs?v=1";
 import {materialFeixe} from "./feixe-organico.js?v=v204";
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";
@@ -123,7 +123,7 @@ function raiosCocleares(T,paths,pele,sinal){
     const base=P.length/3;
     for(let j=0;j<linha.length;j++){
       const q=linha[j], u=Math.max(0,Math.min(1,(q[1]*sinal-start)/(fadeEnd-start))), v=u*u*(3-2*u);
-      const rad=.034+.020*Math.sin(Math.PI*u),alpha=.92*(1-v);
+      const rad=.034+.020*Math.sin(Math.PI*u),alpha=.73*(1-v);
       for(let k=0;k<lados;k++){
         const a=2*Math.PI*k/lados,cy=Math.cos(a),cz=Math.sin(a);
         P.push(q[1],m(q[2],eixo.y,v*.52)+cy*rad,m(q[3],eixo.z,v*.52)+cz*rad);
@@ -207,7 +207,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
   mostrarReferencia(true);
   for(const f of feixes)f.malha.visible=false;
   return {ativarContagem(on){porContagem=Boolean(on)&&!pele;pintar(tempo.value);},
-    estadoContagem(){return {...contagem,ativa:porContagem,juncoesCocleares:arvores.map(x=>x.group.userData.juncoesCocleares??0)};},setTempo(t){pintar(Math.max(0,t));},
+    estadoContagem(){return {...contagem,ativa:porContagem,malhasCocleares:arvores.map(x=>x.a.pele?.juncao??null),juncoesCocleares:arvores.map(x=>x.group.userData.juncoesCocleares??0)};},setTempo(t){pintar(Math.max(0,t));},
     setOuvido(n){ouvido=n;pintar(tempo.value);},
     mostrarTrilhas(on){interno=Boolean(on);
       if(interno&&!preparou){
