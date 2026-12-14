@@ -18,3 +18,6 @@ Produção, dados históricos e campanha completa permanecem intocados.
 - T03: preparar caso pequeno que exponha chegadas e expirações em sequência, preservando o carimbo temporal, identidade e topologia. Arquivos de replay descrevem a execução observável, não substituem uma execução controlada da referência.
 
 - 17h58: [job de fixtures e capturas](https://github.com/paulosince/emergence/actions/runs/49390669902) validou o inventário e salvou artefato parcial (16809021478). V20 e V20.1–V20.5 abriram; houve timeout na captura histórica ao trocar no mesmo contexto. Reexecução pelo endereço explícito de cada versão: commit `058b6dcdf15733ad83390fdcf7d9c5b9e8fb9dbc`. T01 permanece em validação.
+
+- 18h33: separação de trilhas. O [segundo job visual](https://github.com/paulosince/emergence/actions/runs/49391281867) abriu V18 e V19; a captura da V19 excedeu o prazo. Essa pendência de documentação não impede executar os casos pequenos da referência já fixada; não autoriza fechar T01 nem pular requisitos científicos da linha de base.
+- T03 iniciado: [job 49398370657](https://github.com/paulosince/emergence/actions/runs/49398370657) executa fixtures existentes no commit original da V20.4 e grava a sequência bilateral com tempo, lado e ordinal. Escopo parcial: não testa integração da Uint nem estabelece equivalência com Rust.
