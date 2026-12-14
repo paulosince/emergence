@@ -40,6 +40,72 @@ jobs:
           if(eventos.length!==7||repetidos.length!==3||repetidos.some(e=>e.ordinal<0))throw new Error("Perda de entradas do fixture");
           console.log(JSON.stringify({escopo:"Escalonador bilateral; empates registrados, não há inferência causal nem de integração Uint",seqs,eventos,resumo},null,2));
           EOF
+          node --input-type=module - "$dir" <<'EOF'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {etapasCpro, sincronizar, provarCorredores} from './rodar-bilateral.mjs';
+          import {trial} from './rodar.mjs';
+          const dir=process.argv[2], config={diameter:2,step:20,hold:20,limit:-1};
+          const casos=(bloqueio)=>[0,1].map(ear=>{
+            const x=ear?2:-2,d=ear?-1:1;
+            const origins=[[0,ear*.0001,x,0,0],[1,0,x,.003,0]];
+            if(bloqueio) origins.push([2,.0002,x,0,0]);
+            return [{ear,band:0,axis_mm:Array.from({length:16},(_,i)=>[x+d*i*.015,0,0]),origins},
+              {ear,band:1,axis_mm:Array.from({length:16},(_,i)=>[x+d*i*.015,.1,0]),origins:[]}];
+          });
+          function executar(cs) {
+            const fila=[], motores=cs.map(c=>etapasCpro(c,config));
+            const fontes=motores.map((g,lado)=>{
+              let tempo,ordinal=0;
+              return {next(){if(Number.isFinite(tempo))fila.push({lado,ordinal:ordinal++,tempo_simulado_s:tempo});
+                const n=g.next();tempo=n.value;return n;}};
+            });
+            const separacao=provarCorredores(cs), relogio=sincronizar(fontes);
+            const bin=[];
+            const lados=motores.map((g,lado)=>{
+              const result=g.next();assert(result.done);
+              const {store,rows,...metricas}=result.value;
+              const ref=trial(cs[lado],config);
+              const bytes=s=>Buffer.concat([...s.binary()]);
+              const bruto=bytes(store);assert(bruto.equals(bytes(ref.store)));
+              assert.deepEqual(rows,ref.rows);
+              bin.push(bruto);
+              const observado=Array.from({length:store.size},(_,i)=>{
+                const dono=store.owner(i), anterior=store.prev(i), origem=rows[dono];
+                assert(origem && anterior<=i && store.owner(anterior)===dono);
+                const t=store.time(i);
+                if(i)assert(t>=store.time(i-1));
+                return {sequencia:i,anterior,tempo_simulado_s:t,faixa:origem.band,id:origem.id,
+                  xyz_local_um:store.xyz(i,[0,0,0]),tipo:anterior===i?'nascimento':origem.last===i&&origem.passou===t?'passagem':'crescimento'};
+              });
+              assert.equal(metricas.pares_com_penetracao,0);
+              assert.equal(metricas.bands[1].nascidas,0);
+              assert.equal(rows.filter(r=>r.passou!==undefined).length,2);
+              return {lado,metricas,origens:rows,observado};
+            });
+            assert.equal(fila.length,relogio.eventos[0]+relogio.eventos[1]);
+            for(let i=1;i<fila.length;i++)assert(fila[i].tempo_simulado_s>=fila[i-1].tempo_simulado_s);
+            return {traco:{config,entrada:cs,separacao,relogio,fila,lados,
+              escopo:'Crescimento até boca da Cpro; fila bilateral de tempos e traços nativos por lado, sem inferir identidade de tentativas ausentes ou integração Uint.'},bin};
+          }
+          const resumo=[];
+          for(const [nome,bloqueio] of [['passagem',false],['nascimento-bloqueado',true]]){
+            const cs=casos(bloqueio), a=executar(cs),b=executar(cs);
+            assert.deepEqual(a.traco,b.traco);
+            for(let i=0;i<2;i++){
+              assert(a.bin[i].equals(b.bin[i]));
+              assert.equal(a.traco.lados[i].origens.filter(r=>r.nascimento_bloqueado).length,bloqueio?1:0);
+              fs.writeFileSync(dir+'/'+nome+'-lado-'+i+'.upro',a.bin[i]);
+            }
+            fs.writeFileSync(dir+'/'+nome+'.json',JSON.stringify(a.traco,null,2));
+            resumo.push({nome,fila:a.traco.fila.length,pontos:a.traco.lados.map(l=>l.observado.length),
+              cruzaram:a.traco.lados.map(l=>l.origens.filter(r=>r.passou!==undefined).length),
+              bloqueadas:a.traco.lados.map(l=>l.origens.filter(r=>r.nascimento_bloqueado).length)});
+          }
+          fs.writeFileSync(dir+'/resumo-topologia.json',JSON.stringify(resumo,null,2));
+          console.log(JSON.stringify(resumo));
+          EOF
+          (cd "$dir" && sha256sum *.json *.upro > tracos.sha256)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
