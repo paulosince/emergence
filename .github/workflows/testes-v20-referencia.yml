@@ -1,0 +1,48 @@
+name: EMERGENCE · T03 execução pequena da referência V20.4
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v20-referencia.yml]
+permissions:
+  contents: read
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Executar fixtures existentes sem alterar o motor da referência
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/evidencias-referencia"
+          mkdir -p "$dir"
+          git fetch --depth=1 origin 0e512180f461338ddb34a011b6e8dcf569d90e6e
+          git worktree add --detach "$RUNNER_TEMP/referencia-v204" FETCH_HEAD
+          cd "$RUNNER_TEMP/referencia-v204"
+          git rev-parse HEAD > "$dir/revisao.txt"
+          node -v > "$dir/node.txt"
+          uname -a > "$dir/ambiente.txt"
+          cd toy-experiments/v20/rodada-oficial/cpros
+          sha256sum bilateral.test.mjs grade.test.mjs rodar-bilateral.mjs rodar.mjs > "$dir/entradas.sha256"
+          node --test bilateral.test.mjs grade.test.mjs | tee "$dir/testes.tap"
+          node --input-type=module - > "$dir/relogio-bilateral.json" <<'EOF'
+          import {sincronizar} from './rodar-bilateral.mjs';
+          const seqs=[[.08,.1,.1,.3],[.07,.1,.2]], eventos=[];
+          function* entrada(lado,seq){for(const [ordinal,tempo] of seq.entries()){
+            yield tempo; eventos.push({lado,ordinal,tempo_simulado_s:tempo});
+          } yield Infinity; return 'fim';}
+          const resumo=sincronizar(seqs.map((seq,lado)=>entrada(lado,seq)));
+          const repetidos=eventos.filter(e=>e.tempo_simulado_s===.1);
+          if(eventos.length!==7||repetidos.length!==3||repetidos.some(e=>e.ordinal<0))throw new Error("Perda de entradas do fixture");
+          console.log(JSON.stringify({escopo:"Escalonador bilateral; empates registrados, não há inferência causal nem de integração Uint",seqs,eventos,resumo},null,2));
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t03-referencia-v204
+          path: ${{ runner.temp }}/evidencias-referencia
+          if-no-files-found: error
