@@ -61,7 +61,7 @@ export function envelopeCpro(ref,cochlea,nucleus,side,ra){
       }
     }
   }
-  return {position,alpha,index,outlines,boca,entrada,bulbo,perfil,sinal:sg,lados:TO};
+  return {position,alpha,index,outlines,boca,entrada,bulbo,perfil,sinal:sg,lados:TO,guias:guides};
 }
 // Visual deformer only, upstream of the recorded mouth. No shifts in time
 // or to the measured distal trace; the outward fan is not a replay result.
