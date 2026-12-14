@@ -1,0 +1,51 @@
+name: Benchmark temporal Rust (infraestrutura)
+on:
+  push:
+    branches: [auditoria/benchmark-temporal-rust]
+    paths:
+      - '.github/workflows/benchmark-temporal-rust.yml'
+      - 'benchmarks/temporal-rust/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  medir:
+    if: github.ref_name == 'auditoria/benchmark-temporal-rust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Identificar VM e compilar Rust nativo
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/temporal"
+          {
+            echo "COMMIT=$GITHUB_SHA"
+            echo "RUNNER_OS=$RUNNER_OS RUNNER_ARCH=$RUNNER_ARCH"
+            uname -a
+            lscpu
+            free -m
+            nproc
+            rustc -Vv
+            taskset -pc $$
+          } | tee "$RUNNER_TEMP/temporal/ambiente.txt"
+          rustc --edition=2021 -C opt-level=3 benchmarks/temporal-rust/main.rs -o "$RUNNER_TEMP/temporal/bench"
+      - name: Medir repouso, contenção e recuperação
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/temporal/bench" | tee "$RUNNER_TEMP/temporal/resultados.csv"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: temporal-rust-replica-${{ matrix.replica }}
+          path: |
+            ${{ runner.temp }}/temporal/ambiente.txt
+            ${{ runner.temp }}/temporal/resultados.csv
+          if-no-files-found: warn
+          retention-days: 30
