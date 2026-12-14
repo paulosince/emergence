@@ -1,0 +1,35 @@
+name: EMERGENCE · T01 referência imutável
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v20-baseline.yml]
+permissions:
+  contents: read
+jobs:
+  congelar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inventariar a revisão publicada e provar que os arquivos estão intactos
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=1ba53730352ce0616e1cc01c3b0adc17068fe99e
+          git fetch --depth=1 origin "$base"
+          mkdir -p evidencias-baseline
+          printf "publicacao=%s\nchecagem=%s\n" "$base" "$(git rev-parse HEAD)" > evidencias-baseline/revisoes.txt
+          git ls-tree --full-tree -r "$base" > evidencias-baseline/arvore-publicada.tsv
+          git diff --name-status "$base" HEAD > evidencias-baseline/diferencas.tsv
+          git diff --exit-code "$base" HEAD -- index.html opening.js v18-controls.js bancada-v20 toy-experiments research src vendor archive tests
+          git ls-tree --full-tree -r "$base" -- bancada-v20 toy-experiments research src tests |
+            grep -Ei '(v18|v19|v20|\.bin|\.gz|\.json|\.webp|\.png|fixture|seed)' > evidencias-baseline/indicios-referencia.tsv
+          sha256sum PLANO-TESTES-REFATORACAO.md > evidencias-baseline/plano.sha256
+          git --version > evidencias-baseline/ambiente.txt
+          uname -a >> evidencias-baseline/ambiente.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t01-referencia-publicada
+          path: evidencias-baseline/
+          if-no-files-found: error
