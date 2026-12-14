@@ -3,7 +3,7 @@ import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
-import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=3";
+import {placeCochlea,entradaCoclear,entradaPeloEixo,bordasEspiral} from "./geometria-coclear.js?v=espiral205";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 // Read-only provenance for the recorded room pilots. The local rule records
 // target = body + 60 μm to the sensor + 20 μm along the same cardinal axis.
@@ -89,6 +89,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
   let ustrVisible=true;
   let wireSource,wireTex;
   let ultimoQuadro=null;
+  const entradasAlternativas=[];
   data.microphones_mm.forEach((p,i)=>{
     const micWorld=toWorld(p);
     const m=v.bolas(Float32Array.from(micWorld.toArray()),.8,3,new T.Color(.55,.60,.62),v.cor('--eletrico'));
@@ -107,6 +108,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     const entrada=entradaCoclear(xyz,cochlearReference.bands,micWorld.toArray(),i?1:-1);
     const fio=v.fiosEspiral(Float32Array.from(entrada.ends.flat()),{...entrada,ear:i});
     fio.name="Fio e leque de entrada "+side(i);cableLayer.add(fio);cabos.push(fio.material.uniforms);
+    entradasAlternativas.push({fio,side:i,entrada,centro:toWorld(c).toArray(),extra:null});
     mics.push(m);
     const edges=bordasEspiral(xyz,c[2],-c[1]), pts=[], tris=[];
     for(const [j,{inner,outer}] of edges.entries()){
@@ -420,6 +422,20 @@ export function mapaSdom(T, v, data, cochlearReference) {
   }
   return {group,focus,update,exterior,regioesFeixe,carregarCriadoras,marcarCriadoras,ustrPigment,
     setLayer(id,on){if(id==='ustr')ustrVisible=Boolean(on);else if(layers[id])layers[id].visible=Boolean(on);update();},
+    setEntradaPeloEixo(on){
+      for(const e of entradasAlternativas){
+        if(on&&!e.extra){
+          const central=entradaPeloEixo(e.entrada,e.centro);
+          const g=v.fiosEspiral(Float32Array.from(central.ends.flat()),{...central,ear:e.side});
+          g.name="Fio elétrico pelo eixo e pelas 64 faixas · "+side(e.side);
+          // Shared time, levels and material; only the visual curve changes.
+          g.material.dispose();g.material=e.fio.material;
+          cableLayer.add(g);e.extra=g;
+        }
+        e.fio.visible=!on;if(e.extra)e.extra.visible=on;
+      }
+      update();
+    },
     benchCreator(index){
       const u=ustrs[0];return index>=0&&index<u.world.length/3?new T.Vector3().fromArray(u.world,index*3):null;
     },
