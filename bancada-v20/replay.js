@@ -240,14 +240,14 @@ async function carregar204(adaptar=false){
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
   if(!adaptar)return {registro:await registro204,criar:criarCamadaUpros};
-  const render=(await import("./crescimento-contagem-v205.mjs?v=4")).criarCamadaUpros;
+  const render=(await import("./crescimento-contagem-v205.mjs?v=5")).criarCamadaUpros;
   return {registro:await registro204,criar:(...args)=>(camada205=render(...args))};
 }
 function state(){
   if(model?.integral){
     const a=model.integral.lados.map(x=>x.auditoria),f=new Intl.NumberFormat("pt-BR");
     return {time:t,duration:model.duration,playing,title:model.versao==="v20.5"?"V20.5 · Abertura por contagem":"V20.4 · Crescimento das Upros",
-      credit:`Nascidas: ${f.format(a[0].nascidas)} E / ${f.format(a[1].nascidas)} D. Na saída: ${f.format(a[0].saidas)} E / ${f.format(a[1].saidas)} D. Sala: robô a 0,6 m e 1,4 m das caixas. Pele visual do feixe e trajetos auditados até a boca das Cpros, sem áudio.`,
+      credit:`${model.versao==="v20.5"?"V20.5 · Transição coclear contínua. ":""}Nascidas: ${f.format(a[0].nascidas)} E / ${f.format(a[1].nascidas)} D. Na saída: ${f.format(a[0].saidas)} E / ${f.format(a[1].saidas)} D. Sala: robô a 0,6 m e 1,4 m das caixas. Pele visual do feixe e trajetos auditados até a boca das Cpros, sem áudio.`,
       source:model.versao,loading:false,sound:false,audioPlaying:false,audioError:false,
       atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   }

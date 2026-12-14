@@ -169,15 +169,19 @@ async function syncSharedDataset(){
   const restaurar=restaurarCena;restaurarCena=null;
   try{
     await api.selectView(choice);
-    if(restaurar&&api.version()==="v20.3"){
+    if(restaurar&&api.version()===restaurar.versao){
       if(restaurar.source==="auditivo-sem-guia")await api.choose(restaurar.source);
-      api.seek(restaurar.time);
+      if(Number.isFinite(restaurar.time))api.seek(restaurar.time);
       api.setAtlasRegions(restaurar.atlasRegions);
     }
     dispatchEvent(new Event("emergence:dataset"));
   }catch(error){console.warn(error);}
 }
-replay.addEventListener("load",syncSharedDataset);
+function estadoDaNovaCena(i=0){
+  if(replay.contentWindow?.emergenceReplay)return syncSharedDataset();
+  if(i<75)setTimeout(()=>estadoDaNovaCena(i+1),200);
+}
+replay.addEventListener("load",()=>estadoDaNovaCena());
 // Revalidate the visual source without changing the installed app URL.
 const versaoVisualPadrao="v20.5";
 const versaoExplicita=()=>/^v20(?:\.[12345])?$/.test(query.get("versao")??"")?query.get("versao"):null;
@@ -186,21 +190,20 @@ const paginaCanonica=new URL("./",fonteCanonica);
 paginaCanonica.pathname=paginaCanonica.pathname.replace(/bancada-v20\/$/,"");
 let consultaCena=null,ultimaConsulta=0,restaurarCena=null;
 function atualizarCenaSeParada(){
-  if(!replay.hasAttribute("src")||document.body.dataset.view==="main")return;
+  if(!replay.hasAttribute("src"))return;
   const atual=new URL(replay.src), nova=new URL(replay.dataset.src,location.href);
   if(atual.searchParams.get("v")===nova.searchParams.get("v"))return;
   const api=replay.contentWindow?.emergenceReplay;
-  if(versaoExplicita()==="v20.3"&&api?.version?.()==="v20.3"){
-    const e=api.state();
-    restaurarCena={time:e.time,source:e.source,atlasRegions:e.atlasRegions};
-  }
-  if(atual.searchParams.has("versao"))atual.searchParams.set("versao",versaoExplicita()??versaoVisualPadrao);
+  const e=api?.state?.(),versao=api?.version?.();
+  if(!e||e.playing)return;
+  restaurarCena={time:e.time,source:e.source,atlasRegions:e.atlasRegions,versao};
+  if(atual.searchParams.has("versao"))atual.searchParams.set("versao",versao||versaoExplicita()||versaoVisualPadrao);
   atual.searchParams.set("v",nova.searchParams.get("v"));
   replay.src=atual.href;
 }
 function checarFonteDaCena(){
   if(consultaCena)return consultaCena;
-  if(navigator.onLine===false||Date.now()-ultimaConsulta<2500)return Promise.resolve();
+  if(navigator.onLine===false||Date.now()-ultimaConsulta<2500){atualizarCenaSeParada();return Promise.resolve();}
   ultimaConsulta=Date.now();
   const url=new URL(paginaCanonica);
   url.searchParams.set("_cena",Date.now().toString(36));
@@ -223,6 +226,7 @@ function checarFonteDaCena(){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checarFonteDaCena();});
 addEventListener("online",checarFonteDaCena);
+setInterval(()=>{if(!document.hidden&&document.body.dataset.view==="main"&&usesSharedScene(experiment.value))checarFonteDaCena();},20000);
 addEventListener("pageshow",event=>{if(event.persisted)checarFonteDaCena();});
 function iniciarCenaCompartilhada(){
   if(!usesSharedScene(experiment.value)||replay.hasAttribute("src"))return;
