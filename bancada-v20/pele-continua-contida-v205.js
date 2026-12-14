@@ -46,21 +46,43 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
     const largo=1+.29*(1-suave(.15,Math.min(2.65,span*.70),d));
     return {...c,r:raio*espera*largo*(perfil204?1+.08*suave(.71,1,t):1)};
   };
-  for(let i=0;i<=n;i++){
-    const x=mist(entrada,corte,i/n),c=fiso(x);
-    perfil.push({...c,f:i/n});
+  // The thin end is part of this same indexed surface, not a second tube
+  // overlaid with a complementary opacity that can leave an apparent gap.
+  const guias=antigo.guias??[];
+  const origens=guias.map(g=>g.points[0]);
+  const temJuncao=origens.length>0;
+  const inicio=fiso(entrada),prox=fiso(entrada+sinal*.04);
+  const media=k=>origens.reduce((a,p)=>a+p[k],0)/origens.length;
+  const origem=temJuncao?[media(0),media(1),media(2)]:[entrada,inicio.y,inicio.z];
+  const passos=temJuncao?28:0;
+  const comprimento=temJuncao?Math.max(.15,(entrada-origem[0])*sinal):0;
+  if(temJuncao)origem[0]=entrada-comprimento*sinal;
+  function anel(i,x,c,aAlpha){
     for(let j=0;j<N;j++){
       const a=j*TAU/N;
       pos.push(x,c.y+c.r*Math.cos(a),c.z+c.r*.93*Math.sin(a));
-      alpha.push(.92*suave(0,.055,i/n));
-      if(i){
+      alpha.push(aAlpha);
+      if(i>0){
         const p=(i-1)*N+j,q=(i-1)*N+(j+1)%N;
         if(sinal>0)tri.push(p,q,p+N,q,q+N,p+N);
         else tri.push(p,p+N,q,q,p+N,q+N);
       }
     }
   }
-  const centro=fiso(corte),polo=pos.length/3,base=n*N,inicioTampa=tri.length;
+  for(let i=0;i<passos;i++){
+    const t=i/passos,x=mist(origem[0],entrada,t);
+    // Hermite centerline joins the sleeve with its original tangent.
+    const h=t*t*(3-2*t),k=t*t*(t-1)*comprimento/.04;
+    anel(i,x,{y:mist(origem[1],inicio.y,h)+(prox.y-inicio.y)*k,
+      z:mist(origem[2],inicio.z,h)+(prox.z-inicio.z)*k,
+      r:mist(Math.max(.045,inicio.r*.30),inicio.r,h)},.92);
+  }
+  for(let i=0;i<=n;i++){
+    const x=mist(entrada,corte,i/n),c=fiso(x);
+    perfil.push({...c,f:i/n});
+    anel(i+passos,x,c,temJuncao?.92:.92*suave(0,.055,i/n));
+  }
+  const centro=fiso(corte),polo=pos.length/3,base=(n+passos)*N,inicioTampa=tri.length;
   pos.push(corte,centro.y,centro.z);alpha.push(.92);
   for(let j=0;j<N;j++){
     const a=base+j,b=base+(j+1)%N;
@@ -71,6 +93,13 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
   // The temporary disk must not bend the normals of the incoming shell.
   g.setIndex(tri.slice(0,inicioTampa));g.computeVertexNormals();g.setIndex(tri);
   const mat=materialFeixe(T,{brilho204:perfil204?.035:0}),m=new T.Mesh(g,mat);m.name="Pele contínua · saída precoce";
+  let juncao=null;
+  if(temJuncao){
+    const minAlpha=Math.min(...alpha.slice(0,(passos+2)*N));
+    const k=(passos-1)*N,kMax=(passos+1)*N;
+    const triangles=tri.filter((_,i)=>i%3===0&&Math.min(tri[i],tri[i+1],tri[i+2])>=k&&Math.max(tri[i],tri[i+1],tri[i+2])>=passos*N&&Math.max(tri[i],tri[i+1],tri[i+2])<kMax).length;
+    juncao={comprimento,minAlpha,triangles,lados:N};
+  }
   const pai=antigo.malha.parent;
   pai.add(m);const mask=profundidade(m,m);
   const lease={};antigo.malha.userData.peleContinua=lease;antigo.malha.visible=false;
@@ -158,7 +187,7 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
     const f=l?Math.min(1,c.r*.24/l):0;
     return [x,c.y+(y-c.y)*f,c.z+(z-c.z)*f];
   }
-  return {f:{...antigo,malha:m,indicesInteiros:g.index,perfil,lados:N,bulbo:corte},portas,pontoIncidencia,
+  return {f:{...antigo,malha:m,indicesInteiros:g.index,perfil,lados:N,bulbo:corte},portas,pontoIncidencia,juncao,
     soltar(){
       m.removeFromParent();mask.material.dispose();mat.dispose();g.dispose();
       if(antigo.malha.userData.peleContinua===lease){

@@ -1,7 +1,7 @@
 import {nascimentoN,pontaDaAbertura} from "./quando-bifurca.mjs?v=1";
 import {fatorRaio204} from "./perfil-organico-v204.mjs";
 import {repartirTampa,calibreNivel} from "./divisao-contida-v205.mjs?v=1";
-import {instalarPeleContinua} from "./pele-continua-contida-v205.js?v=1";
+import {instalarPeleContinua} from "./pele-continua-contida-v205.js?v=2";
 // Agrupamento estritamente visual das Cpros já ocupadas no replay.
 // Nenhum subfeixe acrescenta uma Upro, uma incidência ou um instante simulado.
 import {pontoNoPlano,recortarPele} from "./cornetas-feixe.js?v=5";

@@ -240,7 +240,7 @@ async function carregar204(adaptar=false){
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
   if(!adaptar)return {registro:await registro204,criar:criarCamadaUpros};
-  const render=(await import("./crescimento-contagem-v205.mjs?v=6")).criarCamadaUpros;
+  const render=(await import("./crescimento-contagem-v205.mjs?v=7")).criarCamadaUpros;
   return {registro:await registro204,criar:(...args)=>(camada205=render(...args))};
 }
 function state(){
