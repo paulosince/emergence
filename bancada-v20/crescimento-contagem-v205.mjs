@@ -99,49 +99,6 @@ function trilhasGPU(T,g,tempo){
     vertexShader:"uniform float tempo;attribute float nasc;varying float vivo;void main(){vivo=step(nasc,tempo);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.8;}"}));
   const grupo=new T.Group();linha.frustumCulled=false;grupo.add(linha,pontos);return grupo;
 }
-// Static atlas reference between the 64 cochlear bands and the blue sleeve.
-// These are not trajectories or birth events; Inspect Upros never draws them.
-function raiosCocleares(T,paths,pele,sinal){
-  const start=pele.f.perfil[0].x*sinal,fadeEnd=start+1.34;
-  const P=[],N=[],B=[],idx=[];
-  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:"attribute float brilho; varying float faixa; varying vec3 n,v;void main(){faixa=brilho;vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-q.xyz;gl_Position=projectionMatrix*q;}",
-    fragmentShader:"varying float faixa;varying vec3 n,v;void main(){float rim=1.-abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(mix(vec3(.09,.46,.64),vec3(.52,.91,1.),.35+.4*rim),faixa);}"});
-  const eixo=pele.f.perfil[0],lados=6;
-  let trajetos=0;
-  for(const path of paths){
-    const linha=[];
-    for(let i=0;i<path.points.length;i++){
-      const q=path.points[i],x=q[1]*sinal;
-      if(x<fadeEnd){linha.push(q);continue;}
-      if(linha.length){const p=linha.at(-1),a=p[1]*sinal,b=x;
-        if(b>a)linha.push(p.map((v,k)=>m(v,q[k],(fadeEnd-a)/(b-a))));}
-      break;
-    }
-    if(linha.length<2)continue;
-    trajetos++;
-    const base=P.length/3;
-    for(let j=0;j<linha.length;j++){
-      const q=linha[j], u=Math.max(0,Math.min(1,(q[1]*sinal-start)/(fadeEnd-start))), v=u*u*(3-2*u);
-      const rad=.034+.020*Math.sin(Math.PI*u),alpha=.73*(1-v);
-      for(let k=0;k<lados;k++){
-        const a=2*Math.PI*k/lados,cy=Math.cos(a),cz=Math.sin(a);
-        P.push(q[1],m(q[2],eixo.y,v*.52)+cy*rad,m(q[3],eixo.z,v*.52)+cz*rad);
-        N.push(0,cy,cz);B.push(alpha);
-        if(j){const a=base+(j-1)*lados+k,b=base+(j-1)*lados+(k+1)%lados;
-          if(sinal>0)idx.push(a,b,a+lados,b,b+lados,a+lados);
-          else idx.push(a,a+lados,b,b,a+lados,b+lados);}
-      }
-    }
-  }
-  const g=new T.BufferGeometry();
-  g.setAttribute("position",new T.Float32BufferAttribute(P,3));
-  g.setAttribute("normal",new T.Float32BufferAttribute(N,3));
-  g.setAttribute("brilho",new T.Float32BufferAttribute(B,1));
-  g.setIndex(idx);const o=new T.Mesh(g,material);
-  o.name="Origens por faixa → pele de Cpros";o.userData.trajetos=trajetos;return o;
-}
-
 export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=null){
   const adaptativas=[];
   const organico=new T.Group(),trilhas=new T.Group(),tempo={value:0},arvores=[];
@@ -160,11 +117,6 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
     const profundidade=(mesh,parent)=>{const mat=mesh.material.clone();mat.colorWrite=false;mat.transparent=false;mat.depthWrite=true;mat.uniforms=mesh.material.uniforms;
       const o=new T.Mesh(mesh.geometry,mat);o.frustumCulled=false;parent.add(o);return o;};
     const a=montarSubfeixes(T,f,paths,{parent:group,profundidade,perfil204:true});
-    if(a.pele){
-      const referencia=f.guias.map((g,i)=>({points:g.points.map((q,j)=>[j,...q])}));
-      const juncoes=raiosCocleares(T,referencia,a.pele,f.sinal);group.add(juncoes);
-      group.userData.juncoesCocleares=juncoes.userData.trajetos;
-    }
     for(const [path,porto] of a.folhas){
       const m=folha(T,f,porto,path);
       if(m){m.obj.visible=false;group.add(m.obj);nasFolhas.set(porto,m);}
@@ -207,7 +159,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
   mostrarReferencia(true);
   for(const f of feixes)f.malha.visible=false;
   return {ativarContagem(on){porContagem=Boolean(on)&&!pele;pintar(tempo.value);},
-    estadoContagem(){return {...contagem,ativa:porContagem,malhasCocleares:arvores.map(x=>x.a.pele?.juncao??null),juncoesCocleares:arvores.map(x=>x.group.userData.juncoesCocleares??0)};},setTempo(t){pintar(Math.max(0,t));},
+    estadoContagem(){return {...contagem,ativa:porContagem,malhasCocleares:arvores.map(x=>x.a.pele?.juncao??null)};},setTempo(t){pintar(Math.max(0,t));},
     setOuvido(n){ouvido=n;pintar(tempo.value);},
     mostrarTrilhas(on){interno=Boolean(on);
       if(interno&&!preparou){

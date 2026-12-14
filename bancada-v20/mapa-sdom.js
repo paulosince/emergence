@@ -3,7 +3,8 @@ import {setorUstr,USTR_PONTA_FRACAO} from "./ponta-ustr.js?v=2";
 import {indexarTerritorios,RAIO_TERRITORIAL_USTR_MM} from "./contatos-ustr.js?v=4";
 import {eixosNucleo,ustrIniciais,ustrVisiveis,USTR_RAIO_MM} from "./ustr-iniciais.js";
 import {foraDaCabeca,luzCoclearV18} from "./transducao-v18.js?v=1";
-import {placeCochlea,entradaCoclear,entradaPeloEixo,bordasEspiral} from "./geometria-coclear.js?v=espiral205";
+import {criarCocleaV19,doseCoclear,usaCocleaV19} from "./coclea-compartilhada.mjs?v=1";
+import {placeCochlea,entradaCoclear,bordasEspiral} from "./geometria-coclear.js?v=espiral205";
 // Static anatomical inspection in the shared renderer. Never feeds the PCRT.
 // Read-only provenance for the recorded room pilots. The local rule records
 // target = body + 60 μm to the sensor + 20 μm along the same cardinal axis.
@@ -87,9 +88,9 @@ export function mapaSdom(T, v, data, cochlearReference) {
   const micLayer=layer('microfone'), cochlearLayer=layer('coclea'), cableLayer=layer('cabos'), feixeLayer=layer('cpro');
   const regioesFeixe=[];
   let ustrVisible=true;
-  let wireSource,wireTex;
+  let wireSource,wireTex,incidenceTex,versaoCoclear=null;
+  const entradasV19=[];
   let ultimoQuadro=null;
-  const entradasAlternativas=[];
   data.microphones_mm.forEach((p,i)=>{
     const micWorld=toWorld(p);
     const m=v.bolas(Float32Array.from(micWorld.toArray()),.8,3,new T.Color(.55,.60,.62),v.cor('--eletrico'));
@@ -108,7 +109,6 @@ export function mapaSdom(T, v, data, cochlearReference) {
     const entrada=entradaCoclear(xyz,cochlearReference.bands,micWorld.toArray(),i?1:-1);
     const fio=v.fiosEspiral(Float32Array.from(entrada.ends.flat()),{...entrada,ear:i});
     fio.name="Fio e leque de entrada "+side(i);cableLayer.add(fio);cabos.push(fio.material.uniforms);
-    entradasAlternativas.push({fio,side:i,entrada,centro:toWorld(c).toArray(),extra:null});
     mics.push(m);
     const edges=bordasEspiral(xyz,c[2],-c[1]), pts=[], tris=[];
     for(const [j,{inner,outer}] of edges.entries()){
@@ -135,13 +135,17 @@ export function mapaSdom(T, v, data, cochlearReference) {
     cochlearLayer.add(cochlea);
     leds.push(luzCoclearV18(T,cochlea,cochlearReference.bands));
     const skinData=envelopeCpro(cochlearReference,c,data.nuclei_mm[i],i,ra);
+    const original=criarCocleaV19(T,v,cochlearReference,c,micWorld.toArray(),i,skinData.perfil);
+    cochlearLayer.add(original.pontos,original.luz);cableLayer.add(original.fio);feixeLayer.add(original.uniao);
+    entradasV19.push({original,fio,cochlea,surface});
+    original.pontos.visible=original.fio.visible=original.uniao.visible=false;
     const envelope=new T.BufferGeometry();
     envelope.setAttribute("position",new T.Float32BufferAttribute(skinData.position,3));
     envelope.setAttribute("aAlpha",new T.Float32BufferAttribute(skinData.alpha,1));
     envelope.setIndex(skinData.index);envelope.computeVertexNormals();
     const fascicle=new T.Mesh(envelope,materialFeixe(T));
     fascicle.name="Feixe contínuo · "+side(i);feixeLayer.add(fascicle);
-    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo,perfil:skinData.perfil,sinal:skinData.sinal,lados:skinData.lados,guias:skinData.guias,centroCoclear:entradaPeloEixo(entrada,toWorld(c).toArray()).hub,malha:fascicle,indicesInteiros:envelope.index});
+    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo,perfil:skinData.perfil,sinal:skinData.sinal,lados:skinData.lados,guias:skinData.guias,centroCoclear:original.hub,malha:fascicle,indicesInteiros:envelope.index});
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"coclea","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is
@@ -422,19 +426,23 @@ export function mapaSdom(T, v, data, cochlearReference) {
   }
   return {group,focus,update,exterior,regioesFeixe,carregarCriadoras,marcarCriadoras,ustrPigment,
     setLayer(id,on){if(id==='ustr')ustrVisible=Boolean(on);else if(layers[id])layers[id].visible=Boolean(on);update();},
-    setEntradaPeloEixo(on){
-      for(const e of entradasAlternativas){
-        if(on&&!e.extra){
-          const central=entradaPeloEixo(e.entrada,e.centro);
-          const g=v.fiosEspiral(Float32Array.from(central.ends.flat()),{...central,ear:e.side});
-          g.name="Fio elétrico pelo eixo e pelas 64 faixas · "+side(e.side);
-          // Shared time, levels and material; only the visual curve changes.
-          g.material.dispose();g.material=e.fio.material;
-          cableLayer.add(g);e.extra=g;
-        }
-        e.fio.visible=!on;if(e.extra)e.extra.visible=on;
+    setCocleaCompartilhada(versao){
+      versaoCoclear=versao;ultimoQuadro=null;
+      const on=usaCocleaV19(versao);
+      for(const {original,fio,cochlea,surface} of entradasV19){
+        fio.visible=cochlea.visible=!on;
+        original.pontos.visible=original.fio.visible=on;
+        original.uniao.visible=on&&versao!=="v20.5";
+        original.dose(0);surface.material.emissiveIntensity=on?.06:.48;
       }
       update();
+    },
+    inspecionarCoclea(interno){
+      ultimoQuadro=null;
+      for(const {original} of entradasV19)original.uniao.visible=usaCocleaV19(versaoCoclear)&&versaoCoclear!=="v20.5"&&!interno;
+    },
+    statusCoclea(){
+      return {versao:versaoCoclear,compartilhada:usaCocleaV19(versaoCoclear),halo:entradasV19.map(({original})=>original.luz.visible)};
     },
     benchCreator(index){
       const u=ustrs[0];return index>=0&&index<u.world.length/3?new T.Vector3().fromArray(u.world,index*3):null;
@@ -462,20 +470,34 @@ export function mapaSdom(T, v, data, cochlearReference) {
       if(ix===ultimoQuadro?.ix&&green===ultimoQuadro.green)return;
       ultimoQuadro={green,ix};
       if(d&&d!==wireSource){
-        wireTex?.dispose();wireSource=d;
+        wireTex?.dispose();incidenceTex?.dispose();wireSource=d;
+        const pulses=new Uint8Array(d.NF*130);
         const texels=new Uint8Array(d.NF*130);
         for(let f=0;f<d.NF;f++)for(let ear=0;ear<2;ear++){
           texels.set(d.som[ear].subarray(f*64,f*64+64),f*130+ear*65);
           texels[f*130+ear*65+64]=d.CAN[ear*d.NF+f];
+          const base=f*130+ear*65;
+          for(let b=0;b<64;b++)pulses[base+b]=d.green?.[ear]?.[f*64+b]>0?Math.round(44+211*Math.min(1,d.green[ear][f*64+b])):0;
+          pulses[base+64]=Math.max(...pulses.subarray(base,base+64));
         }
         wireTex=new T.DataTexture(texels,130,d.NF,T.RedFormat,T.UnsignedByteType);
         wireTex.unpackAlignment=1;wireTex.magFilter=wireTex.minFilter=T.NearestFilter;wireTex.needsUpdate=true;
         for(const u of cabos){u.tex.value=wireTex;u.quadro.value=d.FR;u.nq.value=d.NF;}
+        incidenceTex=new T.DataTexture(pulses,130,d.NF,T.RedFormat,T.UnsignedByteType);
+        incidenceTex.unpackAlignment=1;incidenceTex.magFilter=incidenceTex.minFilter=T.NearestFilter;incidenceTex.needsUpdate=true;
+        for(const {original} of entradasV19){const u=original.fio.material.uniforms;u.tex.value=incidenceTex;u.quadro.value=d.FR;u.nq.value=d.NF;}
       }
       for(const [i,u] of cabos.entries()){
         const level=ix>=0&&d?(d.CAN[i*d.NF+ix]||0)/255:0;
         mics[i].luz[0]=.32+.68*level;mics[i].aLuz.needsUpdate=true;
-        capas[i].emissiveIntensity=.48+.48*level;
+        const original=entradasV19[i].original,compartilhada=usaCocleaV19(versaoCoclear);
+        const dose=compartilhada?doseCoclear(green,i,ix):0;
+        original.dose(dose);
+        original.leds.fill(0);
+        if(compartilhada&&green&&ix>=0)original.leds.set(green[i].subarray(ix*64,ix*64+64));
+        const h=original.fio.material.uniforms;
+        h.ativo.value=dose>0?1:0;h.uT.value=ix>=0?(ix+.1)*d.FR:0;h.uTv.value=h.uT.value;
+        capas[i].emissiveIntensity=compartilhada?.06+.20*dose:.48+.48*level;
         u.ativo.value=ix>=0?1:0;
         u.uT.value=ix>=0?(ix+.1)*d.FR:0;u.uTv.value=u.uT.value;
       }
@@ -483,6 +505,6 @@ export function mapaSdom(T, v, data, cochlearReference) {
         else light.set(green[i].subarray(ix*64,ix*64+64));
     },setVisible(on){visible=on;group.visible=on;update();},
     setRegions(on){regionsVisible=Boolean(on);update();},
-    dispose(){wireTex?.dispose();cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
+    dispose(){wireTex?.dispose();incidenceTex?.dispose();cena.remove(group);group.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});for(const x of labels){x.r.oculto=true;x.r.d.style.display="none";}}};
 }
 
