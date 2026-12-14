@@ -99,6 +99,32 @@ function trilhasGPU(T,g,tempo){
     vertexShader:"uniform float tempo;attribute float nasc;varying float vivo;void main(){vivo=step(nasc,tempo);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.8;}"}));
   const grupo=new T.Group();linha.frustumCulled=false;grupo.add(linha,pontos);return grupo;
 }
+// Thin returns to the recorded origins, on the neural side only. Unlike
+// the electrical cable, these are sampled from the existing UVIS guides.
+function raiosCocleares(T,paths,pele,sinal,tempo){
+  const start=pele.f.perfil[0].x*sinal,fadeEnd=start+1.18;
+  const pos=[],brilho=[],instante=[];
+  function ponto(q){
+    pos.push(...q.slice(1));instante.push(q[0]);
+    const u=Math.max(0,Math.min(1,(q[1]*sinal-start)/(fadeEnd-start)));
+    brilho.push(.66*(1-u*u*(3-2*u)));
+  }
+  for(const path of paths)for(let i=1;i<path.points.length;i++){
+    const a=path.points[i-1],b=path.points[i],ax=a[1]*sinal,bx=b[1]*sinal;
+    if(ax>=fadeEnd)break;
+    const q=bx>fadeEnd&&bx>ax?a.map((v,k)=>m(v,b[k],(fadeEnd-ax)/(bx-ax))):b;
+    ponto(a);ponto(q);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  g.setAttribute("brilho",new T.Float32BufferAttribute(brilho,1));
+  g.setAttribute("instante",new T.Float32BufferAttribute(instante,1));
+  const mat=new T.ShaderMaterial({uniforms:{tempo},transparent:true,depthWrite:false,
+    vertexShader:"attribute float brilho;attribute float instante; varying vec2 faixa;void main(){faixa=vec2(brilho,instante);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:"uniform float tempo;varying vec2 faixa;void main(){if(faixa.y>tempo)discard;gl_FragColor=vec4(.34,.79,.94,faixa.x);}"});
+  const o=new T.LineSegments(g,mat);o.name="Origens por faixa → pele de Cpros";return o;
+}
+
 export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=null){
   const adaptativas=[];
   const organico=new T.Group(),trilhas=new T.Group(),tempo={value:0},arvores=[];
@@ -117,6 +143,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
     const profundidade=(mesh,parent)=>{const mat=mesh.material.clone();mat.colorWrite=false;mat.transparent=false;mat.depthWrite=true;mat.uniforms=mesh.material.uniforms;
       const o=new T.Mesh(mesh.geometry,mat);o.frustumCulled=false;parent.add(o);return o;};
     const a=montarSubfeixes(T,f,paths,{parent:group,profundidade,perfil204:true});
+    if(a.pele)group.add(raiosCocleares(T,paths,a.pele,f.sinal,tempo));
     for(const [path,porto] of a.folhas){
       const m=folha(T,f,porto,path);
       if(m){m.obj.visible=false;group.add(m.obj);nasFolhas.set(porto,m);}

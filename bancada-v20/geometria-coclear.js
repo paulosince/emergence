@@ -55,3 +55,12 @@ export function bordasEspiral(xyz,cy,cz){
   }
   return [...slices.values()].sort((a,b)=>a.inner[0]-b.inner[0]);
 }
+
+/** Roteamento visual nos eixos da V19: um cabo no eixo, 64 saídas para as faixas. */
+export function entradaPeloEixo(entrada,centro){
+  const {mic,ends}=entrada;
+  const hub=[ends.reduce((a,q)=>a+q[0],0)/ends.length,centro[1],centro[2]];
+  const ctrl=mic.map((v,i)=>(v+hub[i])*0.5);
+  const controls=ends.map(q=>q.map((v,i)=>hub[i]+(v-hub[i])*(i===0?.46:.21)));
+  return {...entrada,hub,ctrl,controls};
+}

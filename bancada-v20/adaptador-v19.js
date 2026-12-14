@@ -1,5 +1,5 @@
 import {componentesV19} from "./v19-componentes.js?v=inspecao203";
-import {mapaSdom} from "./mapa-sdom.js?v=pele-continua1";
+import {mapaSdom} from "./mapa-sdom.js?v=espiral205";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -230,6 +230,7 @@ export async function createScene(placeholder) {
   }
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
+    setEntradaCoclearCentral(on){atlas?.setEntradaPeloEixo(on);schedule();},
     setAtlas(data){
       integral?.dispose();integral=null;
       follow=null;disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
