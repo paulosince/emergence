@@ -41,8 +41,10 @@ const tree=path.dirname(path.dirname(require.resolve("three")));
   }
 
   for(const [v,id,api] of [["v18","v18","emergenceV18"],["v19","v19-cena","emergenceV19"]]){
-    await p.evaluate(v=>{const s=document.querySelector("#experiment");s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}));},v);
-    await p.waitForFunction(({id,api})=>{const f=document.getElementById(id);return !!f&&!f.hidden&&!f.inert&&!!f.contentWindow?.[api];},{id,api},{timeout:60000});
+    await p.goto("http://127.0.0.1:8851/?experimento="+v);
+    await p.getByRole("button",{name:"Deslize para explorar"}).click({timeout:45000});
+    await p.waitForFunction(({id,api,v})=>{const f=document.getElementById(id);return document.body.dataset.experiment===v&&!!f?.contentWindow?.[api];},{id,api,v},{timeout:75000});
+    console.log("Captura histórica via URL oficial: "+v);
     await p.screenshot({path:process.env.RUNNER_TEMP+"/coclea-"+v+".png",animations:"disabled"});
   }
   assert.deepEqual(errors,[]);
