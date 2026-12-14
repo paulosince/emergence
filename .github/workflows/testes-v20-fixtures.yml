@@ -23,7 +23,7 @@ jobs:
           node auditoria/fixtures-v20-baseline.mjs > "$RUNNER_TEMP/t01/fixtures.json"
           printf "%s\n" "1ba53730352ce0616e1cc01c3b0adc17068fe99e" > "$RUNNER_TEMP/t01/commit.txt"
           node -v > "$RUNNER_TEMP/t01/node.txt"
-      - name: Registrar versões no navegador, sem executar experimento
+      - name: Registrar versões no navegador e abrir V18 e V19 pela URL
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.51.1 three@0.160.0
