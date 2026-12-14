@@ -1,0 +1,37 @@
+name: Cóclea V19 · V20.1–V20.5
+on:
+  push:
+    branches: [v20-coclea-compartilhada]
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar que os dados gravados e o feixe da 20.4 não mudaram
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 68f8ed4e5f6f83bb3318c03a372ce4c34a36a016
+          git diff --exit-code FETCH_HEAD -- bancada-v20/v204-resultado bancada-v20/crescimento-v204.mjs bancada-v20/subfeixes-cpro.js bancada-v20/pele-continua-cpro.js toy-experiments/v19
+          for f in bancada-v20/{coclea-compartilhada.mjs,v19-componentes.js,adaptador-v19.js,mapa-sdom.js,replay.js,crescimento-contagem-v205.mjs}; do node --check "$f"; done
+          node --input-type=module -e 'import {doseCoclear as d,usaCocleaV19 as v} from "./bancada-v20/coclea-compartilhada.mjs"; import assert from "node:assert/strict"; const e=new Float32Array(128), c=new Float32Array(128);e[90]=.5;assert.equal(d([e,c],0,1),.5);assert.equal(d([e,c],0,0),0);assert.equal(d([e,c],1,1),0);assert.equal(d([e,c],0,-1),0);assert.equal(v("v20"),false);'
+      - name: Abrir as cinco versões no atlas móvel
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.51.1 three@0.160.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          python -m http.server 8851 > "$RUNNER_TEMP/site.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node bancada-v20/smoke-coclea-v19.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-coclea-v19
+          path: ${{ runner.temp }}/coclea-*.png
+          if-no-files-found: warn

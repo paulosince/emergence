@@ -1,5 +1,5 @@
-import {componentesV19} from "./v19-componentes.js?v=inspecao203";
-import {mapaSdom} from "./mapa-sdom.js?v=pelecoclear8";
+import {componentesV19} from "./v19-componentes.js?v=coclea19";
+import {mapaSdom} from "./mapa-sdom.js?v=coclea19";
 import {loadCochlearReference} from "./geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,import.meta.url));
@@ -118,7 +118,8 @@ export async function createScene(placeholder) {
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d,frame);
-      brilhoAuditivo=d?.v203Glow&&frame>=0?Math.max(d.CAN[frame],d.CAN[d.NF+frame])/255:0;
+      brilhoAuditivo=0;
+      if(frame>=0&&d?.green)for(const ear of d.green)for(const dose of ear.subarray(frame*64,(frame+1)*64))brilhoAuditivo=Math.max(brilhoAuditivo,dose);
       const p=camera.position;
       soundOutside=Boolean(frame>=0&&atlas.exterior(p.x,p.y,p.z));
       if(soundOutside&&lastWaves!==simClock){
@@ -230,7 +231,8 @@ export async function createScene(placeholder) {
   }
   return {
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
-    setEntradaCoclearCentral(on){atlas?.setEntradaPeloEixo(on);schedule();},
+    setCocleaCompartilhada(versao){atlas?.setCocleaCompartilhada(versao);schedule();},
+    statusCoclea(){return atlas?.statusCoclea();},
     setAtlas(data){
       integral?.dispose();integral=null;
       follow=null;disputes?.dispose();disputes=null;nascimento?.dispose();nascimento=null;atlasData=data;
@@ -253,7 +255,7 @@ export async function createScene(placeholder) {
       integral?.dispose();integral=criar(THREE,atlas.group,registro,atlas.regioesFeixe,on=>atlas.setLayer("cpro",on));
       enquadrarV204(0);schedule();
     },
-    modoIntegral(interno){integral?.mostrarTrilhas(interno);schedule();},
+    modoIntegral(interno){integral?.mostrarTrilhas(interno);atlas?.inspecionarCoclea(interno);schedule();},
     mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);if(lado===null)focus("geral");else enquadrarV204(lado);schedule();},
     setTransduction(d){
       transduction=d;lastWaves=null;simClock=0;

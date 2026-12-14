@@ -411,7 +411,7 @@ function fiosEspiral(ancora,atlas=null) {                            // ancora: 
     for(const k of ["uPix","uFoco"])material.uniforms[k]=COMUM[k];
     material.userData.min0=1.05;material.uniforms.minPx.value=1.05;
     material.uniforms.ativo.value=0;
-    material.fragmentShader=material.fragmentShader.replace("0.03 + 0.45 * vB","0.115 + 1.20 * vB");
+    material.fragmentShader=material.fragmentShader.replace("0.03 + 0.45 * vB",atlas.historico?"0.055 + 1.15 * vB":"0.115 + 1.20 * vB");
   }
   const o = new THREE.Mesh(g, material); o.frustumCulled = false; o.visible = Boolean(atlas);
   if(!atlas)cena.add(o);return o;

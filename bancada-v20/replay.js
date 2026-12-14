@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=pelecoclear8").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=coclea19").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -240,14 +240,14 @@ async function carregar204(adaptar=false){
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
   if(!adaptar)return {registro:await registro204,criar:criarCamadaUpros};
-  const render=(await import("./crescimento-contagem-v205.mjs?v=8")).criarCamadaUpros;
+  const render=(await import("./crescimento-contagem-v205.mjs?v=coclea19")).criarCamadaUpros;
   return {registro:await registro204,criar:(...args)=>(camada205=render(...args))};
 }
 function state(){
   if(model?.integral){
     const a=model.integral.lados.map(x=>x.auditoria),f=new Intl.NumberFormat("pt-BR");
     return {time:t,duration:model.duration,playing,title:model.versao==="v20.5"?"V20.5 · Abertura por contagem":"V20.4 · Crescimento das Upros",
-      credit:`${model.versao==="v20.5"?"V20.5 · Junção coclear visível em 0:00. ":""}Nascidas: ${f.format(a[0].nascidas)} E / ${f.format(a[1].nascidas)} D. Na saída: ${f.format(a[0].saidas)} E / ${f.format(a[1].saidas)} D. Sala: robô a 0,6 m e 1,4 m das caixas. Pele visual do feixe e trajetos auditados até a boca das Cpros, sem áudio.`,
+      credit:`${model.versao==="v20.5"?"V20.5 · Cóclea compartilhada da V19. ":""}Nascidas: ${f.format(a[0].nascidas)} E / ${f.format(a[1].nascidas)} D. Na saída: ${f.format(a[0].saidas)} E / ${f.format(a[1].saidas)} D. Sala: robô a 0,6 m e 1,4 m das caixas. Pele visual do feixe e trajetos auditados até a boca das Cpros, sem áudio.`,
       source:model.versao,loading:false,sound:false,audioPlaying:false,audioError:false,
       atlasRegions,atlasAvailable:true,growth:true,zoomLevel:scene.zoomLevel()};
   }
@@ -414,7 +414,7 @@ async function choose(next,version){
     try{await scene.setAtlas(run);}catch(error){if(n===token)dom("#cena-erro").hidden=false;throw error;}
     if(n!==token)return;
     if(version!=="v20.4"&&version!=="v20.5"&&regioesAntes204!==undefined){atlasRegions=regioesAntes204;regioesAntes204=undefined;}
-    scene.setEntradaCoclearCentral?.(version==="v20.5");
+    scene.setCocleaCompartilhada?.(version);
     scene.setAtlasRegions(atlasRegions);syncLayers(false);scene.show(true);
     if(version==="v20.4"||version==="v20.5"){
       const {registro,criar}=await carregar204(version==="v20.5");if(n!==token)return;
@@ -617,6 +617,7 @@ window.emergenceReplay=Object.freeze({state,choose,seek,toggle,pause,
     else token++;
   },
   mostrarContagem205(on){if(model?.versao==="v20.5"&&camada205){camada205.ativarContagem(on);scene.modoIntegral(false);}},
+  statusCoclea(){return scene.statusCoclea?.();},
   estadoContagem205(){return model?.versao==="v20.5"?camada205?.estadoContagem():null;},
   mostrarTrilhas204(interno){if(model?.integral)scene.modoIntegral(interno);},
   mostrarOuvido204(lado){if(model?.integral&&[0,1,null].includes(lado))scene.mostrarOuvidoIntegral(lado);},
