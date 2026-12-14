@@ -88,7 +88,15 @@ const tree=path.dirname(path.dirname(require.resolve("three")));
    const frame=document.querySelector("#v20-cena"),api=frame.contentWindow?.emergenceReplay;
    return frame.src.includes("revalidado")&&api?.version()==="v20.5"&&api.state().time===1.5;
  },{},{timeout:90000});
- await config.click();await p.locator("#sdom-version").selectOption("v20.4");
+ // Reopen the regular app after the synthetic revalidation check, so the
+ // historical picker is tested outside the asynchronous restore transition.
+ await p.unroute(/\?_cena=/);
+ await p.reload();
+ const intro=p.getByRole("button",{name:"Deslize para explorar"});
+ if(await intro.isVisible())await intro.click();
+ await p.waitForFunction(()=>document.querySelector("#v20-cena")?.contentWindow?.emergenceReplay?.version()==="v20.5",{},{timeout:90000});
+ if(!(await p.locator("#sdom-version").isVisible()))await config.click();
+ await p.locator("#sdom-version").selectOption("v20.4");
  await p.waitForFunction(()=>document.querySelector("#v20-cena")?.contentWindow?.emergenceReplay?.version()==="v20.4",{},{timeout:90000});
  assert.equal(await p.evaluate(()=>document.querySelector("#v20-cena").contentWindow.emergenceReplay.estadoContagem205()),null);
  await p.getByRole("button",{name:"Abertura por contagem (teste)",exact:true}).waitFor({state:"hidden",timeout:12000});
