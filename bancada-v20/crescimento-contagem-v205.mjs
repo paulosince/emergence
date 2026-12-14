@@ -102,27 +102,45 @@ function trilhasGPU(T,g,tempo){
 // Thin returns to the recorded origins, on the neural side only. Unlike
 // the electrical cable, these are sampled from the existing UVIS guides.
 function raiosCocleares(T,paths,pele,sinal,tempo){
-  const start=pele.f.perfil[0].x*sinal,fadeEnd=start+1.18;
-  const pos=[],brilho=[],instante=[];
-  function ponto(q){
-    pos.push(...q.slice(1));instante.push(q[0]);
-    const u=Math.max(0,Math.min(1,(q[1]*sinal-start)/(fadeEnd-start)));
-    brilho.push(.66*(1-u*u*(3-2*u)));
-  }
-  for(const path of paths)for(let i=1;i<path.points.length;i++){
-    const a=path.points[i-1],b=path.points[i],ax=a[1]*sinal,bx=b[1]*sinal;
-    if(ax>=fadeEnd)break;
-    const q=bx>fadeEnd&&bx>ax?a.map((v,k)=>m(v,b[k],(fadeEnd-ax)/(bx-ax))):b;
-    ponto(a);ponto(q);
+  const start=pele.f.perfil[0].x*sinal,fadeEnd=start+1.34;
+  const P=[],N=[],B=[],alive=[],idx=[];
+  const material=new T.ShaderMaterial({uniforms:{tempo},transparent:true,depthWrite:false,
+    vertexShader:"attribute float brilho;attribute float instante; varying vec2 faixa; varying vec3 n,v;void main(){faixa=vec2(brilho,instante);vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-q.xyz;gl_Position=projectionMatrix*q;}",
+    fragmentShader:"uniform float tempo;varying vec2 faixa;varying vec3 n,v;void main(){if(faixa.y>tempo)discard;float rim=1.-abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(mix(vec3(.09,.46,.64),vec3(.52,.91,1.),.35+.4*rim),faixa.x);}"});
+  const eixo=pele.f.perfil[0],lados=6;
+  let trajetos=0;
+  for(const path of paths){
+    const linha=[];
+    for(let i=0;i<path.points.length;i++){
+      const q=path.points[i],x=q[1]*sinal;
+      if(x<fadeEnd){linha.push(q);continue;}
+      if(linha.length){const p=linha.at(-1),a=p[1]*sinal,b=x;
+        if(b>a)linha.push(p.map((v,k)=>m(v,q[k],(fadeEnd-a)/(b-a))));}
+      break;
+    }
+    if(linha.length<2)continue;
+    trajetos++;
+    const base=P.length/3;
+    for(let j=0;j<linha.length;j++){
+      const q=linha[j], u=Math.max(0,Math.min(1,(q[1]*sinal-start)/(fadeEnd-start))), v=u*u*(3-2*u);
+      const rad=.034+.020*Math.sin(Math.PI*u),alpha=.92*(1-v);
+      for(let k=0;k<lados;k++){
+        const a=2*Math.PI*k/lados,cy=Math.cos(a),cz=Math.sin(a);
+        P.push(q[1],m(q[2],eixo.y,v*.52)+cy*rad,m(q[3],eixo.z,v*.52)+cz*rad);
+        N.push(0,cy,cz);B.push(alpha);alive.push(q[0]);
+        if(j){const a=base+(j-1)*lados+k,b=base+(j-1)*lados+(k+1)%lados;
+          if(sinal>0)idx.push(a,b,a+lados,b,b+lados,a+lados);
+          else idx.push(a,a+lados,b,b,a+lados,b+lados);}
+      }
+    }
   }
   const g=new T.BufferGeometry();
-  g.setAttribute("position",new T.Float32BufferAttribute(pos,3));
-  g.setAttribute("brilho",new T.Float32BufferAttribute(brilho,1));
-  g.setAttribute("instante",new T.Float32BufferAttribute(instante,1));
-  const mat=new T.ShaderMaterial({uniforms:{tempo},transparent:true,depthWrite:false,
-    vertexShader:"attribute float brilho;attribute float instante; varying vec2 faixa;void main(){faixa=vec2(brilho,instante);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:"uniform float tempo;varying vec2 faixa;void main(){if(faixa.y>tempo)discard;gl_FragColor=vec4(.34,.79,.94,faixa.x);}"});
-  const o=new T.LineSegments(g,mat);o.name="Origens por faixa → pele de Cpros";return o;
+  g.setAttribute("position",new T.Float32BufferAttribute(P,3));
+  g.setAttribute("normal",new T.Float32BufferAttribute(N,3));
+  g.setAttribute("brilho",new T.Float32BufferAttribute(B,1));
+  g.setAttribute("instante",new T.Float32BufferAttribute(alive,1));
+  g.setIndex(idx);const o=new T.Mesh(g,material);
+  o.name="Origens por faixa → pele de Cpros";o.userData.trajetos=trajetos;return o;
 }
 
 export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=null){
@@ -143,7 +161,10 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
     const profundidade=(mesh,parent)=>{const mat=mesh.material.clone();mat.colorWrite=false;mat.transparent=false;mat.depthWrite=true;mat.uniforms=mesh.material.uniforms;
       const o=new T.Mesh(mesh.geometry,mat);o.frustumCulled=false;parent.add(o);return o;};
     const a=montarSubfeixes(T,f,paths,{parent:group,profundidade,perfil204:true});
-    if(a.pele)group.add(raiosCocleares(T,paths,a.pele,f.sinal,tempo));
+    if(a.pele){
+      const juncoes=raiosCocleares(T,paths,a.pele,f.sinal,tempo);group.add(juncoes);
+      group.userData.juncoesCocleares=juncoes.userData.trajetos;
+    }
     for(const [path,porto] of a.folhas){
       const m=folha(T,f,porto,path);
       if(m){m.obj.visible=false;group.add(m.obj);nasFolhas.set(porto,m);}
@@ -186,7 +207,7 @@ export function criarCamadaUpros(T,pai,registro,feixes,mostrarReferencia,pele=nu
   mostrarReferencia(true);
   for(const f of feixes)f.malha.visible=false;
   return {ativarContagem(on){porContagem=Boolean(on)&&!pele;pintar(tempo.value);},
-    estadoContagem(){return {...contagem,ativa:porContagem};},setTempo(t){pintar(Math.max(0,t));},
+    estadoContagem(){return {...contagem,ativa:porContagem,juncoesCocleares:arvores.map(x=>x.group.userData.juncoesCocleares??0)};},setTempo(t){pintar(Math.max(0,t));},
     setOuvido(n){ouvido=n;pintar(tempo.value);},
     mostrarTrilhas(on){interno=Boolean(on);
       if(interno&&!preparou){
