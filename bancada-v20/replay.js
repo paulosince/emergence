@@ -16,7 +16,7 @@ const loadCache=new Map(), v18Cache=new Map();
 let atlasRegions=true;
 const placeholder=dom("canvas"), palco=placeholder.parentElement;
 let webgl=true, projected=false;
-const scene=await import("./adaptador-v19.js?v=juncaozero205").then(({createScene})=>createScene(placeholder)).catch(error=>{
+const scene=await import("./adaptador-v19.js?v=pelecoclear8").then(({createScene})=>createScene(placeholder)).catch(error=>{
   webgl=false;console.warn("O renderizador 3D não abriu; usando projeção de referência.",error);
   palco.replaceChildren();
   palco.insertAdjacentHTML("beforeend",'<img id="cena-estatica" src="./cena-original-referencia.webp" alt="Imagem de referência da cóclea na cena original da V19"><canvas class="atlas-projecao" hidden></canvas><p id="aviso-gpu"></p>');
@@ -240,7 +240,7 @@ async function carregar204(adaptar=false){
   registro204??=carregarCrescimento(new URL("./v204-resultado/manifesto.json",import.meta.url))
      .catch(e=>{registro204=null;throw e;});
   if(!adaptar)return {registro:await registro204,criar:criarCamadaUpros};
-  const render=(await import("./crescimento-contagem-v205.mjs?v=7")).criarCamadaUpros;
+  const render=(await import("./crescimento-contagem-v205.mjs?v=8")).criarCamadaUpros;
   return {registro:await registro204,criar:(...args)=>(camada205=render(...args))};
 }
 function state(){

@@ -1,4 +1,4 @@
-import {montarSubfeixes} from "./subfeixes-contagem-v205.js?v=4";
+import {montarSubfeixes} from "./subfeixes-contagem-v205.js?v=5";
 import {lotesUpro,pontaDaAbertura} from "./quando-bifurca.mjs?v=1";
 import {materialFeixe} from "./feixe-organico.js?v=v204";
 import {pontoNoPlano} from "./cornetas-feixe.js?v=5";

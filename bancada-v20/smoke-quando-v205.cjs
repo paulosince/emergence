@@ -29,7 +29,7 @@ const tree=path.dirname(path.dirname(require.resolve("three")));
    return [0,a.state().duration/2,a.state().duration].map(t=>{a.seek(t);return a.estadoContagem205().malhasCocleares;});});
  for(const amostra of continuidade) {
    assert.equal(amostra.length,2);
-   for(const j of amostra)assert(j&&j.comprimento>.15&&j.minAlpha>.9&&j.triangles===2*j.lados,JSON.stringify(j));
+   for(const j of amostra)assert(j&&j.comprimento>.15&&j.minAlpha>.9&&j.triangles===2*j.lados&&j.desvio!==null&&j.desvio<1e-5,JSON.stringify(j));
  }
  await p.evaluate(()=>document.querySelector("#v20-cena").contentWindow.emergenceReplay.seek(0));
  console.log("União da malha nos dois lados em início/meio/fim: "+JSON.stringify(continuidade));
@@ -80,7 +80,7 @@ const tree=path.dirname(path.dirname(require.resolve("three")));
  await p.route(/\?_cena=/,async route=>{
    const current=await route.fetch();
    const html=await current.text();
-   await route.fulfill({response:current,body:html.replaceAll("v205-pelecoclear7","v205-pelecoclear7-revalidado")});
+   await route.fulfill({response:current,body:html.replaceAll("v205-pelecoclear8","v205-pelecoclear8-revalidado")});
  });
  await p.waitForTimeout(2750);
  await p.evaluate(()=>window.dispatchEvent(new Event("online")));

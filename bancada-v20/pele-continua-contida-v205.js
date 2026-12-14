@@ -53,7 +53,7 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
   const temJuncao=origens.length>0;
   const inicio=fiso(entrada),prox=fiso(entrada+sinal*.04);
   const media=k=>origens.reduce((a,p)=>a+p[k],0)/origens.length;
-  const origem=temJuncao?[media(0),media(1),media(2)]:[entrada,inicio.y,inicio.z];
+  const origem=temJuncao?[...(antigo.centroCoclear??[media(0),media(1),media(2)])]:[entrada,inicio.y,inicio.z];
   const passos=temJuncao?28:0;
   const comprimento=temJuncao?Math.max(.15,(entrada-origem[0])*sinal):0;
   if(temJuncao)origem[0]=entrada-comprimento*sinal;
@@ -98,7 +98,7 @@ export function instalarPeleContinua(T,antigo,profundidade,pathsRegistrados,raio
     const minAlpha=Math.min(...alpha.slice(0,(passos+2)*N));
     const k=(passos-1)*N,kMax=(passos+1)*N;
     const triangles=tri.filter((_,i)=>i%3===0&&Math.min(tri[i],tri[i+1],tri[i+2])>=k&&Math.max(tri[i],tri[i+1],tri[i+2])>=passos*N&&Math.max(tri[i],tri[i+1],tri[i+2])<kMax).length;
-    juncao={comprimento,minAlpha,triangles,lados:N};
+    juncao={comprimento,minAlpha,triangles,lados:N,desvio:antigo.centroCoclear?Math.hypot(...origem.map((v,k)=>v-antigo.centroCoclear[k])):null};
   }
   const pai=antigo.malha.parent;
   pai.add(m);const mask=profundidade(m,m);

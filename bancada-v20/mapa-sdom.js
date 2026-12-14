@@ -141,7 +141,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
     envelope.setIndex(skinData.index);envelope.computeVertexNormals();
     const fascicle=new T.Mesh(envelope,materialFeixe(T));
     fascicle.name="Feixe contínuo · "+side(i);feixeLayer.add(fascicle);
-    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo,perfil:skinData.perfil,sinal:skinData.sinal,lados:skinData.lados,guias:skinData.guias,malha:fascicle,indicesInteiros:envelope.index});
+    regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo,perfil:skinData.perfil,sinal:skinData.sinal,lados:skinData.lados,guias:skinData.guias,centroCoclear:entradaPeloEixo(entrada,toWorld(c).toArray()).hub,malha:fascicle,indicesInteiros:envelope.index});
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"coclea","#c4d8c9");
   });
   // Robotic enclosure: a dome ending at a flat base. The survey shell is
