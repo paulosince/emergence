@@ -1,0 +1,42 @@
+name: EMERGENCE · T01 fixtures e capturas
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v20-fixtures.yml]
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fixar baseline e registrar fixtures
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/t01"
+          git fetch --depth=1 origin 1ba53730352ce0616e1cc01c3b0adc17068fe99e
+          git diff --exit-code FETCH_HEAD HEAD -- index.html opening.js v18-controls.js bancada-v20 toy-experiments research src vendor archive tests
+          node auditoria/fixtures-v20-baseline.mjs > "$RUNNER_TEMP/t01/fixtures.json"
+          printf "%s\n" "1ba53730352ce0616e1cc01c3b0adc17068fe99e" > "$RUNNER_TEMP/t01/commit.txt"
+          node -v > "$RUNNER_TEMP/t01/node.txt"
+      - name: Registrar versões no navegador, sem executar experimento
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.51.1 three@0.160.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          python -m http.server 8851 > "$RUNNER_TEMP/t01/site.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node auditoria/capturas-baseline.cjs | tee "$RUNNER_TEMP/t01/cenas.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t01-fixtures-capturas
+          path: |
+            ${{ runner.temp }}/t01/
+            ${{ runner.temp }}/coclea-*.png
+          if-no-files-found: error
