@@ -10,3 +10,9 @@
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
 
 Produção, dados históricos e campanha completa permanecem intocados.
+
+## 14/12 — complementação da referência
+
+- T01: o commit `3902d665a4a0111f1adc42713f1403114199e71a` dispara a coleta de SHA-256 e metadados dos fixtures V20 e as capturas do frontend V18, V19, V20 e V20.1–V20.5 a partir do código intacto da publicação. A semente 4100 consta no fixture de disputa V20.1. Campo de semente ausente nos demais é uma lacuna de procedência, não uma semente implícita. A saída do job fica pendente de conferência.
+- T02: trilha inicial. **Decisões de Paulo:** limiar estrito e disparo ao término da refratariedade quando o acumulado ainda excede o limiar; ver contrato T10/T14. **Contrato antes de codificar:** consumo integral no exemplo discutido e regra das alterações simultâneas de T16 precisam ficar explícitos, sem inventar ordem causal. **Engenharia, não neurobiologia:** propriedade exclusiva do estado e acumulação por instantes simulados são contratos de implementação. **Sem equivalência presumida:** nenhum destes comportamentos foi demonstrado na referência antiga por este levantamento.
+- T03: preparar caso pequeno que exponha chegadas e expirações em sequência, preservando o carimbo temporal, identidade e topologia. Arquivos de replay descrevem a execução observável, não substituem uma execução controlada da referência.
