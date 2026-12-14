@@ -27,6 +27,23 @@ jobs:
           sha256sum PLANO-TESTES-REFATORACAO.md > evidencias-baseline/plano.sha256
           git --version > evidencias-baseline/ambiente.txt
           uname -a >> evidencias-baseline/ambiente.txt
+          mkdir -p evidencias-baseline/schemas
+          for par in v19:2d488e6478a493afd886cb52baa99dda61c6a4f5 v203:46203e7df6062509021a88aa760582b6f8276202 v204:0e512180f461338ddb34a011b6e8dcf569d90e6e; do
+            chave="${par%%:*}"; rev="${par#*:}"
+            git fetch --depth=1 origin "$rev"
+            test "$(git rev-parse FETCH_HEAD)" = "$rev"
+            printf "%s %s\n" "$chave" "$rev" >> evidencias-baseline/referencias-historicas.txt
+            git ls-tree --full-tree -r "$rev" -- toy-experiments/v18 toy-experiments/v19/motor toy-experiments/v20 bancada-v20 > "evidencias-baseline/${chave}-git.tsv"
+          done
+          git ls-remote --heads origin main > evidencias-baseline/main-remoto.tsv
+          git show "$base:bancada-v20/v204-resultado/manifesto.json" > evidencias-baseline/schemas/v204-manifesto.json
+          git show "2d488e6478a493afd886cb52baa99dda61c6a4f5:toy-experiments/v18/borda/calibracao.json" > evidencias-baseline/schemas/v18-calibracao.json
+          git show "0e512180f461338ddb34a011b6e8dcf569d90e6e:toy-experiments/v20/rodada-oficial/cpros/pontos.mjs" > evidencias-baseline/schemas/v204-upro.mjs
+          git show "2d488e6478a493afd886cb52baa99dda61c6a4f5:.github/workflows/v19-r7-sem-meta.yml" > evidencias-baseline/schemas/v19-execucao.yml
+          git show "$base:bancada-v20/disputas-atlas-1.json" > evidencias-baseline/schemas/v201-disputas.json
+          git ls-tree --full-tree -r "$base" -- index.html opening.js opening.css v18-controls.js v19-results.js bancada-v20 toy-experiments/v18 > evidencias-baseline/observador-e-dados.tsv
+          node auditoria/fixtures-v20-baseline.mjs > evidencias-baseline/fixtures.json
+          (cd evidencias-baseline && sha256sum schemas/* fixtures.json > parametros-e-formatos.sha256)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
