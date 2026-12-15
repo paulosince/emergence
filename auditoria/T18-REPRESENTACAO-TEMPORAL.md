@@ -15,7 +15,7 @@ Paulo: eventos precisam ser distinguidos no tempo; a física limita sua influên
 - Custo: mesma Uint, 5 cargas (ocupação 1/64/4096, disparo frequente, vencimento agrupado), 8 representações; 2 VMs com ordem invertida, rodízio das 8 variantes em 11 lotes, compilação opt-level 2, afinidade com um core por par. Cronometrar criação, processamento serial de todas as ativações, retorno e destruição; excluir geração e conversão de entrada, logging/validação externa. Comparar efeitos completos em execução separada, conservação contábil e checksums; medir tamanho estático de Tick e Arrival (não RSS ou tamanho total do estado). Mesma semântica e fonte, exceto largura temporal; diferentes valores de chave podem afetar custo e não se pode atribuir diferença exclusivamente às instruções de aritmética.
 - Fonte: [bancada](benchmarks/t18-tempo.rs); [workflow](../.github/workflows/testes-t18-tempo.yml) commit `074a65c503844d9f3279011e6ed896ea8626856b`. Registro e preservação da evidência antes de prosseguir T19.
 
-**Status:** rodada pareada verificada; controle de épocas longas e preservação pendentes. 17/70; T18 não fechado antes de evidência.
+**Status:** rodada pareada e controle de épocas longas concluídos; evidência verificada e preservada. 18/70; seleção definitiva pendente.
 
 
 ## Rodada pareada observada
@@ -38,3 +38,18 @@ Paulo: eventos precisam ser distinguidos no tempo; a física limita sua influên
 Comparando ns e as **dentro de cada largura e mesma VM**, as medianas mudam muito pouco; não confundir escala numérica pré-convertida com custo de conversão física T19. Comparando larguras com ns, u128 tem menor mediana em ocupação 1/64 nas duas VMs, em 4096 menor na primeira e ligeiramente maior na segunda; aumento no perfil com disparos de 9,50%/1,40%, e expiração agrupada de 5,61%/5,39%. Não atribuir os desvios exclusivamente ao hardware ou tipo aritmético: alinhamento, agenda, alocação e cache também mudam.
 
 Limite: a rodada inicial tem época em 1 s; até mesmo u128 as ainda guarda valores representáveis em u64 na trajetória. A fronteira MAX verifica a palavra alta não nula, mas não o custo prolongado nesse regime. Por isso, controle adicional submetido, commit `56f841f7fd93c4b01c6bf8fb4f313ca92cb8e7f1`: repetir mesmos eventos deslocados integralmente para 29h e 100×365d de época simulada, confrontar normalizados e shift completo, executar u64 ns, u128 ns e u128 as na mesma VM sem mudar a fonte de Uint. A simulação é deslocada artificialmente; não é execução durante 100 anos. Preservação dos dois ZIPs simultânea. T18 ainda em análise.
+
+
+## Controle adicional e preservação durável
+
+[Run 49676180103](https://github.com/paulosince/emergence/actions/runs/49676180103), job 153013055372 concluído com sucesso. Para três perfis (64, 4096, disparos frequentes) repetimos 24.642 ativações em cada época (1s, 29h, 100×365d), confirmando o deslocamento exato de todos os instantes, durações inalteradas e identidade/efeitos invariantes. u128 as tem palavra superior não nula em 29h e 100y, comprovado pela comparação com u64::MAX. Configurações u64 ns, u128 ns e u128 as comparadas levando o traço inteiro para a época correspondente. Median de 11 lotes, ns/ativação, uma VM, ordem em rodízio.
+
+| Perfil | u128 as 1s | u128 as 29h | u128 as 100y | u64 ns 100y |
+|---|---:|---:|---:|---:|
+| steady_64 | 114.60 | 114.27 | 113.82 | 110.12 |
+| steady_4096 | 136.89 | 137.00 | 136.80 | 130.34 |
+| frequent_fire | 720.42 | 717.12 | 717.75 | 644.11 |
+
+Não observada deterioração sistemática por deslocar timestamps as para além de u64 nessa VM. Isso não substitui uma execução de longa duração, nem valida resolução física em as. u128 pode representar horizontes muito longos, mas custa 24 bytes a mais por Arrival no layout observado; diferença de tempo depende do perfil. **Não há seleção oficial de u64/u128, ns/ps/fs/as, nem mudança do código de produção:** a decisão depende de T19 (conversões positivas), T20 (erro/limiar), T21–T23 (geometria/compilador/resolução/convergência) e requisitos de horizonte e memória. Evitar quantização artificial para fazer tempo real; qualquer atraso físico positivo requer representação e política de aproximação explícita.
+
+[ZIPs, manifest e controle de épocas longas](evidencias/2026-12-15-t18) preservados no commit `198ed0494909e5afd8bc73e6928665e92d4f7c17`. Manifest SHA256 `b0bd3fd7fdbf18a5b2d7dae649ec014b6768139e1df2769b23ac6cd882b22538`; digests conferidos após push. T18 concluído no escopo de caracterização previsto, **18/70**; resolução e horizonte definitivos pendentes. Próximo T19, apenas após explicar o contrato dimensional e a política de quantização.
