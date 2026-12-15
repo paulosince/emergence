@@ -124,3 +124,20 @@ A revisão não conta a ausência de um campo `seed` no JSON como ausência de a
 
 - **Achado constitutivo:** no caso de uma mesma emissão por dois ramos, a soma histórica chega a 2,5 com limiar de 1,5, mas a V19 recusa a integração pela regra B (`corr & 2`). Isso foi observado no motor, não inferido apenas por leitura de fonte. A [distinção documentada em T02](auditoria/T02-PROVENIENCIA-CONSTITUTIVA.md) exige contraste T05 com o contrato de Paulo (a quantidade de incidências não é condição adicional de disparo); identidade permanece necessária para rastreabilidade e distinção de duplicação indevida. Não confundir portagem histórica com escolha científica da regra nova.
 - **Limite:** três ramos já maduros e uma Uint instrumental, emissões anteriores às chegadas, tempos distintos, no máximo um disparo por caso. Não portados: evolução regulatória dos fatores, dinâmica da constituição, múltiplas Uints acopladas, crescimento, efeito da emissão da Uint nas próximas unidades, nem ordenação simultânea. Os bits idênticos no recorte não demonstram equivalência global ou desempenho. Artefato verificável arquivado pelo Actions; não é ainda cópia durável na branch. **Placar: 3/70, T02/T04/T05 abertos.** Próximo recorte: contraste isolado da regra B e ampliação da comparação de mecanismos constitutivos preservados, sem importar a regra B silenciosamente ao motor novo.
+
+## 15/12, 08h40 — T05: contraste isolado da regra B
+
+[Oito pares executados e aprovados](https://github.com/paulosince/emergence/actions/runs/49531400668/artifacts/16871819840), commit `9fd62c2f607b256636b2f4975bed8f77d04ca988`, job `152496352011`, SHA-256 do ZIP `746af56d7b91209e743b15a99f6f257ac7ed6dad3534db7303317d0b22171fdb`. Fonte V19 congelada, flags 123 e 121 (XOR=2), mesmas entradas, topologia, chegadas; comparador histórico >=, janelas e atraso de disparo mantidos. Rust serial coincide nas 76 linhas (32 chegadas, 20 participações, 8 disparos, 16 contadores de recusa), bits Float64 e repetições. Resultados com B / sem B:
+
+| Caso | Soma | Disparos |
+|---|---:|---:|
+| Incidência isolada, abaixo | 1,25 | 0 / 0 |
+| Incidência isolada, igual | 1,5 | 0 / 1 |
+| Incidência isolada, acima | 2 | 0 / 1 |
+| Mesma emissão, dois ramos, abaixo | 0,625 | 0 / 0 |
+| Mesma emissão, dois ramos, igual | 1,5 | 0 / 1 |
+| Mesma emissão, dois ramos, acima | 2,5 | 0 / 1 |
+| Duas emissões, mesma origem | 1,875 | 1 / 1 |
+| Duas emissões, origens distintas | 1,8125 | 1 / 1 |
+
+A primeira divergência está na decisão na chegada que alcança o limiar. A regra B exige IDs de emissão distintos, não unidades emissoras distintas. O contrafactual sem B é instrumental; o novo contrato usa limiar estrito e, portanto, os casos de igualdade não deverão disparar. Não confundir os dois contrastes. Resultado parcial de T05, não execução do núcleo novo. Artefato no Actions, ainda sem cópia durável na branch. Placar 3/70.
