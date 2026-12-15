@@ -23,7 +23,7 @@ TreeScan é derivado mecanicamente da fonte operacional na VM, somente substitui
 - Comparação estritamente serial, uma unidade, sem GPU, armazenamento, transporte ou carga concorrente artificial. Não fecha T58/T62 nem define limite real do Sdom. Nenhuma comparação nova com Python/Node diretamente, porque a nova regra não é a antiga.
 - Não presumir que varredura é sempre inferior; estruturas e verificações têm custo fixo e dependente da carga; observar as duas VM antes de tomar decisões.
 
-Workflow submetido no commit `186e99107dd4d72c6987d692d1ffdf1622514c92`. **Status: medição executada e verificada nas duas VMs; preservação em andamento. Critérios 17/70 inalterados.**
+Workflow submetido no commit `186e99107dd4d72c6987d692d1ffdf1622514c92`. **Status: medição executada, verificada nas duas VMs e evidências brutas preservadas. Critérios 17/70 inalterados.**
 
 
 ## Resultados observados
@@ -65,3 +65,5 @@ No perfil steady (limiar máximo instrumental, uma chegada por tick, expirando s
 A primeira otimização demonstrou efeito dependente da ocupação e tipo de evento, não superioridade universal. Fortemente favorável ao perfil com muitas contribuições vivas e pequena alteração por ativação; custo real permanece em expirações simultâneas e descarte/consumo de muitas incidências. Manter a implementação incremental candidata como referência para próximos avanços sem introduzir autonomamente uma árvore adaptativa, threshold heurístico de troca, ou mudança científica. Se baixa ocupação predominar no motor representativo, investigar estrutura local compacta, mantendo contrato (inclusive identidade, prazo, validação e ordenação de observação); medir antes/depois. O cruzamento não é uma regra científica. Nunca comparar os ns do cálculo isolado histórico com estes ns/ativação completa.
 
 **17/70 inalterados.** O ganho foi observado sob uma unidade serial, fixtures exatos e escala instrumental; sem estimativa de redução da campanha inteira ou aprovação T58. Preservação dos ZIPs submetida em `a1699d5cee284da68feb0ba13dac86113a6f6a8b`. C não iniciado; não houve mudanças nos motores, somente bancada, documentação e evidência.
+
+[Preservação concluída](https://github.com/paulosince/emergence/actions/runs/49671595221), job 152996889504 sucesso, commit `e84075d16ccb25be6d898094e2980c4755a5ead2`: [ZIPs brutos e manifest](evidencias/2026-12-15-uint-incremental), SHA-256 manifest `1bd365742f11f7bcba4054c5e6c9b4559e43e70cb2b70df0d017d8f550f45685`, hashes conferidos contra serviço e novamente após push.
