@@ -1,0 +1,115 @@
+name: EMERGENCE · T04 portagem isolada do relógio bilateral
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v20-relogio-rust.yml]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comparar Node original e Rust serial, sem converter o tempo em ticks
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/t04-relogio"
+          mkdir -p "$dir"
+          git fetch --depth=1 origin 0e512180f461338ddb34a011b6e8dcf569d90e6e
+          git worktree add --detach "$RUNNER_TEMP/v204" FETCH_HEAD
+          cd "$RUNNER_TEMP/v204"
+          git rev-parse HEAD > "$dir/revisao-referencia.txt"
+          uname -a > "$dir/ambiente.txt"
+          node -v >> "$dir/ambiente.txt"
+          rustc -vV >> "$dir/ambiente.txt"
+          cd toy-experiments/v20/rodada-oficial/cpros
+          sha256sum rodar-bilateral.mjs > "$dir/referencia.sha256"
+          node --input-type=module - "$dir" <<'JS'
+          import {sincronizar} from './rodar-bilateral.mjs';
+          import fs from 'node:fs';
+          const dir=process.argv[2], bytes=Buffer.alloc(8);
+          const bits=v=>{bytes.writeDoubleBE(v);return bytes.toString('hex');};
+          const proximo=v=>{bytes.writeDoubleBE(v);bytes.writeBigUInt64BE(bytes.readBigUInt64BE()+1n);return bytes.readDoubleBE();};
+          const fixtures={
+            vazio:[[],[]],unilateral:[[],[0,.1]],simultaneo:[[.08,.1,.1,.3],[.07,.1,.2]],
+            adjacentes:[[0,.1,proximo(.1),proximo(proximo(.1))],[0,proximo(.1),.2]],
+            fila_longa:[Array.from({length:55},(_,i)=>Math.floor(i/3)/100),Array.from({length:83},(_,i)=>Math.floor(i/4)/100)]
+          };
+          const entrada=[], resultado=[];
+          for(const [nome,seq] of Object.entries(fixtures)){
+            entrada.push([nome,...seq.map(s=>s.map(bits).join(','))].join('\t'));
+            function* fonte(s,lado){for(const [ordinal,t] of s.entries()){
+              yield t;
+              resultado.push([nome,lado,ordinal,bits(t)].join('\t'));
+            }yield Infinity;}
+            const r=sincronizar(seq.map(fonte));
+            resultado.push([nome,'fim',...r.eventos,r.instantesCompartilhados,...[r.primeiro,r.ultimo].map(t=>t===null?'-':bits(t))].join('\t'));
+          }
+          fs.writeFileSync(dir+'/entrada.tsv',entrada.join('\n')+'\n');
+          fs.writeFileSync(dir+'/node.tsv',resultado.join('\n')+'\n');
+          JS
+          cat > "$dir/relogio.rs" <<'RS'
+          use std::env;
+          use std::fs;
+          fn decode(s:&str)->Vec<f64> {
+              if s.is_empty(){ Vec::new() } else {
+                  s.split(',').map(|v|f64::from_bits(u64::from_str_radix(v,16).expect("bits"))).collect()
+              }
+          }
+          fn key(t:Option<f64>)->String {
+              t.map(|v|format!("{:016x}",v.to_bits())).unwrap_or_else(||"-".to_owned())
+          }
+          fn main(){
+              let src=fs::read_to_string(env::args().nth(1).expect("entrada")).expect("TSV");
+              for row in src.lines(){
+                  let cols:Vec<&str>=row.split('\t').collect();
+                  let nome=cols[0];
+                  let seq=[decode(cols[1]),decode(cols[2])];
+                  for s in &seq {
+                      assert!(s.iter().all(|x|x.is_finite()));
+                      assert!(s.windows(2).all(|w|w[0]<=w[1]));
+                  }
+                  let mut index=[0usize;2];
+                  let mut compartilhados=0;
+                  let mut primeiro=None;
+                  let mut ultimo=None;
+                  while index[0]<seq[0].len() || index[1]<seq[1].len(){
+                      let a=seq[0].get(index[0]).copied().unwrap_or(f64::INFINITY);
+                      let b=seq[1].get(index[1]).copied().unwrap_or(f64::INFINITY);
+                      let t=a.min(b);
+                      if a==t && b==t { compartilhados+=1; }
+                      if primeiro.is_none(){ primeiro=Some(t); }
+                      ultimo=Some(t);
+                      for side in 0..2 {
+                          while let Some(v)=seq[side].get(index[side]).copied(){
+                              if v!=t { break; }
+                              println!("{nome}\t{side}\t{}\t{:016x}",index[side],v.to_bits());
+                              index[side]+=1;
+                          }
+                      }
+                  }
+                  println!("{nome}\tfim\t{}\t{}\t{compartilhados}\t{}\t{}",index[0],index[1],key(primeiro),key(ultimo));
+              }
+          }
+          RS
+          cd "$dir"
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 relogio.rs -o relogio' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 relogio.rs -o relogio
+          ./relogio entrada.tsv > rust.tsv
+          ./relogio entrada.tsv > rust-repeticao.tsv
+          sha256sum entrada.tsv node.tsv rust.tsv rust-repeticao.tsv relogio.rs > tracos.sha256
+          diff -u node.tsv rust.tsv | tee diferencas.txt
+          diff -u rust.tsv rust-repeticao.tsv
+          wc -l entrada.tsv node.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t04-relogio-v204-rust
+          path: |
+            ${{ runner.temp }}/t04-relogio/*
+            !${{ runner.temp }}/t04-relogio/relogio
+          if-no-files-found: error
