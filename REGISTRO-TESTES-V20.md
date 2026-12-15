@@ -88,3 +88,8 @@ A revisão não conta a ausência de um campo `seed` no JSON como ausência de a
 - [Preservação](https://github.com/paulosince/emergence/actions/runs/49474997257): cinco traços brutos recuperados da cópia na branch, com hashes idênticos.
     
 **Próximo passo:** completar os contratos constitutivos que seguem abertos, ampliar a portagem serial apenas dos mecanismos que devem ser preservados e comparar o comportamento novo no núcleo quando ele existir. T58a/T58b continuam condicionados ao motor representativo. `main` conferida em `1ba53730352ce0616e1cc01c3b0adc17068fe99e`, sem publicação nem início da campanha completa. Trabalho executado no GitHub Actions.
+
+## 15/12 — comparação com a regra de alcançar o limiar
+
+- A pedido de Paulo, [bancada pareada](https://github.com/paulosince/emergence/actions/runs/49509328283/artifacts/16862278917) altera **só** o comparador: `>=` histórico versus `>` do contrato novo, em mesmas chegadas, identidades, tempos, expirações e demais regras. Duas execuções e ordem invertida confirmaram: 1,0 não dispara em nenhum modo; 1,5 dispara apenas em `>=`; 2,0 dispara nos dois. A primeira diferença ocorreu no instante da segunda chegada, na igualdade. A opção é da bancada e não restaura outras regras históricas, não substitui o núcleo integrado nem altera a publicação.
+- Em seguida, iniciou a [portagem serial do recorte de disparo da V19](https://github.com/paulosince/emergence/actions/runs/49509450941). A comparação usa as chegadas e o resultado nativos arquivados, e testa não apenas a decisão `>=`, mas também os IDs dos participantes e o atraso histórico entre a decisão e a emissão. Escopo: Uint livre com até um disparo, não a V19 inteira; resultado ainda por verificar.
