@@ -1,0 +1,225 @@
+name: EMERGENCE · T04 · emissão, percurso e integração histórica
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v19-percurso-integracao.yml]
+permissions:
+  contents: read
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
+      - name: Exercitar motor histórico com estado inicial explícito e observação nativa
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t04-v19-percurso-integracao"
+          mkdir -p "$out"
+          git fetch --depth=1 origin 2d488e6478a493afd886cb52baa99dda61c6a4f5
+          git worktree add --detach "$RUNNER_TEMP/v19" FETCH_HEAD
+          cd "$RUNNER_TEMP/v19/toy-experiments/v19/motor"
+          git rev-parse HEAD > "$out/revisao.txt"
+          sha256sum sdom_c.py teste_c.py ../../v18/borda/calibracao.json > "$out/fontes.sha256"
+          python -VV > "$out/ambiente.txt"
+          uname -a >> "$out/ambiente.txt"
+          python -m pip freeze >> "$out/ambiente.txt"
+          cat > "$out/fixture.py" <<'PY'
+          import inspect, json, pathlib, sys
+          import numpy as np
+          from numba import types
+          from numba.typed import Dict
+          sys.path.insert(0, str(pathlib.Path.cwd()))
+          import teste_c as driver
+          import sdom_c as sd
+
+          def caso(m0,m1,atraso0):
+              # Estado instrumental: 2 pontas, 3 ramos maduros, 1 Uint.
+              # Entrega tipo 3 na ponta; o motor percorre os ramos e decide emissão.
+              E,N,P,R,L,H=3,2,4,8,96,128
+              I=lambda shape: np.zeros(shape,np.int64)
+              F=lambda shape: np.zeros(shape,np.float64)
+              D=lambda: Dict.empty(key_type=types.int64,value_type=types.int64)
+              a={}
+              for ns,n,fn in [
+                  ("px py pz pu",N,I),("ux uy uz",1,F),
+                  ("ex ey ez",E,F),("eu u_rn u_nin d_head a_head r_head",E,I),
+                  ("lastf u_refr u_pend u_last u_q u_s u_qt u_nu u_nut",E,F),
+                  ("p_a p_b p_u p_cnt p_r0 p_r1 p_nv",P,I),
+                  ("p_dmin p_dmax p_t",P,F),
+                  ("r_src r_dst r_part r_sem r_next a_next r_mi d_next r_ch",R,I),
+                  ("r_len r_atr r_f r_born r_mk r_mt r_rho r_c r_cc r_ct r_gan r_per",R,F),
+                  ("ht hw",H,F),("ha hb hc",H,I)]:
+                  for k in ns.split(): a[k]=fn(n)
+              for k in 'r_ok r_head_dummy'.split(): a[k]=np.zeros(R,np.int8)
+              a['hk']=np.zeros(H,np.int8)
+              for k in 'r_head r_next a_head a_next d_head d_next r_mi'.split(): a[k].fill(-1)
+              for k in 'lastf u_refr u_pend u_last r_born'.split(): a[k].fill(-1.)
+              a['lastf'].fill(-1e9)
+              a['u_q'].fill(1.); a['u_s'].fill(1.); a['r_rho'].fill(sd.RHO0)
+              a['r_src'][:3]=[0,1,0]; a['r_dst'][:3]=[2,2,2]
+              a['r_head'][:2]=[0,1]; a['d_head'][2]=0; a['d_next'][0]=1
+              a['r_next'][0]=2; a['d_next'][1]=2
+              a['r_atr'][:3]=[atraso0,.00006,.00012]; a['r_f'][:3]=[1.,.5,.25]; a['r_ok'][:3]=1
+              a['ex'][:]=[0,0,1]; a['ey'][:]=[0,1,.5]
+              par=json.loads((driver.V18/'calibracao.json').read_text())['parametros']
+              a.update(ev_t=F(0),ev_p=I(0),ev_m=F(0),lado=-1,BU=I((1,1)),by0=0,bz0=0,
+                PG=driver.m18.lambdas(1.,par['tcG'],par['tdG'],par['MG']), fG=par['fG'],
+                nervo=263,modo=1,LUT=I((1,1,1)),la0=I(3),mem=I((1,sd.MAXM)),nmem=I(1),
+                pslot=np.full((1,sd.MAXM,sd.MAXM),-1,np.int32),cubos=D(),celas=D(),b_id=I(16),b_next=I(16),
+                b_n=I(1),nu_n=np.array([1],np.int64),nu0=1,log_g=F((L,8)),log_p=F((L,6)),
+                p_vr=I((P,sd.MAXVAR)),u_ring_t=np.full((1,sd.RING),-1e9),u_ring_a=F((1,sd.RING)),
+                u_ring_r=I((1,sd.RING)),u_ring_i=I((1,sd.RING)),integ=np.zeros(1024,np.int8),
+                cont=I(len(sd.CONTADORES)),ser=F((4,5)),log_r=F((R,5)),log_u=F((E,5)),
+                log_s=F((L,3)),log_f=F((L,2)),t_fim=.004,W=sd.J_RAPIDA,
+                glob=np.array([0,0,1<<40],np.int64),t_ini=0.,ne0=3,npar0=0,nr0=3,
+                obs=np.array([-10,10,-10,10,-10,10,0,.004],float),log_c=F((L,4)),tr_cnt=I(N),
+                log_t=F((L,3)),cond=2,xfolha=0,corr=1+2+8+16+32+64)
+              # r_head aponta as saídas, r_next encadeia os ramos do mesmo emissor.
+              nh=0
+              entrada=[(.001,0,101,m0)] + ([] if m1 is None else [(.00102,1,102,m1)])
+              for t,src,e,m in entrada:
+                  nh=sd._push(nh,*[a[k] for k in 'ht hk ha hb hc hw'.split()],t,3,src,0,e,m)
+              a['glob'][0]=nh
+              motor=sd.simular
+              ordem=inspect.signature(motor.py_func).parameters
+              a['fixture_f']=a['r_f'].copy(); a['fixture_atr']=a['r_atr'].copy()
+              fim=motor(*[a[k] for k in ordem])
+              a['fixture_t']=[row[0] for row in entrada]
+              a['fixture_src']=[row[1] for row in entrada]
+              a['fixture_id']=[row[2] for row in entrada]
+              a['fixture_mag']=[row[3] for row in entrada]
+              return a
+          def h(x):return f"{np.float64(x).view(np.uint64).item():016x}"
+          def traco(m0,m1,atraso0):
+              a=caso(m0,m1,atraso0)
+              c=a['cont']; n=int(c[16])
+              assert n==(2 if m1 is None else 3) and a['glob'][0]==0
+              assert c[48]<=96 and c[12]<=96 and c[6]==0 and c[7]==0
+              ramos=[[i,int(a['r_src'][i]),int(a['r_dst'][i]),h(a['fixture_atr'][i]),h(a['fixture_f'][i])] for i in range(3)]
+              entradas=[[h(t),int(src),int(iid),h(m)] for t,src,iid,m in zip(a['fixture_t'],a['fixture_src'],a['fixture_id'],a['fixture_mag'])]
+              chegadas=[]
+              for j in range(n):
+                  r=int(a['u_ring_r'][0,j])
+                  t=a['u_ring_t'][0,j]; m=a['u_ring_a'][0,j]
+                  assert (t,r,m)==tuple(a['log_c'][j,:3])
+                  chegadas.append([h(t),r,int(a['r_src'][r]),int(a['r_dst'][r]),int(a['u_ring_i'][0,j]),h(m),h(a['log_c'][j,3])])
+              participacoes=[[int(dest),int(r),int(iid),h(t),h(chegada),h(m)] for t,dest,r,iid,m,chegada in a['log_p'][:int(c[48])]]
+              disparos=[[int(dest)+2,h(t)] for t,dest in a['log_f'][:int(c[12])]]
+              return dict(ramos=ramos,entradas=entradas,chegadas=chegadas,participacoes=participacoes,disparos=disparos,flags=int(a['corr']),recusas=int(c[27]))
+          casos=[
+              ('abaixo',.5,1.5,.00020,0,0),
+              ('igual',.5,1.75,.00020,1,3),
+              ('acima',.75,1.75,.00020,1,3),
+              ('lenta_igual',1.,1.5,.00060,1,3),
+              ('mesma_emissao',2.,None,.00020,0,0),
+              ('chegada_pendente',1.,2.5,.00020,1,2),
+          ]
+          result={}
+          for nome,m0,m1,atraso,n,p in casos:
+              ref=traco(m0,m1,atraso)
+              assert ref==traco(m0,m1,atraso)
+              assert len(ref['disparos'])==n and len(ref['participacoes'])==p,(nome,ref)
+              if nome=='mesma_emissao': assert ref['recusas']>0
+              result[nome]=ref
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(result,indent=2))
+          PY
+          python "$out/fixture.py" "$out/referencia.json"
+          git diff --exit-code
+          cd "$out"
+          rustc -vV >> ambiente.txt
+          python - <<'PY'
+          import json
+          d=json.load(open('referencia.json'))
+          with open('entradas.tsv','w') as e, open('v19-esperado.tsv','w') as o:
+              for nome,c in d.items():
+                  for key,reg in [('ramos','R'),('entradas','I')]:
+                      for row in c[key]: print(nome,reg,*row,sep='\t',file=e)
+                  for key,reg in [('chegadas','A'),('participacoes','P'),('disparos','F')]:
+                      for row in c[key]: print(nome,reg,*row,sep='\t',file=o)
+              print('V19 nativa:',{k:[len(v['chegadas']),len(v['participacoes']),len(v['disparos'])] for k,v in d.items()})
+          PY
+          cat > percurso_integracao.rs <<'RS'
+          use std::io::{self,BufRead};
+          #[derive(Clone,Copy)]
+          struct Ramo {r:u64,src:u64,dst:u64,atraso:f64,fator:f64}
+          #[derive(Clone,Copy)]
+          struct Chegada {t:f64,r:u64,src:u64,dst:u64,id:u64,m:f64}
+          fn f(s:&str)->f64 {f64::from_bits(u64::from_str_radix(s,16).unwrap())}
+          fn h(v:f64)->String {format!("{:016x}",v.to_bits())}
+          fn executar(nome:&str,ramos:&[Ramo],entradas:&[(f64,u64,u64,f64)]){
+              // Recorte estático: ambas as emissões anteriores à primeira chegada,
+              // sem mudança de fatores durante a emissão; tempos distintos;
+              // uma Uint, até um disparo. O estado regulatório não foi portado.
+              let mut campo=Vec::new();
+              for &(t,src,id,m) in entradas{
+                  for r in ramos.iter().filter(|r|r.src==src){
+                      campo.push(Chegada{t:t+r.atraso,r:r.r,src,dst:r.dst,id,m:m*r.fator});
+                  }
+              }
+              campo.sort_by(|a,b|a.t.total_cmp(&b.t));
+              assert!(campo.windows(2).all(|w|w[0].t<w[1].t));
+              assert!(entradas.iter().all(|e|e.0<campo[0].t));
+              let mut registros=Vec::new();
+              let mut pendente=false;
+              for (i,c) in campo.iter().enumerate(){
+                  let mut soma=0.;
+                  let mut participantes=Vec::new();
+                  for a in &campo[..=i]{
+                      let dt=c.t-a.t;
+                      if !(0. ..=0.0009).contains(&dt){continue}
+                      soma+=a.m*(if dt<=0.0003{1.}else{0.5});
+                      participantes.push(a);
+                  }
+                  println!("{nome}\tA\t{}\t{}\t{}\t{}\t{}\t{}\t{}",h(c.t),c.r,c.src,c.dst,c.id,h(c.m),h(soma));
+                  if pendente {continue}
+                  if soma>=1.5 && participantes.iter().any(|a|a.id!=participantes[0].id){
+                      pendente=true;
+                      for a in participantes{
+                          registros.push(format!("{nome}\tP\t{}\t{}\t{}\t{}\t{}\t{}",a.dst,a.r,a.id,h(c.t),h(a.t),h(a.m)));
+                      }
+                      registros.push(format!("{nome}\tF\t{}\t{}",c.dst,h(c.t+0.0006)));
+                  }
+              }
+              for r in registros{println!("{r}")}
+          }
+          fn main(){
+              let mut nome=String::new();
+              let mut ramos=Vec::new();
+              let mut entradas=Vec::new();
+              for line in io::stdin().lock().lines(){
+                  let line=line.unwrap();
+                  let x:Vec<_>=line.split('\t').collect();
+                  if x[0]!=nome{
+                      if !nome.is_empty(){executar(&nome,&ramos,&entradas);}
+                      ramos.clear();entradas.clear();nome=x[0].to_owned();
+                  }
+                  let u=|i:usize|x[i].parse::<u64>().unwrap();
+                  match x[1]{
+                      "R"=>ramos.push(Ramo{r:u(2),src:u(3),dst:u(4),atraso:f(x[5]),fator:f(x[6])}),
+                      "I"=>entradas.push((f(x[2]),u(3),u(4),f(x[5]))),
+                      _=>panic!("registro desconhecido")
+                  }
+              }
+              if !nome.is_empty(){executar(&nome,&ramos,&entradas);}
+          }
+          RS
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 percurso_integracao.rs -o percurso_integracao' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 percurso_integracao.rs -o percurso_integracao
+          ./percurso_integracao < entradas.tsv > rust.tsv
+          ./percurso_integracao < entradas.tsv > repeticao.tsv
+          diff -u v19-esperado.tsv rust.tsv | tee diferencas.txt
+          diff -u rust.tsv repeticao.tsv
+          sha256sum fixture.py referencia.json entradas.tsv v19-esperado.tsv rust.tsv repeticao.tsv percurso_integracao.rs > tracos.sha256
+          cat rust.tsv
+          printf '%s\n' 'Seis comparações: chegada, soma observada, participação e disparo coincidentes em bits; repetição idêntica.' | tee resultado.txt
+          rm -f percurso_integracao
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t04-percurso-integracao-v19
+          path: ${{ runner.temp }}/t04-v19-percurso-integracao
