@@ -1,0 +1,190 @@
+name: EMERGENCE · preservar e diagnosticar benchmark de portagem
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/diagnostico-benchmark-portagem.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preservar:
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/testes-v20
+          fetch-depth: 0
+      - name: Preservar ZIPs e verificar hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-benchmark-portagem
+          mkdir -p "$dir"
+          : > "$dir/manifest.tsv"
+          for id in 16940047502 16940102338 16941220862 16940458474; do
+            gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> "$dir/manifest.tsv"
+            gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$dir/$id.zip"
+            unzip -tq "$dir/$id.zip"
+          done
+          (
+           cd "$dir"
+           cat > arquivos.sha256 <<'SHA'
+          664d5c1e855e7c5f152bd484f072d3f36222438661b94eb3da0c4eb59a7bcabc  16940047502.zip
+          576ba5d87f892aea0d43065552cbe8c460547506a84c562727ef460f46236caa  16940102338.zip
+          da4b2934451b164da7ae5a9299e7861a76ee21812d94d4ac829f2f33706b85fc  16941220862.zip
+          389c34ad95ba7b164757087f74a0245bdb528bef3fb517fec187e44c1f1ac196  16940458474.zip
+          SHA
+           sha256sum -c arquivos.sha256
+           while IFS=$'\t' read -r id run head digest; do
+             test "$run" = 49669360261
+             test "$head" = 4882d94055059377cb05c54e556fff070fb5ce9c
+             printf '%s  %s.zip\n' "${digest#sha256:}" "$id" | sha256sum -c -
+           done < manifest.tsv
+           sha256sum manifest.tsv arquivos.sha256
+          )
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m 'Preserva os quatro ZIPs brutos do benchmark pré-refatoração'
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir" && sha256sum -c arquivos.sha256)
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
+      - name: Investigar codegen sem mudar algoritmo nem código Rust
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/diagnostico-scan"; mkdir -p "$out"
+          gh api repos/paulosince/emergence/actions/artifacts/16941220862/zip > "$RUNNER_TEMP/scan.zip"
+          printf '%s  %s\n' 'da4b2934451b164da7ae5a9299e7861a76ee21812d94d4ac829f2f33706b85fc' "$RUNNER_TEMP/scan.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/scan.zip" -d "$out"
+          git fetch --depth=1 origin 2d488e6478a493afd886cb52baa99dda61c6a4f5
+          git worktree add --detach "$RUNNER_TEMP/v19" FETCH_HEAD
+          source="$RUNNER_TEMP/v19/toy-experiments/v19/motor/sdom_c.py"
+          cd "$out"
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          { date -u; python -VV; python -m pip freeze; rustc -vV; lscpu; } > diagnostico-ambiente.txt
+          cp scan.py scan-ir.py
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('scan-ir.py')
+          s=p.read_text().replace('for profile in [\'ativas\',\'mistas\',\'expiradas\']:',"sig=scan.signatures[0]\n(root/'numba.ll').write_text(scan.inspect_llvm(sig))\n(root/'numba.s').write_text(scan.inspect_asm(sig))\nfor profile in ['ativas','mistas','expiradas']:")
+          assert s!=p.read_text()
+          p.write_text(s)
+          PY
+          taskset -c "$cpu" python scan-ir.py "$source" "$out" > diagnostico-numba.csv
+          for build in o2 o3 o3native; do
+           flags=(-C opt-level=2)
+           if [[ "$build" == o3 ]]; then flags=(-C opt-level=3); fi
+           if [[ "$build" == o3native ]]; then flags=(-C opt-level=3 -C target-cpu=native); fi
+           printf '%s %s\n' "$build" "${flags[*]}" >> flags.txt
+           rustc --edition=2021 "${flags[@]}" scan.rs -o "scan-$build"
+           rustc --edition=2021 "${flags[@]}" --emit=llvm-ir scan.rs -o "rust-$build.ll"
+           taskset -c "$cpu" "./scan-$build" "$out" | sed "s/,rust,/,$build,/" > "diagnostico-$build.csv"
+           for p in *.numba.bin; do cmp "$p" "${p/.numba./.rust.}"; done
+           echo "$build: 49152 somas bit a bit"
+           rm "scan-$build"
+          done
+          python - <<'PY' | tee diagnostico-resultados.jsonl
+          import csv,json,statistics as s
+          keys=['numba','o2','o3','o3native']
+          rows={k:list(csv.reader(open('diagnostico-'+k+'.csv'))) for k in keys}
+          for profile in ['ativas','mistas','expiradas']:
+           for n in [1,8,32,64]:
+            a={k:s.median(int(r[6])/(int(r[4])*int(r[5])) for r in rows[k] if r[:2]==[profile,str(n)]) for k in keys}
+            print(json.dumps({'profile':profile,'entries':n,'ns_per_sum':a}))
+          PY
+          python - <<'PY' | tee diagnostico-ir.txt
+          import re,pathlib
+          for f in pathlib.Path('.').glob('rust-*.ll'):
+           t=f.read_text()
+           # Apenas chamadas dentro da função scan, não contagem global do programa.
+           b=re.search(r'^define[^\n]*_?[^\n]*scan17h[^\n]*\{\n(.*?)^}',t,re.S|re.M)
+           print(f.name,'scan_found',bool(b),'bounds_calls',len(re.findall('call[^\n]*panic_bounds_check',b[1])) if b else 'NA')
+          PY
+          sha256sum scan.rs scan.py scan-ir.py *.ll diagnostico-*.csv diagnostico-resultados.jsonl > diagnostico.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-diagnostico-scan
+          path: ${{ runner.temp }}/diagnostico-scan
+  crescimento:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Investigar aquecimento e GC sem mudar motor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/diagnostico-growth"; mkdir -p "$out"
+          gh api repos/paulosince/emergence/actions/artifacts/16940047502/zip > "$RUNNER_TEMP/growth.zip"
+          printf '%s  %s\n' '664d5c1e855e7c5f152bd484f072d3f36222438661b94eb3da0c4eb59a7bcabc' "$RUNNER_TEMP/growth.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/growth.zip" -d "$out"
+          git fetch --depth=1 origin 0e512180f461338ddb34a011b6e8dcf569d90e6e
+          git worktree add --detach "$RUNNER_TEMP/v204" FETCH_HEAD
+          cd "$RUNNER_TEMP/v204/toy-experiments/v20/rodada-oficial/cpros"
+          { date -u; node -v; rustc -vV; lscpu; } > "$out/diagnostico-ambiente.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          python - "$out" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          s=(p/'bench.mjs').read_text()
+          s=s.replace('for(let i=0;i<10;i++)run();','const warmup=Date.now()+1000;while(Date.now()<warmup)run();')
+          s=s.replace("name,'node',sample","name,'node_warm',sample")
+          assert s!=(p/'bench.mjs').read_text()
+          (p/'bench-warm.mjs').write_text(s)
+          PY
+          rustc --edition=2021 -C opt-level=2 "$out/crescimento.rs" -o "$out/crescimento"
+          taskset -c "$cpu" "$out/crescimento" < "$out/entradas.tsv" > "$out/diagnostico-rust.tsv"
+          diff -u "$out/node.tsv" "$out/diagnostico-rust.tsv"
+          : > "$out/diagnostico-growth.csv"
+          for name in passagem_0 densidade_8 densidade_32; do
+            reps=50; [[ "$name" == densidade_32 ]] && reps=10
+            /usr/bin/time -v -o "$out/$name.short.resource.txt" taskset -c "$cpu" node "$out/bench.mjs" "$out/fixtures.json" "$name" "$reps" >> "$out/diagnostico-growth.csv"
+            /usr/bin/time -v -o "$out/$name.warm.resource.txt" taskset -c "$cpu" node "$out/bench-warm.mjs" "$out/fixtures.json" "$name" "$reps" >> "$out/diagnostico-growth.csv"
+            taskset -c "$cpu" "$out/crescimento" "$name" "$reps" < "$out/entradas.tsv" >> "$out/diagnostico-growth.csv"
+          done
+          # Observação de GC em execução separada: não contamina medidas anteriores.
+          taskset -c "$cpu" node --trace-gc --trace-opt --trace-deopt "$out/bench-warm.mjs" "$out/fixtures.json" densidade_32 10 > "$out/v8-diagnostico.log" 2>&1
+          python - "$out" <<'PY' | tee "$out/diagnostico-resultados.jsonl"
+          import csv,sys,statistics as s,json,pathlib
+          d=pathlib.Path(sys.argv[1]);rows=list(csv.reader(open(d/'diagnostico-growth.csv')))
+          for n in ['passagem_0','densidade_8','densidade_32']:
+           a={}
+           for k in ['node','node_warm','rust']:
+            v=[r for r in rows if r[:2]==[n,k]]
+            a[k]={ph:s.median(int(r[i])/int(r[3])/1e6 for r in v) for ph,i in [('total_ms',4),('growth_ms',5),('audit_ms',6)]}
+           assert len(set(r[7] for r in rows if r[0]==n))==1
+           print(json.dumps({'case':n,'medianas':a}))
+          v=(d/'v8-diagnostico.log').read_text()
+          print(json.dumps({'GC_scavenge':v.count('Scavenge'),'GC_mark_compact':v.count('Mark-Compact'),'deopt_lines':sum('deoptimizing' in l for l in v.splitlines())}))
+          PY
+          rm "$out/crescimento"
+          cd "$out"; sha256sum diagnostico-*.csv diagnostico-*.tsv diagnostico-resultados.jsonl v8-diagnostico.log bench-warm.mjs > diagnostico.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-diagnostico-growth
+          path: ${{ runner.temp }}/diagnostico-growth
