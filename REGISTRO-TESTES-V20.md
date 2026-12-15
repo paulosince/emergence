@@ -1,12 +1,13 @@
 # EMERGENCE — execução pré-revisão
 
-**Progresso: 2/70 critérios fechados: T01 (preparação) e T03 (ensaio executado).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
+**Progresso: 3/70 critérios fechados: T01 (preparação), T03 (execução histórica) e T06 (rastreabilidade da linha de base).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
 
 | Critério | Situação | Evidência e próximo passo |
 |---|---|---|
 | T01 | Concluído (preparação) | [Congelamento, parâmetros e capturas verificados](https://github.com/paulosince/emergence/actions/runs/49434195317/artifacts/16830591144); a captura V19 fornecida pelo responsável fica na conversa, como evidência visual separada. |
 | T02 | Em validação | [Matriz de proveniência](auditoria/T02-PROVENIENCIA-CONSTITUTIVA.md): decisões, hipóteses, engenharia e limites da referência. |
-| T04–T06 | Em validação | T04: primeiro recorte da portagem, relógio bilateral. T05: contraprovas históricas obtidas; contrato em fixture isolado. T06: trilha de evidência em consolidação. |
+| T04–T05 | Em validação | T04: relógio bilateral portado no recorte isolado. T05: contraprovas históricas e contrato executado em bancada, não no núcleo integrado. |
+| T06 | Concluído para a linha de base | [Verificação de recuperação](https://github.com/paulosince/emergence/actions/runs/49474997257) recuperou cinco artefatos, verificou hashes e preserva fontes, parâmetros, ambiente, compilação, entradas e resultados; protocolo continua obrigatório nos ensaios futuros. |
 | T03 | Concluído | [Traços de crescimento e topologia V20.4](https://github.com/paulosince/emergence/actions/runs/49413910031/artifacts/16818288428) e [traços nativos de integração V19](https://github.com/paulosince/emergence/actions/runs/49417419775/artifacts/16819663771), com casos pequenos repetidos e ordem, tempos, identidades e topologia preservados nos registros. Referências complementares, não equivalentes. |
 | T07–T17 | Pendentes | Primeiro núcleo Uint em Rust após os requisitos de passagem do plano; registrar a convenção de fronteira antes de codificar. |
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
@@ -75,3 +76,5 @@ A revisão não conta a ausência de um campo `seed` no JSON como ausência de a
 - 15/12, 02h50: T06, coleta versionável submetida no commit `5dac8a1a94690069225fbc2fc0ab4d38a8a8a98a`. Inclui somente os cinco artefatos públicos dos ensaios pequenos de T03–T05 (V20.4 trajetórias, V19 integração, V19 refratariedade, comparação Node/Rust, contrato Uint isolado); verifica ZIP e SHA-256 de cada arquivo, IDs e revisões. Capturas privadas, dados completos brutos da campanha e outros registros ficam fora. Aguarda confirmação antes de preservar o pacote na branch.
 
 - 15/12, 02h56: [coleta T06](https://github.com/paulosince/emergence/actions/runs/49474886051) confirmou os cinco digests no GitHub e publicou o pacote 16848666568. Cópia durável [versionada na branch de auditoria](auditoria/evidencias/T03-T05-tracos.tar.gz.base64), digest SHA-256 do tar.gz decodificado `5c707eba31dbc943a91751145ca71868ec26d8821213b0b2725848fedc143849`. O verificador do commit `2d952b13a1c0ffaed58fe83bc7b96aa6dc27df1f` deve conferir a recuperação do pacote versionado. O pacote contém arquivos dos ensaios pequenos, não toda a campanha nem captura privada.
+
+- 15/12, 03h50: **T06 concluído para a linha de base.** [O verificador](https://github.com/paulosince/emergence/actions/runs/49474997257) decodificou a cópia versionada, verificou o SHA-256 do tar.gz e conferiu o SHA-256 dos cinco arquivos extraídos; repetiu também a conferência com os originais do GitHub. A trilha está no [protocolo T04–T06](auditoria/T04-T06-COMPARACAO-E-EVIDENCIA.md) e nos jobs individuais. As condições que não passaram (p. ex. timeout de captura automatizada V19) continuam registradas. Isso fecha a prova de rastreabilidade **dos casos executados**, não valida resultados futuros.
