@@ -87,6 +87,7 @@ jobs:
               a['glob'][0]=nh
               motor=sd.simular
               ordem=inspect.signature(motor.py_func).parameters
+              a['fixture_f']=a['r_f'].copy()
               fim=motor(*[a[k] for k in ordem])
               a['fixture_t']=[row[0] for row in entrada]
               a['fixture_src']=[row[1] for row in entrada]
@@ -98,7 +99,7 @@ jobs:
               a=caso()
               n=int(a['cont'][16])
               assert n==3 and a['cont'][12]==0 and a['glob'][0]==0
-              ramos=[[i,int(a['r_src'][i]),int(a['r_dst'][i]),float(a['r_atr'][i]),float(a['r_f'][i])] for i in (0,1,2)]
+              ramos=[[i,int(a['r_src'][i]),int(a['r_dst'][i]),float(a['r_atr'][i]),float(a['fixture_f'][i])] for i in (0,1,2)]
               observada=[[bits(a['u_ring_t'][0,j]),int(a['u_ring_r'][0,j]),
                            int(a['r_src'][a['u_ring_r'][0,j]]),int(a['r_dst'][a['u_ring_r'][0,j]]),
                            int(a['u_ring_i'][0,j]),bits(a['u_ring_a'][0,j])] for j in range(n)]
