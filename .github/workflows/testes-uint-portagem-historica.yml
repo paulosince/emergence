@@ -1,0 +1,98 @@
+name: EMERGENCE · T04 portagem serial de um disparo histórico
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-uint-portagem-historica.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comparar seleção, identidade e tempo de um disparo da V19
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/t04-uint"
+          mkdir -p "$dir"
+          cd "$dir"
+          github_sha="$(gh api repos/paulosince/emergence/actions/artifacts/16819663771 --jq .digest)"
+          gh api repos/paulosince/emergence/actions/artifacts/16819663771/zip > v19.zip
+          printf '%s  v19.zip\n' "${github_sha#sha256:}" | sha256sum -c -
+          unzip -p v19.zip tracos.json > v19.json
+          rustc -vV > ambiente.txt
+          uname -a >> ambiente.txt
+          python - <<'PY'
+          import json,struct
+          def h(v): return struct.pack('>d',v).hex()
+          d=json.load(open('v19.json'))
+          with open('entradas.tsv','w') as e, open('v19-esperado.tsv','w') as o:
+            for nome,c in d.items():
+              assert len(c['chegadas_nativas'])==len(c['identidades_anel'])==2
+              for id, (t,ramo,amp,_) in zip(c['identidades_anel'],c['chegadas_nativas']):
+                print(nome,id,int(ramo),h(t),h(amp),sep='\t',file=e)
+              for t,dest,ramo,id,amp,chegada in c['participacoes_nativas']:
+                print(nome,'participa',int(dest),int(ramo),int(id),h(t),h(chegada),h(amp),sep='\t',file=o)
+              for t,id in c['disparos_nativos']:
+                print(nome,'dispara',int(id)+2,h(t),sep='\t',file=o)
+          PY
+          cat > disparo.rs <<'RS'
+          use std::{io::{self,BufRead},collections::BTreeMap};
+          #[derive(Clone,Copy)]
+          struct Evento{ id:u64, ramo:u64, t:f64, amp:f64 }
+          fn num(s:&str)->f64{f64::from_bits(u64::from_str_radix(s,16).unwrap())}
+          fn h(x:f64)->String{format!("{:016x}",x.to_bits())}
+          fn main(){
+              let mut casos=BTreeMap::<String,Vec<Evento>>::new();
+              for ln in io::stdin().lock().lines(){
+                  let ln=ln.unwrap();
+                  let x:Vec<_>=ln.split('\t').collect();
+                  assert_eq!(x.len(),5);
+                  casos.entry(x[0].to_owned()).or_default().push(Evento{id:x[1].parse().unwrap(),ramo:x[2].parse().unwrap(),t:num(x[3]),amp:num(x[4])});
+              }
+              // Região da equivalência ensaiada: uma Uint livre, no máximo
+              // um disparo; janela rápida/lenta e integração com emissões distintas.
+              for nome in ["abaixo","igual","acima"]{
+                  let entradas=casos.remove(nome).unwrap();
+                  assert!(entradas.windows(2).all(|w|w[0].t<=w[1].t));
+                  for (i,e) in entradas.iter().enumerate(){
+                      let mut soma=0.;
+                      let mut participantes=Vec::new();
+                      for r in &entradas[..=i]{
+                          let dt=e.t-r.t;
+                          if !(0. ..=0.0009).contains(&dt){continue}
+                          soma+=r.amp*(if dt<=0.0003 {1.}else{0.5});
+                          participantes.push(r);
+                      }
+                      if soma>=1.5 && participantes.windows(2).any(|w|w[0].id!=w[1].id){
+                          for r in &participantes {
+                              println!("{nome}\tparticipa\t2\t{}\t{}\t{}\t{}\t{}",r.ramo,r.id,h(e.t),h(r.t),h(r.amp));
+                          }
+                          println!("{nome}\tdispara\t2\t{}",h(e.t+0.0006));
+                          break;
+                      }
+                  }
+              }
+              assert!(casos.is_empty());
+          }
+          RS
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 disparo.rs -o disparo' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 disparo.rs -o disparo
+          ./disparo < entradas.tsv > rust.tsv
+          ./disparo < entradas.tsv > repeticao.tsv
+          sha256sum v19.zip v19.json entradas.tsv v19-esperado.tsv rust.tsv repeticao.tsv disparo.rs > tracos.sha256
+          diff -u v19-esperado.tsv rust.tsv | tee diferencas.txt
+          diff -u rust.tsv repeticao.tsv
+          cat rust.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t04-uint-portagem-historica
+          path: |
+            ${{ runner.temp }}/t04-uint/*
+            !${{ runner.temp }}/t04-uint/disparo
+          if-no-files-found: error
