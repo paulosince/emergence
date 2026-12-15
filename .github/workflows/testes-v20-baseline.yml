@@ -5,6 +5,7 @@ on:
     paths: [.github/workflows/testes-v20-baseline.yml]
 permissions:
   contents: read
+  actions: read
 jobs:
   congelar:
     runs-on: ubuntu-24.04
@@ -44,6 +45,25 @@ jobs:
           git ls-tree --full-tree -r "$base" -- index.html opening.js opening.css v18-controls.js v19-results.js bancada-v20 toy-experiments/v18 > evidencias-baseline/observador-e-dados.tsv
           node auditoria/fixtures-v20-baseline.mjs > evidencias-baseline/fixtures.json
           (cd evidencias-baseline && sha256sum schemas/* fixtures.json > parametros-e-formatos.sha256)
+      - name: Conferir as capturas históricas automatizadas e da família V20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/capturas-t01.zip"
+          gh api repos/paulosince/emergence/actions/artifacts/16808302947/zip > "$zip"
+          unzip -Z1 "$zip" | tee evidencias-baseline/capturas-automatizadas.txt
+          python - "$zip" <<'PY'
+          import hashlib, pathlib, sys, zipfile
+          esperadas = {'coclea-'+v+'.png' for v in ('v18','v20','v20.1','v20.2','v20.3','v20.4','v20.5')}
+          with zipfile.ZipFile(sys.argv[1]) as z, open("evidencias-baseline/capturas.sha256","w") as out:
+              fotos = {pathlib.PurePosixPath(n).name:n for n in z.namelist() if n.endswith('.png')}
+              assert esperadas <= fotos.keys(), esperadas - fotos.keys()
+              for nome in sorted(esperadas):
+                  b=z.read(fotos[nome])
+                  assert b.startswith(b"\x89PNG\r\n\x1a\n"), nome
+                  out.write(f"{hashlib.sha256(b).hexdigest()}  {nome}\n")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
