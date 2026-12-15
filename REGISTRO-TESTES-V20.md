@@ -42,3 +42,18 @@ Produção, dados históricos e campanha completa permanecem intocados.
 - 20h50: [T01: reconciliação do congelamento](https://github.com/paulosince/emergence/actions/runs/49424103816) submete inventário de revisões históricas fixas V19, V20.3 e V20.4, parâmetros/formatos rastreáveis e objetos do observador. As imagens da V19 continuam em referência privada, não em artefato público. Nenhuma semente ausente será inferida. T02 ganhou a [matriz de proveniência](auditoria/T02-PROVENIENCIA-CONSTITUTIVA.md), sem fixar consumo, fronteira temporal ou parâmetro neurobiológico em nome da implementação.
 
 - 20h55: [reconciliação T01 aprovada no GitHub](https://github.com/paulosince/emergence/actions/runs/49424103816/artifacts/16825735731). As três revisões históricas foram buscadas por hash exato; a árvore publicada foi inventariada; a comparação de código/dados no escopo não mostrou alterações. O artefato liga os parâmetros da V18, a configuração histórica R7, o manifesto V20.4, o formato binário nativo de Upro e o inventário dos replays às revisões de origem. Resta reconciliar, por fixture, onde a semente foi declarada, onde não se aplica e onde não foi recuperada; confirmar as capturas disponíveis por versão antes de fechar T01.
+
+## T01 · Reconciliação de sementes e entradas (14/12, 21h50)
+
+| Referência publicada ou caso | Semente / entrada fixada |
+|---|---|
+| V18 · transdução de referência | O caminho histórico inspecionado em `toy-experiments/v18/borda/{cena,coclea,motor}.py` não usa gerador aleatório. Fixar áudio, calibração e revisão; não preencher seed artificialmente. |
+| V19 · R7 sem meta | O motor `sdom_c.py` da revisão `2d488e6` declara execução determinística; driver, geometria e configuração histórica foram inventariados nessa revisão. A captura de iPhone documenta somente a cena; não é traço de incidências. |
+| V20 · atlas inicial | [Seeds estáticas de Ustr](https://github.com/paulosince/emergence/blob/1ba53730352ce0616e1cc01c3b0adc17068fe99e/bancada-v20/ustr-iniciais.js): `0x53444f45` (E) e `0x53444f44` (D). Não equivalem a atividade espontânea. |
+| V20.1 · disputas | `disputas-atlas-1.json`: seed `4100` no descritor de seus sete casos; ver inventário automatizado no artefato T01. |
+| V20.2 · nascimento | O [gerador histórico](https://github.com/paulosince/emergence/blob/6063919e33edb45f8807006d84f8a98503e2b017/bancada-v20/rodar-v202.mjs) escolhe a âncora a partir da população Ustr esquerda com seed do atlas; os deslocamentos de seu fixture usam fórmulas determinísticas, sem uma nova seed declarada. |
+| V20.3 · piloto auditivo pareado | [Executor histórico](https://github.com/paulosince/emergence/blob/46203e7df6062509021a88aa760582b6f8276202/toy-experiments/v20/controles/v203-auditivo/rodar.py) fixa `2020` no ponto de entrada do piloto, inclusive para o controle sem guia; a geometria usa as seeds de Ustr herdadas. O descritor fixa hashes de áudio/atlas; não extrapolar aos demais controles da V20.3. |
+| V20.4 · crescimento | Os executores históricos de Cpro usam entradas, relógio e ordem do corredor; sem RNG na etapa de crescimento inspecionada. Manifesto publicado e replay compactado fixados, sem alegar reconstrução dos pontos brutos da rodada inteira. |
+| V20.5 · visualização | Reutiliza manifesto e posições gravadas da V20.4; não é uma segunda rodada nem tem nova seed do motor. |
+
+A revisão não conta a ausência de um campo `seed` no JSON como ausência de aleatoriedade. A verificação de capturas publicáveis em arquivo foi submetida no commit `195e88bb7641a5e9cc438b45fb44c440256162f4`. A captura privada da V19 está em trilha separada.
