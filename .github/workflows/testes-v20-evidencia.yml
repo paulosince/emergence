@@ -12,6 +12,17 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar a cópia durável versionada
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/t06-versionado"
+          mkdir -p "$dir"
+          base64 -d auditoria/evidencias/T03-T05-tracos.tar.gz.base64 > "$dir/pacote.tar.gz"
+          cd "$dir"
+          printf '%s  %s\n' '5c707eba31dbc943a91751145ca71868ec26d8821213b0b2725848fedc143849' pacote.tar.gz | sha256sum -c -
+          tar -xzf pacote.tar.gz
+          sha256sum -c arquivos.sha256
+          test "$(wc -l < manifest.tsv)" -eq 5
       - name: Reunir somente os cinco artefatos públicos dos ensaios pequenos
         env:
           GH_TOKEN: ${{ github.token }}
