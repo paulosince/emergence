@@ -20,4 +20,30 @@ Minha proposta de engenharia em ensaio (não decisão científica): conversão d
 - 2 VMs ubuntu-24.04 com ordem invertida, opt-level2, um núcleo lógico, 11 lotes em 3 perfis de 16.384 entradas; custo por conversão isolada, não tempo de propagação ou operação total do Sdom. Float64, exato dinâmico, exato com fator `(v_den × ticks/s)/(unit × v_num)` precomputado. Preparação excluída do cronômetro e inclui um fator por input variável no perfil; não presumir cache grátis, fator inválido após alteração de unidade/velocidade/quantum. A igualdade dos checksums é exigida entre os dois exatos, não é presumida para Float64. Comparar custo sem tomar velocidade como prova de correção.
 - Código [bancada](benchmarks/t19-conversao.rs), [workflow](../.github/workflows/testes-t19-conversao.yml), commit `7b50c6d4110e36c8b8cc2e392c4aa2db2cab38e9`. Nenhuma mudança no núcleo, versões publicadas ou parâmetros neurobiológicos.
 
-**Status:** submetido, resultados pendentes. 18/70; resolução/política de discretização não escolhidas.
+**Status:** rodada pareada verificada; controle do custo de preparar fator e preservação pendentes. 18/70; resolução/política de discretização não escolhidas.
+
+
+## Rodada pareada observada
+
+[Run 49677281506](https://github.com/paulosince/emergence/actions/runs/49677281506) dois jobs concluídos com sucesso, 153016914948 (reverse) e 153016915388 (forward). [Estatísticas, partições, digests e resultados](benchmarks/t19-resultados.json). Ambos obtiveram as mesmas contagens, sem divergência em nenhum resultado exato retornado. 
+- 4.193 entradas, 4 inválidas rejeitadas (zero no numerador/denominador, unidade/ticks inválidos); 4.189 válidas. Duas têm resultado matemático fora de u128, recusadas; das 4.187 com resultado representável, 4.186 conversões exatas coincidiram em piso, mais próximo, teto; uma (`ext_den`) não pôde ser calculada pelo intermediário u128 mesmo após reduzir fatores, apesar de teto matemático 1, e retornou erro explícito `Intermediate`. A variante preparada também a recusou. Não alegar que algoritmo dá conta de todos os valores representáveis.
+- Nos casos representáveis, piso produziu zero em 13 atrasos positivos, mais próximo em 12, teto em nenhum. Piso anteciparia 4.135 e mais próximo 2.054 (vs tempo racional). Teto satisfaz causalidade de cada trecho se representável, mas introduz atraso.
+- Comparador Float64 (sequência específica, teto posterior) teve 1.868 divergências do teto matemático nas 4.187 entradas representáveis, 982 abaixo (antes do instante racional), 886 acima, e uma rejeição de faixa (a conversão float de uma borda larga perde representação). As contagens não são uma frequência esperada no mundo nem em Sdom: fixtures adversariais e ampla faixa de unidades/velocidades. O fato de arredondar para cima após uma conversão já inexata NÃO garante causalidade. Um cálculo Float64 conservador com erro delimitado poderia ter outras propriedades; não testado.
+- Testes de timestamp futuro u64/u128, atraso zero, negativo na fronteira e overflow passaram. Comprimento zero só representa zero matemático; não autoriza comunicação instantânea.
+
+### Efeito de partição de percurso
+
+Três trechos com atraso físico 1/3 ns cada: tempo exato 1 ns. Em resolução ns, teto por trecho soma 3 ns; teto do acumulado soma 1 ns, mas dois hops positivos colapsam no mesmo tick. 1.000 trechos: tempo exato 1000/3 ns; teto individual 1.000 ns, teto cumulativo 334 ns (666 ns a menos, 666 hops colapsados). Em ps: 334.000 ticks vs 333.334, 666 ps extras, nenhum hop colapsado nesse caso; em fs e as também nenhum colapso, erro absoluto menor. Não concluir que uma resolução qualquer é universalmente suficiente. Trechos alinhados ao quantum não tiveram erro nem colapso, controle. Em perfil heterogêneo a ns há 542 ticks extras e 354 hops colapsados. Ver todos os cenários no JSON. A implementação candidata de entrega exige atraso positivo; não selecionar teto local, resíduo acumulado ou outra política sem definir os limites constitutivos e T23. 
+
+### Custo por conversão (ns, medianas)
+
+Ordem de cada célula: Float64 / exato dinâmico / fator exato pronto. Mesmo lote e mesma VM, 11 amostras. Preparação excluída da medida nesta rodada.
+
+| Perfil | VM forward | VM reverse | Divergências Float64 em 16.384 |
+|---|---:|---:|---:|
+| fixed | 30.44 / 9.64 / 4.98 | 28.69 / 12.30 / 6.88 | 244 (0 antecipações, 244 atrasos) |
+| variable | 28.17 / 10.37 / 5.07 | 30.84 / 12.76 / 6.94 | 480 (27 antecipações, 453 atrasos) |
+| fast | 25.79 / 10.78 / 4.98 | 31.15 / 12.64 / 6.79 | 0 (0 antecipações, 0 atrasos) |
+
+O inteiro dinâmico vence esta implementação de Float64 (aprox. 2,3–3,2×); não afirmar que aritmética de inteiros em geral é mais rápida do que ponto flutuante. Há custo de cast inteiro→f64→u128, validações e divisões no comparador. Os dois exatos deram o mesmo teto e checksum em todas as entradas dos benchmarks. Float64 tem resultados diferentes em parte da carga, por isso o quociente representa custo dessas implementações, não equivalência aprovada. 
+Fator pronto é promissor se velocidade, escala espacial e temporal não variam entre usos (não precisa da distância, que pode mudar), mas preparação com MDC tem custo, armazenamento, invalidação após alteração e efeitos de cache. Submetido controle de 1/4/16/64/256/1024 usos sequenciais do fator, medindo preparação dentro do cronômetro e verificando identidade das conversões; commit `d080e5d5b5f16c2e603873d38eab80b17c7167f0`. Preservação simultânea dos ZIPs da rodada. Não afirmar cruzamento até resultado.
