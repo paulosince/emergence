@@ -15,4 +15,26 @@ Paulo: eventos precisam ser distinguidos no tempo; a física limita sua influên
 - Custo: mesma Uint, 5 cargas (ocupação 1/64/4096, disparo frequente, vencimento agrupado), 8 representações; 2 VMs com ordem invertida, rodízio das 8 variantes em 11 lotes, compilação opt-level 2, afinidade com um core por par. Cronometrar criação, processamento serial de todas as ativações, retorno e destruição; excluir geração e conversão de entrada, logging/validação externa. Comparar efeitos completos em execução separada, conservação contábil e checksums; medir tamanho estático de Tick e Arrival (não RSS ou tamanho total do estado). Mesma semântica e fonte, exceto largura temporal; diferentes valores de chave podem afetar custo e não se pode atribuir diferença exclusivamente às instruções de aritmética.
 - Fonte: [bancada](benchmarks/t18-tempo.rs); [workflow](../.github/workflows/testes-t18-tempo.yml) commit `074a65c503844d9f3279011e6ed896ea8626856b`. Registro e preservação da evidência antes de prosseguir T19.
 
-**Status inicial:** submetido, resultados a conferir. 17/70; T18 não fechado antes de evidência.
+**Status:** rodada pareada verificada; controle de épocas longas e preservação pendentes. 17/70; T18 não fechado antes de evidência.
+
+
+## Rodada pareada observada
+
+[Run 49675834208](https://github.com/paulosince/emergence/actions/runs/49675834208), jobs 153011854500 e 153011855085 aprovados. [JSON, incluindo todas as variantes, percentis dos lotes, extremos, fronteiras e hashes](benchmarks/t18-resultados.json). Cada execução: cinco perfis, 33.355 ativações, 90.112 incidências e 179 disparos no traço; oito representações confrontadas campo a campo com normalização exata, conservação e checksums iguais. Oito representações não significam oito fenômenos independentes. 
+- BORDAS: u64 e u128 passaram as mesmas verificações no MAX de cada largura. Tamanho observado Tick 8→16 bytes; Arrival 56→80 bytes (+24 bytes, ~42,86%; inclui alinhamento, não é medição de RAM total da unidade).
+- HORIZONTE desde zero em u64, com MAX representável: ns = 18446744073,709551615 segundos (584,94 anos de 365 dias); ps = 18446744,073709551615 segundos (~213,50 d); fs = 18446,744073709551615 segundos (~5,12 h); as = 18,446744073709551615 segundos. u128 mesmo em as: 340282366920938463463,374607431768211455 s (~10,79 trilhões de anos de 365 dias). Não significa que um Sdom tenha essa duração, nem que o hardware suporte essa frequência.
+- Testes de cabimento: u64 ns comporta até o último horizonte hipotético 100×365d; ps comporta 29h e 24h, não 365d; fs comporta 1h mas não 24h; as comporta 1 s, não 1 min. u128 comporta todos os horizontes testados, em todas as escalas. Atraso e refratariedade positivos precisam ainda caber no horizonte restante. 
+
+### Desempenho (medianas de ns por ativação, extremos de escala; ps/fs no JSON)
+
+| Perfil | VM 1 u64 ns | VM 1 u128 ns | VM 1 u64 as | VM 1 u128 as | VM 2 u64 ns | VM 2 u128 ns | VM 2 u64 as | VM 2 u128 as |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| steady_1 | 111.60 | 105.31 | 111.85 | 104.87 | 159.87 | 155.30 | 159.60 | 155.15 |
+| steady_64 | 125.41 | 124.45 | 124.87 | 123.91 | 190.34 | 182.68 | 188.67 | 182.61 |
+| steady_4096 | 139.44 | 135.57 | 139.73 | 134.34 | 183.22 | 185.48 | 182.61 | 184.68 |
+| frequent_fire | 687.96 | 753.32 | 685.79 | 756.45 | 880.41 | 892.71 | 877.38 | 891.59 |
+| cluster_expiry | 2961.02 | 3127.07 | 2966.72 | 3101.72 | 4014.69 | 4231.16 | 4007.10 | 4206.68 |
+
+Comparando ns e as **dentro de cada largura e mesma VM**, as medianas mudam muito pouco; não confundir escala numérica pré-convertida com custo de conversão física T19. Comparando larguras com ns, u128 tem menor mediana em ocupação 1/64 nas duas VMs, em 4096 menor na primeira e ligeiramente maior na segunda; aumento no perfil com disparos de 9,50%/1,40%, e expiração agrupada de 5,61%/5,39%. Não atribuir os desvios exclusivamente ao hardware ou tipo aritmético: alinhamento, agenda, alocação e cache também mudam.
+
+Limite: a rodada inicial tem época em 1 s; até mesmo u128 as ainda guarda valores representáveis em u64 na trajetória. A fronteira MAX verifica a palavra alta não nula, mas não o custo prolongado nesse regime. Por isso, controle adicional submetido, commit `56f841f7fd93c4b01c6bf8fb4f313ca92cb8e7f1`: repetir mesmos eventos deslocados integralmente para 29h e 100×365d de época simulada, confrontar normalizados e shift completo, executar u64 ns, u128 ns e u128 as na mesma VM sem mudar a fonte de Uint. A simulação é deslocada artificialmente; não é execução durante 100 anos. Preservação dos dois ZIPs simultânea. T18 ainda em análise.
