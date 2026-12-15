@@ -4,7 +4,7 @@
 
 ## O que veio diretamente de Paulo
 
-Na [conversa de infraestrutura](https://chatgpt.com/c/6b1fcc02-eed0-83e8-be6c-e3a39d11a61d), Paulo explicou que cada incidência soma independentemente por X ms e depois reduz a integração pelo mesmo montante; só ultrapassar o limiar produz disparo. Novas chegadas somam durante a refratariedade. Paulo confirmou que, ao terminar a janela, a Uint deve emitir se a integração ainda superar o limiar, mesmo que nenhuma incidência nova chegue. O desenho discutido usou consumo integral; restringir inicialmente esse comportamento ao contrato dos casos propostos, sem generalizar a outros mecanismos silenciosamente.
+Na discussão de infraestrutura de 14/12, Paulo explicou que cada incidência soma independentemente por X ms e depois reduz a integração pelo mesmo montante; só ultrapassar o limiar produz disparo. Novas chegadas somam durante a refratariedade. Paulo confirmou que, ao terminar a janela, a Uint deve emitir se a integração ainda superar o limiar, mesmo que nenhuma incidência nova chegue. O desenho discutido usou consumo integral; restringir inicialmente esse comportamento ao contrato dos casos propostos, sem generalizar a outros mecanismos silenciosamente.
 
 ## Convenção explícita de fronteira para o ensaio
 
