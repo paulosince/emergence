@@ -1,0 +1,63 @@
+name: EMERGENCE · T05 e B · primeiro componente local Uint
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths:
+      - .github/workflows/testes-uint-nucleo-local.yml
+      - auditoria/nucleo-local/**
+permissions:
+  contents: read
+jobs:
+  uint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar componente sem dependências e fixar fontes
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/uint-local"
+          mkdir -p "$out"
+          cp auditoria/nucleo-local/*.rs "$out/"
+          cp auditoria/PASSAGEM-NUCLEO-LOCAL.md auditoria/UINT-CONTRATO-DE-FRONTEIRA.md "$out/"
+          git rev-parse HEAD > "$out/revisao.txt"
+          cd "$out"
+          rustc -vV > ambiente.txt
+          uname -a >> ambiente.txt
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 --test uint.rs -o uint-tests' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 --test uint.rs -o uint-tests
+      - name: T05 — contrato novo no componente (passagem antes dos testes B)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/uint-local"
+          ./uint-tests t05_ --nocapture --test-threads=1 | tee t05.txt
+          ./uint-tests t05_ --nocapture --test-threads=1 > t05-repeticao.txt
+          sed -E 's/finished in [0-9.]+s/finished in TEMPO/' t05.txt > t05-traco.txt
+          sed -E 's/finished in [0-9.]+s/finished in TEMPO/' t05-repeticao.txt > t05-traco-repeticao.txt
+          diff -u t05-traco.txt t05-traco-repeticao.txt | tee t05-diff.txt
+      - name: B — T07 a T17, teste de toda a trajetória de estado da Uint
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/uint-local"
+          # O primeiro filtro executa os 12 casos B (duas funções para T17).
+          # Nenhuma medição de benchmark é feita nesta execução.
+          ./uint-tests b --nocapture --test-threads=1 > b.txt
+          ./uint-tests b --nocapture --test-threads=1 > b-repeticao.txt
+          sed -E 's/finished in [0-9.]+s/finished in TEMPO/' b.txt > b-traco.txt
+          sed -E 's/finished in [0-9.]+s/finished in TEMPO/' b-repeticao.txt > b-traco-repeticao.txt
+          diff -u b-traco.txt b-traco-repeticao.txt | tee b-diff.txt
+          grep -E '^test |^test result:|T17_RESUMO|T17_integridade|T09.*permutações' b.txt
+          wc -l b-traco.txt
+          sha256sum *.txt *.rs *.md > tracos.sha256.tmp
+          mv tracos.sha256.tmp tracos.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uint-local-t05-b
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/uint-local/*
+            !${{ runner.temp }}/uint-local/uint-tests
