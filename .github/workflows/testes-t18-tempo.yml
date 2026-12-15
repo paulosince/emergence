@@ -1,0 +1,74 @@
+name: EMERGENCE · T18 · representação temporal e custo
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-t18-tempo.yml, auditoria/benchmarks/t18-tempo.rs]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar horizontes, bordas e desempenho pareado da Uint
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t18-tempo"
+          mkdir -p "$out"
+          cp auditoria/nucleo-local/uint.rs "$out/uint.rs"
+          cp auditoria/benchmarks/t18-tempo.rs "$out/bench.rs"
+          git rev-parse HEAD > "$out/revisao.txt"
+          git hash-object auditoria/nucleo-local/uint.rs > "$out/uint-git-blob.txt"
+          { rustc -vV; uname -a; lscpu; free -h; cat /proc/self/status | grep Cpus_allowed_list; } > "$out/ambiente.txt"
+          cd "$out"
+          python - <<'PY'
+          from pathlib import Path
+          src=Path('uint.rs').read_text()
+          assert src.count('pub type Tick = u64;')==1
+          Path('uint128.rs').write_text(src.replace('pub type Tick = u64;', 'pub type Tick = u128;'))
+          PY
+          diff -u uint.rs uint128.rs > diferenca.txt || test "$?" -eq 1
+          cat diferenca.txt
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 bench.rs -o bench' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 bench.rs -o bench
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./bench "$ORDER" > dados.csv
+          grep -E '^(BOUNDARY|HORIZON|FIT|VERIFY),' dados.csv | tee verificacao.csv
+          python - <<'PY' | tee resumo.jsonl
+          import csv,json,statistics as s,math
+          from collections import defaultdict
+          rows=list(csv.reader(open('dados.csv')))
+          v={r[1]:r[2:] for r in rows if r[0]=='VERIFY'}
+          samples=defaultdict(list);checks=defaultdict(set)
+          for r in rows:
+           if r[0]=='SAMPLE':
+            _,case,variant,sample,reps,steps,elapsed,checksum=r
+            samples[case,variant].append(int(elapsed)/(int(reps)*int(steps)))
+            checks[case,sample].add(checksum)
+          assert all(len(x)==1 for x in checks.values())
+          assert len(v)==5 and len(checks)==55
+          def stats(v):
+           v=sorted(v)
+           assert len(v)==11
+           return {'n':len(v),'median':s.median(v),'p90':v[math.ceil(.9*len(v))-1],'min':v[0],'max':v[-1]}
+          for case,meta in v.items():
+           a={k:stats(samples[case,k]) for k in ['u64_ns','u128_ns','u64_ps','u128_ps','u64_fs','u128_fs','u64_as','u128_as']}
+           print(json.dumps({'case':case,'steps':int(meta[0]),'arrivals':int(meta[1]),'fires':int(meta[2]),'variants':int(meta[3]),'ns_per_step':a,'relative_cost':{k:z['median']/a['u64_ns']['median'] for k,z in a.items()}}))
+          PY
+          rm bench
+          sha256sum *.rs *.txt *.csv resumo.jsonl > evidencias.sha256
+          
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t18-tempo-${{ matrix.order }}
+          path: ${{ runner.temp }}/t18-tempo
+          if-no-files-found: error
