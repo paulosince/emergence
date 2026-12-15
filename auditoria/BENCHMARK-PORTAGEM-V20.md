@@ -106,3 +106,27 @@ O aquecimento prolongado reduz as medianas 11–23% nos três casos, mas o ganho
 Cada build coincidiu nas 49.152 somas. Opt3 sozinho quase não muda a maior parte das medições; native melhora alguns casos expirados (64 entradas: 61,68→49,66 ns) sem reverter a vantagem Numba para 8–64 entradas. No perfil ativo de 64 entradas, Rust continua ~101 ns, Numba ~56 ns. Portanto não é explicável apenas por nível de otimização/target nesse conjunto. A extração automatizada inicial do símbolo da função Rust no LLVM IR não o localizou (scan_found False); NÃO inferir ausência de bounds checks desse resultado.
 
 Controle específico adicional submetido no commit `7d0926c897830fdf70665ee343e28897eded3c15`: Numba com boundscheck explicitamente ligado e desligado, Rust opt2 congelado e mesma entrada. Checagem de IR melhorada. Sem modificação do código Rust ou regras e sem aprovação de T58. 
+
+
+## Controle concluído — segurança de índices
+
+[Run 49670101368](https://github.com/paulosince/emergence/actions/runs/49670101368), job 152991605286 aprovado; [evidências versionadas](evidencias/2026-12-15-benchmark-diagnostico), commit `0ba463d4d93b1161e69967e9a26e67d4a3d48d80`. Dois ZIPs de diagnóstico e amostras brutas/IR dos controles boundscheck, hashes verificados após push. A inspeção corrigida do LLVM IR encontrou 4 sítios de chamada a `panic_bounds_check` na função Rust scan nos três builds; não se trata de quatro panics executados, nem contagem dinâmica de checks. Em Numba o controle explicitou boundscheck=False/True; sem modificar as operações matemáticas, ambas as variantes e Rust conferiram 49.152 somas bit a bit. Mesma VM, um core, ordem fixa desligado→ligado→Rust, portanto diagnóstico de uma VM, sujeito a ruído/order effects; não equivale à rodada pareada invertida inicial.
+
+| Perfil | Entradas | Numba sem check (ns) | Numba com check (ns) | Rust opt2 (ns) |
+|---|---:|---:|---:|---:|
+| ativas | 1 | 1.639 | 1.657 | 1.914 |
+| ativas | 8 | 18.928 | 20.596 | 21.967 |
+| ativas | 32 | 36.892 | 43.247 | 54.022 |
+| ativas | 64 | 50.252 | 73.298 | 90.508 |
+| mistas | 1 | 1.936 | 2.022 | 2.105 |
+| mistas | 8 | 13.448 | 17.768 | 18.906 |
+| mistas | 32 | 35.685 | 40.415 | 48.286 |
+| mistas | 64 | 45.660 | 78.583 | 95.495 |
+| expiradas | 1 | 1.358 | 1.293 | 1.439 |
+| expiradas | 8 | 6.881 | 8.491 | 7.141 |
+| expiradas | 32 | 37.174 | 32.496 | 30.958 |
+| expiradas | 64 | 48.701 | 65.316 | 63.524 |
+
+Dado central: 64 entradas ativas, 50,25→73,30 ns no Numba ao ativar check, Rust 90,51 ns. A diferença Numba/Rust cai de 40,26 ns para 17,21 ns. Em 64 mistas, 45,66→78,58 ns, Rust 95,50; diferença cai de 49,84 para 16,91 ns. Isso demonstra custo material da política de indexação nesse perfil, não atribui toda a diferença ao Rust nem permite extrapolar as mesmas proporções à arquitetura nova. Em expiradas de 32 entradas as diferenças inverteram nesta VM, reforçando que a tendência não é lei universal. Não recomendamos desabilitar checks, introduzir unsafe ou sacrificar segurança científica. Podemos posteriormente avaliar estruturas e iteradores que provem limites uma vez de forma segura, e eliminar a varredura do anel quando semanticamente permitido, com novo teste Rust vs Rust.
+
+Conclusão: baseline e controles concluídos, sem nenhuma alteração ao núcleo Rust de referência ou às versões congeladas. Resultados próximos devem manter este baseline separado de alterações algorítmicas/semânticas. T58 segue pendente; o benchmark completo com carga representativa, paralelismo e resolução temporotopológica ainda não existe. **17/70 critérios fechados no escopo A/B; não avançar C sem decisão sobre a próxima análise.**
