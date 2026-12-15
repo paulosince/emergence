@@ -1,0 +1,125 @@
+name: EMERGENCE · T05 · limiar inclusivo e estrito lado a lado
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-uint-limiar-pareado.yml]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar fixture isolado, sem alterar os motores
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/t05-limiar"
+          mkdir -p "$dir"
+          cd "$dir"
+          rustc -vV > ambiente.txt
+          uname -a >> ambiente.txt
+          cat > uint.rs <<'RS'
+          use std::collections::{BTreeMap,BTreeSet};
+          // Unidades inteiras da bancada: 1 tick = 10 µs nos casos alinhados
+          // à referência; grandeza em oitavos. Não fixa o quantum do motor.
+          type Tick=u64;
+          type Id=u64;
+          type Amp=u64;
+          #[derive(Clone,Copy,Debug)]
+          struct Chegada { em:Tick, expira:Tick, id:Id, magnitude:Amp }
+          fn executar(entradas:&[Chegada],mut fim_ref:Option<Tick>,inclusivo:bool)->Vec<String>{
+              let mut tempos=BTreeSet::new();
+              let mut por_tempo=BTreeMap::<Tick,Vec<Chegada>>::new();
+              let mut ids=BTreeSet::new();
+              for &a in entradas {
+                  assert!(a.expira>a.em && ids.insert(a.id));
+                  tempos.insert(a.em);tempos.insert(a.expira);
+                  por_tempo.entry(a.em).or_default().push(a);
+              }
+              if let Some(t)=fim_ref { tempos.insert(t); }
+              let mut vivas=BTreeMap::<Id,Chegada>::new();
+              let mut traco=Vec::new();
+              while let Some(t)=tempos.pop_first() {
+                  let vencidas:Vec<_>=vivas.iter().filter_map(|(&id,a)|(a.expira==t).then_some(id)).collect();
+                  for id in &vencidas {vivas.remove(id);}
+                  let mut novas=por_tempo.remove(&t).unwrap_or_default();
+                  novas.sort_by_key(|a|a.id);
+                  let novas_ids:Vec<_>=novas.iter().map(|a|a.id).collect();
+                  for a in novas {vivas.insert(a.id,a);}
+                  let abriu=fim_ref==Some(t);
+                  if abriu{fim_ref=None;}
+                  let total=vivas.values().map(|a|a.magnitude).try_fold(0u64,u64::checked_add).unwrap();
+                  let dispara=fim_ref.is_none() && (total>12 || (inclusivo && total==12));
+                  let cons:Vec<_>=if dispara { vivas.keys().copied().collect() }else{Vec::new()};
+                  if dispara {
+                      vivas.clear();
+                      let proximo=t.checked_add(50).unwrap();
+                      fim_ref=Some(proximo);tempos.insert(proximo);
+                  }
+                  traco.push(format!("{t}\t{novas_ids:?}\t{vencidas:?}\t{abriu}\t{total}\t{dispara}\t{cons:?}"));
+              }
+              traco
+          }
+          fn a(em:Tick,expira:Tick,id:Id,magnitude:Amp)->Chegada{Chegada{em,expira,id,magnitude}}
+          fn testar(nome:&str,v:&[Chegada],r:Option<Tick>,esperado:&[Tick]){
+              let tr=executar(v,r,false);
+              let rev:Vec<_>=v.iter().rev().copied().collect();
+              assert_eq!(tr,executar(&rev,r,false));
+              let obtido:Vec<_>=tr.iter().filter_map(|s|{
+                  let x:Vec<_>=s.split('\t').collect();
+                  (x[5]=="true").then(||x[0].parse::<Tick>().unwrap())
+              }).collect();
+              assert_eq!(obtido,esperado,"{nome}");
+              for linha in tr { println!("{nome}\t{linha}"); }
+          }
+          fn main(){
+              println!("caso\ttempo_tick\tchegadas\texpiradas_ativas\tfim_refratario\tsoma_oitavos\tdisparo\tconsumidas");
+              for (nome,mag,esperado) in [("abaixo",4,&[][..]),("igual",6,&[][..]),("acima",8,&[115][..])]{
+                  testar(nome,&[a(110,140,101,mag),a(115,145,102,mag)],None,esperado);
+              }
+              testar("fim_sem_chegada",&[a(110,140,101,8),a(115,145,102,8)],Some(130),&[130]);
+              testar("fim_com_chegada_posterior",&[a(110,140,101,8),a(115,145,102,8),a(132,162,103,1)],Some(130),&[130]);
+              testar("expira_no_fim",&[a(110,130,101,8),a(115,145,102,8)],Some(130),&[]);
+              testar("expira_chega_fim_igual",&[a(110,130,101,8),a(115,145,102,8),a(130,160,103,4)],Some(130),&[]);
+              testar("expira_chega_fim_acima",&[a(110,130,101,8),a(115,145,102,8),a(130,160,103,6)],Some(130),&[130]);
+              // As mesmas entradas, políticas e tempos: muda apenas o comparador.
+              for (nome,mag,inc,estrito) in [("abaixo",4,false,false),("igual",6,true,false),("acima",8,true,true)]{
+                  let v=[a(110,140,101,mag),a(115,145,102,mag)];
+                  let i=executar(&v,None,true);
+                  let e=executar(&v,None,false);
+                  assert_eq!(i,executar(&[v[1],v[0]],None,true));
+                  let limiar_i=i.iter().find(|l|l.starts_with("115\t")).unwrap();
+                  let limiar_e=e.iter().find(|l|l.starts_with("115\t")).unwrap();
+                  let compara=|linha:&str, dispara:bool|{
+                      let campos:Vec<_>=linha.split('\t').collect();
+                      assert_eq!(campos[4].parse::<u64>().unwrap(),2*mag);
+                      assert_eq!(campos[5],if dispara{"true"}else{"false"});
+                      assert_eq!(campos[6],if dispara{"[101, 102]"}else{"[]"});
+                  };
+                  compara(limiar_i,inc); compara(limiar_e,estrito);
+                  if inc==estrito { assert_eq!(i,e); } else { assert_eq!(i[0],e[0]); assert_ne!(limiar_i,limiar_e); }
+                  for l in i { println!("pareado_{nome}_inclusivo\t{l}"); }
+                  for l in e { println!("pareado_{nome}_estrito\t{l}"); }
+                  eprintln!("PAREADO {nome}: soma_oitavos={} inclusivo={inc} estrito={estrito}",2*mag);
+              }
+              let v=[a(110,130,101,8),a(115,145,102,8),a(120,190,103,8),a(125,195,104,8)];
+              testar("sem_subtracao_dupla",&v,None,&[115,165]);
+              assert!(executar(&v,None,false).contains(&"130\t[]\t[]\tfalse\t16\tfalse\t[]".to_owned()));
+          }
+          RS
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 uint.rs -o uint' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 uint.rs -o uint
+          ./uint > traco.tsv
+          ./uint > repeticao.tsv
+          diff -u traco.tsv repeticao.tsv
+          sha256sum uint.rs traco.tsv repeticao.tsv > sha256.txt
+          awk -F '\t' 'NR==1 || $7=="true"' traco.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t05-limiar-contrato
+          path: |
+            ${{ runner.temp }}/t05-limiar/*
+            !${{ runner.temp }}/t05-limiar/uint
+          if-no-files-found: error
