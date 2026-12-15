@@ -1,0 +1,12 @@
+{"profile": "ativas", "entries": 1, "ns_per_sum": {"False": 1.638753890991211, "True": 1.656698226928711, "rust": 1.9137744903564453}}
+{"profile": "ativas", "entries": 8, "ns_per_sum": {"False": 18.928220748901367, "True": 20.5959415435791, "rust": 21.967432022094727}}
+{"profile": "ativas", "entries": 32, "ns_per_sum": {"False": 36.89190101623535, "True": 43.2469367980957, "rust": 54.02228546142578}}
+{"profile": "ativas", "entries": 64, "ns_per_sum": {"False": 50.25168418884277, "True": 73.29837417602539, "rust": 90.50765609741211}}
+{"profile": "mistas", "entries": 1, "ns_per_sum": {"False": 1.9358787536621094, "True": 2.0220909118652344, "rust": 2.104503631591797}}
+{"profile": "mistas", "entries": 8, "ns_per_sum": {"False": 13.448293685913086, "True": 17.767953872680664, "rust": 18.90631675720215}}
+{"profile": "mistas", "entries": 32, "ns_per_sum": {"False": 35.68463897705078, "True": 40.41540718078613, "rust": 48.28599548339844}}
+{"profile": "mistas", "entries": 64, "ns_per_sum": {"False": 45.66041946411133, "True": 78.58348083496094, "rust": 95.49549865722656}}
+{"profile": "expiradas", "entries": 1, "ns_per_sum": {"False": 1.3577022552490234, "True": 1.2933578491210938, "rust": 1.4385108947753906}}
+{"profile": "expiradas", "entries": 8, "ns_per_sum": {"False": 6.880941390991211, "True": 8.490852355957031, "rust": 7.140604019165039}}
+{"profile": "expiradas", "entries": 32, "ns_per_sum": {"False": 37.174020767211914, "True": 32.49644660949707, "rust": 30.95844268798828}}
+{"profile": "expiradas", "entries": 64, "ns_per_sum": {"False": 48.70096206665039, "True": 65.31558609008789, "rust": 63.52351760864258}}
