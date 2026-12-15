@@ -1,0 +1,698 @@
+{
+  "run": 49677281506,
+  "commit": "7b50c6d4110e36c8b8cc2e392c4aa2db2cab38e9",
+  "jobs": [
+    {
+      "id": 153016914948,
+      "name": "comparar (reverse)",
+      "sha": "92c3d6caafd8e463f5adf51256fe487d779dfbce40903dc78f141d568474e203",
+      "artifact": 16944198055,
+      "rows": [
+        {
+          "kind": "conversion",
+          "counts": {
+            "valid": 4189,
+            "invalid": 4,
+            "exact_supported": 4186,
+            "unsupported_fits": 1,
+            "result_out_of_range": 2,
+            "prepared_unsupported": 1,
+            "float_mismatch": 1868,
+            "float_early": 982,
+            "float_late": 886,
+            "float_range_rejected": 1,
+            "floor_zero": 13,
+            "nearest_zero": 12,
+            "ceil_zero_positive": 0,
+            "floor_early": 4135,
+            "near_early": 2054
+          },
+          "by_ticks_per_s": {
+            "1000000000": {
+              "total": 1079,
+              "floor_zero": 8,
+              "near_zero": 7,
+              "ceil_zero": 0,
+              "float_mismatch": 163,
+              "float_early": 98
+            },
+            "1000000000000": {
+              "total": 1036,
+              "floor_zero": 3,
+              "near_zero": 3,
+              "ceil_zero": 0,
+              "float_mismatch": 366,
+              "float_early": 188
+            },
+            "1000000000000000": {
+              "total": 1057,
+              "floor_zero": 1,
+              "near_zero": 1,
+              "ceil_zero": 0,
+              "float_mismatch": 591,
+              "float_early": 311
+            },
+            "1000000000000000000": {
+              "total": 1015,
+              "floor_zero": 1,
+              "near_zero": 1,
+              "ceil_zero": 0,
+              "float_mismatch": 748,
+              "float_early": 385
+            }
+          },
+          "exceptions": [
+            [
+              "ext_den",
+              "ERR_Intermediate",
+              "1",
+              "ERR_Intermediate"
+            ]
+          ]
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "ns",
+          "segments": 3,
+          "exact_ticks": "1",
+          "sum_ceil": 3,
+          "ceil_total": 1,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 2,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "ps",
+          "segments": 3,
+          "exact_ticks": "1000",
+          "sum_ceil": 1002,
+          "ceil_total": 1000,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "fs",
+          "segments": 3,
+          "exact_ticks": "1000000",
+          "sum_ceil": 1000002,
+          "ceil_total": 1000000,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "as",
+          "segments": 3,
+          "exact_ticks": "1000000000",
+          "sum_ceil": 1000000002,
+          "ceil_total": 1000000000,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "ns",
+          "segments": 1000,
+          "exact_ticks": "1000/3",
+          "sum_ceil": 1000,
+          "ceil_total": 334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 666,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "ps",
+          "segments": 1000,
+          "exact_ticks": "1000000/3",
+          "sum_ceil": 334000,
+          "ceil_total": 333334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "fs",
+          "segments": 1000,
+          "exact_ticks": "1000000000/3",
+          "sum_ceil": 333334000,
+          "ceil_total": 333333334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "as",
+          "segments": 1000,
+          "exact_ticks": "1000000000000/3",
+          "sum_ceil": 333333334000,
+          "ceil_total": 333333333334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "ns",
+          "segments": 1000,
+          "exact_ticks": "2000",
+          "sum_ceil": 2000,
+          "ceil_total": 2000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "ps",
+          "segments": 1000,
+          "exact_ticks": "2000000",
+          "sum_ceil": 2000000,
+          "ceil_total": 2000000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "fs",
+          "segments": 1000,
+          "exact_ticks": "2000000000",
+          "sum_ceil": 2000000000,
+          "ceil_total": 2000000000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "as",
+          "segments": 1000,
+          "exact_ticks": "2000000000000",
+          "sum_ceil": 2000000000000,
+          "ceil_total": 2000000000000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "ns",
+          "segments": 1000,
+          "exact_ticks": "8979/13",
+          "sum_ceil": 1233,
+          "ceil_total": 691,
+          "extra_ticks": 542,
+          "collapsed_positive_hops_if_ceil_cumulative": 354,
+          "max_error_ticks": "7050/13"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "ps",
+          "segments": 1000,
+          "exact_ticks": "8979000/13",
+          "sum_ceil": 691091,
+          "ceil_total": 690693,
+          "extra_ticks": 398,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "5183/13"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "fs",
+          "segments": 1000,
+          "exact_ticks": "8979000000/13",
+          "sum_ceil": 690692850,
+          "ceil_total": 690692308,
+          "extra_ticks": 542,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "7050/13"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "as",
+          "segments": 1000,
+          "exact_ticks": "8979000000000/13",
+          "sum_ceil": 690692308091,
+          "ceil_total": 690692307693,
+          "extra_ticks": 398,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "5183/13"
+        },
+        {
+          "profile": "fixed",
+          "n": 16384,
+          "float_mismatches": 244,
+          "float_early": 0,
+          "float_late": 244,
+          "float_zero_positive": 0,
+          "ns_per_conversion": {
+            "exact_dynamic": {
+              "median": 12.295520782470703,
+              "min": 12.27326774597168,
+              "max": 12.339742660522461,
+              "n": 11
+            },
+            "exact_prepared": {
+              "median": 6.8783416748046875,
+              "min": 6.860021591186523,
+              "max": 6.918361663818359,
+              "n": 11
+            },
+            "float64": {
+              "median": 28.694488525390625,
+              "min": 28.551795959472656,
+              "max": 31.236183166503906,
+              "n": 11
+            }
+          }
+        },
+        {
+          "profile": "variable",
+          "n": 16384,
+          "float_mismatches": 480,
+          "float_early": 27,
+          "float_late": 453,
+          "float_zero_positive": 0,
+          "ns_per_conversion": {
+            "exact_dynamic": {
+              "median": 12.75697135925293,
+              "min": 12.73945426940918,
+              "max": 12.784822463989258,
+              "n": 11
+            },
+            "exact_prepared": {
+              "median": 6.939353942871094,
+              "min": 6.925561904907227,
+              "max": 6.978475570678711,
+              "n": 11
+            },
+            "float64": {
+              "median": 30.8441104888916,
+              "min": 30.741130828857422,
+              "max": 31.545848846435547,
+              "n": 11
+            }
+          }
+        },
+        {
+          "profile": "fast",
+          "n": 16384,
+          "float_mismatches": 0,
+          "float_early": 0,
+          "float_late": 0,
+          "float_zero_positive": 0,
+          "ns_per_conversion": {
+            "exact_dynamic": {
+              "median": 12.63722038269043,
+              "min": 12.596590042114258,
+              "max": 12.686027526855469,
+              "n": 11
+            },
+            "exact_prepared": {
+              "median": 6.78856086730957,
+              "min": 6.7674713134765625,
+              "max": 6.819736480712891,
+              "n": 11
+            },
+            "float64": {
+              "median": 31.151981353759766,
+              "min": 30.795000076293945,
+              "max": 31.323118209838867,
+              "n": 11
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 153016915388,
+      "name": "comparar (forward)",
+      "sha": "c6baa4131cec34b5db302fe4d06d63b0c4772ad6c36303290dcecec5eb885f51",
+      "artifact": 16943209085,
+      "rows": [
+        {
+          "kind": "conversion",
+          "counts": {
+            "valid": 4189,
+            "invalid": 4,
+            "exact_supported": 4186,
+            "unsupported_fits": 1,
+            "result_out_of_range": 2,
+            "prepared_unsupported": 1,
+            "float_mismatch": 1868,
+            "float_early": 982,
+            "float_late": 886,
+            "float_range_rejected": 1,
+            "floor_zero": 13,
+            "nearest_zero": 12,
+            "ceil_zero_positive": 0,
+            "floor_early": 4135,
+            "near_early": 2054
+          },
+          "by_ticks_per_s": {
+            "1000000000": {
+              "total": 1079,
+              "floor_zero": 8,
+              "near_zero": 7,
+              "ceil_zero": 0,
+              "float_mismatch": 163,
+              "float_early": 98
+            },
+            "1000000000000": {
+              "total": 1036,
+              "floor_zero": 3,
+              "near_zero": 3,
+              "ceil_zero": 0,
+              "float_mismatch": 366,
+              "float_early": 188
+            },
+            "1000000000000000": {
+              "total": 1057,
+              "floor_zero": 1,
+              "near_zero": 1,
+              "ceil_zero": 0,
+              "float_mismatch": 591,
+              "float_early": 311
+            },
+            "1000000000000000000": {
+              "total": 1015,
+              "floor_zero": 1,
+              "near_zero": 1,
+              "ceil_zero": 0,
+              "float_mismatch": 748,
+              "float_early": 385
+            }
+          },
+          "exceptions": [
+            [
+              "ext_den",
+              "ERR_Intermediate",
+              "1",
+              "ERR_Intermediate"
+            ]
+          ]
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "ns",
+          "segments": 3,
+          "exact_ticks": "1",
+          "sum_ceil": 3,
+          "ceil_total": 1,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 2,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "ps",
+          "segments": 3,
+          "exact_ticks": "1000",
+          "sum_ceil": 1002,
+          "ceil_total": 1000,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "fs",
+          "segments": 3,
+          "exact_ticks": "1000000",
+          "sum_ceil": 1000002,
+          "ceil_total": 1000000,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "3_subticks",
+          "unit": "as",
+          "segments": 3,
+          "exact_ticks": "1000000000",
+          "sum_ceil": 1000000002,
+          "ceil_total": 1000000000,
+          "extra_ticks": 2,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "ns",
+          "segments": 1000,
+          "exact_ticks": "1000/3",
+          "sum_ceil": 1000,
+          "ceil_total": 334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 666,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "ps",
+          "segments": 1000,
+          "exact_ticks": "1000000/3",
+          "sum_ceil": 334000,
+          "ceil_total": 333334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "fs",
+          "segments": 1000,
+          "exact_ticks": "1000000000/3",
+          "sum_ceil": 333334000,
+          "ceil_total": 333333334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_subticks",
+          "unit": "as",
+          "segments": 1000,
+          "exact_ticks": "1000000000000/3",
+          "sum_ceil": 333333334000,
+          "ceil_total": 333333333334,
+          "extra_ticks": 666,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "2000/3"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "ns",
+          "segments": 1000,
+          "exact_ticks": "2000",
+          "sum_ceil": 2000,
+          "ceil_total": 2000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "ps",
+          "segments": 1000,
+          "exact_ticks": "2000000",
+          "sum_ceil": 2000000,
+          "ceil_total": 2000000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "fs",
+          "segments": 1000,
+          "exact_ticks": "2000000000",
+          "sum_ceil": 2000000000,
+          "ceil_total": 2000000000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "1000_aligned",
+          "unit": "as",
+          "segments": 1000,
+          "exact_ticks": "2000000000000",
+          "sum_ceil": 2000000000000,
+          "ceil_total": 2000000000000,
+          "extra_ticks": 0,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "0"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "ns",
+          "segments": 1000,
+          "exact_ticks": "8979/13",
+          "sum_ceil": 1233,
+          "ceil_total": 691,
+          "extra_ticks": 542,
+          "collapsed_positive_hops_if_ceil_cumulative": 354,
+          "max_error_ticks": "7050/13"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "ps",
+          "segments": 1000,
+          "exact_ticks": "8979000/13",
+          "sum_ceil": 691091,
+          "ceil_total": 690693,
+          "extra_ticks": 398,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "5183/13"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "fs",
+          "segments": 1000,
+          "exact_ticks": "8979000000/13",
+          "sum_ceil": 690692850,
+          "ceil_total": 690692308,
+          "extra_ticks": 542,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "7050/13"
+        },
+        {
+          "kind": "partition",
+          "path": "heterogeneous",
+          "unit": "as",
+          "segments": 1000,
+          "exact_ticks": "8979000000000/13",
+          "sum_ceil": 690692308091,
+          "ceil_total": 690692307693,
+          "extra_ticks": 398,
+          "collapsed_positive_hops_if_ceil_cumulative": 0,
+          "max_error_ticks": "5183/13"
+        },
+        {
+          "profile": "fixed",
+          "n": 16384,
+          "float_mismatches": 244,
+          "float_early": 0,
+          "float_late": 244,
+          "float_zero_positive": 0,
+          "ns_per_conversion": {
+            "exact_dynamic": {
+              "median": 9.636054992675781,
+              "min": 9.602632522583008,
+              "max": 9.884115219116211,
+              "n": 11
+            },
+            "exact_prepared": {
+              "median": 4.983453750610352,
+              "min": 4.955574035644531,
+              "max": 5.165103912353516,
+              "n": 11
+            },
+            "float64": {
+              "median": 30.437427520751953,
+              "min": 30.366178512573242,
+              "max": 30.620426177978516,
+              "n": 11
+            }
+          }
+        },
+        {
+          "profile": "variable",
+          "n": 16384,
+          "float_mismatches": 480,
+          "float_early": 27,
+          "float_late": 453,
+          "float_zero_positive": 0,
+          "ns_per_conversion": {
+            "exact_dynamic": {
+              "median": 10.368467330932617,
+              "min": 10.311519622802734,
+              "max": 10.416894912719727,
+              "n": 11
+            },
+            "exact_prepared": {
+              "median": 5.071939468383789,
+              "min": 5.052211761474609,
+              "max": 5.195390701293945,
+              "n": 11
+            },
+            "float64": {
+              "median": 28.169450759887695,
+              "min": 28.093978881835938,
+              "max": 28.29607582092285,
+              "n": 11
+            }
+          }
+        },
+        {
+          "profile": "fast",
+          "n": 16384,
+          "float_mismatches": 0,
+          "float_early": 0,
+          "float_late": 0,
+          "float_zero_positive": 0,
+          "ns_per_conversion": {
+            "exact_dynamic": {
+              "median": 10.784685134887695,
+              "min": 10.752573013305664,
+              "max": 10.816993713378906,
+              "n": 11
+            },
+            "exact_prepared": {
+              "median": 4.980472564697266,
+              "min": 4.929647445678711,
+              "max": 6.119604110717773,
+              "n": 11
+            },
+            "float64": {
+              "median": 25.79033851623535,
+              "min": 25.72446060180664,
+              "max": 29.726531982421875,
+              "n": 11
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
