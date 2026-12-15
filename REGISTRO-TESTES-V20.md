@@ -9,7 +9,7 @@
 | T04–T05 | Em validação | T04: relógio bilateral portado no recorte isolado. T05: contraprovas históricas e contrato executado em bancada, não no núcleo integrado. |
 | T06 | Concluído para a linha de base | [Verificação de recuperação](https://github.com/paulosince/emergence/actions/runs/49474997257) recuperou cinco artefatos, verificou hashes e preserva fontes, parâmetros, ambiente, compilação, entradas e resultados; protocolo continua obrigatório nos ensaios futuros. |
 | T03 | Concluído | [Traços de crescimento e topologia V20.4](https://github.com/paulosince/emergence/actions/runs/49413910031/artifacts/16818288428) e [traços nativos de integração V19](https://github.com/paulosince/emergence/actions/runs/49417419775/artifacts/16819663771), com casos pequenos repetidos e ordem, tempos, identidades e topologia preservados nos registros. Referências complementares, não equivalentes. |
-| T07–T17 | Pendentes | Primeiro núcleo Uint em Rust após os requisitos de passagem do plano; registrar a convenção de fronteira antes de codificar. |
+| T07–T17 | Pendentes | Primeiro núcleo Uint em Rust após os requisitos de passagem do plano; [casos de fronteira](auditoria/UINT-CONTRATO-DE-FRONTEIRA.md) especificados apenas para a bancada. |
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
 
 Produção, dados históricos e campanha completa permanecem intocados.
@@ -78,3 +78,13 @@ A revisão não conta a ausência de um campo `seed` no JSON como ausência de a
 - 15/12, 02h56: [coleta T06](https://github.com/paulosince/emergence/actions/runs/49474886051) confirmou os cinco digests no GitHub e publicou o pacote 16848666568. Cópia durável [versionada na branch de auditoria](auditoria/evidencias/T03-T05-tracos.tar.gz.base64), digest SHA-256 do tar.gz decodificado `5c707eba31dbc943a91751145ca71868ec26d8821213b0b2725848fedc143849`. O verificador do commit `2d952b13a1c0ffaed58fe83bc7b96aa6dc27df1f` deve conferir a recuperação do pacote versionado. O pacote contém arquivos dos ensaios pequenos, não toda a campanha nem captura privada.
 
 - 15/12, 03h50: **T06 concluído para a linha de base.** [O verificador](https://github.com/paulosince/emergence/actions/runs/49474997257) decodificou a cópia versionada, verificou o SHA-256 do tar.gz e conferiu o SHA-256 dos cinco arquivos extraídos; repetiu também a conferência com os originais do GitHub. A trilha está no [protocolo T04–T06](auditoria/T04-T06-COMPARACAO-E-EVIDENCIA.md) e nos jobs individuais. As condições que não passaram (p. ex. timeout de captura automatizada V19) continuam registradas. Isso fecha a prova de rastreabilidade **dos casos executados**, não valida resultados futuros.
+
+## Fechamento da janela automatizada (15/12, 04h50)
+    
+**3/70 critérios:** T01 (preparação), T03 (execução histórica), T06 (rastreabilidade da linha de base). T02 (proveniência), T04 (portagem) e T05 (mudanças intencionais) seguem em validação. O bloco A não passou inteiro.
+    
+- [Portagem do relógio](https://github.com/paulosince/emergence/actions/runs/49458841508): cinco casos, 154 atendimentos com traços idênticos. Não cobre crescimento ou integração.
+- [Uint isolada](https://github.com/paulosince/emergence/actions/runs/49466835799): nove casos aprovados, incluindo os contrastes de limiar estrito e reavaliação ao fim da refratariedade. Não é o núcleo integrado rodando.
+- [Preservação](https://github.com/paulosince/emergence/actions/runs/49474997257): cinco traços brutos recuperados da cópia na branch, com hashes idênticos.
+    
+**Próximo passo:** completar os contratos constitutivos que seguem abertos, ampliar a portagem serial apenas dos mecanismos que devem ser preservados e comparar o comportamento novo no núcleo quando ele existir. T58a/T58b continuam condicionados ao motor representativo. `main` conferida em `1ba53730352ce0616e1cc01c3b0adc17068fe99e`, sem publicação nem início da campanha completa. Trabalho executado no GitHub Actions.
