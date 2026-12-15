@@ -55,6 +55,15 @@ jobs:
                 {ear,band:2,axis_mm:axis(.1),origins:[]}];
               fixtures.push({nome:nome+'_'+ear,cases,config});
             }
+            // Obstáculo tangente à frente; passo máximo 0,5 µm, deslocamentos
+            // mínimos positivos da V20.4 não permitem contorná-lo neste estado.
+            // O crescimento do obstáculo permanece registrado na ocupação.
+            for(const hold of [1,3,20]){
+              const short=Array.from({length:16},(_,i)=>[x+d*i*.00025,0,0]);
+              const cases=[{ear,band:0,axis_mm:short,origins:[[0,0,x+d*.002,0,0],[1,.0001,x,0,0]]},
+                {ear,band:1,axis_mm:short.map(p=>[p[0],.1,p[2]]),origins:[]}];
+              fixtures.push({nome:'sem_avanco_'+hold+'_'+ear,cases,config:{diameter:2,step:.5,hold,limit:-1}});
+            }
           }
           const input=[],output=[],summary=[];
           const line=(a,...x)=>a.push(x.join('\t'));
@@ -95,6 +104,15 @@ jobs:
               assert.equal(a.v.store.size,38);
               assert.equal(a.v.rows.filter(r=>r.passou!==undefined).length,2);
               assert.equal(a.v.rows.filter(r=>r.nascimento_bloqueado).length,nome.startsWith('bloqueio')?1:0);
+            }
+            if(nome.startsWith('sem_avanco')){
+              // Predição independente: ambos nascem; a Upro posterior fica no
+              // ponto de nascimento, sem passar, até consumir hold tentativas.
+              // O outro ramo completa a passagem.
+              const [frente,atras]=a.v.rows;
+              assert(frente.passou!==undefined&&atras.passou===undefined&&!atras.nascimento_bloqueado,nome);
+              assert.equal(a.v.passos_negados,c.hold,nome);
+              assert.equal(Array.from({length:a.v.store.size},(_,i)=>a.v.store.owner(i)).filter(u=>u===1).length,1,nome);
             }
             output.push(...a.o);
             fs.writeFileSync(out+'/'+nome+'.upro',Buffer.concat([...a.v.store.binary()]));
