@@ -20,7 +20,7 @@ Minha proposta de engenharia em ensaio (não decisão científica): conversão d
 - 2 VMs ubuntu-24.04 com ordem invertida, opt-level2, um núcleo lógico, 11 lotes em 3 perfis de 16.384 entradas; custo por conversão isolada, não tempo de propagação ou operação total do Sdom. Float64, exato dinâmico, exato com fator `(v_den × ticks/s)/(unit × v_num)` precomputado. Preparação excluída do cronômetro e inclui um fator por input variável no perfil; não presumir cache grátis, fator inválido após alteração de unidade/velocidade/quantum. A igualdade dos checksums é exigida entre os dois exatos, não é presumida para Float64. Comparar custo sem tomar velocidade como prova de correção.
 - Código [bancada](benchmarks/t19-conversao.rs), [workflow](../.github/workflows/testes-t19-conversao.yml), commit `7b50c6d4110e36c8b8cc2e392c4aa2db2cab38e9`. Nenhuma mudança no núcleo, versões publicadas ou parâmetros neurobiológicos.
 
-**Status:** rodada pareada verificada; controle do custo de preparar fator e preservação pendentes. 18/70; resolução/política de discretização não escolhidas.
+**Status:** rodada pareada, controle de preparação e preservação concluídos. 19/70; resolução/política de discretização não escolhidas.
 
 
 ## Rodada pareada observada
@@ -47,3 +47,22 @@ Ordem de cada célula: Float64 / exato dinâmico / fator exato pronto. Mesmo lot
 
 O inteiro dinâmico vence esta implementação de Float64 (aprox. 2,3–3,2×); não afirmar que aritmética de inteiros em geral é mais rápida do que ponto flutuante. Há custo de cast inteiro→f64→u128, validações e divisões no comparador. Os dois exatos deram o mesmo teto e checksum em todas as entradas dos benchmarks. Float64 tem resultados diferentes em parte da carga, por isso o quociente representa custo dessas implementações, não equivalência aprovada. 
 Fator pronto é promissor se velocidade, escala espacial e temporal não variam entre usos (não precisa da distância, que pode mudar), mas preparação com MDC tem custo, armazenamento, invalidação após alteração e efeitos de cache. Submetido controle de 1/4/16/64/256/1024 usos sequenciais do fator, medindo preparação dentro do cronômetro e verificando identidade das conversões; commit `d080e5d5b5f16c2e603873d38eab80b17c7167f0`. Preservação simultânea dos ZIPs da rodada. Não afirmar cruzamento até resultado.
+
+
+## Controle de reuso e preservação concluídos
+
+[Run 49677565472](https://github.com/paulosince/emergence/actions/runs/49677565472), job 153017920743 aprovado. Uma VM, mesmos 16.384 comprimentos por perfil, velocidade racional compartilhada dentro de cada grupo, variantes alternadas, 11 lotes, igualdade de cada conversão e checksums demonstrados. O fator é preparado uma vez por grupo **dentro** do tempo medido. Medianas ns/conversão:
+
+| Usos de cada fator | Exato dinâmico | Exato preparado com custo de preparação | Aceleração dinâmica/preparada |
+|---:|---:|---:|---:|
+| 1 | 13.29 | 76.79 | 0.17× |
+| 4 | 12.93 | 23.86 | 0.54× |
+| 16 | 12.97 | 9.57 | 1.36× |
+| 64 | 12.99 | 6.26 | 2.08× |
+| 256 | 12.94 | 5.02 | 2.58× |
+| 1024 | 12.95 | 4.75 | 2.72× |
+
+Cruzamento observado entre 4 e 16 usos (não limiar oficial; custos de memória, cache e invalidação real ainda não testados). Fator recalculado para cada conversão foi ~5,78× mais lento. Com 1024 reusos, ~2,72× mais rápido. O fator é propriedade da parametrização (velocidade, unidade espacial, resolução temporal), não depende do comprimento; guardá-lo no proprietário local pode ser candidato de engenharia quando os parâmetros são estáveis. Não inventar cache global, heurística de troca ou política física. Não houve implantação. O comentário "ps de comprimento" no código da bancada variável é lapso de unidade na anotação: a constante 1e12 unidades/m representa **pm (picômetros)**; fórmulas, fixture e oráculo usaram 1e12, portanto o cálculo não foi afetado.
+
+[ZIPs, dados brutos, manifest e controle de reuso](evidencias/2026-12-15-t19), commit `20acd4b538cfb5c3a02b27f3f6d0a734898f2106`, manifest SHA-256 `840fc31521d1ebd8efe79b2d4e90a7cccb838e7a55e96defc1fe3d782b994ebc`; digests e arquivos verificados após push. 
+**T19 concluído no escopo dimensional e comparativo, 19/70**. Caso intermediário não atendido declarado; resolução e discretização não selecionadas. Próximo T20 — erro acumulado e limiar; não modificar representação de magnitudes nem regra da Uint antes de explicar comparação.
