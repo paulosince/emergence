@@ -1,10 +1,10 @@
 # EMERGENCE — execução pré-revisão
 
-**Progresso: 1/70. T03 concluído; T01 em validação.** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
+**Progresso: 2/70 critérios fechados: T01 (preparação) e T03 (ensaio executado).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
 
 | Critério | Situação | Evidência e próximo passo |
 |---|---|---|
-| T01 | Em validação | [Job 49383957543](https://github.com/paulosince/emergence/actions/runs/49383957543) aprovado. Gerou inventário de objetos Git, diferenças, hash do plano e ambiente no artefato `t01-referencia-publicada` (ID 16805233807). Código e dados comparados sem diferenças nos diretórios científicos e arquivos de entrada enumerados no workflow. Referência publicada: `1ba53730352ce0616e1cc01c3b0adc17068fe99e`. Ainda faltam inventário validado de fixtures, parâmetros, sementes, schemas e capturas de referência; não dar check. |
+| T01 | Concluído (preparação) | [Congelamento, parâmetros e capturas verificados](https://github.com/paulosince/emergence/actions/runs/49434195317/artifacts/16830591144); a captura V19 fornecida pelo responsável fica na conversa, como evidência visual separada. |
 | T02 | Em validação | [Matriz de proveniência](auditoria/T02-PROVENIENCIA-CONSTITUTIVA.md): decisões, hipóteses, engenharia e limites da referência. |
 | T04–T06 | Pendentes | A linha de base está em curso. T03 fornece o contraexemplo histórico de limiar; falta a execução do novo contrato. |
 | T03 | Concluído | [Traços de crescimento e topologia V20.4](https://github.com/paulosince/emergence/actions/runs/49413910031/artifacts/16818288428) e [traços nativos de integração V19](https://github.com/paulosince/emergence/actions/runs/49417419775/artifacts/16819663771), com casos pequenos repetidos e ordem, tempos, identidades e topologia preservados nos registros. Referências complementares, não equivalentes. |
@@ -57,3 +57,5 @@ Produção, dados históricos e campanha completa permanecem intocados.
 | V20.5 · visualização | Reutiliza manifesto e posições gravadas da V20.4; não é uma segunda rodada nem tem nova seed do motor. |
 
 A revisão não conta a ausência de um campo `seed` no JSON como ausência de aleatoriedade. A verificação de capturas publicáveis em arquivo foi submetida no commit `195e88bb7641a5e9cc438b45fb44c440256162f4`. A captura privada da V19 está em trilha separada.
+
+- 21h51: T01 encerrado como **preparação**, não como um teste adicional do motor. [Job final do congelamento](https://github.com/paulosince/emergence/actions/runs/49434195317) verificou os arquivos PNG de V18, V20 e V20.1–V20.5 e arquivou seus hashes, os hashes das entradas, a árvore imutável, os formatos e os parâmetros congelados ([artefato 16830591144](https://github.com/paulosince/emergence/actions/runs/49434195317/artifacts/16830591144)). A V19 tem abertura automatizada e captura visual privada separada; não alegamos captura automatizada bem-sucedida da V19, equivalência numérica, ou dados brutos não preservados. T02 continua em revisão.
