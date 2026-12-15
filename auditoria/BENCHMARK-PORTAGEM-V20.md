@@ -70,3 +70,39 @@ Quociente abaixo de 1 significa Rust mais lento. Nos perfis de 8/32/64, Numba ve
 ### Diagnóstico de engenharia a seguir
 
 [Workflow diagnóstico](https://github.com/paulosince/emergence/actions/runs/49669783167) varia somente flags de compilação Rust (opt2, opt3, opt3 native), verifica exatidão após cada build, registra LLVM IR, e testa aquecimento prolongado do Node além de rastreio de GC/deopt em execução separada. O algoritmo de referência e a versão Rust congelada permanecem os mesmos. Os dados brutos da rodada inicial estão sendo preservados em ZIP verificado na branch. **Não avançar o algoritmo até registrar as observações.**
+
+
+## Diagnóstico executado — sem mudança algorítmica
+
+[Run 49669783167](https://github.com/paulosince/emergence/actions/runs/49669783167), três jobs concluídos com sucesso, [JSON de resultados e hashes](benchmark-portagem/diagnostico.json). A baseline foi preservada no commit `f6f2e9377ccf85306dd9b1f3793ad5e26ee7cd5a`, 4 ZIPs, hashes conferidos após push ([manifest](evidencias/2026-12-15-benchmark-portagem/manifest.tsv)).
+
+### Aquecimento Node: mesma fonte, mesma VM, ms/caso
+
+| Caso | Node 10 rep. aquecimento | Node 1 s aquecimento | Rust opt2 | Node aquecido / Rust |
+|---|---:|---:|---:|---:|
+| passagem_0 | 1.439 | 1.113 | 0.041 | 26.82× |
+| densidade_8 | 1.758 | 1.557 | 0.194 | 8.01× |
+| densidade_32 | 4.654 | 4.029 | 1.130 | 3.57× |
+
+O aquecimento prolongado reduz as medianas 11–23% nos três casos, mas o ganho Rust persiste (3,57–26,82×). Em execução separada com tracing V8, densidade 32, houve contagem de 226 eventos Scavenge, 20 Mark-Compact e 24 linhas de deoptimizing; não são medições de custo causal, nem dos lotes sem tracing. A hipótese de que o GC e tiering influenciam o custo é sustentada pela observação direta de atividade, porém nenhuma fração do ganho foi atribuída quantitativamente. Traços prévios idênticos revalidados.
+
+### Compilação Rust: mesma soma, mesma VM, ns/soma
+
+| Perfil | Entradas | Numba | Rust opt2 | Rust opt3 | Rust opt3 + native |
+|---|---:|---:|---:|---:|---:|
+| ativas | 1 | 3.380 | 3.626 | 3.425 | 3.346 |
+| ativas | 8 | 12.549 | 18.673 | 18.554 | 17.075 |
+| ativas | 32 | 28.761 | 55.373 | 55.252 | 53.444 |
+| ativas | 64 | 55.620 | 101.796 | 101.335 | 101.398 |
+| mistas | 1 | 3.317 | 3.636 | 3.239 | 3.151 |
+| mistas | 8 | 11.290 | 17.418 | 17.379 | 16.001 |
+| mistas | 32 | 30.542 | 54.210 | 54.041 | 52.231 |
+| mistas | 64 | 54.823 | 105.423 | 106.282 | 104.271 |
+| expiradas | 1 | 2.308 | 2.196 | 2.114 | 2.153 |
+| expiradas | 8 | 7.770 | 9.725 | 9.806 | 9.005 |
+| expiradas | 32 | 31.446 | 38.815 | 38.728 | 34.911 |
+| expiradas | 64 | 42.429 | 61.679 | 61.695 | 49.663 |
+
+Cada build coincidiu nas 49.152 somas. Opt3 sozinho quase não muda a maior parte das medições; native melhora alguns casos expirados (64 entradas: 61,68→49,66 ns) sem reverter a vantagem Numba para 8–64 entradas. No perfil ativo de 64 entradas, Rust continua ~101 ns, Numba ~56 ns. Portanto não é explicável apenas por nível de otimização/target nesse conjunto. A extração automatizada inicial do símbolo da função Rust no LLVM IR não o localizou (scan_found False); NÃO inferir ausência de bounds checks desse resultado.
+
+Controle específico adicional submetido no commit `7d0926c897830fdf70665ee343e28897eded3c15`: Numba com boundscheck explicitamente ligado e desligado, Rust opt2 congelado e mesma entrada. Checagem de IR melhorada. Sem modificação do código Rust ou regras e sem aprovação de T58. 
