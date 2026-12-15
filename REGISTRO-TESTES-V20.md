@@ -108,3 +108,19 @@ A revisão não conta a ausência de um campo `seed` no JSON como ausência de a
 
 - 07h13: [comparação T04 do percurso por ramos maduros](https://github.com/paulosince/emergence/actions/runs/49515879021/artifacts/16866323900), commit `9c35ca19c3cb55d736f6cb968fc7058b5efb69d5`, SHA-256 do artefato `759a68fc1e1343332b4fc1f63fe7ca256a32f08ebfe5953e84df512a93e4cb67`. Referência V19 executada duas vezes; a portagem Rust começa nas emissões na ponta e coincide nas 3 chegadas, incluindo ordem, identidade da emissão, origem, ramo, destino e bits Float64 de instante e magnitude. Ordem: ramo 1, emissão 102, 1,08 ms / 0,125; ramo 2, emissão 101, 1,12 ms / 0,03125; ramo 0, emissão 101, 1,20 ms / 0,125; ambas implementações entregaram as duas cópias da emissão 101 separadas. Não há nascimento de ramos nem teste de integração nesse recorte. 
 - A [primeira tentativa](https://github.com/paulosince/emergence/actions/runs/49515798488) deu uma divergência na primeira magnitude: o comparador recebeu o fator do ramo depois da chegada, já alterado pela marca, em vez do valor que estava em vigor quando a emissão saiu. A execução seguinte corrigiu a captura do estado inicial, sem alterar a V19. T04 segue parcial. **Pausa solicitada após esse teste. Placar 3/70; T02, T04 e T05 continuam abertos.**
+
+## 15/12 — retomada após a pausa: emissão → ramos maduros → Uint
+
+- 07h34: [T04, ensaio composto concluído](https://github.com/paulosince/emergence/actions/runs/49519841531/artifacts/16868093422), workflow no commit `48a82e217848cb08a56c80001fd396a39e983747`, job `152456114133`, SHA-256 do artefato `a0a8d48ff0bfeab1c0865be027385f05d08fe07181aebd9bd561039f7a279168`. A V19 congelada em `2d488e6478a493afd886cb52baa99dda61c6a4f5` gera os traços nativos; o Rust serial recebe somente emissões e fatores/atrasos de ramos **antes** da execução, em bits Float64. Seis casos, duas execuções por implementação. O diff encontrou **zero divergências nas 32 linhas**: 17 chegadas, 11 participações e 4 disparos. Coincidiram os bits dos instantes, magnitudes, soma ponderada registrada pela Uint e identidades de ramo, origem, destino e emissão. A comparação preserva a ordem dentro de cada canal de observação nativo; não pretende demonstrar o ordenamento de eventos simultâneos entre canais.
+
+| Caso | Chegadas | Participações | Disparos V19 / Rust |
+|---|---:|---:|---:|
+| Abaixo | 3 | 0 | 0 / 0 |
+| Igual ao limiar | 3 | 3 | 1 / 1 |
+| Acima | 3 | 3 | 1 / 1 |
+| Janela lenta, igual | 3 | 3 | 1 / 1 |
+| Mesma emissão em dois ramos | 2 | 0 | 0 / 0 |
+| Chegada posterior à decisão, antes do disparo | 3 | 2 | 1 / 1 |
+
+- **Achado constitutivo:** no caso de uma mesma emissão por dois ramos, a soma histórica chega a 2,5 com limiar de 1,5, mas a V19 recusa a integração pela regra B (`corr & 2`). Isso foi observado no motor, não inferido apenas por leitura de fonte. A [distinção documentada em T02](auditoria/T02-PROVENIENCIA-CONSTITUTIVA.md) exige contraste T05 com o contrato de Paulo (a quantidade de incidências não é condição adicional de disparo); identidade permanece necessária para rastreabilidade e distinção de duplicação indevida. Não confundir portagem histórica com escolha científica da regra nova.
+- **Limite:** três ramos já maduros e uma Uint instrumental, emissões anteriores às chegadas, tempos distintos, no máximo um disparo por caso. Não portados: evolução regulatória dos fatores, dinâmica da constituição, múltiplas Uints acopladas, crescimento, efeito da emissão da Uint nas próximas unidades, nem ordenação simultânea. Os bits idênticos no recorte não demonstram equivalência global ou desempenho. Artefato verificável arquivado pelo Actions; não é ainda cópia durável na branch. **Placar: 3/70, T02/T04/T05 abertos.** Próximo recorte: contraste isolado da regra B e ampliação da comparação de mecanismos constitutivos preservados, sem importar a regra B silenciosamente ao motor novo.
