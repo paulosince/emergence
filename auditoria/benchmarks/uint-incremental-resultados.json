@@ -1,0 +1,2676 @@
+{
+  "run": 49671337963,
+  "commit": "186e99107dd4d72c6987d692d1ffdf1622514c92",
+  "jobs": [
+    {
+      "id": 152995974648,
+      "sha": "d1a29ad48c24b3460710acfbf6748590cf7df71f04b2d3e9c72bc4dbd5167f57",
+      "artifact": 16939869078,
+      "rows": [
+        {
+          "case": "steady_1",
+          "steps": 16385,
+          "arrivals": 16384,
+          "peak_live": 1,
+          "mean_live_before_consume": 1,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 1,
+          "expiry_steps": 16384,
+          "both": 16383,
+          "arrival_only": 1,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 101.78931949954226,
+              "p90": 101.97289695860034,
+              "p95": 102.3697894415624,
+              "p99": 102.3697894415624,
+              "min": 101.68010883938561,
+              "max": 102.3697894415624
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 100.5683857186451,
+              "p90": 100.99863187875088,
+              "p95": 100.99958803783949,
+              "p99": 100.99958803783949,
+              "min": 100.39140474010782,
+              "max": 100.99958803783949
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 75.69874376970806,
+              "p90": 75.93169057064388,
+              "p95": 76.01908249415115,
+              "p99": 76.01908249415115,
+              "min": 75.14926762282576,
+              "max": 76.01908249415115
+            }
+          },
+          "gain_vs_tree": 0.9880052859484668,
+          "gain_vs_flat": 0.7436806154308603
+        },
+        {
+          "latency_case": "steady_1",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 443,
+              "p90": 443,
+              "p95": 443,
+              "p99": 443,
+              "min": 443,
+              "max": 443
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 540,
+              "p90": 540,
+              "p95": 540,
+              "p99": 540,
+              "min": 540,
+              "max": 540
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 544,
+              "p90": 544,
+              "p95": 544,
+              "p99": 544,
+              "min": 544,
+              "max": 544
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 16383,
+              "median": 131,
+              "p90": 162,
+              "p95": 168,
+              "p99": 191,
+              "min": 121,
+              "max": 7862
+            },
+            "tree_scan": {
+              "n": 16383,
+              "median": 135,
+              "p90": 164,
+              "p95": 173,
+              "p99": 192,
+              "min": 123,
+              "max": 8033
+            },
+            "flat_scan": {
+              "n": 16383,
+              "median": 105,
+              "p90": 134,
+              "p95": 138,
+              "p99": 160,
+              "min": 97,
+              "max": 7837
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 96,
+              "p90": 96,
+              "p95": 96,
+              "p99": 96,
+              "min": 96,
+              "max": 96
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 99,
+              "p90": 99,
+              "p95": 99,
+              "p99": 99,
+              "min": 99,
+              "max": 99
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 97,
+              "p90": 97,
+              "p95": 97,
+              "p99": 97,
+              "min": 97,
+              "max": 97
+            }
+          }
+        },
+        {
+          "case": "steady_8",
+          "steps": 16392,
+          "arrivals": 16384,
+          "peak_live": 8,
+          "mean_live_before_consume": 7.996,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 8,
+          "expiry_steps": 16384,
+          "both": 16376,
+          "arrival_only": 8,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 106.4312622010737,
+              "p90": 106.91709878802668,
+              "p95": 106.92669696599967,
+              "p99": 106.92669696599967,
+              "min": 106.22096144460713,
+              "max": 106.92669696599967
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 110.7926224174394,
+              "p90": 111.0656163575728,
+              "p95": 111.19273629412722,
+              "p99": 111.19273629412722,
+              "min": 108.88979888563527,
+              "max": 111.19273629412722
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 85.15333190987474,
+              "p90": 85.8307812754189,
+              "p95": 85.99920693020985,
+              "p99": 85.99920693020985,
+              "min": 84.80546404750285,
+              "max": 85.99920693020985
+            }
+          },
+          "gain_vs_tree": 1.0409781874814759,
+          "gain_vs_flat": 0.8000781927118374
+        },
+        {
+          "case": "steady_32",
+          "steps": 16416,
+          "arrivals": 16384,
+          "peak_live": 32,
+          "mean_live_before_consume": 31.938,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 32,
+          "expiry_steps": 16384,
+          "both": 16352,
+          "arrival_only": 32,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 113.35536214668616,
+              "p90": 113.70195997807018,
+              "p95": 113.91311068469786,
+              "p99": 113.91311068469786,
+              "min": 112.74700749269006,
+              "max": 113.91311068469786
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 157.40933388157896,
+              "p90": 158.07831536306043,
+              "p95": 161.17974080165692,
+              "p99": 161.17974080165692,
+              "min": 156.76551839668616,
+              "max": 161.17974080165692
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 129.44062195419104,
+              "p90": 129.95446515594543,
+              "p95": 130.0235745614035,
+              "p99": 130.0235745614035,
+              "min": 129.04946393762182,
+              "max": 130.0235745614035
+            }
+          },
+          "gain_vs_tree": 1.388635975401722,
+          "gain_vs_flat": 1.1419011814076334
+        },
+        {
+          "case": "steady_64",
+          "steps": 16448,
+          "arrivals": 16384,
+          "peak_live": 64,
+          "mean_live_before_consume": 63.751,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 64,
+          "expiry_steps": 16384,
+          "both": 16320,
+          "arrival_only": 64,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 116.86002097519456,
+              "p90": 117.68847276264592,
+              "p95": 123.16797634970817,
+              "p99": 123.16797634970817,
+              "min": 116.29194278939688,
+              "max": 123.16797634970817
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 223.8040795233463,
+              "p90": 224.7482064688716,
+              "p95": 228.17762037937743,
+              "p99": 228.17762037937743,
+              "min": 218.22815083900778,
+              "max": 228.17762037937743
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 183.54334873540856,
+              "p90": 187.08014652237355,
+              "p95": 235.8160642631323,
+              "p99": 235.8160642631323,
+              "min": 182.8023923881323,
+              "max": 235.8160642631323
+            }
+          },
+          "gain_vs_tree": 1.915146665692045,
+          "gain_vs_flat": 1.5706256699574666
+        },
+        {
+          "latency_case": "steady_64",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 64,
+              "median": 164.5,
+              "p90": 262,
+              "p95": 362,
+              "p99": 854,
+              "min": 121,
+              "max": 854
+            },
+            "tree_scan": {
+              "n": 64,
+              "median": 240.5,
+              "p90": 353,
+              "p95": 576,
+              "p99": 865,
+              "min": 148,
+              "max": 865
+            },
+            "flat_scan": {
+              "n": 64,
+              "median": 178.5,
+              "p90": 324,
+              "p95": 821,
+              "p99": 1171,
+              "min": 131,
+              "max": 1171
+            }
+          }
+        },
+        {
+          "latency_case": "steady_64",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 16320,
+              "median": 164,
+              "p90": 199,
+              "p95": 211,
+              "p99": 239,
+              "min": 130,
+              "max": 9421
+            },
+            "tree_scan": {
+              "n": 16320,
+              "median": 272,
+              "p90": 314,
+              "p95": 329,
+              "p99": 373,
+              "min": 216,
+              "max": 9462
+            },
+            "flat_scan": {
+              "n": 16320,
+              "median": 234,
+              "p90": 268,
+              "p95": 282,
+              "p99": 310,
+              "min": 208,
+              "max": 11788
+            }
+          }
+        },
+        {
+          "latency_case": "steady_64",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 64,
+              "median": 124.5,
+              "p90": 170,
+              "p95": 183,
+              "p99": 250,
+              "min": 79,
+              "max": 250
+            },
+            "tree_scan": {
+              "n": 64,
+              "median": 200,
+              "p90": 273,
+              "p95": 385,
+              "p99": 453,
+              "min": 113,
+              "max": 453
+            },
+            "flat_scan": {
+              "n": 64,
+              "median": 141,
+              "p90": 185,
+              "p95": 202,
+              "p99": 246,
+              "min": 90,
+              "max": 246
+            }
+          }
+        },
+        {
+          "case": "steady_256",
+          "steps": 16640,
+          "arrivals": 16384,
+          "peak_live": 256,
+          "mean_live_before_consume": 252.062,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 256,
+          "expiry_steps": 16384,
+          "both": 16128,
+          "arrival_only": 256,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 130.98760516826923,
+              "p90": 131.68919771634614,
+              "p95": 132.26576021634617,
+              "p99": 132.26576021634617,
+              "min": 130.2478966346154,
+              "max": 132.26576021634617
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 642.2073918269231,
+              "p90": 646.9477313701923,
+              "p95": 651.7311598557692,
+              "p99": 651.7311598557692,
+              "min": 634.7462139423077,
+              "max": 651.7311598557692
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 523.6945913461539,
+              "p90": 528.7039813701923,
+              "p95": 530.9736478365385,
+              "p99": 530.9736478365385,
+              "min": 522.6779146634616,
+              "max": 530.9736478365385
+            }
+          },
+          "gain_vs_tree": 4.902810391883499,
+          "gain_vs_flat": 3.9980469195799526
+        },
+        {
+          "case": "steady_1024",
+          "steps": 17408,
+          "arrivals": 16384,
+          "peak_live": 1024,
+          "mean_live_before_consume": 963.765,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 1024,
+          "expiry_steps": 16384,
+          "both": 15360,
+          "arrival_only": 1024,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 156.95737591911765,
+              "p90": 159.04779411764707,
+              "p95": 159.61850873161765,
+              "p99": 159.61850873161765,
+              "min": 155.62123736213235,
+              "max": 159.61850873161765
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 2004.7555434283088,
+              "p90": 2041.6766716452205,
+              "p95": 2042.899844898897,
+              "p99": 2042.899844898897,
+              "min": 1923.0185259650734,
+              "max": 2042.899844898897
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 2127.485236672794,
+              "p90": 2135.668342141544,
+              "p95": 2138.349437040441,
+              "p99": 2138.349437040441,
+              "min": 2122.7596220128676,
+              "max": 2138.349437040441
+            }
+          },
+          "gain_vs_tree": 12.772611237215049,
+          "gain_vs_flat": 13.55454131552962
+        },
+        {
+          "latency_case": "steady_1024",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1024,
+              "median": 166,
+              "p90": 263,
+              "p95": 306,
+              "p99": 500,
+              "min": 112,
+              "max": 7688
+            },
+            "tree_scan": {
+              "n": 1024,
+              "median": 1083,
+              "p90": 1983,
+              "p95": 2095,
+              "p99": 2263,
+              "min": 164,
+              "max": 9770
+            },
+            "flat_scan": {
+              "n": 1024,
+              "median": 735,
+              "p90": 1316,
+              "p95": 1399,
+              "p99": 1469,
+              "min": 116,
+              "max": 8840
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1024",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 15360,
+              "median": 202,
+              "p90": 259,
+              "p95": 284,
+              "p99": 341,
+              "min": 146,
+              "max": 9533
+            },
+            "tree_scan": {
+              "n": 15360,
+              "median": 2340,
+              "p90": 2416,
+              "p95": 2446,
+              "p99": 2526,
+              "min": 1894,
+              "max": 11881
+            },
+            "flat_scan": {
+              "n": 15360,
+              "median": 2261,
+              "p90": 2364,
+              "p95": 2399,
+              "p99": 2495,
+              "min": 2180,
+              "max": 13768
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1024",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1024,
+              "median": 112,
+              "p90": 179,
+              "p95": 225,
+              "p99": 305,
+              "min": 81,
+              "max": 461
+            },
+            "tree_scan": {
+              "n": 1024,
+              "median": 1160.5,
+              "p90": 2016,
+              "p95": 2134,
+              "p99": 2287,
+              "min": 120,
+              "max": 8041
+            },
+            "flat_scan": {
+              "n": 1024,
+              "median": 982,
+              "p90": 1953,
+              "p95": 2099,
+              "p99": 2281,
+              "min": 95,
+              "max": 9511
+            }
+          }
+        },
+        {
+          "case": "steady_4096",
+          "steps": 20480,
+          "arrivals": 16384,
+          "peak_live": 4096,
+          "mean_live_before_consume": 3276.8,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 4096,
+          "expiry_steps": 16384,
+          "both": 12288,
+          "arrival_only": 4096,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 169.239013671875,
+              "p90": 173.739306640625,
+              "p95": 175.968017578125,
+              "p99": 175.968017578125,
+              "min": 164.878076171875,
+              "max": 175.968017578125
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 6839.458740234375,
+              "p90": 6856.934130859375,
+              "p95": 6862.898388671875,
+              "p99": 6862.898388671875,
+              "min": 6758.850732421875,
+              "max": 6862.898388671875
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 6810.9818359375,
+              "p90": 6825.306640625,
+              "p95": 6836.127197265625,
+              "p99": 6836.127197265625,
+              "min": 6801.43876953125,
+              "max": 6836.127197265625
+            }
+          },
+          "gain_vs_tree": 40.41301465804389,
+          "gain_vs_flat": 40.24475023910745
+        },
+        {
+          "latency_case": "steady_4096",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 4096,
+              "median": 198,
+              "p90": 343,
+              "p95": 396,
+              "p99": 495,
+              "min": 115,
+              "max": 31443
+            },
+            "tree_scan": {
+              "n": 4096,
+              "median": 4351,
+              "p90": 7589,
+              "p95": 8110,
+              "p99": 8546,
+              "min": 157,
+              "max": 38571
+            },
+            "flat_scan": {
+              "n": 4096,
+              "median": 2832,
+              "p90": 5011,
+              "p95": 5340,
+              "p99": 5508,
+              "min": 111,
+              "max": 35778
+            }
+          }
+        },
+        {
+          "latency_case": "steady_4096",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 12288,
+              "median": 217,
+              "p90": 320,
+              "p95": 365,
+              "p99": 480,
+              "min": 150,
+              "max": 9205
+            },
+            "tree_scan": {
+              "n": 12288,
+              "median": 8737,
+              "p90": 8886,
+              "p95": 8981,
+              "p99": 12365,
+              "min": 7024,
+              "max": 22066
+            },
+            "flat_scan": {
+              "n": 12288,
+              "median": 8745,
+              "p90": 9061,
+              "p95": 9196,
+              "p99": 11985,
+              "min": 8564,
+              "max": 20330
+            }
+          }
+        },
+        {
+          "latency_case": "steady_4096",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 4096,
+              "median": 123,
+              "p90": 193,
+              "p95": 243,
+              "p99": 348,
+              "min": 86,
+              "max": 632
+            },
+            "tree_scan": {
+              "n": 4096,
+              "median": 4361.5,
+              "p90": 7796,
+              "p95": 8227,
+              "p99": 8651,
+              "min": 114,
+              "max": 16342
+            },
+            "flat_scan": {
+              "n": 4096,
+              "median": 4345,
+              "p90": 7866,
+              "p95": 8393,
+              "p99": 8865,
+              "min": 92,
+              "max": 20220
+            }
+          }
+        },
+        {
+          "case": "sparse",
+          "steps": 16384,
+          "arrivals": 8192,
+          "peak_live": 1,
+          "mean_live_before_consume": 0.5,
+          "fires": 0,
+          "expired": 8192,
+          "consumed": 0,
+          "wake_only_calls": 8192,
+          "expiry_steps": 8192,
+          "both": 0,
+          "arrival_only": 8192,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 56.6946055094401,
+              "p90": 57.01433308919271,
+              "p95": 58.5891367594401,
+              "p99": 58.5891367594401,
+              "min": 56.324005126953125,
+              "max": 58.5891367594401
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 56.956075032552086,
+              "p90": 57.10645039876302,
+              "p95": 57.11750793457031,
+              "p99": 57.11750793457031,
+              "min": 56.60594177246094,
+              "max": 57.11750793457031
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 47.33112080891927,
+              "p90": 47.74418640136719,
+              "p95": 47.76740010579427,
+              "p99": 47.76740010579427,
+              "min": 47.073577880859375,
+              "max": 47.76740010579427
+            }
+          },
+          "gain_vs_tree": 1.0046118942139644,
+          "gain_vs_flat": 0.8348434632116501
+        },
+        {
+          "latency_case": "sparse",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8192,
+              "median": 106,
+              "p90": 126,
+              "p95": 131,
+              "p99": 145,
+              "min": 98,
+              "max": 3230
+            },
+            "tree_scan": {
+              "n": 8192,
+              "median": 106,
+              "p90": 128,
+              "p95": 133,
+              "p99": 150,
+              "min": 97,
+              "max": 7484
+            },
+            "flat_scan": {
+              "n": 8192,
+              "median": 84,
+              "p90": 110,
+              "p95": 119,
+              "p99": 147,
+              "min": 76,
+              "max": 4773
+            }
+          }
+        },
+        {
+          "latency_case": "sparse",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8192,
+              "median": 75,
+              "p90": 90,
+              "p95": 93,
+              "p99": 97,
+              "min": 70,
+              "max": 215
+            },
+            "tree_scan": {
+              "n": 8192,
+              "median": 74,
+              "p90": 81,
+              "p95": 91,
+              "p99": 95,
+              "min": 69,
+              "max": 7364
+            },
+            "flat_scan": {
+              "n": 8192,
+              "median": 72,
+              "p90": 91,
+              "p95": 97,
+              "p99": 112,
+              "min": 65,
+              "max": 7661
+            }
+          }
+        },
+        {
+          "case": "mixed_batch",
+          "steps": 4338,
+          "arrivals": 32768,
+          "peak_live": 276,
+          "mean_live_before_consume": 254.098,
+          "fires": 0,
+          "expired": 32768,
+          "consumed": 0,
+          "wake_only_calls": 2290,
+          "expiry_steps": 3027,
+          "both": 737,
+          "arrival_only": 1311,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 518.4838635315814,
+              "p90": 526.1579644997695,
+              "p95": 531.476775011526,
+              "p99": 531.476775011526,
+              "min": 510.8245735361918,
+              "max": 531.476775011526
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 721.0254725680037,
+              "p90": 747.6973259566621,
+              "p95": 755.2399723374828,
+              "p99": 755.2399723374828,
+              "min": 706.0281811894882,
+              "max": 755.2399723374828
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 780.2501728907331,
+              "p90": 787.3854310742278,
+              "p95": 800.6298985707699,
+              "p99": 800.6298985707699,
+              "min": 772.9958506224067,
+              "max": 800.6298985707699
+            }
+          },
+          "gain_vs_tree": 1.3906420686978338,
+          "gain_vs_flat": 1.5048687679037234
+        },
+        {
+          "case": "cluster_expiry",
+          "steps": 520,
+          "arrivals": 32768,
+          "peak_live": 4096,
+          "mean_live_before_consume": 2048,
+          "fires": 0,
+          "expired": 32768,
+          "consumed": 0,
+          "wake_only_calls": 8,
+          "expiry_steps": 8,
+          "both": 0,
+          "arrival_only": 512,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 3061.6807692307693,
+              "p90": 3070.2572115384614,
+              "p95": 3090.394230769231,
+              "p99": 3090.394230769231,
+              "min": 3046.6091346153844,
+              "max": 3090.394230769231
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 3763.533653846154,
+              "p90": 3771.4360576923077,
+              "p95": 3786.7509615384615,
+              "p99": 3786.7509615384615,
+              "min": 3716.4168269230768,
+              "max": 3786.7509615384615
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 5783.370673076923,
+              "p90": 5815.91875,
+              "p95": 5831.215865384615,
+              "p99": 5831.215865384615,
+              "min": 5751.586538461538,
+              "max": 5831.215865384615
+            }
+          },
+          "gain_vs_tree": 1.2292377741235645,
+          "gain_vs_flat": 1.888952869024932
+        },
+        {
+          "latency_case": "cluster_expiry",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 512,
+              "median": 2150.5,
+              "p90": 2482,
+              "p95": 3123,
+              "p99": 6695,
+              "min": 1828,
+              "max": 32714
+            },
+            "tree_scan": {
+              "n": 512,
+              "median": 3085,
+              "p90": 3619,
+              "p95": 3846,
+              "p99": 8121,
+              "min": 1823,
+              "max": 33873
+            },
+            "flat_scan": {
+              "n": 512,
+              "median": 4886,
+              "p90": 7143,
+              "p95": 7434,
+              "p99": 7884,
+              "min": 1509,
+              "max": 37236
+            }
+          }
+        },
+        {
+          "latency_case": "cluster_expiry",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8,
+              "median": 48323,
+              "p90": 55475,
+              "p95": 55475,
+              "p99": 55475,
+              "min": 43941,
+              "max": 55475
+            },
+            "tree_scan": {
+              "n": 8,
+              "median": 48934.5,
+              "p90": 55306,
+              "p95": 55306,
+              "p99": 55306,
+              "min": 44100,
+              "max": 55306
+            },
+            "flat_scan": {
+              "n": 8,
+              "median": 59128,
+              "p90": 92010,
+              "p95": 92010,
+              "p99": 92010,
+              "min": 55386,
+              "max": 92010
+            }
+          }
+        },
+        {
+          "case": "frequent_fire",
+          "steps": 4098,
+          "arrivals": 32768,
+          "peak_live": 135,
+          "mean_live_before_consume": 73.48,
+          "fires": 179,
+          "expired": 11461,
+          "consumed": 21307,
+          "wake_only_calls": 2,
+          "expiry_steps": 3329,
+          "both": 3328,
+          "arrival_only": 767,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 639.4938384577842,
+              "p90": 640.5750366032211,
+              "p95": 644.923560273304,
+              "p99": 644.923560273304,
+              "min": 635.5185456320156,
+              "max": 644.923560273304
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 846.3587115666179,
+              "p90": 850.0992557345046,
+              "p95": 854.1597120546608,
+              "p99": 854.1597120546608,
+              "min": 838.9486944851147,
+              "max": 854.1597120546608
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 679.6675817471937,
+              "p90": 681.4824914592484,
+              "p95": 693.1698389458272,
+              "p99": 693.1698389458272,
+              "min": 677.235663738409,
+              "max": 693.1698389458272
+            }
+          },
+          "gain_vs_tree": 1.3234821989961827,
+          "gain_vs_flat": 1.0628211577241984
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 767,
+              "median": 621,
+              "p90": 884,
+              "p95": 941,
+              "p99": 1065,
+              "min": 436,
+              "max": 5240
+            },
+            "tree_scan": {
+              "n": 767,
+              "median": 783,
+              "p90": 956,
+              "p95": 998,
+              "p99": 1111,
+              "min": 450,
+              "max": 8307
+            },
+            "flat_scan": {
+              "n": 767,
+              "median": 401,
+              "p90": 532,
+              "p95": 574,
+              "p99": 669,
+              "min": 305,
+              "max": 7993
+            }
+          }
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 3151,
+              "median": 663,
+              "p90": 794,
+              "p95": 846,
+              "p99": 992,
+              "min": 463,
+              "max": 8330
+            },
+            "tree_scan": {
+              "n": 3151,
+              "median": 907,
+              "p90": 1054,
+              "p95": 1106,
+              "p99": 1232,
+              "min": 645,
+              "max": 8399
+            },
+            "flat_scan": {
+              "n": 3151,
+              "median": 549,
+              "p90": 703,
+              "p95": 744,
+              "p99": 849,
+              "min": 363,
+              "max": 8553
+            }
+          }
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "fire",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 179,
+              "median": 1172,
+              "p90": 1313,
+              "p95": 1363,
+              "p99": 1535,
+              "min": 717,
+              "max": 1911
+            },
+            "tree_scan": {
+              "n": 179,
+              "median": 1457,
+              "p90": 1592,
+              "p95": 1647,
+              "p99": 1734,
+              "min": 924,
+              "max": 1757
+            },
+            "flat_scan": {
+              "n": 179,
+              "median": 5221,
+              "p90": 5620,
+              "p95": 5718,
+              "p99": 10514,
+              "min": 2151,
+              "max": 12997
+            }
+          }
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "wake_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 121,
+              "p90": 121,
+              "p95": 121,
+              "p99": 121,
+              "min": 121,
+              "max": 121
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 119,
+              "p90": 119,
+              "p95": 119,
+              "p99": 119,
+              "min": 119,
+              "max": 119
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 122,
+              "p90": 122,
+              "p95": 122,
+              "p99": 122,
+              "min": 122,
+              "max": 122
+            }
+          }
+        },
+        {
+          "case": "dense_refractory",
+          "steps": 8194,
+          "arrivals": 32768,
+          "peak_live": 4096,
+          "mean_live_before_consume": 2049.5,
+          "fires": 9,
+          "expired": 0,
+          "consumed": 32768,
+          "wake_only_calls": 2,
+          "expiry_steps": 0,
+          "both": 0,
+          "arrival_only": 8184,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 360.91139858433,
+              "p90": 364.15389309250673,
+              "p95": 366.7483524530144,
+              "p99": 366.7483524530144,
+              "min": 358.35587014888944,
+              "max": 366.7483524530144
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 1575.7349279960947,
+              "p90": 1583.4607029533806,
+              "p95": 1617.4666829387356,
+              "p99": 1617.4666829387356,
+              "min": 1566.804979253112,
+              "max": 1617.4666829387356
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 3099.662069807176,
+              "p90": 3115.376494996339,
+              "p95": 3126.78496460825,
+              "p99": 3126.78496460825,
+              "min": 3094.343910178179,
+              "max": 3126.78496460825
+            }
+          },
+          "gain_vs_tree": 4.365988256887682,
+          "gain_vs_flat": 8.588429409449404
+        },
+        {
+          "latency_case": "dense_refractory",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8184,
+              "median": 364,
+              "p90": 433,
+              "p95": 464,
+              "p99": 545,
+              "min": 254,
+              "max": 41377
+            },
+            "tree_scan": {
+              "n": 8184,
+              "median": 1605,
+              "p90": 2566,
+              "p95": 2670,
+              "p99": 2805,
+              "min": 276,
+              "max": 32995
+            },
+            "flat_scan": {
+              "n": 8184,
+              "median": 2931,
+              "p90": 5085,
+              "p95": 5356,
+              "p99": 5583,
+              "min": 215,
+              "max": 35129
+            }
+          }
+        },
+        {
+          "latency_case": "dense_refractory",
+          "kind": "fire",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 9,
+              "median": 18401,
+              "p90": 19826,
+              "p95": 19826,
+              "p99": 19826,
+              "min": 728,
+              "max": 19826
+            },
+            "tree_scan": {
+              "n": 9,
+              "median": 20800,
+              "p90": 28054,
+              "p95": 28054,
+              "p99": 28054,
+              "min": 1046,
+              "max": 28054
+            },
+            "flat_scan": {
+              "n": 9,
+              "median": 199139,
+              "p90": 207215,
+              "p95": 207215,
+              "p99": 207215,
+              "min": 1759,
+              "max": 207215
+            }
+          }
+        },
+        {
+          "latency_case": "dense_refractory",
+          "kind": "wake_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 97,
+              "p90": 97,
+              "p95": 97,
+              "p99": 97,
+              "min": 97,
+              "max": 97
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 125,
+              "p90": 125,
+              "p95": 125,
+              "p99": 125,
+              "min": 125,
+              "max": 125
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 150,
+              "p90": 150,
+              "p95": 150,
+              "p99": 150,
+              "min": 150,
+              "max": 150
+            }
+          }
+        }
+      ],
+      "verification": [
+        "FAULTS,ok",
+        "VERIFY,steady_1,16385,16384,1,1.000,0,16384,0,1,16384,16383,1",
+        "VERIFY,steady_8,16392,16384,8,7.996,0,16384,0,8,16384,16376,8",
+        "VERIFY,steady_32,16416,16384,32,31.938,0,16384,0,32,16384,16352,32",
+        "VERIFY,steady_64,16448,16384,64,63.751,0,16384,0,64,16384,16320,64",
+        "VERIFY,steady_256,16640,16384,256,252.062,0,16384,0,256,16384,16128,256",
+        "VERIFY,steady_1024,17408,16384,1024,963.765,0,16384,0,1024,16384,15360,1024",
+        "VERIFY,steady_4096,20480,16384,4096,3276.800,0,16384,0,4096,16384,12288,4096",
+        "VERIFY,sparse,16384,8192,1,0.500,0,8192,0,8192,8192,0,8192",
+        "VERIFY,mixed_batch,4338,32768,276,254.098,0,32768,0,2290,3027,737,1311",
+        "VERIFY,cluster_expiry,520,32768,4096,2048.000,0,32768,0,8,8,0,512",
+        "VERIFY,frequent_fire,4098,32768,135,73.480,179,11461,21307,2,3329,3328,767",
+        "VERIFY,dense_refractory,8194,32768,4096,2049.500,9,0,32768,2,0,0,8184"
+      ],
+      "rss": [
+        "cluster_expiry.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 6120",
+        "cluster_expiry.incremental.rss.txt:\tMaximum resident set size (kbytes): 6292",
+        "cluster_expiry.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 6264",
+        "dense_refractory.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 7112",
+        "dense_refractory.incremental.rss.txt:\tMaximum resident set size (kbytes): 7128",
+        "dense_refractory.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 7096",
+        "steady_1.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 7928",
+        "steady_1.incremental.rss.txt:\tMaximum resident set size (kbytes): 7968",
+        "steady_1.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 8068",
+        "steady_4096.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 8484",
+        "steady_4096.incremental.rss.txt:\tMaximum resident set size (kbytes): 8500",
+        "steady_4096.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 8464"
+      ]
+    },
+    {
+      "id": 152995975281,
+      "sha": "722034f060622fc7acad78723c549e0ea69f8d244b564cd5d5276e9e23061adc",
+      "artifact": 16939699627,
+      "rows": [
+        {
+          "case": "steady_1",
+          "steps": 16385,
+          "arrivals": 16384,
+          "peak_live": 1,
+          "mean_live_before_consume": 1,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 1,
+          "expiry_steps": 16384,
+          "both": 16383,
+          "arrival_only": 1,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 149.9146373715797,
+              "p90": 150.47203743261113,
+              "p95": 151.14062658936018,
+              "p99": 151.14062658936018,
+              "min": 149.35620994812328,
+              "max": 151.14062658936018
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 149.10051876716508,
+              "p90": 150.73792086257757,
+              "p95": 152.85644898789542,
+              "p99": 152.85644898789542,
+              "min": 148.6127250534025,
+              "max": 152.85644898789542
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 112.28053605940393,
+              "p90": 112.91182483979249,
+              "p95": 112.96043637473299,
+              "p99": 112.96043637473299,
+              "min": 111.72313091241989,
+              "max": 112.96043637473299
+            }
+          },
+          "gain_vs_tree": 0.9945694521983419,
+          "gain_vs_flat": 0.7489631301385498
+        },
+        {
+          "latency_case": "steady_1",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 1242,
+              "p90": 1242,
+              "p95": 1242,
+              "p99": 1242,
+              "min": 1242,
+              "max": 1242
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 1062,
+              "p90": 1062,
+              "p95": 1062,
+              "p99": 1062,
+              "min": 1062,
+              "max": 1062
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 1072,
+              "p90": 1072,
+              "p95": 1072,
+              "p99": 1072,
+              "min": 1072,
+              "max": 1072
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 16383,
+              "median": 200,
+              "p90": 221,
+              "p95": 290,
+              "p99": 391,
+              "min": 170,
+              "max": 9568
+            },
+            "tree_scan": {
+              "n": 16383,
+              "median": 191,
+              "p90": 281,
+              "p95": 301,
+              "p99": 381,
+              "min": 170,
+              "max": 11983
+            },
+            "flat_scan": {
+              "n": 16383,
+              "median": 151,
+              "p90": 250,
+              "p95": 261,
+              "p99": 361,
+              "min": 131,
+              "max": 8355
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 171,
+              "p90": 171,
+              "p95": 171,
+              "p99": 171,
+              "min": 171,
+              "max": 171
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 160,
+              "p90": 160,
+              "p95": 160,
+              "p99": 160,
+              "min": 160,
+              "max": 160
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 151,
+              "p90": 151,
+              "p95": 151,
+              "p99": 151,
+              "min": 151,
+              "max": 151
+            }
+          }
+        },
+        {
+          "case": "steady_8",
+          "steps": 16392,
+          "arrivals": 16384,
+          "peak_live": 8,
+          "mean_live_before_consume": 7.996,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 8,
+          "expiry_steps": 16384,
+          "both": 16376,
+          "arrival_only": 8,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 153.61197027005042,
+              "p90": 154.24665487229544,
+              "p95": 160.6158136082642,
+              "p99": 160.6158136082642,
+              "min": 153.13360175695462,
+              "max": 160.6158136082642
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 163.91769867415,
+              "p90": 164.55462522368634,
+              "p95": 165.40114080039044,
+              "p99": 165.40114080039044,
+              "min": 163.32915954937368,
+              "max": 165.40114080039044
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 131.09523446396616,
+              "p90": 132.85922502846918,
+              "p95": 133.3641308768505,
+              "p99": 133.3641308768505,
+              "min": 130.72748901903367,
+              "max": 133.3641308768505
+            }
+          },
+          "gain_vs_tree": 1.0670893575935656,
+          "gain_vs_flat": 0.8534180912691911
+        },
+        {
+          "case": "steady_32",
+          "steps": 16416,
+          "arrivals": 16384,
+          "peak_live": 32,
+          "mean_live_before_consume": 31.938,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 32,
+          "expiry_steps": 16384,
+          "both": 16352,
+          "arrival_only": 32,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 175.71249847709552,
+              "p90": 181.78685428849903,
+              "p95": 236.4373248659844,
+              "p99": 236.4373248659844,
+              "min": 172.8086394371345,
+              "max": 236.4373248659844
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 232.39424189814815,
+              "p90": 235.40109496832358,
+              "p95": 237.63887365984405,
+              "p99": 237.63887365984405,
+              "min": 228.51655397173488,
+              "max": 237.63887365984405
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 186.8496131822612,
+              "p90": 188.80092592592592,
+              "p95": 190.21890990497076,
+              "p99": 190.21890990497076,
+              "min": 185.60419712475633,
+              "max": 190.21890990497076
+            }
+          },
+          "gain_vs_tree": 1.3225823086707813,
+          "gain_vs_flat": 1.0633825982880634
+        },
+        {
+          "case": "steady_64",
+          "steps": 16448,
+          "arrivals": 16384,
+          "peak_live": 64,
+          "mean_live_before_consume": 63.751,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 64,
+          "expiry_steps": 16384,
+          "both": 16320,
+          "arrival_only": 64,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 177.5188776750973,
+              "p90": 179.5463506201362,
+              "p95": 179.9500395184825,
+              "p99": 179.9500395184825,
+              "min": 175.55011247568095,
+              "max": 179.9500395184825
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 299.071908438716,
+              "p90": 302.7604571984436,
+              "p95": 302.9563624756809,
+              "p99": 302.9563624756809,
+              "min": 296.709341561284,
+              "max": 302.9563624756809
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 265.17126702334633,
+              "p90": 268.6413697714008,
+              "p95": 271.0391840953307,
+              "p99": 271.0391840953307,
+              "min": 263.09659229085605,
+              "max": 271.0391840953307
+            }
+          },
+          "gain_vs_tree": 1.684732983644085,
+          "gain_vs_flat": 1.4937637647116846
+        },
+        {
+          "latency_case": "steady_64",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 64,
+              "median": 241,
+              "p90": 391,
+              "p95": 621,
+              "p99": 1362,
+              "min": 180,
+              "max": 1362
+            },
+            "tree_scan": {
+              "n": 64,
+              "median": 366,
+              "p90": 581,
+              "p95": 792,
+              "p99": 1894,
+              "min": 220,
+              "max": 1894
+            },
+            "flat_scan": {
+              "n": 64,
+              "median": 245.5,
+              "p90": 742,
+              "p95": 801,
+              "p99": 2225,
+              "min": 160,
+              "max": 2225
+            }
+          }
+        },
+        {
+          "latency_case": "steady_64",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 16320,
+              "median": 240,
+              "p90": 310,
+              "p95": 341,
+              "p99": 441,
+              "min": 200,
+              "max": 10169
+            },
+            "tree_scan": {
+              "n": 16320,
+              "median": 391,
+              "p90": 491,
+              "p95": 521,
+              "p99": 641,
+              "min": 331,
+              "max": 10570
+            },
+            "flat_scan": {
+              "n": 16320,
+              "median": 331,
+              "p90": 431,
+              "p95": 451,
+              "p99": 621,
+              "min": 300,
+              "max": 41488
+            }
+          }
+        },
+        {
+          "latency_case": "steady_64",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 64,
+              "median": 150,
+              "p90": 321,
+              "p95": 410,
+              "p99": 561,
+              "min": 100,
+              "max": 561
+            },
+            "tree_scan": {
+              "n": 64,
+              "median": 221,
+              "p90": 321,
+              "p95": 371,
+              "p99": 902,
+              "min": 131,
+              "max": 902
+            },
+            "flat_scan": {
+              "n": 64,
+              "median": 190.5,
+              "p90": 260,
+              "p95": 270,
+              "p99": 330,
+              "min": 120,
+              "max": 330
+            }
+          }
+        },
+        {
+          "case": "steady_256",
+          "steps": 16640,
+          "arrivals": 16384,
+          "peak_live": 256,
+          "mean_live_before_consume": 252.062,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 256,
+          "expiry_steps": 16384,
+          "both": 16128,
+          "arrival_only": 256,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 198.42584134615385,
+              "p90": 203.57331730769232,
+              "p95": 203.84018930288462,
+              "p99": 203.84018930288462,
+              "min": 195.49619891826924,
+              "max": 203.84018930288462
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 813.2055739182692,
+              "p90": 820.5290114182692,
+              "p95": 831.9468299278847,
+              "p99": 831.9468299278847,
+              "min": 799.2473557692308,
+              "max": 831.9468299278847
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 701.4772085336539,
+              "p90": 708.315850360577,
+              "p95": 708.9427283653846,
+              "p99": 708.9427283653846,
+              "min": 684.2539663461539,
+              "max": 708.9427283653846
+            }
+          },
+          "gain_vs_tree": 4.0982846205985455,
+          "gain_vs_flat": 3.5352109572761092
+        },
+        {
+          "case": "steady_1024",
+          "steps": 17408,
+          "arrivals": 16384,
+          "peak_live": 1024,
+          "mean_live_before_consume": 963.765,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 1024,
+          "expiry_steps": 16384,
+          "both": 15360,
+          "arrival_only": 1024,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 227.91676240808823,
+              "p90": 233.11351102941177,
+              "p95": 247.7760512408088,
+              "p99": 247.7760512408088,
+              "min": 215.7551700367647,
+              "max": 247.7760512408088
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 2871.9593864889707,
+              "p90": 2913.8181008731617,
+              "p95": 2936.4534696691176,
+              "p99": 2936.4534696691176,
+              "min": 2707.7321633731617,
+              "max": 2936.4534696691176
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 2500.967945772059,
+              "p90": 2503.556094898897,
+              "p95": 2513.3845071231617,
+              "p99": 2513.3845071231617,
+              "min": 2493.560862821691,
+              "max": 2513.3845071231617
+            }
+          },
+          "gain_vs_tree": 12.600913404283475,
+          "gain_vs_flat": 10.973163708310492
+        },
+        {
+          "latency_case": "steady_1024",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1024,
+              "median": 280,
+              "p90": 421,
+              "p95": 481,
+              "p99": 751,
+              "min": 170,
+              "max": 11301
+            },
+            "tree_scan": {
+              "n": 1024,
+              "median": 1923.5,
+              "p90": 2905,
+              "p95": 3156,
+              "p99": 5340,
+              "min": 200,
+              "max": 19807
+            },
+            "flat_scan": {
+              "n": 1024,
+              "median": 972,
+              "p90": 1653,
+              "p95": 1733,
+              "p99": 1853,
+              "min": 160,
+              "max": 12404
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1024",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 15360,
+              "median": 300,
+              "p90": 400,
+              "p95": 440,
+              "p99": 541,
+              "min": 230,
+              "max": 13806
+            },
+            "tree_scan": {
+              "n": 15360,
+              "median": 3126,
+              "p90": 3237,
+              "p95": 3297,
+              "p99": 3687,
+              "min": 2925,
+              "max": 24336
+            },
+            "flat_scan": {
+              "n": 15360,
+              "median": 2695,
+              "p90": 2795,
+              "p95": 2835,
+              "p99": 3056,
+              "min": 2615,
+              "max": 25097
+            }
+          }
+        },
+        {
+          "latency_case": "steady_1024",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1024,
+              "median": 150,
+              "p90": 231,
+              "p95": 251,
+              "p99": 361,
+              "min": 110,
+              "max": 561
+            },
+            "tree_scan": {
+              "n": 1024,
+              "median": 1503,
+              "p90": 2695,
+              "p95": 2836,
+              "p99": 3005,
+              "min": 130,
+              "max": 12182
+            },
+            "flat_scan": {
+              "n": 1024,
+              "median": 1292.5,
+              "p90": 2374,
+              "p95": 2484,
+              "p99": 2605,
+              "min": 120,
+              "max": 21490
+            }
+          }
+        },
+        {
+          "case": "steady_4096",
+          "steps": 20480,
+          "arrivals": 16384,
+          "peak_live": 4096,
+          "mean_live_before_consume": 3276.8,
+          "fires": 0,
+          "expired": 16384,
+          "consumed": 0,
+          "wake_only_calls": 4096,
+          "expiry_steps": 16384,
+          "both": 12288,
+          "arrival_only": 4096,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 222.394482421875,
+              "p90": 229.422802734375,
+              "p95": 232.941259765625,
+              "p99": 232.941259765625,
+              "min": 205.644970703125,
+              "max": 232.941259765625
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 15092.9759765625,
+              "p90": 15147.372509765624,
+              "p95": 15315.554296875,
+              "p99": 15315.554296875,
+              "min": 14656.55380859375,
+              "max": 15315.554296875
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 7905.553662109375,
+              "p90": 7936.926904296875,
+              "p95": 8002.267529296875,
+              "p99": 8002.267529296875,
+              "min": 7890.63564453125,
+              "max": 8002.267529296875
+            }
+          },
+          "gain_vs_tree": 67.86578431353176,
+          "gain_vs_flat": 35.54743614148124
+        },
+        {
+          "latency_case": "steady_4096",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 4096,
+              "median": 351,
+              "p90": 621,
+              "p95": 741,
+              "p99": 1072,
+              "min": 170,
+              "max": 42370
+            },
+            "tree_scan": {
+              "n": 4096,
+              "median": 8010,
+              "p90": 17472,
+              "p95": 18535,
+              "p99": 23755,
+              "min": 231,
+              "max": 60103
+            },
+            "flat_scan": {
+              "n": 4096,
+              "median": 3216,
+              "p90": 5951,
+              "p95": 6282,
+              "p99": 6513,
+              "min": 151,
+              "max": 47689
+            }
+          }
+        },
+        {
+          "latency_case": "steady_4096",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 12288,
+              "median": 311,
+              "p90": 441,
+              "p95": 512,
+              "p99": 711,
+              "min": 230,
+              "max": 15760
+            },
+            "tree_scan": {
+              "n": 12288,
+              "median": 18755,
+              "p90": 19727,
+              "p95": 21140,
+              "p99": 28785,
+              "min": 18014,
+              "max": 48471
+            },
+            "flat_scan": {
+              "n": 12288,
+              "median": 10389,
+              "p90": 10550,
+              "p95": 10760,
+              "p99": 18645,
+              "min": 10209,
+              "max": 70162
+            }
+          }
+        },
+        {
+          "latency_case": "steady_4096",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 4096,
+              "median": 170,
+              "p90": 320,
+              "p95": 410,
+              "p99": 612,
+              "min": 120,
+              "max": 8897
+            },
+            "tree_scan": {
+              "n": 4096,
+              "median": 7754,
+              "p90": 16992,
+              "p95": 18124,
+              "p99": 21310,
+              "min": 160,
+              "max": 39955
+            },
+            "flat_scan": {
+              "n": 4096,
+              "median": 5149,
+              "p90": 9417,
+              "p95": 9878,
+              "p99": 10279,
+              "min": 130,
+              "max": 37912
+            }
+          }
+        },
+        {
+          "case": "sparse",
+          "steps": 16384,
+          "arrivals": 8192,
+          "peak_live": 1,
+          "mean_live_before_consume": 0.5,
+          "fires": 0,
+          "expired": 8192,
+          "consumed": 0,
+          "wake_only_calls": 8192,
+          "expiry_steps": 8192,
+          "both": 0,
+          "arrival_only": 8192,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 85.3726094563802,
+              "p90": 85.55019632975261,
+              "p95": 88.51956176757812,
+              "p99": 88.51956176757812,
+              "min": 85.00560506184895,
+              "max": 88.51956176757812
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 85.59183247884114,
+              "p90": 86.23982238769531,
+              "p95": 86.36400349934895,
+              "p99": 86.36400349934895,
+              "min": 85.17906697591145,
+              "max": 86.36400349934895
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 71.77899169921875,
+              "p90": 72.04738362630208,
+              "p95": 72.05849711100261,
+              "p99": 72.05849711100261,
+              "min": 71.51369730631511,
+              "max": 72.05849711100261
+            }
+          },
+          "gain_vs_tree": 1.0025678379032439,
+          "gain_vs_flat": 0.8407730788162578
+        },
+        {
+          "latency_case": "sparse",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8192,
+              "median": 151,
+              "p90": 170,
+              "p95": 171,
+              "p99": 191,
+              "min": 130,
+              "max": 2394
+            },
+            "tree_scan": {
+              "n": 8192,
+              "median": 141,
+              "p90": 161,
+              "p95": 170,
+              "p99": 191,
+              "min": 120,
+              "max": 12854
+            },
+            "flat_scan": {
+              "n": 8192,
+              "median": 120,
+              "p90": 131,
+              "p95": 140,
+              "p99": 210,
+              "min": 100,
+              "max": 711
+            }
+          }
+        },
+        {
+          "latency_case": "sparse",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8192,
+              "median": 120,
+              "p90": 121,
+              "p95": 130,
+              "p99": 131,
+              "min": 90,
+              "max": 411
+            },
+            "tree_scan": {
+              "n": 8192,
+              "median": 120,
+              "p90": 130,
+              "p95": 131,
+              "p99": 131,
+              "min": 90,
+              "max": 7745
+            },
+            "flat_scan": {
+              "n": 8192,
+              "median": 110,
+              "p90": 120,
+              "p95": 121,
+              "p99": 130,
+              "min": 89,
+              "max": 7775
+            }
+          }
+        },
+        {
+          "case": "mixed_batch",
+          "steps": 4338,
+          "arrivals": 32768,
+          "peak_live": 276,
+          "mean_live_before_consume": 254.098,
+          "fires": 0,
+          "expired": 32768,
+          "consumed": 0,
+          "wake_only_calls": 2290,
+          "expiry_steps": 3027,
+          "both": 737,
+          "arrival_only": 1311,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 680.6308782849239,
+              "p90": 698.5316966343937,
+              "p95": 705.0666205624711,
+              "p99": 705.0666205624711,
+              "min": 670.4797717842324,
+              "max": 705.0666205624711
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 843.2048755186722,
+              "p90": 858.7990433379438,
+              "p95": 859.9965998155832,
+              "p99": 859.9965998155832,
+              "min": 820.2368603042877,
+              "max": 859.9965998155832
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 1054.615663900415,
+              "p90": 1067.361572153066,
+              "p95": 1068.9713001383127,
+              "p99": 1068.9713001383127,
+              "min": 1048.8261871830337,
+              "max": 1068.9713001383127
+            }
+          },
+          "gain_vs_tree": 1.2388578044584277,
+          "gain_vs_flat": 1.549467850412356
+        },
+        {
+          "case": "cluster_expiry",
+          "steps": 520,
+          "arrivals": 32768,
+          "peak_live": 4096,
+          "mean_live_before_consume": 2048,
+          "fires": 0,
+          "expired": 32768,
+          "consumed": 0,
+          "wake_only_calls": 8,
+          "expiry_steps": 8,
+          "both": 0,
+          "arrival_only": 512,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 4178.323076923077,
+              "p90": 4188.842307692307,
+              "p95": 4281.839423076923,
+              "p99": 4281.839423076923,
+              "min": 4160.0817307692305,
+              "max": 4281.839423076923
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 5166.564423076923,
+              "p90": 5213.436057692307,
+              "p95": 5379.696153846154,
+              "p99": 5379.696153846154,
+              "min": 5131.849519230769,
+              "max": 5379.696153846154
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 7230.075961538461,
+              "p90": 7366.670192307693,
+              "p95": 7373.1149038461535,
+              "p99": 7373.1149038461535,
+              "min": 7197.379807692308,
+              "max": 7373.1149038461535
+            }
+          },
+          "gain_vs_tree": 1.2365162597435113,
+          "gain_vs_flat": 1.7303774333464659
+        },
+        {
+          "latency_case": "cluster_expiry",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 512,
+              "median": 2895.5,
+              "p90": 3327,
+              "p95": 4258,
+              "p99": 9027,
+              "min": 2705,
+              "max": 45015
+            },
+            "tree_scan": {
+              "n": 512,
+              "median": 4158,
+              "p90": 5120,
+              "p95": 5279,
+              "p99": 8967,
+              "min": 2705,
+              "max": 47620
+            },
+            "flat_scan": {
+              "n": 512,
+              "median": 6528,
+              "p90": 9538,
+              "p95": 9908,
+              "p99": 14738,
+              "min": 2094,
+              "max": 51777
+            }
+          }
+        },
+        {
+          "latency_case": "cluster_expiry",
+          "kind": "expiry_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8,
+              "median": 66831,
+              "p90": 71515,
+              "p95": 71515,
+              "p99": 71515,
+              "min": 61616,
+              "max": 71515
+            },
+            "tree_scan": {
+              "n": 8,
+              "median": 60919.5,
+              "p90": 66996,
+              "p95": 66996,
+              "p99": 66996,
+              "min": 57578,
+              "max": 66996
+            },
+            "flat_scan": {
+              "n": 8,
+              "median": 87855.5,
+              "p90": 107112,
+              "p95": 107112,
+              "p99": 107112,
+              "min": 85851,
+              "max": 107112
+            }
+          }
+        },
+        {
+          "case": "frequent_fire",
+          "steps": 4098,
+          "arrivals": 32768,
+          "peak_live": 135,
+          "mean_live_before_consume": 73.48,
+          "fires": 179,
+          "expired": 11461,
+          "consumed": 21307,
+          "wake_only_calls": 2,
+          "expiry_steps": 3329,
+          "both": 3328,
+          "arrival_only": 767,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 809.8258296730112,
+              "p90": 811.2591508052709,
+              "p95": 816.5271473889702,
+              "p99": 816.5271473889702,
+              "min": 805.5309297218155,
+              "max": 816.5271473889702
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 1021.4965226939971,
+              "p90": 1028.4826134699854,
+              "p95": 1036.5407515861395,
+              "p99": 1036.5407515861395,
+              "min": 1017.1857003416301,
+              "max": 1036.5407515861395
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 884.0652757442655,
+              "p90": 887.4446071254271,
+              "p95": 891.2738530990728,
+              "p99": 891.2738530990728,
+              "min": 880.0239751098096,
+              "max": 891.2738530990728
+            }
+          },
+          "gain_vs_tree": 1.2613780460749857,
+          "gain_vs_flat": 1.0916733491956294
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 767,
+              "median": 811,
+              "p90": 1082,
+              "p95": 1132,
+              "p99": 1242,
+              "min": 601,
+              "max": 9658
+            },
+            "tree_scan": {
+              "n": 767,
+              "median": 972,
+              "p90": 1162,
+              "p95": 1203,
+              "p99": 1302,
+              "min": 601,
+              "max": 10008
+            },
+            "flat_scan": {
+              "n": 767,
+              "median": 531,
+              "p90": 712,
+              "p95": 762,
+              "p99": 912,
+              "min": 381,
+              "max": 1282
+            }
+          }
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "arrival_expiry",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 3151,
+              "median": 882,
+              "p90": 1032,
+              "p95": 1092,
+              "p99": 1232,
+              "min": 641,
+              "max": 11281
+            },
+            "tree_scan": {
+              "n": 3151,
+              "median": 1122,
+              "p90": 1282,
+              "p95": 1333,
+              "p99": 1452,
+              "min": 801,
+              "max": 9978
+            },
+            "flat_scan": {
+              "n": 3151,
+              "median": 761,
+              "p90": 972,
+              "p95": 1031,
+              "p99": 1173,
+              "min": 481,
+              "max": 11301
+            }
+          }
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "fire",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 179,
+              "median": 1563,
+              "p90": 1713,
+              "p95": 1753,
+              "p99": 1944,
+              "min": 892,
+              "max": 10731
+            },
+            "tree_scan": {
+              "n": 179,
+              "median": 1834,
+              "p90": 1974,
+              "p95": 2034,
+              "p99": 2204,
+              "min": 1163,
+              "max": 2425
+            },
+            "flat_scan": {
+              "n": 179,
+              "median": 6222,
+              "p90": 6752,
+              "p95": 8967,
+              "p99": 9418,
+              "min": 2855,
+              "max": 10059
+            }
+          }
+        },
+        {
+          "latency_case": "frequent_fire",
+          "kind": "wake_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 141,
+              "p90": 141,
+              "p95": 141,
+              "p99": 141,
+              "min": 141,
+              "max": 141
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 140,
+              "p90": 140,
+              "p95": 140,
+              "p99": 140,
+              "min": 140,
+              "max": 140
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 140,
+              "p90": 140,
+              "p95": 140,
+              "p99": 140,
+              "min": 140,
+              "max": 140
+            }
+          }
+        },
+        {
+          "case": "dense_refractory",
+          "steps": 8194,
+          "arrivals": 32768,
+          "peak_live": 4096,
+          "mean_live_before_consume": 2049.5,
+          "fires": 9,
+          "expired": 0,
+          "consumed": 32768,
+          "wake_only_calls": 2,
+          "expiry_steps": 0,
+          "both": 0,
+          "arrival_only": 8184,
+          "ns_per_step": {
+            "incremental": {
+              "n": 11,
+              "median": 454.9453258481816,
+              "p90": 461.6959970710276,
+              "p95": 462.3218208445204,
+              "p99": 462.3218208445204,
+              "min": 443.11813522089335,
+              "max": 462.3218208445204
+            },
+            "tree_scan": {
+              "n": 11,
+              "median": 2888.566756163046,
+              "p90": 2909.5544300707834,
+              "p95": 2957.0065901879425,
+              "p99": 2957.0065901879425,
+              "min": 2823.022211374176,
+              "max": 2957.0065901879425
+            },
+            "flat_scan": {
+              "n": 11,
+              "median": 3523.5057359043203,
+              "p90": 3530.9214059067613,
+              "p95": 3592.637661703686,
+              "p99": 3592.637661703686,
+              "min": 3502.5778618501345,
+              "max": 3592.637661703686
+            }
+          },
+          "gain_vs_tree": 6.349261311296516,
+          "gain_vs_flat": 7.744899300449432
+        },
+        {
+          "latency_case": "dense_refractory",
+          "kind": "arrival_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 8184,
+              "median": 481,
+              "p90": 611,
+              "p95": 671,
+              "p99": 902,
+              "min": 300,
+              "max": 42360
+            },
+            "tree_scan": {
+              "n": 8184,
+              "median": 2846,
+              "p90": 5751,
+              "p95": 6242,
+              "p99": 8496,
+              "min": 361,
+              "max": 76064
+            },
+            "flat_scan": {
+              "n": 8184,
+              "median": 3356,
+              "p90": 5761,
+              "p95": 6082,
+              "p99": 6332,
+              "min": 301,
+              "max": 48011
+            }
+          }
+        },
+        {
+          "latency_case": "dense_refractory",
+          "kind": "fire",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 9,
+              "median": 36529,
+              "p90": 53201,
+              "p95": 53201,
+              "p99": 53201,
+              "min": 1684,
+              "max": 53201
+            },
+            "tree_scan": {
+              "n": 9,
+              "median": 35387,
+              "p90": 44063,
+              "p95": 44063,
+              "p99": 44063,
+              "min": 972,
+              "max": 44063
+            },
+            "flat_scan": {
+              "n": 9,
+              "median": 239691,
+              "p90": 255711,
+              "p95": 255711,
+              "p99": 255711,
+              "min": 1784,
+              "max": 255711
+            }
+          }
+        },
+        {
+          "latency_case": "dense_refractory",
+          "kind": "wake_only",
+          "ns_instrumented": {
+            "incremental": {
+              "n": 1,
+              "median": 270,
+              "p90": 270,
+              "p95": 270,
+              "p99": 270,
+              "min": 270,
+              "max": 270
+            },
+            "tree_scan": {
+              "n": 1,
+              "median": 160,
+              "p90": 160,
+              "p95": 160,
+              "p99": 160,
+              "min": 160,
+              "max": 160
+            },
+            "flat_scan": {
+              "n": 1,
+              "median": 201,
+              "p90": 201,
+              "p95": 201,
+              "p99": 201,
+              "min": 201,
+              "max": 201
+            }
+          }
+        }
+      ],
+      "verification": [
+        "FAULTS,ok",
+        "VERIFY,steady_1,16385,16384,1,1.000,0,16384,0,1,16384,16383,1",
+        "VERIFY,steady_8,16392,16384,8,7.996,0,16384,0,8,16384,16376,8",
+        "VERIFY,steady_32,16416,16384,32,31.938,0,16384,0,32,16384,16352,32",
+        "VERIFY,steady_64,16448,16384,64,63.751,0,16384,0,64,16384,16320,64",
+        "VERIFY,steady_256,16640,16384,256,252.062,0,16384,0,256,16384,16128,256",
+        "VERIFY,steady_1024,17408,16384,1024,963.765,0,16384,0,1024,16384,15360,1024",
+        "VERIFY,steady_4096,20480,16384,4096,3276.800,0,16384,0,4096,16384,12288,4096",
+        "VERIFY,sparse,16384,8192,1,0.500,0,8192,0,8192,8192,0,8192",
+        "VERIFY,mixed_batch,4338,32768,276,254.098,0,32768,0,2290,3027,737,1311",
+        "VERIFY,cluster_expiry,520,32768,4096,2048.000,0,32768,0,8,8,0,512",
+        "VERIFY,frequent_fire,4098,32768,135,73.480,179,11461,21307,2,3329,3328,767",
+        "VERIFY,dense_refractory,8194,32768,4096,2049.500,9,0,32768,2,0,0,8184"
+      ],
+      "rss": [
+        "cluster_expiry.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 6036",
+        "cluster_expiry.incremental.rss.txt:\tMaximum resident set size (kbytes): 6060",
+        "cluster_expiry.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 6216",
+        "dense_refractory.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 7044",
+        "dense_refractory.incremental.rss.txt:\tMaximum resident set size (kbytes): 6984",
+        "dense_refractory.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 7092",
+        "steady_1.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 7936",
+        "steady_1.incremental.rss.txt:\tMaximum resident set size (kbytes): 7924",
+        "steady_1.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 7828",
+        "steady_4096.flat_scan.rss.txt:\tMaximum resident set size (kbytes): 8364",
+        "steady_4096.incremental.rss.txt:\tMaximum resident set size (kbytes): 8340",
+        "steady_4096.tree_scan.rss.txt:\tMaximum resident set size (kbytes): 8360"
+      ]
+    }
+  ]
+}
