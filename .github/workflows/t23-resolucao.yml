@@ -1,0 +1,171 @@
+name: EMERGENCE · T23 · Resolução temporotopológica efetiva (espaço, tempo, atraso, integrado, magnitude)
+# PROTOCOLO-T23-RESOLUCAO-TEMPOROTOPOLOGICA.md (16/12/2026). Auditoria; não altera motor, uint.rs, predicados nem versões.
+# Orçamento fixado ANTES da medição: por run, 2 jobs x86 (ubuntu-24.04) e 2 ARM (ubuntu-24.04-arm), ordem
+# forward/reverse; 1 run de medição e no máximo 1 extra só se os modelos de CPU não formarem pares. Runs reprovadas
+# por erro da própria bancada (compilação, verificador) são registradas e não contam como medição.
+# Toda compilação, smoke test, traço e verificação roda aqui (nenhuma execução local).
+on:
+  push:
+    branches: [claude/t23-resolucao]
+    paths:
+      - .github/workflows/t23-resolucao.yml
+      - auditoria/benchmarks/t23.rs
+      - auditoria/benchmarks/t23-oraculo.py
+permissions:
+  contents: read
+env:
+  RUST_VERSION: "1.97.0"
+  RUSTFLAGS_FIXOS: "-C opt-level=2"
+  SHA_H2CONST: efd9832eb05dd1755298d5efffaa4e1bda1d68effcc9fa379ef2a2fa90595a61
+  SHA_LIMITES: 36f827a96582291983e478698c121580f5544169259fa0376682b04b44c07c7a
+  ZIP504: auditoria/evidencias/2026-12-16-cg/49794876348-cr-ubuntu-24.04-forward.zip
+  SHA_ZIP504: 5e006b979d5540517011a6d254995768d6b1e0796e9d283fa1cddd3989465e48
+jobs:
+  medir:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, order: forward, rep: a}
+          - {runner: ubuntu-24.04, order: reverse, rep: b}
+          - {runner: ubuntu-24.04-arm, order: forward, rep: a}
+          - {runner: ubuntu-24.04-arm, order: reverse, rep: b}
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain fixa
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v rustup || { curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+      - name: Preparação (fontes reutilizadas sem edição, limites com hash fixado, fonte física, compilação)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          out="$RUNNER_TEMP/t23";mkdir -p "$out/w"
+          B=auditoria/benchmarks
+          git rev-parse HEAD > "$out/revisao.txt"
+          { rustup run "$RUST_VERSION" rustc -vV; echo "flags: $RUSTFLAGS_FIXOS"; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; nproc; free -m; } > "$out/ambiente.txt"
+          cp $B/{t23.rs,t23-oraculo.py,t21-oraculo.py,t21-geometria.rs,t21-escalas-locais.rs,cg-geometria.rs,cg-limites.py} auditoria/nucleo-local/uint.rs "$out/w/"
+          cp .github/workflows/t23-resolucao.yml "$out/"
+          echo "$SHA_ZIP504  $ZIP504" | sha256sum -c -
+          python3 -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);[open(sys.argv[2]+'/'+n,'wb').write(z.read(n)) for n in ('cr-atraso.csv','atraso-cr.csv')]" "$ZIP504" "$out/w"
+          cd "$out/w"
+          sha256sum t23.rs t23-oraculo.py t21-oraculo.py t21-geometria.rs t21-escalas-locais.rs cg-geometria.rs cg-limites.py uint.rs cr-atraso.csv atraso-cr.csv | tee ../fontes.sha256
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn escalas_main()/' t21-escalas-locais.rs > escalas.rs
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn cg_main()/' cg-geometria.rs > cgmod.rs
+          python3 cg-limites.py gen | tee ../resumo.jsonl
+          echo "$SHA_H2CONST  h2const.rs" | sha256sum -c -
+          echo "$SHA_LIMITES  limites.json" | sha256sum -c -
+          python3 -c "import json;L=json.load(open('limites.json'));assert (L['E2_D64'],L['E2_D128'])==(796,1295441),L"
+          python3 t23-oraculo.py gen | tee -a ../resumo.jsonl
+          cp manifesto.json ../manifesto-fonte.json
+          R="rustup run $RUST_VERSION rustc --edition=2021 $RUSTFLAGS_FIXOS"
+          $R t23.rs -o t23 2> ../compilacao.txt || { cat ../compilacao.txt; exit 1; }
+          $R -C overflow-checks=on t23.rs -o t23-ovf 2> ../compilacao-ovf.txt || { cat ../compilacao-ovf.txt; exit 1; }
+          $R --emit asm t23.rs -o ../t23.s 2> /dev/null || true
+          grep -c warning ../compilacao.txt || true
+      - name: Traços (release e overflow-checks; devem ser idênticos)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t23/w";mkdir -p ../tracos
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          for b in t23 t23-ovf; do
+            s=""; [ "$b" = t23-ovf ] && s="-ovf"
+            taskset -c "$cpu" ./$b geo fx/a.csv > ../tracos/a$s.csv 2> ../tracos/controles$s.txt
+            taskset -c "$cpu" ./$b tempo fx/b.csv > ../tracos/b$s.csv
+            taskset -c "$cpu" ./$b atraso-cam fx/c.csv > ../tracos/c$s.csv
+            taskset -c "$cpu" ./$b integrado fx/d.csv > ../tracos/d$s.csv
+            taskset -c "$cpu" ./$b tempo fx/e.csv > ../tracos/e$s.csv
+            taskset -c "$cpu" ./$b atraso504 cr-atraso.csv > ../tracos/atraso504$s.csv
+          done
+          cat ../tracos/controles.txt
+          for x in a b c d e atraso504; do cmp ../tracos/$x.csv ../tracos/$x-ovf.csv; echo "{\"kind\":\"overflow-checks\",\"traco\":\"$x\",\"identico\":true}" | tee -a ../resumo.jsonl; done
+          cmp ../tracos/atraso504.csv atraso-cr.csv && echo '{"kind":"regressao-504","identico_ao_preservado":true}' | tee -a ../resumo.jsonl
+          wc -l ../tracos/*.csv | tee -a ../ambiente.txt
+      - name: Verificação (eixo A obrigatório falha o job; eixo B registrado)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t23/w"
+          st=0
+          for x in a b c d e; do
+            set +e; python3 t23-oraculo.py verify-$x ../tracos/$x.csv > ../verifica-$x.jsonl; r=$?; set -e
+            grep -E '"kind": "aceite-' ../verifica-$x.jsonl | tee -a ../resumo.jsonl || true
+            [ "$r" = 0 ] || { echo "verify-$x reprovado ($r)"; tail -5 ../verifica-$x.jsonl; st=1; }
+          done
+          exit $st
+      - name: Custo (§10; afinidade a uma CPU)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t23/w"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          echo "afinidade: cpu $cpu" >> ../ambiente.txt
+          if command -v /usr/bin/time >/dev/null; then tm="/usr/bin/time -v -o ../rss.txt"; else tm=""; echo "sem /usr/bin/time" > ../rss.txt; fi
+          taskset -c "$cpu" $tm ./t23 bench fx/a.csv fx/c.csv fx/d.csv "$ORDER" > "../perf-${{ matrix.runner }}-${{ matrix.rep }}.csv"
+          python3 t23-oraculo.py perf ../perf-*.csv > ../desempenho.jsonl
+          grep -E '"grupo": "100pm:envelope' ../desempenho.jsonl | head -5 || true
+      - name: Hashes das evidências
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/t23" && rm -f w/t23 w/t23-ovf
+          find . -type f ! -name evidencias.sha256 -print0 | sort -z | xargs -0 sha256sum > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t23-${{ matrix.runner }}-${{ matrix.rep }}
+          path: ${{ runner.temp }}/t23
+          if-no-files-found: error
+  comparar:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: t23-*
+          path: art
+      - name: Mesma fonte, mesmos traços e mesmas verificações nos quatro jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 - <<'PY' | tee out/comparacao.jsonl
+          import hashlib,json,sys,re
+          from pathlib import Path
+          JOBS={f"t23-ubuntu-24.04-{r}" for r in "ab"}|{f"t23-ubuntu-24.04-arm-{r}" for r in "ab"}
+          FILES=["fontes.sha256","manifesto-fonte.json","w/h2const.rs","w/limites.json"]+[f"w/fx/{x}.csv" for x in "abcde"]+\
+                [f"w/fonte/{x}.json" for x in "abcde"]+[f"tracos/{x}{s}.csv" for x in ("a","b","c","d","e","atraso504") for s in ("","-ovf")]+\
+                [f"verifica-{x}.jsonl" for x in "abcde"]
+          found=[p.name for p in Path("art").iterdir() if p.is_dir()]
+          problems=[] if set(found)==JOBS else [f"artefatos {sorted(found)} != {sorted(JOBS)}"]
+          h={}
+          for j in sorted(set(found)&JOBS):
+              amb=(Path("art")/j/"ambiente.txt").read_text(errors="replace")
+              m=re.search(r"Model name:\s*(.+)",amb);print(json.dumps(dict(kind="cpu",job=j,model=m.group(1).strip() if m else "?")))
+              for f in FILES:
+                  p=Path("art")/j/f
+                  if not p.exists():problems.append(f"{j}: falta {f}");continue
+                  h.setdefault(f,{})[j]=hashlib.sha256(p.read_bytes()).hexdigest()
+          for f,v in h.items():
+              ok=len(v)==len(JOBS) and len(set(v.values()))==1
+              if not ok:problems.append(f"{f}: {len(v)} jobs, {len(set(v.values()))} hashes")
+              print(json.dumps(dict(kind="cross-job",file=f,identical=ok,sha256=sorted(set(v.values())))))
+          print(json.dumps(dict(kind="cross-job-check",ok=not problems,problems=problems)))
+          if problems:sys.exit("comparação reprovada")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t23-comparacao
+          path: out
