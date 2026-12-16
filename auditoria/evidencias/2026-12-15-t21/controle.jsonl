@@ -1,0 +1,4 @@
+{"kind": "exact_rescue", "cases": 1321, "direct_reject": 154, "still_rejected": 14, "rescued": 140, "by_scale": {"1000000": {"direct_reject": 146, "still_rejected": 6, "rescued": 140}, "1": {"direct_reject": 8, "still_rejected": 8}}}
+{"kind": "aabb_perf", "scale": 1, "integer_ns": 9.913662037037037, "float_ns": 7.572824074074074, "int_over_float": 1.3097644431116038, "eligible": 432, "total": 432}
+{"kind": "aabb_perf", "scale": 1000, "integer_ns": 9.924962794229309, "float_ns": 7.598197418375095, "int_over_float": 1.3056115895289875, "eligible": 439, "total": 440}
+{"kind": "aabb_perf", "scale": 1000000, "integer_ns": 9.940292237442922, "float_ns": 7.612022831050228, "int_over_float": 1.3069738236175694, "eligible": 438, "total": 440}
