@@ -128,6 +128,15 @@
 - **Estado:** caracterizado em bancada; **nada adotado**.
 - **Para alegar:** buscar atrasos fora da grade e transporte de resíduo em simuladores orientados a eventos; formalizar o limite de 2,23 q.
 
+## 13. Guiamento por rede de Ustr e aceite por marcas temporais (proposta do responsável, 16/12/2026)
+- **Proposta (responsável):** as Upros de origens que dispararam juntas crescem liberando glutamato; a rede de Ustr capta esse glutamato e propaga sinal em idas e vindas, com o que localiza a direção das Upros; a rede libera, junto à Uint candidata, glutamato na concentração correspondente à idade atual do glutamato liberado pelas Upros; a Uint responde com ITS, que também viaja pela rede; os sinais passam a ser dirigidos e guiam as Upros até a Uint, que não se desloca; quando as Upros já estão perto, a rede deixa de interferir; sem Uint pronta no caminho entre as Upros, as Ustr a criam. No toque, as marcas (glutamato da ponta, ITS da Uint) são comparadas pelas próprias unidades (decaimento semelhante sob decaimento padronizado → aceite).
+- **Diferenças em relação ao registrado:** o piloto V20.3 repassa intensidade escalar sem idas e vindas e aceita com "marcas válidas" sem comparar decaimento; a decisão de 8/12 cria a Uint "na direção do ponto que detectou o sinal", não "entre as Upros".
+- **Precedente NB lido em texto integral:** Hung e Colicos (2008), *PLoS ONE* 3(11): e3692 — em cultura de hipocampo de rato, cones de crescimento se orientam para regiões de atividade neuronal; acima de ~120 µm isso dependeu da propagação de ondas de Ca²⁺ entre astrócitos (bloqueio por carbenoxolona); a orientação foi bloqueada por CNQX (receptores não NMDA). Não descreve idas e vindas nem localização de direção pela rede; não testou formação de sinapse; só in vitro; não encontrei replicação.
+- **Outros achados (só resumos):** cones de crescimento liberam transmissor antes de haver sinapse; cones viram em gradiente de glutamato (Zheng, Wan e Poo, 1996); glutamato local induz espinha nova no dendrito alvo (Kwon e Sabatini, 2011); sinapses excitatórias se formam em número normal sem liberação vesicular (Munc13-1/2 nocaute).
+- **Novo, se houver:** guiamento por rede de Ustr com localização de direção por idas e vindas e reemissão com concentração preservando idade; aceite por comparação local de decaimento. Não encontrei precedente para essas partes. Confiança na novidade: **baixa** (busca curta).
+- **Estado:** proposta conceitual; **nada implementado**.
+- **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
+
 ## Pendências de busca (antes de cada artigo)
 1. Revisão sistemática para o motor constitutivo (criação por coincidência com atraso como conteúdo).
 2. Neuromodulação espacial em redes que aprendem (difusão física como terceiro fator).
@@ -141,3 +150,4 @@
 - Potjans, W., Morrison, A., e Diesmann, M. (2010). Enabling functional neural circuit simulations with distributed computing of neuromodulated plasticity. *Frontiers in Computational Neuroscience* 4, 141.
 - Tadros, T., Krishnan, G. P., Ramyaa, R., e Bazhenov, M. (2022). Sleep-like unsupervised replay reduces catastrophic forgetting in artificial neural networks. *Nature Communications* 13, 7742.
 - Zubler, F., e Douglas, R. (2009). A framework for modeling the growth and development of neurons and networks. *Frontiers in Computational Neuroscience* 3, 25.
+- Hung, J., e Colicos, M. A. (2008). Astrocytic Ca2+ waves guide CNS growth cones to remote regions of neuronal activity. *PLoS ONE* 3(11), e3692. (texto integral)
