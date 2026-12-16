@@ -1,6 +1,6 @@
 # EMERGENCE — execução pré-revisão
 
-**Progresso: 22/70 critérios fechados no escopo escalonado: A (T01–T06), B (T07–T17, componente Uint local em escala exata instrumental) T18–T21 (caracterizações temporal, dimensional, de magnitude/limiar e geometria local, sem seleção oficial de resolução) e T22 (compilador e substratos em CPU).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
+**Progresso: 22/70 critérios fechados no escopo escalonado: A (T01–T06), B (T07–T17, componente Uint local em escala exata instrumental), T18–T21 (caracterizações temporal, dimensional, de magnitude/limiar e geometria local, sem seleção oficial de resolução) e T22 (compilador e substratos em CPU).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
 
 | Critério | Situação | Evidência e próximo passo |
 |---|---|---|
