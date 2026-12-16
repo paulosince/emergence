@@ -1,0 +1,67 @@
+name: EMERGENCE · T21 precisao espacial
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-t21-geometria.yml, auditoria/benchmarks/t21-geometria.rs, auditoria/benchmarks/t21-oraculo.py]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comparar geometria local e custo
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t21-geometria"
+          mkdir -p "$out"
+          cp auditoria/benchmarks/t21-geometria.rs auditoria/benchmarks/t21-oraculo.py "$out/"
+          git rev-parse HEAD > "$out/revisao.txt"
+          git fetch --depth=1 origin 0e512180f461338ddb34a011b6e8dcf569d90e6e
+          git worktree add --detach "$RUNNER_TEMP/v204-t21" FETCH_HEAD
+          native="$RUNNER_TEMP/v204-t21/toy-experiments/v20/rodada-oficial/cpros/rodar.mjs"
+          cp "$native" "$out/rodar-referencia.mjs"
+          { rustc -vV; python3 --version; node -v; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; } > "$out/ambiente.txt"
+          cd "$out"
+          python3 t21-oraculo.py gen | tee resumo.jsonl
+          cat > node-fixture.mjs <<'JS'
+          import fs from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          const {segdist}=await import(pathToFileURL(process.argv[2]).href);
+          const d=new DataView(new ArrayBuffer(8));
+          console.log("case,bits,collision");
+          for(const line of fs.readFileSync("fixtures.csv","utf8").trim().split("\n")){
+            const [name,profile,scale,pad,...coords]=line.split(",");
+            const s=Number(scale),r=Number(pad)/s;
+            const x=coords.map(v=>Number(v)/s);
+            const p=Array.from({length:4},(_,i)=>x.slice(3*i,3*i+3));
+            const q=segdist(...p);d.setFloat64(0,q,false);
+            console.log([name,d.getBigUint64(0,false).toString(),Number(q<r*r)].join(","));
+          }
+          JS
+          node node-fixture.mjs "$native" > node.csv
+          rustc --edition=2021 -C opt-level=2 t21-geometria.rs -o bancada
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./bancada trace fixtures.csv > trace.csv
+          python3 t21-oraculo.py verify | tee -a resumo.jsonl
+          taskset -c "$cpu" ./bancada bench fixtures.csv "$ORDER" > perf.csv
+          python3 t21-oraculo.py perf | tee -a resumo.jsonl
+          rm bancada
+          sha256sum *.rs *.py *.mjs *.csv *.json *.jsonl *.txt > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t21-geometria-${{ matrix.order }}
+          path: ${{ runner.temp }}/t21-geometria
+          if-no-files-found: error
