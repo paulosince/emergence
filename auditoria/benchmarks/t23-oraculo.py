@@ -540,7 +540,7 @@ def verify_a(trace):
     A=json.loads(Path("fonte/a.json").read_text());C={c["id"]:c for c in A["casos"]};TR={t["id"]:t for t in A["trajetorias"]}
     T,dup=ler_trace(trace);viol=[];fxs={}
     for l in open("fx/a.csv"):
-        x=l.rstrip("\n").split(",");fxs[x[0]]=(x[1],int(x[3]),[[int(v) for v in x[4+3*i:7+3*i]] for i in range(4)))
+        x=l.rstrip("\n").split(",");fxs[x[0]]=(x[1],int(x[3]),[[int(v) for v in x[4+3*i:7+3*i]] for i in range(4)])
     if dup:viol.append(("ids","duplicados",dup[:5]))
     falt=set(fxs)-set(T);extra=set(T)-set(fxs)
     if falt or extra:viol.append(("cobertura","faltam/sobram",[len(falt),len(extra),sorted(falt)[:3],sorted(extra)[:3]]))
@@ -831,8 +831,9 @@ def verify_c(trace):
                 if X<Lq[j-1]:t["antecipa_vs_geometria_quantizada"]+=1
                 elif X<Hq[j-1]:
                     L2,H2=prefixo_q(Qs[:j],q,p,1024)
-                    if X<L2[-1]:t["antecipa_vs_geometria_quantizada"]+=1
-                    elif X<H2[-1]:t["inconclusivo_q"]+=1
+                    X2=n*p<<1024
+                    if X2<L2[-1]:t["antecipa_vs_geometria_quantizada"]+=1
+                    elif X2<H2[-1]:t["inconclusivo_q"]+=1
                 Y=a<<B
                 if Y<Lf[j-1]:t["antecipa_vs_fisico"]+=1
                 elif Y<Hf[j-1]:
