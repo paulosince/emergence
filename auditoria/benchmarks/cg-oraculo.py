@@ -183,8 +183,8 @@ def load_fx(files):
             fx[r[0]]=(r[1],int(r[3]),[x[i:i+3] for i in range(0,12,3)])
     return fx,raw
 
-DEC=("E","H","E2","H2","H2E2")
-PATHS={"E":{"1","2"},"H":{"0","1","2"},"E2":{"1","2","3","4"},"H2":{"0","1","2"},"H2E2":{"0","1","2","3","4"}}
+DEC=("E","H","E2","H2","H2E2","SEL")
+PATHS={"E":{"1","2"},"H":{"0","1","2"},"E2":{"1","2","3","4"},"H2":{"0","1","2"},"H2E2":{"0","1","2","3","4"},"SEL":{"0","1","2","3","4"}}
 PATHNAME={"0":"filtro","1":"i128_checked","2":"512","3":"i64_provado","4":"i128_provado"}
 
 def verify(trace):
@@ -323,7 +323,7 @@ def perf(files):
             row=dict(kind="perf",grupo=g,n=meta[(g,next(iter(d)))][0],rotas=routes.get(g,{}))
             for m,s in d.items():row[m]=s
             med=lambda m:d[m]["mediana_ns"] if m in d else None
-            for a,b in (("E","E2"),("E","H"),("H","H2"),("E2","H2"),("E2","H2E2"),("E","H2"),("H2E2","F"),("E2","F"),("Fc","F")):
+            for a,b in (("E","E2"),("E","H"),("H","H2"),("E2","H2"),("E2","H2E2"),("E","H2"),("H2E2","F"),("E2","F"),("Fc","F"),("E","SEL"),("E2","SEL"),("SEL","F")):
                 if med(a) and med(b):row[f"{a}/{b}"]=med(a)/med(b)
             print(json.dumps(row))
 

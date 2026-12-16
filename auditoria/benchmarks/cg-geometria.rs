@@ -227,6 +227,14 @@ fn h2_filtro(p:[P;4],pad:i64)->Option<Ordering>{
     Some(best)
 }
 fn cg_h2(p:[P;4],pad:i64)->(R<Ordering>,u8){if pad<0{return (Err(()),9)}match h2_filtro(p,pad){Some(o)=>(Ok(o),0),None=>cg_exact(p,pad)}}
+// SEL (continuidade §5, variante explícita, não adotada): seleção por faixa PROVADA de D, sem alterar respostas:
+// D <= E2_D64 -> i64 provado; D <= E2_D128 -> i128 provado; senão filtro estático H2 -> E. Custo do seletor incluído.
+fn cg_sel(p:[P;4],pad:i64)->(R<Ordering>,u8){
+    if pad<0{return (Err(()),9)}
+    let (_,d)=caixa(&p,pad);
+    if d<=E2_D128{return cg_e2(p,pad)}
+    match h2_filtro(p,pad){Some(o)=>(Ok(o),0),None=>cg_exact(p,pad)}
+}
 fn cg_h2e2(p:[P;4],pad:i64)->(R<Ordering>,u8){if pad<0{return (Err(()),9)}match h2_filtro(p,pad){Some(o)=>(Ok(o),0),None=>cg_e2(p,pad)}}
 
 // ---------------- Contador de alocações (alocações dentro do laço cronometrado) ----------------
@@ -251,6 +259,7 @@ fn rss_kb()->String{fs::read_to_string("/proc/self/status").ok().and_then(|s|s.l
 #[no_mangle] #[inline(never)] fn cgb_e2(p:&[P;4],r:i64)->i8{code(cg_e2(*p,r).0)}
 #[no_mangle] #[inline(never)] fn cgb_h2(p:&[P;4],r:i64)->i8{code(cg_h2(*p,r).0)}
 #[no_mangle] #[inline(never)] fn cgb_h2e2(p:&[P;4],r:i64)->i8{code(cg_h2e2(*p,r).0)}
+#[no_mangle] #[inline(never)] fn cgb_sel(p:&[P;4],r:i64)->i8{code(cg_sel(*p,r).0)}
 #[no_mangle] #[inline(never)] fn cgb_hfiltro(p:&[P;4],r:i64)->i8{filtro(*p,r).map(n).unwrap_or(6)}
 #[no_mangle] #[inline(never)] fn cgb_h2filtro(p:&[P;4],r:i64)->i8{h2_filtro(*p,r).map(n).unwrap_or(6)}
 #[no_mangle] #[inline(never)] fn cgb_i128_checked_mul(a:i128,b:i128)->Option<i128>{a.checked_mul(b)}
@@ -267,7 +276,7 @@ fn controls2(){
         let cs:Vec<P>=(0..8).map(|m|[(m&1) as i64*d,((m>>1)&1) as i64*d,((m>>2)&1) as i64*d]).collect();
         for a in &cs{for b in &cs{for c in &cs{for e in &cs{for pad in [0,1,d/2,d]{
             let p=[*a,*b,*c,*e];let x=code(exact512(p,pad));
-            assert_eq!(code(cg_e2(p,pad).0),x);assert_eq!(code(cg_h2e2(p,pad).0),x);assert_eq!(code(cg_h2(p,pad).0),x);k+=1;
+            assert_eq!(code(cg_e2(p,pad).0),x);assert_eq!(code(cg_h2e2(p,pad).0),x);assert_eq!(code(cg_h2(p,pad).0),x);assert_eq!(code(cg_sel(p,pad).0),x);k+=1;
         }}}}}
     }
     assert_eq!(cgb_i128_checked_mul(i128::MAX,2),None);assert_eq!(cgb_i128_wrapping_mul(3,4),12);
@@ -276,14 +285,14 @@ fn controls2(){
 }
 
 fn cg_trace(cases:&[Case]){
-    println!("case,F,E,E_path,H,H_path,E2,E2_path,H2,H2_path,H2E2,H2E2_path,aabb_int,aabb_ticks");
+    println!("case,F,E,E_path,H,H_path,E2,E2_path,H2,H2_path,H2E2,H2E2_path,SEL,SEL_path,aabb_int,aabb_ticks");
     for c in cases{
         let (e,ep)=cg_exact(c.p,c.pad);let (h,hp)=cg_hybrid(c.p,c.pad);
-        let (e2,e2p)=cg_e2(c.p,c.pad);let (h2,h2p)=cg_h2(c.p,c.pad);let (x,xp)=cg_h2e2(c.p,c.pad);
+        let (e2,e2p)=cg_e2(c.p,c.pad);let (h2,h2p)=cg_h2(c.p,c.pad);let (x,xp)=cg_h2e2(c.p,c.pad);let (sl,slp)=cg_sel(c.p,c.pad);
         let (t,r)=ticks(c);
         let ai=aabb(c.p,c.pad).map(|x|x as i8).unwrap_or(9);
         let af=if c.pad<0{9}else{aabbf(t,r) as i8};
-        println!("{},{},{},{},{},{},{},{},{},{},{},{},{},{}",c.name,cg_float(c),code(e),ep,code(h),hp,code(e2),e2p,code(h2),h2p,code(x),xp,ai,af);
+        println!("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",c.name,cg_float(c),code(e),ep,code(h),hp,code(e2),e2p,code(h2),h2p,code(x),xp,code(sl),slp,ai,af);
     }
 }
 
@@ -294,12 +303,12 @@ fn lote(mode:&str,sel:&[Q],fsel:&[QF],loops:usize)->(u128,u64,u64){
     macro_rules! run{($f:ident,$v:expr)=>{for _ in 0..loops{for (p,r) in $v.iter(){dig+=(black_box($f(black_box(p),*r))+1) as u64;}}}}
     match mode{
         "nada"=>run!(cgb_nada,sel),"F"=>run!(cgb_f,fsel),"Fc"=>run!(cgb_fc,sel),"AABB"=>run!(cgb_aabb,sel),
-        "E"=>run!(cgb_e,sel),"H"=>run!(cgb_h,sel),"E2"=>run!(cgb_e2,sel),"H2"=>run!(cgb_h2,sel),"H2E2"=>run!(cgb_h2e2,sel),
+        "E"=>run!(cgb_e,sel),"H"=>run!(cgb_h,sel),"E2"=>run!(cgb_e2,sel),"H2"=>run!(cgb_h2,sel),"H2E2"=>run!(cgb_h2e2,sel),"SEL"=>run!(cgb_sel,sel),
         "Hfiltro"=>run!(cgb_hfiltro,sel),"H2filtro"=>run!(cgb_h2filtro,sel),_=>panic!("modo {mode}"),
     }
     (st.elapsed().as_nanos(),dig,aloc()-a0)
 }
-const DECISAO:[&str;5]=["E","H","E2","H2","H2E2"];
+const DECISAO:[&str;6]=["E","H","E2","H2","H2E2","SEL"];
 // 9 lotes; ordem dos modos rotacionada a cada lote (e invertida no job reverse); 1 lote de aquecimento descartado.
 fn medir(g:&str,sel:&[Q],modes:&[&str],reverse:bool,alvo:usize){
     if sel.is_empty(){return}
@@ -318,12 +327,12 @@ fn cg_bench(cases:&[Case],reverse:bool){
     println!("info,size_of_Q,{}",std::mem::size_of::<Q>());println!("info,size_of_QF,{}",std::mem::size_of::<QF>());
     println!("info,size_of_W,{}",std::mem::size_of::<W>());println!("info,size_of_T,{}",std::mem::size_of::<T>());
     println!("info,rss_inicio_kb,{}",rss_kb());
-    let all=["nada","F","Fc","AABB","E","H","E2","H2","H2E2"];
+    let all=["nada","F","Fc","AABB","E","H","E2","H2","H2E2","SEL"];
     let mut groups:Vec<String>=cases.iter().map(|c|c.profile.clone()).collect();groups.sort();groups.dedup();
     for g in &groups{
         let sel:Vec<Q>=cases.iter().filter(|c|&c.profile==g&&c.pad>=0).map(|c|(c.p,c.pad)).collect();
         for &(p,r) in &sel{
-            for (col,pth) in [("E",cg_exact(p,r).1),("H",cg_hybrid(p,r).1),("E2",cg_e2(p,r).1),("H2",cg_h2(p,r).1),("H2E2",cg_h2e2(p,r).1)]{
+            for (col,pth) in [("E",cg_exact(p,r).1),("H",cg_hybrid(p,r).1),("E2",cg_e2(p,r).1),("H2",cg_h2(p,r).1),("H2E2",cg_h2e2(p,r).1),("SEL",cg_sel(p,r).1)]{
                 ROTAS.with(|m|*m.borrow_mut().entry((g.clone(),col,pth)).or_insert(0)+=1);
             }
         }
@@ -335,9 +344,9 @@ fn cg_bench(cases:&[Case],reverse:bool){
     let estratos:Vec<(&str,Vec<Q>,Vec<&str>)>=vec![
         ("rota:E:i128_checked",filtra(&orig,|&(p,r):&Q|cg_exact(p,r).1==1),vec!["E","E2"]),
         ("rota:E:512",filtra(&orig,|&(p,r):&Q|cg_exact(p,r).1==2),vec!["E","E2"]),
-        ("rota:E2:i64_provado",filtra(&orig,|&(p,r):&Q|cg_e2(p,r).1==3),vec!["E2","E","H2E2"]),
-        ("rota:E2:i128_provado",filtra(&orig,|&(p,r):&Q|cg_e2(p,r).1==4),vec!["E2","E","H2E2"]),
-        ("rota:E2:recurso_E",filtra(&orig,|&(p,r):&Q|matches!(cg_e2(p,r).1,1|2)),vec!["E2","E"]),
+        ("rota:E2:i64_provado",filtra(&orig,|&(p,r):&Q|cg_e2(p,r).1==3),vec!["E2","E","H2E2","SEL"]),
+        ("rota:E2:i128_provado",filtra(&orig,|&(p,r):&Q|cg_e2(p,r).1==4),vec!["E2","E","H2E2","SEL"]),
+        ("rota:E2:recurso_E",filtra(&orig,|&(p,r):&Q|matches!(cg_e2(p,r).1,1|2)),vec!["E2","E","H2","SEL"]),
         ("rota:H:certifica",filtra(&orig,|&(p,r):&Q|cg_hybrid(p,r).1==0),vec!["H","Hfiltro","E"]),
         ("rota:H:inconclusivo",filtra(&orig,|&(p,r):&Q|cg_hybrid(p,r).1!=0),vec!["H","Hfiltro","E"]),
         ("rota:H2:certifica",filtra(&orig,|&(p,r):&Q|cg_h2(p,r).1==0),vec!["H2","H2filtro","E","E2","H2E2"]),
@@ -353,8 +362,8 @@ fn cg_bench(cases:&[Case],reverse:bool){
     let fbig:Vec<QF>=big.iter().map(|(p,r)|(p.map(|q|q.map(|x|x as f64)),*r as f64)).collect();
     println!("info,rss_depois_grande_f64_kb,{}",rss_kb());
     let dig_e:u64=big.iter().map(|&(p,r)|(code(cg_exact(p,r).0)+1) as u64).sum();
-    let modes=["F","E","E2","H","H2","H2E2"];
-    for rep in 0..3usize{for j in 0..6{let k=if reverse{5-j}else{j};let md=modes[(rep+k)%6];
+    let modes=["F","E","E2","H","H2","H2E2","SEL"];
+    for rep in 0..3usize{for j in 0..7{let k=if reverse{6-j}else{j};let md=modes[(rep+k)%7];
         let (ns,dig,al)=lote(md,&big,&fbig,1);
         if DECISAO.contains(&md){assert_eq!(dig,dig_e,"digest grande {md}")}
         println!("lot,grande:1e6,{md},{rep},{},1,{ns},{dig},{al}",big.len());
