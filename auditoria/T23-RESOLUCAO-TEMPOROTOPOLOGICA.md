@@ -1,7 +1,7 @@
 # T23 · Resolução temporotopológica efetiva
 
 **Data:** 16/12/2026 · **Execução:** Claude (Claudinha), conforme `PROTOCOLO-T23-RESOLUCAO-TEMPOROTOPOLOGICA.md` (branch `auditoria/arquitetura-v20`). Decisão vigente de Paulo: **E2**.
-**Estado:** executado; aguarda apreciação de Paulo. **Placar 21/70 inalterado.** Os subensaios T23-A a T23-E não são novos T.
+**Estado:** executado; aguarda apreciação de Paulo. Revisado em 16/12 para retirar sugestões de aceitar perda e de escolher entre suprimir e fabricar disparos (§6.1). **Placar 21/70 inalterado.** Os subensaios T23-A a T23-E não são novos T.
 **Branch:** `claude/t23-resolucao`, criada a partir de `9f9885d` (topo do PR #30, `claude/geometria-certificada`). O PR #30 está empilhado sobre o PR #29 (`claude/festive-fermat-iee0r9`, T22).
 **Bancada:** [oráculo e gerador](benchmarks/t23-oraculo.py), [bancada Rust](benchmarks/t23.rs) e [workflow](../.github/workflows/t23-resolucao.yml). A bancada usa o contrato `uint.rs` sem alteração, o predicado E2 de `cg-geometria.rs` e as constantes fixadas por hash.
 **Evidências:** [evidencias/2026-12-16-t23](evidencias/2026-12-16-t23): 10 ZIPs (duas tentativas da mesma run), `manifest.tsv`, `SHA256SUMS`, [agregados e scripts](evidencias/2026-12-16-t23/analise) e [figuras](evidencias/2026-12-16-t23/figuras).
@@ -14,18 +14,20 @@ Legenda:
 - **[derivação nossa]**: conta própria, não tirada da literatura e não revisada por terceiros.
 - **[hipótese]**: explicação não demonstrada.
 - **[limite]**: o que não foi coberto.
-- **[decisão]**: cabe a Paulo.
+- **[limite]** também marca limitações de representação que a implementação ainda não registra.
 
 ---
 
 ## 1. Resumo executivo
 
-| Pergunta | O que os testes mostram | Recomendação técnica (a decisão é de Paulo) |
+> **Revisão de 16/12/2026, após os imperativos de Paulo** (§6.1). A primeira versão deste relatório sugeria aceitar perdas por discretização e oferecia a escolha entre suprimir e fabricar disparos. Essas sugestões foram **retiradas**: ambas violam a autonomia representacional do Sdom, que é a propriedade investigada. Os resultados medidos não mudaram. Mudou a leitura deles: nenhuma escala testada está demonstrada suficiente.
+
+| Pergunta | O que os testes mostram | Leitura à luz dos imperativos |
 |---|---|---|
-| **Escala de tempo** | **[resultado]** Com 1 ns, todo disparo divergente vem de eventos construídos abaixo de 1 ns ou em meio quantum: sobreposições e separações de janela menores que o tick. Nos cenários aleatórios não houve disparo divergente em 1 ns; o erro de instante foi ≤ 3,3 ns. Refinar reduz as divergências, mas não as zera: 17 em 1 ns, 11 em 1 ps e 1 em 1 fs, e esse 1 é um caso de meio quantum construído na própria grade de 1 fs. Com `u64`, o tick não muda o custo, só o horizonte: 1 ns cobre 584 anos, 1 ps cobre 213 dias e 1 fs cobre 5,1 h. Um cenário de 1 ano já estoura a capacidade em 1 ps. | **Manter 1 ns.** Com espaço a 100 pm, o erro espacial de atraso (q_s/v = 100 ps a 1 m/s) já domina abaixo de ~100 ps. Um tick menor, sem refinar também o espaço, não ganha fidelidade e perde horizonte. |
-| **Escala espacial** | **[resultado]** No envelope V20.4 (1000 consultas), as decisões coincidem com a referência a partir de 10 nm. Nas famílias adversariais (fronteira, crescimento, translação fora da grade) há divergências até 10 pm e só zeram em 1 pm. Essas famílias põem deliberadamente diferenças abaixo do quantum, então nenhuma grade finita as resolve todas. Custo do E2 no envelope: 100 nm em i64 custa ≈ Float64 (23–38 ns); 10 nm–100 pm em i128 custa 66–99 ns; 10 pm custa 85–139 ns; 1 pm (rota E) custa 373–569 ns. | **Manter 100 pm.** Ela tem 100× de folga sobre a convergência do envelope e fica no mesmo patamar de custo i128 de 10 nm e 1 nm. 10 pm leva 37% do envelope para a rota E (+44% no x86); 1 pm custa 4,6–5,9× mais. 100 nm seria a mais barata, mas o envelope ainda diverge em 10/1000 casos. |
-| **Estratégia de atraso** | **[resultado]** Em 100 pm × 1 ns, a política `teto` (teto por segmento) nunca antecipa em relação à geometria quantizada, mas acumula até **+950 ticks** em caminhos de 1000 segmentos e depende da partição em **48/48** caminhos. A política `teto-sub` (resíduo em subticks ao longo do caminho) fica em **[−0,52; +1,86] ticks**, com dispersão por partição ≤ 1 tick (15/48). Ela também nunca antecipa a geometria quantizada, mas antecipa o físico em 185/13.350 chegadas (`teto`: 82). Custo por salto: 13,9 vs 23–25 ns. `piso` e `arred` antecipam muito. | **`teto-sub`**, se Paulo aceitar as antecipações de até 0,52 tick contra o físico, que vêm da quantização espacial e não do cálculo. Caso contrário, `teto`, sabendo que o erro cresce com o número de segmentos. |
-| **Escala de magnitude** | **[resultado]** Com entradas exatamente representáveis, a decisão é exata em qualquer escala. Em ×10⁶ e ×10⁹ só divergem entradas com resolução abaixo da escala (ε = 10⁻⁹, 10⁻¹², 1/(3·10⁹) e o caso de 1000 × 10⁻³ + 10⁻¹²). `teto` na magnitude **fabrica disparos** (3 × 1/3 dispara; o limiar estrito não dispara). Arredondar ao mais próximo ou para baixo **suprime disparos**. Em ×10⁹, um caso (2·10¹⁹) estoura o `u64`. | **Não decidir só pelo T23.** A escala tem de representar exatamente a resolução das entradas que o modelo gera. Quando isso não for possível, Paulo decide se prefere suprimir ou fabricar disparos. A recomendação técnica é rejeitar `teto` na magnitude, porque cria disparo por arredondamento. |
+| **Escala de tempo** | **[resultado]** Com 1 ns, todo disparo divergente vem de eventos construídos abaixo de 1 ns ou a meio quantum: sobreposições e separações de janela menores que o tick. Nos cenários aleatórios não houve disparo divergente em 1 ns; o erro de instante foi ≤ 3,3 ns. Refinar reduz as divergências, mas não as zera: 17 em 1 ns, 11 em 1 ps e 1 em 1 fs, e esse 1 é um caso de meio quantum construído na própria grade de 1 fs. Com `u64`, o tick não muda o custo, só o horizonte: 1 ns cobre 584 anos, 1 ps cobre 213 dias e 1 fs cobre 5,1 h. Um cenário de 1 ano já estoura a capacidade em 1 ps. | **Nenhum tick testado está demonstrado suficiente.** Em todos eles, quando a diferença física é menor que o tick, a grade decide o disparo sem registrar que não podia decidir (traço a). Com espaço a 100 pm, o erro espacial de atraso (q_s/v = 100 ps a 1 m/s) domina abaixo de ~100 ps, então o tempo não pode ser estudado separado do espaço. |
+| **Escala espacial** | **[resultado]** No envelope V20.4 (1000 consultas), as decisões coincidem com a referência a partir de 10 nm. Nas famílias adversariais (fronteira, crescimento, translação fora da grade) há divergências até 10 pm e só zeram em 1 pm. Essas famílias põem deliberadamente diferenças abaixo do quantum, então nenhuma grade finita as resolve todas. Custo do E2 no envelope: 100 nm em i64 custa ≈ Float64 (23–38 ns); 10 nm–100 pm em i128 custa 66–99 ns; 10 pm custa 85–139 ns; 1 pm (rota E) custa 373–569 ns. | **Nenhuma grade testada está demonstrada suficiente.** A convergência do envelope mostra só que aquele corpus finito não tem casos perto da fronteira, não que eles não ocorram na dinâmica. Em qualquer grade, uma penetração menor que o quantum vira tangência, e a ligação e a malha à frente desaparecem sem registro (traço b). 100 pm continua sendo a unidade de trabalho provisória dos ensaios; não foi validada como escala do modelo. |
+| **Estratégia de atraso** | **[resultado]** Em 100 pm × 1 ns, a política `teto` (teto por segmento) nunca antecipa em relação à geometria quantizada, mas acumula até **+950 ticks** em caminhos de 1000 segmentos e depende da partição em **48/48** caminhos. A política `teto-sub` (resíduo em subticks ao longo do caminho) fica em **[−0,52; +1,86] ticks**, com dispersão por partição ≤ 1 tick (15/48). Ela também nunca antecipa a geometria quantizada, mas antecipa o físico em 185/13.350 chegadas (`teto`: 82). Custo por salto: 13,9 vs 23–25 ns. `piso` e `arred` antecipam muito. | **Nenhuma política testada preserva o instante físico de chegada.** `teto` erra cada vez mais com o número de segmentos e depende de como o caminho é partido, o que é uma relação causal alterada pela implementação. `teto-sub` limita o erro, mas ainda antecipa o físico por causa da quantização espacial. `piso` e `arred` antecipam por construção. Nenhuma é adotada. |
+| **Escala de magnitude** | **[resultado]** Com entradas exatamente representáveis, a decisão é exata em qualquer escala. Em ×10⁶ e ×10⁹ só divergem entradas com resolução abaixo da escala (ε = 10⁻⁹, 10⁻¹², 1/(3·10⁹) e o caso de 1000 × 10⁻³ + 10⁻¹²). `teto` na magnitude **fabrica disparos** (3 × 1/3 dispara; o limiar estrito não dispara). Arredondar ao mais próximo ou para baixo **suprime disparos**. Em ×10⁹, um caso (2·10¹⁹) estoura o `u64`. | **Fabricar e suprimir são igualmente inadmissíveis.** Uma escala só serve se representar exatamente as magnitudes que a dinâmica gera. Quando uma entrada não é representável (1/3 em escala decimal), a implementação não pode decidir o disparo: o caso tem de ser registrado como incapacidade da implementação. Que magnitudes a dinâmica gera é pergunta do modelo, não da engenharia. |
 
 **O que está demonstrado:**
 - **Correção (eixo A):** zero divergências do oráculo no mesmo quantum, política e entrada. Foram 140.525 consultas geométricas, 4.820 cenários temporais, 6.384 instâncias de atraso, 1.207 traços integrados e 1.020 cenários de magnitude.
@@ -112,7 +114,7 @@ Divergência de disparo ou de topologia é **resultado crítico**, mesmo quando 
 - **[resultado] Movimento subcélula** (16 trajetórias × 7 grades × 2 políticas):
   - a política incremental, que soma o passo já quantizado, **perde o movimento inteiro** quando o passo é menor que meio quantum ("nunca toca"), em todas as grades até 1 pm, para d = 300 fm;
   - a política absoluta, que quantiza a posição acumulada, atrasa o contato por poucos passos (em 100 pm, até 147 passos com d = 300 fm) e nunca perde o contato em 100 pm;
-  - **[decisão]** a política de posição em movimento lento tem de ser absoluta, ou o motor tem de acumular o deslocamento exato.
+  - **[limite]** as duas políticas deixam a grade decidir o contato: a incremental o suprime, a absoluta o atrasa. Nenhuma é adotada.
 - **[resultado] AABB.** Zero falsos negativos. Os falsos positivos crescem com o refinamento, de 1235 em 1 µm a 2000 em 1 pm, porque a grade fina distingue mais casos próximos.
 - **[resultado] Rotas E2 no envelope.** D vai de 2 a 30,9 µm.
   - 1 µm e 100 nm: tudo em i64.
@@ -305,35 +307,38 @@ Entradas, referências e saídas completas estão nos ZIPs: `w/fonte/*.json`, `w
 
 ---
 
-## 6. Recomendação e decisões de Paulo
+## 6. Conclusões e questões em aberto
 
-**Recomendação técnica**, com prioridade em reprodutibilidade, depois exatidão constitutiva, depois eficiência:
-1. **Tempo: 1 ns em `u64`, mantido.** É o mais barato: o custo independe do tick, e o horizonte de 584 anos cobre o uso. Com espaço a 100 pm não há ganho de fidelidade abaixo de ~100 ps. Os disparos que diferem em 1 ns vêm de eventos subnanossegundo.
-2. **Espaço: 100 pm, mantido.**
-   - O envelope converge com folga de 100×.
-   - O custo fica no patamar i128 (≈ 1 nm e 10 nm); 10 pm e 1 pm custam mais sem que o envelope ganhe nada.
-   - Margens acima de ~223 pm são preservadas [derivação nossa].
-3. **Atraso: `teto-sub`.** O erro fica limitado a ~2 ticks e não depende da partição, por +10 ns por salto. A alternativa é `teto`, com erro que cresce com o número de segmentos.
-4. **Posição em movimento:** quantização **absoluta** (ou deslocamento exato acumulado), nunca incremental.
-5. **Magnitude:** escolher a escala pela resolução das entradas reais. Rejeitar `teto`.
+### 6.1 Imperativos que orientam esta leitura (Paulo, 16/12/2026)
 
-**[decisão] Decisões que dependem de Paulo:**
-1. Quais **classes de eventos** precisam ser distinguíveis? Por exemplo:
-   - sobreposições de janela abaixo de 1 ns (traço a);
-   - penetrações abaixo de 100 pm (traço b);
-   - chegada logo antes da liberação (traço c).
+O EMERGENCE é uma investigação científica que se vale da engenharia, e serve ao programa CLEAR. Um disparo de Uint é, no modelo investigado, um acontecimento constitutivo: fabricá-lo introduz um desvelamento que não decorreu da dinâmica do Sdom, e suprimi-lo impede um que decorreria. Daí:
+- nenhum erro aritmético pode determinar um disparo ou sua supressão;
+- nenhuma otimização pode alterar silenciosamente relações causais constitutivas;
+- nenhuma meta de atividade pode ser imposta;
+- nenhuma equivalência entre implementações pode ser presumida sem demonstração;
+- limitações de representação devem ser explicitadas, medidas e investigadas, nunca disfarçadas de decisões do Sdom;
+- quando a implementação não puder determinar um resultado com segurança, isso é registrado como incapacidade da implementação, não convertido em decisão da unidade.
 
-   Se alguma for constitutiva, as escalas acima não bastam e o custo sobe (1 pm: 4,6–5,9× na geometria).
-2. **Tick de tempo:** manter 1 ns, ou exigir algo mais fino *junto* com espaço mais fino.
-3. **Quantum espacial:** 100 pm (i128, ~72–97 ns), ou 100 nm (i64, ≈ Float64, mas com 10/1000 divergências no envelope).
-4. **Política de atraso:** `teto-sub` ou `teto`. Também aceitar ou não antecipações de até 0,52 tick contra o físico, que vêm da quantização espacial.
-5. **Magnitude:** qual resolução de entrada o modelo gera; e, quando ela não for representável (1/3), preferir suprimir (piso ou mais próximo) ou fabricar (teto) disparos.
-6. **Política de posição para movimento subcélula.**
+### 6.2 O que o T23 permite concluir
+
+1. **A aritmética está correta.** No domínio representado, nenhuma decisão divergiu do oráculo, e os traços são idênticos entre builds, arquiteturas e tentativas.
+2. **A discretização decide disparos e topologia quando a diferença física é menor que o quantum, em todas as escalas testadas, e hoje faz isso sem registro.** Isso viola o último imperativo. É a limitação central identificada pelo T23.
+3. **Nenhuma escala de tempo, espaço ou magnitude e nenhuma política de atraso foi demonstrada suficiente.** As tabelas medem quanto cada uma erra e quanto custa; não autorizam escolher a que erra menos.
+4. **O tempo e o espaço não podem ser decididos separadamente:** o erro espacial de atraso (q_s/v) domina abaixo de ~100 ps com 100 pm.
+5. **A posição incremental suprime contatos** (movimento menor que meio quantum se perde por completo); a absoluta os atrasa por um número limitado de passos. As duas são limitações registradas; nenhuma é adotada.
+
+### 6.3 Questões que ficam em aberto
+
+Estas são perguntas, não opções de política:
+1. Quais distinções temporais e espaciais o modelo exige como constitutivas? Isso vem do modelo (CLEAR e referência neurobiológica), não do custo.
+2. Como a implementação pode **detectar** que uma decisão está dentro da incerteza de representação e registrá-la como incapacidade, em vez de decidir? Isso ainda não foi especificado nem medido.
+3. Com que frequência a dinâmica representativa cai nessa incerteza? Os corpora do T23 são construídos; o perfil de cena real segue pendente (§3.4).
+4. Que magnitudes e instantes as fontes do modelo realmente geram, e com que resolução?
 
 **Separação pedida:**
 - **T22 CPU:** executado, aguarda revisão (PR #29).
 - **T22 GPU:** bloqueado por hardware ([pendências](T21-T22-PENDENCIAS-GPU.md)); nada simulado.
-- **T23:** este relatório. Caracterização feita, escolha pendente.
+- **T23:** este relatório. Caracterização feita; nenhuma escala ou política demonstrada suficiente.
 - **T58 (a/b):** depende do motor representativo. Os custos de §4 não o aprovam nem o antecipam.
 
 ---
