@@ -1,0 +1,81 @@
+name: EMERGENCE · preservar T20 e controle de cronometro
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-t20-limiar.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validar artefatos, repetir controle e versionar dados
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-t20
+          mkdir -p "$dir"
+          printf 'artifact\tid\trun\tcommit\tsha256\n' > "$dir/manifest.tsv"
+          while read -r name id expected; do
+            IFS=$'\t' read -r observed run sha digest < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest] | @tsv')
+            test "$observed" = "$id"
+            test "$run" = 49680952140
+            test "$sha" = 1f320681867e18619eb028ce54f4d21e151329d2
+            test "$digest" = "sha256:$expected"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$name.zip"
+            echo "$expected  $dir/$name.zip" | sha256sum -c -
+            unzip -tq "$dir/$name.zip"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$id" "$run" "$sha" "$expected" >> "$dir/manifest.tsv"
+          done <<'EOF'
+          reverse 16945739099 5f8dce5d87e039471bfc62a252d785ea801a6ddf7e3588df794d9068778aecb1
+          forward 16945147776 66246313209a9024e17adc9196dcce29dac23592cffe7243485a7fb79ad429c5
+          EOF
+          work="$RUNNER_TEMP/t20-controle"
+          mkdir -p "$work"
+          unzip -q "$dir/forward.zip" -d "$work"
+          (
+          cd "$work"
+          sha256sum -c evidencias.sha256
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("t20-limiar.rs").read_text()
+          a="digest=digest.wrapping_add(e.remaining/(scale/4)).wrapping_add(e.expired.len() as u64);"
+          b="digest=digest.wrapping_add((e.remaining*4.0) as u64).wrapping_add(e.expired.len() as u64);"
+          assert s.count(a)==s.count(b)==1
+          # Same discrete observation overhead; numerical equivalence is checked before timed loop.
+          c="digest=digest.wrapping_add(e.expired.len() as u64).wrapping_add(e.fired as u64);"
+          Path("controle.rs").write_text(s.replace(a,c).replace(b,c))
+          PY
+          diff -u t20-limiar.rs controle.rs > controle.diff || test "$?" = 1
+          rustc --edition=2021 -C opt-level=2 controle.rs -o controle
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          { rustc -vV; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; } > controle-ambiente.txt
+          for order in forward reverse; do
+            taskset -c "$cpu" ./controle bench "$order" > perf.csv
+            echo "CONTROLE $order"
+            python3 t20-oraculo.py perf | tee "controle-$order.jsonl"
+            mv perf.csv "controle-$order.csv"
+          done
+          )
+          cp "$work"/controle.{rs,diff} "$work"/controle-*.{csv,jsonl} "$work"/controle-ambiente.txt "$dir/"
+          (
+            cd "$dir"
+            sha256sum *.zip *.tsv controle.* controle-*.csv controle-*.jsonl controle-ambiente.txt > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dir"
+          git commit -m "T20: preservar evidencias brutas e controle de instrumentacao"
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir"; sha256sum -c SHA256SUMS; sha256sum manifest.tsv)
+          
