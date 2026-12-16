@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" font-family="system-ui,Arial,sans-serif">
+<rect width="900" height="420" fill="#ffffff"/>
+<text x="70" y="28" font-size="16" font-weight="600" fill="#191919">T23-A · custo do predicado exato E2 no envelope V20.4</text>
+<text x="70" y="48" font-size="12" fill="#666666">mediana ns/consulta, 15 lotes · escala log · controle Float64 não é candidato (não exato)</text>
+<line x1="70" x2="650" y1="360.0" y2="360.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="62" y="364.0" font-size="11" fill="#666666" text-anchor="end">10</text>
+<line x1="70" x2="650" y1="215.0" y2="215.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="62" y="219.0" font-size="11" fill="#666666" text-anchor="end">100</text>
+<line x1="70" x2="650" y1="70.0" y2="70.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="62" y="74.0" font-size="11" fill="#666666" text-anchor="end">1000</text>
+<text x="16" y="215.0" font-size="11" fill="#666666" transform="rotate(-90 16 215.0)" text-anchor="middle">ns por consulta (log)</text>
+<text x="70.0" y="380" font-size="11" fill="#666666" text-anchor="middle">1 µm</text>
+<text x="166.7" y="380" font-size="11" fill="#666666" text-anchor="middle">100 nm</text>
+<text x="263.3" y="380" font-size="11" fill="#666666" text-anchor="middle">10 nm</text>
+<text x="360.0" y="380" font-size="11" fill="#666666" text-anchor="middle">1 nm</text>
+<text x="456.7" y="380" font-size="11" fill="#666666" text-anchor="middle">100 pm</text>
+<text x="553.3" y="380" font-size="11" fill="#666666" text-anchor="middle">10 pm</text>
+<text x="650.0" y="380" font-size="11" fill="#666666" text-anchor="middle">1 pm</text>
+<line x1="70" x2="650" y1="360" y2="360" stroke="#bdbdbd"/>
+<path d="M70.0,306.5 L166.7,307.3 L263.3,241.5 L360.0,228.1 L456.7,229.8 L553.3,206.8 L650.0,119.2" fill="none" stroke="#257de0" stroke-width="2"/>
+<circle cx="70.0" cy="306.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 1 µm: 23.4</title></circle>
+<circle cx="166.7" cy="307.3" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 100 nm: 23.1</title></circle>
+<circle cx="263.3" cy="241.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 10 nm: 65.6</title></circle>
+<circle cx="360.0" cy="228.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 1 nm: 81.2</title></circle>
+<circle cx="456.7" cy="229.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 100 pm: 79.1</title></circle>
+<circle cx="553.3" cy="206.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 10 pm: 113.9</title></circle>
+<circle cx="650.0" cy="119.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>E2 · EPYC 9V74 · 1 pm: 457.9</title></circle>
+<path d="M70.0,296.3 L166.7,300.3 L263.3,235.8 L360.0,226.0 L456.7,225.5 L553.3,225.1 L650.0,128.7" fill="none" stroke="#f47230" stroke-width="2"/>
+<circle cx="70.0" cy="296.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 1 µm: 27.5</title></circle>
+<circle cx="166.7" cy="300.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 100 nm: 25.8</title></circle>
+<circle cx="263.3" cy="235.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 10 nm: 71.9</title></circle>
+<circle cx="360.0" cy="226.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 1 nm: 84</title></circle>
+<circle cx="456.7" cy="225.5" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 100 pm: 84.7</title></circle>
+<circle cx="553.3" cy="225.1" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 10 pm: 85.2</title></circle>
+<circle cx="650.0" cy="128.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>E2 · Neoverse-N2 · 1 pm: 393.6</title></circle>
+<path d="M70.0,296.3 L166.7,297.7 L263.3,297.5 L360.0,292.1 L456.7,297.5 L553.3,297.7 L650.0,293.2" fill="none" stroke="#00b894" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="70.0" cy="296.3" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 1 µm: 27.5</title></circle>
+<circle cx="166.7" cy="297.7" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 100 nm: 26.9</title></circle>
+<circle cx="263.3" cy="297.5" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 10 nm: 27</title></circle>
+<circle cx="360.0" cy="292.1" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 1 nm: 29.4</title></circle>
+<circle cx="456.7" cy="297.5" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 100 pm: 27</title></circle>
+<circle cx="553.3" cy="297.7" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 10 pm: 26.9</title></circle>
+<circle cx="650.0" cy="293.2" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Float64 (controle) · EPYC 9V74 · 1 pm: 28.9</title></circle>
+<rect x="674" y="114.2" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="689" y="123.2" font-size="11" fill="#191919">E2 · EPYC 9V74</text>
+<rect x="674" y="130.2" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="689" y="139.2" font-size="11" fill="#191919">E2 · Neoverse-N2</text>
+<rect x="674" y="288.2" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="689" y="297.2" font-size="11" fill="#191919">Float64 (controle) · EPYC 9V74</text>
+</svg>

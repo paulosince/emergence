@@ -112,6 +112,22 @@
 - **Estado:** implementado e testado em bancada; **não adotado no motor**.
 - **Para alegar:** reler e citar as fontes acima; busca de anterioridade sobre exatidão de predicados em simuladores neurais com geometria explícita (não feita).
 
+## 12. Resolução temporotopológica conjunta: espaço, tempo, atraso e magnitude (T23, 16/12/2026)
+- **O que temos ([relatório](../auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md)):**
+  - caracterização pareada de 7 grades espaciais (1 µm–1 pm), 5 temporais (1 ms–1 fs), 7 políticas de atraso e 4 escalas de magnitude contra oráculo racional independente;
+  - a política `teto-sub` (proposta nossa): teto com resíduo em subticks carregado ao longo do caminho, com erro limitado a ~2 ticks e independente da partição;
+  - um limite de preservação de margem de ≈ 2,23 q sob quantização ao mais próximo (derivação nossa: Hausdorff √3·q + q/2; não revisado);
+  - o acoplamento erro de atraso ≈ q_s/v entre quantum espacial e tick (derivação nossa, elementar).
+- **Precedentes (de memória, não relidos):**
+  - acumulação de erro de arredondamento e somas compensadas (Kahan; Higham);
+  - quantização de atrasos em simuladores de redes neurais orientados a eventos (NEST e Brian usam passo fixo; a literatura sobre atrasos fora da grade existe, mas não a busquei nesta rodada);
+  - transporte de resíduo de quantização, que é análogo a *error diffusion* e ao algoritmo de Bresenham.
+
+  `teto-sub` provavelmente é aplicação desses mecanismos.
+- **Novo, se houver:** a exigência de que nenhum erro de cálculo decida um disparo, combinada com a caracterização de quais distinções subquantum deixam de ser representáveis em cada grade. Confiança na novidade: **baixa**.
+- **Estado:** caracterizado em bancada; **nada adotado**.
+- **Para alegar:** buscar atrasos fora da grade e transporte de resíduo em simuladores orientados a eventos; formalizar o limite de 2,23 q.
+
 ## Pendências de busca (antes de cada artigo)
 1. Revisão sistemática para o motor constitutivo (criação por coincidência com atraso como conteúdo).
 2. Neuromodulação espacial em redes que aprendem (difusão física como terceiro fator).

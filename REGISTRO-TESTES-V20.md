@@ -16,7 +16,7 @@
 | T20 | Concluído no escopo comparativo | [Limiar e erro acumulado](auditoria/T20-LIMIAR-ERRO-ACUMULADO.md), 56 casos, duas VMs, oráculo independente, desempenho controlado; sem definir quantum de magnitude. |
 | T21 | Concluído no escopo comparativo | [Precisão espacial](auditoria/T21-PRECISAO-ESPACIAL.md), predicados locais, limitações de overflow, resgate exato e custo AABB; sem selecionar geometria/quantum operacional. [Complemento de escalas e limites locais](auditoria/T21-ESCALAS-LOCAIS.md). |
 | T22 | Executado, aguardando revisão de Paulo (não concluído) | [Compilador e substratos](auditoria/T22-COMPILADOR-SUBSTRATOS.md): traços T19–T21 e T22 idênticos bit a bit entre opt-level 1/2/3/3+native, x86-64 (dois modelos) e ARM64, e entre rustc 1.97.0 e 1.100.1; FMA e associação não mudam decisões geométricas; a ordem de soma Float64 muda decisões de limiar; Float64 3,5–11× mais rápido que o melhor inteiro na geometria. GPU bloqueada por hardware. Continuidade de 16/12 ([geometria certificada](auditoria/T21-T22-GEOMETRIA-CERTIFICADA.md)): com faixa provada, o inteiro exato iguala o Float64 no regime local (D ≤ 796). |
-| T23 | Próximo | Resolução efetiva. Candidato temporal 1 ns/tick em `u64`, ms como controle; suficiência pendente. |
+| T23 | Executado, aguardando apreciação de Paulo (não concluído) | [Resolução temporotopológica](auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md): subensaios A–E (não são novos T). Correção: 0 violações em 140.525 consultas, 4.820 cenários temporais, 6.384 atrasos, 1.207 traços integrados e 1.020 cenários de magnitude; traços idênticos em 8 jobs. Fidelidade: envelope V20.4 converge desde 10 nm; famílias subquantum divergem até 10 pm; 17 disparos divergentes em 1 ns, todos subnanossegundo. Recomendação (a decidir): 1 ns, 100 pm, atraso `teto-sub`. |
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
 
 Produção, dados históricos e campanha completa permanecem intocados.
@@ -295,3 +295,19 @@ Todas verdes, inclusive as comparações entre jobs.
 [Evidências](auditoria/evidencias/2026-12-16-cg): 24 ZIPs conferidos contra os digests do serviço; SHA-256 do manifest `0190d16228ff0f500ddc3092e55274cba8b520be1e925b819f07cfe753b22671`.
 
 Recomendação técnica de E2 (ou SEL, conforme a prevalência de D grande) apresentada como proposta. **Nada adotado no motor.** **Placar 21/70 inalterado.** T22 segue aguardando revisão; T23 não iniciado.
+
+## 16/12 — T23: resolução temporotopológica (executado, em apreciação)
+
+Executado pela Claudinha conforme `PROTOCOLO-T23-RESOLUCAO-TEMPOROTOPOLOGICA.md`, com E2 mantido por decisão de Paulo. Branch `claude/t23-resolucao`, ancorada em `9f9885d` (PR #30). [Relatório](auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md); [evidências](auditoria/evidencias/2026-12-16-t23).
+
+- **Runs:** [49845858866](https://github.com/paulosince/emergence/actions/runs/49845858866), duas tentativas, x86 + ARM, ordens forward/reverse. A run 49844833162 falhou por erro de sintaxe no verificador; foi corrigida sem mudar fórmula.
+- **Correção:** zero violações do oráculo nos subensaios A–E. Os 31 arquivos de correção são idênticos nos 8 jobs.
+- **Fidelidade:**
+  - **espaço:** o envelope V20.4 converge desde 10 nm; as famílias adversariais divergem até 10 pm.
+  - **tempo:** em 1 ns, os disparos divergentes vêm só de eventos abaixo de 1 ns ou a meio tick.
+  - **atraso:** `teto` acumula até +950 ticks; `teto-sub` fica em [−0,52; +1,86] ticks.
+  - **magnitude:** as divergências vêm só de entradas abaixo da resolução da escala; `teto` na magnitude fabrica disparos.
+- **Custo:** E2 a 100 pm custa 72–97 ns no x86 e 85 ns no ARM, contra 23–38 ns a 100 nm (i64) e 373–569 ns a 1 pm. Cada modelo x86 tem uma réplica.
+- **Recomendação** (decisão de Paulo): 1 ns, 100 pm, `teto-sub`, posição absoluta; a escala de magnitude depende da resolução das entradas.
+- **Nada adotado no motor; T24 não iniciado.** **Placar 21/70 inalterado.**
+
