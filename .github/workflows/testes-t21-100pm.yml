@@ -1,0 +1,60 @@
+name: EMERGENCE · T21 desempenho 100 pm
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-t21-100pm.yml, auditoria/benchmarks/t21-100pm-oraculo.py]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Medir 100 pm com trabalho pareado
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t21-100pm"
+          mkdir -p "$out"
+          cp auditoria/benchmarks/{t21-geometria.rs,t21-oraculo.py,t21-escalas-locais.rs,t21-escalas-oraculo.py,t21-100pm-oraculo.py} "$out/"
+          git rev-parse HEAD > "$out/revisao.txt"
+          { rustc -vV; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; } > "$out/ambiente.txt"
+          cd "$out"
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("t21-escalas-locais.rs").read_text()
+          a="for scale in [1,10,100,1000]{";b='for profile in ["points","parallel","cross","random","large"]{'
+          assert s.count(a)==s.count(b)==1
+          s=s.replace(a,"for scale in [100,1000,10000]{").replace(b,'for profile in ["points","parallel","cross","random","large","wide_50","wide_100","wide_101","wide_200","wide_500","wide_1000"]{')
+          Path("bancada-100pm.rs").write_text(s)
+          PY
+          diff -u t21-escalas-locais.rs bancada-100pm.rs > variante.diff || test "$?" = 1
+          python3 t21-escalas-oraculo.py gen | tee resumo.jsonl
+          python3 t21-100pm-oraculo.py add | tee -a resumo.jsonl
+          rustc --edition=2021 -C opt-level=2 -C overflow-checks=yes bancada-100pm.rs -o checked
+          rustc --edition=2021 -C opt-level=2 -C overflow-checks=no bancada-100pm.rs -o release
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./checked trace fixtures.csv > trace-checked.csv
+          taskset -c "$cpu" ./release trace fixtures.csv > trace.csv
+          diff -u trace-checked.csv trace.csv
+          python3 t21-escalas-oraculo.py verify | tee -a resumo.jsonl
+          python3 t21-100pm-oraculo.py select | tee -a resumo.jsonl
+          taskset -c "$cpu" ./release bench perf-fixtures.csv "$ORDER" > perf.csv
+          python3 t21-escalas-oraculo.py perf | tee -a resumo.jsonl
+          python3 t21-100pm-oraculo.py paired | tee -a resumo.jsonl
+          rm checked release
+          sha256sum *.rs *.py *.csv *.json *.jsonl *.txt *.diff > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t21-100pm-${{ matrix.order }}
+          path: ${{ runner.temp }}/t21-100pm
+          if-no-files-found: error
