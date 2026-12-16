@@ -118,3 +118,20 @@ A CLEAR separa três operações que a maior parte da literatura chama indistint
 | Incerteza esperada (média das falhas) | "incerteza esperada" | Estatística de **projeções não cumpridas**; não é previsão | Média móvel de frequência, sem alocação de estado futuro |
 | Pré-ativação de sucessores (proposta do desenho, ainda **não implementada**) | "antecipação" | **Preparação do campo representacional relacional** (definição confirmada) | Incidências dos nós acessados favorecem o acesso dos nós relacionados |
 | Nenhum mecanismo atual faz **previsão** no sentido da CLEAR | — | — | Não há cálculo probabilístico de tendência sobre dados passados |
+
+## Unidades e correspondência funcional com a neurobiologia (responsável, 16/12/2026)
+A abstração é **funcional**: cada unidade preserva uma função, não a identidade de uma célula.
+
+| Neurobiologia | Unidade | Observação |
+|---|---|---|
+| Soma (corpo celular) | **Uint** | integra e dispara |
+| Dendritos e axônios | **Upro** | a sinapse está onde uma Upro entrega a uma unidade, não exclusivamente entre Upros |
+| Astrócitos | **Ustr** | |
+| Tudo o que faz transdução, como conjunto | **Utrd** | por exemplo, orelha e cóclea formam juntas uma Utrd |
+| — | **Cpro** (Conjunto propagador) | invólucro deliberadamente simplificado que contém um conjunto de Upros; pode se dividir, como as Upros |
+
+- **Tiamat:** a Upro pode se dividir em ramos e por isso não pode ser representada como uma aresta simples de grafo (nome tirado do dragão de várias cabeças).
+- **Ramos:** subdivisões de uma Upro. Ao entregar incidências, contam como **a mesma origem** (a própria Upro).
+- **Branches:** subdivisões de uma Cpro, cada uma com um conjunto de Upros dentro.
+- **Pcrt** (de *Process of Creation*): possível processo de criação de unidades e relações no domínio. O nome é provisório até se definir se é ou não um processo.
+- **Ligação Upro ↔ Upro (em investigação):** como o tempo é constitutivo e o atraso depende de distância e velocidade, alguns destinos podem ficar inviáveis com a velocidade vigente. Estuda-se então a conexão por uma Upro intermediária (análoga a um "interneurônio"), que **só repassa, sem integrar**. Ela permite maior distância de contato e, se mielinizada, maior velocidade; a mielinização ainda não tem forma de implementação. Uma incidência repassada conta, na Uint de destino, como vinda da **Upro original**.
