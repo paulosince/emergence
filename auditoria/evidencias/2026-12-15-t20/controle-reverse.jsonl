@@ -1,0 +1,12 @@
+{"kind": "perf", "profile": "tiny", "scale": 1000, "int_ns": 88.74151611328125, "float_ns": 88.01547241210938, "float_over_int": 0.993072773872075}
+{"kind": "perf", "profile": "medium", "scale": 1000, "int_ns": 103.1915283203125, "float_ns": 100.92800903320312, "float_over_int": 0.9833244013317304}
+{"kind": "perf", "profile": "dense", "scale": 1000, "int_ns": 118.78720092773438, "float_ns": 117.0599365234375, "float_over_int": 0.9888114238662126}
+{"kind": "perf", "profile": "fire", "scale": 1000, "int_ns": 75.70437622070312, "float_ns": 75.76095581054688, "float_over_int": 0.9922511573102599}
+{"kind": "perf", "profile": "tiny", "scale": 1000000, "int_ns": 88.53573608398438, "float_ns": 87.46295166015625, "float_over_int": 0.9869408771187433}
+{"kind": "perf", "profile": "medium", "scale": 1000000, "int_ns": 103.0997314453125, "float_ns": 102.9344482421875, "float_over_int": 0.9984658321417116}
+{"kind": "perf", "profile": "dense", "scale": 1000000, "int_ns": 118.0233154296875, "float_ns": 120.15982055664062, "float_over_int": 1.0051506012096112}
+{"kind": "perf", "profile": "fire", "scale": 1000000, "int_ns": 75.10562133789062, "float_ns": 74.34332275390625, "float_over_int": 0.9921068396674411}
+{"kind": "perf", "profile": "tiny", "scale": 1000000000, "int_ns": 88.11264038085938, "float_ns": 87.57540893554688, "float_over_int": 0.9886594395326315}
+{"kind": "perf", "profile": "medium", "scale": 1000000000, "int_ns": 103.43359375, "float_ns": 101.49447631835938, "float_over_int": 0.9800646405705109}
+{"kind": "perf", "profile": "dense", "scale": 1000000000, "int_ns": 118.78762817382812, "float_ns": 118.62985229492188, "float_over_int": 1.0094006718726056}
+{"kind": "perf", "profile": "fire", "scale": 1000000000, "int_ns": 75.54721069335938, "float_ns": 75.54653930664062, "float_over_int": 0.9999911130177728}
