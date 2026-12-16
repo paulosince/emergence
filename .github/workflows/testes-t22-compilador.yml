@@ -108,19 +108,35 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY' | tee comparacao.jsonl
-          import hashlib,json,itertools
+          mkdir -p out
+          python3 - <<'PY' | tee out/comparacao.jsonl
+          # Protocolo 16/12, §7: validar explicitamente 4 jobs × 4 builds × 8 traços (32 arquivos por job),
+          # igualdade dos conjuntos de arquivos e dos hashes; falhar se faltar algo, sobrar algo ou divergir.
+          import hashlib,json,sys
           from pathlib import Path
-          arts=sorted(p for p in Path("art").iterdir() if p.is_dir())
-          # Caminhos relativos a traces/ (a 1ª execução, 49701582421, usou relative_to(a) e não comparou nada).
-          files=sorted({str(f.relative_to(a/"traces")) for a in arts for f in (a/"traces").rglob("*") if f.is_file() and f.parent!=a/"traces"})
-          assert files, "nenhum traço encontrado"
-          for f in files:
-              h={a.name:hashlib.sha256((a/"traces"/f).read_bytes()).hexdigest() for a in arts if (a/"traces"/f).exists()}
-              print(json.dumps(dict(kind="cross-job",trace=f,jobs=len(h),identical=len(set(h.values()))==1,sha256=h)))
+          JOBS={f"t22-{r}-{o}" for r in ("ubuntu-24.04","ubuntu-24.04-arm") for o in ("forward","reverse")}
+          BUILDS=("o1","o2","o3","o3n")
+          TRACES=("t19-conversao.csv","t20-controles.txt","t20-limiar.csv","t21-escalas.csv","t21-geometria.csv","t22-geo-escalas.csv","t22-geo-t21.csv","t22-somas.csv")
+          EXPECTED={f"{b}/{t}" for b in BUILDS for t in TRACES}
+          problems=[]
+          found={p.name for p in Path("art").iterdir() if p.is_dir()}
+          if found!=JOBS:problems.append(f"artefatos {sorted(found)} != {sorted(JOBS)}")
+          sets={}
+          for j in sorted(found&JOBS):
+              root=Path("art")/j/"traces"
+              files={str(f.relative_to(root)) for f in root.rglob("*") if f.is_file() and f.parent!=root}
+              sets[j]=files
+              if files!=EXPECTED:problems.append(f"{j}: faltam {sorted(EXPECTED-files)} sobram {sorted(files-EXPECTED)}")
+          for f in sorted(EXPECTED):
+              h={j:hashlib.sha256((Path("art")/j/"traces"/f).read_bytes()).hexdigest() for j in sorted(sets) if f in sets[j]}
+              ok=len(h)==len(JOBS) and len(set(h.values()))==1
+              if not ok:problems.append(f"{f}: {len(h)} jobs, {len(set(h.values()))} hashes distintos")
+              print(json.dumps(dict(kind="cross-job",trace=f,jobs=len(h),identical=ok,sha256=h)))
+          print(json.dumps(dict(kind="cross-job-check",ok=not problems,jobs=len(sets),files_per_job={j:len(v) for j,v in sets.items()},problems=problems)))
+          if problems:sys.exit("comparação entre jobs reprovada")
           PY
-          mkdir -p out && cp comparacao.jsonl out/
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: t22-comparacao-arquiteturas
           path: out

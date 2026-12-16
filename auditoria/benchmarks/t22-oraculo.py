@@ -127,6 +127,16 @@ def ident(d):
         h={b:hashlib.sha256((d/b/f).read_bytes()).hexdigest() for b in builds if (d/b/f).exists()}
         out.append(dict(kind="identity",trace=f,builds=len(h),identical=len(set(h.values()))==1,sha256=h))
     for o in out:print(json.dumps(o))
+    # Expectativa explícita (protocolo 16/12, §7): 4 builds × 8 traços, todos idênticos; senão, falhar.
+    problems=[]
+    if builds!=sorted(BUILDS):problems.append(f"builds {builds} != {sorted(BUILDS)}")
+    if files!=sorted(TRACES):problems.append(f"traços {files} != {sorted(TRACES)}")
+    problems+=[f"{o['trace']}: presente em {o['builds']}/{len(BUILDS)}" for o in out if o["builds"]!=len(BUILDS)]
+    problems+=[f"{o['trace']}: divergente entre builds" for o in out if not o["identical"]]
+    print(json.dumps(dict(kind="identity-check",ok=not problems,problems=problems)))
+    if problems:raise SystemExit("identidade entre builds reprovada: "+"; ".join(problems))
+BUILDS=("o1","o2","o3","o3n")
+TRACES=("t19-conversao.csv","t20-controles.txt","t20-limiar.csv","t21-escalas.csv","t21-geometria.csv","t22-geo-escalas.csv","t22-geo-t21.csv","t22-somas.csv")
 
 def perf(files):
     # Cada arquivo: perf-<build>-r<rodada>.csv. Mediana dos 9 lotes por (build,rodada,grupo,kind);
