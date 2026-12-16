@@ -15,7 +15,7 @@
 | T19 | Concluído no escopo comparativo | [Conversão dimensional](auditoria/T19-CONVERSOES-FISICAS.md), atraso positivo, rejeições, partições, custo. Política de discretização pendente. |
 | T20 | Concluído no escopo comparativo | [Limiar e erro acumulado](auditoria/T20-LIMIAR-ERRO-ACUMULADO.md), 56 casos, duas VMs, oráculo independente, desempenho controlado; sem definir quantum de magnitude. |
 | T21 | Concluído no escopo comparativo | [Precisão espacial](auditoria/T21-PRECISAO-ESPACIAL.md), predicados locais, limitações de overflow, resgate exato e custo AABB; sem selecionar geometria/quantum operacional. [Complemento de escalas e limites locais](auditoria/T21-ESCALAS-LOCAIS.md). |
-| T22 | Executado, aguardando revisão de Paulo (não concluído) | [Compilador e substratos](auditoria/T22-COMPILADOR-SUBSTRATOS.md): traços T19–T21 e T22 idênticos bit a bit entre opt-level 1/2/3/3+native, x86-64 (dois modelos) e ARM64, e entre rustc 1.97.0 e 1.100.1; FMA e associação não mudam decisões geométricas; a ordem de soma Float64 muda decisões de limiar; Float64 3,5–11× mais rápido que o melhor inteiro na geometria. GPU bloqueada por hardware. |
+| T22 | Executado, aguardando revisão de Paulo (não concluído) | [Compilador e substratos](auditoria/T22-COMPILADOR-SUBSTRATOS.md): traços T19–T21 e T22 idênticos bit a bit entre opt-level 1/2/3/3+native, x86-64 (dois modelos) e ARM64, e entre rustc 1.97.0 e 1.100.1; FMA e associação não mudam decisões geométricas; a ordem de soma Float64 muda decisões de limiar; Float64 3,5–11× mais rápido que o melhor inteiro na geometria. GPU bloqueada por hardware. Continuidade de 16/12 ([geometria certificada](auditoria/T21-T22-GEOMETRIA-CERTIFICADA.md)): com faixa provada, o inteiro exato iguala o Float64 no regime local (D ≤ 796). |
 | T23 | Próximo | Resolução efetiva. Candidato temporal 1 ns/tick em `u64`, ms como controle; suficiência pendente. |
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
 
@@ -258,3 +258,40 @@ Por solicitação de Paulo, [medição de 100 pm](auditoria/T21-DESEMPENHO-100PM
 ## 16/12 — T22: compilador e substratos (executado, em revisão)
 
 Bancada proposta por Claude, com o escopo aprovado por Paulo: CPU x86-64/ARM64, GPU registrada como bloqueada, tolerância zero para decisões discretas. [Relatório](auditoria/T22-COMPILADOR-SUBSTRATOS.md). [Run 49701582421](https://github.com/paulosince/emergence/actions/runs/49701582421): 4 jobs aprovados; o job de comparação entre arquiteturas tinha um erro de caminho e não comparou arquivos (comparação refeita localmente: 32/32 idênticos). [Run 49702059277](https://github.com/paulosince/emergence/actions/runs/49702059277), com a comparação corrigida: 32/32 traços idênticos entre x86-64 (EPYC 9V74), ARM64 (Neoverse-N2) e ordens forward/reverse; idênticos também à run 1 (EPYC 7763) e às rodadas oficiais T20/T21 (rustc 1.100.1). FMA e associação: 0 decisões alteradas em 6.181 casos geométricos. Ordem de soma: em 334/744 somas adversariais, ordens diferentes discordam em alguma decisão de limiar (sequencial: 168 disparos indevidos no limiar igual à soma decimal; Kahan: 46). Custo (melhor inteiro ÷ melhor Float64): x86 4,2–11×, ARM 3,5–3,9×. [Evidências](auditoria/evidencias/2026-12-16-t22). **Placar 21/70 inalterado até o aceite.**
+
+## 16/12 — continuidade T21/T22: geometria certificada, inteiro por faixa provada, redução inteira e comprimento→atraso (executado, em revisão)
+
+Executado pela Claudinha conforme `PROTOCOLO-T21-T22-GEOMETRIA-CERTIFICADA.md` e `CONTINUIDADE-T21-T22-H2-E2.md` (branch `auditoria/arquitetura-v20`). [Relatório](auditoria/T21-T22-GEOMETRIA-CERTIFICADA.md), [prova](auditoria/CG-PROVA.md), [pendências de GPU](auditoria/T21-T22-PENDENCIAS-GPU.md).
+
+Runs:
+- [49787707899](https://github.com/paulosince/emergence/actions/runs/49787707899)
+- [49793735798](https://github.com/paulosince/emergence/actions/runs/49793735798)
+- [49795111634](https://github.com/paulosince/emergence/actions/runs/49795111634)
+- [49794876348](https://github.com/paulosince/emergence/actions/runs/49794876348)
+
+Todas verdes, inclusive as comparações entre jobs.
+
+**Ensaio A.** 34.277 casos: o corpus original de 20.501, com hash fixado, mais 13.776 controles do limite estático.
+- 0 violações para E, H, E2, H2, H2-E2 e SEL contra o oráculo racional.
+- 108/108 grupos de crescimento.
+- Traço idêntico com `overflow-checks`.
+- 512 bits contra Python: 26.013 operações sem divergência.
+- Contraprova F: 4.196 divergências ternárias.
+
+**Ensaio B.**
+- O E2 i64 exato (D ≤ 796) custa o mesmo que o Float64 nos mesmos casos (Xeon 16–22 contra F 15–19 ns) e é 6× mais rápido que E.
+- Onde E precisa de 512 bits, o filtro estático H2 é 2,7–9,5× mais rápido que E.
+- O filtro dinâmico H é o mais caro: 1,3–1,4× E.
+- Agregado congelado: SEL 0,85× E (x86) e 0,95× (ARM); E2 sozinho fica 2–4% acima de SEL.
+- ARM: o i128 provado é 1,2× mais lento que o checked (não explicado).
+
+**Ensaio C.**
+- Somas e traço Uint idênticos ao oráculo: 22.624 decisões e 35.543 instantes, 0 divergências, capacidade sempre explícita.
+- SIMD exato 1,4–2,2×.
+- Threads por rodada pioram.
+
+**Comprimento→atraso.** O teto exato por raiz inteira coincide com o oráculo em 504 casos. As duas quantizações divergem em 142 casos, e o Float64 em 41.
+
+[Evidências](auditoria/evidencias/2026-12-16-cg): 24 ZIPs conferidos contra os digests do serviço; SHA-256 do manifest `0190d16228ff0f500ddc3092e55274cba8b520be1e925b819f07cfe753b22671`.
+
+Recomendação técnica de E2 (ou SEL, conforme a prevalência de D grande) apresentada como proposta. **Nada adotado no motor.** **Placar 21/70 inalterado.** T22 segue aguardando revisão; T23 não iniciado.
