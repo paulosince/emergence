@@ -207,7 +207,9 @@ Leitura:
   - `duas`: 2 redes; 9 → 7 disparos;
   - `cadeia`: 1 rede; 42 → 45 disparos, ou seja, **3 disparos extras**;
   - `três caminhos`: 1 rede; 8 → 7 disparos.
-- **Contato:** penetrações de −10 pm, −1 pm e −1 fm não são detectadas em 100 pm; −100 pm é detectada.
+> **Correção de 16/12 — regra de contato.** A regra usada no T23-D ("liga se a distância ponta–soma for estritamente menor que o raio; tangência não liga") **é uma convenção sintética escolhida por Claude**, não uma regra do modelo. Foi tirada do predicado `safe` da V20.4, que serve para **impedir interpenetração de ramos durante o crescimento** (lá, tangência significa "pode continuar crescendo"), e reaproveitada com consequência invertida. Além disso, a bancada V20.2 (`bancada-v20/rodar-v202.mjs`) já separa **contato** (a ponta atravessa a superfície da Uint) de **acoplamento** (só ocorre com aceite, por compatibilidade temporal de marcas; na recusa, a ponta se afasta), enquanto o T23-D tratou contato como ligação imediata e usou geometria estática, sem a ponta continuar crescendo. Por isso os resultados das famílias `contato` e `seleção` e o traço (b) **valem só sob essa convenção**: mostram que a grade pode mudar a classificação geométrica abaixo do quantum, não como o modelo estabelece ligações. A definição de contato e de estabelecimento de relação cabe ao modelo.
+
+- **Contato (sob a convenção acima):** penetrações de −10 pm, −1 pm e −1 fm não são detectadas em 100 pm; −100 pm é detectada.
 - Nenhuma separação virou contato, exceto em 1 µm.
 - Em 1 pm × 1 fs ainda divergem `contato` (−1 fm), `seleção` e `três caminhos`. Neste último o erro espacial de atraso (1 pm a 1 m/s = 1 ps) supera o tick de 1 fs.
 
@@ -283,14 +285,14 @@ Formato `passo`: Uint, instante (ticks), integrado, remanescente, disparou, libe
 
 Isso é empate fabricado pela grade. A sobreposição de 1 fs não existe a 1 ns.
 
-**(b) Penetração de −10 pm decide a ligação** (`d4a:2`). Contato com soma de raio 2 µm.
+**(b) Penetração de −10 pm decide a ligação, sob a convenção sintética de contato do T23-D** (`d4a:2`; ver a correção em §3.4). Contato com soma de raio 2 µm.
 
 ```
 1 pm × 1 fs:   lig,10000,-,-1,1,40000000000,1   → colisão (−1), liga (rota E); Uint 1 e Uint 2 disparam
 100 pm × 1 ns: lig,10000,-,0,0,40000,4          → tangência (0) é segura: NÃO liga (rota i128); nenhuma Uint a jusante dispara
 ```
 
-Isso é perda de topologia abaixo do quantum: a malha inteira à frente desaparece.
+Sob essa convenção, a classificação abaixo do quantum decide a ligação e a malha à frente. Com outra convenção (tangência liga), a mesma grade criaria ligações a partir de afastamentos menores que o quantum. O traço não descreve como o modelo estabelece ligações.
 
 **(c) Chegada 1 fs antes da liberação do refratário** (`d3:1:r0`). Limiar 3; período refratário de 50 µs; a 8ª chegada vem em 150 µs − 1 fs.
 
