@@ -97,6 +97,21 @@
 - **Estado:** implementado e executado em 13/11/2026; **interrompido** pelo critério pré-registrado, sem demonstração ([resultados](../toy-experiments/v15/results.md)). Achado exploratório: a Utrd estrita reproduz, sem cálculo binaural, a diferença de chegada entre sensores (0,292 ms para 0,2915 ms), mas as relações entre faixas na escala de fase não são estáveis entre apresentações com fases sorteadas.
 - **Atualização (13/11/2026, V0.16 Etapa I):** [levantamento da HCMT na audição](../toy-experiments/v16/investigacao-nb-hcmt.md). **O que existe (precedente forte):** eixos separados e ortogonais para frequência e periodicidade (Baumann et al., 2011), mapa de espaço construído por convergência entre canais (Knudsen e Konishi, 1978; Takahashi e Konishi, 1986), eixo de atraso como conteúdo (Suga e O'Neill, 1979) e janelas de integração que crescem com a hierarquia (Norman-Haignere et al., 2022). A organização por tipos de convergência, portanto, **não é nova como descrição do substrato**. **O que ainda seria novo, se demonstrado:** constituir esses eixos sem estrutura semeada, por uma regra única da Pcrt. Leitura integral (segunda rodada): atraso entre canais compensado pela posição do contato (células polvo; Golding e Oertel, 2012) e mapa espacial da coruja calibrado pela visão, com brotamento de novas ligações que coexistem com as antigas (Knudsen, 2002). Visão ([parte 2](../toy-experiments/v16/investigacao-nb-hcmt-visao.md)): o mesmo motivo de atraso por posição do contato na retina (Kim et al., 2014), e orientação, direção e disparidade previstas pela disposição das entradas ON/OFF (Kremkow et al., 2016). Tato e eletrorrecepção ([parte 3](../toy-experiments/v16/investigacao-nb-hcmt-tato.md)): o padrão de convergência Z×X se repete num sistema de evolução independente (peixes elétricos), e coexistem dois regimes de convergência (muitas entradas pequenas e coincidentes; poucas entradas fortes selecionadas por correlação). Vestibular ([parte 4 e fechamento](../toy-experiments/v16/investigacao-nb-hcmt-vestibular.md)): canais semicirculares quase ortogonais já no receptor; ambiguidade (translação × inclinação) resolvida por convergência entre canais com integração no tempo; convergência com sinal (cancelamento de cerca de 70% do movimento autogerado), que liga a HCMT ao efeito com sinal (seção 9). Consolidado no [dossiê](../toy-experiments/v16/dossie-hcmt.md). **Falta:** busca de anterioridade em modelos computacionais de auto-organização de mapas.
 
+## 11. Predicado geométrico exato por faixa provada e filtro estático (T21/T22, 16/12/2026)
+- **O que temos:**
+  - predicado ternário de distância entre segmentos, exato em `i64`, com prova de faixa (E2: `D ≤ 796` em i64 e `D ≤ 1.295.441` em i128) e recurso a 512 bits;
+  - filtro de ponto flutuante estático com constantes racionais geradas;
+  - 0 divergências em 34.269 casos contra oráculo racional ([relatório](../auditoria/T21-T22-GEOMETRIA-CERTIFICADA.md), [prova](../auditoria/CG-PROVA.md)).
+- **Precedentes (de memória, não relidos nesta rodada):**
+  - predicados geométricos adaptativos e filtros de ponto flutuante (Shewchuk, 1997);
+  - filtros estáticos e dinâmicos em bibliotecas de geometria computacional (CGAL);
+  - modelo de erro de arredondamento (Higham).
+
+  O mecanismo é **precedente forte**, não contribuição nossa.
+- **Novo, se houver:** apenas a aplicação. Uma decisão de disparo constitutiva exigida exata, com a contraprova de que Float64 muda decisões, e a medição de que o inteiro por faixa provada iguala o custo do Float64 no regime local. Confiança na novidade: **baixa**.
+- **Estado:** implementado e testado em bancada; **não adotado no motor**.
+- **Para alegar:** reler e citar as fontes acima; busca de anterioridade sobre exatidão de predicados em simuladores neurais com geometria explícita (não feita).
+
 ## Pendências de busca (antes de cada artigo)
 1. Revisão sistemática para o motor constitutivo (criação por coincidência com atraso como conteúdo).
 2. Neuromodulação espacial em redes que aprendem (difusão física como terceiro fator).
