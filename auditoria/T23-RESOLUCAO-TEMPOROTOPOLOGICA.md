@@ -1,7 +1,7 @@
 # T23 · Resolução temporotopológica efetiva
 
 **Data:** 16/12/2026 · **Execução:** Claude (Claudinha), conforme `PROTOCOLO-T23-RESOLUCAO-TEMPOROTOPOLOGICA.md` (branch `auditoria/arquitetura-v20`). Decisão vigente de Paulo: **E2**.
-**Estado:** executado; aguarda apreciação de Paulo. Revisado em 16/12 para retirar sugestões de aceitar perda e de escolher entre suprimir e fabricar disparos (§6.1). **Placar 21/70 inalterado.** Os subensaios T23-A a T23-E não são novos T.
+**Estado:** executado; aguarda apreciação de Paulo. Revisado em 16/12 para retirar sugestões de aceitar perda e de escolher entre suprimir e fabricar disparos (§6.1). **O T23 não altera o placar** (22/70 após o fechamento do T22 em 16/12). Os subensaios T23-A a T23-E não são novos T.
 **Branch:** `claude/t23-resolucao`, criada a partir de `9f9885d` (topo do PR #30, `claude/geometria-certificada`). O PR #30 está empilhado sobre o PR #29 (`claude/festive-fermat-iee0r9`, T22).
 **Bancada:** [oráculo e gerador](benchmarks/t23-oraculo.py), [bancada Rust](benchmarks/t23.rs) e [workflow](../.github/workflows/t23-resolucao.yml). A bancada usa o contrato `uint.rs` sem alteração, o predicado E2 de `cg-geometria.rs` e as constantes fixadas por hash.
 **Evidências:** [evidencias/2026-12-16-t23](evidencias/2026-12-16-t23): 10 ZIPs (duas tentativas da mesma run), `manifest.tsv`, `SHA256SUMS`, [agregados e scripts](evidencias/2026-12-16-t23/analise) e [figuras](evidencias/2026-12-16-t23/figuras).
@@ -336,7 +336,7 @@ Estas são perguntas, não opções de política:
 4. Que magnitudes e instantes as fontes do modelo realmente geram, e com que resolução?
 
 **Separação pedida:**
-- **T22 CPU:** executado, aguarda revisão (PR #29).
+- **T22 CPU:** concluído (aceite de Paulo, 16/12; PR #29).
 - **T22 GPU:** bloqueado por hardware ([pendências](T21-T22-PENDENCIAS-GPU.md)); nada simulado.
 - **T23:** este relatório. Caracterização feita; nenhuma escala ou política demonstrada suficiente.
 - **T58 (a/b):** depende do motor representativo. Os custos de §4 não o aprovam nem o antecipam.
@@ -350,7 +350,7 @@ Estas são perguntas, não opções de política:
 | T01–T06 (A) | Concluídos no escopo registrado |
 | T07–T17 (B) | Concluídos no componente local e na escala instrumental |
 | T18–T21 | Concluídos no escopo de caracterização |
-| T22 | Executado, aguarda revisão de Paulo (não concluído); GPU bloqueada |
+| T22 | Concluído no escopo CPU (aceite de Paulo, 16/12); GPU pendente por hardware |
 | **T23** | **Executado (A–E), aguarda apreciação de Paulo (não concluído)** |
 | T24–T36 (topologia, causalidade, paralelismo) | Não iniciados; T24 só após a decisão sobre este relatório |
 | T37–T51 (estado canônico, preparação, persistência) | Não iniciados |
@@ -358,7 +358,7 @@ Estas são perguntas, não opções de política:
 | T57–T62 (desempenho do motor; T58a/T58b) | Não iniciados; dependem do motor representativo |
 | T63–T70 (interface, cache, publicação) | Não iniciados |
 
-**Placar: 21/70.** T23-A … T23-E são subensaios do T23, não testes novos.
+**Placar: 22/70** (T22 fechado em 16/12, depois da execução do T23). T23-A … T23-E são subensaios do T23, não testes novos.
 
 ---
 
