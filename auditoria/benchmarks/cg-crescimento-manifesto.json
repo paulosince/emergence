@@ -1,0 +1,547 @@
+{
+"origem": "cg-meta.json do run 49787707899 (commit aa7afe5), job cg-ubuntu-24.04-forward; idêntico nos 4 jobs pelo hash de fixtures.sha256",
+"grupos": 108,
+"membros": 324,
+"growth": {
+"esc:growth:0@1": [
+"esc:growth:0:0|1",
+"esc:growth:0:1|1",
+"esc:growth:0:2|1"
+],
+"esc:growth:0@10": [
+"esc:growth:0:0|10",
+"esc:growth:0:1|10",
+"esc:growth:0:2|10"
+],
+"esc:growth:0@100": [
+"esc:growth:0:0|100",
+"esc:growth:0:1|100",
+"esc:growth:0:2|100"
+],
+"esc:growth:0@1000": [
+"esc:growth:0:0|1000",
+"esc:growth:0:1|1000",
+"esc:growth:0:2|1000"
+],
+"esc:growth:0@10000": [
+"esc:growth:0:0|10000",
+"esc:growth:0:1|10000",
+"esc:growth:0:2|10000"
+],
+"esc:growth:1@1": [
+"esc:growth:1:0|1",
+"esc:growth:1:1|1",
+"esc:growth:1:2|1"
+],
+"esc:growth:1@10": [
+"esc:growth:1:0|10",
+"esc:growth:1:1|10",
+"esc:growth:1:2|10"
+],
+"esc:growth:1@100": [
+"esc:growth:1:0|100",
+"esc:growth:1:1|100",
+"esc:growth:1:2|100"
+],
+"esc:growth:1@1000": [
+"esc:growth:1:0|1000",
+"esc:growth:1:1|1000",
+"esc:growth:1:2|1000"
+],
+"esc:growth:1@10000": [
+"esc:growth:1:0|10000",
+"esc:growth:1:1|10000",
+"esc:growth:1:2|10000"
+],
+"esc:growth:2@1": [
+"esc:growth:2:0|1",
+"esc:growth:2:1|1",
+"esc:growth:2:2|1"
+],
+"esc:growth:2@10": [
+"esc:growth:2:0|10",
+"esc:growth:2:1|10",
+"esc:growth:2:2|10"
+],
+"esc:growth:2@100": [
+"esc:growth:2:0|100",
+"esc:growth:2:1|100",
+"esc:growth:2:2|100"
+],
+"esc:growth:2@1000": [
+"esc:growth:2:0|1000",
+"esc:growth:2:1|1000",
+"esc:growth:2:2|1000"
+],
+"esc:growth:2@10000": [
+"esc:growth:2:0|10000",
+"esc:growth:2:1|10000",
+"esc:growth:2:2|10000"
+],
+"esc:growth:3@1": [
+"esc:growth:3:0|1",
+"esc:growth:3:1|1",
+"esc:growth:3:2|1"
+],
+"esc:growth:3@10": [
+"esc:growth:3:0|10",
+"esc:growth:3:1|10",
+"esc:growth:3:2|10"
+],
+"esc:growth:3@100": [
+"esc:growth:3:0|100",
+"esc:growth:3:1|100",
+"esc:growth:3:2|100"
+],
+"esc:growth:3@1000": [
+"esc:growth:3:0|1000",
+"esc:growth:3:1|1000",
+"esc:growth:3:2|1000"
+],
+"esc:growth:3@10000": [
+"esc:growth:3:0|10000",
+"esc:growth:3:1|10000",
+"esc:growth:3:2|10000"
+],
+"esc:growth:4@1": [
+"esc:growth:4:0|1",
+"esc:growth:4:1|1",
+"esc:growth:4:2|1"
+],
+"esc:growth:4@10": [
+"esc:growth:4:0|10",
+"esc:growth:4:1|10",
+"esc:growth:4:2|10"
+],
+"esc:growth:4@100": [
+"esc:growth:4:0|100",
+"esc:growth:4:1|100",
+"esc:growth:4:2|100"
+],
+"esc:growth:4@1000": [
+"esc:growth:4:0|1000",
+"esc:growth:4:1|1000",
+"esc:growth:4:2|1000"
+],
+"esc:growth:4@10000": [
+"esc:growth:4:0|10000",
+"esc:growth:4:1|10000",
+"esc:growth:4:2|10000"
+],
+"esc:growth:5@1": [
+"esc:growth:5:0|1",
+"esc:growth:5:1|1",
+"esc:growth:5:2|1"
+],
+"esc:growth:5@10": [
+"esc:growth:5:0|10",
+"esc:growth:5:1|10",
+"esc:growth:5:2|10"
+],
+"esc:growth:5@100": [
+"esc:growth:5:0|100",
+"esc:growth:5:1|100",
+"esc:growth:5:2|100"
+],
+"esc:growth:5@1000": [
+"esc:growth:5:0|1000",
+"esc:growth:5:1|1000",
+"esc:growth:5:2|1000"
+],
+"esc:growth:5@10000": [
+"esc:growth:5:0|10000",
+"esc:growth:5:1|10000",
+"esc:growth:5:2|10000"
+],
+"esc:growth:6@1": [
+"esc:growth:6:0|1",
+"esc:growth:6:1|1",
+"esc:growth:6:2|1"
+],
+"esc:growth:6@10": [
+"esc:growth:6:0|10",
+"esc:growth:6:1|10",
+"esc:growth:6:2|10"
+],
+"esc:growth:6@100": [
+"esc:growth:6:0|100",
+"esc:growth:6:1|100",
+"esc:growth:6:2|100"
+],
+"esc:growth:6@1000": [
+"esc:growth:6:0|1000",
+"esc:growth:6:1|1000",
+"esc:growth:6:2|1000"
+],
+"esc:growth:6@10000": [
+"esc:growth:6:0|10000",
+"esc:growth:6:1|10000",
+"esc:growth:6:2|10000"
+],
+"esc:growth:7@1": [
+"esc:growth:7:0|1",
+"esc:growth:7:1|1",
+"esc:growth:7:2|1"
+],
+"esc:growth:7@10": [
+"esc:growth:7:0|10",
+"esc:growth:7:1|10",
+"esc:growth:7:2|10"
+],
+"esc:growth:7@100": [
+"esc:growth:7:0|100",
+"esc:growth:7:1|100",
+"esc:growth:7:2|100"
+],
+"esc:growth:7@1000": [
+"esc:growth:7:0|1000",
+"esc:growth:7:1|1000",
+"esc:growth:7:2|1000"
+],
+"esc:growth:7@10000": [
+"esc:growth:7:0|10000",
+"esc:growth:7:1|10000",
+"esc:growth:7:2|10000"
+],
+"esc:growth:8@1": [
+"esc:growth:8:0|1",
+"esc:growth:8:1|1",
+"esc:growth:8:2|1"
+],
+"esc:growth:8@10": [
+"esc:growth:8:0|10",
+"esc:growth:8:1|10",
+"esc:growth:8:2|10"
+],
+"esc:growth:8@100": [
+"esc:growth:8:0|100",
+"esc:growth:8:1|100",
+"esc:growth:8:2|100"
+],
+"esc:growth:8@1000": [
+"esc:growth:8:0|1000",
+"esc:growth:8:1|1000",
+"esc:growth:8:2|1000"
+],
+"esc:growth:8@10000": [
+"esc:growth:8:0|10000",
+"esc:growth:8:1|10000",
+"esc:growth:8:2|10000"
+],
+"esc:growth:9@1": [
+"esc:growth:9:0|1",
+"esc:growth:9:1|1",
+"esc:growth:9:2|1"
+],
+"esc:growth:9@10": [
+"esc:growth:9:0|10",
+"esc:growth:9:1|10",
+"esc:growth:9:2|10"
+],
+"esc:growth:9@100": [
+"esc:growth:9:0|100",
+"esc:growth:9:1|100",
+"esc:growth:9:2|100"
+],
+"esc:growth:9@1000": [
+"esc:growth:9:0|1000",
+"esc:growth:9:1|1000",
+"esc:growth:9:2|1000"
+],
+"esc:growth:9@10000": [
+"esc:growth:9:0|10000",
+"esc:growth:9:1|10000",
+"esc:growth:9:2|10000"
+],
+"esc:growth:10@1": [
+"esc:growth:10:0|1",
+"esc:growth:10:1|1",
+"esc:growth:10:2|1"
+],
+"esc:growth:10@10": [
+"esc:growth:10:0|10",
+"esc:growth:10:1|10",
+"esc:growth:10:2|10"
+],
+"esc:growth:10@100": [
+"esc:growth:10:0|100",
+"esc:growth:10:1|100",
+"esc:growth:10:2|100"
+],
+"esc:growth:10@1000": [
+"esc:growth:10:0|1000",
+"esc:growth:10:1|1000",
+"esc:growth:10:2|1000"
+],
+"esc:growth:10@10000": [
+"esc:growth:10:0|10000",
+"esc:growth:10:1|10000",
+"esc:growth:10:2|10000"
+],
+"esc:growth:11@1": [
+"esc:growth:11:0|1",
+"esc:growth:11:1|1",
+"esc:growth:11:2|1"
+],
+"esc:growth:11@10": [
+"esc:growth:11:0|10",
+"esc:growth:11:1|10",
+"esc:growth:11:2|10"
+],
+"esc:growth:11@100": [
+"esc:growth:11:0|100",
+"esc:growth:11:1|100",
+"esc:growth:11:2|100"
+],
+"esc:growth:11@1000": [
+"esc:growth:11:0|1000",
+"esc:growth:11:1|1000",
+"esc:growth:11:2|1000"
+],
+"esc:growth:11@10000": [
+"esc:growth:11:0|10000",
+"esc:growth:11:1|10000",
+"esc:growth:11:2|10000"
+],
+"esc:growth:12@1": [
+"esc:growth:12:0|1",
+"esc:growth:12:1|1",
+"esc:growth:12:2|1"
+],
+"esc:growth:12@10": [
+"esc:growth:12:0|10",
+"esc:growth:12:1|10",
+"esc:growth:12:2|10"
+],
+"esc:growth:12@100": [
+"esc:growth:12:0|100",
+"esc:growth:12:1|100",
+"esc:growth:12:2|100"
+],
+"esc:growth:12@1000": [
+"esc:growth:12:0|1000",
+"esc:growth:12:1|1000",
+"esc:growth:12:2|1000"
+],
+"esc:growth:12@10000": [
+"esc:growth:12:0|10000",
+"esc:growth:12:1|10000",
+"esc:growth:12:2|10000"
+],
+"esc:growth:13@1": [
+"esc:growth:13:0|1",
+"esc:growth:13:1|1",
+"esc:growth:13:2|1"
+],
+"esc:growth:13@10": [
+"esc:growth:13:0|10",
+"esc:growth:13:1|10",
+"esc:growth:13:2|10"
+],
+"esc:growth:13@100": [
+"esc:growth:13:0|100",
+"esc:growth:13:1|100",
+"esc:growth:13:2|100"
+],
+"esc:growth:13@1000": [
+"esc:growth:13:0|1000",
+"esc:growth:13:1|1000",
+"esc:growth:13:2|1000"
+],
+"esc:growth:13@10000": [
+"esc:growth:13:0|10000",
+"esc:growth:13:1|10000",
+"esc:growth:13:2|10000"
+],
+"esc:growth:14@1": [
+"esc:growth:14:0|1",
+"esc:growth:14:1|1",
+"esc:growth:14:2|1"
+],
+"esc:growth:14@10": [
+"esc:growth:14:0|10",
+"esc:growth:14:1|10",
+"esc:growth:14:2|10"
+],
+"esc:growth:14@100": [
+"esc:growth:14:0|100",
+"esc:growth:14:1|100",
+"esc:growth:14:2|100"
+],
+"esc:growth:14@1000": [
+"esc:growth:14:0|1000",
+"esc:growth:14:1|1000",
+"esc:growth:14:2|1000"
+],
+"esc:growth:14@10000": [
+"esc:growth:14:0|10000",
+"esc:growth:14:1|10000",
+"esc:growth:14:2|10000"
+],
+"esc:growth:15@1": [
+"esc:growth:15:0|1",
+"esc:growth:15:1|1",
+"esc:growth:15:2|1"
+],
+"esc:growth:15@10": [
+"esc:growth:15:0|10",
+"esc:growth:15:1|10",
+"esc:growth:15:2|10"
+],
+"esc:growth:15@100": [
+"esc:growth:15:0|100",
+"esc:growth:15:1|100",
+"esc:growth:15:2|100"
+],
+"esc:growth:15@1000": [
+"esc:growth:15:0|1000",
+"esc:growth:15:1|1000",
+"esc:growth:15:2|1000"
+],
+"esc:growth:15@10000": [
+"esc:growth:15:0|10000",
+"esc:growth:15:1|10000",
+"esc:growth:15:2|10000"
+],
+"esc:growth:16@1": [
+"esc:growth:16:0|1",
+"esc:growth:16:1|1",
+"esc:growth:16:2|1"
+],
+"esc:growth:16@10": [
+"esc:growth:16:0|10",
+"esc:growth:16:1|10",
+"esc:growth:16:2|10"
+],
+"esc:growth:16@100": [
+"esc:growth:16:0|100",
+"esc:growth:16:1|100",
+"esc:growth:16:2|100"
+],
+"esc:growth:16@1000": [
+"esc:growth:16:0|1000",
+"esc:growth:16:1|1000",
+"esc:growth:16:2|1000"
+],
+"esc:growth:16@10000": [
+"esc:growth:16:0|10000",
+"esc:growth:16:1|10000",
+"esc:growth:16:2|10000"
+],
+"esc:growth:17@1": [
+"esc:growth:17:0|1",
+"esc:growth:17:1|1",
+"esc:growth:17:2|1"
+],
+"esc:growth:17@10": [
+"esc:growth:17:0|10",
+"esc:growth:17:1|10",
+"esc:growth:17:2|10"
+],
+"esc:growth:17@100": [
+"esc:growth:17:0|100",
+"esc:growth:17:1|100",
+"esc:growth:17:2|100"
+],
+"esc:growth:17@1000": [
+"esc:growth:17:0|1000",
+"esc:growth:17:1|1000",
+"esc:growth:17:2|1000"
+],
+"esc:growth:17@10000": [
+"esc:growth:17:0|10000",
+"esc:growth:17:1|10000",
+"esc:growth:17:2|10000"
+],
+"t21:growth_1_0": [
+"t21:growth_1_0_0",
+"t21:growth_1_0_1",
+"t21:growth_1_0_2"
+],
+"t21:growth_1_1": [
+"t21:growth_1_1_0",
+"t21:growth_1_1_1",
+"t21:growth_1_1_2"
+],
+"t21:growth_1_2": [
+"t21:growth_1_2_0",
+"t21:growth_1_2_1",
+"t21:growth_1_2_2"
+],
+"t21:growth_1_3": [
+"t21:growth_1_3_0",
+"t21:growth_1_3_1",
+"t21:growth_1_3_2"
+],
+"t21:growth_1_4": [
+"t21:growth_1_4_0",
+"t21:growth_1_4_1",
+"t21:growth_1_4_2"
+],
+"t21:growth_1_5": [
+"t21:growth_1_5_0",
+"t21:growth_1_5_1",
+"t21:growth_1_5_2"
+],
+"t21:growth_1000_0": [
+"t21:growth_1000_0_0",
+"t21:growth_1000_0_1",
+"t21:growth_1000_0_2"
+],
+"t21:growth_1000_1": [
+"t21:growth_1000_1_0",
+"t21:growth_1000_1_1",
+"t21:growth_1000_1_2"
+],
+"t21:growth_1000_2": [
+"t21:growth_1000_2_0",
+"t21:growth_1000_2_1",
+"t21:growth_1000_2_2"
+],
+"t21:growth_1000_3": [
+"t21:growth_1000_3_0",
+"t21:growth_1000_3_1",
+"t21:growth_1000_3_2"
+],
+"t21:growth_1000_4": [
+"t21:growth_1000_4_0",
+"t21:growth_1000_4_1",
+"t21:growth_1000_4_2"
+],
+"t21:growth_1000_5": [
+"t21:growth_1000_5_0",
+"t21:growth_1000_5_1",
+"t21:growth_1000_5_2"
+],
+"t21:growth_1000000_0": [
+"t21:growth_1000000_0_0",
+"t21:growth_1000000_0_1",
+"t21:growth_1000000_0_2"
+],
+"t21:growth_1000000_1": [
+"t21:growth_1000000_1_0",
+"t21:growth_1000000_1_1",
+"t21:growth_1000000_1_2"
+],
+"t21:growth_1000000_2": [
+"t21:growth_1000000_2_0",
+"t21:growth_1000000_2_1",
+"t21:growth_1000000_2_2"
+],
+"t21:growth_1000000_3": [
+"t21:growth_1000000_3_0",
+"t21:growth_1000000_3_1",
+"t21:growth_1000000_3_2"
+],
+"t21:growth_1000000_4": [
+"t21:growth_1000000_4_0",
+"t21:growth_1000000_4_1",
+"t21:growth_1000000_4_2"
+],
+"t21:growth_1000000_5": [
+"t21:growth_1000000_5_0",
+"t21:growth_1000000_5_1",
+"t21:growth_1000000_5_2"
+]
+}
+}

@@ -2,9 +2,12 @@
 Instrumento de auditoria (não runtime). Não importa código Rust.
 Oráculo: `dist2` e `aabb` do T21 (Fraction; mínimo da quadrática no retângulo), carregados sem edição.
 
-  gen T21_FIXTURES ESC_FIXTURES ESC_PHYSICAL T21_META  -> cg-fixtures.csv, cg-meta.json
+  gen T21_FIXTURES ESC_FIXTURES ESC_PHYSICAL T21_META  -> cg-fixtures.csv, cg-meta.json (corpus original, hash fixado)
+  gen-sup                                              -> cg-sup.csv, cg-sup-meta.json (controles do limite estático, continuidade §3)
   verify TRACE                                         -> aceite A (falha se houver qualquer violação)
+  w512-gen / w512-verify SAIDA                         -> controles independentes da aritmética de 512 bits (continuidade §2)
   perf FILES...                                        -> resumo do Ensaio B
+  asm ARQ.s                                            -> histograma de instruções das funções de bancada
 """
 import csv,json,sys,random,statistics,collections,math
 from fractions import Fraction as Q
@@ -131,80 +134,230 @@ def gen(t21_fx,esc_fx,esc_phys,t21_meta):
     c=collections.Counter(m["corpus"] for m in meta["cases"].values())
     print(json.dumps(dict(kind="cg-fixtures",cases=len(rows),by_corpus=c,growth_groups=len(meta["growth"]),seed=SEED)))
 
+# ---------------- Continuidade (16/12): corpus original fixado + controles do limite estático ----------------
+# Hashes do corpus original produzidos pelo run 49787707899 (idênticos nos 4 jobs). O corpus é regenerado
+# mecanicamente e precisa coincidir byte a byte; qualquer diferença reprova o job.
+PIN={"cg-fixtures.csv":"55951952f2a02a6fde5c08c00f0ab8f8ffafff4a5bce00e6aefeb0ae46d7830e",
+     "cg-meta.json":"6bc0d18b8df6f32503363648e95d176fbb0528fc2d5cfd2e2f7d507c802f1329"}
+SEED2=SEED+2   # suplemento; fixado antes da execução
+SEED3=SEED+3   # controles de 512 bits; fixado antes da execução
+
+def gen_sup():
+    """Controles pré-especificados do limite estático (continuidade §3): fronteiras de decisão (=, ±1) em todas as
+    amplitudes 2^k-1, 2^k, 2^k+1 (k=0..55), cobrindo a transição de exatidão do Float64, a conversão em 2^53
+    e as rotas i64/i128/512. Translações 0, 2^53+1 e -2^62. 6 casos aleatórios perto do contato por amplitude."""
+    rows=[];meta={"cases":{}};rng=random.Random(SEED2)
+    Ls=sorted({x for k in range(56) for x in (2**k-1,2**k,2**k+1) if x>=1})
+    P=lambda x=0,y=0,z=0:[x,y,z]
+    def A(name,fam,pad,p):
+        if pad>=0 and fits(p,pad):
+            rows.append([name,"sup/"+fam,1,pad,*[x for q in p for x in q]])
+            meta["cases"][name]=dict(corpus="sup",profile=fam,base=None)
+    for L in Ls:
+        for b in (0,2**53+1,-(2**62)):
+            T=lambda q:[q[0]+b,q[1],q[2]]
+            for dr in (-1,0,1):
+                A(f"sup:pp:{L}:{b}:{dr}","contato",7*L+dr,[T(P()),T(P()),T(P(2*L,3*L,6*L)),T(P(2*L,3*L,6*L))])
+                A(f"sup:cruz:{L}:{b}:{dr}","tangente",1+dr,[T(P(-L)),T(P(L)),T(P(0,-L,1)),T(P(0,L,1))])
+                A(f"sup:sdet:{L}:{b}:{dr}","param_s_det",1+dr,[T(P()),T(P(L)),T(P(L,-L,1)),T(P(L,L,1))])
+                A(f"sup:t0:{L}:{b}:{dr}","param_t_0",1+dr,[T(P(-L)),T(P(L)),T(P(0,0,1)),T(P(0,L,1))])
+                A(f"sup:npar:{L}:{b}:{dr}","quase_paralelo",1+dr,[T(P()),T(P(L)),T(P(0,1,1)),T(P(L,2,1))])
+                A(f"sup:qvvv:{L}:{b}:{dr}","projecao_extremo",1+dr,[T(P(L,1)),T(P(L,1)),T(P()),T(P(L))])
+                A(f"sup:col:{L}:{b}:{dr}","colinear",dr+1,[T(P()),T(P(L)),T(P(L+1)),T(P(2*L+1))])
+            A(f"sup:sobre:{L}:{b}","ponto_no_segmento",0,[T(P(L//2)),T(P(L//2)),T(P()),T(P(L))])
+            for i in range(6):
+                pts=[T([rng.randrange(0,L+1) for _ in range(3)]) for _ in range(4)]
+                d=dist2(pts);r=math.isqrt(math.floor(d))+rng.choice((-1,0,0,1))
+                A(f"sup:rnd:{L}:{b}:{i}","aleatorio_fronteira",max(r,0),pts)
+    with open("cg-sup.csv","w") as f:csv.writer(f,lineterminator="\n").writerows(rows)
+    Path("cg-sup-meta.json").write_text(json.dumps(meta))
+    print(json.dumps(dict(kind="cg-sup",cases=len(rows),seed=SEED2,amplitudes=len(Ls))))
+
+def load_fx(files):
+    fx={};raw=0
+    for f in files:
+        for r in csv.reader(open(f)):
+            raw+=1;x=list(map(int,r[4:]))
+            if len(r)!=16:raise SystemExit(f"linha malformada em {f}: {r[0]}")
+            if r[0] in fx:raise SystemExit(f"ID duplicado nas fixtures: {r[0]}")
+            fx[r[0]]=(r[1],int(r[3]),[x[i:i+3] for i in range(0,12,3)])
+    return fx,raw
+
+DEC=("E","H","E2","H2","H2E2")
+PATHS={"E":{"1","2"},"H":{"0","1","2"},"E2":{"1","2","3","4"},"H2":{"0","1","2"},"H2E2":{"0","1","2","3","4"}}
+PATHNAME={"0":"filtro","1":"i128_checked","2":"512","3":"i64_provado","4":"i128_provado"}
+
 def verify(trace):
-    fx={};meta=json.loads(Path("cg-meta.json").read_text())
-    for r in csv.reader(open("cg-fixtures.csv")):
-        x=list(map(int,r[4:]));fx[r[0]]=(r[1],int(r[3]),[x[i:i+3] for i in range(0,12,3)])
-    tr={r["case"]:r for r in csv.DictReader(open(trace))}
-    assert set(tr)==set(fx),"traço e fixtures diferem"
+    import hashlib
+    for f,h in PIN.items():
+        got=hashlib.sha256(Path(f).read_bytes()).hexdigest()
+        if got!=h:raise SystemExit(f"{f}: sha256 {got} != fixado {h}")
+    fx,raw=load_fx(["cg-fixtures.csv","cg-sup.csv"])
+    meta=json.loads(Path("cg-meta.json").read_text());sup=json.loads(Path("cg-sup-meta.json").read_text())
+    if set(meta["cases"])&set(sup["cases"]):raise SystemExit("IDs repetidos entre metadados")
+    allmeta={**meta["cases"],**sup["cases"]}
+    if set(allmeta)!=set(fx) or len(allmeta)!=raw:raise SystemExit("metadados e fixtures diferem")
+    man=json.loads(Path("cg-crescimento-manifesto.json").read_text())
+    if len(man["growth"])!=108 or meta["growth"]!=man["growth"]:raise SystemExit("grupos de crescimento diferem do manifesto fixado (108)")
+    rows=list(csv.DictReader(open(trace)));tr={}
+    for r in rows:
+        if r["case"] in tr:raise SystemExit(f"ID duplicado no traço: {r['case']}")
+        tr[r["case"]]=r
+    if len(rows)!=raw or set(tr)!=set(fx):raise SystemExit("traço e fixtures diferem (contagem ou IDs)")
     tot=collections.Counter();by=collections.defaultdict(collections.Counter);truth={};viol=[];fexamples=[]
+    def inc(st,k,v=1):st[k]+=v;tot[k]+=v
     for name,(grp,pad,p) in fx.items():
-        r=tr[name];st=by[grp];st["cases"]+=1;tot["cases"]+=1
+        r=tr[name];st=by[grp];inc(st,"cases")
         if pad<0:
-            tot["invalid_inputs"]+=1;st["invalid_inputs"]+=1
-            for k in ("E","H"):
-                if r[k]!="9":viol.append((name,k,"entrada inválida não rejeitada"))
+            inc(st,"invalid_inputs")
+            for k in DEC:
+                if r[k]!="9" or r[k+"_path"]!="9":viol.append((name,k,"entrada inválida não rejeitada"))
             continue
         d=dist2(p);t=cmp(d,pad*pad);truth[name]=t;box=aabb(p,pad)
-        assert int(r["aabb_int"])==int(box),name
-        e,h,f=int(r["E"]),int(r["H"]),int(r["F"])
-        if e!=t:viol.append((name,"E",f"{e}!={t}"))
-        if h!=t:viol.append((name,"H",f"{h}!={t}"))
-        st["E_path_i128" if r["E_path"]=="1" else "E_path_512"]+=1
-        tot["E_path_i128" if r["E_path"]=="1" else "E_path_512"]+=1
-        hp={"0":"H_fast","1":"H_fallback_i128","2":"H_fallback_512"}[r["H_path"]];st[hp]+=1;tot[hp]+=1
-        if t<0 and not box:viol.append((name,"AABB","falso negativo"))
-        if box and t>=0:st["aabb_false_positive"]+=1;tot["aabb_false_positive"]+=1
-        if t==0 and not box:st["aabb_misses_contact"]+=1;tot["aabb_misses_contact"]+=1
-        if t<0 and int(r["aabb_ticks"])==0:st["aabb_f64_false_negative"]+=1;tot["aabb_f64_false_negative"]+=1
-        if f!=t:
-            st["F_ternary"]+=1;tot["F_ternary"]+=1
-            if (f<0)!=(t<0):k="F_collision_omitted" if t<0 else "F_collision_false";st[k]+=1;tot[k]+=1
+        if r["aabb_int"] not in ("0","1") or int(r["aabb_int"])!=int(box):viol.append((name,"AABB","difere do oráculo"))
+        for k in DEC:
+            if r[k] not in ("-1","0","1"):viol.append((name,k,f"saída desconhecida {r[k]}"));continue
+            if r[k+"_path"] not in PATHS[k]:viol.append((name,k,f"caminho desconhecido {r[k+'_path']}"));continue
+            pk=f"{k}:{PATHNAME[r[k+'_path']]}";inc(st,pk)
+            if int(r[k])!=t:viol.append((name,k,f"{r[k]}!={t} via {pk}"))
+        # Contrato de candidatos (continuidade §2): colisão E tangência precisam sobreviver à AABB inteira.
+        if t<=0 and not box:viol.append((name,"AABB","candidato omitido (colisão ou tangência)"))
+        if box and t>0:inc(st,"aabb_false_positive")
+        if t<=0 and r["aabb_ticks"]=="0":inc(st,"aabb_f64_omite_candidato")
+        f=r["F"]
+        if f not in ("-1","0","1"):inc(st,"F_nao_finito_ou_invalido")
+        if f!=str(t):
+            inc(st,"F_ternary")
+            if f in ("-1","0","1") and (int(f)<0)!=(t<0):inc(st,"F_collision_omitted" if t<0 else "F_collision_false")
             if len(fexamples)<50:fexamples.append(dict(case=name,truth=t,F=f))
-    # Invariância (§3.4.3): mesma relação de referência e mesma decisão H/E nas variantes.
+    # Invariância (§3.4.3), conferida individualmente para cada caminho.
     inv=collections.Counter()
-    for name,m in meta["cases"].items():
+    for name,m in allmeta.items():
         if m["base"] is None or fx[name][1]<0:continue
         b=m["base"];inv["variants"]+=1
+        if b not in truth:viol.append((name,"invariância","base ausente"));continue
         if truth[name]!=truth[b]:viol.append((name,"oráculo","relação não invariante"))
-        if tr[name]["H"]!=tr[b]["H"]:inv["H_differs_from_base"]+=1
-    # Crescimento: primeira proposta segura (relação != Less) na ordem declarada.
+        for k in DEC:
+            if tr[name][k]!=tr[b][k]:viol.append((name,k,"decisão difere da base"))
+            else:inv[f"{k}_igual_base"]+=1
+    # Crescimento: primeira proposta segura (relação != Less) na ordem declarada; grupos e membros obrigatórios.
     gr=collections.Counter()
-    for g,names in meta["growth"].items():
-        if not all(n in truth for n in names):continue
+    for g,names in man["growth"].items():
+        miss=[n for n in names if n not in truth]
+        if miss:viol.append((g,"crescimento",f"membros ausentes {miss[:3]}"));continue
         pick=lambda f:next((n for n in names if f(n)>=0),None)
         ref=pick(lambda n:truth[n]);gr["groups"]+=1
-        for k in ("E","H","F"):
-            if pick(lambda n:int(tr[n][k]) if tr[n][k]!="9" else -1)!=ref:
+        for k in DEC+("F",):
+            got=pick(lambda n:int(tr[n][k]) if tr[n][k] in ("-1","0","1") else -1)
+            if got!=ref:
                 if k=="F":gr["F_choice_changed"]+=1
                 else:viol.append((g,k,"escolha de crescimento"))
+    if gr["groups"]!=108:viol.append(("crescimento","contagem",f"{gr['groups']} != 108"))
     for g,v in sorted(by.items()):print(json.dumps(dict(kind="group",group=g,**v)))
     print(json.dumps(dict(kind="invariance",**inv)));print(json.dumps(dict(kind="growth",**gr)))
     ok=not viol
-    print(json.dumps(dict(kind="acceptance-A",ok=ok,violations=len(viol),first=viol[:20],**tot)))
+    print(json.dumps(dict(kind="acceptance-A",ok=ok,violations=len(viol),first=viol[:20],fixtures_raw=raw,**tot)))
     Path("cg-F-exemplos.json").write_text(json.dumps(fexamples,indent=1))
     if not ok:sys.exit("ACEITE A REPROVADO")
 
+# ---------------- Controles independentes da aritmética de 512 bits ----------------
+M512=1<<512
+def hx(x):return format(x%M512,"0128x")
+def w512_gen():
+    """Casos-limite e aleatórios determinísticos DENTRO do domínio da prova (CG-PROVA.md §3):
+    add/sub/cmp com |a|,|b| < 2^510; mul com bits(a)+bits(b) <= 510; sign/neg com |a| < 2^511; from_i128 em todo i128."""
+    rng=random.Random(SEED3);L=[]
+    def edges(bits):
+        e={0,1,-1,2,-2}
+        for k in (1,31,32,52,53,54,63,64,65,126,127,128,129,191,192,255,256,383,384,392,393,447,448,509,510):
+            for d in (-1,0,1):
+                for s in (1,-1):e.add(s*(2**k+d))
+        return sorted(x for x in e if abs(x)<2**bits)
+    def pick(bits):
+        if rng.random()<0.35:return rng.choice(edges(bits))
+        b=rng.randrange(1,bits+1);return rng.randrange(-(2**b)+1,2**b)
+    for _ in range(4000):
+        L.append(("add",pick(510),pick(510)));L.append(("sub",pick(510),pick(510)));L.append(("cmp",pick(510),pick(510)))
+        ba=rng.randrange(1,510);L.append(("mul",pick(ba),pick(510-ba)))
+        L.append(("sign",pick(511),0));L.append(("neg",pick(511),0))
+    for x in [0,1,-1,2**127-1,-(2**127),2**64,-(2**64),2**63-1,-(2**63)]+[rng.randrange(-(2**127),2**127) for _ in range(2000)]:
+        L.append(("fromi",x,0))
+    for a,b in ((2**255-1,2**255-1),(-(2**255)+1,2**255-1),(2**392,2**117),(-(2**392),-(2**117))):L.append(("mul",a,b))
+    with open("w512-in.txt","w") as f:
+        for op,a,b in L:f.write(f"{op} {a if op=='fromi' else hx(a)} {hx(b)}\n")
+    print(json.dumps(dict(kind="w512-gen",cases=len(L),seed=SEED3)))
+def w512_verify(out):
+    sg=lambda x:(x>0)-(x<0)
+    def sx(h):v=int(h,16);return v-M512 if v>>511 else v
+    ins=open("w512-in.txt").read().split("\n")[:-1];outs=open(out).read().split("\n")[:-1]
+    if len(ins)!=len(outs):raise SystemExit("w512: contagem difere")
+    bad=[];cnt=collections.Counter()
+    for li,lo in zip(ins,outs):
+        op,a,b=li.split();o=lo.split()
+        if o[0]!=op:bad.append((li,lo));continue
+        A=int(a) if op=="fromi" else sx(a);B=sx(b);cnt[op]+=1
+        exp={"add":hx(A+B),"sub":hx(A-B),"mul":hx(A*B),"neg":hx(-A),"fromi":hx(A),"sign":str(sg(A)),"cmp":str(sg(A-B))}[op]
+        if o[1]!=exp:bad.append((li,lo))
+    print(json.dumps(dict(kind="w512-verify",ok=not bad,cases=sum(cnt.values()),by_op=cnt,first=bad[:5])))
+    if bad:sys.exit("CONTROLES 512 BITS REPROVADOS")
+
+# ---------------- Ensaio B: resumo do custo (um arquivo por job; pareado dentro da mesma VM) ----------------
 def perf(files):
-    lots=collections.defaultdict(list);paths={};n={}
     for f in files:
-        tag=Path(f).stem
-        for r in csv.DictReader(open(f)):
-            if r["mode"]=="paths":paths[r["group"]]=dict(n=int(r["n"]),fast=int(r["loops"]),fb_i128=int(r["ns"]),fb_512=int(r["digest"]));continue
-            ops=int(r["n"])*int(r["loops"]);lots[(tag,r["group"],r["mode"])].append(int(r["ns"])/ops)
-    out=collections.defaultdict(dict)
-    for (tag,g,m),v in lots.items():
-        assert len(v)==9
-        v=sorted(v);out[(tag,g)][m]=dict(median=statistics.median(v),min=v[0],max=v[-1],p90_lots=v[7])
-    for (tag,g),d in sorted(out.items()):
-        row=dict(kind="perf",run=tag,group=g,**paths.get(g,{}))
-        for m,s in d.items():row.update({f"{m}_{k}":x for k,x in s.items()})
-        if "E" in d and "H" in d:row["E_over_H"]=d["E"]["median"]/d["H"]["median"]
-        if "F" in d and "H" in d:row["H_over_F"]=d["H"]["median"]/d["F"]["median"]
-        print(json.dumps(row))
+        lots=collections.defaultdict(list);meta={};routes=collections.defaultdict(dict);info={};allocs=collections.Counter()
+        for line in open(f):
+            r=line.rstrip("\n").split(",")
+            if r[0]=="lot":
+                _,g,mode,rep,n,loops,ns,dig,al=r
+                lots[(g,mode)].append(int(ns)/(int(n)*int(loops)));meta[(g,mode)]=(int(n),int(loops));allocs[(g,mode)]+=int(al)
+            elif r[0]=="rota":routes[r[1]][f"{r[2]}:{r[3]}"]=int(r[4])
+            elif r[0]=="info":info[r[1]]=r[2]
+        print(json.dumps(dict(kind="info",arquivo=Path(f).name,**info)))
+        per=collections.defaultdict(dict)
+        for (g,m),v in sorted(lots.items()):
+            v=sorted(v);k=len(v);n,loops=meta[(g,m)]
+            s=dict(mediana_ns=statistics.median(v),min_ns=v[0],max_ns=v[-1],p90_dos_lotes_ns=v[min(k-1,math.ceil(0.9*k)-1)],
+                   lotes=k,consultas_por_lote=n*loops,consultas_por_s=1e9/statistics.median(v),alocacoes=allocs[(g,m)])
+            per[g][m]=s
+        for g,d in per.items():
+            row=dict(kind="perf",grupo=g,n=meta[(g,next(iter(d)))][0],rotas=routes.get(g,{}))
+            for m,s in d.items():row[m]=s
+            med=lambda m:d[m]["mediana_ns"] if m in d else None
+            for a,b in (("E","E2"),("E","H"),("H","H2"),("E2","H2"),("E2","H2E2"),("E","H2"),("H2E2","F"),("E2","F"),("Fc","F")):
+                if med(a) and med(b):row[f"{a}/{b}"]=med(a)/med(b)
+            print(json.dumps(row))
+
+# ---------------- Código gerado: histograma de instruções das funções de bancada ----------------
+def asm(path):
+    import re
+    funcs={};cur=None;types=set()
+    keys=("cgb_","exact","filtro","h2_","pred","point_segment","wps","cg_e2","cg_exact","cg_hybrid")
+    for line in open(path,errors="replace"):
+        m=re.match(r"\s*\.type\s+([^,]+),\s*[@%]function",line)
+        if m:types.add(m.group(1).strip());continue
+        m=re.match(r"^([^\s:]+):",line)
+        if m and m.group(1) in types:
+            nm=m.group(1);cur=nm if any(k in nm for k in keys) else None
+            if cur:funcs[cur]=collections.Counter()
+            continue
+        if cur is None:continue
+        if re.match(r"^\.Lfunc_end",line) or ".cfi_endproc" in line:cur=None;continue
+        s=line.strip()
+        if not s or s.startswith((".","#","//",";")) or s.endswith(":"):continue
+        op=s.split()[0];funcs[cur][op]+=1
+        if op in ("call","bl","callq","jmp","b") and len(s.split())>1:funcs[cur]["->"+s.split()[1].split("@")[0][:60]]+=1
+    MUL=("imul","mul","mulx","umulh","smulh","madd","msub","umull","smull","mulq","imulq")
+    for nm,c in sorted(funcs.items()):
+        ins=sum(v for k,v in c.items() if not k.startswith("->"))
+        print(json.dumps(dict(kind="asm",funcao=nm,instrucoes=ins,multiplicacoes=sum(v for k,v in c.items() if k in MUL),
+            chamadas={k[2:]:v for k,v in c.items() if k.startswith("->")},top=c.most_common(20))))
 
 cmd=sys.argv[1]
 if cmd=="gen":gen(*sys.argv[2:6])
+elif cmd=="gen-sup":gen_sup()
 elif cmd=="verify":verify(sys.argv[2])
+elif cmd=="w512-gen":w512_gen()
+elif cmd=="w512-verify":w512_verify(sys.argv[2])
 elif cmd=="perf":perf(sys.argv[2:])
+elif cmd=="asm":asm(sys.argv[2])
 else:raise SystemExit("modo desconhecido")

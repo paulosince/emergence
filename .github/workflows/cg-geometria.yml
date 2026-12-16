@@ -1,4 +1,8 @@
-name: EMERGENCE · Protocolo T21/T22 · Ensaios A e B (geometria certificada)
+name: EMERGENCE · Protocolo T21/T22 · Ensaios A e B (geometria certificada) · continuidade E2/H2
+# Continuidade 16/12 (CONTINUIDADE-T21-T22-H2-E2.md). Orçamento de réplicas fixado ANTES da medição:
+# por run, 4 jobs x86 (ubuntu-24.04) e 2 ARM (ubuntu-24.04-arm); no máximo 1 run extra só com x86 se os modelos
+# de CPU não formarem pares. Resultados de modelos diferentes nunca são combinados; todas as variantes são pareadas
+# dentro do mesmo job com ordem rotacionada.
 on:
   push:
     branches: [claude/geometria-certificada]
@@ -6,6 +10,8 @@ on:
       - .github/workflows/cg-geometria.yml
       - auditoria/benchmarks/cg-geometria.rs
       - auditoria/benchmarks/cg-oraculo.py
+      - auditoria/benchmarks/cg-limites.py
+      - auditoria/benchmarks/cg-crescimento-manifesto.json
 permissions:
   contents: read
 env:
@@ -14,12 +20,17 @@ env:
 jobs:
   medir:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        order: [forward, reverse]
+        include:
+          - {runner: ubuntu-24.04, order: forward, rep: a}
+          - {runner: ubuntu-24.04, order: reverse, rep: b}
+          - {runner: ubuntu-24.04, order: forward, rep: c}
+          - {runner: ubuntu-24.04, order: reverse, rep: d}
+          - {runner: ubuntu-24.04-arm, order: forward, rep: a}
+          - {runner: ubuntu-24.04-arm, order: reverse, rep: b}
     env:
       ORDER: ${{ matrix.order }}
     steps:
@@ -31,7 +42,7 @@ jobs:
           command -v rustup || { curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup toolchain install "$RUST_VERSION" --profile minimal
-      - name: Ensaio A (oráculo) e Ensaio B (custo do caminho completo)
+      - name: Corpus, limites, compilação (release e overflow-checks)
         shell: bash
         run: |
           set -euo pipefail
@@ -39,10 +50,9 @@ jobs:
           out="$RUNNER_TEMP/cg";mkdir -p "$out"/{t21,esc}
           B=auditoria/benchmarks
           git rev-parse HEAD > "$out/revisao.txt"
-          { rustup run "$RUST_VERSION" rustc -vV; echo "flags: $RUSTFLAGS_FIXOS"; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; cat /proc/cpuinfo | grep -m1 -i mhz || true; } > "$out/ambiente.txt"
-          # Fontes T21 sem edição; derivação mecânica idêntica aos workflows T21/T22.
+          { rustup run "$RUST_VERSION" rustc -vV; echo "flags: $RUSTFLAGS_FIXOS"; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; nproc; free -m; grep -m1 -i flags /proc/cpuinfo || grep -m1 -i features /proc/cpuinfo || true; } > "$out/ambiente.txt"
           cp $B/t21-oraculo.py "$out/t21/"
-          cp $B/{t21-geometria.rs,t21-oraculo.py,t21-escalas-locais.rs,t21-escalas-oraculo.py,t21-100pm-oraculo.py,cg-geometria.rs,cg-oraculo.py} "$out/esc/"
+          cp $B/{t21-geometria.rs,t21-oraculo.py,t21-escalas-locais.rs,t21-escalas-oraculo.py,t21-100pm-oraculo.py,cg-geometria.rs,cg-oraculo.py,cg-limites.py,cg-crescimento-manifesto.json} "$out/esc/"
           cp .github/workflows/cg-geometria.yml "$out/"
           cd "$out"
           (cd t21 && python3 t21-oraculo.py gen) | tee resumo.jsonl
@@ -52,27 +62,57 @@ jobs:
           python3 t21-escalas-oraculo.py gen | tee -a ../resumo.jsonl
           python3 t21-100pm-oraculo.py add | tee -a ../resumo.jsonl
           python3 cg-oraculo.py gen ../t21/fixtures.csv fixtures.csv physical.json ../t21/meta.json | tee -a ../resumo.jsonl
-          sha256sum cg-fixtures.csv cg-meta.json | tee ../fixtures.sha256
-          rustup run "$RUST_VERSION" rustc --edition=2021 $RUSTFLAGS_FIXOS cg-geometria.rs -o cg 2> ../compilacao.txt || { cat ../compilacao.txt; exit 1; }
+          python3 cg-oraculo.py gen-sup | tee -a ../resumo.jsonl
+          python3 cg-limites.py gen | tee -a ../resumo.jsonl
+          sha256sum cg-fixtures.csv cg-meta.json cg-sup.csv cg-sup-meta.json h2const.rs limites.json | tee ../fixtures.sha256
+          R="rustup run $RUST_VERSION rustc --edition=2021 $RUSTFLAGS_FIXOS"
+          $R cg-geometria.rs -o cg 2> ../compilacao.txt || { cat ../compilacao.txt; exit 1; }
+          $R -C overflow-checks=on cg-geometria.rs -o cg-ovf 2> ../compilacao-ovf.txt || { cat ../compilacao-ovf.txt; exit 1; }
+          $R --emit asm cg-geometria.rs -o ../cg.s 2> /dev/null
+          python3 cg-oraculo.py asm ../cg.s > ../asm.jsonl
+          wc -l ../asm.jsonl
+      - name: Ensaio A (oráculo independente, controles de 512 bits, build overflow-checks)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cg/esc"
           cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
-          taskset -c "$cpu" ./cg trace cg-fixtures.csv > ../trace.csv 2> ../controles.txt
-          cat ../controles.txt
+          taskset -c "$cpu" ./cg trace cg-fixtures.csv cg-sup.csv > ../trace.csv 2> ../controles.txt
+          taskset -c "$cpu" ./cg-ovf trace cg-fixtures.csv cg-sup.csv > ../trace-ovf.csv 2> ../controles-ovf.txt
+          cat ../controles.txt ../controles-ovf.txt
+          cmp ../trace.csv ../trace-ovf.csv && echo '{"kind":"overflow-checks","trace_identico":true}' | tee -a ../resumo.jsonl
+          python3 cg-oraculo.py w512-gen | tee -a ../resumo.jsonl
+          ./cg w512 w512-in.txt > ../w512-out.txt
+          ./cg-ovf w512 w512-in.txt > ../w512-out-ovf.txt
+          cmp ../w512-out.txt ../w512-out-ovf.txt
+          python3 cg-oraculo.py w512-verify ../w512-out.txt | tee -a ../resumo.jsonl
           set +e
           python3 cg-oraculo.py verify ../trace.csv > ../aceite-A.jsonl; okA=$?
           set -e
-          grep -E '"kind": "(acceptance-A|invariance|growth)"' ../aceite-A.jsonl | tee -a ../resumo.jsonl
+          grep -E '"kind": "(acceptance-A|invariance|growth)"' ../aceite-A.jsonl | tee -a ../resumo.jsonl || true
+          test "$okA" = 0 || { echo "Aceite A reprovado"; tail -3 ../aceite-A.jsonl; exit 1; }
+      - name: Ensaio B (custo do caminho completo, pareado na mesma VM)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cg/esc"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          echo "afinidade: cpu $cpu" >> ../ambiente.txt
           if command -v /usr/bin/time >/dev/null; then tm="/usr/bin/time -v -o ../rss.txt"; else tm=""; echo "sem /usr/bin/time" > ../rss.txt; fi
-          taskset -c "$cpu" $tm ./cg bench cg-fixtures.csv "$ORDER" > "../perf-${{ matrix.runner }}-$ORDER.csv"
+          taskset -c "$cpu" $tm ./cg bench cg-fixtures.csv cg-sup.csv "$ORDER" > "../perf-${{ matrix.runner }}-${{ matrix.rep }}.csv"
           python3 cg-oraculo.py perf ../perf-*.csv > ../desempenho-B.jsonl
-          rm -f cg
-          cp cg-F-exemplos.json ../ || true
-          cd ..
+          grep -E 'todos:original|grande|par:' ../desempenho-B.jsonl | head -5 || true
+      - name: Hashes das evidências
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/cg" && rm -f esc/cg esc/cg-ovf
+          cp esc/cg-F-exemplos.json . 2>/dev/null || true
           find . -type f ! -name evidencias.sha256 -print0 | sort -z | xargs -0 sha256sum > evidencias.sha256
-          test "$okA" = 0 || { echo "Aceite A reprovado"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cg-${{ matrix.runner }}-${{ matrix.order }}
+          name: cg2-${{ matrix.runner }}-${{ matrix.rep }}
           path: ${{ runner.temp }}/cg
           if-no-files-found: error
   comparar:
@@ -82,34 +122,44 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: cg-*
+          pattern: cg2-*
           path: art
-      - name: Mesmas decisões nas quatro VMs (falha se faltar ou divergir)
+      - name: Mesmas decisões nos seis jobs (falha se faltar, sobrar, duplicar ou divergir)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p out
           python3 - <<'PY' | tee out/comparacao.jsonl
-          import hashlib,json,sys
+          import hashlib,json,sys,csv,re
           from pathlib import Path
-          JOBS={f"cg-{r}-{o}" for r in ("ubuntu-24.04","ubuntu-24.04-arm") for o in ("forward","reverse")}
-          found={p.name for p in Path("art").iterdir() if p.is_dir()}
-          problems=[] if found==JOBS else [f"artefatos {sorted(found)} != {sorted(JOBS)}"]
+          JOBS={f"cg2-ubuntu-24.04-{r}" for r in "abcd"}|{f"cg2-ubuntu-24.04-arm-{r}" for r in "ab"}
+          FILES=("trace.csv","trace-ovf.csv","w512-out.txt","aceite-A.jsonl","esc/cg-fixtures.csv","esc/cg-meta.json",
+                 "esc/cg-sup.csv","esc/cg-sup-meta.json","esc/h2const.rs","esc/limites.json","esc/w512-in.txt")
+          found=[p.name for p in Path("art").iterdir() if p.is_dir()]
+          problems=[] if (set(found)==JOBS and len(found)==len(JOBS)) else [f"artefatos {sorted(found)} != {sorted(JOBS)}"]
           h={}
-          for j in sorted(found&JOBS):
-              for f in ("trace.csv","esc/cg-fixtures.csv","aceite-A.jsonl"):
+          for j in sorted(set(found)&JOBS):
+              amb=(Path("art")/j/"ambiente.txt").read_text(errors="replace")
+              m=re.search(r"Model name:\s*(.+)",amb);print(json.dumps(dict(kind="cpu",job=j,model=m.group(1).strip() if m else "?")))
+              for f in FILES:
                   p=Path("art")/j/f
                   if not p.exists():problems.append(f"{j}: falta {f}");continue
                   h.setdefault(f,{})[j]=hashlib.sha256(p.read_bytes()).hexdigest()
+              tp=Path("art")/j/"trace.csv"
+              if tp.exists():
+                  ids=[r[0] for r in list(csv.reader(open(tp)))[1:]]
+                  if len(ids)!=len(set(ids)):problems.append(f"{j}: IDs duplicados no traço")
           for f,v in h.items():
               ok=len(v)==len(JOBS) and len(set(v.values()))==1
               if not ok:problems.append(f"{f}: {len(v)} jobs, {len(set(v.values()))} hashes")
               print(json.dumps(dict(kind="cross-job",file=f,identical=ok,sha256=v)))
+          a=h.get("trace.csv",{});b=h.get("trace-ovf.csv",{})
+          if any(b.get(k)!=v for k,v in a.items()):problems.append("trace-ovf difere de trace em algum job")
           print(json.dumps(dict(kind="cross-job-check",ok=not problems,problems=problems)))
           if problems:sys.exit("comparação reprovada")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cg-comparacao
+          name: cg2-comparacao
           path: out

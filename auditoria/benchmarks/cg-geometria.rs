@@ -7,6 +7,8 @@
 //! F: `algebra` em ticks (Float64 não certificado) — controle e contraprova, sem autorização operacional.
 //! E: `exact` (i128 checked do T21); se recusar por overflow, `exact512` (inteiro de 512 bits).
 //! H: `filtro` (Float64 com limite de erro rigoroso por operação); se não certificar, E.
+//! Continuidade 16/12 (CONTINUIDADE-T21-T22-H2-E2.md): E2 (inteiro por faixa provada → E), H2 (filtro estático → E)
+//! e H2-E2 (filtro estático → E2). Limites gerados por cg-limites.py; prova em CG-PROVA.md.
 //! Semântica idêntica à do T21: relação ternária entre a menor distância² e pad²; mesmos ramos,
 //! mesma saída antecipada em Less. Nenhuma tolerância geométrica nova. Prova: CG-PROVA.md.
 include!("escalas.rs");
@@ -156,53 +158,234 @@ fn controls(){
     eprintln!("CONTROLES 512 bits e conversão: ok");
 }
 
+
+// ======================= Continuidade (16/12): E2, H2, H2-E2 =======================
+// Limites gerados mecanicamente por cg-limites.py (aritmética racional exata) no próprio job.
+mod h2k{include!("h2const.rs");}
+use h2k::*;
+
+// Caixa local: menor canto e D = max(amplitude por eixo, pad), em i128 (exato para extremidades i64).
+#[inline] fn caixa(p:&[P;4],pad:i64)->([i64;3],i128){
+    let mut lo=p[0];let mut hi=p[0];
+    for q in &p[1..]{for i in 0..3{lo[i]=lo[i].min(q[i]);hi[i]=hi[i].max(q[i]);}}
+    let mut d=pad as i128;for i in 0..3{d=d.max(hi[i] as i128-lo[i] as i128);}
+    (lo,d)
+}
+// E2: inteiro por faixa provada (CG-PROVA.md §4). Coordenadas locais em [0,D]; toda grandeza do núcleo
+// (sem verificação) tem |x| <= m*D^k <= 2^63-1 (D <= E2_D64) ou <= 2^127-1 (D <= E2_D128). Fora disso: E.
+// Caminhos: 3 = i64 provado; 4 = i128 provado; 1/2 = E (i128 checked / 512 bits).
+fn cg_e2(p:[P;4],pad:i64)->(R<Ordering>,u8){
+    if pad<0{return (Err(()),9)}
+    let (lo,d)=caixa(&p,pad);
+    if d<=E2_D64{
+        let l=p.map(|q|[0,1,2].map(|i|(q[i] as i128-lo[i] as i128) as i64));
+        (Ok(k64::pred(l,pad)),3)
+    }else if d<=E2_D128{
+        let l=p.map(|q|[0,1,2].map(|i|q[i] as i128-lo[i] as i128));
+        (Ok(k128::pred(l,pad as i128)),4)
+    }else{cg_exact(p,pad)}
+}
+// H2: filtro estático (CG-PROVA.md §6). Limite de erro de cada comparação = e_C * D^k, calculado uma vez
+// por consulta com arredondamento para cima; exatidão declarada se mm_C * D^k <= 2^53.
+#[inline] fn upm(x:f64,y:f64)->f64{if x==0.0||y==0.0{0.0}else{(x*y).next_up()}}
+#[inline] fn limiar(c:(f64,f64,usize),dk:&[f64;7])->f64{let p=dk[c.2];if upm(c.1,p)<=TWO53{0.0}else{upm(c.0,p)}}
+#[inline] fn cert(z:f64,t:f64)->Option<Ordering>{
+    if z>t{Some(Ordering::Greater)}else if z< -t{Some(Ordering::Less)}else if t==0.0&&z==0.0{Some(Ordering::Equal)}else{None}
+}
+// Espelho de `point_segment`; vetores de diferença exatos (coordenadas locais inteiras em [0,D], D <= 2^53).
+#[inline] fn h2_ps(p:F,a:F,b:F,r2:f64,dk:&[f64;7])->Option<Ordering>{
+    let v=subf(b,a);let q=subf(p,a);
+    if v[0]==0.0&&v[1]==0.0&&v[2]==0.0{return cert(dotf(q,q)-r2,limiar(C_QQ,dk))} // vv==0 sse v==0 (exato)
+    let qv=dotf(q,v);
+    if cert(qv,limiar(C_QV,dk))?!=Ordering::Greater{return cert(dotf(q,q)-r2,limiar(C_QQ,dk))}
+    let vv=dotf(v,v);
+    if cert(qv-vv,limiar(C_QVVV,dk))?!=Ordering::Less{let z=subf(p,b);return cert(dotf(z,z)-r2,limiar(C_ZZ,dk))}
+    let c=crossf(q,v);cert(dotf(c,c)-r2*vv,limiar(C_CC,dk))
+}
+fn h2_filtro(p:[P;4],pad:i64)->Option<Ordering>{
+    if pad<0{return None}
+    let (lo,d)=caixa(&p,pad);
+    if d>LIM as i128{return None}
+    let l:[F;4]=p.map(|q|[0,1,2].map(|i|(q[i] as i128-lo[i] as i128) as f64));
+    let df=d as f64;let mut dk=[1.0f64;7];dk[1]=df;for k in 2..7{dk[k]=upm(dk[k-1],df);}
+    let [a,b,c,dd]=l;let pf=pad as f64;let r2=pf*pf;let mut best=Ordering::Greater;
+    for (x,y,z) in [(a,c,dd),(b,c,dd),(c,a,b),(dd,a,b)]{
+        best=best.min(h2_ps(x,y,z,r2,&dk)?);if best==Ordering::Less{return Some(best)}
+    }
+    let v=subf(b,a);let w=subf(dd,c);let r=subf(a,c);let n=crossf(v,w);
+    let tn=limiar(C_N,&dk);let mut nz=false;let mut todos=true;
+    for x in n{match cert(x,tn){Some(Ordering::Equal)=>{},Some(_)=>nz=true,None=>todos=false}}
+    if !nz&&!todos{return None}
+    if nz{
+        let det=dotf(n,n);let aa=dotf(v,v);let bb=dotf(v,w);let cc=dotf(w,w);let d2=dotf(v,r);let ee=dotf(w,r);
+        let s=bb*ee-cc*d2;let t=aa*ee-bb*d2;
+        if cert(s,limiar(C_S,&dk))?!=Ordering::Less&&cert(s-det,limiar(C_SD,&dk))?!=Ordering::Greater
+          &&cert(t,limiar(C_T,&dk))?!=Ordering::Less&&cert(t-det,limiar(C_TD,&dk))?!=Ordering::Greater{
+            let h=dotf(r,n);best=best.min(cert(h*h-r2*det,limiar(C_H,&dk))?);
+        }
+    }
+    Some(best)
+}
+fn cg_h2(p:[P;4],pad:i64)->(R<Ordering>,u8){if pad<0{return (Err(()),9)}match h2_filtro(p,pad){Some(o)=>(Ok(o),0),None=>cg_exact(p,pad)}}
+fn cg_h2e2(p:[P;4],pad:i64)->(R<Ordering>,u8){if pad<0{return (Err(()),9)}match h2_filtro(p,pad){Some(o)=>(Ok(o),0),None=>cg_e2(p,pad)}}
+
+// ---------------- Contador de alocações (alocações dentro do laço cronometrado) ----------------
+use std::alloc::{GlobalAlloc,Layout,System};
+use std::sync::atomic::{AtomicU64,Ordering as AO};
+struct Conta;static ALOC:AtomicU64=AtomicU64::new(0);
+unsafe impl GlobalAlloc for Conta{
+    unsafe fn alloc(&self,l:Layout)->*mut u8{ALOC.fetch_add(1,AO::Relaxed);System.alloc(l)}
+    unsafe fn dealloc(&self,p:*mut u8,l:Layout){System.dealloc(p,l)}
+}
+#[global_allocator] static GA:Conta=Conta;
+fn aloc()->u64{ALOC.load(AO::Relaxed)}
+fn rss_kb()->String{fs::read_to_string("/proc/self/status").ok().and_then(|s|s.lines().find(|l|l.starts_with("VmRSS")).map(|l|l.split_whitespace().nth(1).unwrap_or("?").to_string())).unwrap_or("?".into())}
+
+// ---------------- Funções de bancada: não inlinadas e com nome fixo (para o histograma de assembly) ----------------
+#[no_mangle] #[inline(never)] fn cgb_nada(p:&[P;4],r:i64)->i8{((p[0][0]^r)&1) as i8}
+#[no_mangle] #[inline(never)] fn cgb_f(p:&[F;4],r:f64)->i8{algebra(*p,r).map(n).unwrap_or(8)}
+#[no_mangle] #[inline(never)] fn cgb_fc(p:&[P;4],r:i64)->i8{algebra(p.map(|q|q.map(|x|x as f64)),r as f64).map(n).unwrap_or(8)}
+#[no_mangle] #[inline(never)] fn cgb_aabb(p:&[P;4],r:i64)->i8{aabb(*p,r).map(|x|x as i8).unwrap_or(9)}
+#[no_mangle] #[inline(never)] fn cgb_e(p:&[P;4],r:i64)->i8{code(cg_exact(*p,r).0)}
+#[no_mangle] #[inline(never)] fn cgb_h(p:&[P;4],r:i64)->i8{code(cg_hybrid(*p,r).0)}
+#[no_mangle] #[inline(never)] fn cgb_e2(p:&[P;4],r:i64)->i8{code(cg_e2(*p,r).0)}
+#[no_mangle] #[inline(never)] fn cgb_h2(p:&[P;4],r:i64)->i8{code(cg_h2(*p,r).0)}
+#[no_mangle] #[inline(never)] fn cgb_h2e2(p:&[P;4],r:i64)->i8{code(cg_h2e2(*p,r).0)}
+#[no_mangle] #[inline(never)] fn cgb_hfiltro(p:&[P;4],r:i64)->i8{filtro(*p,r).map(n).unwrap_or(6)}
+#[no_mangle] #[inline(never)] fn cgb_h2filtro(p:&[P;4],r:i64)->i8{h2_filtro(*p,r).map(n).unwrap_or(6)}
+#[no_mangle] #[inline(never)] fn cgb_i128_checked_mul(a:i128,b:i128)->Option<i128>{a.checked_mul(b)}
+#[no_mangle] #[inline(never)] fn cgb_i128_wrapping_mul(a:i128,b:i128)->i128{a.wrapping_mul(b)}
+#[no_mangle] #[inline(never)] fn cgb_w512_mul(a:&W,b:&W)->W{a.mul(*b)}
+
+fn controls2(){
+    // Coerência com as faixas já provadas no T21 (512 em i64, 1e6 em i128) e constantes finitas.
+    assert!(E2_D64>=512&&E2_D128>=1_000_000,"limites E2 abaixo dos do T21");
+    for c in [C_QV,C_QQ,C_QVVV,C_ZZ,C_CC,C_N,C_S,C_T,C_SD,C_TD,C_H]{assert!(c.0.is_finite()&&c.0>0.0&&c.1.is_finite()&&c.1>=1.0&&c.2<=6);}
+    // Fumaça nas fronteiras das faixas: todas as combinações de cantos {0,D}^3 (no build overflow-checks, overflow = pânico).
+    let mut k=0u64;
+    for d in [E2_D64 as i64,E2_D128 as i64]{
+        let cs:Vec<P>=(0..8).map(|m|[(m&1) as i64*d,((m>>1)&1) as i64*d,((m>>2)&1) as i64*d]).collect();
+        for a in &cs{for b in &cs{for c in &cs{for e in &cs{for pad in [0,1,d/2,d]{
+            let p=[*a,*b,*c,*e];let x=code(exact512(p,pad));
+            assert_eq!(code(cg_e2(p,pad).0),x);assert_eq!(code(cg_h2e2(p,pad).0),x);assert_eq!(code(cg_h2(p,pad).0),x);k+=1;
+        }}}}}
+    }
+    assert_eq!(cgb_i128_checked_mul(i128::MAX,2),None);assert_eq!(cgb_i128_wrapping_mul(3,4),12);
+    assert_eq!(cgb_w512_mul(&W::from_i128(-3),&W::from_i128(4)).0,W::from_i128(-12).0);
+    eprintln!("CONTROLES E2/H2: ok (E2_D64={E2_D64}, E2_D128={E2_D128}, {k} configurações de canto)");
+}
+
 fn cg_trace(cases:&[Case]){
-    println!("case,F,E,E_path,H,H_path,aabb_int,aabb_ticks");
+    println!("case,F,E,E_path,H,H_path,E2,E2_path,H2,H2_path,H2E2,H2E2_path,aabb_int,aabb_ticks");
     for c in cases{
         let (e,ep)=cg_exact(c.p,c.pad);let (h,hp)=cg_hybrid(c.p,c.pad);
+        let (e2,e2p)=cg_e2(c.p,c.pad);let (h2,h2p)=cg_h2(c.p,c.pad);let (x,xp)=cg_h2e2(c.p,c.pad);
         let (t,r)=ticks(c);
         let ai=aabb(c.p,c.pad).map(|x|x as i8).unwrap_or(9);
         let af=if c.pad<0{9}else{aabbf(t,r) as i8};
-        println!("{},{},{},{},{},{},{},{}",c.name,cg_float(c),code(e),ep,code(h),hp,ai,af);
+        println!("{},{},{},{},{},{},{},{},{},{},{},{},{},{}",c.name,cg_float(c),code(e),ep,code(h),hp,code(e2),e2p,code(h2),h2p,code(x),xp,ai,af);
     }
 }
 
-// ---------------- Ensaio B: custo do caminho completo ----------------
+// ---------------- Ensaio B (continuidade §4): custo do caminho completo, pareado na mesma VM ----------------
+type Q=([P;4],i64);type QF=([F;4],f64);
+fn lote(mode:&str,sel:&[Q],fsel:&[QF],loops:usize)->(u128,u64,u64){
+    let a0=aloc();let st=Instant::now();let mut dig=0u64;
+    macro_rules! run{($f:ident,$v:expr)=>{for _ in 0..loops{for (p,r) in $v.iter(){dig+=(black_box($f(black_box(p),*r))+1) as u64;}}}}
+    match mode{
+        "nada"=>run!(cgb_nada,sel),"F"=>run!(cgb_f,fsel),"Fc"=>run!(cgb_fc,sel),"AABB"=>run!(cgb_aabb,sel),
+        "E"=>run!(cgb_e,sel),"H"=>run!(cgb_h,sel),"E2"=>run!(cgb_e2,sel),"H2"=>run!(cgb_h2,sel),"H2E2"=>run!(cgb_h2e2,sel),
+        "Hfiltro"=>run!(cgb_hfiltro,sel),"H2filtro"=>run!(cgb_h2filtro,sel),_=>panic!("modo {mode}"),
+    }
+    (st.elapsed().as_nanos(),dig,aloc()-a0)
+}
+const DECISAO:[&str;5]=["E","H","E2","H2","H2E2"];
+// 9 lotes; ordem dos modos rotacionada a cada lote (e invertida no job reverse); 1 lote de aquecimento descartado.
+fn medir(g:&str,sel:&[Q],modes:&[&str],reverse:bool,alvo:usize){
+    if sel.is_empty(){return}
+    let fsel:Vec<QF>=sel.iter().map(|(p,r)|(p.map(|q|q.map(|x|x as f64)),*r as f64)).collect();
+    let dig_e:u64=sel.iter().map(|&(p,r)|(code(cg_exact(p,r).0)+1) as u64).sum();
+    let loops=alvo.div_ceil(sel.len());let m=modes.len();
+    for md in modes{lote(md,sel,&fsel,1);}
+    for rep in 0..9usize{for j in 0..m{
+        let k=if reverse{m-1-j}else{j};let md=modes[(rep+k)%m];
+        let (ns,dig,al)=lote(md,sel,&fsel,loops);
+        if DECISAO.contains(&md){assert_eq!(dig,dig_e*loops as u64,"digest {md} {g}")}
+        println!("lot,{g},{md},{rep},{},{loops},{ns},{dig},{al}",sel.len());
+    }}
+}
 fn cg_bench(cases:&[Case],reverse:bool){
-    println!("group,mode,rep,n,loops,ns,digest");
+    println!("info,size_of_Q,{}",std::mem::size_of::<Q>());println!("info,size_of_QF,{}",std::mem::size_of::<QF>());
+    println!("info,size_of_W,{}",std::mem::size_of::<W>());println!("info,size_of_T,{}",std::mem::size_of::<T>());
+    println!("info,rss_inicio_kb,{}",rss_kb());
+    let all=["nada","F","Fc","AABB","E","H","E2","H2","H2E2"];
     let mut groups:Vec<String>=cases.iter().map(|c|c.profile.clone()).collect();groups.sort();groups.dedup();
-    for g in groups{
-        let sel:Vec<([P;4],i64)>=cases.iter().filter(|c|c.profile==g&&c.pad>=0).map(|c|(c.p,c.pad)).collect();
-        if sel.is_empty(){continue}
-        let fsel:Vec<([F;4],f64)>=cases.iter().filter(|c|c.profile==g&&c.pad>=0).map(ticks).collect();
-        // Fora do cronômetro: caminhos de H e digest de referência de E.
-        let (mut fast,mut fb1,mut fb2)=(0u64,0u64,0u64);let mut dig_e=0u64;
-        for &(p,r) in &sel{let (e,_)=cg_exact(p,r);let (h,hp)=cg_hybrid(p,r);assert_eq!(code(e),code(h));
-            dig_e+=(code(e)+1) as u64;match hp{0=>fast+=1,1=>fb1+=1,_=>fb2+=1}}
-        println!("{g},paths,-,{},{fast},{fb1},{fb2}",sel.len());
-        let loops=(50_000+sel.len()-1)/sel.len();let modes=["F","E","H"];
-        for rep in 0..9usize{
-            for j in 0..3{
-                let k=if reverse{2-j}else{j};let mode=modes[(rep+k)%3];
-                let st=Instant::now();let mut dig=0u64;
-                for _ in 0..loops{match mode{
-                    "F"=>for &(p,r) in &fsel{dig+=(black_box(algebra(black_box(p),r)).map(n).unwrap_or(8)+1) as u64;},
-                    "E"=>for &(p,r) in &sel{dig+=(code(black_box(cg_exact(black_box(p),r)).0)+1) as u64;},
-                    _=>for &(p,r) in &sel{dig+=(code(black_box(cg_hybrid(black_box(p),r)).0)+1) as u64;},
-                }}
-                let ns=st.elapsed().as_nanos();
-                if mode!="F"{assert_eq!(dig,dig_e*loops as u64,"digest {mode} {g}")}
-                println!("{g},{mode},{rep},{},{loops},{ns},{dig}",sel.len());
+    for g in &groups{
+        let sel:Vec<Q>=cases.iter().filter(|c|&c.profile==g&&c.pad>=0).map(|c|(c.p,c.pad)).collect();
+        for &(p,r) in &sel{
+            for (col,pth) in [("E",cg_exact(p,r).1),("H",cg_hybrid(p,r).1),("E2",cg_e2(p,r).1),("H2",cg_h2(p,r).1),("H2E2",cg_h2e2(p,r).1)]{
+                ROTAS.with(|m|*m.borrow_mut().entry((g.clone(),col,pth)).or_insert(0)+=1);
             }
         }
+        medir(g,&sel,&all,reverse,50_000);
+    }
+    ROTAS.with(|m|for ((g,c,p),k) in m.borrow().iter(){println!("rota,{g},{c},{p},{k}");});
+    // Estratos por rota, só no corpus original (20.493 válidas; pesos = contagens do corpus congelado).
+    let orig:Vec<Q>=cases.iter().filter(|c|c.pad>=0&&!c.profile.starts_with("sup/")).map(|c|(c.p,c.pad)).collect();
+    let estratos:Vec<(&str,Vec<Q>,Vec<&str>)>=vec![
+        ("rota:E:i128_checked",filtra(&orig,|&(p,r):&Q|cg_exact(p,r).1==1),vec!["E","E2"]),
+        ("rota:E:512",filtra(&orig,|&(p,r):&Q|cg_exact(p,r).1==2),vec!["E","E2"]),
+        ("rota:E2:i64_provado",filtra(&orig,|&(p,r):&Q|cg_e2(p,r).1==3),vec!["E2","E","H2E2"]),
+        ("rota:E2:i128_provado",filtra(&orig,|&(p,r):&Q|cg_e2(p,r).1==4),vec!["E2","E","H2E2"]),
+        ("rota:E2:recurso_E",filtra(&orig,|&(p,r):&Q|matches!(cg_e2(p,r).1,1|2)),vec!["E2","E"]),
+        ("rota:H:certifica",filtra(&orig,|&(p,r):&Q|cg_hybrid(p,r).1==0),vec!["H","Hfiltro","E"]),
+        ("rota:H:inconclusivo",filtra(&orig,|&(p,r):&Q|cg_hybrid(p,r).1!=0),vec!["H","Hfiltro","E"]),
+        ("rota:H2:certifica",filtra(&orig,|&(p,r):&Q|cg_h2(p,r).1==0),vec!["H2","H2filtro","E","E2","H2E2"]),
+        ("rota:H2:inconclusivo",filtra(&orig,|&(p,r):&Q|cg_h2(p,r).1!=0),vec!["H2","H2filtro","E","E2","H2E2"]),
+        ("par:H_e_H2_certificam",filtra(&orig,|&(p,r):&Q|cg_hybrid(p,r).1==0&&cg_h2(p,r).1==0),vec!["Hfiltro","H2filtro","E","E2","F"]),
+        ("todos:original",orig.clone(),all.to_vec()),
+    ];
+    for (g,sel,modes) in &estratos{println!("info,n_{g},{}",sel.len());medir(g,sel,modes,reverse,200_000);}
+    // Conjunto grande (tráfego de memória): 1.000.000 consultas sorteadas do corpus original (LCG fixo), 3 passagens.
+    let rss0=rss_kb();let mut x:u64=0x9E3779B97F4A7C15;let big:Vec<Q>=(0..1_000_000).map(|_|{x=x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);orig[((x>>33) as usize)%orig.len()]}).collect();
+    println!("info,rss_antes_grande_kb,{rss0}");println!("info,rss_depois_grande_kb,{}",rss_kb());
+    println!("info,bytes_grande,{}",big.len()*std::mem::size_of::<Q>());
+    let fbig:Vec<QF>=big.iter().map(|(p,r)|(p.map(|q|q.map(|x|x as f64)),*r as f64)).collect();
+    println!("info,rss_depois_grande_f64_kb,{}",rss_kb());
+    let dig_e:u64=big.iter().map(|&(p,r)|(code(cg_exact(p,r).0)+1) as u64).sum();
+    let modes=["F","E","E2","H","H2","H2E2"];
+    for rep in 0..3usize{for j in 0..6{let k=if reverse{5-j}else{j};let md=modes[(rep+k)%6];
+        let (ns,dig,al)=lote(md,&big,&fbig,1);
+        if DECISAO.contains(&md){assert_eq!(dig,dig_e,"digest grande {md}")}
+        println!("lot,grande:1e6,{md},{rep},{},1,{ns},{dig},{al}",big.len());
+    }}
+    println!("info,rss_fim_kb,{}",rss_kb());
+}
+fn filtra(o:&[Q],f:impl Fn(&Q)->bool)->Vec<Q>{o.iter().filter(|q|f(q)).copied().collect()}
+thread_local!{static ROTAS:std::cell::RefCell<std::collections::BTreeMap<(String,&'static str,u8),u64>>=Default::default();}
+
+// ---------------- Controles de 512 bits contra Python (entrada gerada por cg-oraculo.py w512-gen) ----------------
+fn wh(s:&str)->W{assert_eq!(s.len(),128);let mut r=[0u64;8];for i in 0..8{r[i]=u64::from_str_radix(&s[128-16*(i+1)..128-16*i],16).unwrap();}W(r)}
+fn hw(w:W)->String{(0..8).rev().map(|i|format!("{:016x}",w.0[i])).collect()}
+fn w512(path:&str){
+    for l in fs::read_to_string(path).unwrap().lines(){
+        let v:Vec<&str>=l.split(' ').collect();let op=v[0];
+        let s=match op{
+            "fromi"=>hw(W::from_i128(v[1].parse().unwrap())),
+            _=>{let a=wh(v[1]);let b=wh(v[2]);match op{
+                "add"=>hw(a.add(b)),"sub"=>hw(a.sub(b)),"mul"=>hw(a.mul(b)),"neg"=>hw(a.neg()),
+                "sign"=>n(a.sign()).to_string(),"cmp"=>n(a.cmpw(b)).to_string(),_=>panic!("op {op}")}}
+        };
+        println!("{op} {s}");
     }
 }
 fn main(){
-    controls();
+    controls();controls2();
     let a:Vec<String>=env::args().collect();
     match a[1].as_str(){
-        "trace"=>cg_trace(&read(&a[2])),
-        "bench"=>cg_bench(&read(&a[2]),a.get(3).is_some_and(|s|s=="reverse")),
+        "trace"=>{let mut c=read(&a[2]);c.extend(read(&a[3]));cg_trace(&c)},
+        "bench"=>{let mut c=read(&a[2]);c.extend(read(&a[3]));cg_bench(&c,a.get(4).is_some_and(|s|s=="reverse"))},
+        "w512"=>w512(&a[2]),
         _=>panic!("modo desconhecido"),
     }
 }
