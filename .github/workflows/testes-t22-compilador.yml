@@ -112,7 +112,9 @@ jobs:
           import hashlib,json,itertools
           from pathlib import Path
           arts=sorted(p for p in Path("art").iterdir() if p.is_dir())
-          files=sorted({str(f.relative_to(a)) for a in arts for f in (a/"traces").rglob("*.csv")})
+          # Caminhos relativos a traces/ (a 1ª execução, 49701582421, usou relative_to(a) e não comparou nada).
+          files=sorted({str(f.relative_to(a/"traces")) for a in arts for f in (a/"traces").rglob("*") if f.is_file() and f.parent!=a/"traces"})
+          assert files, "nenhum traço encontrado"
           for f in files:
               h={a.name:hashlib.sha256((a/"traces"/f).read_bytes()).hexdigest() for a in arts if (a/"traces"/f).exists()}
               print(json.dumps(dict(kind="cross-job",trace=f,jobs=len(h),identical=len(set(h.values()))==1,sha256=h)))
