@@ -1,6 +1,6 @@
 # EMERGENCE — execução pré-revisão
 
-**Progresso: 19/70 critérios fechados no escopo escalonado: A (T01–T06), B (T07–T17, componente Uint local em escala exata instrumental) e T18–T19 (caracterizações temporal/dimensional, sem seleção oficial).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
+**Progresso: 20/70 critérios fechados no escopo escalonado: A (T01–T06), B (T07–T17, componente Uint local em escala exata instrumental) e T18–T20 (caracterizações temporal, dimensional e de magnitude/limiar, sem seleção oficial).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
 
 | Critério | Situação | Evidência e próximo passo |
 |---|---|---|
@@ -13,7 +13,8 @@
 | T07–T17 | Concluídos no componente local e na escala instrumental | [Job e traços](https://github.com/paulosince/emergence/actions/runs/49666828543/artifacts/16938149934): 12 funções de B, 20.000 instantes, 69.738 incidências, 1.532 disparos, conservação e repetição exatas. Não certifica resolução final, concorrência, persistência ou motor integrado. |
 | T18 | Concluído no escopo de caracterização | [T18](auditoria/T18-REPRESENTACAO-TEMPORAL.md), 8 candidatos, bordas e épocas longas; sem escolher quantum/largura. |
 | T19 | Concluído no escopo comparativo | [Conversão dimensional](auditoria/T19-CONVERSOES-FISICAS.md), atraso positivo, rejeições, partições, custo. Política de discretização pendente. |
-| T20–T23 | Próximo bloco | Magnitudes e espaço em escalas inteiras vs. Float64, compilador, resolução efetiva. Candidato inicial temporal: 1 ns/tick em `u64`, parametrizável; suficiência pendente de T23. |
+| T20 | Concluído no escopo comparativo | [Limiar e erro acumulado](auditoria/T20-LIMIAR-ERRO-ACUMULADO.md), 56 casos, duas VMs, oráculo independente, desempenho controlado; sem definir quantum de magnitude. |
+| T21–T23 | Próximo bloco | Espaço em escalas inteiras vs. Float64, compilador, resolução efetiva. Candidato temporal 1 ns/tick em `u64`, ms como controle; suficiência pendente de T23. |
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
 
 Produção, dados históricos e campanha completa permanecem intocados.
@@ -225,3 +226,8 @@ Paulo solicitou a explicação explícita de cada intervenção e fidelidade às
 ## 15/12 — candidato temporal e comparação de escalas inteiras
 
 Proposta de Paulo: representar grandezas pequenas por inteiros escalados; usar **1 ns/tick em `u64` como ponto de partida provisório**, não como quantum científico consolidado. [Revisão do plano canônico](https://github.com/paulosince/emergence/blob/8919d9f44d001ed1ee8ef46facf9852e627e7052/PLANO-TESTES-REFATORACAO.md). T20 compara magnitudes em múltiplas escalas inteiras e Float64 contra oráculo exato; T21 inclui coordenadas dimensionadas e geometria; T23 compara resoluções mais finas e grossas, distinção causal, quantização, overflow, custo, memória e convergência, sem iteração por tick ocioso. T58a/b mede repouso e contenção com intervalos físicos variáveis (inclui 15 ms como novo ponto), distinguindo carimbo lógico de prazo físico. O [benchmark de infraestrutura](https://github.com/paulosince/emergence/blob/auditoria/benchmark-temporal-rust/docs/benchmarks/2026-12-14-temporal-rust.md) registrou zero perdas a 100 µs sem carga induzida (9.000 eventos somando antes/depois) e 5 ms sob contenção (90 eventos); não certifica o motor. T18/T19 já caracterizados permanecem encerrados no escopo original, não reclassificados. **19/70 inalterado; nenhum ensaio novo executado ou runtime alterado.**
+
+
+## 15/12 — T20: limiar, erro acumulado e desempenho
+
+[Relatório](auditoria/T20-LIMIAR-ERRO-ACUMULADO.md), [run pareada](https://github.com/paulosince/emergence/actions/runs/49680952140): duas VMs, 56 casos/15.932 instantes/15.283 incidências por VM, u64 candidato inalterado versus Float64 derivado e oráculo inteiro/Fraction independente. Zero divergências do candidato integral; Float64 diverge na trajetória em 22/56 casos, 4.080 instantes, 20 disparos indevidos, 4 omitidos (relativos ao estoque da própria trajetória), 25 resíduos de soma zero e 21 somas negativas. 7/36 decisões de quantização adversarial alteradas no controle racional independente. Overflow recusado sem mutação. Primeira medida Float/Int 1,0135–1,0475, porém digest temporizado desigual. [Controle e preservação](https://github.com/paulosince/emergence/actions/runs/49681123329) remove apenas essa normalização do digest, verifica estoques antes do cronômetro e mede na terceira VM, ordens trocadas, razões 0,9558–1,0094; não atribuir diferença original à representação nem generalizar o resultado. [Evidências](auditoria/evidencias/2026-12-15-t20), commit 292cc6516b80ab68aef082c68877e858246ca55b, SHA-256 do manifest 055155b052be52730f220441fc2dec4d4a08a83f8b1e0cf5ec58088241e77d94, conferido pós-push. [T23 atualizado com controle ms](https://github.com/paulosince/emergence/commit/10cf5027282ac7f4ac87feeadb3ce9f10a691eef). **20/70; T20 encerrado no escopo de caracterização, T21 próximo.** Sem escolher magnitude/quantum definitivo, sem alteração operacional ou histórica.
