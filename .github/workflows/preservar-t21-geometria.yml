@@ -96,7 +96,7 @@ jobs:
           }
           RS
           # Rename the original entrypoint, add the two controls. Keep original source unchanged.
-          sed 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs
           sed -i 's/include!("t21-geometria.rs")/include!("original.rs")/' controle.rs
           cat >> controle.rs <<'RS'
           fn main(){if env::args().nth(1).as_deref()==Some("box"){boxbench()}else{alternate()}}
