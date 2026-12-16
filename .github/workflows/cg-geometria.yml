@@ -1,0 +1,115 @@
+name: EMERGENCE · Protocolo T21/T22 · Ensaios A e B (geometria certificada)
+on:
+  push:
+    branches: [claude/geometria-certificada]
+    paths:
+      - .github/workflows/cg-geometria.yml
+      - auditoria/benchmarks/cg-geometria.rs
+      - auditoria/benchmarks/cg-oraculo.py
+permissions:
+  contents: read
+env:
+  RUST_VERSION: "1.97.0"
+  RUSTFLAGS_FIXOS: "-C opt-level=2"
+jobs:
+  medir:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain fixa
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v rustup || { curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+      - name: Ensaio A (oráculo) e Ensaio B (custo do caminho completo)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          out="$RUNNER_TEMP/cg";mkdir -p "$out"/{t21,esc}
+          B=auditoria/benchmarks
+          git rev-parse HEAD > "$out/revisao.txt"
+          { rustup run "$RUST_VERSION" rustc -vV; echo "flags: $RUSTFLAGS_FIXOS"; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; cat /proc/cpuinfo | grep -m1 -i mhz || true; } > "$out/ambiente.txt"
+          # Fontes T21 sem edição; derivação mecânica idêntica aos workflows T21/T22.
+          cp $B/t21-oraculo.py "$out/t21/"
+          cp $B/{t21-geometria.rs,t21-oraculo.py,t21-escalas-locais.rs,t21-escalas-oraculo.py,t21-100pm-oraculo.py,cg-geometria.rs,cg-oraculo.py} "$out/esc/"
+          cp .github/workflows/cg-geometria.yml "$out/"
+          cd "$out"
+          (cd t21 && python3 t21-oraculo.py gen) | tee resumo.jsonl
+          cd esc
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn escalas_main()/' t21-escalas-locais.rs > escalas.rs
+          python3 t21-escalas-oraculo.py gen | tee -a ../resumo.jsonl
+          python3 t21-100pm-oraculo.py add | tee -a ../resumo.jsonl
+          python3 cg-oraculo.py gen ../t21/fixtures.csv fixtures.csv physical.json ../t21/meta.json | tee -a ../resumo.jsonl
+          sha256sum cg-fixtures.csv cg-meta.json | tee ../fixtures.sha256
+          rustup run "$RUST_VERSION" rustc --edition=2021 $RUSTFLAGS_FIXOS cg-geometria.rs -o cg 2> ../compilacao.txt || { cat ../compilacao.txt; exit 1; }
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./cg trace cg-fixtures.csv > ../trace.csv 2> ../controles.txt
+          cat ../controles.txt
+          set +e
+          python3 cg-oraculo.py verify ../trace.csv > ../aceite-A.jsonl; okA=$?
+          set -e
+          grep -E '"kind": "(acceptance-A|invariance|growth)"' ../aceite-A.jsonl | tee -a ../resumo.jsonl
+          if command -v /usr/bin/time >/dev/null; then tm="/usr/bin/time -v -o ../rss.txt"; else tm=""; echo "sem /usr/bin/time" > ../rss.txt; fi
+          taskset -c "$cpu" $tm ./cg bench cg-fixtures.csv "$ORDER" > "../perf-${{ matrix.runner }}-$ORDER.csv"
+          python3 cg-oraculo.py perf ../perf-*.csv > ../desempenho-B.jsonl
+          rm -f cg
+          cp cg-F-exemplos.json ../ || true
+          cd ..
+          find . -type f ! -name evidencias.sha256 -print0 | sort -z | xargs -0 sha256sum > evidencias.sha256
+          test "$okA" = 0 || { echo "Aceite A reprovado"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cg-${{ matrix.runner }}-${{ matrix.order }}
+          path: ${{ runner.temp }}/cg
+          if-no-files-found: error
+  comparar:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cg-*
+          path: art
+      - name: Mesmas decisões nas quatro VMs (falha se faltar ou divergir)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 - <<'PY' | tee out/comparacao.jsonl
+          import hashlib,json,sys
+          from pathlib import Path
+          JOBS={f"cg-{r}-{o}" for r in ("ubuntu-24.04","ubuntu-24.04-arm") for o in ("forward","reverse")}
+          found={p.name for p in Path("art").iterdir() if p.is_dir()}
+          problems=[] if found==JOBS else [f"artefatos {sorted(found)} != {sorted(JOBS)}"]
+          h={}
+          for j in sorted(found&JOBS):
+              for f in ("trace.csv","esc/cg-fixtures.csv","aceite-A.jsonl"):
+                  p=Path("art")/j/f
+                  if not p.exists():problems.append(f"{j}: falta {f}");continue
+                  h.setdefault(f,{})[j]=hashlib.sha256(p.read_bytes()).hexdigest()
+          for f,v in h.items():
+              ok=len(v)==len(JOBS) and len(set(v.values()))==1
+              if not ok:problems.append(f"{f}: {len(v)} jobs, {len(set(v.values()))} hashes")
+              print(json.dumps(dict(kind="cross-job",file=f,identical=ok,sha256=v)))
+          print(json.dumps(dict(kind="cross-job-check",ok=not problems,problems=problems)))
+          if problems:sys.exit("comparação reprovada")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cg-comparacao
+          path: out
