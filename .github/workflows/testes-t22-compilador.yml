@@ -1,0 +1,124 @@
+name: EMERGENCE · T22 compilador e substratos
+on:
+  push:
+    branches: [claude/festive-fermat-iee0r9]
+    paths:
+      - .github/workflows/testes-t22-compilador.yml
+      - auditoria/benchmarks/t22-*
+permissions:
+  contents: read
+env:
+  RUST_VERSION: "1.97.0"
+jobs:
+  medir:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain fixa nas duas arquiteturas
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v rustup || { curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+      - name: Identidade entre builds, variantes explícitas e custo
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          RUSTC="rustup run $RUST_VERSION rustc --edition=2021"
+          out="$RUNNER_TEMP/t22";mkdir -p "$out"/{t19,t20,t21,esc,traces}
+          B=auditoria/benchmarks
+          git rev-parse HEAD > "$out/revisao.txt"
+          { $RUSTC -vV; rustup run "$RUST_VERSION" rustc --print cfg -C target-cpu=native | grep target_feature; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; } > "$out/ambiente.txt"
+          # Fontes T19–T21 copiadas sem edição; derivações apenas mecânicas, como nos workflows originais.
+          cp $B/t19-conversao.rs "$out/t19/bench.rs"
+          python3 $B/t22-extrair.py .github/workflows/testes-t19-conversao.yml "cat > gen.py" 1 "$out/t19/gen.py"
+          python3 $B/t22-extrair.py .github/workflows/testes-t19-conversao.yml "cat > check.py" 1 "$out/t19/check.py"
+          cp auditoria/nucleo-local/uint.rs $B/t20-limiar.rs $B/t20-oraculo.py "$out/t20/"
+          python3 $B/t22-extrair.py .github/workflows/testes-t20-limiar.yml "python3 -" 1 "$out/t20/derivar.py"
+          cp $B/t21-geometria.rs $B/t21-oraculo.py $B/t22-oraculo.py "$out/t21/"
+          cp $B/{t21-geometria.rs,t21-oraculo.py,t21-escalas-locais.rs,t21-escalas-oraculo.py,t21-100pm-oraculo.py,t22-variantes.rs,t22-oraculo.py,t22-extrair.py} "$out/esc/"
+          cp .github/workflows/testes-t22-compilador.yml "$out/"
+          cd "$out"
+          (cd t19 && python3 gen.py)
+          (cd t20 && python3 derivar.py && python3 t20-oraculo.py generate > ../resumo-t20-fixtures.jsonl)
+          (cd t21 && python3 t21-oraculo.py gen)
+          (cd esc && sed -e 's|^//!|//|' -e 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs \
+                  && sed -e 's|^//!|//|' -e 's/^fn main()/fn escalas_main()/' t21-escalas-locais.rs > escalas.rs \
+                  && python3 t21-escalas-oraculo.py gen && python3 t21-100pm-oraculo.py add && python3 t22-oraculo.py sums-gen) | tee resumo.jsonl
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          run(){ taskset -c "$cpu" "$@"; }
+          declare -A FLAGS=([o1]="-C opt-level=1" [o2]="-C opt-level=2" [o3]="-C opt-level=3" [o3n]="-C opt-level=3 -C target-cpu=native")
+          for b in o1 o2 o3 o3n; do
+            f=${FLAGS[$b]};t="$out/traces/$b";mkdir -p "$t"
+            (cd esc && $RUSTC $f t21-escalas-locais.rs -o e-$b && $RUSTC $f t22-variantes.rs -o v-$b \
+              && run ./e-$b trace fixtures.csv > "$t/t21-escalas.csv" \
+              && run ./v-$b geo-trace fixtures.csv > "$t/t22-geo-escalas.csv" \
+              && run ./v-$b sum-trace sums.csv > "$t/t22-somas.csv")
+            (cd t21 && $RUSTC $f t21-geometria.rs -o g-$b && run ./g-$b trace fixtures.csv > "$t/t21-geometria.csv" \
+              && run ../esc/v-$b geo-trace fixtures.csv > "$t/t22-geo-t21.csv")
+            (cd t20 && $RUSTC $f t20-limiar.rs -o l-$b && run ./l-$b trace fixtures.csv > "$t/t20-limiar.csv" 2> "$t/t20-controles.txt")
+            (cd t19 && $RUSTC $f bench.rs -o c-$b && run ./c-$b < inputs.csv > "$t/t19-conversao.csv")
+            # Oráculos em todos os builds (asserts); resumo tabulado apenas uma vez por build.
+            (cd esc && python3 t22-oraculo.py sums-verify "$t/t22-somas.csv" > "$t/../verifica-somas-$b.jsonl" \
+                    && python3 t22-oraculo.py geo-verify fixtures.csv "$t/t22-geo-escalas.csv" escalas > "$t/../verifica-geo-escalas-$b.jsonl")
+            (cd t21 && python3 t22-oraculo.py geo-verify fixtures.csv "$t/t22-geo-t21.csv" t21 > "$t/../verifica-geo-t21-$b.jsonl")
+          done
+          # Oráculos originais T19/T20/T21-escalas no build de referência do projeto (opt-level=2).
+          (cd t19 && cp ../traces/o2/t19-conversao.csv verified.csv && python3 check.py > ../verifica-t19-o2.jsonl)
+          (cd t20 && cp ../traces/o2/t20-limiar.csv trace.csv && python3 t20-oraculo.py trace > ../verifica-t20-o2.jsonl)
+          (cd esc && cp ../traces/o2/t21-escalas.csv trace.csv && python3 t21-escalas-oraculo.py verify > ../verifica-t21-escalas-o2.jsonl)
+          python3 esc/t22-oraculo.py ident traces | tee -a resumo.jsonl
+          cat traces/verifica-somas-o2.jsonl traces/verifica-geo-escalas-o2.jsonl traces/verifica-geo-t21-o2.jsonl | tee -a resumo.jsonl
+          # Custo: três rodadas; builds em sequência com rotação e ordem invertida no job reverse.
+          builds=(o2 o3 o3n);[ "$ORDER" = reverse ] && builds=(o3n o3 o2)
+          for r in 0 1 2; do
+            for i in 0 1 2; do b=${builds[$(( (i+r)%3 ))]}
+              (cd esc && run ./v-$b bench fixtures.csv "$ORDER" > "../perf-$b-r$r.csv")
+            done
+          done
+          python3 esc/t22-oraculo.py perf perf-*.csv | tee -a resumo.jsonl
+          find . -type f \( -name 'e-o*' -o -name 'v-o*' -o -name 'g-o*' -o -name 'l-o*' -o -name 'c-o*' \) -delete
+          find . -type f ! -name evidencias.sha256 -print0 | sort -z | xargs -0 sha256sum > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t22-${{ matrix.runner }}-${{ matrix.order }}
+          path: ${{ runner.temp }}/t22
+          if-no-files-found: error
+  comparar-arquiteturas:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: t22-*
+          path: art
+      - name: Identidade dos traços entre x86-64 e ARM64 e entre jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee comparacao.jsonl
+          import hashlib,json,itertools
+          from pathlib import Path
+          arts=sorted(p for p in Path("art").iterdir() if p.is_dir())
+          files=sorted({str(f.relative_to(a)) for a in arts for f in (a/"traces").rglob("*.csv")})
+          for f in files:
+              h={a.name:hashlib.sha256((a/"traces"/f).read_bytes()).hexdigest() for a in arts if (a/"traces"/f).exists()}
+              print(json.dumps(dict(kind="cross-job",trace=f,jobs=len(h),identical=len(set(h.values()))==1,sha256=h)))
+          PY
+          mkdir -p out && cp comparacao.jsonl out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t22-comparacao-arquiteturas
+          path: out
