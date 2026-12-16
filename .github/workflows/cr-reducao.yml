@@ -1,0 +1,132 @@
+name: EMERGENCE · Protocolo T21/T22 · Ensaio C (redução inteira, traço Uint) e comprimento→atraso
+# Continuidade 16/12 §6–§7. Execução somente no GitHub Actions. uint.rs entra sem modificação (hash registrado).
+on:
+  push:
+    branches: [claude/geometria-certificada]
+    paths:
+      - .github/workflows/cr-reducao.yml
+      - auditoria/benchmarks/cr-reducao.rs
+      - auditoria/benchmarks/cr-oraculo.py
+permissions:
+  contents: read
+env:
+  RUST_VERSION: "1.97.0"
+  RUSTFLAGS_FIXOS: "-C opt-level=2"
+jobs:
+  medir:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain fixa
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v rustup || { curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+      - name: Fixtures, compilação (release, overflow-checks, assembly)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          out="$RUNNER_TEMP/cr";mkdir -p "$out"/{t20,t22}
+          B=auditoria/benchmarks
+          git rev-parse HEAD > "$out/revisao.txt"
+          git hash-object auditoria/nucleo-local/uint.rs > "$out/uint-git-blob.txt"
+          { rustup run "$RUST_VERSION" rustc -vV; echo "flags: $RUSTFLAGS_FIXOS"; python3 --version; uname -a; lscpu; nproc; free -m; grep Cpus_allowed_list /proc/self/status; } > "$out/ambiente.txt"
+          cp auditoria/nucleo-local/uint.rs $B/cr-reducao.rs $B/cr-oraculo.py "$out/"
+          cp $B/t20-oraculo.py "$out/t20/";cp $B/t22-oraculo.py "$out/t22/"
+          cp .github/workflows/cr-reducao.yml "$out/"
+          cd "$out"
+          (cd t20 && python3 t20-oraculo.py generate) | tee resumo.jsonl
+          (cd t22 && python3 t22-oraculo.py sums-gen) | tee -a resumo.jsonl
+          python3 cr-oraculo.py gen t22/sums.csv t20/fixtures.csv | tee -a resumo.jsonl
+          sha256sum cr-somas.csv cr-tracos.csv cr-atraso.csv uint.rs | tee fixtures.sha256
+          R="rustup run $RUST_VERSION rustc --edition=2021 $RUSTFLAGS_FIXOS"
+          $R cr-reducao.rs -o cr 2> compilacao.txt || { cat compilacao.txt; exit 1; }
+          $R -C overflow-checks=on cr-reducao.rs -o cr-ovf 2> compilacao-ovf.txt || { cat compilacao-ovf.txt; exit 1; }
+          $R --emit asm cr-reducao.rs -o cr.s 2>/dev/null
+          python3 cr-oraculo.py asm cr.s | tee asm-C.jsonl
+      - name: Aceite C (somas, traços Uint) e atraso — release e overflow-checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cr"
+          for b in cr cr-ovf; do
+            ./$b somas cr-somas.csv > somas-$b.csv
+            ./$b tracos cr-tracos.csv > tracos-$b.csv
+            ./$b atraso cr-atraso.csv > atraso-$b.csv
+          done
+          cmp somas-cr.csv somas-cr-ovf.csv && cmp tracos-cr.csv tracos-cr-ovf.csv && cmp atraso-cr.csv atraso-cr-ovf.csv
+          echo '{"kind":"overflow-checks","saidas_identicas":true}' | tee -a resumo.jsonl
+          python3 cr-oraculo.py somas somas-cr.csv | tee -a resumo.jsonl
+          python3 cr-oraculo.py tracos tracos-cr.csv | tee -a resumo.jsonl
+          python3 cr-oraculo.py atraso atraso-cr.csv | tee -a resumo.jsonl
+      - name: Desempenho C e atraso
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cr"
+          ./cr bench "$ORDER" "$(nproc)" > "perf-${{ matrix.runner }}-$ORDER.csv"
+          ./cr atraso-bench "$ORDER" >> "perf-${{ matrix.runner }}-$ORDER.csv"
+          python3 cr-oraculo.py perf "perf-${{ matrix.runner }}-$ORDER.csv" > desempenho-C.jsonl
+          wc -l desempenho-C.jsonl
+      - name: Hashes
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/cr" && rm -f cr cr-ovf
+          find . -type f ! -name evidencias.sha256 -print0 | sort -z | xargs -0 sha256sum > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cr-${{ matrix.runner }}-${{ matrix.order }}
+          path: ${{ runner.temp }}/cr
+          if-no-files-found: error
+  comparar:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cr-*
+          path: art
+      - name: Mesmas saídas discretas nos quatro jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 - <<'PY' | tee out/comparacao.jsonl
+          import hashlib,json,sys
+          from pathlib import Path
+          JOBS={f"cr-{r}-{o}" for r in ("ubuntu-24.04","ubuntu-24.04-arm") for o in ("forward","reverse")}
+          FILES=("cr-somas.csv","cr-tracos.csv","cr-atraso.csv","uint.rs","somas-cr.csv","tracos-cr.csv","atraso-cr.csv","somas-cr-ovf.csv","tracos-cr-ovf.csv","atraso-cr-ovf.csv")
+          found=[p.name for p in Path("art").iterdir() if p.is_dir()]
+          problems=[] if set(found)==JOBS and len(found)==len(JOBS) else [f"artefatos {sorted(found)}"]
+          h={}
+          for j in sorted(set(found)&JOBS):
+              for f in FILES:
+                  p=Path("art")/j/f
+                  if not p.exists():problems.append(f"{j}: falta {f}");continue
+                  h.setdefault(f,{})[j]=hashlib.sha256(p.read_bytes()).hexdigest()
+          for f,v in h.items():
+              ok=len(v)==len(JOBS) and len(set(v.values()))==1
+              if not ok:problems.append(f"{f}: {len(v)} jobs, {len(set(v.values()))} hashes")
+              print(json.dumps(dict(kind="cross-job",file=f,identical=ok)))
+          print(json.dumps(dict(kind="cross-job-check",ok=not problems,problems=problems)))
+          if problems:sys.exit("comparação reprovada")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cr-comparacao
+          path: out
