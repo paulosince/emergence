@@ -136,6 +136,19 @@
 - **Novo, se houver:** guiamento por rede de Ustr com localização de direção por idas e vindas e reemissão com concentração preservando idade; aceite por comparação local de decaimento. Não encontrei precedente para essas partes. Confiança na novidade: **baixa** (busca curta).
 - **Levantamento detalhado (16/12):** [literatura-guiamento-aceite-2026-12-16.md](literatura-guiamento-aceite-2026-12-16.md) — passo a passo, com o que é descrito, não descrito e tensões (Varoqueaux et al. 2002; Nagappan-Chettiar et al. 2023; Fujii et al. 2017; Kwon e Sabatini 2011).
 - **Aceite molecular no contato (17/12):** [literatura-guiamento-aceite-2026-12-17.md](literatura-guiamento-aceite-2026-12-17.md) — há precedente NB para aceite/rejeição local no contato (teneurinas, DIP/Dpr, transientes de Ca²⁺ em filopódios); o critério é identidade molecular, não tempo; substituir por marcas temporais é divergência a justificar.
+- **Decisão do responsável (17/12/2026): aceite no contato sem identidade de tipo.**
+  1. O núcleo mínimo **não** usa identidade de tipo.
+  2. O aceite no contato usa as **marcas temporais** (idade do glutamato liberado pela Upro e da ITS liberada pela Uint).
+  3. **Diferença declarada em relação à NB:** na NB, o encaixe no contato é principalmente por identidade molecular de tipo. Essa identidade é instalada no desenvolvimento por um código combinatório de fatores de transcrição. A atividade atua sobretudo na maturação e na permanência. No EMERGENCE, a atividade, lida nas marcas, é usada já no contato. Usa-se **estado**, não **tipo**.
+  4. **Perda declarada:** as preferências de parceiro dadas por tipo, que a NB herda da história evolutiva.
+  5. **Por que não tipos agora:** não há código de desenvolvimento no EMERGENCE. A contagem e a fronteira entre tipos estão em aberto mesmo na NB. A variabilidade dos códigos de parceiro não fornece um ID de conexão: o único código quase único, Dscam1 e protocaderinas, serve à autoevitação. Não há função demonstrada que exija tipos no mínimo investigado.
+  6. Tipos ficam como possibilidade futura, se algum teste mostrar uma função que só eles cumprem.
+  7. **Em aberto:**
+     - o critério de "decaimento semelhante";
+     - uma representação que impeça o arredondamento de decidir um aceite;
+     - a diferença em relação ao piloto V20.3, que usou "marcas válidas" sem comparar decaimento.
+  
+  Fundamentação: [literatura-guiamento-aceite-2026-12-16.md](literatura-guiamento-aceite-2026-12-16.md), [literatura-guiamento-aceite-2026-12-17.md](literatura-guiamento-aceite-2026-12-17.md).
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 

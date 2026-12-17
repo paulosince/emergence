@@ -109,3 +109,7 @@ Todas as fontes desta seção foram lidas só por resumo.
    - humano: 3.313 subclusters, de 3 doadores;
    - retina: 100 a 150 tipos.
 3. **Temos todos?** Não. Os autores declaram que há regiões incompletas, que alguns clusters podem não ser tipos reais e que há tipos intermediários e variação contínua. Para humanos, a amostra é de 3 doadores.
+
+## Decisão do responsável (17/12/2026)
+
+O núcleo mínimo não usa identidade de tipo. O aceite no contato usa as marcas temporais (glutamato e ITS), com a diferença em relação à NB declarada: estado no lugar de tipo, e atividade usada já no contato. Também fica declarada a perda das preferências de parceiro por tipo. Os detalhes e os pontos em aberto estão em [innovation-tracking §13](innovation-tracking.md).
