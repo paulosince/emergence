@@ -33,3 +33,20 @@ O que muda é o **conteúdo** comparado. Na NB, o conteúdo é uma identidade mo
 
 - Texto integral de Lohmann e Bonhoeffer (2008) e de Sanes e Zipursky (2020); acesso bloqueado.
 - Ler integralmente Ziv e Smith (1996) e o trabalho dos DIP/Dpr.
+
+## O que é a "identidade molecular" (pergunta do responsável, 17/12)
+
+Todas as fontes desta seção foram lidas só por resumo.
+
+**O que é.** O conjunto de proteínas de superfície que uma célula exibe, e em que quantidade. Essas proteínas se ligam a proteínas da outra célula, às vezes iguais (ligação homofílica), às vezes complementares. Famílias citadas: teneurinas, DIP/Dpr, Sidekicks, Dscam, protocaderinas.
+
+**Há dois tipos de identidade:**
+
+1. **Identidade de tipo.** É compartilhada pelos neurônios de um mesmo tipo e casa com a do tipo parceiro, por isso decide com quem uma célula se liga. Exemplo: na retina de galinha, Dscam, DscamL, Sidekick-1 e Sidekick-2 aparecem em subconjuntos que não se sobrepõem e que fazem sinapse em subcamadas distintas ([Yamagata e Sanes, 2008](https://scholar.google.com/scholar_lookup?title=Dscam+and+Sidekick+proteins+direct+lamina-specific+synaptic+connections+in+vertebrate+retina&author=M.+Yamagata&author=J.+R.+Sanes&publication_year=2008&journal=Nature&pages=465-469&doi=10.1038%2Fnature06469&pmid=18216854)).
+   - A deleção de Sdk2 desfaz a ligação entre células que expressam Sdk2 sem afetar as outras ligações delas ([Sanes e Zipursky](https://www.cell.com/cell/pdf/S0092-8674(20)30403-7.pdf)).
+   - A afinidade é modulada por competição na própria célula, chamada interação *cis* ([eLife 2016](https://elifesciences.org/articles/19058), [PMC5045292](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5045292/)).
+2. **Identidade individual.** Cada neurônio escolhe ao acaso uma combinação de isoformas: protocaderinas agrupadas, 50 a 60 genes, em mamíferos; Dscam1, com mais de 18 mil isoformas, na mosca. Essa combinação funciona como um código de barras usado para **autorreconhecimento e autoevitação**: os ramos do mesmo neurônio se reconhecem e se repelem ([PMC7750918](https://pmc.ncbi.nlm.nih.gov/articles/PMC7750918), [PMC7688460](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7688460/), [PMC6888844](https://pmc.ncbi.nlm.nih.gov/articles/PMC6888844), [PMC5582985](https://pmc.ncbi.nlm.nih.gov/articles/PMC5582985), [Neurosci Bull 2020](https://link.springer.com/article/10.1007/s12264-020-00578-4)).
+
+**O que não se sabe, ou que eu não verifiquei:**
+- Não existe código completo para nenhum circuito de mamífero; os exemplos conhecidos cobrem poucos pares.
+- Como o código é atribuído: por programas de fatores de transcrição que definem o tipo celular. Isso é de memória e **não verifiquei**. Na olfação, a atividade espontânea regula a expressão de moléculas de guia (Nagappan-Chettiar et al. 2023, lido integralmente).
