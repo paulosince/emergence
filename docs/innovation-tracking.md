@@ -149,6 +149,14 @@
      - a diferença em relação ao piloto V20.3, que usou "marcas válidas" sem comparar decaimento.
   
   Fundamentação: [literatura-guiamento-aceite-2026-12-16.md](literatura-guiamento-aceite-2026-12-16.md), [literatura-guiamento-aceite-2026-12-17.md](literatura-guiamento-aceite-2026-12-17.md).
+- **Decisão do responsável (17/12/2026): representação das marcas na implementação.**
+  - Todos os **sinais de plasticidade** decaem por uma curva padrão no tempo. Os nomes "sinal de Upro" e "sinal de Uint" são provisórios e substituem "glutamato" e "ITS" no modelo. Pela curva padrão, a marca informa o **horário de início** do sinal.
+  - A teoria fixa critérios funcionais. A implementação serve para testá-la, e cada implementação pode realizar esses critérios de forma diferente.
+  - No EMERGENCE, a marca pode ser uma **contagem regressiva inteira de ticks** a partir de um valor configurado, por exemplo 20, que varia conforme a definição do tick. Contagem regressiva e horário de início são equivalentes, e a comparação entre inteiros é exata: nenhum arredondamento decide um aceite.
+  - **Limite a declarar:** converter uma duração física em número de ticks exige arredondamento ao configurar. Essa conversão é uma limitação de representação e deve ser registrada, como no T23; não pode ser silenciosa.
+  - **Em aberto:**
+    1. quais horários se comparam no toque: o início do sinal da Upro com o início do sinal da Uint, que difere pelo atraso da resposta e do caminho; ou o início do sinal da Upro com o início lido pela Uint no sinal reemitido pela rede de Ustr;
+    2. a janela de coincidência, em ticks.
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 
