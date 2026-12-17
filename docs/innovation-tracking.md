@@ -135,6 +135,7 @@
 - **Outros achados (só resumos):** cones de crescimento liberam transmissor antes de haver sinapse; cones viram em gradiente de glutamato (Zheng, Wan e Poo, 1996); glutamato local induz espinha nova no dendrito alvo (Kwon e Sabatini, 2011); sinapses excitatórias se formam em número normal sem liberação vesicular (Munc13-1/2 nocaute).
 - **Novo, se houver:** guiamento por rede de Ustr com localização de direção por idas e vindas e reemissão com concentração preservando idade; aceite por comparação local de decaimento. Não encontrei precedente para essas partes. Confiança na novidade: **baixa** (busca curta).
 - **Levantamento detalhado (16/12):** [literatura-guiamento-aceite-2026-12-16.md](literatura-guiamento-aceite-2026-12-16.md) — passo a passo, com o que é descrito, não descrito e tensões (Varoqueaux et al. 2002; Nagappan-Chettiar et al. 2023; Fujii et al. 2017; Kwon e Sabatini 2011).
+- **Aceite molecular no contato (17/12):** [literatura-guiamento-aceite-2026-12-17.md](literatura-guiamento-aceite-2026-12-17.md) — há precedente NB para aceite/rejeição local no contato (teneurinas, DIP/Dpr, transientes de Ca²⁺ em filopódios); o critério é identidade molecular, não tempo; substituir por marcas temporais é divergência a justificar.
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 
