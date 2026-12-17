@@ -158,8 +158,8 @@
     1. quais horários se comparam no toque: o início do sinal da Upro com o início do sinal da Uint, que difere pelo atraso da resposta e do caminho; ou o início do sinal da Upro com o início lido pela Uint no sinal reemitido pela rede de Ustr;
     2. a janela de coincidência, em ticks.
 - **Decisão do responsável (17/12/2026): sincronização e nomes.**
-  - A rede de Ustr capta a contagem do PropSign (*sinal de plasticidade de propagação*), acompanha o decaimento e entrega à Uint a contagem atualizada.
-  - Enquanto estimulada, e até ser atingida, a Uint emite o IntSign (*sinal de plasticidade de integração*) com essa contagem.
+  - A rede de Ustr capta a contagem do PropSignal (*sinal de plasticidade de propagação*), acompanha o decaimento e entrega à Uint a contagem atualizada.
+  - Enquanto estimulada, e até ser atingida, a Uint emite o IntSignal (*sinal de plasticidade de integração*) com essa contagem.
   - No toque, a comparação não envolve cálculo; o único critério é a janela.
   - A janela separa as Upros do episódio das exploradoras. Uma Upro alheia cuja origem disparou dentro da janela é aceita, coerentemente com a regra Hebbiana (consequência a declarar).
   - A janela do "juntos" do aceite **não** tem relação com a janela de integração da Uint, que trata de soma de incidências.
