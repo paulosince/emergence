@@ -160,6 +160,7 @@ Script e saída integral: [simulacoes/marcas-ramos-v2-2026-12-18.py](simulacoes/
 
 **Escolhas da simulação (não decididas):**
 - E1. Limiar da Uint: dispara se as origens ligadas presentes são ≥ θ das ligadas (pesos iguais; θ = 0,5 por padrão).
+  **Retirada (responsável, 18/12/2026): regra arbitrária, sem fonte.** O programa já tem regra de integração da Uint: soma das contribuições (magnitude × efeito) das aferências presentes, comparada ao limiar 1, com integração com vazamento e n ≥ 2 aferências ([engine-v2-design-proposal.md](engine-v2-design-proposal.md), [effects-v0.1.md](effects-v0.1.md)). A fração θ foi inventada pelo assistente e não deveria ter sido usada. Os resultados que dependem de θ (sensibilidade e duplicatas) não valem.
 - E2. Tempo de contato fixo, T_C, contado do nascimento do ramo (sem geometria). Valores 2, 10 e 30 min: não vêm de dado; o NB fala em contatos em dezenas de minutos.
 - E3. "Mesmo conjunto dispara de novo": Uint ainda em formação (sem ligação) cujos membros previstos presentes são ≥ θ; os ramos pendentes dos presentes ganham +L, e não se cria Uint nova.
 - E4. Uma camada só. E5. Ramo que expira antes do contato regride.
