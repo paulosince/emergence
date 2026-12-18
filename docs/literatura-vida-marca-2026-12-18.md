@@ -183,3 +183,27 @@ Script e saída integral: [simulacoes/marcas-ramos-v2-2026-12-18.py](simulacoes/
 - "Duplicata" aqui é só uma contagem (mais de uma Uint cuja maioria das ligações é do mesmo padrão). Se isso é erro ou representação legítima de subpadrões não foi decidido.
 
 **O que a simulação indica para a escolha de L:** o que importa é **L comparado ao tempo de contato** e ao intervalo entre repetições. A escala de contato não está decidida (depende da geometria, itens 3 e 4). Com as referências do NB (contato em dezenas de minutos; ponto sináptico em ≤ 30–40 min), L = 5 min só liga com repetição frequente, e L = 19 a 60 min liga com um episódio na maioria dos casos simulados.
+
+### Requisito do responsável e conferência com a velocidade de avanço (18/12/2026)
+
+**Requisito do responsável:** o tempo de vida da emissão do sinal de plasticidade (a marca) deve durar **mais** que o tempo de regressão em caso de não contato, para que não seja a marca a definir o insucesso da conexão.
+
+**Velocidade de avanço já aprovada** ([toy-experiments/v20/TEMPOS-CONSTITUTIVOS-NB.md, histórico git, commit 987b591](../toy-experiments/v20/), aprovação de 08/12/2026): **0,8 µm/min (48 µm/h) só enquanto a ponta avança**, proxy do desenvolvimento central de camundongo (Mason e Wang 1997: 50–58 µm/h; Skaliora et al. 2000: 42–55 µm/h durante avanço, **8–17 µm/h líquidos**). O trecho de aproximação a 6,25 µm/min é aceleração instrumental para a VM, com perdas declaradas; não serve de referência biológica. O arquivo não está na árvore atual da branch; foi lido do histórico.
+
+**Conferência (aritmética do assistente; nenhuma regra nova):**
+
+| Tempo | Avanço contínuo a 0,8 µm/min | Avanço líquido a 8–17 µm/h |
+|---|---|---|
+| 5 min (orientação por episódio, Hung e Colicos 2008) | 4 µm | 0,7–1,4 µm |
+| 19 min (vida média de ramo novo, Meyer e Smith 2006) | 15 µm | 2,5–5,4 µm |
+| 30–40 min (ponto sináptico após contato, Meyer e Smith 2006) | 24–32 µm | 4–11 µm |
+| 60 min (quase nenhum ramo sem ponto passa disso) | 48 µm | 8–17 µm |
+
+| Distância até o alvo | Tempo a 0,8 µm/min, sem pausa |
+|---|---|
+| 3,9 µm (menor distância ponta–superfície no V20.3) | ~5 min |
+| ~20 µm (alcance do glutamato axonal, Andreae e Burrone 2015) | 25 min |
+| 42 µm (Hung e Colicos 2008) | 52,5 min |
+| 126 µm (Hung e Colicos 2008) | ~2,6 h |
+
+**Leitura:** a velocidade aprovada é compatível com a janela de regressão do NB (~19 min em média, ≤ 1 h) **só se o alvo estiver perto**: até ~15 µm no tempo médio de um ramo e até ~48 µm em 1 h de avanço contínuo (com pausas, 3 a 17 µm). As distâncias de orientação de Hung e Colicos (42 e 126 µm) levariam de ~1 h a ~2,6 h, mais que a vida típica de um ramo sem contato. Ressalva: as fontes são de preparações diferentes (peixe-zebra para a vida do ramo; camundongo para a velocidade; cultura de rato para a orientação). Assim, a compatibilidade depende da **distância da região de conexão**, que não está definida (item 3, idas e vindas na rede de Ustr).
