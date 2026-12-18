@@ -207,3 +207,30 @@ Script e saída integral: [simulacoes/marcas-ramos-v2-2026-12-18.py](simulacoes/
 | 126 µm (Hung e Colicos 2008) | ~2,6 h |
 
 **Leitura:** a velocidade aprovada é compatível com a janela de regressão do NB (~19 min em média, ≤ 1 h) **só se o alvo estiver perto**: até ~15 µm no tempo médio de um ramo e até ~48 µm em 1 h de avanço contínuo (com pausas, 3 a 17 µm). As distâncias de orientação de Hung e Colicos (42 e 126 µm) levariam de ~1 h a ~2,6 h, mais que a vida típica de um ramo sem contato. Ressalva: as fontes são de preparações diferentes (peixe-zebra para a vida do ramo; camundongo para a velocidade; cultura de rato para a orientação). Assim, a compatibilidade depende da **distância da região de conexão**, que não está definida (item 3, idas e vindas na rede de Ustr).
+
+### Conexões longas no NB: o que as mantém (pesquisa de 18/12/2026, a pedido do responsável)
+
+Pergunta do responsável: quando neurônios se conectam longe, o que os mantém? Crescem mais rápido, ou novas incidências aumentam o tempo de procura?
+
+**Nível de leitura:** salvo indicação, **resumos e trechos** obtidos por busca, não texto integral. Meyer e Smith 2006 foi lido em texto integral antes; Mason e Wang 1997 só pela tabela já registrada.
+
+| Achado | Fonte | Leitura |
+|---|---|---|
+| O cérebro monta a conectividade sem liberação de neurotransmissor; a liberação é necessária para **manter** as conexões depois | Verhage et al. 2000, *Science* 287: 864 | resumo e citações |
+| Velocidade não é maior nas vias longas: avanço ativo ~50 µm/h; líquido ~15 µm/h em axônios comissurais; surtos de até ~200 µm/h; taxas e pausas parecidas ao longo de toda a via óptica | Mason e Wang 1997 ([PMC6573162](https://pmc.ncbi.nlm.nih.gov/articles/PMC6573162)); [PMC3597210](https://pmc.ncbi.nlm.nih.gov/articles/PMC3597210/figure/F4); [PMC6564855](https://pmc.ncbi.nlm.nih.gov/articles/PMC6564855) | tabela; legendas; resumo |
+| O cone de crescimento é autônomo: separado do corpo celular, continuou crescendo até 3 h e reconheceu o alvo | Harris, Holt e Bonhoeffer 1987, *Development* | resumo |
+| O percurso é dividido em trechos curtos por alvos intermediários (células-guia, assoalho da medula) | Comer et al. 2019, *Neural Development* ([PMC6739980](https://pmc.ncbi.nlm.nih.gov/articles/PMC6739980)) | trechos |
+| O alvo intermediário também mantém o neurônio vivo enquanto o axônio passa por ele; a dependência do alvo final vem depois, e mais tarde quanto mais longe ele está | Wang e Tessier-Lavigne 1999, *Nature* 401 ([doi](https://doi.org/10.1038/44471)) e revisões | resumo e trechos |
+| Axônios pioneiros abrem o caminho; os seguintes crescem colados a eles (fasciculação). Remover os pioneiros desvia os seguintes | Raper e Mason, *Annu Rev Neurosci*; revisões ([PMC2869517](https://pmc.ncbi.nlm.nih.gov/articles/PMC2869517)) | trechos |
+| Há "esperas" em zonas intermediárias (subplaca): dias em roedores, semanas em carnívoros e primatas, com interação e ramificação local | Ghosh e Shatz 1992 ([PMC6575701](https://pmc.ncbi.nlm.nih.gov/articles/PMC6575701)); Ghosh et al. 1990, *Nature* 347: 179 | resumo e trechos |
+| Muitas conexões longas se fizeram quando as distâncias eram curtas e depois foram **esticadas** pelo crescimento do corpo, já conectadas | Pfister et al. 2004; Purohit e Smith 2021; Breau e Schneider-Maunoury | trechos |
+| A atividade espontânea age em pontos de escolha, mudando a expressão de receptores de guiamento (frequência das rajadas), não prolongando a procura | Hanson e Landmesser 2004, *Neuron* 43: 687; Kastanenka e Landmesser 2010 ([PMC2934783](https://pmc.ncbi.nlm.nih.gov/articles/PMC2934783)) | resumo |
+| No adulto, a plasticidade estrutural é local: ramos axonais crescem e recuam 1–150 µm em 4 dias (~5% do comprimento); a maior parte dos botões persiste por meses | De Paola et al. 2006, *Neuron*; Holtmaat e Svoboda 2009, *Nat Rev Neurosci* | resumo |
+
+**Resposta às perguntas (síntese do assistente):**
+- **Mais rápidos? Não.** A velocidade é parecida ao longo da via; o percurso longo leva dias.
+- **Novas incidências aumentando o tempo de procura? Não há evidência disso.** A conectividade longa se forma até sem liberação de neurotransmissor. A atividade influencia escolhas em pontos de decisão, não a duração da procura.
+- **O que mantém:** um programa de crescimento próprio do neurônio; trechos curtos entre alvos intermediários, que também dão suporte de sobrevivência; trilhas de pioneiros; esperas em zonas intermediárias; e o estiramento depois da conexão.
+- **A procura dependente de atividade (a do modelo sinaptotrópico, ~19 min, ≤ 1 h) é local:** micrômetros a dezenas de micrômetros.
+
+**Inferência do assistente, para decisão do responsável:** o NB tem dois regimes. O longo é estrutural e não depende de atividade. O local é dependente de atividade e curto. Isso corresponde aos dois regimes já aprovados para o V20 em 08/12/2026: corredor da Cpro e exploração local. Se a correspondência for aceita, o tempo de regressão e o tempo de vida da marca dizem respeito só ao regime local.
