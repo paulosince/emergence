@@ -138,3 +138,34 @@ decaimento e reforço também." O que leva ao decaimento, no postulado do Paulo,
 análise: interferência entre ligações e redução homeostática (regulação), sono como momento do decaimento, ancoragem.
 Disparo sem coincidência é contradição, que mexe na confiança. A nota "Transversal" da seção E (decaimento ativo) e o
 item 4 sobre reversão em degrau saem desta decisão.
+
+## F. Intervalo de espaçamento do reforço (pesquisa de 18/12, para S-21)
+
+Leituras:
+- Kramár et al. 2012, *PNAS* 109:5121, PMC3323981 (texto integral; figuras só pelas legendas). Fatia de hipocampo, CA1,
+  rato e camundongo adultos; um trem de teta (10 salvas de 4 pulsos a 100 Hz). Segundo trem a 10 ou 30 min: "short-term,
+  but not additional long-term" facilitação; a 60 min "doubled the level of potentiation"; 90 min igual a 60. Terceiro a
+  +60 min soma de novo; quarto e quinto não: "Three trains each separated by 1 h, thus, fully saturate LTP". O atraso de
+  ~1 h não é explicado ("Left unaddressed"); hipótese dos autores: sinapses "preparadas" pelo primeiro trem só respondem depois.
+- Cao e Harris 2014, *J. Neurophysiol.* 112:1916 (texto integral extraído do PDF; lidas as partes de resultados e discussão
+  sobre intervalo). Estímulo forte (8 trens) em rato adulto: fração de fatias com potenciação adicional por intervalo
+  0% (30 e 60 min), 13% (90), 35% (120), 36% (150), 66% (180), 92% (240). Estímulo fraco (1 trem) em rato jovem: 60 min
+  bastam. "initial stimulation appears to be critical in determining the time needed to prepare synapses for later
+  augmentation"; repetição próxima "either exhausts resources ... or extends the refractory period".
+- Kim, Huang, Abel e Blackwell 2010, *PLoS Comput. Biol.* 6:e1000691, PMC2829045 (~27% verbatim: resumo, introdução,
+  início dos resultados). Escala de segundos, entre trens de um mesmo episódio: 3–40 s geram potenciação tardia sem PKA;
+  80 s e 300 s, dependente de PKA; modelo prevê o limiar em ~62 s.
+- Smolen, Zhang e Byrne 2016, *Nat. Rev. Neurosci.* 17:77 (preprint arXiv 1606.08370, texto extraído do PDF; lidas as
+  seções do modelo conceitual e dos mecanismos). Modelo de Landauer: um reforço cedo demais quase não soma (período
+  refratário, sobreposição); tarde demais a chance de reativar o traço anterior cai; o ótimo fica entre os dois
+  (conceitual). Intervalos ótimos relatados: Aplysia 45 min (não 15 nem 60), camundongo 60 min (não 20 nem 120),
+  abelha até 1 min, previsões de ~12 h para ciclos de transcrição. "An extremely broad range of inter-trial intervals
+  ranging from seconds to days".
+
+O que isso sugere (inferência nossa; confiança média):
+- Não há um intervalo único: cada etapa do processo tem a sua escala (segundos, dezenas de minutos a horas, ~12 h).
+- Reforço cedo demais não prejudica; só não soma (Kramár: só facilitação de curto prazo).
+- O intervalo necessário cresce com a força do reforço anterior (Cao e Harris: 60 min depois de estímulo fraco;
+  180–240 min depois de forte). Ligação direta com S-20 (mais reforço, mais lento) é inferência nossa.
+- Há teto: três reforços espaçados saturam (Kramár), sem medida de quanto tempo dura o teto.
+- Limite superior (tarde demais não reativa) só no modelo conceitual; sem número medido nas leituras.
