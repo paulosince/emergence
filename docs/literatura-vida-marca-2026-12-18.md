@@ -120,3 +120,9 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
 **Conflito que a soma cria (para decisão):** no aceite, a diferença entre a marca da Upro e a da Uint mede o tempo entre os disparos. Se a vida do ramo recebe +L, o valor da marca deixa de representar o instante da emissão. Assim, o ramo precisaria guardar **dois** valores separados: o **tempo da emissão**, usado no aceite, e a **vida útil**, usada na exploração e regressão. Se houver várias emissões no mesmo ramo, falta definir qual tempo vale no aceite (a primeira, a última ou outra). Isso entra no item 5 (casos de borda do aceite).
 
 **Ressalva NB:** nas fontes lidas, ramos novos não surgem a cada disparo. Na proposta, a emissão só ocorre quando as origens disparam juntas sem caminho que convirja (falha em convergir). Por isso, a taxa de emissões deve ser muito menor que a de disparos. O item 2 da conclusão depende dessa taxa, que não foi medida.
+
+### Respostas do responsável sobre conjuntos e soma (18/12/2026)
+
+1. **Soma de vida útil:** só ocorre quando o **mesmo conjunto dispara junto de novo**. A entrada de mais uma origem num conjunto não soma vida.
+2. **Conjuntos são por par, sem encadeamento:** A em 0 ms, B em 60 ms, C em 120 ms. A e B formam um conjunto; B e C formam outro. A janela não encadeia A com C.
+3. **Ramo novo ou mesma Uint (em discussão, não decidido):** se A, que já tem ramo para uma Uint junto com B, dispara mais tarde junto com D, a pergunta é se a Uint de A+B também recebe outras origens (C, J, K...). Se há coincidência, usa-se a mesma Uint. Se não há, A cria ramo e vai para outra Uint, com D. E assim por diante.
