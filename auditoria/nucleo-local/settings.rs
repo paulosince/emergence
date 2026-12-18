@@ -1,0 +1,46 @@
+//! Valores científicos e de engenharia decididos pelo responsável.
+//! Cada constante remete a uma entrada de `docs/settings-fontes.md`
+//! (decisão, data, commit, fontes, nível de leitura, confiança, perdas).
+//! Só entram valores decididos. Itens em aberto ficam no documento, sem número aqui.
+//! Nenhum código do núcleo lê este módulo até decisão do responsável.
+
+use crate::uint::Tick;
+
+/// Unidade de espaço: inteiro em unidades de 100 pm (1 µm = 10_000 unidades).
+pub type SpaceUnit = u64;
+
+// --- Unidades-base (engenharia, provisórias) ---------------------------------
+
+/// [S-01] 1 tick = 1 ns, em `u64`. Provisório: nenhum quantum demonstrado suficiente (T23).
+pub const TICK_NS: Tick = 1;
+pub const NS: Tick = TICK_NS;
+pub const US: Tick = 1_000 * NS;
+pub const MS: Tick = 1_000 * US;
+pub const S: Tick = 1_000 * MS;
+pub const MIN: Tick = 60 * S;
+
+/// [S-02] 1 unidade de espaço = 100 pm. Provisório (engenharia).
+pub const SPACE_UNIT_PM: u64 = 100;
+pub const UNITS_PER_UM: SpaceUnit = 1_000_000 / SPACE_UNIT_PM;
+
+// --- Formação de ligação: janela, crescimento, região de contato -------------
+
+/// [S-03] Janela Hebbiana: 100 ms, medida no disparo das origens (Uint ou Utrd).
+pub const HEBBIAN_WINDOW: Tick = 100 * MS;
+
+/// [S-04] Velocidade basal de avanço da Upro: 0,8 µm/min, só enquanto a ponta avança,
+/// expressa como ticks por unidade de espaço: 1 min / (0,8 × 10_000) = 7_500_000 ticks.
+pub const BASAL_TICKS_PER_UNIT: Tick = (MIN * 10) / (8 * UNITS_PER_UM);
+
+/// [S-06] Tempo de exploração na região de contato: 60 min.
+pub const EXPLORATION_TIME: Tick = 60 * MIN;
+
+/// [S-07] Tempo de contato: 1 min.
+pub const CONTACT_TIME: Tick = MIN;
+
+// Conferências de conversão (falham na compilação se a aritmética mudar).
+const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
+const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
+const _: () = assert!((MIN * 10) % (8 * UNITS_PER_UM) == 0);
+const _: () = assert!(EXPLORATION_TIME == 3_600_000_000_000);
+const _: () = assert!(CONTACT_TIME == 60_000_000_000);
