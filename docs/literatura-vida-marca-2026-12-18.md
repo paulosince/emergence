@@ -85,6 +85,8 @@ Ver [literatura-guiamento-astrocitario-2026-12-18.md](literatura-guiamento-astro
 
 ### Simulação: janela Hebbiana × vida útil (assistente, 18/12/2026; para decisão do responsável)
 
+> **Correção do responsável (18/12/2026): esta simulação usa a base de tempo errada.** A regra Hebbiana trata do que **disparou junto**, e quem dispara é a origem (Uint ou Utrd). A simulação aplicou a janela ao intervalo entre emissões sucessivas de um mesmo ramo, que é a repetição de uma mesma origem e não "disparar junto". O tempo que importa para a janela é o do disparo das origens. Os resultados abaixo ficam só como registro; não servem para decisão. A simulação será refeita com essa base.
+
 Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/marcas-ramos-2026-12-18.py) e [simulacoes/marcas-ramos-2026-12-18-saida.txt](simulacoes/marcas-ramos-2026-12-18-saida.txt). Rodado localmente (Python, inteiros, tick = 1 ns); não é teste do motor.
 
 **Como funciona (modelo da simulação, não decisão):**
