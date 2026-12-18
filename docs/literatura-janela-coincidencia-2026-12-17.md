@@ -112,3 +112,30 @@ Observações:
 - Feldman cita Froemke e Dan 2002 como exemplo das **duas** formas (Fig. 2A e 2B). A fronteira entre "equilibrada" e "com viés" não é nítida.
 - A potenciação fica em ~20 ms nas duas formas. O que varia é a duração da depressão.
 - Froemke e Dan mediram a 22–24 °C. Dizem que a dependência foi confirmada a ~36 °C, mas não mostram os dados.
+
+## Terceira rodada (18/12/2026): regras nas primeiras sinapses depois da transdução
+
+Pergunta do responsável: as malhas que vêm diretamente da transdução representacional usam só a regra Hebbiana? Ele desconfia que não.
+
+### Fontes
+
+| Fonte | Leitura | Achado |
+|---|---|---|
+| Fujino e Oertel (2003), *PNAS* 100: 265. [PMC140946](https://pmc.ncbi.nlm.nih.gov/articles/PMC140946) | ~57% (até o meio da Discussão) | **Núcleo coclear dorsal, camundongo P18–20, ~33 °C.** Nas sinapses do **nervo auditivo** (entrada primária): "Neither LTP (n = 12) nor LTD (n = 9) was observed". Nas fibras paralelas (entrada multimodal) da mesma célula fusiforme há LTP (138–141%) e LTD (74–75%); o mesmo vale nas células *cartwheel*. No mesmo neurônio, a estimulação de alta frequência no nervo auditivo não potenciou, e na camada molecular potenciou. Mecanismo nas fibras paralelas: liberação de Ca²⁺ dos estoques internos; NMDAR para a LTD nas *cartwheel*. |
+| Zhao, Rubio e Tzounopoulos (2011), *Hear Res* 279: 67. [PMC3157579](https://pmc.ncbi.nlm.nih.gov/articles/PMC3157579) | corpo integral | **Nervo auditivo:** nenhuma plasticidade por endocanabinoide; nenhuma com protocolo de STDP (97 ± 8%, n = 5); nenhuma nem com modulador colinérgico. Explicação dos autores: "The lack of CB1R expression in the auditory nerve fibers ... determines the lack of endocannabinoid-mediated short- and long-term plasticities", o que garante entradas "non-plastic even under neuromodulatory influence". Frase geral dos autores: "Primary sensory inputs are usually not plastic, while modulatory inputs converging to the same principal neuron can be plastic." Parear fibra paralela com nervo auditivo potencia **a fibra paralela** (145 ± 13%, n = 5). |
+| Itami et al. (2016), *J Neurosci* 36: 7039. [PMC4926245](https://pmc.ncbi.nlm.nih.gov/articles/PMC4926245) | corpo integral (figuras só pelas legendas) | **Tálamo → córtex de barril, camundongo, 27–30 °C.** Até ~P5: **só potenciação**, graduada pelo intervalo, nas duas ordens (−200 a +150 ms), dependente de NMDAR e PKA. Depois de P7–8: tálamo→L4 sem STDP nenhuma (n = 33); tálamo→L2/3 só depressão, nas duas ordens, dependente de CB1R. Os autores ligam o período de potenciação à formação de sinapses e o de depressão à retração dos axônios talâmicos ("matches closely", correlação; a causa não foi testada). Adultos não foram estudados. |
+| Duménieu et al. (2021), *Cells* 10: 3162, revisão. [PMC8621502](https://pmc.ncbi.nlm.nih.gov/articles/PMC8621502) | ~25% literal; o resto só por resumo da ferramenta | **Retina → tálamo (dLGN).** Antes da abertura dos olhos, regra por **salvas** (Butts 2007): salvas coincidentes → LTP, salvas sem sobreposição → LTD leve. Refinamento de ~10 para 1 célula ganglionar por neurônio, sobretudo por eliminação. Também atuam mecanismos não Hebbianos: MHC-I (sem ele não há eliminação nem LTD), complemento C1q e micróglia (estes dois só pelo resumo). A homeostase pós-privação ocorre na entrada córtico-talâmica "but not on retino-thalamic inputs". |
+| Butts, Kanold e Shatz (2007) | parcial (primeira rodada) | Janela de ~1 s, **sem depender da ordem**. |
+
+### Síntese
+
+1. **Nas primeiras sinapses depois da transdução, a regra não é só Hebbiana, e há uma ordem cronológica:**
+   - **No desenvolvimento**, a regra é de coincidência sem ordem, com janela longa: salvas de ~1 s na retina→tálamo; −200 a +150 ms, só potenciação, no tálamo→córtex. Junto atuam competição, eliminação e sinais moleculares e gliais (MHC-I; C1q e micróglia, estes só pelo resumo).
+   - **Depois**, a entrada primária **perde a plasticidade de longo prazo** ou nunca a teve: nervo auditivo sem LTP, LTD ou STDP; tálamo→L4 sem STDP após P8. Retina→tálamo não tem homeostase pós-privação.
+2. **A plasticidade fica nas entradas que convergem sobre a mesma célula vindas de outros lugares** (fibras paralelas multimodais, córtico-talâmicas). Uma delas pode até ser potenciada **pela coincidência com a entrada primária**, que não muda.
+3. **Mecanismo da invariância, no núcleo coclear:** o terminal do nervo auditivo não expressa o receptor CB1. Falta o detector, e por isso nem moduladores tornam a sinapse plástica.
+4. **Limites:** são duas modalidades (audição e somatossensação, mais a visão subcortical pela revisão), todas em roedor, todas em fatia. A frase "Primary sensory inputs are usually not plastic" é uma generalização dos autores. Nada disso é medida em humanos. Na retina→tálamo adulta, a revisão relata mudança de dominância ocular após privação em camundongo; a entrada primária, portanto, não é totalmente fixa em todos os sistemas.
+
+### Observação sobre a regra anti-Hebbiana (inferência do assistente, não testada)
+
+Nos casos listados por Feldman (2012), a célula alvo da regra anti-Hebbiana é quase sempre **inibitória (GABAérgica)**: Purkinje, *cartwheel*, interneurônio rápido, neurônio espinhoso médio do estriado e a célula do lobo eletrossensorial, que é do tipo Purkinje. As exceções são as células estreladas espinhosas (excitatórias) e os dendritos distais de piramidais. Fujino e Oertel mostram a mesma fibra paralela fazendo sinapse numa célula excitatória (fusiforme) e numa inibitória (*cartwheel*), com mecanismos diferentes. Isso dá algum apoio à suspeita do responsável de que a regra anti-Hebbiana se ligue a malhas inibidoras. Nenhuma fonte lida afirma isso como regra.
