@@ -48,6 +48,17 @@ pub const CONTACT_TIME: Tick = MIN;
 /// que precisa sobrar em relação a qualquer procura (S-14). Nunca é aumentado.
 pub const MARK_LIFETIME: Tick = 24 * 60 * MIN;
 
+/// [S-23] Período refratário do reforço na classe efêmera: 60 min. Um disparo com a ligação
+/// percorrida só soma estabilidade se vier depois deste tempo desde o último reforço que somou [S-22].
+pub const REFRACTORY_EPHEMERAL: Tick = 60 * MIN;
+
+/// [S-23] Período refratário do reforço na classe consolidada: 240 min. Na estável, cresce de
+/// `REFRACTORY_EPHEMERAL` até este valor ao longo da faixa (forma do crescimento: em aberto).
+pub const REFRACTORY_CONSOLIDATED: Tick = 240 * MIN;
+
+/// [S-24] Reforços espaçados até o teto dentro de uma janela: 3. Duração da janela: em aberto.
+pub const SATURATION_REINFORCEMENTS: u32 = 3;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -58,3 +69,6 @@ const _: () = assert!(EXPLORATION_TIME == 3_600_000_000_000);
 const _: () = assert!(CONTACT_TIME == 60_000_000_000);
 const _: () = assert!(MARK_LIFETIME == 86_400_000_000_000);
 const _: () = assert!(MARK_LIFETIME > EXPLORATION_TIME + CONTACT_TIME);
+const _: () = assert!(REFRACTORY_EPHEMERAL == 3_600_000_000_000);
+const _: () = assert!(REFRACTORY_CONSOLIDATED == 14_400_000_000_000);
+const _: () = assert!(REFRACTORY_EPHEMERAL < REFRACTORY_CONSOLIDATED);

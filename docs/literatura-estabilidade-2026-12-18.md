@@ -169,3 +169,17 @@ O que isso sugere (inferência nossa; confiança média):
   180–240 min depois de forte). Ligação direta com S-20 (mais reforço, mais lento) é inferência nossa.
 - Há teto: três reforços espaçados saturam (Kramár), sem medida de quanto tempo dura o teto.
 - Limite superior (tarde demais não reativa) só no modelo conceitual; sem número medido nas leituras.
+
+## G. Duração da janela do teto (pesquisa de 18/12, para S-24)
+
+Resultado: **nenhum estudo encontrado mede quanto tempo dura o teto** depois de saturado por reforços espaçados.
+Dados próximos:
+- Kramár 2012 (integral): depois de três trens espaçados de 1 h, "a fourth and fifth had no effect". O texto não dá
+  explicitamente os intervalos do quarto e do quinto; se seguiram o espaçamento de 1 h (inferência), o teto valeu
+  pelo menos até ~2 h depois do terceiro reforço.
+- Frey et al. 1995 (não lido; descrito por Cao e Harris 2014 e pela revisão de Lynch): mais potenciação ~4 h depois de
+  saturar, mas com estímulo de intensidade reduzida; tetânico, não teta. Confunde intervalo e intensidade.
+- Cao e Harris 2014 (integral): 92% das fatias ganham potenciação extra 240 min depois de **um** episódio forte que
+  saturou; não é o teto de três reforços.
+- Buscas por reindução diária in vivo com aumento até assíntota não acharam estudo direto.
+Confiança: baixa para qualquer número de duração.
