@@ -126,3 +126,11 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
 1. **Soma de vida útil:** só ocorre quando o **mesmo conjunto dispara junto de novo**. A entrada de mais uma origem num conjunto não soma vida.
 2. **Conjuntos são por par, sem encadeamento:** A em 0 ms, B em 60 ms, C em 120 ms. A e B formam um conjunto; B e C formam outro. A janela não encadeia A com C.
 3. **Ramo novo ou mesma Uint (em discussão, não decidido):** se A, que já tem ramo para uma Uint junto com B, dispara mais tarde junto com D, a pergunta é se a Uint de A+B também recebe outras origens (C, J, K...). Se há coincidência, usa-se a mesma Uint. Se não há, A cria ramo e vai para outra Uint, com D. E assim por diante.
+
+### Critério de coincidência (responsável, 18/12/2026)
+
+- Exemplo: uma Uint integra A, B, J e K. Depois, A dispara junto com D. A pergunta é se outras origens dispararam junto.
+  - Se J e K estão no conjunto que disparou, usa-se **a mesma Uint**, e D é adicionado a ela.
+  - Se não há outras coincidências além de A, usa-se **outra Uint**.
+- Segundo exemplo: A dispara junto com D, Z e Y, e já existe uma Uint que integra A, Z e Y. Então D é **adicionado** a essa integração.
+- Abertos: quantas origens em comum bastam (uma além de A? todas as que dispararam?); o que fazer se duas Uints coincidem em parte; se "outra Uint" é uma que já existe ou uma criada pelas Ustr (item 6).
