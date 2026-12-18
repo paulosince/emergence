@@ -170,7 +170,9 @@
   - Inspiração no NB: o efeito cai gradualmente com o intervalo dentro da janela Hebbiana (Froemke e Dan 2002: +101%, τ = 14,8 ms). **Diferença declarada:** essa curva mede reforço de sinapses existentes, não formação; usá-la no aceite é analogia.
   - Esclarecimento do responsável: a dependência da ordem descrita na STDP (pré→pós fortalece, pós→pré enfraquece) é mecanismo de **reforço e decaimento** de ligação existente, já previsto na arquitetura. Não é o mecanismo de formação em discussão.
   - Referência de tempo vigente: **1 ns por tick em `u64`**, ponto de partida provisório (REGISTRO-TESTES-V20, decisão anterior); o T23 não demonstrou nenhum tick suficiente.
-  - Em aberto: tamanho da janela em ticks, forma da curva (como a força inicial cai com a diferença), se a diferença de contagens tem sinal, e a força mínima na borda da janela.
+  - Decidido (18/12): a comparação usa só o **tamanho** da diferença entre as contagens, sem sinal ("STDP não tem nada a ver com isso"). Na borda da janela, a ligação nasce com uma **força mínima**, não zero.
+  - Correção do assistente (18/12): os ~20 ms citados vêm da STDP, isto é, reforço de sinapses existentes, e **não** são referência de formação. Nenhuma janela de formação foi encontrada até agora.
+  - Em aberto: tamanho da janela em ticks e forma da curva.
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 
