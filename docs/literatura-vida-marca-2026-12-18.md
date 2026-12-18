@@ -319,3 +319,5 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 - O tempo de vida da marca será fixado agora com um valor generoso.
 
 **Decisão do responsável (18/12/2026):** tempo de vida da marca = **24 h** (valor generoso; S-16 em [settings-fontes.md](settings-fontes.md)).
+
+**Decisões do responsável (18/12/2026):** a repetição do mesmo conjunto antes do contato altera só a **estabilidade** (sem expectativa, não há confirmação); a **confiança** só muda depois do aceite. A estabilidade acumulada antes do contato vira o **nível inicial** da ligação. Ver S-17 e S-18 em [settings-fontes.md](settings-fontes.md).

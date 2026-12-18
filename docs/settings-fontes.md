@@ -30,10 +30,12 @@ Regras: só entram no módulo valores decididos pelo responsável. Todo valor é
 
 | S-14 | **Duas contagens por ramo.** (1) **Marca** (sinal de plasticidade de propagação): fixada na emissão, decai no ritmo padrão, **nunca é aumentada**; guarda o tempo de origem e serve ao aceite pela janela; dura mais que qualquer procura possível. (2) **Relógio de procura**: contagem separada, no ramo; começa na emissão; é ajustado quando a resposta chega pela rede de Ustr (percurso + S-06 + S-07); ao acabar sem contato, o ramo regride; nunca passa da vida restante da marca (garante S-12). Base NB: o rastro de coincidência (NMDAR, dezenas de ms; Feldman 2012, integral) e a vida de procura do ramo (Meyer e Smith 2006, integral) são processos distintos. **Diferença declarada:** no NB um episódio orienta por ~5 min (Hung e Colicos 2008, integral); aqui a marca dura mais, como marcador de tempo de origem, não como concentração | Responsável, 18/12/2026, aprovando proposta do assistente |
 | S-15 | **Sem soma de vida na repetição.** O disparo repetido do mesmo conjunto não estende marca nem relógio de procura; passa a alterar só uma propriedade da ligação (qual: em decisão). Substitui a decisão anterior de 18/12/2026 de somar vidas úteis | Responsável, 18/12/2026 |
+| S-17 | **Repetição antes do contato altera só a estabilidade.** O disparo repetido do mesmo conjunto enquanto o ramo procura não tem expectativa a confirmar; é só coincidência, e altera a estabilidade. A **confiança** só muda depois do aceite, por confirmação (chegada esperada ocorreu) e contradição (não ocorreu), sem decaimento por inatividade. Base: conceito do programa, consolidação = confiança × estabilidade ([V0.4](../toy-experiments/v04/toy_constituicao_v04.py); V0.7; auditoria da CLEAR, item 8: "confiança revisável"); NB: coativação sincronizada estabiliza ramos e contatos e reduz a exploração (Munz et al. 2014, integral) | Responsável, 18/12/2026 |
+| S-18 | **Nível inicial de estabilidade.** A estabilidade acumulada por repetições antes do contato vira o nível inicial da ligação quando ela nasce no aceite | Responsável, 18/12/2026 |
 
 ## Em aberto (sem número no módulo)
 
-- Propriedade da ligação alterada pela repetição do mesmo conjunto (estabilidade ou confiança).
+- Quanto cada repetição antes do contato acrescenta à estabilidade, e como isso se encaixa nos níveis da estabilidade em cascata.
 - τ da exponencial e força mínima do aceite gradual.
 - Velocidade de propagação na rede de Ustr (necessária para S-11).
 - Geometria do "meio do caminho" da região de conexão.
