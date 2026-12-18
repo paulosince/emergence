@@ -279,3 +279,5 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 6. Ramos: segue a regra de ramos já discutida.
 
 **Decisão do responsável (18/12/2026), item 4:** a distância chega à Upro **pelo tempo**, nas idas e vindas da rede de Ustr (opção A). A rede propaga com velocidade conhecida; o tempo de ida e volta mede o comprimento do caminho pela rede, que é o caminho que a Upro vai percorrer. Não há valor de distância carregado no sinal. Sem precedente direto no NB (Hung e Colicos 2008 sugerem que a ponta lê a passagem sequencial da onda, para direção); é parte nova. Pendente: regra de exatidão para o ajuste de velocidade (distância ÷ tempo restante).
+
+**Decisão do responsável (18/12/2026), exatidão do ajuste:** a velocidade é guardada como **ticks por unidade de espaço** (inteiro), **arredondado para baixo**. Assim a Upro chega no prazo ou antes, nunca depois; o adiantamento é menor que um tick por unidade percorrida. Só inteiros; o arredondamento não pode fazer a Upro perder o prazo. Em aberto: chegada no tick da expiração; teto de velocidade; velocidade abaixo da basal.
