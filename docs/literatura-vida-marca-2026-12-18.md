@@ -34,3 +34,38 @@ Não há curva medida para formação. A única constante conhecida é da STDP (
 ## Complemento (18/12/2026): tempos do guiamento astrocitário
 
 Ver [literatura-guiamento-astrocitario-2026-12-18.md](literatura-guiamento-astrocitario-2026-12-18.md). Hung e Colicos (2008, integral): o viés de orientação de um episódio de atividade durou até ~5 min; atividade repetida a cada 5 min por 0,5–1 h gerou trajetórias orientadas. Os sinais astrocitários duram de centenas de ms a minutos (Savtchouk e Volterra 2018). É a referência mais direta para a vida da marca no guiamento. A marca sináptica (30 min a 2 h) refere-se a outra etapa, a captura depois da atividade.
+
+## Crescimento sem novos disparos, regressão e episódios múltiplos (18/12/2026)
+
+**Postulado do responsável (em investigação):**
+- a Upro continua crescendo por um tempo depois do episódio, mesmo sem novos disparos;
+- se encontra a unidade, conecta, sem precisar de novas incidências;
+- se não encontra, o tempo passa e ela regride;
+- novos episódios criam **novas marcas**, e cada marca segue sendo liberada durante o próprio tempo de vida, sem apagar as anteriores.
+
+| Fonte | Leitura | Achado |
+|---|---|---|
+| Meyer e Smith (2006), *J Neurosci* 26: 3604. [PMC6673851](https://pmc.ncbi.nlm.nih.gov/articles/PMC6673851) | corpo integral | Axônios da retina, peixe-zebra in vivo, 3–4 e 9–10 dpf, imagem a cada 10 min. Ramos novos vivem em média **19 min** (103 ramos, 4 células); só 17% passam de 3 h. "with a single exception, no branch persists for >1 h without bearing a Syp:GFP punctum"; a exceção foi eliminada aos 110 min. "most nascent branches extend beyond the position of Syp:GFP accumulation, but then invariably retract back to the position of the newly formed punctum": o ponto sináptico **trava a regressão**. Os pontos aparecem "within 30 min of process extension" (até 40 min). Ramos novos nascem quase só em pontos sinápticos novos. **Não houve manipulação de atividade.** |
+| Ruthazer, Li e Cline (2006), *J Neurosci* 26: 3594. [PMC6673865](https://pmc.ncbi.nlm.nih.gov/articles/PMC6673865) | ~46% literal | Girino de *Xenopus*. 81% dos ramos novos saem de pontos sinápticos brilhantes; só 32% dos ramos terminais ficam estáveis por 2 h; os ramos transitórios (<30 min) têm pontos mais fracos. |
+| Niell, Meyer e Smith (2004), *Nat Neurosci* 7: 254 | resumo | Dendritos: quase todas as sinapses se formam primeiro em filopódios novos; as mantidas estabilizam o filopódio, que vira ramo ("synaptotropic model"). |
+| Munz et al. (2014) | integral | Fora de sincronia: muitos ramos novos, eliminados rapidamente. Em sincronia: menos ramos, mais estáveis (≥30 min). |
+| Hung e Colicos (2008) | integral | Um episódio orienta o cone por até ~5 min; episódios repetidos a cada 5 min geram trajetórias orientadas. |
+
+### O que a literatura apoia
+
+1. **"Cresce; se encontra, conecta; se não, regride":** apoio forte. É o modelo sinaptotrópico (Niell 2004; Meyer e Smith 2006). O ramo explora; se forma ponto sináptico, para de regredir naquele ponto; sem ponto, some em geral em menos de 1 h.
+2. **Escala de tempo dessa exploração:** dezenas de minutos (média de 19 min; sinapse nascente em ≤30–40 min; quase nada sem sinapse passa de 1 h).
+3. **"Sem novos disparos":** não testado nesses trabalhos (Meyer e Smith não manipulou atividade). O que existe: um episódio orienta por ~5 min (Hung e Colicos).
+
+### O que não encontrei
+
+**Coexistência de marcas de episódios diferentes.** No NB, o glutamato de liberações sobrepostas **se soma** numa concentração só. Nada lido mostra que o tecido guarde separadas as "idades" de episódios diferentes. Uma possibilidade é a separação pelo lugar (cada episódio com seus próprios ramos ou pontos de liberação), mas isso é inferência do assistente, sem fonte. Se a proposta mantiver marcas distintas e coexistentes, é preciso postular o mecanismo e declarar a diferença.
+
+### Rascunho de postulado (para decisão do responsável; não aprovado)
+
+1. Cada episódio de disparo das origens gera uma **marca própria**, com contagem inicial fixa e decaimento padrão.
+2. A Upro continua crescendo enquanto houver marca viva, mesmo sem novos episódios.
+3. Episódios novos geram marcas novas, que **coexistem** com as anteriores; nenhuma apaga outra. Cada uma expira no seu tempo.
+4. No toque, basta uma marca viva compatível com a da Uint, dentro da janela, para o aceite.
+5. Sem nenhuma marca viva e sem conexão, a Upro regride.
+6. Diferença declarada: no NB, sinais sobrepostos se somam; não há evidência de idades guardadas em separado.
