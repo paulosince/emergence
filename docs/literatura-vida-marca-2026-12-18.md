@@ -311,3 +311,9 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 **Decisão do responsável (18/12/2026):** teto de velocidade = **58 µm/h**, o maior avanço sustentado in vivo encontrado. Em ticks por unidade, arredondado para cima (6.206.897), para nunca passar da literatura. Registrado em [settings-fontes.md](settings-fontes.md), S-10.
 
 **Decisão do responsável (18/12/2026):** a velocidade **nunca fica abaixo da basal** (proposta do assistente pelo método). Perda declarada: viagem na velocidade ativa, sem pausas nem recuos. Registrado em [settings-fontes.md](settings-fontes.md), S-13.
+
+### Duas contagens e fim da soma na repetição (decisões do responsável, 18/12/2026)
+
+- **Aprovada a separação** em marca (tempo de origem, fixa, nunca aumentada, com sobra) e relógio de procura (no ramo, ajustado pela resposta da rede). Ver [settings-fontes.md](settings-fontes.md), S-14.
+- **Fim da soma de vidas úteis na repetição** (substitui a decisão anterior desta data): o disparo repetido do mesmo conjunto passa a alterar só uma propriedade da ligação. Ver S-15. O responsável se inclina pela **estabilidade**.
+- O tempo de vida da marca será fixado agora com um valor generoso.

@@ -27,9 +27,13 @@ Regras: só entram no módulo valores decididos pelo responsável. Todo valor é
 | S-12 | Tempo de vida da marca maior que o tempo de regressão sem contato | Responsável, 18/12/2026 (commit f5c1a15) |
 | S-13 | Piso de velocidade: nunca abaixo da basal (S-04). Se a região está perto, a Upro chega antes do prazo; a exploração (S-06) começa na chegada. Base pelo método: no NB a velocidade ativa é parecida ao longo da via e a média cai por pausas, concentradas nas regiões de decisão, onde o cone explora (Mason e Wang 1997, tabela e resumo); a função da pausa já corresponde à fase de exploração. **Perda declarada:** a Upro viaja na velocidade ativa (48–58 µm/h) sem pausas nem recuos; o avanço líquido no NB é 8–17 µm/h (Skaliora et al. 2000) | Responsável, 18/12/2026, aprovando proposta do assistente |
 
+| S-14 | **Duas contagens por ramo.** (1) **Marca** (sinal de plasticidade de propagação): fixada na emissão, decai no ritmo padrão, **nunca é aumentada**; guarda o tempo de origem e serve ao aceite pela janela; dura mais que qualquer procura possível. (2) **Relógio de procura**: contagem separada, no ramo; começa na emissão; é ajustado quando a resposta chega pela rede de Ustr (percurso + S-06 + S-07); ao acabar sem contato, o ramo regride; nunca passa da vida restante da marca (garante S-12). Base NB: o rastro de coincidência (NMDAR, dezenas de ms; Feldman 2012, integral) e a vida de procura do ramo (Meyer e Smith 2006, integral) são processos distintos. **Diferença declarada:** no NB um episódio orienta por ~5 min (Hung e Colicos 2008, integral); aqui a marca dura mais, como marcador de tempo de origem, não como concentração | Responsável, 18/12/2026, aprovando proposta do assistente |
+| S-15 | **Sem soma de vida na repetição.** O disparo repetido do mesmo conjunto não estende marca nem relógio de procura; passa a alterar só uma propriedade da ligação (qual: em decisão). Substitui a decisão anterior de 18/12/2026 de somar vidas úteis | Responsável, 18/12/2026 |
+
 ## Em aberto (sem número no módulo)
 
-- Tempo de vida da marca.
+- Tempo de vida da marca: o responsável decidiu fixar agora um valor generoso (18/12/2026); valor em proposta.
+- Propriedade da ligação alterada pela repetição do mesmo conjunto (estabilidade ou confiança).
 - τ da exponencial e força mínima do aceite gradual.
 - Velocidade de propagação na rede de Ustr (necessária para S-11).
 - Geometria do "meio do caminho" da região de conexão.
