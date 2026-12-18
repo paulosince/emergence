@@ -135,7 +135,7 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
 - Segundo exemplo: A dispara junto com D, Z e Y, e já existe uma Uint que integra A, Z e Y. Então D é **adicionado** a essa integração.
 - Abertos: quantas origens em comum bastam (uma além de A? todas as que dispararam?); o que fazer se duas Uints coincidem em parte; se "outra Uint" é uma que já existe ou uma criada pelas Ustr (item 6).
 
-### Subgrupos e destino do disparo (proposta do assistente pelo método, 18/12/2026; não decidida)
+### Subgrupos e destino do disparo (proposta do assistente pelo método, 18/12/2026; **aprovada pelo responsável em 18/12/2026**)
 
 **NB (de memória, sem leitura integral nesta sessão; verificar):**
 - Um soma recebe milhares de entradas e dispara quando a soma integrada cruza o limiar. Subgrupos diferentes podem bastar (confiança alta; princípio de livro-texto).
