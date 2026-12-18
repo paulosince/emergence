@@ -182,7 +182,7 @@
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 
-  - 18/12, simetria de reforço e decaimento por classe [L, inferência nossa]: pequenas com reforço e encolhimento fáceis; grandes resistentes ao reforço e ao encolhimento do sono, mas enfraquecíveis por porta adicional (mGluR/IP3); volta ao meio na flutuação espontânea (Matsuzaki 2004; Oh 2013; de Vivo 2017; Loewenstein 2011; Statman 2014; detalhes em `literatura-estabilidade-2026-12-18.md` §D). Nada decidido.
+  - 18/12, simetria de reforço e decaimento por classe [L, inferência nossa]: pequenas com reforço e encolhimento fáceis; grandes resistentes ao reforço e ao encolhimento do sono, mas enfraquecíveis por porta adicional (mGluR/IP3); volta ao meio na flutuação espontânea (Matsuzaki 2004; Oh 2013; de Vivo 2017; Loewenstein 2011; Statman 2014; detalhes em `literatura-estabilidade-2026-12-18.md` §D). Nada decidido. **Fora do escopo** (correção do Paulo: o assunto é o reforço de ligações já formadas); substituído pela §E: fases da potenciação (O'Connor 2005; Stäubli e Scafidi 1999; Abraham 2002; Hardt, Nader e Wang 2014): inicial reversível em minutos e decai em horas; tardia decai em dias a semanas com ritmo que cai com o reforço e é revertida por experiência nova; estável resiste após ~3 meses; decaimento ativo.
 
 ## Pendências de busca (antes de cada artigo)
 1. Revisão sistemática para o motor constitutivo (criação por coincidência com atraso como conteúdo).

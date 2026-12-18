@@ -49,7 +49,9 @@ porque há regra decidida. Pontos que precisam de decisão do responsável ao tr
 a unidade de "apresentação" e de "intervalo" no tempo em ticks; o conflito com S-18 (estabilidade acumulada antes do contato
 vs "ramo crescendo não tem estabilidade"); números com vírgula e exponencial (logística) no núcleo inteiro.
 
-## D. Subir e descer usam a mesma curva em cada região? (pesquisa de 18/12)
+## D. Subir e descer usam a mesma curva em cada região? (pesquisa de 18/12) — FORA DO ESCOPO
+
+**Correção do Paulo (18/12):** "Isso não é sobre neurogênese e sinaptogênese. É sobre o reforço das ligações, uma vez que elas já tenham sido formadas." Esta seção mede tamanho e formação de espinhas; não serve para a decisão. Mantida só como registro. A pesquisa no escopo certo está na seção E.
 
 Pergunta do Paulo: reforço e decaimento seguem a mesma curva nas três classes? Suspeita: na estável, não.
 Ressalva de equivalência (inferência nossa, não da literatura): a literatura mede **tamanho** de espinha ou de sinapse;
@@ -90,3 +92,41 @@ O que o modelo neurobiológico sugere por classe (inferência nossa a partir das
 - Conflito a declarar: Loewenstein mede mudança absoluta proporcional ao tamanho (grandes oscilam mais em valor absoluto),
   enquanto Matsuzaki e de Vivo mostram grandes resistentes a reforço e ao encolhimento do sono. São medidas diferentes
   (flutuação espontânea vs. resposta a estímulo ou sono); não reconciliado.
+
+## E. Reforço e enfraquecimento de ligações já formadas, por fase (pesquisa de 18/12, escopo corrigido)
+
+Correspondência usada (inferência nossa, confiança média; o programa não a decidiu): efêmera ≈ potenciação de fase inicial
+(sem síntese de proteína); estável ≈ potenciação tardia que ainda decai; consolidada ≈ potenciação estável (meses).
+A classificação LTP1/LTP2/LTP3 (Abraham e Otani 1991; Abraham 2003) seria a fonte direta, mas não foi lida: só o resumo de
+Abraham 2003 ("can either be decremental, lasting from hours to weeks, or stable, lasting months or longer"; "the maintenance
+of LTP is also governed by activity patterns post-induction").
+
+Leituras:
+- O'Connor, Wittenberg e Wang 2005, *PNAS*, PMC1172253 (~62% verbatim). Sinapse única, ingênua: potenciação após 8 ± 7
+  pareamentos (1–26); depressão após 61 ± 42 (16–112). Degrau igual nos dois sentidos (6,1 vs 6,2 pA). Depois de potenciar,
+  deprimir funcionou em 7 de 10 células (ingênua: 1 de 7); depois de deprimir, potenciar funcionou em 12 de 12. Observação
+  só até 21 min.
+- Stäubli e Scafidi 1999, *J. Neurosci.* 19:8712, PMC6783049 (~60% verbatim). Rato acordado, CA1: estímulo teta de 1 min
+  apaga a potenciação "permanently" se dado 30 s ou 15 min depois; a 30 min "no longer had any impact". Reversão "all-or-none".
+  Janela de vulnerabilidade "<30 min" (in vivo); em fatia, 1–2 min (citado).
+- Abraham, Logan, Greenwood e Dragunow 2002, *J. Neurosci.* 22:9626, PMC6758050 (integral). Giro denteado, in vivo, meses.
+  Constante de decaimento cresce com a quantidade de indução: 5 trens 0,7 dia; 20 trens 1,0 dia; 4 × 5 trens espaçados
+  3,3 dias nos que decaíram; 50 trens 32 dias nos que decaíram. Fração estável (≥ 42 dias): 0/6, 1/6, 3/6 (espaçado, mesmo
+  total de 20 trens), 8/12. Um animal: 369 dias, constante 127 dias. Ambiente enriquecido iniciado 14 dias depois reverteu
+  a potenciação gradualmente; iniciado ~90 dias depois não mudou (16 ± 6% → 20 ± 7%, n = 6): "resistant to reversal by
+  enrichment by 3 months". Experiência nova reverte em 1 h mas não em 24 h em CA1 (citado de Xu 1998 e Manahan-Vaughan 1999, não lidos).
+- Hardt, Nader e Wang 2014, *Phil. Trans. R. Soc. B* 369:20130141, PMC3843873 (revisão; ~63% verbatim). Fase inicial decai
+  em uma a poucas horas, por redução homeostática; tardia, de semanas a 1 ano, com ritmo dado por parâmetros metaplásticos;
+  as duas exigem retirada ativa de receptores AMPA com GluA2. Antagonista do receptor NMDA (CPP) "prevented LTP decay"
+  começando 1 h ou 2 dias depois (Villarreal 2002, citado; original não lido). Hipótese: decaimento predominante no sono.
+- Não lidos (bloqueio): Park 2019 (*Mol. Brain*, login); Abraham 2003 (PDF não entregue); Villarreal 2002 (desafio de navegador).
+
+O que isso sugere por classe (inferência nossa):
+- Efêmera: sobe fácil (poucos pareamentos); desce fácil por atividade contrária, em degrau, dentro de uma janela curta;
+  decai sozinha em horas. Subir e descer rápidos (média).
+- Estável: não simétrica. Subir depende de quantidade e espaçamento (o espaçado consolida mais com o mesmo total).
+  Descer acontece por tempo (dias a semanas) e também por experiência nova que interfere. O ritmo de decaimento não é fixo
+  dentro da faixa: quanto mais reforço, mais lento (0,7 → 32 dias). Contra a ideia de reta única (média).
+- Consolidada: a experiência nova já não reverte; decaimento muito lento ou nenhum (média-baixa: poucos animais).
+- Transversal: no modelo neurobiológico o decaimento é ativo (retirada de receptores, dependente de receptor NMDA), não
+  simples passagem do tempo (média; Villarreal só via revisão).
