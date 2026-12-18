@@ -28,7 +28,8 @@ pub const UNITS_PER_UM: SpaceUnit = 1_000_000 / SPACE_UNIT_PM;
 /// [S-03] Janela Hebbiana: 100 ms, medida no disparo das origens (Uint ou Utrd).
 pub const HEBBIAN_WINDOW: Tick = 100 * MS;
 
-/// [S-04] Velocidade basal de avanço da Upro: 0,8 µm/min, só enquanto a ponta avança,
+/// [S-04] Velocidade basal de avanço da Upro: 0,8 µm/min, só enquanto a ponta avança;
+/// é também o piso: a velocidade nunca fica abaixo da basal [S-13],
 /// expressa como ticks por unidade de espaço: 1 min / (0,8 × 10_000) = 7_500_000 ticks.
 pub const BASAL_TICKS_PER_UNIT: Tick = (MIN * 10) / (8 * UNITS_PER_UM);
 

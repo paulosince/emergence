@@ -25,10 +25,10 @@ Regras: só entram no módulo valores decididos pelo responsável. Todo valor é
 | S-09 | Aceite: sem duração própria; só tempo de processamento, se houver | Responsável, 18/12/2026 (commit 899a9a2) |
 | S-11 | Distância chega à Upro pelo tempo de ida e volta na rede de Ustr, sem valor de distância no sinal | Responsável, 18/12/2026 (commit 6c2c5e6) |
 | S-12 | Tempo de vida da marca maior que o tempo de regressão sem contato | Responsável, 18/12/2026 (commit f5c1a15) |
+| S-13 | Piso de velocidade: nunca abaixo da basal (S-04). Se a região está perto, a Upro chega antes do prazo; a exploração (S-06) começa na chegada. Base pelo método: no NB a velocidade ativa é parecida ao longo da via e a média cai por pausas, concentradas nas regiões de decisão, onde o cone explora (Mason e Wang 1997, tabela e resumo); a função da pausa já corresponde à fase de exploração. **Perda declarada:** a Upro viaja na velocidade ativa (48–58 µm/h) sem pausas nem recuos; o avanço líquido no NB é 8–17 µm/h (Skaliora et al. 2000) | Responsável, 18/12/2026, aprovando proposta do assistente |
 
 ## Em aberto (sem número no módulo)
 
-- Velocidade abaixo da basal.
 - Tempo de vida da marca.
 - τ da exponencial e força mínima do aceite gradual.
 - Velocidade de propagação na rede de Ustr (necessária para S-11).
