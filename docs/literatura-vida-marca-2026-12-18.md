@@ -301,3 +301,9 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 3. **Consequência:** o prazo de chegada fica 61 min (mais o processamento) antes da expiração da marca. Se a regressão sem contato acontece ao fim dos 60 min de exploração, ela vem antes da expiração da marca, o que atende ao requisito do responsável (a marca não define o insucesso).
 
 **Limites declarados:** as fontes vêm de preparações diferentes (cultura e fatia de roedor, mosca, peixe-zebra); nenhuma mede o tempo total de busca dentro de uma região delimitada como a da proposta. O tempo de vida da marca continua sem valor: ele precisa cobrir o percurso, além dos 61 min, e depende da distância e de um eventual teto de velocidade.
+
+**Decisão do responsável (18/12/2026), teto de velocidade:** a velocidade **nunca fica acima do encontrado na literatura**.
+
+**O que a literatura lida oferece (para escolher qual valor é o teto):**
+- Avanço ativo **sustentado** in vivo: médias regionais de 42–58 µm/h (Mason e Wang 1997, tabela; Skaliora et al. 2000, tabela). O maior valor é **58 µm/h**.
+- Surtos **breves** in vitro: "peak rates of 200 microns/hr or more" em cones de neurônios do gânglio cervical superior de rato embrionário e perinatal, em colágeno (Argiro, Bunge e Johnson 1984, *J Neurosci* 4: 3051, [PMC6564855](https://pmc.ncbi.nlm.nih.gov/articles/PMC6564855/); **só resumo**). É limite inferior ("or more"), sem duração dos surtos. As médias de 4 h nessa mesma preparação foram 8–29 µm/h.
