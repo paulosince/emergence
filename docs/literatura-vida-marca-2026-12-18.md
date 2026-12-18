@@ -249,3 +249,23 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 | Membros contra tórax: neurônios do gânglio da raiz dorsal que inervam membros crescem mais rápido em cultura | Lallemend et al. 2012, citado por Horton e Davies 2020 | citação |
 
 **Síntese:** sim, parece. Mas o neurônio não mede a distância: ele já nasce com um programa ajustado a ela. Esse programa dá (1) velocidade de crescimento maior para alvos distantes e (2) um tempo de procura sem depender do alvo (independência de neurotrofinas) compatível com o tempo de chegada. Durante o percurso, alvos intermediários também dão suporte de sobrevivência (Wang e Tessier-Lavigne 1999). Evidência principal em neurônios sensoriais periféricos de galinha; não encontrei o equivalente para conexões dentro do sistema nervoso central.
+
+### Proposta do responsável: recrutamento, resposta pela rede e ajuste (18/12/2026)
+
+1. As Upros são recrutadas pela regra Hebbiana. Iniciam o crescimento com **velocidade basal uniforme** e passam a emitir o sinal de plasticidade de propagação.
+2. Ustrs próximas captam o sinal e o propagam pela rede estrutural até que Ustrs da rede encontrem Uint que atenda aos requisitos, ou respondam criando uma Uint nova, num determinado espaço. A resposta volta pela rede e **deixa de ser espalhada**: cria um **caminho de percorrimento** das Upros até a(s) Uint(s) selecionada(s).
+3. As Upros recebem o sinal de resposta pela rede estrutural e **ajustam velocidade e caminho**.
+
+**Conferência com o NB (assistente; nível de leitura indicado):**
+
+| Passo | Apoio no NB | O que não encontrei / diferença |
+|---|---|---|
+| 1. Emissão antes do contato | Axônios liberam glutamato antes do contato (Andreae e Burrone 2015, resumo); astrócitos respondem com ondas de Ca²⁺ (Cornell-Bell 1990, resumo) | — |
+| 1. Velocidade basal uniforme | — | No NB a velocidade inicial já difere por população, por programa intrínseco ajustado à distância (Davies 1989; Horton e Davies 2020, integral). Na proposta, o ajuste vem depois, pela resposta da rede. É uma divergência a declarar: a função (velocidade compatível com a distância) se mantém, mas a origem da informação muda |
+| 2. Propagação pela rede de Ustr | Ondas de Ca²⁺ por junções comunicantes e ATP (Hung e Colicos 2008, integral; Fujii et al. 2017, parcial) | Busca de alvo e resposta de volta: não encontrado |
+| 2. Criação de Uint pelas Ustr | — | Item 6, aberto |
+| 2. Caminho de percorrimento | Glia forma trilhas e andaimes para axônios: glia da linha média em *Drosophila* aparece antes dos primeiros cones e envolve os axônios; glia radial regula o trajeto de axônios comissurais (revisão Frontiers 2023, [10.3389/fncel.2023.1241957](https://www.frontiersin.org/articles/10.3389/fncel.2023.1241957), trechos; [PMC3083859](https://pmc.ncbi.nlm.nih.gov/articles/PMC3083859), trechos) | No NB, essas trilhas são do desenvolvimento e não se formam em resposta ao sinal de uma Upro. Não encontrei caminho criado como resposta |
+| 3. Ajuste de caminho | O cone vira em direção ao glutamato (Zheng, Wan e Poo 1996, resumo); assimetria de filopódios antes da virada (Hung e Colicos 2008) | — |
+| 3. Ajuste de velocidade | A velocidade in vivo é controlada pela alternância entre avanço rápido e pausa; pistas de guiamento produzem pausas sem colapso; Ca²⁺ age como freio ([PMC6573162](https://pmc.ncbi.nlm.nih.gov/articles/PMC6573162) e outros, trechos) | Não encontrei aceleração dirigida por sinal vindo do alvo |
+
+**Perguntas abertas, para o responsável (sem regra proposta):** valor da velocidade basal (é o 0,8 µm/min aprovado em 08/12?); quais são "os requisitos" da Uint (o critério aprovado de coincidência pelo disparo da própria Uint?); o que limita o "determinado espaço"; o que a resposta carrega (direção, distância, prazo); com que regra a Upro ajusta a velocidade; o que acontece com o tempo de vida da marca e da regressão nesse esquema; se, com várias Uints selecionadas, cada uma recebe um ramo (Tiamat).
