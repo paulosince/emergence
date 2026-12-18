@@ -69,3 +69,11 @@ Ver [literatura-guiamento-astrocitario-2026-12-18.md](literatura-guiamento-astro
 4. No toque, basta uma marca viva compatível com a da Uint, dentro da janela, para o aceite.
 5. Sem nenhuma marca viva e sem conexão, a Upro regride.
 6. Diferença declarada: no NB, sinais sobrepostos se somam; não há evidência de idades guardadas em separado.
+
+### Formulação do responsável (18/12/2026), que substitui o rascunho acima
+
+- As marcas emitidas são sinal do que originou a busca de conexão. Exemplo: uma Upro com marcas vivas em 35, 42 e 45 (contagens inteiras que decaem).
+- **Cada marca corresponde a um ramo (Tiamat).** Cada ramo tem sua origem e seu alvo, e pode conectar em Uints que aceitem aquela marca, junto com outras Upros.
+- Marcas novas geram ramos novos, **a menos que a janela Hebbiana as coloque na mesma origem**; nesse caso, seguem no mesmo ramo.
+- Assim, as marcas coexistem **separadas por ramo**, não somadas num mesmo ponto. Isso responde à objeção de que, no NB, sinais sobrepostos se somam: a separação é espacial. O apoio no NB é indireto: ramos novos nascem e se estabilizam de forma independente, cada um no seu ponto (Meyer e Smith 2006; Munz 2014). Nenhuma fonte lida mostra que **cada episódio** gere o seu próprio ramo.
+- As Ustr **não** liberam glutamato numa Uint específica: fazem **dispersão**. Várias Uints recebem o sinal. Como há guiamento, só as que estão na região de conexão ficam ao alcance das Upros.

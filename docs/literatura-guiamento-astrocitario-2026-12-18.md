@@ -24,7 +24,7 @@ A cadeia "axônio libera glutamato → astrócito capta → astrócito libera gl
 
 ## O que continua sem descrição encontrada
 
-1. **Liberação dirigida ao alvo específico.** Em Hung e Colicos, a região ativa é o alvo, mas o glutamato astrocitário é suposto ao longo da onda, perto do cone. Não há medida de liberação astrocitária junto a um neurônio alvo escolhido.
+1. ~~Liberação dirigida ao alvo específico.~~ **Não faz parte da proposta** (responsável, 18/12): as Ustr fazem dispersão, várias Uints recebem o sinal, e o guiamento limita quais ficam ao alcance. Isso é coerente com Hung e Colicos, em que o glutamato astrocitário é suposto ao longo da onda.
 2. **Concentração que preserva a "idade" do sinal.** Nada encontrado.
 3. **Idas e vindas para delimitar o campo.** Nada encontrado. Hung e Colicos atribuem a leitura da direção ao próprio cone ("growth cones can detect the sequential passage of a glial Ca2+ wave"), com mecanismo físico desconhecido.
 
