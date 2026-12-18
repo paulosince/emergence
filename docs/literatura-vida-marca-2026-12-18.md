@@ -283,3 +283,21 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 **Decisão do responsável (18/12/2026), exatidão do ajuste:** a velocidade é guardada como **ticks por unidade de espaço** (inteiro), **arredondado para baixo**. Assim a Upro chega no prazo ou antes, nunca depois; o adiantamento é menor que um tick por unidade percorrida. Só inteiros; o arredondamento não pode fazer a Upro perder o prazo. Em aberto: chegada no tick da expiração; teto de velocidade; velocidade abaixo da basal.
 
 **Decisão do responsável (18/12/2026), prazo de chegada:** a velocidade deve ser ajustada para que, ao chegar à região de contato, ainda reste tempo de vida da marca para a **exploração** na região, o **contato** e o **aceite**. O prazo de chegada é, portanto, anterior à expiração da marca, descontados esses tempos. Os valores desses tempos não estão definidos.
+
+**Decisão do responsável (18/12/2026), aceite:** o aceite não tem duração própria no modelo; só o tempo de processamento, se houver.
+
+### Tempos de exploração e de contato na região (pesquisa e proposta do assistente, 18/12/2026; para decisão)
+
+| Achado | Fonte | Leitura |
+|---|---|---|
+| Filopódios dendríticos deslizam pelo axônio, crescem e recuam várias vezes, "searching for appropriate positions"; a mediana de vida de um contato novo foi de 73 s; muitos contatos somem na mesma gravação; a sinalização começa 10–40 s depois do contato; o parceiro é distinguido "within seconds" | Lohmann e Bonhoeffer 2008, *Neuron* 59: 253 | integral |
+| Filopódios do cone do fotorreceptor R7 (*Drosophila*): transitórios vivem < 8 min e são > 90% dos filopódios; estáveis, > 60 min; velocidade média dos transitórios ~1,3 µm/min; a dinâmica dos transitórios não muda perto do alvo | Özel et al. 2015, *eLife* 4: e10721 ([PMC4728134](https://pmc.ncbi.nlm.nih.gov/articles/PMC4728134/)) | ~metade em texto integral (resultados e legendas) |
+| Filopódios no tronco dendrítico: vida mediana de 10 min | Dailey e Smith 1996, *J Neurosci* 16: 2983 | trecho |
+| Ramo novo: vida média de 19 min; ponto sináptico em ≤ 30–40 min; quase nenhum ramo sem ponto passa de 1 h | Meyer e Smith 2006 | integral |
+
+**Proposta (para decisão do responsável):**
+1. **Tempo de exploração na região: 60 min** (3.600.000.000.000 ticks). Justificativa: no NB, os ramos que conseguem formam ponto sináptico em até 30–40 min, e quase nenhum ramo sem ponto passa de 1 h. Usar a média (19 min) cortaria cerca de metade das explorações que no NB teriam sucesso; 60 min cobre a distribuição com a margem que o próprio NB mostra. Dentro desse tempo cabem muitas tentativas de filopódio (cada uma de minutos) e de contato (cada uma de cerca de 1 min).
+2. **Tempo de contato: 1 min** (60.000.000.000 ticks). Justificativa: a distinção do parceiro ocorre em segundos, a sinalização começa em 10–40 s e os contatos recusados duram em mediana 73 s. Como o aceite no modelo é só processamento, esse minuto é a duração do toque final, não de uma decisão.
+3. **Consequência:** o prazo de chegada fica 61 min (mais o processamento) antes da expiração da marca. Se a regressão sem contato acontece ao fim dos 60 min de exploração, ela vem antes da expiração da marca, o que atende ao requisito do responsável (a marca não define o insucesso).
+
+**Limites declarados:** as fontes vêm de preparações diferentes (cultura e fatia de roedor, mosca, peixe-zebra); nenhuma mede o tempo total de busca dentro de uma região delimitada como a da proposta. O tempo de vida da marca continua sem valor: ele precisa cobrir o percurso, além dos 61 min, e depende da distância e de um eventual teto de velocidade.
