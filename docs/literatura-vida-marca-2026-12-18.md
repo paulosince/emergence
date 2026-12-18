@@ -77,3 +77,44 @@ Ver [literatura-guiamento-astrocitario-2026-12-18.md](literatura-guiamento-astro
 - Marcas novas geram ramos novos, **a menos que a janela Hebbiana as coloque na mesma origem**; nesse caso, seguem no mesmo ramo.
 - Assim, as marcas coexistem **separadas por ramo**, não somadas num mesmo ponto. Isso responde à objeção de que, no NB, sinais sobrepostos se somam: a separação é espacial. O apoio no NB é indireto: ramos novos nascem e se estabilizam de forma independente, cada um no seu ponto (Meyer e Smith 2006; Munz 2014). Nenhuma fonte lida mostra que **cada episódio** gere o seu próprio ramo.
 - As Ustr **não** liberam glutamato numa Uint específica: fazem **dispersão**. Várias Uints recebem o sinal. Como há guiamento, só as que estão na região de conexão ficam ao alcance das Upros.
+
+### Soma de vidas úteis (responsável, 18/12/2026)
+
+- "Se somam" tem lugar na proposta, mas **não** como concentração ou magnitude: como **vida útil**. Emissões que caem na mesma janela Hebbiana somam suas vidas úteis no mesmo ramo, dando à Upro mais tempo para se conectar.
+- Fora da janela, a emissão gera ramo novo, com marca própria.
+
+### Simulação: janela Hebbiana × vida útil (assistente, 18/12/2026; para decisão do responsável)
+
+Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/marcas-ramos-2026-12-18.py) e [simulacoes/marcas-ramos-2026-12-18-saida.txt](simulacoes/marcas-ramos-2026-12-18-saida.txt). Rodado localmente (Python, inteiros, tick = 1 ns); não é teste do motor.
+
+**Como funciona (modelo da simulação, não decisão):**
+- Cada ramo guarda dois inteiros: a **vida restante** (contagem que cai 1 por tick) e o **instante de referência da janela**.
+- Emissão nova: se algum ramo vivo tem a janela aberta (diferença < W), a vida restante dele ganha +L. Senão, nasce um ramo novo com vida L.
+- Duas regras para "janela aberta", porque a pergunta do encadeamento segue aberta: **âncora** (mede da primeira marca do ramo) e **encadeada** (mede da última).
+- Grade: W ∈ {50, 100, 200 ms} × L ∈ {5, 19, 60 min}. Os valores de L vêm do NB: ~5 min de orientação por episódio (Hung e Colicos 2008); 19 min de vida média de ramo novo e quase nada >1 h sem ponto sináptico (Meyer e Smith 2006).
+- Os padrões são **emissões**, não disparos, e são ilustrativos (não vêm de dados).
+
+**Valores iniciais em ticks:** 5 min = 300.000.000.000; 19 min = 1.140.000.000.000; 60 min = 3.600.000.000.000.
+
+**Resultados com W = 100 ms:**
+
+| Padrão de emissões | Regra | Ramos | Vida do ramo mais longo (L = 5 / 19 / 60 min) |
+|---|---|---|---|
+| 1 emissão | ambas | 1 | 5 min / 19 min / 60 min |
+| 5 a cada 20 ms (80 ms) | ambas | 1 | 25 min / 95 min / 5 h |
+| 10 a cada 30 ms (270 ms) | âncora | 3 | 20 min / 76 min / 4 h |
+| 10 a cada 30 ms (270 ms) | encadeada | 1 | 50 min / 3,2 h / 10 h |
+| 3 episódios, 1 s de intervalo | ambas | 3 | 5 min / 19 min / 60 min cada |
+| 5 Hz por 60 s | ambas | 300 simultâneos | 5 min / 19 min / 60 min cada |
+| 20 Hz por 60 s | âncora | 600 simultâneos | 10 min / 38 min / 2 h |
+| 20 Hz por 60 s | encadeada | 1 | 100 h / 380 h / 1200 h |
+
+**O que a simulação mostra (fatos do modelo):**
+1. **Quando nasce ramo novo:** sempre que o intervalo até a referência do ramo é ≥ W. Com W = 100 ms, qualquer emissão com mais de 100 ms de distância gera ramo novo.
+2. **Emissões espaçadas acima de W multiplicam ramos:** o número de ramos vivos ao mesmo tempo é cerca de *taxa de emissão × L*. A 1 emissão/s com L = 5 min, ~300 ramos vivos por Upro; com L = 19 min, ~1140.
+3. **Encadeamento sem limite cresce sem fim:** emissões seguidas abaixo de W mantêm um ramo só e somam vida a cada uma. A 20 Hz por 60 s, o ramo vive 100 h (L = 5 min). Isso tem limite de representação: em `u64`, a soma estoura após ~61 milhões de somas com L = 5 min (≈ 36 dias a 20 Hz contínuos), ~16 milhões com L = 19 min (≈ 9 dias), ~5 milhões com L = 60 min (≈ 3 dias).
+4. **A regra âncora quebra trens longos em blocos de W:** a 20 Hz, 600 ramos de 2 emissões cada.
+
+**Conflito que a soma cria (para decisão):** no aceite, a diferença entre a marca da Upro e a da Uint mede o tempo entre os disparos. Se a vida do ramo recebe +L, o valor da marca deixa de representar o instante da emissão. Assim, o ramo precisaria guardar **dois** valores separados: o **tempo da emissão**, usado no aceite, e a **vida útil**, usada na exploração e regressão. Se houver várias emissões no mesmo ramo, falta definir qual tempo vale no aceite (a primeira, a última ou outra). Isso entra no item 5 (casos de borda do aceite).
+
+**Ressalva NB:** nas fontes lidas, ramos novos não surgem a cada disparo. Na proposta, a emissão só ocorre quando as origens disparam juntas sem caminho que convirja (falha em convergir). Por isso, a taxa de emissões deve ser muito menor que a de disparos. O item 2 da conclusão depende dessa taxa, que não foi medida.
