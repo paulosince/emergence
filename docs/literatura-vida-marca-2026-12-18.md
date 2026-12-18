@@ -233,4 +233,19 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 - **O que mantém:** um programa de crescimento próprio do neurônio; trechos curtos entre alvos intermediários, que também dão suporte de sobrevivência; trilhas de pioneiros; esperas em zonas intermediárias; e o estiramento depois da conexão.
 - **A procura dependente de atividade (a do modelo sinaptotrópico, ~19 min, ≤ 1 h) é local:** micrômetros a dezenas de micrômetros.
 
-**Inferência do assistente, para decisão do responsável:** o NB tem dois regimes. O longo é estrutural e não depende de atividade. O local é dependente de atividade e curto. Isso corresponde aos dois regimes já aprovados para o V20 em 08/12/2026: corredor da Cpro e exploração local. Se a correspondência for aceita, o tempo de regressão e o tempo de vida da marca dizem respeito só ao regime local.
+**Correção (18/12/2026): "Mais rápidos? Não" está errado como regra geral.** Vale ao longo de uma mesma via (Mason e Wang 1997). Entre populações, neurônios com alvo mais distante crescem mais rápido (ver abaixo).
+
+**Inferência do assistente, recusada pelo responsável (18/12/2026):** o NB tem dois regimes. O longo é estrutural e não depende de atividade. O local é dependente de atividade e curto. Isso corresponde aos dois regimes já aprovados para o V20 em 08/12/2026: corredor da Cpro e exploração local. Se a correspondência for aceita, o tempo de regressão e o tempo de vida da marca dizem respeito só ao regime local.
+
+**Resposta do responsável (18/12/2026):** a correspondência com o corredor da Cpro está recusada. O crescimento da Utrd até o fim da Cpro deve ser ignorado nesta discussão; o mecanismo em estudo vem **depois** disso. Pergunta do responsável: os axônios parecem "saber" que o alvo está longe?
+
+### Os axônios "sabem" a distância? (pesquisa de 18/12/2026)
+
+| Achado | Fonte | Leitura |
+|---|---|---|
+| Nos gânglios cranianos do embrião de galinha (vestibular, geniculado, petroso, nodoso), que nascem e começam a crescer ao mesmo tempo, "neurons with more distant targets extend axons at faster rates both in vivo and in vitro than neurons with nearby targets". Isso vale para neurônios isolados em cultura, portanto é programa intrínseco, sem interação com outras células | Davies 1989, *Nature* 337: 553 ([doi](https://www.nature.com/articles/337553a0.pdf)), pela descrição de Horton e Davies 2020 | resumo e texto integral do artigo de 2020; sem números de taxa ou distância |
+| A duração da independência de neurotrofinas é ajustada ao tempo que leva para inervar o alvo; a dependência surge na chegada | Vogel e Davies 1991, *Neuron* 7: 819 ([doi](https://doi.org/10.1016/0896-6273(91)90284-7)) | só título e citações; relação com a distância não confirmada no texto |
+| Diferença de 3× na taxa inicial de crescimento conforme a data de nascimento do neurônio; a taxa já está especificada nas células progenitoras. Os autores propõem "a timing mechanism in the proliferating progenitor cell population"; a base molecular é desconhecida | Horton e Davies 2020, *Dev Neurobiol* 80: 126 ([PMC8370019](https://pmc.ncbi.nlm.nih.gov/articles/PMC8370019/)) | texto integral (sem leitura numérica das figuras) |
+| Membros contra tórax: neurônios do gânglio da raiz dorsal que inervam membros crescem mais rápido em cultura | Lallemend et al. 2012, citado por Horton e Davies 2020 | citação |
+
+**Síntese:** sim, parece. Mas o neurônio não mede a distância: ele já nasce com um programa ajustado a ela. Esse programa dá (1) velocidade de crescimento maior para alvos distantes e (2) um tempo de procura sem depender do alvo (independência de neurotrofinas) compatível com o tempo de chegada. Durante o percurso, alvos intermediários também dão suporte de sobrevivência (Wang e Tessier-Lavigne 1999). Evidência principal em neurônios sensoriais periféricos de galinha; não encontrei o equivalente para conexões dentro do sistema nervoso central.
