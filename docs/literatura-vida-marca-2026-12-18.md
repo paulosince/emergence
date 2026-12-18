@@ -269,3 +269,11 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 | 3. Ajuste de velocidade | A velocidade in vivo é controlada pela alternância entre avanço rápido e pausa; pistas de guiamento produzem pausas sem colapso; Ca²⁺ age como freio ([PMC6573162](https://pmc.ncbi.nlm.nih.gov/articles/PMC6573162) e outros, trechos) | Não encontrei aceleração dirigida por sinal vindo do alvo |
 
 **Perguntas abertas, para o responsável (sem regra proposta):** valor da velocidade basal (é o 0,8 µm/min aprovado em 08/12?); quais são "os requisitos" da Uint (o critério aprovado de coincidência pelo disparo da própria Uint?); o que limita o "determinado espaço"; o que a resposta carrega (direção, distância, prazo); com que regra a Upro ajusta a velocidade; o que acontece com o tempo de vida da marca e da regressão nesse esquema; se, com várias Uints selecionadas, cada uma recebe um ramo (Tiamat).
+
+**Respostas do responsável (18/12/2026):**
+1. A velocidade basal é a aprovada em 08/12/2026: **0,8 µm/min** em avanço ativo.
+2. Os requisitos da Uint são o critério já aprovado: coincidência pelo disparo da própria Uint.
+3. O "determinado espaço" é dado pela **geometria**: quais Upros estão disparando juntas e onde fica o "meio do caminho" entre elas numa área com espaço disponível. Deve ser o **mesmo mecanismo** que liga fontes sensoriais diferentes etc.
+4. O conteúdo da resposta: em discussão.
+5. A Upro ajusta a velocidade **para chegar à região de contato dentro do prazo de vida útil das suas emissões**.
+6. Ramos: segue a regra de ramos já discutida.
