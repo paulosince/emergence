@@ -53,7 +53,7 @@ pub const MARK_LIFETIME: Tick = 24 * 60 * MIN;
 pub const REFRACTORY_EPHEMERAL: Tick = 60 * MIN;
 
 /// [S-23] Período refratário do reforço na classe consolidada: 240 min. Na estável, cresce de
-/// `REFRACTORY_EPHEMERAL` até este valor ao longo da faixa (forma do crescimento: em aberto).
+/// `REFRACTORY_EPHEMERAL` até este valor ao longo da faixa, em reta [S-26, calibração].
 pub const REFRACTORY_CONSOLIDATED: Tick = 240 * MIN;
 
 /// [S-24] Reforços espaçados até o teto dentro de uma janela: 3. Duração da janela: em aberto.
