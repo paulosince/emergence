@@ -63,6 +63,18 @@ pub const SATURATION_REINFORCEMENTS: u32 = 3;
 /// a duração do teto; 4 h vem de inferência (Kramár 2012; Frey 1995 citado) e será testado.
 pub const SATURATION_WINDOW: Tick = 4 * 60 * MIN;
 
+/// [S-29] Escala da estabilidade (e da consolidação): inteiro decimal, 1 = 1_000_000.
+pub type Stability = u32;
+pub const STABILITY_ONE: Stability = 1_000_000;
+
+/// [S-27] Estabilidade inicial de ligação que nasce sem repetição antes do contato: 0,1.
+pub const STABILITY_INITIAL: Stability = STABILITY_ONE / 10;
+
+/// [S-19] Fronteiras das classes, sobre a consolidação (confiança × estabilidade), na mesma escala:
+/// efêmera < 0,25 <= estável < 0,6 <= consolidada (herdadas das decisões de 02/12).
+pub const CLASS_STABLE_MIN: Stability = STABILITY_ONE / 4;
+pub const CLASS_CONSOLIDATED_MIN: Stability = STABILITY_ONE * 6 / 10;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -77,3 +89,6 @@ const _: () = assert!(REFRACTORY_EPHEMERAL == 3_600_000_000_000);
 const _: () = assert!(REFRACTORY_CONSOLIDATED == 14_400_000_000_000);
 const _: () = assert!(REFRACTORY_EPHEMERAL < REFRACTORY_CONSOLIDATED);
 const _: () = assert!(SATURATION_WINDOW == 14_400_000_000_000);
+const _: () = assert!(STABILITY_INITIAL == 100_000);
+const _: () = assert!(CLASS_STABLE_MIN == 250_000);
+const _: () = assert!(CLASS_CONSOLIDATED_MIN == 600_000);
