@@ -70,10 +70,11 @@ pub const STABILITY_ONE: Stability = 1_000_000;
 /// [S-27] Estabilidade inicial de ligação que nasce sem repetição antes do contato: 0,1.
 pub const STABILITY_INITIAL: Stability = STABILITY_ONE / 10;
 
-/// [S-19] Fronteiras das classes, sobre a consolidação (confiança × estabilidade), na mesma escala:
-/// efêmera < 0,25 <= estável < 0,6 <= consolidada (herdadas das decisões de 02/12).
-pub const CLASS_STABLE_MIN: Stability = STABILITY_ONE / 4;
-pub const CLASS_CONSOLIDATED_MIN: Stability = STABILITY_ONE * 6 / 10;
+/// [S-31] Fronteiras das classes, sobre a consolidação (confiança × estabilidade), na mesma escala:
+/// efêmera < 0,1 <= estável < 0,64 <= consolidada. Com as duas iguais: abaixo de ~0,32 cada uma,
+/// efêmera; acima de 0,8 cada uma, consolidada. Substituem 0,25 e 0,6 de 02/12.
+pub const CLASS_STABLE_MIN: Stability = STABILITY_ONE / 10;
+pub const CLASS_CONSOLIDATED_MIN: Stability = STABILITY_ONE * 64 / 100;
 
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
@@ -90,5 +91,6 @@ const _: () = assert!(REFRACTORY_CONSOLIDATED == 14_400_000_000_000);
 const _: () = assert!(REFRACTORY_EPHEMERAL < REFRACTORY_CONSOLIDATED);
 const _: () = assert!(SATURATION_WINDOW == 14_400_000_000_000);
 const _: () = assert!(STABILITY_INITIAL == 100_000);
-const _: () = assert!(CLASS_STABLE_MIN == 250_000);
-const _: () = assert!(CLASS_CONSOLIDATED_MIN == 600_000);
+const _: () = assert!(CLASS_STABLE_MIN == 100_000);
+const _: () = assert!(CLASS_CONSOLIDATED_MIN == 640_000);
+const _: () = assert!((STABILITY_ONE * 64) % 100 == 0);
