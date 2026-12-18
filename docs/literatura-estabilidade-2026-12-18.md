@@ -130,3 +130,11 @@ O que isso sugere por classe (inferência nossa):
 - Consolidada: a experiência nova já não reverte; decaimento muito lento ou nenhum (média-baixa: poucos animais).
 - Transversal: no modelo neurobiológico o decaimento é ativo (retirada de receptores, dependente de receptor NMDA), não
   simples passagem do tempo (média; Villarreal só via revisão).
+
+### E.1 Escopo (correção do Paulo, 18/12)
+
+"Regulação, Ancoragem, não estão sendo analisados agora. Só decaimento e reforço. Mesmo que esses mecanismos levem a
+decaimento e reforço também." O que leva ao decaimento, no postulado do Paulo, é **tempo sem disparo**. Ficam fora desta
+análise: interferência entre ligações e redução homeostática (regulação), sono como momento do decaimento, ancoragem.
+Disparo sem coincidência é contradição, que mexe na confiança. A nota "Transversal" da seção E (decaimento ativo) e o
+item 4 sobre reversão em degrau saem desta decisão.
