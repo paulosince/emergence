@@ -154,6 +154,8 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
 
 ### Simulação v2, com as regras do responsável (assistente, 18/12/2026; para decisão)
 
+> **Aviso (18/12/2026): esta simulação depende de regras inventadas pelo assistente, sem decisão do responsável. Não serve para decisão.** Invenções: limiar θ (retirado); tempo de contato fixo T_C e seus valores; Uint em formação renovada sem criar Uint nova (E3); uma camada só (E4); pesos iguais; ligação no contato sem verificação do aceite (janela e força); um ramo por par origem–Uint; critério "Uint formada" com ≥ 10 ligações; e todo o cenário de entrada (1000 origens, 20 padrões de 50, 80% de presença, dispersão de 50 e 150 ms, ritmos de 1 e 10 min). A conclusão "L comparado a T_C" decorre quase diretamente da regra E2, também inventada. Só a regressão por expiração (E5) vem do responsável.
+
 Script e saída integral: [simulacoes/marcas-ramos-v2-2026-12-18.py](simulacoes/marcas-ramos-v2-2026-12-18.py) e [simulacoes/marcas-ramos-v2-2026-12-18-saida.txt](simulacoes/marcas-ramos-v2-2026-12-18-saida.txt). Rodada localmente (Python, inteiros, tick = 1 ns); não é teste do motor.
 
 **Regras decididas pelo responsável, aplicadas:** janela de 100 ms no disparo das origens; conjunto = origens a ≤ 100 ms umas das outras, sem encadeamento, de qualquer tamanho; vida útil soma só quando o mesmo conjunto dispara de novo; se uma Uint existente dispara junto, as origens novas do conjunto ganham ramo para ela; se nenhuma dispara, nasce integração nova numa Uint sem significado anterior.
