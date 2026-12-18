@@ -182,6 +182,8 @@
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 
+  - 18/12, simetria de reforço e decaimento por classe [L, inferência nossa]: pequenas com reforço e encolhimento fáceis; grandes resistentes ao reforço e ao encolhimento do sono, mas enfraquecíveis por porta adicional (mGluR/IP3); volta ao meio na flutuação espontânea (Matsuzaki 2004; Oh 2013; de Vivo 2017; Loewenstein 2011; Statman 2014; detalhes em `literatura-estabilidade-2026-12-18.md` §D). Nada decidido.
+
 ## Pendências de busca (antes de cada artigo)
 1. Revisão sistemática para o motor constitutivo (criação por coincidência com atraso como conteúdo).
 2. Neuromodulação espacial em redes que aprendem (difusão física como terceiro fator).

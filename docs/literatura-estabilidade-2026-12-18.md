@@ -48,3 +48,45 @@ Consequência: as sugestões 1–3 da seção anterior (cascata 1, 2, 4 passagen
 porque há regra decidida. Pontos que precisam de decisão do responsável ao trazer essa regra para o núcleo em Rust:
 a unidade de "apresentação" e de "intervalo" no tempo em ticks; o conflito com S-18 (estabilidade acumulada antes do contato
 vs "ramo crescendo não tem estabilidade"); números com vírgula e exponencial (logística) no núcleo inteiro.
+
+## D. Subir e descer usam a mesma curva em cada região? (pesquisa de 18/12)
+
+Pergunta do Paulo: reforço e decaimento seguem a mesma curva nas três classes? Suspeita: na estável, não.
+Ressalva de equivalência (inferência nossa, não da literatura): a literatura mede **tamanho** de espinha ou de sinapse;
+tratar tamanho como estabilidade é a mesma aproximação já usada na base das classes de 02/12 (Holtmaat, Matsuzaki,
+Bourne e Harris). Não é equivalência demonstrada.
+
+Leituras (nível de leitura entre parênteses):
+- Matsuzaki, Honkura, Ellis-Davies e Kasai 2004, *Nature* 429:761, PMC4158816 (resultados e discussão integrais; métodos parciais).
+  Pequenas (< 0,1 µm³): aumento duradouro (> 50%, ≥ 100 min) em 55%; grandes: 5%. Aumento transitório igual nos dois tamanhos.
+  "large spines are resistant to LTP"; grandes como "physical traces of long-term memory" (interpretação dos autores).
+- Oh, Hill e Zito 2013, *PNAS* 110:E305, PMC3557099 (resultados integrais, discussão quase toda). Estímulo de baixa frequência
+  encolhe espinhas de forma duradoura (> 60 min), raramente elimina. Todas precisam do receptor NMDA; **as grandes precisam
+  também de mGluR do grupo I e de receptor de IP3**; as pequenas não. Sem porcentagens por tamanho no texto. Encolhimento
+  revertido por estímulo de alta frequência.
+- de Vivo et al. 2017, *Science* 355:507, PMC5313037 (manuscrito do autor; resultados e discussão integrais; métodos e suplemento não).
+  Interface axônio–espinha ~18% menor após sono, proporcional ao tamanho na maioria; sinapses pequenas −12%; **as 20% maiores
+  não encolheram** (+0,7% e +2,0%, não significativo); só espinhas com endossomos encolheram (−21 a −25%). Autores: ~80% "mais
+  fracas, mais plásticas" e uma fração "mais fortes, mais estáveis"; não sabem se e quando uma passa para a outra.
+- Loewenstein, Kuras e Rumpel 2011, *J. Neurosci.* 31:9481, PMC6623170 (integral, sem suplemento). Córtex auditivo in vivo,
+  579 espinhas que sobreviveram ao período (só sobreviventes). Mudanças "approximately proportional to the size"; **as pequenas
+  tendem a crescer e as grandes a encolher, em direção a um tamanho médio**. Duas escalas de tempo: 2,87 dias e 212 dias.
+  O texto não separa ritmo de crescimento e de encolhimento.
+- Statman, Kaufman, Minerbi, Ziv e Brenner 2014, *PLoS Comput. Biol.* (primeiro terço integral; o resto só por resumo).
+  Cultura: "large synapses tend to grow smaller on average, whereas small synapses tend to grow larger"; processo multiplicativo
+  mais aditivo. Valores para sinapses novas e estabelecidas vistos só no resumo, não conferidos.
+- Yasumatsu et al. 2008: bloqueado (403), nada lido.
+- Já registrados: Holtmaat 2005 (resumo): finas somem em dias, grossas duram meses; Hill e Zito 2013: um episódio leva a
+  sobrevivência de espinha nova de 65% para 95%.
+
+O que o modelo neurobiológico sugere por classe (inferência nossa a partir das leituras; confiança entre parênteses):
+- Efêmera: reforço forte e duradouro com um episódio; decaimento rápido; enfraquecimento só com receptor NMDA. Subir e descer
+  rápidos (média).
+- Consolidada: reforço quase nulo; decaimento passivo no sono quase nulo; **mas enfraquecimento por atividade existe, por uma
+  porta adicional** (mGluR e IP3). Não é "nada muda": é "o tempo não muda; um sinal específico muda" (média).
+- Estável: não achei estudo que isole o tamanho médio. A evidência indireta é a **volta ao meio**: abaixo do meio a tendência é
+  subir, acima é descer (Loewenstein 2011; Statman 2014). Medida em flutuação espontânea de sobreviventes, não em reforço por
+  atividade (baixa a média).
+- Conflito a declarar: Loewenstein mede mudança absoluta proporcional ao tamanho (grandes oscilam mais em valor absoluto),
+  enquanto Matsuzaki e de Vivo mostram grandes resistentes a reforço e ao encolhimento do sono. São medidas diferentes
+  (flutuação espontânea vs. resposta a estímulo ou sono); não reconciliado.
