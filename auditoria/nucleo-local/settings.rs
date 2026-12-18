@@ -76,6 +76,19 @@ pub const STABILITY_INITIAL: Stability = STABILITY_ONE / 10;
 pub const CLASS_STABLE_MIN: Stability = STABILITY_ONE / 10;
 pub const CLASS_CONSOLIDATED_MIN: Stability = STABILITY_ONE * 64 / 100;
 
+/// Um dia em ticks (auxiliar para S-32).
+pub const DAY: Tick = 24 * 60 * MIN;
+
+/// [S-32] Constantes de tempo do decaimento por tempo sem disparo (tempo para a estabilidade cair 63%),
+/// de Abraham, Logan, Greenwood e Dragunow 2002 (texto integral). Efêmera: 0,7 dia.
+pub const DECAY_TAU_EPHEMERAL: Tick = DAY * 7 / 10;
+/// [S-32] Estável, no início da faixa (consolidação 0,1): 1 dia; no fim (0,64): 32 dias.
+/// Forma do crescimento no meio da faixa: em aberto.
+pub const DECAY_TAU_STABLE_LOW: Tick = DAY;
+pub const DECAY_TAU_STABLE_HIGH: Tick = 32 * DAY;
+/// [S-32] Consolidada: 127 dias (um único animal; confiança baixa; calibração).
+pub const DECAY_TAU_CONSOLIDATED: Tick = 127 * DAY;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -94,3 +107,8 @@ const _: () = assert!(STABILITY_INITIAL == 100_000);
 const _: () = assert!(CLASS_STABLE_MIN == 100_000);
 const _: () = assert!(CLASS_CONSOLIDATED_MIN == 640_000);
 const _: () = assert!((STABILITY_ONE * 64) % 100 == 0);
+const _: () = assert!(DAY == 86_400_000_000_000);
+const _: () = assert!((DAY * 7) % 10 == 0);
+const _: () = assert!(DECAY_TAU_EPHEMERAL == 60_480_000_000_000);
+const _: () = assert!(DECAY_TAU_EPHEMERAL < DECAY_TAU_STABLE_LOW);
+const _: () = assert!(DECAY_TAU_STABLE_HIGH < DECAY_TAU_CONSOLIDATED);
