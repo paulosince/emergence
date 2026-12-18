@@ -286,7 +286,7 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 
 **Decisão do responsável (18/12/2026), aceite:** o aceite não tem duração própria no modelo; só o tempo de processamento, se houver.
 
-### Tempos de exploração e de contato na região (pesquisa e proposta do assistente, 18/12/2026; para decisão)
+### Tempos de exploração e de contato na região (pesquisa e proposta do assistente, 18/12/2026; **aprovada pelo responsável em 18/12/2026**)
 
 | Achado | Fonte | Leitura |
 |---|---|---|
