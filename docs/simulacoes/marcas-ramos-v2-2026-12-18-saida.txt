@@ -1,0 +1,77 @@
+## Cenário A: 1 padrão (50 origens), repetido a cada R, todas presentes, 6 h
+L | T_C | R | Uints criadas | ligações feitas | ramos regredidos | 1ª ligação em | vida máx de um ramo
+5 min | 2 min | 1 min | 1 | 50 | 0 | 2 min | 10 min
+5 min | 2 min | 3 min | 1 | 50 | 0 | 2 min | 5 min
+5 min | 2 min | 10 min | 1 | 50 | 0 | 2 min | 5 min
+5 min | 2 min | 30 min | 1 | 50 | 0 | 2 min | 5 min
+5 min | 2 min | 1 vez | 1 | 50 | 0 | 2 min | 5 min
+5 min | 10 min | 1 min | 1 | 50 | 0 | 10 min | 50 min
+5 min | 10 min | 3 min | 1 | 50 | 0 | 10 min | 20 min
+5 min | 10 min | 10 min | 36 | 0 | 1800 | — | 5 min
+5 min | 10 min | 30 min | 12 | 0 | 600 | — | 5 min
+5 min | 10 min | 1 vez | 1 | 0 | 50 | — | 5 min
+5 min | 30 min | 1 min | 1 | 50 | 0 | 30 min | 2.5 h
+5 min | 30 min | 3 min | 1 | 50 | 0 | 30 min | 50 min
+5 min | 30 min | 10 min | 36 | 0 | 1800 | — | 5 min
+5 min | 30 min | 30 min | 12 | 0 | 600 | — | 5 min
+5 min | 30 min | 1 vez | 1 | 0 | 50 | — | 5 min
+19 min | 2 min | 1 min | 1 | 50 | 0 | 2 min | 38 min
+19 min | 2 min | 3 min | 1 | 50 | 0 | 2 min | 19 min
+19 min | 2 min | 10 min | 1 | 50 | 0 | 2 min | 19 min
+19 min | 2 min | 30 min | 1 | 50 | 0 | 2 min | 19 min
+19 min | 2 min | 1 vez | 1 | 50 | 0 | 2 min | 19 min
+19 min | 10 min | 1 min | 1 | 50 | 0 | 10 min | 3.2 h
+19 min | 10 min | 3 min | 1 | 50 | 0 | 10 min | 76 min
+19 min | 10 min | 10 min | 1 | 50 | 0 | 10 min | 19 min
+19 min | 10 min | 30 min | 1 | 50 | 0 | 10 min | 19 min
+19 min | 10 min | 1 vez | 1 | 50 | 0 | 10 min | 19 min
+19 min | 30 min | 1 min | 1 | 50 | 0 | 30 min | 9.5 h
+19 min | 30 min | 3 min | 1 | 50 | 0 | 30 min | 3.2 h
+19 min | 30 min | 10 min | 1 | 50 | 0 | 30 min | 57 min
+19 min | 30 min | 30 min | 12 | 0 | 600 | — | 19 min
+19 min | 30 min | 1 vez | 1 | 0 | 50 | — | 19 min
+60 min | 2 min | 1 min | 1 | 50 | 0 | 2 min | 2.0 h
+60 min | 2 min | 3 min | 1 | 50 | 0 | 2 min | 60 min
+60 min | 2 min | 10 min | 1 | 50 | 0 | 2 min | 60 min
+60 min | 2 min | 30 min | 1 | 50 | 0 | 2 min | 60 min
+60 min | 2 min | 1 vez | 1 | 50 | 0 | 2 min | 60 min
+60 min | 10 min | 1 min | 1 | 50 | 0 | 10 min | 10.0 h
+60 min | 10 min | 3 min | 1 | 50 | 0 | 10 min | 4.0 h
+60 min | 10 min | 10 min | 1 | 50 | 0 | 10 min | 60 min
+60 min | 10 min | 30 min | 1 | 50 | 0 | 10 min | 60 min
+60 min | 10 min | 1 vez | 1 | 50 | 0 | 10 min | 60 min
+60 min | 30 min | 1 min | 1 | 50 | 0 | 30 min | 30.0 h
+60 min | 30 min | 3 min | 1 | 50 | 0 | 30 min | 10.0 h
+60 min | 30 min | 10 min | 1 | 50 | 0 | 30 min | 3.0 h
+60 min | 30 min | 30 min | 1 | 50 | 0 | 30 min | 60 min
+60 min | 30 min | 1 vez | 1 | 50 | 0 | 30 min | 60 min
+
+## Cenário B: 1000 origens, 20 padrões de 50, 6 h; cada apresentação: 80% das origens do padrão, dispersão de 50 ms; 3 sementes (média)
+L | T_C | apresentação a cada (média) | Uints criadas | Uints formadas (>=10 ligações) | padrões representados (de 20) | duplicatas | ramos regredidos | ramos pendentes máx | vida máx de um ramo
+5 min | 2 min | 1 min | 20.0 | 20.0 | 20.0 | 0.0 | 0 | 184 | 10 min
+5 min | 2 min | 10 min | 17.3 | 17.3 | 17.3 | 0.0 | 0 | 84 | 10 min
+5 min | 10 min | 1 min | 79.0 | 20.0 | 20.0 | 0.0 | 3860 | 362 | 25 min
+5 min | 10 min | 10 min | 34.3 | 1.0 | 1.0 | 0.0 | 1364 | 126 | 10 min
+5 min | 30 min | 1 min | 268.7 | 0.3 | 0.3 | 0.0 | 10868 | 469 | 30 min
+5 min | 30 min | 10 min | 35.3 | 0.0 | 0.0 | 0.0 | 1423 | 126 | 10 min
+19 min | 2 min | 1 min | 20.0 | 20.0 | 20.0 | 0.0 | 0 | 184 | 38 min
+19 min | 2 min | 10 min | 17.3 | 17.3 | 17.3 | 0.0 | 0 | 84 | 38 min
+19 min | 10 min | 1 min | 20.0 | 20.0 | 20.0 | 0.0 | 0 | 377 | 76 min
+19 min | 10 min | 10 min | 17.3 | 17.3 | 17.3 | 0.0 | 0 | 150 | 38 min
+19 min | 30 min | 1 min | 30.7 | 20.0 | 20.0 | 0.0 | 790 | 557 | 2.2 h
+19 min | 30 min | 10 min | 31.0 | 2.7 | 2.7 | 0.0 | 1191 | 208 | 38 min
+60 min | 2 min | 1 min | 20.0 | 20.0 | 20.0 | 0.0 | 0 | 184 | 2.0 h
+60 min | 2 min | 10 min | 17.3 | 17.3 | 17.3 | 0.0 | 0 | 84 | 2.0 h
+60 min | 10 min | 1 min | 20.0 | 20.0 | 20.0 | 0.0 | 0 | 377 | 4.0 h
+60 min | 10 min | 10 min | 17.3 | 17.3 | 17.3 | 0.0 | 0 | 150 | 2.0 h
+60 min | 30 min | 1 min | 20.0 | 20.0 | 20.0 | 0.0 | 0 | 643 | 7.0 h
+60 min | 30 min | 10 min | 17.3 | 17.3 | 17.3 | 0.0 | 0 | 220 | 2.0 h
+
+## Sensibilidade (L = 19 min, T_C = 10 min, apresentação a cada 1 min): limiar THETA e dispersão
+THETA | dispersão | Uints criadas | formadas | padrões | duplicatas | regredidos
+0.3 | 50 ms | 20.0 | 20.0 | 20.0 | 0.0 | 0
+0.3 | 150 ms | 20.3 | 20.3 | 20.0 | 0.3 | 0
+0.5 | 50 ms | 20.0 | 20.0 | 20.0 | 0.0 | 0
+0.5 | 150 ms | 156.0 | 156.0 | 20.0 | 136.0 | 0
+0.8 | 50 ms | 144.7 | 144.7 | 20.0 | 124.7 | 0
+0.8 | 150 ms | 894.3 | 894.3 | 20.0 | 874.3 | 0

@@ -151,3 +151,32 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
 3. **"Outra Uint":** precisa ser uma Uint **sem significado anterior**, porque usar uma Uint que já representa outra coisa misturaria representações. Se ela é criada pelas Ustr ou é uma Uint livre que já existe fica para o item 6.
 
 **Consequência para os ramos:** como o disparo de A chega a todos os seus ramos, cada ramo recebe o disparo de A, qualquer que tenha sido a coincidência que o criou. O que diferencia os ramos é o alvo, não o sinal.
+
+### Simulação v2, com as regras do responsável (assistente, 18/12/2026; para decisão)
+
+Script e saída integral: [simulacoes/marcas-ramos-v2-2026-12-18.py](simulacoes/marcas-ramos-v2-2026-12-18.py) e [simulacoes/marcas-ramos-v2-2026-12-18-saida.txt](simulacoes/marcas-ramos-v2-2026-12-18-saida.txt). Rodada localmente (Python, inteiros, tick = 1 ns); não é teste do motor.
+
+**Regras decididas pelo responsável, aplicadas:** janela de 100 ms no disparo das origens; conjunto = origens a ≤ 100 ms umas das outras, sem encadeamento, de qualquer tamanho; vida útil soma só quando o mesmo conjunto dispara de novo; se uma Uint existente dispara junto, as origens novas do conjunto ganham ramo para ela; se nenhuma dispara, nasce integração nova numa Uint sem significado anterior.
+
+**Escolhas da simulação (não decididas):**
+- E1. Limiar da Uint: dispara se as origens ligadas presentes são ≥ θ das ligadas (pesos iguais; θ = 0,5 por padrão).
+- E2. Tempo de contato fixo, T_C, contado do nascimento do ramo (sem geometria). Valores 2, 10 e 30 min: não vêm de dado; o NB fala em contatos em dezenas de minutos.
+- E3. "Mesmo conjunto dispara de novo": Uint ainda em formação (sem ligação) cujos membros previstos presentes são ≥ θ; os ramos pendentes dos presentes ganham +L, e não se cria Uint nova.
+- E4. Uma camada só. E5. Ramo que expira antes do contato regride.
+
+**Cenário A (1 padrão de 50 origens, todas presentes, repetido a cada R):**
+- A ligação acontece **se L > T_C** (basta um episódio), **ou** se as repetições chegam antes de a vida acabar, somando vida até cobrir T_C. Ex.: L = 5 min e T_C = 30 min ligam com repetição a cada 1 ou 3 min; não ligam com 10 ou 30 min.
+- Quando não liga, cada repetição depois da expiração cria **outra Uint** em formação, que também falha: com L = 5 min, T_C = 10 min e repetição a cada 10 min, foram 36 tentativas e 1800 ramos regredidos em 6 h.
+- A vida acumulada até o contato pode ficar longa (até 30 h com L = 60 min e repetição a cada minuto), mas acaba no contato.
+
+**Cenário B (1000 origens, 20 padrões de 50, 80% das origens presentes por apresentação, dispersão de 50 ms, 6 h, 3 sementes):**
+- Com L ≥ T_C, cada padrão apresentado vira **uma** Uint, sem duplicata, nos dois ritmos (1 e 10 min). Os 17,3 de 20 no ritmo de 10 min são os padrões que chegaram a ser apresentados.
+- Com L < T_C, quase nada se forma no ritmo de 10 min (L = 5 e T_C = 10: 1 de 20; T_C = 30: 0), e sobram dezenas a centenas de Uints vazias (até 269) e milhares de ramos regredidos.
+- Ramos pendentes ao mesmo tempo: de 84 a 643 na população toda.
+
+**Sensibilidade (L = 19 min, T_C = 10 min, ritmo de 1 min):**
+- θ = 0,8 com 80% de presença: 145 Uints para 20 padrões (125 "duplicatas"), porque muitas apresentações não alcançam o limiar e abrem integração nova.
+- Dispersão de 150 ms, maior que a janela: o padrão se parte em conjuntos sobrepostos; com θ = 0,5, 156 Uints para 20 padrões. Com θ = 0,3, quase sem duplicata.
+- "Duplicata" aqui é só uma contagem (mais de uma Uint cuja maioria das ligações é do mesmo padrão). Se isso é erro ou representação legítima de subpadrões não foi decidido.
+
+**O que a simulação indica para a escolha de L:** o que importa é **L comparado ao tempo de contato** e ao intervalo entre repetições. A escala de contato não está decidida (depende da geometria, itens 3 e 4). Com as referências do NB (contato em dezenas de minutos; ponto sináptico em ≤ 30–40 min), L = 5 min só liga com repetição frequente, e L = 19 a 60 min liga com um episódio na maioria dos casos simulados.
