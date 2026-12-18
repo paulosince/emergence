@@ -147,3 +147,24 @@ Nos casos listados por Feldman (2012), a célula alvo da regra anti-Hebbiana é 
 Consequência: não se cria uma regra separada para as ligações vindas de Utrd. A estabilidade delas é efeito esperado da regra única.
 
 Diferença a declarar: no nervo auditivo, a estabilidade é **imposta** pela falta do detector (sem CB1R). Na proposta, ela **emerge**. A sequência observada no tálamo→córtex (fase plástica na formação, depois sem STDP) é compatível com essa leitura: no começo quase tudo falha em convergir, depois o caminho existe. Essa compatibilidade é inferência do assistente e não foi testada.
+
+## Quarta rodada (18/12/2026): janela de **formação** entre neurônios não ligados
+
+Pergunta do responsável: "Quando não existe ligação entre dois neurônios, e eles disparam juntos... quanto tempo é juntos e quanto tempo não é mais?"
+
+| Fonte | Leitura | O que mede | Tempo |
+|---|---|---|---|
+| Le Bé e Markram (2006), *PNAS* 103: 13214. [PMC1559779](https://pmc.ncbi.nlm.nih.gov/articles/PMC1559779) | corpo integral | **Ligações novas entre pares de piramidais L5 antes não ligados** (rato P12–14, 35 °C). Com glutamato aplicado a todo o grupo, a taxa de novas ligações em 12 h vai de 4 ± 1% para 16 ± 3%. Depende de disparos (TTX: 6 ± 2%) e de mGluR5 (MPEP: 7 ± 2%), não de NMDAR. As ligações novas nascem fracas (1,5 contra 2,4 mV); as fracas são as que somem. As novas seguem a regra de reciprocidade. | **Nenhuma janela.** Os autores dizem: "we do not yet know the precise activity patterns driving the switching on and off of connections". A escala é de horas (~1,2% de pares novos por hora). |
+| Munz et al. (2014), *Science* 344: 904 | **só resumo** (Europe PMC; não aberto) | Axônio da retina estimulado em sincronia ou fora de sincronia com os vizinhos, girino in vivo. Fora de sincronia: perde a capacidade de ativar o alvo e cria muitos ramos novos. Em sincronia: menos ramos novos, mas **mais estáveis**. Depende de NMDAR e de liberação. | O intervalo que define sincronia **não foi obtido**. |
+| Rahman et al. (2020), *PNAS* 117: 10636. [PMC7245132](https://pmc.ncbi.nlm.nih.gov/articles/PMC7245132) | integral | Mesmo modelo. A ativação de NMDAR suprime a adição de ramos; um sinal vindo dos vizinhos ("Stentian") aumenta a adição. Não nomeia a molécula. | Flashes de 10 ms a 0,5 Hz; não dá janela. |
+| Hiramoto e Cline (2014), *PNAS* 111: E5105. [PMC4250144](https://pmc.ncbi.nlm.nih.gov/articles/PMC4250144) | ~40% literal | **Mudança estrutural** (deslocamento das pontas dos ramos do axônio) por estímulo sequencial dos dois olhos, girino, 2–4 dias. Depende de NMDAR. | **Eficaz com intervalos de 15 a 50 ms; 100 ms sem efeito significativo; 0 ms sem efeito.** É aprendizagem de sequência (direção), não aceite de par. |
+| Lohmann e Bonhoeffer (2008), *Neuron* 59: 253 | só resumo e notícia | Contatos de filopódios com axônios: transientes locais de Ca²⁺ **independentes de glutamato** são mais frequentes nos contatos que se estabilizam. | Sem janela. |
+| Kwon e Sabatini (2011) | parcial (primeira rodada) | Glutamato induz espinha nova em segundos (NMDAR, PKA). | Sem janela de coincidência. |
+| Itami et al. (2016) | integral (terceira rodada) | Durante o período de formação tálamo→córtex: só potenciação, nas duas ordens. | −200 a +150 ms, mas mede força de sinapses já formadas. |
+
+### Síntese
+
+1. **Não encontrei medida direta** de quanto tempo dois neurônios não ligados podem estar separados no disparo e ainda formar ligação. Confiança média: busquei em várias frentes, mas três textos centrais não estão acessíveis (Munz 2014, Lohmann e Bonhoeffer 2008, Kleindienst 2011).
+2. **A formação parece ter duas etapas no NB:** brotar ou contatar (exploratório; pode ser disparado por atividade global, como em Le Bé e Markram, ou independer de atividade, como em Nagappan-Chettiar 2023) e **estabilizar** (seleção pela sincronia, via NMDAR: Munz; Hiramoto). A coincidência temporal age na estabilização.
+3. **O único número estrutural** com tempo variado é o de Hiramoto e Cline: eficaz de 15 a 50 ms; nada em 100 ms. Como depende de NMDAR, é compatível com a escala de dezenas de ms do detector Hebbiano. *Essa ligação é inferência do assistente.* E o desenho mede sequência, não par.
+4. No desenvolvimento, o "juntos" entre entradas é o mesmo evento de rede (Kleindienst; Leighton), e a potenciação no período de formação vai de −200 a +150 ms (Itami).
