@@ -30,3 +30,7 @@ A força inicial da ligação influencia disparos futuros. Pelo imperativo de 16
 ## Constante de tempo
 
 Não há curva medida para formação. A única constante conhecida é da STDP (reforço): τ = 14,8 ms (Froemke e Dan 2002). Com esse τ, a força em 100 ms seria ~0,1% da máxima, e quase toda a janela ficaria no piso mínimo.
+
+## Complemento (18/12/2026): tempos do guiamento astrocitário
+
+Ver [literatura-guiamento-astrocitario-2026-12-18.md](literatura-guiamento-astrocitario-2026-12-18.md). Hung e Colicos (2008, integral): o viés de orientação de um episódio de atividade durou até ~5 min; atividade repetida a cada 5 min por 0,5–1 h gerou trajetórias orientadas. Os sinais astrocitários duram de centenas de ms a minutos (Savtchouk e Volterra 2018). É a referência mais direta para a vida da marca no guiamento. A marca sináptica (30 min a 2 h) refere-se a outra etapa, a captura depois da atividade.
