@@ -134,3 +134,20 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
   - Se não há outras coincidências além de A, usa-se **outra Uint**.
 - Segundo exemplo: A dispara junto com D, Z e Y, e já existe uma Uint que integra A, Z e Y. Então D é **adicionado** a essa integração.
 - Abertos: quantas origens em comum bastam (uma além de A? todas as que dispararam?); o que fazer se duas Uints coincidem em parte; se "outra Uint" é uma que já existe ou uma criada pelas Ustr (item 6).
+
+### Subgrupos e destino do disparo (proposta do assistente pelo método, 18/12/2026; não decidida)
+
+**NB (de memória, sem leitura integral nesta sessão; verificar):**
+- Um soma recebe milhares de entradas e dispara quando a soma integrada cruza o limiar. Subgrupos diferentes podem bastar (confiança alta; princípio de livro-texto).
+- O potencial de ação é tudo-ou-nada e percorre **todos** os ramos do axônio. O disparo não carrega qual subgrupo o causou (confiança alta).
+- Exceções conhecidas, que modulam sem rotear por subgrupo: falhas de condução em pontos de ramificação do axônio e dinâmica de curto prazo diferente por alvo (confiança média; não li as fontes nesta sessão).
+- O subgrupo importa do lado da **entrada**: a plasticidade local reforça as entradas que participaram.
+
+**Função abstraída:** a Uint é a unidade de significado. Disparar quer dizer "meu padrão está presente", seja qual for o subgrupo (completamento de padrão). Rotear por subgrupo exigiria que a Uint carregasse a identidade do subgrupo, ou seja, seria mais de uma unidade.
+
+**Proposta para as três perguntas abertas:**
+1. **Quantas em comum bastam:** nenhuma contagem separada. Quem decide é a própria integração da Uint: se o subgrupo presente fez a Uint disparar, houve convergência por caminho existente, e D, que disparou junto com ela, se conecta a ela (Hebb: D e a Uint ativos juntos). Se a Uint não disparou (A sozinho não basta), não houve convergência, e a plasticidade cria integração nova para A e D.
+2. **Duas Uints em parte coincidentes:** vale a mesma regra. D se conecta às que dispararam. Se as duas dispararam, às duas. Se a malha tiver inibição entre elas, quem disparar decide, sem regra extra.
+3. **"Outra Uint":** precisa ser uma Uint **sem significado anterior**, porque usar uma Uint que já representa outra coisa misturaria representações. Se ela é criada pelas Ustr ou é uma Uint livre que já existe fica para o item 6.
+
+**Consequência para os ramos:** como o disparo de A chega a todos os seus ramos, cada ramo recebe o disparo de A, qualquer que tenha sido a coincidência que o criou. O que diferencia os ramos é o alvo, não o sinal.
