@@ -139,3 +139,11 @@ Pergunta do responsável: as malhas que vêm diretamente da transdução represe
 ### Observação sobre a regra anti-Hebbiana (inferência do assistente, não testada)
 
 Nos casos listados por Feldman (2012), a célula alvo da regra anti-Hebbiana é quase sempre **inibitória (GABAérgica)**: Purkinje, *cartwheel*, interneurônio rápido, neurônio espinhoso médio do estriado e a célula do lobo eletrossensorial, que é do tipo Purkinje. As exceções são as células estreladas espinhosas (excitatórias) e os dendritos distais de piramidais. Fujino e Oertel mostram a mesma fibra paralela fazendo sinapse numa célula excitatória (fusiforme) e numa inibitória (*cartwheel*), com mecanismos diferentes. Isso dá algum apoio à suspeita do responsável de que a regra anti-Hebbiana se ligue a malhas inibidoras. Nenhuma fonte lida afirma isso como regra.
+
+### Leitura do responsável (18/12/2026)
+
+"A estabilidade não vem disso. As malhas mais próximas das Utrd estão mais próximas da ancoragem do seu referente. E a plasticidade só ocorre na falha em convergir por um caminho pré-existente. Sendo assim, é absolutamente natural e esperado que, com o tempo, essas malhas se estabilizem muito mais que as demais."
+
+Consequência: não se cria uma regra separada para as ligações vindas de Utrd. A estabilidade delas é efeito esperado da regra única.
+
+Diferença a declarar: no nervo auditivo, a estabilidade é **imposta** pela falta do detector (sem CB1R). Na proposta, ela **emerge**. A sequência observada no tálamo→córtex (fase plástica na formação, depois sem STDP) é compatível com essa leitura: no começo quase tudo falha em convergir, depois o caminho existe. Essa compatibilidade é inferência do assistente e não foi testada.
