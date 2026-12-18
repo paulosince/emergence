@@ -12,6 +12,7 @@ Regras: só entram no módulo valores decididos pelo responsável. Todo valor é
 | S-02 | `SPACE_UNIT_PM` | 1 unidade = 100 pm | Engenharia, provisório | Testes de geometria: escalas de 1 µm a 1 nm mudaram decisões de colisão e crescimento | Provisório |
 | S-03 | `HEBBIAN_WINDOW` | 100 ms = 100.000.000 ticks | Responsável, 18/12/2026 (commit 08eee48), medida no disparo das origens | Kleindienst et al. 2011 (integral): coatividade em 100 ms, perdida a 200–300 ms; Hiramoto e Cline 2014 (resumo): 15–50 ms eficaz, 100 ms não; Munz et al. 2014 (integral). [Levantamento](literatura-janela-coincidencia-2026-12-17.md) | Média; não há janela medida diretamente para formação de ligação |
 | S-04 | `BASAL_TICKS_PER_UNIT` | 0,8 µm/min = 7.500.000 ticks por unidade | Responsável, 08/12/2026 (commit 987b591, `toy-experiments/v20/TEMPOS-CONSTITUTIVOS-NB.md`, no histórico); confirmado como velocidade basal em 18/12/2026 | Mason e Wang 1997 (tabela): 50–58 µm/h em avanço; Skaliora et al. 2000 (tabela): 42–55 µm/h em avanço, 8–17 µm/h líquidos | Média; proxy de camundongo, não velocidade auditiva medida |
+| S-10 | `MIN_TICKS_PER_UNIT` | Teto de 58 µm/h = 6.206.897 ticks por unidade (exato 6.206.896,55…, arredondado para cima para nunca passar da literatura) | Responsável, 18/12/2026: "nunca acima do encontrado na literatura" e escolha de 58 µm/h | Mason e Wang 1997 (tabela): maior média regional em avanço, 58 µm/h; Skaliora et al. 2000 (tabela): 42–55 µm/h. Descartado como teto: 200 µm/h, surto breve in vitro (Argiro, Bunge e Johnson 1984, só resumo) | Média; médias regionais, não máximo individual |
 | S-06 | `EXPLORATION_TIME` | 60 min | Responsável, 18/12/2026 (aprovou proposta do assistente, commit 0b7b6a2) | Meyer e Smith 2006 (integral): ponto sináptico em ≤ 30–40 min; quase nenhum ramo sem ponto passa de 1 h; Özel et al. 2015 (cerca de metade integral); Lohmann e Bonhoeffer 2008 (integral) | Média; preparações diferentes; nenhuma mede busca numa região delimitada |
 | S-07 | `CONTACT_TIME` | 1 min | Responsável, 18/12/2026 (commit 0b7b6a2) | Lohmann e Bonhoeffer 2008 (integral): distinção do parceiro em segundos; sinalização em 10–40 s; contatos recusados duram em mediana 73 s | Média |
 
@@ -22,13 +23,11 @@ Regras: só entram no módulo valores decididos pelo responsável. Todo valor é
 | S-05 | Ajuste de velocidade: ticks por unidade de espaço, inteiro, **arredondado para baixo**; a Upro chega no prazo ou antes, nunca depois | Responsável, 18/12/2026 (commit 41512ed) |
 | S-08 | Prazo de chegada: a Upro chega à região de contato deixando tempo de vida da marca para exploração (S-06), contato (S-07) e processamento do aceite | Responsável, 18/12/2026 (commit 10a59d4) |
 | S-09 | Aceite: sem duração própria; só tempo de processamento, se houver | Responsável, 18/12/2026 (commit 899a9a2) |
-| S-10 | Teto de velocidade: nunca acima do encontrado na literatura | Responsável, 18/12/2026 (commit 11e7cb9) |
 | S-11 | Distância chega à Upro pelo tempo de ida e volta na rede de Ustr, sem valor de distância no sinal | Responsável, 18/12/2026 (commit 6c2c5e6) |
 | S-12 | Tempo de vida da marca maior que o tempo de regressão sem contato | Responsável, 18/12/2026 (commit f5c1a15) |
 
 ## Em aberto (sem número no módulo)
 
-- Valor do teto de velocidade: 58 µm/h (avanço sustentado in vivo) ou 200 µm/h (surto breve in vitro, só resumo, limite inferior).
 - Velocidade abaixo da basal.
 - Tempo de vida da marca.
 - τ da exponencial e força mínima do aceite gradual.

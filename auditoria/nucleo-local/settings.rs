@@ -32,6 +32,11 @@ pub const HEBBIAN_WINDOW: Tick = 100 * MS;
 /// expressa como ticks por unidade de espaço: 1 min / (0,8 × 10_000) = 7_500_000 ticks.
 pub const BASAL_TICKS_PER_UNIT: Tick = (MIN * 10) / (8 * UNITS_PER_UM);
 
+/// [S-10] Teto de velocidade: 58 µm/h (maior avanço sustentado in vivo encontrado).
+/// Em ticks por unidade, o valor exato é 6_206_896,55...; arredonda-se para CIMA
+/// (6_206_897) para que a velocidade nunca fique acima da literatura.
+pub const MIN_TICKS_PER_UNIT: Tick = (60 * MIN + 58 * UNITS_PER_UM - 1) / (58 * UNITS_PER_UM);
+
 /// [S-06] Tempo de exploração na região de contato: 60 min.
 pub const EXPLORATION_TIME: Tick = 60 * MIN;
 
@@ -42,5 +47,7 @@ pub const CONTACT_TIME: Tick = MIN;
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
 const _: () = assert!((MIN * 10) % (8 * UNITS_PER_UM) == 0);
+const _: () = assert!(MIN_TICKS_PER_UNIT == 6_206_897);
+const _: () = assert!(MIN_TICKS_PER_UNIT < BASAL_TICKS_PER_UNIT);
 const _: () = assert!(EXPLORATION_TIME == 3_600_000_000_000);
 const _: () = assert!(CONTACT_TIME == 60_000_000_000);
