@@ -98,3 +98,17 @@ Os números abaixo vêm dessas revisões. Os artigos originais, salvo os da prim
 ### Limite
 
 Todas essas medidas são de **mudança de força** de sinapses que já existem. Nenhuma das revisões trata de formação de sinapse.
+
+### As duas formas Hebbianas: tempos (18/12/2026)
+
+Feldman (2012) dá uma janela comum para as duas formas: "LTP occurs when presynaptic spikes precede postsynaptic spikes by ~0 to 20 ms ... while LTD is induced when post leads pre by ~0 to 20–100 ms". O texto só as distingue assim: "Some synapses exhibit long LTD windows producing a net bias toward LTD". Não há número por forma, e a legenda da Fig. 2 não diz região nem idade dos exemplos. A imagem não foi lida.
+
+| Forma | Potenciação (pré antes) | Depressão (pós antes) | Exemplo medido |
+|---|---|---|---|
+| Hebbiana equilibrada | 0 a +20 ms | 0 a −20 ms | Bi e Poo 1998 (lido): hipocampo de rato em cultura, temperatura ambiente. Também Zhang 1998 (girino) e Cassenaer e Laurent 2007 (gafanhoto), via Feldman. |
+| Hebbiana com viés para depressão | 0 a +20 ms | 0 a −40 ms, até ~−100 ms em outras sinapses | Froemke e Dan 2002, *Nature* 416: 433 (**texto integral do PDF**): V1 L2/3 de rato com 2 a 5 semanas, 22–24 °C. Ajuste exponencial: potenciação A = 101%, τ = 14,8 ms; depressão A = −52%, τ = 33,8 ms. A janela de depressão dura ~2,3× a de potenciação. Sem mudança com GABA_A bloqueado. Outros exemplos, via revisões: Debanne 1998 (depressão em −70 ms) e Meliza e Dan 2006 in vivo (depressão de −50 a 0 ms). |
+
+Observações:
+- Feldman cita Froemke e Dan 2002 como exemplo das **duas** formas (Fig. 2A e 2B). A fronteira entre "equilibrada" e "com viés" não é nítida.
+- A potenciação fica em ~20 ms nas duas formas. O que varia é a duração da depressão.
+- Froemke e Dan mediram a 22–24 °C. Dizem que a dependência foi confirmada a ~36 °C, mas não mostram os dados.
