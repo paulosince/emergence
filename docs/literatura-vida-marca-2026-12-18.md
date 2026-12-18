@@ -124,7 +124,7 @@ Script e saída integral: [simulacoes/marcas-ramos-2026-12-18.py](simulacoes/mar
 ### Respostas do responsável sobre conjuntos e soma (18/12/2026)
 
 1. **Soma de vida útil:** só ocorre quando o **mesmo conjunto dispara junto de novo**. A entrada de mais uma origem num conjunto não soma vida.
-2. **Sem encadeamento:** A em 0 ms, B em 60 ms, C em 120 ms. A e B estão num conjunto; B e C, em outro. A janela não encadeia A com C. **Correção do responsável (18/12/2026):** o exemplo tinha pares por coincidência; os conjuntos **não** são por par e podem ter milhares de origens.
+2. **Sem encadeamento:** A em 0 ms, B em 60 ms, C em 120 ms. A e B estão num conjunto; B e C, em outro. A janela não encadeia A com C. **Correção do responsável (18/12/2026):** o exemplo tinha pares por coincidência; os conjuntos **não** são por par e podem ter milhares de origens. **Definição confirmada pelo responsável (18/12/2026):** um conjunto reúne origens que dispararam a menos de 100 ms umas das outras (do primeiro ao último disparo do conjunto, no máximo 100 ms). Uma origem perto de algumas e longe de outras pode pertencer a mais de um conjunto.
 3. **Ramo novo ou mesma Uint (em discussão, não decidido):** se A, que já tem ramo para uma Uint junto com B, dispara mais tarde junto com D, a pergunta é se a Uint de A+B também recebe outras origens (C, J, K...). Se há coincidência, usa-se a mesma Uint. Se não há, A cria ramo e vai para outra Uint, com D. E assim por diante.
 
 ### Critério de coincidência (responsável, 18/12/2026)
