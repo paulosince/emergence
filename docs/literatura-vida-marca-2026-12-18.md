@@ -317,3 +317,5 @@ Pergunta do responsável: quando neurônios se conectam longe, o que os mantém?
 - **Aprovada a separação** em marca (tempo de origem, fixa, nunca aumentada, com sobra) e relógio de procura (no ramo, ajustado pela resposta da rede). Ver [settings-fontes.md](settings-fontes.md), S-14.
 - **Fim da soma de vidas úteis na repetição** (substitui a decisão anterior desta data): o disparo repetido do mesmo conjunto passa a alterar só uma propriedade da ligação. Ver S-15. O responsável se inclina pela **estabilidade**.
 - O tempo de vida da marca será fixado agora com um valor generoso.
+
+**Decisão do responsável (18/12/2026):** tempo de vida da marca = **24 h** (valor generoso; S-16 em [settings-fontes.md](settings-fontes.md)).

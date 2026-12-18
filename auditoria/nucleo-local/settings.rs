@@ -44,6 +44,10 @@ pub const EXPLORATION_TIME: Tick = 60 * MIN;
 /// [S-07] Tempo de contato: 1 min.
 pub const CONTACT_TIME: Tick = MIN;
 
+/// [S-16] Tempo de vida da marca (sinal de plasticidade de propagação): 24 h, valor generoso
+/// que precisa sobrar em relação a qualquer procura (S-14). Nunca é aumentado.
+pub const MARK_LIFETIME: Tick = 24 * 60 * MIN;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -52,3 +56,5 @@ const _: () = assert!(MIN_TICKS_PER_UNIT == 6_206_897);
 const _: () = assert!(MIN_TICKS_PER_UNIT < BASAL_TICKS_PER_UNIT);
 const _: () = assert!(EXPLORATION_TIME == 3_600_000_000_000);
 const _: () = assert!(CONTACT_TIME == 60_000_000_000);
+const _: () = assert!(MARK_LIFETIME == 86_400_000_000_000);
+const _: () = assert!(MARK_LIFETIME > EXPLORATION_TIME + CONTACT_TIME);
