@@ -172,7 +172,8 @@
   - Referência de tempo vigente: **1 ns por tick em `u64`**, ponto de partida provisório (REGISTRO-TESTES-V20, decisão anterior); o T23 não demonstrou nenhum tick suficiente.
   - Decidido (18/12): a comparação usa só o **tamanho** da diferença entre as contagens, sem sinal ("STDP não tem nada a ver com isso"). Na borda da janela, a ligação nasce com uma **força mínima**, não zero.
   - Correção do assistente (18/12): os ~20 ms citados vêm da STDP, isto é, reforço de sinapses existentes, e **não** são referência de formação. Nenhuma janela de formação foi encontrada até agora.
-  - Em aberto: tamanho da janela em ticks e forma da curva.
+  - Decidido (18/12): a força inicial cai de forma **exponencial** com a diferença, como no NB.
+  - Em aberto: tamanho da janela em ticks (busca de janela de formação em andamento).
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 
