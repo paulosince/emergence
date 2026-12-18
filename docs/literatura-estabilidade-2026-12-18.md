@@ -183,3 +183,5 @@ Dados próximos:
   saturou; não é o teto de três reforços.
 - Buscas por reindução diária in vivo com aumento até assíntota não acharam estudo direto.
 Confiança: baixa para qualquer número de duração.
+
+Decisão (Paulo, 18/12): "Calibramos. Começamos com 4h e vemos o impacto disso." Registrado como S-25: sem bibliografia direta; valor por inferência, a testar.

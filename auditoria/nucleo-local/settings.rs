@@ -59,6 +59,10 @@ pub const REFRACTORY_CONSOLIDATED: Tick = 240 * MIN;
 /// [S-24] Reforços espaçados até o teto dentro de uma janela: 3. Duração da janela: em aberto.
 pub const SATURATION_REINFORCEMENTS: u32 = 3;
 
+/// [S-25] Janela do teto [S-24]: 4 h. VALOR DE CALIBRAÇÃO: não foi encontrada bibliografia que meça
+/// a duração do teto; 4 h vem de inferência (Kramár 2012; Frey 1995 citado) e será testado.
+pub const SATURATION_WINDOW: Tick = 4 * 60 * MIN;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -72,3 +76,4 @@ const _: () = assert!(MARK_LIFETIME > EXPLORATION_TIME + CONTACT_TIME);
 const _: () = assert!(REFRACTORY_EPHEMERAL == 3_600_000_000_000);
 const _: () = assert!(REFRACTORY_CONSOLIDATED == 14_400_000_000_000);
 const _: () = assert!(REFRACTORY_EPHEMERAL < REFRACTORY_CONSOLIDATED);
+const _: () = assert!(SATURATION_WINDOW == 14_400_000_000_000);
