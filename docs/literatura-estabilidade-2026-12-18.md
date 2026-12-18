@@ -28,3 +28,23 @@ Pedido do responsável: aplicar o método aos dois mecanismos que regulam a esta
 1. **Antes do contato (A):** a repetição do mesmo conjunto pode levar o ramo do nível 0 (provisório) ao nível 1, sem portão modulador, como a estabilização precoce de Hill e Zito e de Munz. Níveis acima de 1 só pela cascata, com portão, depois do aceite. Quantas repetições levam ao nível 1: **em aberto**. O NB dá duas leituras que dependem do que conta como "um episódio" no modelo: um episódio supralimiar basta (Hill e Zito: um protocolo de 30 pulsos), ou cerca de 8 pareamentos (O'Connor: média).
 2. **Cascata (B), versão inteira e determinística:** em vez de sorteio com probabilidade (1/2)ⁱ⁻¹, contar eventos: subir do nível i exige 2ⁱ⁻¹ reativações com portão aberto (o mesmo número médio do modelo de Fusi). O decaimento já proposto no programa, constante de 10 min × 4ⁿⁱᵛᵉˡ, também é potência de 2 (4 = 2²). Tudo em inteiros, por deslocamento de bits. **Perda declarada:** a variabilidade entre sinapses (no NB, de 1 a 26 pareamentos) some.
 3. **Espaçamento (Fusi):** uma nova subida só pode ser tentada depois de completada a anterior. Duração da transição: em aberto.
+
+## C. Achado: as três classes de consolidação já decididas (18/12, depois da pergunta do Paulo)
+
+Fonte: ramo `clara/v20-base-auditavel`, arquivos `toy-experiments/v19/decisoes-rodada-final-podas.md` (decisões de 02/12),
+`docs/regras-cientificas-e-continuidade-2026-11-11.md` (item Consolidação), `research/ARQUITETURA-UNIDADES.md` e o motor
+`toy-experiments/v20/simulacao/pcrt.py` (linhas 222–258). Lidos os trechos citados, não os arquivos inteiros.
+
+- Consolidação = confiança × estabilidade; três classes: **efêmera** (abaixo de 0,25), **estável** (de 0,25 a 0,6) e **consolidada** (0,6 ou mais) [R 11/11; R 02/12].
+- Estabilidade nasce em 0,1 quando o ramo passa a funcionar; ramo crescendo não decai [R 02/12].
+- Sobe por recorrência espaçada: mais 0,3 × (1 − estabilidade) por apresentação em que o ramo participou; várias participações na mesma apresentação contam uma [A aprovado; "sem número na literatura"].
+- Decai só para quem não participou, por intervalo (no V0.19, 1 intervalo = 1 dia): efêmera 0,1/3 (some em 3 intervalos), estável 0,027, consolidada 0,005; passagem não linear entre as classes (logística de largura 0,02) [A aprovado; R].
+- A classe também muda a plasticidade (fator 0,92 · 0,6 · 0,28).
+- Confiança = participações ÷ disparos da Uint-alvo desde que o ramo funciona (0,5 antes do primeiro disparo); só define a classe, não poda [R 02/12, revê a definição anterior].
+- Poda: uma porta só, a estabilidade chegar a zero [R 02/12].
+- Base no modelo neurobiológico citada lá (resumos): Holtmaat 2005; Matsuzaki 2004; Bourne e Harris 2007; de Vivo 2017.
+
+Consequência: as sugestões 1–3 da seção anterior (cascata 1, 2, 4 passagens; decaimento 10 min × 4^nível) ficam suspensas,
+porque há regra decidida. Pontos que precisam de decisão do responsável ao trazer essa regra para o núcleo em Rust:
+a unidade de "apresentação" e de "intervalo" no tempo em ticks; o conflito com S-18 (estabilidade acumulada antes do contato
+vs "ramo crescendo não tem estabilidade"); números com vírgula e exponencial (logística) no núcleo inteiro.
