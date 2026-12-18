@@ -173,7 +173,8 @@
   - Decidido (18/12): a comparação usa só o **tamanho** da diferença entre as contagens, sem sinal ("STDP não tem nada a ver com isso"). Na borda da janela, a ligação nasce com uma **força mínima**, não zero.
   - Correção do assistente (18/12): os ~20 ms citados vêm da STDP, isto é, reforço de sinapses existentes, e **não** são referência de formação. Nenhuma janela de formação foi encontrada até agora.
   - Decidido (18/12): a força inicial cai de forma **exponencial** com a diferença, como no NB.
-  - Em aberto: tamanho da janela em ticks (busca de janela de formação em andamento).
+  - Evidência para a janela de formação (18/12; textos integrais de Lohmann e Bonhoeffer 2008, Munz 2014 e Kleindienst 2011): o contato é selecionado em segundos, sem glutamato (molécula). A estabilização exige sincronia: juntos ≤100 ms entre entradas, perdido em 200–300 ms (Kleindienst); 1 s não é juntos (Munz); 15–50 ms eficaz e 100 ms não (Hiramoto e Cline 2014). Limite superior entre ~100 e ~200 ms.
+  - Em aberto: tamanho da janela em ticks (decisão do responsável).
 - **Estado:** proposta conceitual; **nada implementado**.
 - **Para alegar:** buscar detecção de coincidência (NMDAR, STDP) como análogo do aceite; buscar sinalização astrocitária direcional; reler Kwon e Sabatini e o trabalho do nocaute de Munc13 em texto integral.
 

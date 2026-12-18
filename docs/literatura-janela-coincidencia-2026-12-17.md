@@ -168,3 +168,29 @@ Pergunta do responsável: "Quando não existe ligação entre dois neurônios, e
 2. **A formação parece ter duas etapas no NB:** brotar ou contatar (exploratório; pode ser disparado por atividade global, como em Le Bé e Markram, ou independer de atividade, como em Nagappan-Chettiar 2023) e **estabilizar** (seleção pela sincronia, via NMDAR: Munz; Hiramoto). A coincidência temporal age na estabilização.
 3. **O único número estrutural** com tempo variado é o de Hiramoto e Cline: eficaz de 15 a 50 ms; nada em 100 ms. Como depende de NMDAR, é compatível com a escala de dezenas de ms do detector Hebbiano. *Essa ligação é inferência do assistente.* E o desenho mede sequência, não par.
 4. No desenvolvimento, o "juntos" entre entradas é o mesmo evento de rede (Kleindienst; Leighton), e a potenciação no período de formação vai de −200 a +150 ms (Itami).
+
+## Quinta rodada (18/12/2026): textos integrais enviados pelo responsável
+
+O responsável enviou os PDFs de três artigos. Os três foram lidos **por inteiro**. As linhas anteriores marcadas "só resumo" ou "não lido" para esses artigos ficam substituídas por esta seção.
+
+| Fonte | O que mede | Tempo |
+|---|---|---|
+| Lohmann e Bonhoeffer (2008), *Neuron* 59: 253 | **Contato** de filopódio com axônio, CA3 em cultura organotípica, P0–2 + 2 dias, 35 °C. Mediana de vida do contato: 73 s; 15/39 somem no mesmo registro. Contatos com axônios GABAérgicos **nunca** se estabilizam. Transientes locais de Ca²⁺ começam "usually within 10–40 s" após o contato; são mais frequentes nos contatos que ficam. **Independem de glutamato**: com APV + NBQX, a estabilização ocorre igual. Os autores propõem moléculas de adesão (integrinas, NCAM, L1). A sinapse funcional leva "30–120 min, in some cases even days". | A seleção no contato acontece em **segundos a ~1 min** e **não depende de coincidência de atividade**. Os autores deixam em aberto se a atividade modula essa seleção. |
+| Munz et al. (2014), *Science* 344: 904 | Axônio da retina (girino, in vivo). **"Synchronous"**: os dois olhos recebem flash de 10 ms (5 ms nas imagens) juntos, a cada 2 s. **"Asynchronous"**: os mesmos flashes, **1 s de defasagem**. Em 10 min fora de sincronia, a força cai (5/8 células abaixo de 20%); em sincronia, se mantém. Fora de sincronia, mais ramos novos em 20 min; em sincronia, menos ramos, porém **mais estáveis** (≥30 min). Exige liberação de transmissor e NMDAR (TeNT, MK-801). Os autores: o sinal estabilizador "must be very precisely spatially or temporally restricted". | Só duas condições: **0 s = juntos; 1 s = não juntos**. **Não há curva de janela.** |
+| Kleindienst et al. (2011), *Neuron* 72: 1012 (capítulo 3 da tese de Winnubst, VU Amsterdam 2016, versão publicada) | **Coatividade entre entradas (pré–pré)** em dendritos de CA3 em desenvolvimento, cultura organotípica. Imagem a 10 Hz (resolução de 100 ms). Salvas espontâneas duram 367 ± 206 ms, com intervalo de ~3 s. "Coativo" = ativação simultânea **dentro de 100 ms**. Sinapses a <16 µm são mais coativas. Controle: com defasagem de **200–300 ms**, a relação com a distância **desaparece**: "the time window for correlation between neighbors was < 200 ms". O agrupamento exige disparos (TTX, dias) e NMDAR (APV, 3–4 dias). Sem disparos, sobem as coativações a 50–100 µm; os autores leem isso como estabilização das vizinhas coativas e perda das que são coativas a distâncias intermediárias. | **Juntos: ≤100 ms** (limite de resolução). **Não juntos: já em 200–300 ms.** |
+
+### Síntese
+
+1. **Duas etapas, com regras diferentes:**
+   - **Contato**, segundos a 1 min: seleção por tipo de axônio, sem glutamato e sem coincidência de atividade (Lohmann e Bonhoeffer).
+   - **Estabilização ou organização**, minutos a dias: exige sincronia, disparos e NMDAR (Munz; Kleindienst; Hiramoto).
+2. **Janela da etapa de estabilização, pelas medidas disponíveis:**
+   - juntos ≤100 ms (Kleindienst, pré–pré);
+   - 15–50 ms eficaz e 100 ms sem efeito (Hiramoto e Cline, sequência);
+   - 200–300 ms já não é juntos (Kleindienst);
+   - 1 s não é juntos (Munz).
+   
+   O limite superior fica entre ~100 e ~200 ms. O limite fino abaixo de 100 ms não foi resolvido pela imagem de Kleindienst.
+3. **Kleindienst é o caso mais próximo do nosso:** coincidência **entre entradas** (origens que disparam juntas), em desenvolvimento, com efeito estrutural dependente de NMDAR.
+4. A compatibilidade com a escala do NMDAR (dezenas de ms) é inferência do assistente.
+5. A primeira etapa (contato) dá peso à molécula, não ao tempo. Isso já está registrado como diferença declarada na decisão de 17/12 (sem identidade de tipo).
