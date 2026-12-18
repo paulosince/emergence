@@ -31,3 +31,70 @@
 - **Aceite binário contra efeito gradual.** A neurobiologia é gradual. Se o aceite for binário, a diferença deve ser declarada.
 - **Ordem.** A janela pode ser simétrica ou assimétrica; a neurobiologia é assimétrica.
 - **Restrição de implementação:** a janela, em ticks, não pode exceder a vida da marca (por exemplo, 20 ticks).
+
+
+## Segunda rodada (18/12/2026): janelas por preparação, causas e formas
+
+Pedido do responsável: tabela por região e tipo celular; dizer se há faixas, se a variação é gradual, se depende de tipo neuronal e do que depende.
+
+**Fontes lidas nesta rodada**
+- Feldman (2012), *Neuron* 75: 556, revisão. [PMC3431193](https://pmc.ncbi.nlm.nih.gov/articles/PMC3431193). Corpo integral do manuscrito do autor; as imagens das figuras não foram lidas, só as legendas.
+- Froemke, Debanne e Bi (2010), *Front Synaptic Neurosci* 2: 19, revisão. [Link](https://www.frontiersin.org/articles/10.3389/fnsyn.2010.00019/full). Corpo integral.
+- Markram, Gerstner e Sjöström (2012), [PMC3395004](https://pmc.ncbi.nlm.nih.gov/articles/PMC3395004). Lido inteiro, mas é só o editorial de uma coletânea e não traz números.
+
+Os números abaixo vêm dessas revisões. Os artigos originais, salvo os da primeira rodada, **não foram lidos**.
+
+### Tabela: janelas por preparação
+
+Δt > 0: a entrada (pré) vem antes do disparo da célula (pós).
+
+| Preparação | Espécie / condição | Janela | Forma | Fonte (via) |
+|---|---|---|---|---|
+| Hipocampo, cultura | rato | LTP 0 a +20 ms; LTD −20 a 0 ms; nada fora de 40 ms | Hebbiana | Bi e Poo 1998 (lido) |
+| Hipocampo CA3, cultura organotípica | rato | exemplos: LTP em +15 ms, LTD em −70 ms | Hebbiana | Debanne 1998 (via Froemke) |
+| Hipocampo, LTD com salva pós-sináptica | rato | LTD com pós antes de pré a <200 ms (1 disparo); 800 ms (4); 2.000 ms (10) | a janela de LTD cresce com o número de disparos | Debanne 1994 (via Froemke) |
+| Neocórtex, regra canônica | rato | LTP 0 a +20 ms; LTD até −20 a −100 ms; transição de 1 a 5 ms | Hebbiana | Markram 1997; Celikel 2004 (via Feldman) |
+| Neocórtex L5→L5 | rato | Hebbiana só a 10–20 Hz; >30 Hz dá LTP sem depender da ordem; <10 Hz só LTD | depende da frequência | Sjöström 2001 (via Feldman) |
+| L5, sinapse proximal (<100 µm do soma) × distal (>500 µm) | rato | proximal: Hebbiana; distal: só LTD anti-Hebbiana | depende da posição no dendrito | Sjöström e Häusser 2006; Letzkus 2006 (via Feldman) |
+| L2/3, sinapse distal | rato | menos STDP e janela de LTD mais larga | depende da posição | Froemke 2005 (via Feldman) |
+| V1 L2/3, in vivo | rato anestesiado | LTP 0 a +20 ms; LTD −50 a 0 ms | Hebbiana | Meliza e Dan 2006 (via Feldman) |
+| Córtex de barril L2/3, in vivo | rato | LTD −30 a 0 ms; em +20 ms, sem LTD e às vezes LTP | Hebbiana, LTP fraca | Jacob 2007 (via Feldman) |
+| V1, in vivo | gato adulto | efeito com atraso <20 ms; nenhum com 42 ms | Hebbiana | Yao e Dan 2001 (via Feldman) |
+| Tecto óptico, in vivo | girino (*Xenopus*) | LTP 0 a +20 ms; LTD −20 a 0 ms | Hebbiana | Zhang 1998 (via Feldman) |
+| Corpo cogumelo KC→β-LN, in vivo | gafanhoto | LTP 0 a +20 ms; LTD −20 a 0 ms | Hebbiana | Cassenaer e Laurent 2007 (via Feldman) |
+| Cerebelo, fibra paralela→Purkinje | rato | LTD máxima com a entrada **80 a 150 ms antes** do disparo | anti-Hebbiana | Wang 2000; Safo e Regehr 2008 (via Feldman) |
+| Núcleo coclear dorsal | rato/camundongo | fusiforme: Hebbiana; *cartwheel* (inibitória): só LTD anti-Hebbiana | mesma entrada, regra oposta conforme o tipo de célula alvo | Tzounopoulos 2004 (via Feldman) |
+| Estriado, neurônio espinhoso médio | rato | anti-Hebbiana bidirecional; com dopamina, Hebbiana | depende do tipo de célula e do modulador | Fino 2005; Pawlak e Kerr 2008; Shen 2008 (via Feldman) |
+| Interneurônio rápido do neocórtex | rato | só LTD anti-Hebbiana | depende do tipo de célula | Lu 2007 (via Feldman) |
+| Lobo eletrossensorial | peixe elétrico | anti-Hebbiana, "narrow"; mais larga em espécies sem descarga corolária precisa | anti-Hebbiana | Bell 1997; Harvey-Girard 2010 (via Feldman) |
+| Retina→tálamo, desenvolvimento | rato | LTP com salvas a até ~500 ms a 1 s, **sem depender da ordem** | simétrica | Butts 2007 (lido; e via Froemke) |
+| Hipocampo | **humano** | LTP −80 a +10 ms | não troca de sinal em 0 | Testa-Silva 2010 (lido) |
+| Neocórtex temporal | **humano** | LTP até −100 ms; LTD acima de +8 ms | invertida em relação ao roedor | Verhoog 2013 (lido) |
+| Córtex somatossensorial, EMT | **humano** (indireto) | aumento com ±5 ms; redução com estímulo 10–20 ms antes | "STDP-like" | Wolters 2005 (via Feldman) |
+| Percepção de faces | **humano** (indireto) | efeito só com atraso <60 ms | "STDP-like" | McMahon e Leopold 2012 (via Feldman) |
+| CA1, BTSP, in vivo | camundongo | entrada até ~4 s antes e >2 s depois do platô | assimétrica; não Hebbiana | Bittner 2017 (lido) |
+| Corpo cogumelo + octopamina | gafanhoto | modulador até dezenas de segundos depois inverte o sinal | marca sináptica + 3º fator | Cassenaer e Laurent 2012 (via Feldman) |
+| Coincidência entre entradas vizinhas | rato/camundongo, desenvolvimento | mesmo evento de rede; 100 ms (Takahashi) | pré–pré | ver primeira rodada |
+
+### Por que as janelas diferem
+
+1. **A janela é dada pelo detector de coincidência e pelo tempo que dura o rastro que ele lê.** "the window for LTP is set by the activation kinetics of NMDA receptors" (Froemke 2010). O NMDAR precisa de glutamato ligado e de despolarização que retire o Mg²⁺; o glutamato fica ligado por dezenas de ms, e por isso a janela de LTP é de ~20 ms. A LTD usa outros detectores: a via mGluR–PLC–endocanabinoide, NMDAR pré-sináptico e, nas sinapses anti-Hebbianas (Purkinje, peixe elétrico), o receptor de IP3. Por isso ela é "more variable across synapses" (Froemke 2010). Na BTSP o rastro dura segundos (Bittner); com moduladores, uma marca dura dezenas de segundos (Cassenaer e Laurent 2012; Feldman chama de "synaptic tag").
+2. **Posição no dendrito.** O potencial de ação que volta pelo dendrito perde 50% em algumas centenas de µm e falha nos ramos mais distais (Feldman). Perto do soma a regra é Hebbiana; longe, só LTD ou janela mais larga.
+3. **Tipo de célula alvo e de sinapse.** A mesma fibra pode ter regra oposta conforme a célula alvo (fusiforme × *cartwheel*). O estriado e os interneurônios rápidos têm regras próprias.
+4. **Padrão de atividade.** Frequência (10–20 Hz Hebbiana; >30 Hz LTP sem ordem; <10 Hz só LTD), salvas (alargam a LTD de 200 para 2.000 ms), trincas de disparos (efeitos opostos em hipocampo e neocórtex), cooperação de 2 a 10 entradas vizinhas.
+5. **Canais da célula.** Bloquear canais de K⁺ tipo A alarga a janela de LTD (Froemke 2005). No humano, a inversão é atribuída a canais de Ca²⁺ tipo L dendríticos (Verhoog).
+6. **Neuromoduladores.** Dopamina, acetilcolina e noradrenalina liberam, bloqueiam ou invertem a regra, inclusive segundos depois do pareamento.
+7. **Idade e espécie.** A LTD por NMDAR pré-sináptico é forte no jovem e diminui depois; no desenvolvimento a janela é de ~1 s; no humano é mais larga que no roedor.
+8. **Força de partida da sinapse.** Sinapses fracas potenciam mais (Bi e Poo; Feldman).
+9. Temperatura: nenhuma das duas revisões trata disso.
+
+### Há faixas? É gradual?
+
+- **Formas (Feldman):** quatro formas básicas: Hebbiana equilibrada, Hebbiana com mais LTD, anti-Hebbiana bidirecional, anti-Hebbiana só LTD. "Substantial variation exists within each form."
+- **Escalas de tempo:** os números se agrupam em três ordens de grandeza, cada uma com um detector diferente: **dezenas de ms** (NMDAR e disparo isolado), **centenas de ms a ~2 s** (salvas, desenvolvimento) e **segundos a dezenas de segundos** (platô na BTSP, marca mais modulador). *Esse agrupamento é inferência do assistente a partir da tabela; nenhuma das revisões lidas o propõe assim.*
+- **Dentro de uma janela, o efeito é gradual:** cai com a distância no tempo (ajuste exponencial, Froemke 2010, que adverte que "STDP is unlikely to be a true single exponential process"). A troca de sinal em torno de 0 é abrupta (1–5 ms).
+- **Na sinapse individual pode ser tudo-ou-nada:** "expression of LTP or LTD might be all-or-none, possibly down to the level of single glutamate receptors"; a curva gradual pode vir da soma de muitas sinapses (Froemke 2010). Ponto aberto na literatura.
+
+### Limite
+
+Todas essas medidas são de **mudança de força** de sinapses que já existem. Nenhuma das revisões trata de formação de sinapse.
