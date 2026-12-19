@@ -15,7 +15,7 @@
 | 10 | Revezamento Upro↔Upro | Aberto |
 | 11 | Diferenças da V20.3 | Aberto |
 | 12 | Apreciação do T23 (PR #31) | Aberto (depois dos 14 itens, a pedido do Paulo) |
-| 13 | GPU para T21/T22 | Pesquisa de opções gratuitas em 19/12; decisão pendente |
+| 13 | GPU para T21/T22 | **Fechado em 19/12**: CPU por ora (só ouvidos); decisão sobre GPU adiada para o bloco I (desempenho), quando houver motor para medir. Opções gratuitas pesquisadas (Kaggle, Colab, Modal, Lightning, Studio Lab); Modal é a candidata por preservar a regra de rodar pelo GitHub Actions |
 | 14 | Leituras bloqueadas | Aberto |
 
 Também aberto: geometria do "meio do caminho".
