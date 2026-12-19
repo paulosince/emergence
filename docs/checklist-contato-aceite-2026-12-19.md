@@ -7,7 +7,7 @@
 | 2b | Regulação da estabilidade (classes, reforço, decaimento) — separado do item 2 | **Fechado em 19/12** (S-19 a S-35; S-33 a S-35 como calibração) |
 | 3 | Idas e voltas na rede de Ustr (inclui velocidade de propagação) | **Fechado em 19/12**: distância pela ida e volta (S-11), 60 µm/s constante e regenerativa (S-36), arredondada para cima (S-37) |
 | 4 | Filopódios na região | **Fechado em 19/12**: comprimento 3 µm (S-38, S-39); direção sorteada com chance igual (S-40); duração sorteada entre 5 e 10 min (S-41); quantidade sorteada de 1 a 6 a cada exploração (S-42, calibração); após contato com aceite, os demais recolhem |
-| 5 | Casos de borda do aceite (inclui tempo característico e força mínima do aceite gradual, movidos do item 2) | Em andamento: aceite sim/não com estabilidade inicial gradual, piso 0,1 (S-43). Falta: máximo, constante de tempo, origem com emissões múltiplas |
+| 5 | Casos de borda do aceite | **Fechado em 19/12**: aceite sim/não pela janela de 100 ms; estabilidade inicial de 0,1 (borda) a 0,5 (diferença zero), exponencial com constante de 33 ms (S-43, S-47, S-48); confiança inicial 0,1 na mesma escala inteira (S-44, S-45); repetições antes do aceite sem efeito (S-46); conta a primeira emissão (S-49) |
 | 6 | Criação de Uint pela Ustr | Aberto |
 | 7 | Autorreconhecimento de ramos | Aberto |
 | 8 | Ustr como origem de Upro | Aberto |
