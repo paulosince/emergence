@@ -71,6 +71,7 @@ Regras: só entram no módulo valores decididos pelo responsável. Todo valor é
 | S-53 | — (regra) | **A Uint criada vive enquanto o prazo de conexão das Upros do grupo para o qual foi criada estiver vigente.** Se as Upros morrem sem encontrá-la, a Uint é removida. Define a janela de sobrevivência de S-50 | Responsável, 19/12/2026 ("faz sentido que ela 'viva' enquanto o prazo de conexão destas está vigente. Se elas morrerem por não encontrarem a Uint... não faz sentido a Uint permanecer") | Alternativa descartada: 2–3 semanas do NB (Mu 2015), por depender de maquinaria herdada | Conexão parcial: S-55 |
 | S-54 | — (regra) | **Com várias Ustrs na região central, uma só cria a Uint, sorteada**, com chance igual, sorteio inteiro e semente registrada | Responsável, 19/12/2026 ("Uma sorteada") | — | Simplificação declarada |
 | S-55 | — (regra) | **Conexão parcial: se só parte do grupo conecta, a Uint continua com as ligações que já tem**, sob as regras normais de reforço e decaimento (S-19 a S-35); as Upros que morrem não deixam ligação | Responsável, 19/12/2026 ("a Uint continua com as ligações que já tem") | — | — |
+| S-56 | — (regra) | **Autapses permitidas:** um ramo pode fazer contato com a própria Uint de origem (Upro na Uint de origem). O autorreconhecimento (item 7) vale só entre ramos, isto é, Upro com Upro no revezamento (item 10) | Responsável, 19/12/2026 ("Autapses são muito importantes. Mas são Upro na Uint de origem, não Upro Upro") | Não pesquisado nesta rodada | — |
 
 ## Em aberto (sem número no módulo)
 
