@@ -2,7 +2,9 @@
 //! Cada constante remete a uma entrada de `docs/settings-fontes.md`
 //! (decisão, data, commit, fontes, nível de leitura, confiança, perdas).
 //! Só entram valores decididos. Itens em aberto ficam no documento, sem número aqui.
-//! Nenhum código do núcleo lê este módulo até decisão do responsável.
+//! O motor não consome este módulo. A verificação isolada está em `conferir_settings.rs`.
+//! A memória de cálculo e as distinções entre decisões e derivações ficam em
+//! `docs/settings-fontes.md` e `docs/settings-calculos.md`.
 
 use crate::uint::Tick;
 
@@ -13,7 +15,10 @@ pub type SpaceUnit = u64;
 
 /// [S-01] 1 tick = 1 ns, em `u64`. Provisório: nenhum quantum demonstrado suficiente (T23).
 pub const TICK_NS: Tick = 1;
-pub const NS: Tick = TICK_NS;
+// TICK_NS mede ns por tick. NS mede ticks por ns. A grade atual é a única
+// admitida nesta tabela. Uma grade diferente exige rever todas as conversões.
+const _: () = assert!(TICK_NS == 1);
+pub const NS: Tick = 1;
 pub const US: Tick = 1_000 * NS;
 pub const MS: Tick = 1_000 * US;
 pub const S: Tick = 1_000 * MS;
@@ -21,6 +26,7 @@ pub const MIN: Tick = 60 * S;
 
 /// [S-02] 1 unidade de espaço = 100 pm. Provisório (engenharia).
 pub const SPACE_UNIT_PM: u64 = 100;
+const _: () = assert!(SPACE_UNIT_PM == 100 && 1_000_000 % SPACE_UNIT_PM == 0);
 pub const UNITS_PER_UM: SpaceUnit = 1_000_000 / SPACE_UNIT_PM;
 
 // --- Formação de ligação: janela, crescimento, região de contato -------------
@@ -33,9 +39,10 @@ pub const HEBBIAN_WINDOW: Tick = 100 * MS;
 /// expressa como ticks por unidade de espaço: 1 min / (0,8 × 10_000) = 7_500_000 ticks.
 pub const BASAL_TICKS_PER_UNIT: Tick = (MIN * 10) / (8 * UNITS_PER_UM);
 
-/// [S-10] Teto de velocidade: 58 µm/h (maior avanço sustentado in vivo encontrado).
+/// [S-10] Teto escolhido de 58 µm/h com base em média regional de avanço.
 /// Em ticks por unidade, o valor exato é 6_206_896,55...; arredonda-se para CIMA
-/// (6_206_897) para que a velocidade nunca fique acima da literatura.
+/// (6_206_897) para respeitar o teto. S-05 só é aplicável se o prazo for viável
+/// no intervalo de MIN_TICKS_PER_UNIT a BASAL_TICKS_PER_UNIT, inclusive.
 pub const MIN_TICKS_PER_UNIT: Tick = (60 * MIN + 58 * UNITS_PER_UM - 1) / (58 * UNITS_PER_UM);
 
 /// [S-06] Tempo de exploração na região de contato: 60 min.
@@ -56,23 +63,28 @@ pub const REFRACTORY_EPHEMERAL: Tick = 60 * MIN;
 /// `REFRACTORY_EPHEMERAL` até este valor ao longo da faixa, em reta [S-26, calibração].
 pub const REFRACTORY_CONSOLIDATED: Tick = 240 * MIN;
 
-/// [S-24] Reforços espaçados até o teto dentro de uma janela: 3. Duração da janela: em aberto.
+/// [S-24, S-25] Até três reforços que somam na janela de quatro horas (calibração).
 pub const SATURATION_REINFORCEMENTS: u32 = 3;
 
 /// [S-25] Janela do teto [S-24]: 4 h. VALOR DE CALIBRAÇÃO: não foi encontrada bibliografia que meça
 /// a duração do teto; 4 h vem de inferência (Kramár 2012; Frey 1995 citado) e será testado.
 pub const SATURATION_WINDOW: Tick = 4 * 60 * MIN;
 
-/// [S-29] Escala da estabilidade (e da consolidação): inteiro decimal, 1 = 1_000_000.
+/// [S-29, S-45] Escala da estabilidade e da confiança. O produto bruto usa u64
+/// na escala ao quadrado. Compare com a fronteira reescalada antes de dividir.
 pub type Stability = u32;
 pub const STABILITY_ONE: Stability = 1_000_000;
 
-/// [S-27] Estabilidade inicial de ligação que nasce sem repetição antes do contato: 0,1.
-pub const STABILITY_INITIAL: Stability = STABILITY_ONE / 10;
+/// [S-27, S-43, S-46] Piso da estabilidade inicial na borda da janela.
+/// Repetições anteriores ao aceite não mudam a marca nem a estabilidade.
+pub const STABILITY_ACCEPT_MIN: Stability = STABILITY_ONE / 10;
+/// Nome anterior, preservado por compatibilidade. Designa o piso.
+pub const STABILITY_INITIAL: Stability = STABILITY_ACCEPT_MIN;
 
 /// [S-31] Fronteiras das classes, sobre a consolidação (confiança × estabilidade), na mesma escala:
-/// efêmera < 0,1 <= estável < 0,64 <= consolidada. Com as duas iguais: abaixo de ~0,32 cada uma,
-/// efêmera; acima de 0,8 cada uma, consolidada. Substituem 0,25 e 0,6 de 02/12.
+/// efêmera se c < 0,1, estável se 0,1 <= c < 0,64, consolidada se c >= 0,64.
+/// Para fatores iguais na grade de 10^6, a classe estável começa em 316_228
+/// e a consolidada em 800_000. Substituem 0,25 e 0,6 de 02/12.
 pub const CLASS_STABLE_MIN: Stability = STABILITY_ONE / 10;
 pub const CLASS_CONSOLIDATED_MIN: Stability = STABILITY_ONE * 64 / 100;
 
@@ -82,9 +94,13 @@ pub const CONFIDENCE_ONE: Confidence = STABILITY_ONE;
 // Confiança inicial de toda ligação: 0,1. [S-44]
 pub const CONFIDENCE_INITIAL: Confidence = CONFIDENCE_ONE / 10;
 
-// Aceite gradual: estabilidade inicial = piso + (máximo − piso) × e^(−diferença / constante de tempo),
-// diferença = tamanho da distância entre os dois momentos dentro da janela de 100 ms. [S-43, S-47, S-48]
-// Cálculo da exponencial em inteiros: pendente (mesma pendência do decaimento).
+// [S-03, S-43, S-47 a S-49] O aceite é binário. Para uma ligação aceita,
+// d é a diferença absoluta entre os instantes de origem, W = HEBBIAN_WINDOW,
+// tau = ACCEPT_TAU. Defina E(x) = exp(-x/tau). A curva normalizada é
+// S(d) = min + (max - min) * (E(d) - E(W)) / (1 - E(W)), 0 <= d <= W.
+// S(0) = STABILITY_ACCEPT_MAX. S(W) = STABILITY_ACCEPT_MIN. Fora da janela
+// não há valor de estabilidade inicial. Especificação matemática apenas.
+// Cálculo inteiro e tratamento de resíduos no motor continuam pendentes.
 pub const STABILITY_ACCEPT_MAX: Stability = STABILITY_ONE / 2;   // [S-47] 0,5
 pub const ACCEPT_TAU: Tick = 33 * MS;                              // [S-48] calibração
 
@@ -118,7 +134,9 @@ pub const REINFORCEMENT_GAIN_NUM: Stability = 3;
 pub const REINFORCEMENT_GAIN_DEN: Stability = 10;
 
 /// [S-36, S-37] Velocidade do sinal na rede de Ustr: 60 µm/s (Kuga 2011), em ticks por unidade de espaço.
-/// Valor exato 1_666,67; arredonda-se para CIMA (1_667, 59,99 µm/s) para nunca ficar acima da literatura.
+/// São exatamente 5_000/3 ticks por unidade. O teto de 1_667 implica
+/// 59,9880024 µm/s e acrescenta 1/3 de ns por unidade de 100 pm.
+/// Para 1 mm em cada sentido, o atraso extra total é 20/3 ms.
 pub const USTR_SIGNAL_TICKS_PER_UNIT: Tick = (S + 60 * UNITS_PER_UM - 1) / (60 * UNITS_PER_UM);
 
 // Filopódio: comprimento máximo (topo da faixa de 2 a 3 µm de Pertz 2011, texto integral). [S-38, S-39]
@@ -146,13 +164,18 @@ const _: () = assert!(REFRACTORY_EPHEMERAL == 3_600_000_000_000);
 const _: () = assert!(REFRACTORY_CONSOLIDATED == 14_400_000_000_000);
 const _: () = assert!(REFRACTORY_EPHEMERAL < REFRACTORY_CONSOLIDATED);
 const _: () = assert!(SATURATION_WINDOW == 14_400_000_000_000);
+const _: () = assert!(SATURATION_REINFORCEMENTS == 3);
+const _: () = assert!(STABILITY_ACCEPT_MIN == 100_000 && STABILITY_ACCEPT_MAX == 500_000);
 const _: () = assert!(STABILITY_INITIAL == 100_000);
 const _: () = assert!(CONFIDENCE_INITIAL == 100_000);
 const _: () = assert!(STABILITY_ACCEPT_MAX > STABILITY_INITIAL && STABILITY_ACCEPT_MAX < STABILITY_ONE);
 const _: () = assert!(ACCEPT_TAU == 33_000_000 && ACCEPT_TAU < HEBBIAN_WINDOW);
 const _: () = assert!(USTR_TERRITORY_DIAMETER == 500_000);
-// Nasce efêmera: 0,1 × estabilidade abaixo de 1 fica abaixo da fronteira 0,1 (produto exato em u64).
-const _: () = assert!((CONFIDENCE_INITIAL as u64) * ((STABILITY_ONE - 1) as u64) < (CLASS_STABLE_MIN as u64) * (STABILITY_ONE as u64));
+// Maior consolidação ao nascer = 0,1 × 0,5 = 0,05 (classe efêmera).
+const _: () = assert!(
+    (CONFIDENCE_INITIAL as u64) * (STABILITY_ACCEPT_MAX as u64)
+        < (CLASS_STABLE_MIN as u64) * (CONFIDENCE_ONE as u64)
+);
 const _: () = assert!(CLASS_STABLE_MIN == 100_000);
 const _: () = assert!(CLASS_CONSOLIDATED_MIN == 640_000);
 const _: () = assert!((STABILITY_ONE * 64) % 100 == 0);
@@ -166,6 +189,8 @@ const _: () = assert!(HALF_LIFE_STABLE_LOW < HALF_LIFE_STABLE_HIGH);
 const _: () = assert!(HALF_LIFE_STABLE_HIGH < HALF_LIFE_CONSOLIDATED);
 const _: () = assert!(HALF_LIFE_CONSOLIDATED < u64::MAX / 2);
 const _: () = assert!(USTR_SIGNAL_TICKS_PER_UNIT == 1_667);
+const _: () = assert!((USTR_SIGNAL_TICKS_PER_UNIT - 1) * 60 * UNITS_PER_UM < S);
+const _: () = assert!(USTR_SIGNAL_TICKS_PER_UNIT * 60 * UNITS_PER_UM >= S);
 const _: () = assert!(FILOPODIUM_LENGTH == 30_000);
 const _: () = assert!(FILOPODIUM_LIFETIME_MIN < FILOPODIUM_LIFETIME_MAX);
 const _: () = assert!(FILOPODIA_COUNT_MIN >= 1 && FILOPODIA_COUNT_MIN < FILOPODIA_COUNT_MAX);
