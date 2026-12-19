@@ -17,7 +17,7 @@ AABB (*axis-aligned bounding box*): caixa alinhada aos eixos x, y e z que conté
 | Corpo | Forma proposta | Eventos que mudam a caixa | Valor de tamanho |
 |---|---|---|---|
 | Uint (soma) | esfera | nascer (Pcrt; criação pela Ustr, S-50), desaparecer (S-53) | **em aberto** |
-| Upro e ramos (Tiamat) | sequência de segmentos com raio (cápsulas) | nascer, crescer pela ponta (velocidade ≤ 58 µm/h, S-03/S-04), dividir, podar (estabilidade zero) | raio **em aberto** |
+| Upro e ramos (Tiamat) | sequência de segmentos com raio (cápsulas) | nascer, crescer pela ponta (entre a basal de 0,8 µm/min e o teto de 58 µm/h, S-04 e S-10), dividir, podar (estabilidade zero) | raio **em aberto** |
 | Filopódio | segmento de 3 µm a partir da ponta (S-39), 1 a 6 por exploração (S-42), direção sorteada (S-40), dura 5–10 min (S-41) | estender, recolher, recolher todos após aceite | espessura **em aberto** |
 | Ustr | corpo + território esférico de 50 µm (S-62) | nascer (rede inicial; criação por Ustr, S-59) | corpo **em aberto** |
 | Cpro | invólucro de um conjunto de Upros | acompanha as Upros que contém | derivado |
