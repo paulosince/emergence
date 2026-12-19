@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 212" width="760" height="212" role="img" aria-labelledby="titulo descricao">
+  <title id="titulo">O mesmo par de sinais visto por dois relógios</title>
+  <desc id="descricao">Na grade de um femtossegundo, B chega antes da expiração de A e a unidade dispara. Na grade de um nanossegundo, os instantes coincidem e não há disparo. O ponto aberto exclui o instante final.</desc>
+  <rect width="760" height="212" rx="14" fill="#f1f5f9"/>
+  <g font-family="system-ui, sans-serif" fill="#122c48">
+    <path d="M22 88H738 M22 162H738" stroke="#cbd7e2"/>
+    <g font-size="24" font-weight="700">
+      <text x="25" y="60">1 fs</text>
+      <text x="25" y="133">1 ns</text>
+    </g>
+    <g fill="none" stroke="#3555a0" stroke-width="6">
+      <path d="M136 40H371 M136 114H371"/>
+    </g>
+    <g stroke="#3555a0" stroke-width="3" fill="#f1f5f9">
+      <circle cx="376" cy="40" r="6"/><circle cx="376" cy="114" r="6"/>
+    </g>
+    <g stroke="#007264" fill="#007264">
+      <path d="M306 62H517 M376 136H517" stroke-width="6"/>
+      <circle cx="306" cy="62" r="6"/><circle cx="376" cy="136" r="6"/>
+    </g>
+    <g stroke="#687f96" stroke-width="1.6" stroke-dasharray="3 2">
+      <path d="M306 26V55 M376 47V75 M376 121V129"/>
+    </g>
+    <g font-size="17" font-weight="600">
+      <text x="113" y="46" fill="#3555a0">A</text><text x="113" y="120" fill="#3555a0">A</text>
+      <text x="526" y="68" fill="#007264">B</text><text x="526" y="142" fill="#007264">B</text>
+      <text x="341" y="25" text-anchor="middle">1 fs</text>
+      <text x="385" y="102">empate</text>
+    </g>
+    <g font-size="20" font-weight="700">
+      <text x="575" y="46" fill="#006757">Dispara</text>
+      <text x="575" y="120" fill="#983a19">Não dispara</text>
+    </g>
+    <g font-size="16" fill="#415875">
+      <text x="575" y="68">Soma = 2</text><text x="575" y="142">Soma = 1</text>
+      <text x="25" y="192">Detalhe fora de escala</text>
+      <circle cx="274" cy="187" r="5" fill="#007264"/><text x="288" y="192">Chegada de B</text>
+      <circle cx="491" cy="187" r="5" fill="none" stroke="#3555a0" stroke-width="2.6"/><text x="505" y="192">Expiração de A</text>
+    </g>
+  </g>
+</svg>

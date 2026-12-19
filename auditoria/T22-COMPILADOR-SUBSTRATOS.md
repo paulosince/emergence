@@ -1,6 +1,6 @@
 # T22 — Compilador e substratos
 
-**Situação: executado e verificado, aguardando revisão de Paulo. Não marcar T22 como concluído antes do aceite.** Cobertura: CPU x86-64 e ARM64. **GPU bloqueada por falta de hardware**: nem este ambiente nem os runners padrão do GitHub Actions têm GPU. A parte de GPU fica pendente, e nenhuma conclusão daqui se estende a ela.
+**Situação: concluído (revisado e aceito por Paulo em 16/12/2026) no escopo CPU x86-64 e ARM64.** Cobertura: CPU x86-64 e ARM64. **GPU bloqueada por falta de hardware**: nem este ambiente nem os runners padrão do GitHub Actions têm GPU. A parte de GPU fica pendente, e nenhuma conclusão daqui se estende a ela.
 
 Critério do plano: *testar operações Float64, ordem de redução, SIMD, FMA, opções de otimização e CPU/GPU; medir diferenças antes de autorizar variantes.*
 

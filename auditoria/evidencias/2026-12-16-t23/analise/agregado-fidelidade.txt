@@ -1,0 +1,287 @@
+## A por grade (politica ne)
+1um {'crescimento': (131, 131, 0, 301), 'degenerado': (10, 10, 0, 30), 'envelope-v204': (131, 99, 32, 137), 'fronteira': (105, 99, 6, 191), 'inv-trans': (313, 304, 9, 562), 'limiar-D': (6, 6, 0, 14), 'regular': (606, 597, 9, 901)} cresc [60] trans [65] err [(499999.99996751384, 3931)] rotas [({'3': 1000}, [2.0, 11.0, 18.0, 30.0])]
+100nm {'crescimento': (116, 116, 0, 179), 'degenerado': (10, 10, 0, 30), 'envelope-v204': (10, 6, 4, 10), 'fronteira': (102, 102, 0, 191), 'inv-trans': (292, 291, 1, 515), 'limiar-D': (6, 5, 1, 12), 'regular': (467, 457, 10, 685)} cresc [55] trans [99] err [(50000.0, 3931)] rotas [({'3': 1000}, [2.0, 11.2, 18.1, 30.8])]
+10nm {'crescimento': (46, 46, 0, 92), 'degenerado': (10, 10, 0, 31), 'envelope-v204': (0, 0, 0, 0), 'fronteira': (87, 87, 0, 173), 'inv-trans': (235, 235, 0, 443), 'limiar-D': (4, 3, 1, 9), 'regular': (345, 339, 6, 508)} cresc [34] trans [51] err [(5000.0, 3931)] rotas [({'3': 281, '4': 719}, [2.0, 11.17, 18.07, 30.87])]
+1nm {'crescimento': (31, 31, 0, 62), 'degenerado': (10, 10, 0, 27), 'envelope-v204': (0, 0, 0, 0), 'fronteira': (67, 62, 5, 127), 'inv-trans': (180, 167, 13, 334), 'limiar-D': (5, 5, 0, 11), 'regular': (202, 196, 6, 305)} cresc [23] trans [62] err [(500.0, 3931)] rotas [({'4': 1000}, [2.0, 11.168, 18.07, 30.865])]
+100pm {'crescimento': (16, 16, 0, 32), 'degenerado': (11, 10, 1, 31), 'envelope-v204': (0, 0, 0, 0), 'fronteira': (53, 53, 0, 106), 'inv-trans': (119, 114, 5, 232), 'limiar-D': (0, 0, 0, 0), 'regular': (68, 57, 11, 112)} cresc [12] trans [32] err [(50.0, 3931)] rotas [({'4': 1000}, [2.0, 11.1677, 18.0702, 30.8652])]
+10pm {'crescimento': (16, 16, 0, 32), 'degenerado': (7, 7, 0, 25), 'envelope-v204': (0, 0, 0, 0), 'fronteira': (31, 31, 0, 65), 'inv-trans': (65, 65, 0, 135), 'limiar-D': (0, 0, 0, 0), 'regular': (8, 5, 3, 8)} cresc [12] trans [27] err [(5.0, 3931)] rotas [({'4': 633, '1': 367}, [2.0, 11.16765, 18.07022, 30.86521])]
+1pm {'crescimento': (0, 0, 0, 0), 'degenerado': (5, 5, 0, 15), 'envelope-v204': (0, 0, 0, 0), 'fronteira': (18, 18, 0, 36), 'inv-trans': (36, 36, 0, 72), 'limiar-D': (0, 0, 0, 0), 'regular': (1, 0, 1, 1)} cresc [0] trans [0] err [(0.5, 3931)] rotas [({'1': 855, '2': 145}, [2.0, 11.167653, 18.070216, 30.86521])]
+politicas A: ['ne', 'piso']
+{'kind': 'A-fronteira-por-delta', 'grade': '100nm', 'classe': 'delta=0', 'n': 39, 'difere': 6}
+{'kind': 'A-fronteira-por-delta', 'grade': '100nm', 'classe': 'subquantum', 'n': 252, 'difere': 227}
+{'kind': 'A-fronteira-por-delta', 'grade': '100pm', 'classe': 'acima_meio_quantum', 'n': 114, 'difere': 1}
+{'kind': 'A-fronteira-por-delta', 'grade': '100pm', 'classe': 'delta=0', 'n': 39, 'difere': 1}
+{'kind': 'A-fronteira-por-delta', 'grade': '100pm', 'classe': 'subquantum', 'n': 138, 'difere': 135}
+{'kind': 'A-fronteira-por-delta', 'grade': '10nm', 'classe': 'acima_meio_quantum', 'n': 30}
+{'kind': 'A-fronteira-por-delta', 'grade': '10nm', 'classe': 'delta=0', 'n': 39, 'difere': 1}
+{'kind': 'A-fronteira-por-delta', 'grade': '10nm', 'classe': 'subquantum', 'n': 222, 'difere': 212}
+{'kind': 'A-fronteira-por-delta', 'grade': '10pm', 'classe': 'acima_meio_quantum', 'n': 150}
+{'kind': 'A-fronteira-por-delta', 'grade': '10pm', 'classe': 'delta=0', 'n': 39}
+{'kind': 'A-fronteira-por-delta', 'grade': '10pm', 'classe': 'subquantum', 'n': 102, 'difere': 90}
+{'kind': 'A-fronteira-por-delta', 'grade': '1nm', 'classe': 'acima_meio_quantum', 'n': 66}
+{'kind': 'A-fronteira-por-delta', 'grade': '1nm', 'classe': 'delta=0', 'n': 39, 'difere': 4}
+{'kind': 'A-fronteira-por-delta', 'grade': '1nm', 'classe': 'subquantum', 'n': 186, 'difere': 161}
+{'kind': 'A-fronteira-por-delta', 'grade': '1pm', 'classe': 'acima_meio_quantum', 'n': 201}
+{'kind': 'A-fronteira-por-delta', 'grade': '1pm', 'classe': 'delta=0', 'n': 39}
+{'kind': 'A-fronteira-por-delta', 'grade': '1pm', 'classe': 'subquantum', 'n': 51, 'difere': 51}
+{'kind': 'A-fronteira-por-delta', 'grade': '1um', 'classe': 'delta=0', 'n': 39, 'difere': 5}
+{'kind': 'A-fronteira-por-delta', 'grade': '1um', 'classe': 'subquantum', 'n': 252, 'difere': 230}
+{'kind': 'A-convergencia', 'familia': 'degenerado', 'grade_mais_fina_divergente': '100pm', 'casos': 6}
+{'kind': 'A-convergencia', 'familia': 'degenerado', 'grade_mais_fina_divergente': '10pm', 'casos': 10}
+{'kind': 'A-convergencia', 'familia': 'degenerado', 'grade_mais_fina_divergente': '1nm', 'casos': 1}
+{'kind': 'A-convergencia', 'familia': 'degenerado', 'grade_mais_fina_divergente': '1pm', 'casos': 15}
+{'kind': 'A-convergencia', 'familia': 'degenerado', 'grade_mais_fina_divergente': 'nenhuma', 'casos': 13}
+{'kind': 'A-convergencia', 'familia': 'envelope-v204', 'grade_mais_fina_divergente': '100nm', 'casos': 10}
+{'kind': 'A-convergencia', 'familia': 'envelope-v204', 'grade_mais_fina_divergente': '1um', 'casos': 129}
+{'kind': 'A-convergencia', 'familia': 'envelope-v204', 'grade_mais_fina_divergente': 'nenhuma', 'casos': 861}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '100nm', 'casos': 37}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '100pm', 'casos': 37}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '10nm', 'casos': 41}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '10pm', 'casos': 33}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '1nm', 'casos': 31}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '1pm', 'casos': 36}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': '1um', 'casos': 5}
+{'kind': 'A-convergencia', 'familia': 'fronteira', 'grade_mais_fina_divergente': 'nenhuma', 'casos': 8}
+{'kind': 'A-convergencia', 'familia': 'limiar-D', 'grade_mais_fina_divergente': '100nm', 'casos': 2}
+{'kind': 'A-convergencia', 'familia': 'limiar-D', 'grade_mais_fina_divergente': '10nm', 'casos': 1}
+{'kind': 'A-convergencia', 'familia': 'limiar-D', 'grade_mais_fina_divergente': '1nm', 'casos': 11}
+{'kind': 'A-convergencia', 'familia': 'limiar-D', 'grade_mais_fina_divergente': '1um', 'casos': 1}
+{'kind': 'A-convergencia', 'familia': 'limiar-D', 'grade_mais_fina_divergente': 'nenhuma', 'casos': 3}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '100nm', 'casos': 179}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '100pm', 'casos': 104}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '10nm', 'casos': 202}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '10pm', 'casos': 8}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '1nm', 'casos': 196}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '1pm', 'casos': 1}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': '1um', 'casos': 215}
+{'kind': 'A-convergencia', 'familia': 'regular', 'grade_mais_fina_divergente': 'nenhuma', 'casos': 495}
+{'kind': 'A-aabb', 'falsos_positivos_por_grade': {'1um': 1235, '100nm': 1288, '10nm': 1372, '1nm': 1650, '100pm': 1758, '10pm': 1952, '1pm': 2000}}
+sub ('100nm', 'abs') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 33}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'nunca_toca': 2})]
+sub ('100nm', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'nunca_toca': 2})]
+sub ('100pm', 'abs') [('r=2um|d=300fm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 147}), ('r=2um|d=37pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=2um|d=3pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 21}), ('r=2um|d=7/3nm', {'n': 2, 'igual': 2}), ('r=50nm|d=300fm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 23}), ('r=50nm|d=37pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=50nm|d=3pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 17}), ('r=50nm|d=7/3nm', {'n': 2, 'igual': 2})]
+sub ('100pm', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2})]
+sub ('10nm', 'abs') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 1, 'atrasa': 1, 'passos_depois_max': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 84}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 4})]
+sub ('10nm', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'nunca_toca': 2})]
+sub ('10pm', 'abs') [('r=2um|d=300fm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 30}), ('r=2um|d=37pm', {'n': 2, 'igual': 2}), ('r=2um|d=3pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 3}), ('r=2um|d=7/3nm', {'n': 2, 'igual': 2}), ('r=50nm|d=300fm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 27}), ('r=50nm|d=37pm', {'n': 2, 'igual': 2}), ('r=50nm|d=3pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'igual': 2})]
+sub ('10pm', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'antecipa': 2, 'passos_antes_max': 11}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'igual': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'antecipa': 2, 'passos_antes_max': 11}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'igual': 2})]
+sub ('1nm', 'abs') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 25}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'igual': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 19}), ('r=50nm|d=3pm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 27}), ('r=50nm|d=7/3nm', {'n': 2, 'igual': 2})]
+sub ('1nm', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 25}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 25})]
+sub ('1pm', 'abs') [('r=2um|d=300fm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=2um|d=37pm', {'n': 2, 'igual': 2}), ('r=2um|d=3pm', {'n': 2, 'igual': 2}), ('r=2um|d=7/3nm', {'n': 2, 'igual': 2}), ('r=50nm|d=300fm', {'n': 2, 'atrasa': 2, 'passos_depois_max': 2}), ('r=50nm|d=37pm', {'n': 2, 'igual': 2}), ('r=50nm|d=3pm', {'n': 2, 'igual': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'igual': 2})]
+sub ('1pm', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'igual': 2}), ('r=2um|d=3pm', {'n': 2, 'igual': 2}), ('r=2um|d=7/3nm', {'n': 2, 'igual': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'igual': 2}), ('r=50nm|d=3pm', {'n': 2, 'igual': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'igual': 2})]
+sub ('1um', 'abs') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'nunca_toca': 1, 'atrasa': 1, 'passos_depois_max': 54}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'nunca_toca': 2})]
+sub ('1um', 'inc') [('r=2um|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=2um|d=7/3nm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=300fm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=37pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=3pm', {'n': 2, 'nunca_toca': 2}), ('r=50nm|d=7/3nm', {'n': 2, 'nunca_toca': 2})]
+## B
+('1fs', 'ne-dur') {'disparo_antecipado': 252, 'empates_fabricados': 3, 'inversoes': 0, 'sobreposicao_muda': 2, 'disparo_atrasado': 193, 'capacidade_entrada': 1, 'disparos_divergem': 1} errmax_s 3.285714285714286e-15
+('1fs', 'ne-fim') {'disparo_antecipado': 252, 'empates_fabricados': 3, 'inversoes': 0, 'sobreposicao_muda': 2, 'disparo_atrasado': 193, 'capacidade_entrada': 1, 'disparos_divergem': 1} errmax_s 3.285714285714286e-15
+('1fs', 'piso') {'disparo_antecipado': 460, 'empates_fabricados': 2, 'inversoes': 0, 'sobreposicao_muda': 0, 'capacidade_entrada': 1} errmax_s 9.285714285714285e-15
+('1fs', 'teto') {'disparo_atrasado': 459, 'empates_fabricados': 2, 'inversoes': 0, 'sobreposicao_muda': 1, 'capacidade_entrada': 1, 'disparos_divergem': 1} errmax_s 6.428571428571429e-15
+('1ms', 'ne-dur') {'falha_ZeroRefractory': 164, 'disparos_divergem': 167, 'janela_zerada': 2706, 'empates_fabricados': 208874, 'inversoes': 5867, 'sobreposicao_muda': 32166, 'disparo_antecipado': 14, 'falha_ZeroDuration': 32} errmax_s 0.0001
+('1ms', 'ne-fim') {'falha_ZeroRefractory': 164, 'disparos_divergem': 167, 'janela_zerada': 2271, 'empates_fabricados': 218984, 'inversoes': 0, 'sobreposicao_muda': 28337, 'disparo_antecipado': 14, 'falha_ZeroDuration': 32} errmax_s 0.0001
+('1ms', 'piso') {'falha_ZeroRefractory': 164, 'disparos_divergem': 165, 'janela_zerada': 2780, 'empates_fabricados': 282865, 'inversoes': 0, 'sobreposicao_muda': 29677, 'disparo_antecipado': 16, 'falha_ZeroDuration': 32} errmax_s 0.000999999999999
+('1ms', 'teto') {'falha_ZeroDuration': 193, 'disparos_divergem': 162, 'janela_zerada': 2714, 'empates_fabricados': 282622, 'inversoes': 0, 'sobreposicao_muda': 29681, 'disparo_atrasado': 14} errmax_s 0.000999999999999
+('1ns', 'ne-dur') {'disparo_antecipado': 258, 'empates_fabricados': 101, 'inversoes': 0, 'sobreposicao_muda': 20, 'disparo_atrasado': 193, 'disparos_divergem': 17, 'falha_ZeroDuration': 12, 'janela_zerada': 24} errmax_s 3.2857142857142855e-09
+('1ns', 'ne-fim') {'disparo_antecipado': 258, 'empates_fabricados': 101, 'inversoes': 0, 'sobreposicao_muda': 20, 'disparo_atrasado': 193, 'disparos_divergem': 17, 'falha_ZeroDuration': 12, 'janela_zerada': 24} errmax_s 3.2857142857142855e-09
+('1ns', 'piso') {'disparo_antecipado': 469, 'empates_fabricados': 90, 'inversoes': 0, 'sobreposicao_muda': 8, 'disparos_divergem': 13, 'falha_ZeroDuration': 12, 'janela_zerada': 24} errmax_s 9.285714285714286e-09
+('1ns', 'teto') {'disparo_atrasado': 465, 'empates_fabricados': 90, 'inversoes': 0, 'sobreposicao_muda': 19, 'disparos_divergem': 10, 'falha_ZeroDuration': 12, 'janela_zerada': 24} errmax_s 6.428571428571429e-09
+('1ps', 'ne-dur') {'disparo_atrasado': 206, 'empates_fabricados': 56, 'inversoes': 0, 'sobreposicao_muda': 13, 'disparo_antecipado': 241, 'disparos_divergem': 11, 'capacidade_entrada': 1, 'falha_ZeroDuration': 6, 'janela_zerada': 12} errmax_s 3.2857142857142857e-12
+('1ps', 'ne-fim') {'disparo_atrasado': 206, 'empates_fabricados': 56, 'inversoes': 0, 'sobreposicao_muda': 12, 'disparo_antecipado': 241, 'disparos_divergem': 11, 'capacidade_entrada': 1, 'falha_ZeroDuration': 6, 'janela_zerada': 12} errmax_s 3.2857142857142857e-12
+('1ps', 'piso') {'disparo_antecipado': 466, 'empates_fabricados': 48, 'inversoes': 0, 'sobreposicao_muda': 5, 'disparos_divergem': 6, 'capacidade_entrada': 1, 'falha_ZeroDuration': 6, 'janela_zerada': 12} errmax_s 6.428571428571428e-12
+('1ps', 'teto') {'disparo_atrasado': 461, 'empates_fabricados': 48, 'inversoes': 0, 'sobreposicao_muda': 13, 'disparos_divergem': 8, 'capacidade_entrada': 1, 'falha_ZeroDuration': 6, 'janela_zerada': 12} errmax_s 9.285714285714286e-12
+('1us', 'ne-dur') {'disparo_atrasado': 227, 'disparo_antecipado': 257, 'empates_fabricados': 642, 'inversoes': 6, 'sobreposicao_muda': 148, 'disparos_divergem': 42, 'falha_ZeroRefractory': 17, 'janela_zerada': 79, 'falha_ZeroDuration': 18} errmax_s 3.577142857142857e-06
+('1us', 'ne-fim') {'disparo_atrasado': 227, 'disparo_antecipado': 260, 'empates_fabricados': 647, 'inversoes': 0, 'sobreposicao_muda': 145, 'disparos_divergem': 41, 'falha_ZeroRefractory': 17, 'janela_zerada': 79, 'falha_ZeroDuration': 18} errmax_s 3.577142857142857e-06
+('1us', 'piso') {'disparo_antecipado': 474, 'empates_fabricados': 648, 'inversoes': 0, 'sobreposicao_muda': 135, 'disparos_divergem': 40, 'falha_ZeroRefractory': 17, 'janela_zerada': 79, 'falha_ZeroDuration': 18} errmax_s 8.148285714285714e-06
+('1us', 'teto') {'disparo_atrasado': 450, 'empates_fabricados': 583, 'inversoes': 0, 'sobreposicao_muda': 144, 'disparos_divergem': 41, 'falha_ZeroDuration': 34, 'janela_zerada': 61} errmax_s 5.288e-06
+fam 1fs {'aleatorio': (204, 191, 0, 0, None), 'contrato': (2, 0, 0, 0, None), 'contrato-fronteira': (15, 1, 0, 0, None), 'denso': (14, 0, 0, 0, None), 'esparso': (3, 0, 0, 0, None), 'horizonte': (5, 1, 0, 0, None), 'meio-quantum': (0, 0, 0, 0, None), 'quase-simultaneos': (0, 0, 0, 0, None), 'simultaneos': (9, 0, 0, 0, None)}
+fam 1ms {'aleatorio': (0, 0, 0, 0, None), 'contrato': (0, 0, 0, 0, None), 'contrato-fronteira': (5, 0, 0, 0, None), 'denso': (0, 0, 0, 0, None), 'esparso': (0, 0, 0, 0, None), 'horizonte': (0, 0, 0, 0, None), 'meio-quantum': (0, 0, 0, 0, None), 'quase-simultaneos': (0, 0, 0, 0, None), 'simultaneos': (9, 0, 0, 0, None)}
+fam 1ns {'aleatorio': (204, 191, 0, 0, None), 'contrato': (2, 0, 0, 0, None), 'contrato-fronteira': (20, 1, 0, 0, None), 'denso': (14, 0, 0, 0, None), 'esparso': (3, 0, 0, 0, None), 'horizonte': (6, 1, 0, 0, None), 'meio-quantum': (0, 0, 0, 0, None), 'quase-simultaneos': (0, 0, 0, 0, None), 'simultaneos': (9, 0, 0, 0, None)}
+fam 1ps {'aleatorio': (191, 204, 0, 0, None), 'contrato': (2, 0, 0, 0, None), 'contrato-fronteira': (17, 1, 0, 0, None), 'denso': (14, 0, 0, 0, None), 'esparso': (3, 0, 0, 0, None), 'horizonte': (5, 1, 0, 0, None), 'meio-quantum': (0, 0, 0, 0, None), 'quase-simultaneos': (0, 0, 0, 0, None), 'simultaneos': (9, 0, 0, 0, None)}
+fam 1us {'aleatorio': (216, 217, 0, 0, None), 'contrato': (2, 0, 0, 0, None), 'contrato-fronteira': (19, 1, 0, 0, None), 'denso': (5, 8, 0, 0, None), 'esparso': (3, 0, 0, 0, None), 'horizonte': (6, 1, 0, 0, None), 'meio-quantum': (0, 0, 0, 0, None), 'quase-simultaneos': (0, 0, 0, 0, None), 'simultaneos': (9, 0, 0, 0, None)}
+keys B ['capacidade_entrada', 'disparo_antecipado', 'disparo_atrasado', 'disparos_divergem', 'empates_fabricados', 'erro_disparo_s', 'falha_ZeroDuration', 'falha_ZeroRefractory', 'familia', 'grade', 'inversoes', 'janela_zerada', 'kind', 'n', 'politica', 'sobreposicao_muda']
+{'kind': 'B-horizonte', 'grade': '1us', 'politica': 'ne-fim', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1us', 'politica': 'ne-dur', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1ns', 'politica': 'ne-fim', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1ns', 'politica': 'ne-dur', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1ps', 'politica': 'ne-fim', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1ps', 'politica': 'ne-fim', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1ps', 'politica': 'ne-dur', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1ps', 'politica': 'ne-dur', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1ps', 'politica': 'teto', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1ps', 'politica': 'piso', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1fs', 'politica': 'ne-fim', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1fs', 'politica': 'ne-fim', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1fs', 'politica': 'ne-dur', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1fs', 'politica': 'ne-dur', 'cenario': 'b:hor:1s+1/3us', 'capacidade': False, 'origem_alinhada': False, 'relativo_igual': False}
+{'kind': 'B-horizonte', 'grade': '1fs', 'politica': 'teto', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+{'kind': 'B-horizonte', 'grade': '1fs', 'politica': 'piso', 'cenario': 'b:hor:1ano', 'capacidade': True, 'origem_alinhada': True, 'relativo_igual': None}
+## C
+('100nm', '1ns', 'arred') 13350 antFis 3490 antQ 5288 nulo 3921 inc 134 err -526.56 12.33 24600.0 part (37, 48, 24633)
+('100nm', '1ns', 'duas') 13350 antFis 4482 antQ 6366 nulo 3921 inc 134 err -32050.81 6.0 24600.0 part (38, 48, 32100)
+('100nm', '1ns', 'f64') 13350 antFis 2417 antQ - nulo 3921 inc 118 err -485.56 28.11 24600.0 part (40, 48, 24633)
+('100nm', '1ns', 'f64-acum') 13350 antFis 2957 antQ - nulo 3921 inc 147 err -524.56 10.65 24600.0 part (32, 48, 24633)
+('100nm', '1ns', 'piso') 13350 antFis 5339 antQ 9979 nulo 3921 inc 133 err -602.54 2.55 24600.0 part (38, 48, 24634)
+('100nm', '1ns', 'teto') 13350 antFis 2417 antQ - nulo 3921 inc 118 err -485.56 28.11 24600.0 part (40, 48, 24633)
+('100nm', '1ns', 'teto-sub') 13350 antFis 2956 antQ - nulo 3921 inc 120 err -524.56 10.69 24600.0 part (32, 48, 24633)
+('100pm', '1fs', 'arred') 13350 antFis 3950 antQ 6040 nulo 315 inc 106 err -647909.48 1.92 1163887.07 part (35, 48, 704628)
+('100pm', '1fs', 'duas') 13350 antFis 4815 antQ 5620 nulo 315 inc 156 err -32050807.57 0.0 49192431.12 part (34, 48, 50000000)
+('100pm', '1fs', 'f64') 13350 antFis 3063 antQ - nulo 315 inc 96 err -647884.48 16.7 1163940.07 part (40, 48, 704961)
+('100pm', '1fs', 'f64-acum') 13350 antFis 3065 antQ 4 nulo 315 inc 167 err -647909.48 0.64 1163890.07 part (27, 48, 704585)
+('100pm', '1fs', 'piso') 13350 antFis 5948 antQ 10208 nulo 315 inc 104 err -647936.48 0.0 1163841.07 part (35, 48, 704295)
+('100pm', '1fs', 'teto') 13350 antFis 3063 antQ - nulo 315 inc 96 err -647884.48 16.7 1163940.07 part (40, 48, 704961)
+('100pm', '1fs', 'teto-sub') 13350 antFis 3065 antQ - nulo 315 inc 96 err -647909.48 0.7 1163890.07 part (27, 48, 704585)
+('100pm', '1ms', 'arred') 13350 antFis 13342 antQ 13262 nulo 12831 inc - err -1.73 -0.0 1.27 part (5, 48, 3)
+('100pm', '1ms', 'duas') 13350 antFis 81 antQ 1 nulo 315 inc - err -0.0 44.82 1000.0 part (48, 48, 999)
+('100pm', '1ms', 'f64') 13350 antFis 81 antQ - nulo 315 inc - err -0.0 44.82 1000.0 part (48, 48, 999)
+('100pm', '1ms', 'f64-acum') 13350 antFis 81 antQ - nulo 12435 inc 5 err -0.0 1.0 1.0 part (2, 48, 1)
+('100pm', '1ms', 'piso') 13350 antFis 13347 antQ 13267 nulo 12836 inc - err -1.73 -0.0 0.0 part (4, 48, 1)
+('100pm', '1ms', 'teto') 13350 antFis 81 antQ - nulo 315 inc - err -0.0 44.82 1000.0 part (48, 48, 999)
+('100pm', '1ms', 'teto-sub') 13350 antFis 81 antQ - nulo 12430 inc - err -0.0 1.0 1.0 part (2, 48, 1)
+('100pm', '1ns', 'arred') 13350 antFis 5202 antQ 5623 nulo 778 inc 19 err -474.36 0.0 428.57 part (48, 48, 500)
+('100pm', '1ns', 'duas') 13350 antFis 84 antQ 363 nulo 315 inc - err -0.07 15.98 950.0 part (48, 48, 950)
+('100pm', '1ns', 'f64') 13350 antFis 82 antQ - nulo 315 inc - err -0.05 17.7 950.0 part (48, 48, 950)
+('100pm', '1ns', 'f64-acum') 13350 antFis 207 antQ - nulo 876 inc 205 err -0.52 0.48 1.86 part (9, 48, 1)
+('100pm', '1ns', 'piso') 13350 antFis 12075 antQ 12020 nulo 1415 inc - err -857.14 -16.76 0.04 part (48, 48, 857)
+('100pm', '1ns', 'teto') 13350 antFis 82 antQ - nulo 315 inc - err -0.05 17.7 950.0 part (48, 48, 950)
+('100pm', '1ns', 'teto-sub') 13350 antFis 185 antQ - nulo 875 inc 36 err -0.52 0.5 1.86 part (15, 48, 1)
+('100pm', '1ps', 'arred') 13350 antFis 4648 antQ 5758 nulo 315 inc 236 err -649.24 0.0 1162.43 part (28, 48, 666)
+('100pm', '1ps', 'duas') 13350 antFis 4522 antQ 5129 nulo 315 inc 165 err -32050.81 0.0 49192.43 part (34, 48, 50000)
+('100pm', '1ps', 'f64') 13350 antFis 1973 antQ - nulo 315 inc 104 err -619.24 13.71 1497.31 part (40, 48, 1497)
+('100pm', '1ps', 'f64-acum') 13350 antFis 2942 antQ - nulo 315 inc 177 err -647.24 0.57 1164.43 part (23, 48, 705)
+('100pm', '1ps', 'piso') 13350 antFis 8342 antQ 10208 nulo 315 inc 206 err -879.88 -3.89 1111.43 part (32, 48, 879)
+('100pm', '1ps', 'teto') 13350 antFis 1973 antQ - nulo 315 inc 104 err -619.24 13.71 1497.31 part (40, 48, 1497)
+('100pm', '1ps', 'teto-sub') 13350 antFis 2941 antQ - nulo 315 inc 107 err -647.24 0.57 1164.43 part (23, 48, 705)
+('100pm', '1us', 'arred') 13350 antFis 11432 antQ 11489 nulo 9198 inc 8 err -428.57 -0.53 267.95 part (37, 48, 430)
+('100pm', '1us', 'duas') 13350 antFis 81 antQ 134 nulo 315 inc - err -0.0 32.5 999.95 part (48, 48, 999)
+('100pm', '1us', 'f64') 13350 antFis 81 antQ - nulo 315 inc - err -0.0 32.89 999.95 part (48, 48, 999)
+('100pm', '1us', 'f64-acum') 13350 antFis 81 antQ - nulo 8740 inc 69 err -0.0 0.64 1.0 part (6, 48, 1)
+('100pm', '1us', 'piso') 13350 antFis 13069 antQ 12995 nulo 10341 inc - err -742.31 -1.37 0.0 part (35, 48, 742)
+('100pm', '1us', 'teto') 13350 antFis 81 antQ - nulo 315 inc - err -0.0 32.89 999.95 part (48, 48, 999)
+('100pm', '1us', 'teto-sub') 13350 antFis 81 antQ - nulo 8730 inc 5 err -0.0 0.64 1.0 part (9, 48, 1)
+('10nm', '1ns', 'arred') 13350 antFis 4064 antQ 6630 nulo 822 inc 141 err -330.0 1.71 2232.5 part (42, 48, 2227)
+('10nm', '1ns', 'duas') 13350 antFis 2884 antQ 3166 nulo 822 inc 52 err -3330.0 6.67 2800.0 part (44, 48, 3340)
+('10nm', '1ns', 'f64') 13350 antFis 870 antQ - nulo 822 inc 46 err -24.0 19.03 2566.5 part (44, 48, 2560)
+('10nm', '1ns', 'f64-acum') 13350 antFis 2198 antQ - nulo 1083 inc 195 err -55.28 0.86 2280.5 part (32, 48, 2274)
+('10nm', '1ns', 'piso') 13350 antFis 9901 antQ 11610 nulo 1556 inc 89 err -650.0 -6.5 2232.5 part (43, 48, 2233)
+('10nm', '1ns', 'teto') 13350 antFis 870 antQ - nulo 822 inc 46 err -24.0 19.03 2566.5 part (44, 48, 2560)
+('10nm', '1ns', 'teto-sub') 13350 antFis 2190 antQ - nulo 1083 inc 150 err -55.28 0.88 2280.5 part (32, 48, 2274)
+('10pm', '1ns', 'arred') 13350 antFis 5616 antQ 5853 nulo 813 inc 25 err -474.36 0.0 428.57 part (48, 48, 500)
+('10pm', '1ns', 'duas') 13350 antFis 7 antQ 155 nulo 21 inc - err -0.0 17.33 950.0 part (48, 48, 950)
+('10pm', '1ns', 'f64') 13350 antFis 6 antQ - nulo 21 inc - err -0.0 19.0 950.0 part (48, 48, 950)
+('10pm', '1ns', 'f64-acum') 13350 antFis 16 antQ 2 nulo 869 inc 282 err -0.01 0.44 1.05 part (7, 48, 1)
+('10pm', '1ns', 'piso') 13350 antFis 12101 antQ 12095 nulo 1418 inc - err -857.14 -17.1 0.0 part (48, 48, 857)
+('10pm', '1ns', 'teto') 13350 antFis 6 antQ - nulo 21 inc - err -0.0 19.0 950.0 part (48, 48, 950)
+('10pm', '1ns', 'teto-sub') 13350 antFis 16 antQ - nulo 868 inc 91 err -0.01 0.46 1.05 part (16, 48, 1)
+('10pm', '1ps', 'arred') 13350 antFis 5078 antQ 5259 nulo 21 inc 204 err -488.96 0.0 459.62 part (35, 48, 500)
+('10pm', '1ps', 'duas') 13350 antFis 2008 antQ 2103 nulo 21 inc 109 err -3340.0 5.14 4120.12 part (43, 48, 4130)
+('10pm', '1ps', 'f64') 13350 antFis 516 antQ 5 nulo 21 inc 82 err -24.25 14.0 994.67 part (43, 48, 999)
+('10pm', '1ps', 'f64-acum') 13350 antFis 2734 antQ 6 nulo 74 inc 275 err -49.48 0.29 78.58 part (13, 48, 22)
+('10pm', '1ps', 'piso') 13350 antFis 10514 antQ 10819 nulo 127 inc 125 err -879.88 -10.83 36.41 part (40, 48, 879)
+('10pm', '1ps', 'teto') 13350 antFis 516 antQ - nulo 21 inc 81 err -24.25 14.0 994.67 part (44, 48, 999)
+('10pm', '1ps', 'teto-sub') 13350 antFis 2731 antQ - nulo 74 inc 194 err -49.48 0.29 78.58 part (15, 48, 22)
+('10pm', '1us', 'arred') 13350 antFis 11433 antQ 11469 nulo 9199 inc 8 err -428.57 -0.53 267.95 part (37, 48, 430)
+('10pm', '1us', 'duas') 13350 antFis 6 antQ 42 nulo 21 inc - err -0.0 33.94 999.95 part (48, 48, 999)
+('10pm', '1us', 'f64') 13350 antFis 6 antQ - nulo 21 inc - err -0.0 34.29 999.95 part (48, 48, 999)
+('10pm', '1us', 'f64-acum') 13350 antFis 6 antQ 2 nulo 8739 inc 104 err -0.0 0.63 1.0 part (4, 48, 1)
+('10pm', '1us', 'piso') 13350 antFis 13076 antQ 13070 nulo 10342 inc - err -742.31 -1.37 0.0 part (35, 48, 742)
+('10pm', '1us', 'teto') 13350 antFis 6 antQ - nulo 21 inc - err -0.0 34.29 999.95 part (48, 48, 999)
+('10pm', '1us', 'teto-sub') 13350 antFis 6 antQ - nulo 8721 inc 6 err -0.0 0.65 1.0 part (12, 48, 1)
+('1nm', '1ns', 'arred') 13350 antFis 5141 antQ 5586 nulo 762 inc 75 err -474.36 0.0 428.57 part (42, 48, 500)
+('1nm', '1ns', 'duas') 13350 antFis 1479 antQ 1674 nulo 390 inc 51 err -200.0 7.71 950.0 part (42, 48, 950)
+('1nm', '1ns', 'f64') 13350 antFis 268 antQ - nulo 390 inc 47 err -1.07 16.0 950.0 part (44, 48, 950)
+('1nm', '1ns', 'f64-acum') 13350 antFis 701 antQ - nulo 874 inc 200 err -4.1 0.55 277.0 part (24, 48, 276)
+('1nm', '1ns', 'piso') 13350 antFis 11735 antQ 11548 nulo 1382 inc 49 err -857.14 -15.2 0.94 part (44, 48, 857)
+('1nm', '1ns', 'teto') 13350 antFis 268 antQ - nulo 390 inc 47 err -1.07 16.0 950.0 part (44, 48, 950)
+('1nm', '1ns', 'teto-sub') 13350 antFis 684 antQ - nulo 865 inc 86 err -4.1 0.57 277.0 part (26, 48, 276)
+('1nm', '1ps', 'arred') 13350 antFis 3778 antQ 5764 nulo 390 inc 139 err -4791.56 6.91 276138.0 part (37, 48, 276138)
+('1nm', '1ps', 'duas') 13350 antFis 4119 antQ 4862 nulo 390 inc 93 err -200000.0 4.57 334000.0 part (36, 48, 334000)
+('1nm', '1ps', 'f64') 13350 antFis 2127 antQ - nulo 390 inc 88 err -4749.56 30.0 276805.0 part (40, 48, 276804)
+('1nm', '1ps', 'f64-acum') 13350 antFis 2362 antQ - nulo 390 inc 146 err -4790.56 1.0 276281.0 part (27, 48, 276280)
+('1nm', '1ps', 'piso') 13350 antFis 5361 antQ 10458 nulo 390 inc 138 err -4836.56 0.0 276138.0 part (37, 48, 276138)
+('1nm', '1ps', 'teto') 13350 antFis 2127 antQ - nulo 390 inc 88 err -4749.56 30.0 276805.0 part (40, 48, 276804)
+('1nm', '1ps', 'teto-sub') 13350 antFis 2362 antQ - nulo 390 inc 88 err -4790.56 1.0 276281.0 part (27, 48, 276280)
+('1nm', '1us', 'arred') 13350 antFis 11529 antQ 11544 nulo 9231 inc 8 err -428.57 -0.56 267.95 part (37, 48, 430)
+('1nm', '1us', 'duas') 13350 antFis 126 antQ 1 nulo 390 inc - err -0.0 32.5 999.95 part (48, 48, 999)
+('1nm', '1us', 'f64') 13350 antFis 126 antQ - nulo 390 inc - err -0.0 32.5 999.95 part (48, 48, 999)
+('1nm', '1us', 'f64-acum') 13350 antFis 126 antQ - nulo 8736 inc 65 err -0.0 0.63 1.2 part (6, 48, 1)
+('1nm', '1us', 'piso') 13350 antFis 13069 antQ 12950 nulo 10340 inc - err -742.31 -1.37 0.0 part (36, 48, 742)
+('1nm', '1us', 'teto') 13350 antFis 126 antQ - nulo 390 inc - err -0.0 32.5 999.95 part (48, 48, 999)
+('1nm', '1us', 'teto-sub') 13350 antFis 126 antQ - nulo 8727 inc 7 err -0.0 0.64 1.2 part (9, 48, 1)
+('1pm', '1fs', 'arred') 13350 antFis 4502 antQ 4812 nulo 3 inc 335 err -1418.93 0.0 666.67 part (32, 48, 500)
+('1pm', '1fs', 'duas') 13350 antFis 4320 antQ 4405 nulo 3 inc 195 err -333000.0 0.0 333666.67 part (40, 48, 334000)
+('1pm', '1fs', 'f64') 13350 antFis 1799 antQ 5 nulo 3 inc 152 err -1418.93 9.0 1266.67 part (39, 48, 999)
+('1pm', '1fs', 'f64-acum') 13350 antFis 2280 antQ 19 nulo 3 inc 254 err -1418.93 0.3 682.67 part (14, 48, 222)
+('1pm', '1fs', 'piso') 13350 antFis 8615 antQ 10226 nulo 3 inc 311 err -1421.93 -10.0 665.67 part (32, 48, 994)
+('1pm', '1fs', 'teto') 13350 antFis 1799 antQ - nulo 3 inc 151 err -1418.93 9.0 1266.67 part (40, 48, 999)
+('1pm', '1fs', 'teto-sub') 13350 antFis 2280 antQ - nulo 3 inc 151 err -1418.93 0.33 682.67 part (16, 48, 222)
+('1pm', '1ns', 'arred') 13350 antFis 5479 antQ 5897 nulo 780 inc 22 err -474.36 0.0 428.57 part (48, 48, 500)
+('1pm', '1ns', 'duas') 13350 antFis 3 antQ 362 nulo 3 inc - err -0.0 17.14 950.0 part (48, 48, 950)
+('1pm', '1ns', 'f64') 13350 antFis 3 antQ - nulo 3 inc - err -0.0 19.13 950.0 part (48, 48, 950)
+('1pm', '1ns', 'f64-acum') 13350 antFis 3 antQ 8 nulo 867 inc 235 err -0.0 0.47 1.0 part (5, 48, 1)
+('1pm', '1ns', 'piso') 13350 antFis 12079 antQ 12098 nulo 1416 inc - err -857.14 -17.0 0.0 part (48, 48, 857)
+('1pm', '1ns', 'teto') 13350 antFis 3 antQ - nulo 3 inc - err -0.0 19.13 950.0 part (48, 48, 950)
+('1pm', '1ns', 'teto-sub') 13350 antFis 3 antQ - nulo 866 inc 55 err -0.0 0.5 1.0 part (12, 48, 1)
+('1um', '1ns', 'arred') 13350 antFis 3072 antQ 2758 nulo 6861 inc 51 err -1958.25 138.99 49032.0 part (36, 48, 48699)
+('1um', '1ns', 'duas') 13350 antFis 4027 antQ 5017 nulo 6861 inc 56 err -200000.0 54.96 267949.19 part (34, 48, 300000)
+('1um', '1ns', 'f64') 13350 antFis 2774 antQ - nulo 6861 inc 49 err -1951.25 144.98 49699.0 part (36, 48, 49365)
+('1um', '1ns', 'f64-acum') 13350 antFis 2795 antQ - nulo 6861 inc 68 err -1956.25 137.2 49121.0 part (32, 48, 48787)
+('1um', '1ns', 'piso') 13350 antFis 3489 antQ 7587 nulo 6861 inc 52 err -1960.25 130.64 49032.0 part (36, 48, 48699)
+('1um', '1ns', 'teto') 13350 antFis 2774 antQ - nulo 6861 inc 49 err -1951.25 144.98 49699.0 part (36, 48, 49365)
+('1um', '1ns', 'teto-sub') 13350 antFis 2795 antQ - nulo 6861 inc 49 err -1956.25 137.2 49121.0 part (32, 48, 48787)
+## D
+('100nm', '1fs') {'redes': 71, 'redes_divergentes': 15, 'upros': 1636, 'ligacao_difere': 15, 'disparos_ref': 534, 'disparos_grade': 531, 'fim_ok': 71, 'erro_max_ns': 247, 'uints_divergentes': 38, 'disparo_antecipado': 216}
+('100pm', '1fs') {'redes': 71, 'redes_divergentes': 7, 'upros': 1636, 'ligacao_difere': 9, 'disparos_ref': 534, 'disparos_grade': 529, 'fim_ok': 71, 'erro_max_ns': 0, 'disparo_antecipado': 235, 'uints_divergentes': 16}
+('100pm', '1ns') {'redes': 71, 'redes_divergentes': 10, 'upros': 1636, 'ligacao_difere': 9, 'disparos_ref': 534, 'disparos_grade': 528, 'fim_ok': 71, 'erro_max_ns': 7, 'disparo_antecipado': 27, 'uints_divergentes': 21}
+('100pm', '1ps') {'redes': 71, 'redes_divergentes': 10, 'upros': 1636, 'ligacao_difere': 9, 'disparos_ref': 534, 'disparos_grade': 526, 'fim_ok': 71, 'erro_max_ns': 0, 'disparo_antecipado': 234, 'uints_divergentes': 19}
+('100pm', '1us') {'redes': 71, 'redes_divergentes': 18, 'upros': 1636, 'ligacao_difere': 9, 'disparos_ref': 534, 'disparos_grade': 495, 'fim_ok': 71, 'erro_max_ns': 5650, 'uints_divergentes': 73, 'disparo_antecipado': 31}
+('10nm', '1fs') {'redes': 71, 'redes_divergentes': 14, 'upros': 1636, 'ligacao_difere': 15, 'disparos_ref': 534, 'disparos_grade': 530, 'fim_ok': 71, 'erro_max_ns': 28, 'disparo_antecipado': 249, 'uints_divergentes': 33}
+('10pm', '1fs') {'redes': 71, 'redes_divergentes': 5, 'upros': 1636, 'ligacao_difere': 6, 'disparos_ref': 534, 'disparos_grade': 531, 'fim_ok': 71, 'erro_max_ns': 0, 'disparo_antecipado': 218, 'uints_divergentes': 11}
+('10pm', '1ns') {'redes': 71, 'redes_divergentes': 8, 'upros': 1636, 'ligacao_difere': 6, 'disparos_ref': 534, 'disparos_grade': 530, 'fim_ok': 71, 'erro_max_ns': 7, 'disparo_antecipado': 28, 'uints_divergentes': 16}
+('1nm', '1fs') {'redes': 71, 'redes_divergentes': 13, 'upros': 1636, 'ligacao_difere': 12, 'disparos_ref': 534, 'disparos_grade': 533, 'fim_ok': 71, 'erro_max_ns': 2, 'disparo_antecipado': 242, 'uints_divergentes': 29}
+('1nm', '1ns') {'redes': 71, 'redes_divergentes': 12, 'upros': 1636, 'ligacao_difere': 12, 'disparos_ref': 534, 'disparos_grade': 526, 'fim_ok': 71, 'erro_max_ns': 7, 'disparo_antecipado': 95, 'uints_divergentes': 26}
+('1nm', '1us') {'redes': 71, 'redes_divergentes': 19, 'upros': 1636, 'ligacao_difere': 12, 'disparos_ref': 534, 'disparos_grade': 494, 'fim_ok': 71, 'erro_max_ns': 5650, 'uints_divergentes': 77, 'disparo_antecipado': 31}
+('1pm', '1fs') {'redes': 71, 'redes_divergentes': 3, 'upros': 1636, 'ligacao_difere': 3, 'disparos_ref': 534, 'disparos_grade': 531, 'fim_ok': 71, 'erro_max_ns': 0, 'disparo_antecipado': 210, 'uints_divergentes': 6}
+('1pm', '1ms') {'redes': 71, 'redes_divergentes': 57, 'upros': 1636, 'ligacao_difere': 3, 'disparos_ref': 534, 'disparos_grade': 0, 'fim_FALHA:ZeroRefractory': 24, 'uints_divergentes': 225, 'erro_max_ns': 0, 'fim_FALHA:ZeroDuration': 40, 'fim_ok': 7}
+('1pm', '1ns') {'redes': 71, 'redes_divergentes': 7, 'upros': 1636, 'ligacao_difere': 3, 'disparos_ref': 534, 'disparos_grade': 533, 'fim_ok': 71, 'erro_max_ns': 6, 'disparo_antecipado': 29, 'uints_divergentes': 12}
+('1pm', '1ps') {'redes': 71, 'redes_divergentes': 7, 'upros': 1636, 'ligacao_difere': 3, 'disparos_ref': 534, 'disparos_grade': 527, 'fim_ok': 71, 'erro_max_ns': 0, 'disparo_antecipado': 61, 'uints_divergentes': 12}
+('1pm', '1us') {'redes': 71, 'redes_divergentes': 14, 'upros': 1636, 'ligacao_difere': 3, 'disparos_ref': 534, 'disparos_grade': 499, 'fim_ok': 71, 'erro_max_ns': 5650, 'uints_divergentes': 63, 'disparo_antecipado': 33}
+('1um', '1fs') {'redes': 71, 'redes_divergentes': 16, 'upros': 1636, 'ligacao_difere': 16, 'disparos_ref': 534, 'disparos_grade': 530, 'fim_ok': 71, 'erro_max_ns': 3502, 'disparo_antecipado': 172, 'uints_divergentes': 58}
+{"kind": "D-primeiras-divergencias", "casos": [{"traco": "d1a:0|1pm|1ms", "t_ref": "21/20000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1a:1|1pm|1ms", "t_ref": "3151/3000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:0|1pm|1ms", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:1|1pm|1ms", "t_ref": "1030000000001/1000000000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:2|1pm|1ms", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:3|1pm|1ms", "t_ref": "1030000001/1000000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:4|1pm|1ms", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:5|1pm|1ms", "t_ref": "1030001/1000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:6|1pm|1ms", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:7|1pm|1ms", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:7|1pm|1us", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:7|1pm|1ns", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:7|1pm|1ps", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:7|100pm|1ns", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:7|10pm|1ns", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:7|100pm|1ps", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:7|1nm|1ns", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:7|100pm|1us", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:7|1nm|1us", "t_ref": "1039999999999/1000000000000000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:10|1pm|1ms", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:10|1pm|1us", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:10|1pm|1ns", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:10|1pm|1ps", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "tempo"}, {"traco": "d1b:10|100pm|1ns", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:10|10pm|1ns", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:10|100pm|1ps", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:10|1nm|1ns", "t_ref": "103/100000", "uint": 1, "indice": 0, "causa": "combina\u00e7\u00e3o"}, {"traco": "d1b:10|100pm|1us", 
+## E
+('x10', 'ne') {'contribuicoes_zeradas': 2458, 'erro_entrada_limiar': 60, 'disparos_divergem': 9, 'disparos_suprimidos': 12}
+('x10', 'piso') {'contribuicoes_zeradas': 2520, 'erro_entrada_limiar': 60, 'disparos_divergem': 9, 'disparos_suprimidos': 12}
+('x10', 'teto') {'contribuicoes_zeradas': 0, 'erro_entrada_limiar': 60, 'disparos_divergem': 6, 'disparos_suprimidos': 3, 'disparos_extras': 181}
+('x1e3', 'ne') {'contribuicoes_zeradas': 81, 'erro_entrada_limiar': 60, 'disparos_divergem': 6, 'disparos_suprimidos': 5}
+('x1e3', 'piso') {'contribuicoes_zeradas': 156, 'erro_entrada_limiar': 60, 'disparos_divergem': 6, 'disparos_suprimidos': 5}
+('x1e3', 'teto') {'contribuicoes_zeradas': 0, 'erro_entrada_limiar': 60, 'disparos_divergem': 2, 'disparos_extras': 1}
+('x1e6', 'ne') {'contribuicoes_zeradas': 1, 'erro_entrada_limiar': 60, 'disparos_divergem': 4, 'disparos_suprimidos': 4}
+('x1e6', 'piso') {'contribuicoes_zeradas': 1, 'erro_entrada_limiar': 60, 'disparos_divergem': 4, 'disparos_suprimidos': 4}
+('x1e6', 'teto') {'contribuicoes_zeradas': 0, 'erro_entrada_limiar': 60, 'disparos_divergem': 1, 'disparos_extras': 1}
+('x1e9', 'ne') {'contribuicoes_zeradas': 1, 'erro_entrada_limiar': 60, 'capacidade_entrada': 1, 'disparos_divergem': 3, 'disparos_suprimidos': 3}
+('x1e9', 'piso') {'contribuicoes_zeradas': 1, 'erro_entrada_limiar': 60, 'capacidade_entrada': 1, 'disparos_divergem': 3, 'disparos_suprimidos': 3}
+('x1e9', 'teto') {'contribuicoes_zeradas': 0, 'erro_entrada_limiar': 60, 'capacidade_entrada': 1, 'disparos_divergem': 1, 'disparos_extras': 1}
+  x10 ne aleatorio 3 6 0
+  x10 ne longa 1 1 0
+  x10 ne perto-limiar 5 5 0
+  x10 piso aleatorio 3 6 0
+  x10 piso longa 1 1 0
+  x10 piso perto-limiar 5 5 0
+  x10 teto aleatorio 3 3 0
+  x10 teto decimal 1 0 1
+  x10 teto longa 2 0 180
+  x1e3 ne aleatorio 1 0 0
+  x1e3 ne longa 1 1 0
+  x1e3 ne perto-limiar 4 4 0
+  x1e3 piso aleatorio 1 0 0
+  x1e3 piso longa 1 1 0
+  x1e3 piso perto-limiar 4 4 0
+  x1e3 teto aleatorio 1 0 0
+  x1e3 teto decimal 1 0 1
+  x1e6 ne longa 1 1 0
+  x1e6 ne perto-limiar 3 3 0
+  x1e6 piso longa 1 1 0
+  x1e6 piso perto-limiar 3 3 0
+  x1e6 teto decimal 1 0 1
+  x1e9 ne longa 1 1 0
+  x1e9 ne perto-limiar 2 2 0
+  x1e9 piso longa 1 1 0
+  x1e9 piso perto-limiar 2 2 0
+  x1e9 teto decimal 1 0 1

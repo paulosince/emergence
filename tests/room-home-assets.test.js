@@ -2,9 +2,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 
-const home=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const landing=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+// A antiga sala mantém seu próprio endereço, sem substituir a bancada atual.
+const home=readFileSync(new URL('../sala-experimental.html',import.meta.url),'utf8');
+test('a entrada atual abre a bancada de observação V20',()=>{
+  assert.match(landing,/id="v20-cena"[^>]+data-src="\.\/bancada-v20\/replay\.html/);
+  assert.ok(existsSync(new URL('../bancada-v20/replay.html',import.meta.url)));
+});
 const js=readFileSync(new URL('../app/room.js',import.meta.url),'utf8');
-test('main entrance is naturalistic room and legacy body control remains accessible',()=>{
+test('historical room and legacy body control remain accessible',()=>{
   assert.ok(home.includes('src="./app/room.js"'));
   assert.ok(home.includes('href="./body.html"'));
   assert.ok(home.includes('id="roomObstacle"'));
