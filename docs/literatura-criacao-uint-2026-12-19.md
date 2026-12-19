@@ -32,3 +32,5 @@ Contexto dado pelo responsável: o uso da Ustr para criar Uint é uma **simplifi
 | 3. O que é "espaço disponível" | Não encontrado no NB. Proposta mínima: o volume não estar ocupado por outra unidade (exclusão geométrica), sem regra de espaçamento extra | Inferência nossa, sem bibliografia |
 
 Nada disto foi decidido; decisões são do responsável.
+
+Decisões posteriores (19/12/2026): respostas 1 a 3 aprovadas, com emenda da 2 — sem localização precisa nem "tempos equilibrados"; a Uint nasce numa Ustr da região central de conexão, sorteada (S-50 a S-55 em settings-fontes.md).
