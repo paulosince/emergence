@@ -203,3 +203,9 @@
 - Tadros, T., Krishnan, G. P., Ramyaa, R., e Bazhenov, M. (2022). Sleep-like unsupervised replay reduces catastrophic forgetting in artificial neural networks. *Nature Communications* 13, 7742.
 - Zubler, F., e Douglas, R. (2009). A framework for modeling the growth and development of neurons and networks. *Frontiers in Computational Neuroscience* 3, 25.
 - Hung, J., e Colicos, M. A. (2008). Astrocytic Ca2+ waves guide CNS growth cones to remote regions of neuronal activity. *PLoS ONE* 3(11), e3692. (texto integral)
+
+## 19/12 · Conferência das configurações e da interpretação do T23
+
+- [Correções matemáticas](settings-calculos.md) derivadas das decisões S-31, S-37, S-43, S-47 e S-48. A transformação afim de uma exponencial para satisfazer dois valores de borda é uma ferramenta matemática. Não se reivindica novidade.
+- [Conferência independente do motor](../auditoria/nucleo-local/conferir_settings.rs) em escala instrumental. A versão de execução inteira, a quantização da curva e os efeitos das aproximações permanecem por investigar.
+- O [T23, seção 3.4](../auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md), separa diferenças discretas de disparo de desvios de horário. O esclarecimento de escopo não altera dados, critérios ou resultados.

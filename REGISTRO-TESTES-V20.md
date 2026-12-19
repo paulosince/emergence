@@ -1,6 +1,6 @@
-# EMERGENCE — execução pré-revisão
+# EMERGENCE · Registro de testes e decisões
 
-**Progresso: 22/70 critérios fechados no escopo escalonado: A (T01–T06), B (T07–T17, componente Uint local em escala exata instrumental), T18–T21 (caracterizações temporal, dimensional, de magnitude/limiar e geometria local, sem seleção oficial de resolução) e T22 (compilador e substratos em CPU).** Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
+**23/70 critérios concluídos em 19/12/2026.** T01 a T06 cobrem a referência. T07 a T17 cobrem a Uint isolada. T18 a T23 caracterizam precisão, custo e comportamento numérico, com T22 restrito a CPU. O [aceite do T23](auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md) não fixa uma resolução suficiente. As contagens nas notas datadas descrevem o momento de cada ensaio. Referência científica: [plano vigente](https://github.com/paulosince/emergence/blob/auditoria/arquitetura-v20/PLANO-TESTES-REFATORACAO.md).
 
 | Critério | Situação | Evidência e próximo passo |
 |---|---|---|
@@ -16,7 +16,8 @@
 | T20 | Concluído no escopo comparativo | [Limiar e erro acumulado](auditoria/T20-LIMIAR-ERRO-ACUMULADO.md), 56 casos, duas VMs, oráculo independente, desempenho controlado; sem definir quantum de magnitude. |
 | T21 | Concluído no escopo comparativo | [Precisão espacial](auditoria/T21-PRECISAO-ESPACIAL.md), predicados locais, limitações de overflow, resgate exato e custo AABB; sem selecionar geometria/quantum operacional. [Complemento de escalas e limites locais](auditoria/T21-ESCALAS-LOCAIS.md). |
 | T22 | Concluído (aceite de Paulo, 16/12) no escopo CPU x86-64/ARM64; GPU registrada como pendência por falta de hardware | [Compilador e substratos](auditoria/T22-COMPILADOR-SUBSTRATOS.md): traços T19–T21 e T22 idênticos bit a bit entre opt-level 1/2/3/3+native, x86-64 (dois modelos) e ARM64, e entre rustc 1.97.0 e 1.100.1; FMA e associação não mudam decisões geométricas; a ordem de soma Float64 muda decisões de limiar; Float64 3,5–11× mais rápido que o melhor inteiro na geometria. GPU bloqueada por hardware. Continuidade de 16/12 ([geometria certificada](auditoria/T21-T22-GEOMETRIA-CERTIFICADA.md)): com faixa provada, o inteiro exato iguala o Float64 no regime local (D ≤ 796). |
-| T23 | Executado, aguardando apreciação de Paulo (não concluído) | [Resolução temporotopológica](auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md): subensaios A–E (não são novos T). Correção: 0 violações em 140.525 consultas, 4.820 cenários temporais, 6.384 atrasos, 1.207 traços integrados e 1.020 cenários de magnitude; traços idênticos em 8 jobs. Fidelidade: envelope V20.4 converge desde 10 nm; famílias subquantum divergem até 10 pm; 17 disparos divergentes em 1 ns, todos subnanossegundo. Nenhuma escala ou política demonstrada suficiente: abaixo do quantum, a grade decide disparo e topologia sem registro (limitação central). Revisado em 16/12 conforme os imperativos de Paulo. |
+| T23 | Caracterização aprovada por Paulo em 19/12 | [Resolução temporotopológica](auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md): subensaios A–E (não são novos T). Correção: 0 violações em 140.525 consultas, 4.820 cenários temporais, 6.384 atrasos, 1.207 traços integrados e 1.020 cenários de magnitude; traços idênticos em 8 jobs. Fidelidade: envelope V20.4 converge desde 10 nm; famílias subquantum divergem até 10 pm; 17 disparos divergentes em 1 ns, todos subnanossegundo. Nenhuma escala ou política demonstrada suficiente: abaixo do quantum, a grade decide disparo e topologia sem registro (limitação central). Revisado em 16/12 conforme os imperativos de Paulo. |
+| T24 | Preparação autorizada em 19/12 | [Proposta de protocolo das caixas de presença](auditoria/PROPOSTA-PROTOCOLO-T24-AABB-PRESENCA.md). A autorização para iniciar não conta como resultado. |
 | T58a/T58b | Dependência | O motor representativo e a comparação pareada ainda não existem. O benchmark de hardware anterior não aprova nenhum dos dois subtestes. |
 
 Produção, dados históricos e campanha completa permanecem intocados.
@@ -316,3 +317,8 @@ Executado pela Claudinha conforme `PROTOCOLO-T23-RESOLUCAO-TEMPOROTOPOLOGICA.md`
 
 Paulo revisou o [relatório do T22](auditoria/T22-COMPILADOR-SUBSTRATOS.md) e autorizou o fechamento. Escopo fechado: CPU x86-64 e ARM64. Compilador, nível de otimização e processador não mudaram nenhum resultado; FMA e associação não mudaram decisões geométricas; a ordem de soma em Float64 muda decisões de limiar, o que exclui Float64 da integração da Uint. A parte de GPU segue como pendência registrada ([pendências](auditoria/T21-T22-PENDENCIAS-GPU.md)), sem conclusão. **Placar 22/70.** T23 segue em apreciação.
 
+## 19/12 · Caracterização e consistência de parâmetros
+
+Paulo aprovou a caracterização da [resolução efetiva](auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md) e autorizou iniciar o T24 ([registro da decisão](https://github.com/paulosince/emergence/commit/c29873b5bce044c7b4e95e5d9c342917076b3578)). O trabalho soma **23/70**. Permanecem em aberto a suficiência da grade e a identificação operacional de decisões que a resolução não permite determinar.
+
+A [conferência de settings](docs/settings-calculos.md) revisou o cálculo da estabilidade na borda, o atraso por distância e as fronteiras de classe. [15 testes da Uint e 4 conferências passaram](https://github.com/paulosince/emergence/actions/runs/50498775938). Esses testes de consistência não alteram a contagem.

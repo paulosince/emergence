@@ -6,7 +6,7 @@
 **Bancada:** [oráculo e gerador](benchmarks/t23-oraculo.py), [bancada Rust](benchmarks/t23.rs) e [workflow](../.github/workflows/t23-resolucao.yml). A bancada usa o contrato `uint.rs` sem alteração, o predicado E2 de `cg-geometria.rs` e as constantes fixadas por hash.
 **Evidências:** [evidencias/2026-12-16-t23](evidencias/2026-12-16-t23): 10 ZIPs (duas tentativas da mesma run), `manifest.tsv`, `SHA256SUMS`, [agregados e scripts](evidencias/2026-12-16-t23/analise) e [figuras](evidencias/2026-12-16-t23/figuras).
 
-Nada foi adotado no motor. Nenhuma política entrou no runtime. GPU não foi simulada, T24 não foi iniciado e o Sdom canônico não foi alterado.
+Na execução de 16/12, nenhuma política entrou no motor, não houve simulação de GPU e o Sdom canônico permaneceu intacto. [Em 19/12, Paulo autorizou a preparação do T24](../docs/checklist-contato-aceite-2026-12-19.md).
 
 Legenda:
 - **[resultado]**: medido nesta run.
@@ -187,7 +187,9 @@ Leitura:
 
 ### 3.4 T23-D · traços integrados (pequenos, não é o motor)
 
-**Redes divergentes (de 71) e disparos (referência 534):**
+**Como interpretar as redes divergentes.** O [verificador de fidelidade](benchmarks/t23-oraculo.py#L951-L985) compara, por Uint, a sequência dos conjuntos de identificadores consumidos nos disparos. Uma emissão a mais ou a menos, ou uma diferença nesses conjuntos, conta para a coluna de redes divergentes. Um desvio isolado de horário não entra nessa coluna. As ligações diferentes têm contagem própria. O maior desvio em ns é truncado para inteiro e considera as emissões pareadas até a primeira diferença de cada Uint. Assim, as 61 redes restantes na grade de 100 pm e 1 ns não receberam certificado de equivalência temporal. A atribuição de causa no código é um diagnóstico por condição da grade, sem isolamento causal de todos os mecanismos.
+
+**Redes divergentes (de 71) e disparos (referência 534)**
 
 | Espaço × tempo | Redes divergentes | Ligações diferentes | Disparos na grade | Erro máx. do disparo |
 |---|---|---|---|---|
@@ -292,7 +294,7 @@ Isso é empate fabricado pela grade. A sobreposição de 1 fs não existe a 1 ns
 100 pm × 1 ns: lig,10000,-,0,0,40000,4          → tangência (0) é segura: NÃO liga (rota i128); nenhuma Uint a jusante dispara
 ```
 
-Sob essa convenção, a classificação abaixo do quantum decide a ligação e a malha à frente. Com outra convenção (tangência liga), a mesma grade criaria ligações a partir de afastamentos menores que o quantum. O traço não descreve como o modelo estabelece ligações.
+Sob essa convenção, a classificação abaixo do quantum decide a ligação e a malha à frente. Com outra convenção (tangência liga), a mesma grade criaria ligações a partir de afastamentos menores que o quantum. O traço não descreve como o modelo estabelece ligações. Pela [regra posterior S-66](../docs/settings-fontes.md#territórios-e-contato), a tangência Upro–Uint permite avaliar o aceite. A sobreposição estrita de S-65 trata de Ustr–Ustr. Os traços deste ensaio conservam a regra sintética original.
 
 **(c) Chegada 1 fs antes da liberação do refratário** (`d3:1:r0`). Limiar 3; período refratário de 50 µs; a 8ª chegada vem em 150 µs − 1 fs.
 

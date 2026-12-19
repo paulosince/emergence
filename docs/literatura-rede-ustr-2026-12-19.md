@@ -19,3 +19,7 @@ Inferências (confiança média):
   levaria ~33 s, enquanto a Upro leva ~21 h para avançar 1 mm na basal. A distância chega muito antes de a ponta
   se mover de forma relevante.
 - Ressalva: Kuga mediu sob anestesia; a atividade espontânea existe só em um terço dos animais.
+
+### Nota de cálculo de 19/12
+
+Os 60 µm/s são o valor nominal escolhido para a simulação. Arredondar a duração de cada unidade para 1.667 ticks dá cerca de 59,988 µm/s. Com 1 mm em cada sentido, o trânsito ideal de 33,333… s passa a 33,340 s. A diferença de aproximadamente 6,67 ms não permite concluir que o guiamento preserve todas as decisões. [Cálculo e hipóteses](settings-calculos.md#propagação).

@@ -1,13 +1,15 @@
 # Checklist da discussão de contato, aceite e guia (reorganizada em 19/12/2026, aprovação do Paulo: "Ok")
 
+[Decisões e fontes](settings-fontes.md) · [Conferência matemática de 19/12](settings-calculos.md). Os itens fechados registram decisões de projeto. Implementação e validação são etapas separadas.
+
 | # | Item | Situação |
 |---|---|---|
 | 1 | Janela Hebbiana | Fechado |
-| 2 | Vida da marca e parâmetros (marca 24 h, dois contadores, sem soma de vida, repetição altera estabilidade; guia, velocidades, tempos) | Fechado em 19/12 (S-01 a S-18) |
+| 2 | Vida da marca e parâmetros (marca 24 h, dois contadores, sem extensão de vida ou alteração de estabilidade antes do aceite (S-46); guia, velocidades, tempos) | Fechado em 19/12 (S-01 a S-18) |
 | 2b | Regulação da estabilidade (classes, reforço, decaimento) — separado do item 2 | **Fechado em 19/12** (S-19 a S-35; S-33 a S-35 como calibração) |
-| 3 | Idas e voltas na rede de Ustr (inclui velocidade de propagação) | **Fechado em 19/12**: distância pela ida e volta (S-11), 60 µm/s constante e regenerativa (S-36), arredondada para cima (S-37) |
+| 3 | Idas e voltas na rede de Ustr (inclui velocidade de propagação) | **Fechado em 19/12**: distância pela ida e volta (S-11), 60 µm/s nominais, propagação regenerativa (S-36). O tempo por unidade é arredondado para cima (S-37), com velocidade efetiva de 59,988 µm/s |
 | 4 | Filopódios na região | **Fechado em 19/12**: comprimento 3 µm (S-38, S-39); direção sorteada com chance igual (S-40); duração sorteada entre 5 e 10 min (S-41); quantidade sorteada de 1 a 6 a cada exploração (S-42, calibração); após contato com aceite, os demais recolhem |
-| 5 | Casos de borda do aceite | **Fechado em 19/12**: aceite sim/não pela janela de 100 ms; estabilidade inicial de 0,1 (borda) a 0,5 (diferença zero), exponencial com constante de 33 ms (S-43, S-47, S-48); confiança inicial 0,1 na mesma escala inteira (S-44, S-45); repetições antes do aceite sem efeito (S-46); conta a primeira emissão (S-49) |
+| 5 | Casos de borda do aceite | **Fechado em 19/12**: aceite sim/não pela janela de 100 ms; estabilidade inicial de 0,1 (borda) a 0,5 (diferença zero), [exponencial normalizada](settings-calculos.md#aceite) com parâmetro de 33 ms (S-43, S-47, S-48); confiança inicial 0,1 na mesma escala inteira (S-44, S-45); repetições antes do aceite sem efeito (S-46); conta a primeira emissão (S-49) |
 | 6 | Criação de Uint pela Ustr | **Fechado em 19/12**: sob demanda, sem Uints prévias (S-50); nasce numa Ustr da região central de conexão, sem localização precisa (S-51), sorteada entre as da região (S-54); espaço disponível = volume livre (S-52); vive enquanto vigora o prazo de conexão do grupo (S-53); com conexão parcial, continua com as ligações que tem (S-55) |
 | 7 | Autorreconhecimento de ramos | **Fechado em 19/12**: vale só entre ramos no revezamento Upro↔Upro, pela referência de origem (S-57); autapses (Upro na Uint de origem) permitidas (S-56) |
 | 8 | Ustr como origem de Upro | **Fechado em 19/12**: já coberto pela dispersão de partículas; a Ustr não é origem nem destino de Upro (S-58) |
