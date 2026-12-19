@@ -88,6 +88,9 @@ pub const CONFIDENCE_INITIAL: Confidence = CONFIDENCE_ONE / 10;
 pub const STABILITY_ACCEPT_MAX: Stability = STABILITY_ONE / 2;   // [S-47] 0,5
 pub const ACCEPT_TAU: Tick = 33 * MS;                              // [S-48] calibração
 
+// Território da Ustr: esfera de 50 µm de diâmetro (Bushong 2002, volume equivalente). [S-62]
+pub const USTR_TERRITORY_DIAMETER: SpaceUnit = 50 * UNITS_PER_UM;
+
 /// Um dia em ticks (auxiliar para S-32).
 pub const DAY: Tick = 24 * 60 * MIN;
 
@@ -147,6 +150,7 @@ const _: () = assert!(STABILITY_INITIAL == 100_000);
 const _: () = assert!(CONFIDENCE_INITIAL == 100_000);
 const _: () = assert!(STABILITY_ACCEPT_MAX > STABILITY_INITIAL && STABILITY_ACCEPT_MAX < STABILITY_ONE);
 const _: () = assert!(ACCEPT_TAU == 33_000_000 && ACCEPT_TAU < HEBBIAN_WINDOW);
+const _: () = assert!(USTR_TERRITORY_DIAMETER == 500_000);
 // Nasce efêmera: 0,1 × estabilidade abaixo de 1 fica abaixo da fronteira 0,1 (produto exato em u64).
 const _: () = assert!((CONFIDENCE_INITIAL as u64) * ((STABILITY_ONE - 1) as u64) < (CLASS_STABLE_MIN as u64) * (STABILITY_ONE as u64));
 const _: () = assert!(CLASS_STABLE_MIN == 100_000);
