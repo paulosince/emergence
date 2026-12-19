@@ -106,6 +106,9 @@ pub const REINFORCEMENT_GAIN_DEN: Stability = 10;
 /// Valor exato 1_666,67; arredonda-se para CIMA (1_667, 59,99 µm/s) para nunca ficar acima da literatura.
 pub const USTR_SIGNAL_TICKS_PER_UNIT: Tick = (S + 60 * UNITS_PER_UM - 1) / (60 * UNITS_PER_UM);
 
+// Filopódio: comprimento máximo (topo da faixa de 2 a 3 µm de Pertz 2011, texto integral). [S-38, S-39]
+pub const FILOPODIUM_LENGTH: SpaceUnit = 3 * UNITS_PER_UM;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -134,4 +137,5 @@ const _: () = assert!(HALF_LIFE_STABLE_LOW < HALF_LIFE_STABLE_HIGH);
 const _: () = assert!(HALF_LIFE_STABLE_HIGH < HALF_LIFE_CONSOLIDATED);
 const _: () = assert!(HALF_LIFE_CONSOLIDATED < u64::MAX / 2);
 const _: () = assert!(USTR_SIGNAL_TICKS_PER_UNIT == 1_667);
+const _: () = assert!(FILOPODIUM_LENGTH == 30_000);
 const _: () = assert!((STABILITY_ONE as u64) * (REINFORCEMENT_GAIN_NUM as u64) < u32::MAX as u64);
