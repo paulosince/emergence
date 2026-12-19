@@ -14,7 +14,7 @@
 | 9 | Refazer a matriz de conexões | **Fechado em 19/12**: [matriz-conexoes-2026-12-19.md](matriz-conexoes-2026-12-19.md); Utrd só com Upro (S-60); ligação entre Ustrs por registro explícito a partir de qualquer sobreposição de territórios de 50 µm (S-61, S-62, S-64, S-65); Ustr cria Ustr para expandir (S-59) |
 | 10 | Revezamento Upro↔Upro | **Adiado em 19/12** pelo responsável: estudar o interneurônio mais a fundo mais adiante ("Se não precisamos, deixemos o interneurônio mais pra frente") |
 | 11 | Diferenças da V20.3 | **Fechado em 19/12**: registro aprovado em [diferencas-v20-3-2026-12-19.md](diferencas-v20-3-2026-12-19.md), sem mudar a V20.3; tangência Upro→Uint conta (S-66) |
-| 12 | Apreciação do T23 (PR #31) | Aberto (depois dos 14 itens, a pedido do Paulo) |
+| 12 | Apreciação do T23 (PR #31) | **Fechado em 19/12**: T23 aprovado como caracterização; placar 23/70; T24 autorizada |
 | 13 | GPU para T21/T22 | **Fechado em 19/12**: CPU por ora (só ouvidos); decisão sobre GPU adiada para o bloco I (desempenho), quando houver motor para medir. Opções gratuitas pesquisadas (Kaggle, Colab, Modal, Lightning, Studio Lab); Modal é a candidata por preservar a regra de rodar pelo GitHub Actions |
 | 14 | Leituras bloqueadas | **Fechado em 19/12**: lista entregue ao responsável para pesquisa ([leituras-bloqueadas-2026-12-19.md](leituras-bloqueadas-2026-12-19.md)); leitura dos PDFs quando chegarem |
 
