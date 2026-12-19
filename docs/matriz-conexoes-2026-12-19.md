@@ -1,6 +1,6 @@
 # Matriz de conexões (refeita em 19/12/2026 com as definições novas)
 
-Item 9 da checklist. Refaz a matriz de 16/12/2026 ("quem pode se ligar em quem", com a Ustr incluída) à luz das decisões de 17 a 19/12. **Proposta para aprovação do responsável.**
+Item 9 da checklist. Refaz a matriz de 16/12/2026 ("quem pode se ligar em quem", com a Ustr incluída) à luz das decisões de 17 a 19/12. **Aprovada em 19/12/2026** com as respostas do responsável (S-58 a S-65).
 
 Tipos de relação (16/12):
 - **Ligação:** uma Upro com origem e destino, que transporta incidências.
@@ -31,5 +31,5 @@ Fora da matriz:
 5. Ustr nunca é origem nem destino de Upro: a relação com o sistema representacional é por sinal disperso (S-58).
 
 ## Ainda em aberto (perguntas de 16/12 sem registro de resposta)
-- Contato territorial entre Ustrs: respondido (S-61, S-62); forma da formalização em aberto.
+- Contato territorial entre Ustrs: respondido (S-61, S-62, S-64, S-65).
 - Ustr criando Ustr: respondido (S-59). Utrd↔Utrd e Utrd↔Ustr: nenhuma (S-60).
