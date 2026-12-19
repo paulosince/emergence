@@ -37,7 +37,7 @@ test("the official atlas has no pre-drawn Cpro shell, in 3D or in projection",()
 });
 
 test("organic fascicle is one continuous skin per ear and only recorded exits match the collar",async()=>{
-  const {envelopeCpro,aspectoSaidaCpro,luzCpro}=await import("../bancada-v20/feixe-organico.js");
+  const {envelopeCpro,foraDoFeixe,larguraSaida,saidaVisual,luzCpro}=await import("../bancada-v20/feixe-organico.js");
   const {parseCochlearReference}=await import("../bancada-v20/geometria-coclear.js");
   const {eixosNucleo}=await import("../bancada-v20/ustr-iniciais.js");
   const bin=read("v19-origens.bin");
@@ -59,12 +59,19 @@ test("organic fascicle is one continuous skin per ear and only recorded exits ma
     for(const p of Object.values(trace.cases)[0].paths.filter(p=>p.side===i)){
       const q = p.points.find((r,j)=>j&&r[0]-p.points[j-1][0]>100);
       assert(Math.abs(q[1]-f.boca)<.001);
+      const distal=p.points.at(-1).slice(1);
+      assert.deepEqual(saidaVisual(f,...distal),distal);
+      assert(foraDoFeixe(f,...distal)>0);
     }
+    // A pele contínua usa distância assinada para ocultar a parte interna.
+    const centro=f.perfil[Math.floor(f.perfil.length*.8)];
+    assert(foraDoFeixe(f,centro.x,centro.y,centro.z)<0);
   }
-  assert.equal(aspectoSaidaCpro(-10,1).brilho,0);
-  assert.equal(aspectoSaidaCpro(-10,-1).brilho,1);
-  assert(aspectoSaidaCpro(-2.66).largura>aspectoSaidaCpro(-1.5).largura);
-  assert(aspectoSaidaCpro(-1.5).largura>aspectoSaidaCpro(-.05).largura);
-  assert.deepEqual(aspectoSaidaCpro(.10),{brilho:1,largura:1});
+  const raio=.0022;
+  const base=larguraSaida(0,-2.55,raio);
+  const meio=larguraSaida(.5,-1.5,raio);
+  const ponta=larguraSaida(.94,-.05,raio);
+  assert(base>meio && meio>ponta && ponta>raio);
+  assert.equal(larguraSaida(1.1,.10,raio),raio);
   assert(luzCpro.light[2]>luzCpro.light[1]&&luzCpro.light[1]>luzCpro.light[0]);
 });
