@@ -9,7 +9,7 @@
 | 4 | Filopódios na região | **Fechado em 19/12**: comprimento 3 µm (S-38, S-39); direção sorteada com chance igual (S-40); duração sorteada entre 5 e 10 min (S-41); quantidade sorteada de 1 a 6 a cada exploração (S-42, calibração); após contato com aceite, os demais recolhem |
 | 5 | Casos de borda do aceite | **Fechado em 19/12**: aceite sim/não pela janela de 100 ms; estabilidade inicial de 0,1 (borda) a 0,5 (diferença zero), exponencial com constante de 33 ms (S-43, S-47, S-48); confiança inicial 0,1 na mesma escala inteira (S-44, S-45); repetições antes do aceite sem efeito (S-46); conta a primeira emissão (S-49) |
 | 6 | Criação de Uint pela Ustr | **Fechado em 19/12**: sob demanda, sem Uints prévias (S-50); nasce numa Ustr da região central de conexão, sem localização precisa (S-51), sorteada entre as da região (S-54); espaço disponível = volume livre (S-52); vive enquanto vigora o prazo de conexão do grupo (S-53); com conexão parcial, continua com as ligações que tem (S-55) |
-| 7 | Autorreconhecimento de ramos | Aberto |
+| 7 | Autorreconhecimento de ramos | **Fechado em 19/12**: vale só entre ramos no revezamento Upro↔Upro, pela referência de origem (S-57); autapses (Upro na Uint de origem) permitidas (S-56) |
 | 8 | Ustr como origem de Upro | Aberto |
 | 9 | Refazer a matriz de conexões | Aberto |
 | 10 | Revezamento Upro↔Upro | Aberto |
