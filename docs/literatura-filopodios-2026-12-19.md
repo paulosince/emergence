@@ -18,3 +18,15 @@ Inferências (confiança média):
 - A exploração ampla no NB vem do avanço da ponta e de ramos laterais curtos que nascem e recolhem, além da varredura
   lateral de cada filopódio; o número de filopódios por cone não foi encontrado nas leituras.
 - O recolhimento dos não escolhidos após a captura tem apoio (Pertz; Özel).
+
+## Número de filopódios por cone de crescimento (pesquisa de 19/12/2026, pedido do responsável: "Pesquise o número médio")
+
+| Fonte | O que foi lido | Achado | Confiança |
+|---|---|---|---|
+| Berman, Moss e Bursztajn 1993 (PubMed 8396054), neurônios ciliares de galinha em cultura | Resumo (Europe PMC); texto integral não obtido (PubMed com verificação de navegador) | "In nerve-muscle cocultures, the average number of filopodia per growth cone was 3.6 +/- 0.2 (SEM), whereas in ciliary cultures plated in the absence of myotubes the number of filopodia was 6.8 +/- 0.4 (SEM)." Com o alvo presente, menos filopódios | Média no valor; baixa na generalização (um tipo de neurônio, cultura) |
+| Amin, Ercolini, Ban e Torre 2013, *PLoS ONE* 8(8): e73025, hipocampo e DRG de rato | Texto integral (figuras não vistas) | Número por cone só em gráfico (Fig. 6c), sem valor no texto; razão filopódios/área: hipocampo 0,40 ± 0,10 µm⁻², DRG 0,10 ± 0,02 µm⁻². Comprimento médio: hipocampo 3,6 ± 0,2 µm, DRG 5,9 ± 0,6 µm | Alta no que está no texto |
+| Özel et al. 2015, *eLife* 4:e10721 | ~30% verbatim | Número por cone só em gráfico (Fig. 3d); "about half as many filopodia ex vivo compared to in vivo" | — |
+| J Neurosci 1988, 8(4):1425 | Não lido (403); só trecho de busca "up to 10" | Não usar | — |
+
+Não encontrei distribuição (forma do histograma) do número de filopódios por cone em texto. Não encontrei contagem em axônio de mamífero in vivo.
+Observação: o comprimento hipocampal de Amin 2013 (3,6 µm) está acima dos 3 µm decididos em S-39; a regra S-38 é só "nunca maior que no NB", então S-39 continua válida.
