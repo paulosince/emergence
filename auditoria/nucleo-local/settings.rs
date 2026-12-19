@@ -76,6 +76,12 @@ pub const STABILITY_INITIAL: Stability = STABILITY_ONE / 10;
 pub const CLASS_STABLE_MIN: Stability = STABILITY_ONE / 10;
 pub const CLASS_CONSOLIDATED_MIN: Stability = STABILITY_ONE * 64 / 100;
 
+// Confiança: mesma escala inteira da estabilidade (1 = 1.000.000). [S-45]
+pub type Confidence = u32;
+pub const CONFIDENCE_ONE: Confidence = STABILITY_ONE;
+// Confiança inicial de toda ligação: 0,1. [S-44]
+pub const CONFIDENCE_INITIAL: Confidence = CONFIDENCE_ONE / 10;
+
 /// Um dia em ticks (auxiliar para S-32).
 pub const DAY: Tick = 24 * 60 * MIN;
 
@@ -132,6 +138,9 @@ const _: () = assert!(REFRACTORY_CONSOLIDATED == 14_400_000_000_000);
 const _: () = assert!(REFRACTORY_EPHEMERAL < REFRACTORY_CONSOLIDATED);
 const _: () = assert!(SATURATION_WINDOW == 14_400_000_000_000);
 const _: () = assert!(STABILITY_INITIAL == 100_000);
+const _: () = assert!(CONFIDENCE_INITIAL == 100_000);
+// Nasce efêmera: 0,1 × estabilidade abaixo de 1 fica abaixo da fronteira 0,1 (produto exato em u64).
+const _: () = assert!((CONFIDENCE_INITIAL as u64) * ((STABILITY_ONE - 1) as u64) < (CLASS_STABLE_MIN as u64) * (STABILITY_ONE as u64));
 const _: () = assert!(CLASS_STABLE_MIN == 100_000);
 const _: () = assert!(CLASS_CONSOLIDATED_MIN == 640_000);
 const _: () = assert!((STABILITY_ONE * 64) % 100 == 0);
