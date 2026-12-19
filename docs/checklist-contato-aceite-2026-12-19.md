@@ -6,7 +6,7 @@
 | 2 | Vida da marca e parâmetros (marca 24 h, dois contadores, sem soma de vida, repetição altera estabilidade; guia, velocidades, tempos) | Fechado em 19/12 (S-01 a S-18) |
 | 2b | Regulação da estabilidade (classes, reforço, decaimento) — separado do item 2 | **Fechado em 19/12** (S-19 a S-35; S-33 a S-35 como calibração) |
 | 3 | Idas e voltas na rede de Ustr (inclui velocidade de propagação) | **Fechado em 19/12**: distância pela ida e volta (S-11), 60 µm/s constante e regenerativa (S-36), arredondada para cima (S-37) |
-| 4 | Filopódios na região | Aberto |
+| 4 | Filopódios na região | Em andamento: comprimento 3 µm (S-38, S-39), direção sorteada com chance igual (S-40), duração sorteada entre 5 e 10 min (S-41). Falta: quantos filopódios por ramo ao mesmo tempo |
 | 5 | Casos de borda do aceite (inclui tempo característico e força mínima do aceite gradual, movidos do item 2) | Aberto |
 | 6 | Criação de Uint pela Ustr | Aberto |
 | 7 | Autorreconhecimento de ramos | Aberto |

@@ -108,6 +108,10 @@ pub const USTR_SIGNAL_TICKS_PER_UNIT: Tick = (S + 60 * UNITS_PER_UM - 1) / (60 *
 
 // Filopódio: comprimento máximo (topo da faixa de 2 a 3 µm de Pertz 2011, texto integral). [S-38, S-39]
 pub const FILOPODIUM_LENGTH: SpaceUnit = 3 * UNITS_PER_UM;
+// Direção de cada tentativa: sorteada, mesma chance para qualquer direção (simplificação declarada). [S-40]
+// Duração de cada tentativa: sorteada com chance igual entre os dois limites, em ticks inteiros (Pertz 2011). [S-41]
+pub const FILOPODIUM_LIFETIME_MIN: Tick = 5 * MIN;
+pub const FILOPODIUM_LIFETIME_MAX: Tick = 10 * MIN;
 
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
@@ -138,4 +142,5 @@ const _: () = assert!(HALF_LIFE_STABLE_HIGH < HALF_LIFE_CONSOLIDATED);
 const _: () = assert!(HALF_LIFE_CONSOLIDATED < u64::MAX / 2);
 const _: () = assert!(USTR_SIGNAL_TICKS_PER_UNIT == 1_667);
 const _: () = assert!(FILOPODIUM_LENGTH == 30_000);
+const _: () = assert!(FILOPODIUM_LIFETIME_MIN < FILOPODIUM_LIFETIME_MAX);
 const _: () = assert!((STABILITY_ONE as u64) * (REINFORCEMENT_GAIN_NUM as u64) < u32::MAX as u64);
