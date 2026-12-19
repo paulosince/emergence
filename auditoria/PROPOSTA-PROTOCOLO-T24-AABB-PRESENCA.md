@@ -1,9 +1,12 @@
 # Proposta de protocolo · T24 · AABB de presença
 
-**Data:** 19/12/2026 · **Estado:** proposta do assistente, **aguarda decisão de Paulo** (nada implementado).
+**19/12/2026 · Preparação autorizada.** Território e branch já definidos por Paulo. Dimensões dos corpos e fechamento do protocolo em aberto. Sem resultado de execução.
+
+[Revisão técnica e 12 casos de teste](https://github.com/paulosince/emergence/blob/5146c2139cba042a44509f90a79bba3f8b177c20/auditoria/revisao/t24.md) · [Critérios T24 a T30](https://github.com/paulosince/emergence/blob/5146c2139cba042a44509f90a79bba3f8b177c20/auditoria/revisao/criterios.md#t24-a-t30)
+
 **Definição no plano** (`PLANO-TESTES-REFATORACAO.md`, branch `auditoria/arquitetura-v20`): "Incluir corpo, ramos e expansões relevantes; atualizar ao nascer, crescer, mover, podar ou desaparecer, sem falsos negativos." Princípio do plano: "Presença e influência por AABB conservadores".
 
-AABB (*axis-aligned bounding box*): caixa alinhada aos eixos x, y e z que contém um corpo. Serve de filtro rápido: se duas caixas não se tocam, os corpos não se tocam. Uma interseção de caixas é só **candidata** a contato; quem decide é o predicado exato (E2, T21/T22).
+Uma AABB (*axis-aligned bounding box*) delimita a extensão de uma presença nos eixos x, y e z. Se as caixas contêm as geometrias de referência e estão separadas, os corpos também estão separados. Uma interseção de caixas apenas seleciona um **candidato**. O predicado exato (E2, T21/T22) decide sobre os dados recebidos. A incerteza introduzida antes da comparação deve ser verificada separadamente.
 
 ## 1. O que a T24 precisa demonstrar
 1. **Contenção:** em todo instante, a caixa de cada corpo contém o corpo inteiro (geometria exata).
@@ -26,13 +29,16 @@ AABB (*axis-aligned bounding box*): caixa alinhada aos eixos x, y e z que conté
 
 ## 3. Bancada proposta (mesmo padrão do T23)
 - **Oráculo em Python** com números racionais exatos: gera histórias de eventos com semente registrada e calcula, a cada evento, a geometria exata e os pares que se tocam.
-- **Implementação em Rust** das caixas e da atualização por evento, em inteiros, com arredondamento das caixas **para fora** (mínimo para baixo, máximo para cima). Isso só pode gerar falso positivo, nunca falso negativo, e não decide contato: o contato continua com o predicado exato.
+- **Implementação em Rust** das caixas e da atualização por evento, em inteiros, com arredondamento das caixas **para fora** (mínimo para baixo, máximo para cima). Essa expansão preserva a contenção se os limites anteriores ao arredondamento já envolvem a geometria de referência. Converter antes os centros ou raios pode perder informação. Verificar separadamente a geometria recebida pelo Rust, a cobertura da busca e a fidelidade à referência anterior à conversão.
 - **Constantes** lidas de `settings.rs` (sem números novos no código da bancada).
 - **Execução só no GitHub Actions**, x86 e ARM, release e com verificação de estouro, como no T23.
 - **Verificações:** contenção, zero falsos negativos, zero caixas fantasma, igualdade de traços entre máquinas; falsos positivos e custo só como caracterização.
-- **Herança do T23:** onde a penetração for menor que a unidade de espaço, registrar o caso como **incapacidade da implementação** em vez de decidir (questão 2 do T23). A T24 mede quantos casos caem nessa zona.
+- **Herança do T23:** onde a penetração for menor que a unidade de espaço, registrar o caso como **incapacidade da implementação** em vez de decidir (questão 2 do T23). A T24 mede quantos casos caem nessa zona. A revisão propõe incluir também separações ou tangências indistinguíveis após conversão. Conservar candidatos possíveis na busca e informar o que não se consegue decidir.
 
-## 4. Decisões pedidas a Paulo
+**Caso de fronteira proposto.** Para dois territórios de 50 µm de diâmetro, fixe um centro em zero. No mesmo eixo, 50 µm − 10 pm, 50 µm e 50 µm + 10 pm viram 500.000 unidades ao arredondar ao múltiplo de 100 pm mais próximo. Apenas o primeiro caso satisfaz a sobreposição estrita S-65 na referência. S-66 usa outra regra para Upro e Uint, em que tangência já permite avaliar o aceite. O território conta como presença. A exclusão material de S-52 exige especificar qual volume impede um nascimento em S-51.
+
+## 4. Decisões registradas e dimensões pendentes
+
 1. **Tamanhos dos corpos** (Uint, raio da Upro, espessura do filopódio, corpo da Ustr): Paulo pediu a pesquisa no NB (19/12/2026). Levantamento em [literatura-tamanhos-2026-12-19.md](../docs/literatura-tamanhos-2026-12-19.md). **Escolha em aberto.**
 2. **O território da Ustr (50 µm):** decidido por Paulo (19/12/2026), **é presença** e entra na T24. No NB, o território é ocupado pelos processos do astrócito (Bushong 2002).
 3. **Branch:** decidido por Paulo (19/12/2026), branch nova `claude/t24-aabb-presenca`, criada a partir de `claude/t23-resolucao`.

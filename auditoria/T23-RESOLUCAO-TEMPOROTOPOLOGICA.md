@@ -24,7 +24,7 @@ Legenda:
 
 | Pergunta | O que os testes mostram | Leitura à luz dos imperativos |
 |---|---|---|
-| **Escala de tempo** | **[resultado]** Com 1 ns, todo disparo divergente vem de eventos construídos abaixo de 1 ns ou a meio quantum: sobreposições e separações de janela menores que o tick. Nos cenários aleatórios não houve disparo divergente em 1 ns; o erro de instante foi ≤ 3,3 ns. Refinar reduz as divergências, mas não as zera: 17 em 1 ns, 11 em 1 ps e 1 em 1 fs, e esse 1 é um caso de meio quantum construído na própria grade de 1 fs. Com `u64`, o tick não muda o custo, só o horizonte: 1 ns cobre 584 anos, 1 ps cobre 213 dias e 1 fs cobre 5,1 h. Um cenário de 1 ano já estoura a capacidade em 1 ps. | **Nenhum tick testado está demonstrado suficiente.** Em todos eles, quando a diferença física é menor que o tick, a grade decide o disparo sem registrar que não podia decidir (traço a). Com espaço a 100 pm, o erro espacial de atraso (q_s/v = 100 ps a 1 m/s) domina abaixo de ~100 ps, então o tempo não pode ser estudado separado do espaço. |
+| **Escala de tempo** | **[resultado]** Com 1 ns e `ne-fim`, os cenários com divergência na sequência de conjuntos consumidos vieram de eventos construídos abaixo de 1 ns ou a meio quantum. Nenhum dos cenários aleatórios divergiu nesse critério em 1 ns. O erro de instante medido no prefixo pareado foi ≤ 3,3 ns. Com `ne-fim`, houve 17 cenários com divergência em 1 ns, 11 em 1 ps e 1 em 1 fs. Este último é um caso de meio quantum construído na própria grade de 1 fs. Com `u64`, o tick não muda o custo, só o horizonte: 1 ns cobre 584 anos, 1 ps cobre 213 dias e 1 fs cobre 5,1 h. Um cenário de 1 ano já estoura a capacidade em 1 ps. | **Nenhum tick testado está demonstrado suficiente.** Em todos eles, quando a diferença física é menor que o tick, a grade decide o disparo sem registrar que não podia decidir (traço a). Com espaço a 100 pm, o erro espacial de atraso (q_s/v = 100 ps a 1 m/s) domina abaixo de ~100 ps, então o tempo não pode ser estudado separado do espaço. |
 | **Escala espacial** | **[resultado]** No envelope V20.4 (1000 consultas), as decisões coincidem com a referência a partir de 10 nm. Nas famílias adversariais (fronteira, crescimento, translação fora da grade) há divergências até 10 pm e só zeram em 1 pm. Essas famílias põem deliberadamente diferenças abaixo do quantum, então nenhuma grade finita as resolve todas. Custo do E2 no envelope: 100 nm em i64 custa ≈ Float64 (23–38 ns); 10 nm–100 pm em i128 custa 66–99 ns; 10 pm custa 85–139 ns; 1 pm (rota E) custa 373–569 ns. | **Nenhuma grade testada está demonstrada suficiente.** A convergência do envelope mostra só que aquele corpus finito não tem casos perto da fronteira, não que eles não ocorram na dinâmica. Em qualquer grade, uma penetração menor que o quantum vira tangência, e a ligação e a malha à frente desaparecem sem registro (traço b). 100 pm continua sendo a unidade de trabalho provisória dos ensaios; não foi validada como escala do modelo. |
 | **Estratégia de atraso** | **[resultado]** Em 100 pm × 1 ns, a política `teto` (teto por segmento) nunca antecipa em relação à geometria quantizada, mas acumula até **+950 ticks** em caminhos de 1000 segmentos e depende da partição em **48/48** caminhos. A política `teto-sub` (resíduo em subticks ao longo do caminho) fica em **[−0,52; +1,86] ticks**, com dispersão por partição ≤ 1 tick (15/48). Ela também nunca antecipa a geometria quantizada, mas antecipa o físico em 185/13.350 chegadas (`teto`: 82). Custo por salto: 13,9 vs 23–25 ns. `piso` e `arred` antecipam muito. | **Nenhuma política testada preserva o instante físico de chegada.** `teto` erra cada vez mais com o número de segmentos e depende de como o caminho é partido, o que é uma relação causal alterada pela implementação. `teto-sub` limita o erro, mas ainda antecipa o físico por causa da quantização espacial. `piso` e `arred` antecipam por construção. Nenhuma é adotada. |
 | **Escala de magnitude** | **[resultado]** Com entradas exatamente representáveis, a decisão é exata em qualquer escala. Em ×10⁶ e ×10⁹ só divergem entradas com resolução abaixo da escala (ε = 10⁻⁹, 10⁻¹², 1/(3·10⁹) e o caso de 1000 × 10⁻³ + 10⁻¹²). `teto` na magnitude **fabrica disparos** (3 × 1/3 dispara; o limiar estrito não dispara). Arredondar ao mais próximo ou para baixo **suprime disparos**. Em ×10⁹, um caso (2·10¹⁹) estoura o `u64`. | **Fabricar e suprimir são igualmente inadmissíveis.** Uma escala só serve se representar exatamente as magnitudes que a dinâmica gera. Quando uma entrada não é representável (1/3 em escala decimal), a implementação não pode decidir o disparo: o caso tem de ser registrado como incapacidade da implementação. Que magnitudes a dinâmica gera é pergunta do modelo, não da engenharia. |
@@ -136,9 +136,9 @@ Divergência de disparo ou de topologia é **resultado crítico**, mesmo quando 
 
 ### 3.2 T23-B · tempo
 
-**Totais por grade e política** (soma das famílias; contagens por cenário × evento):
+**Totais por grade e política, somando as famílias.** O [verificador de tempo](benchmarks/t23-oraculo.py#L690-L728) soma um ao contador `disparos_divergem` por cenário cuja sequência de conjuntos de incidências consumidas difere da referência. Várias emissões afetadas no mesmo cenário contam uma vez. Desvios apenas de instante ficam fora desse contador. O erro temporal cobre o prefixo pareado anterior à primeira diferença entre conjuntos. Empates e inversões contam pares de instantes. [Exemplo de leitura e conferência de 19/12/2026](https://github.com/paulosince/emergence/blob/5146c2139cba042a44509f90a79bba3f8b177c20/auditoria/revisao/conferencias.md#t23).
 
-| Grade | Política | Disparos divergentes | Empates fabricados | Inversões de ordem | Falhas Zero* | Erro máx. do instante |
+| Grade | Política | Cenários com sequência divergente | Empates fabricados | Inversões de ordem | Falhas Zero* | Erro máx. do instante |
 |---|---|---|---|---|---|---|
 | 1 ms | ne-fim | 167 | 218.984 | 0 | 164 ZeroRefractory + 32 ZeroDuration | 1 ms |
 | 1 µs | ne-fim | 41 | 647 | 0 | 17 + 18 | 3,6 µs |
@@ -150,8 +150,8 @@ Divergência de disparo ou de topologia é **resultado crítico**, mesmo quando 
 | 1 fs | ne-fim | 1 | 3 | 0 | 0 | 3,3 fs |
 
 Leitura:
-- **[resultado]** Em 1 ns, os 17 disparos divergentes vêm de duas famílias. `contrato-fronteira` (9) traz janelas que expiram exatamente no instante de outra chegada (por exemplo, `b:expfim:1ms:5`, referência em 13 ms). `meio-quantum` (8) traz instantes a meio tick.
-- Os 100 cenários aleatórios não têm disparo divergente em 1 ns. Em 1 µs têm 9.
+- **[resultado]** Em 1 ns com `ne-fim`, os 17 cenários com sequência divergente vêm de duas famílias. `contrato-fronteira` (9) traz janelas que expiram exatamente no instante de outra chegada (por exemplo, `b:expfim:1ms:5`, referência em 13 ms). `meio-quantum` (8) traz instantes a meio tick.
+- Dos 100 cenários aleatórios, nenhum apresentou essa divergência em 1 ns com `ne-fim`. Em 1 µs, nove cenários a apresentaram.
 - O erro de instante ≤ 3,3 ns em 1 ns é ~3 ticks, não ≤ 1 tick. **[hipótese]** Ele vem do arredondamento do período refratário somado ao longo de ciclos. Não verificado caso a caso.
 - O único caso em 1 fs é `b:meio:1fs:0`, construído a meio tick da própria grade de 1 fs.
 - **[resultado]** Inversões de ordem só ocorrem com `ne-dur` (arredonda a duração em vez do fim). As políticas monótonas não invertem.
@@ -219,7 +219,9 @@ Leitura:
 
 ### 3.5 T23-E · magnitude
 
-| Escala | Política | Disparos divergentes | Suprimidos | Extras | Contribuições zeradas |
+O [verificador de magnitude](benchmarks/t23-oraculo.py#L739-L758) também soma uma unidade por cenário divergente. Aqui compara a lista completa de disparos. As colunas de suprimidos e extras somam as diferenças de comprimento entre as listas, separadas por sentido. Duas listas podem divergir e ter o mesmo tamanho.
+
+| Escala | Política | Cenários com lista divergente | Disparos suprimidos | Disparos extras | Contribuições zeradas |
 |---|---|---|---|---|---|
 | ×10 | ne | 9 | 12 | 0 | 2.458 |
 | ×10 | teto | 6 | 3 | **181** | 0 |
