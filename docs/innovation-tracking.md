@@ -209,3 +209,7 @@
 - [Correções matemáticas](settings-calculos.md) derivadas das decisões S-31, S-37, S-43, S-47 e S-48. A transformação afim de uma exponencial para satisfazer dois valores de borda é uma ferramenta matemática. Não se reivindica novidade.
 - [Conferência independente do motor](../auditoria/nucleo-local/conferir_settings.rs) em escala instrumental. A versão de execução inteira, a quantização da curva e os efeitos das aproximações permanecem por investigar.
 - O [T23, seção 3.4](../auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md), separa diferenças discretas de disparo de desvios de horário. O esclarecimento de escopo não altera dados, critérios ou resultados.
+
+## 19/12 · Tamanhos dos corpos no NB para a T24
+- Levantamento em [literatura-tamanhos-2026-12-19.md](literatura-tamanhos-2026-12-19.md). Nenhum valor foi decidido. Corpos de neurônios auditivos ≈ 8–21 µm (esfera equivalente, conta nossa); axônios mielinizados com médias de 0,45–1,34 µm (Liewald 2014); dendritos de células granulares de 0,80 a 0,54 µm do corpo para a ponta (Kelly 2026); filopódio < 400 nm (Atherton 2022). Corpo do astrócito ainda sem texto lido.
+- Decisão de Paulo (19/12): o território da Ustr é presença (T24). Não é novidade em si; é uma escolha de modelagem que segue Bushong 2002 (território ocupado pelos processos).

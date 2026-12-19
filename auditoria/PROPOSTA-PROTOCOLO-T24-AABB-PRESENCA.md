@@ -19,7 +19,7 @@ AABB (*axis-aligned bounding box*): caixa alinhada aos eixos x, y e z que conté
 | Uint (soma) | esfera | nascer (Pcrt; criação pela Ustr, S-50), desaparecer (S-53) | **em aberto** |
 | Upro e ramos (Tiamat) | sequência de segmentos com raio (cápsulas) | nascer, crescer pela ponta (entre a basal de 0,8 µm/min e o teto de 58 µm/h, S-04 e S-10), dividir, podar (estabilidade zero) | raio **em aberto** |
 | Filopódio | segmento de 3 µm a partir da ponta (S-39), 1 a 6 por exploração (S-42), direção sorteada (S-40), dura 5–10 min (S-41) | estender, recolher, recolher todos após aceite | espessura **em aberto** |
-| Ustr | corpo + território esférico de 50 µm (S-62) | nascer (rede inicial; criação por Ustr, S-59) | corpo **em aberto** |
+| Ustr | corpo + território esférico de 50 µm (S-62); o território é presença (decisão de Paulo, 19/12) | nascer (rede inicial; criação por Ustr, S-59) | corpo **em aberto** |
 | Cpro | invólucro de um conjunto de Upros | acompanha as Upros que contém | derivado |
 
 "Mover": nas decisões vigentes nenhuma unidade se desloca inteira; o que muda de lugar é a ponta (crescimento) e os filopódios. Se houver movimento de unidade, entra quando for decidido.
@@ -33,6 +33,6 @@ AABB (*axis-aligned bounding box*): caixa alinhada aos eixos x, y e z que conté
 - **Herança do T23:** onde a penetração for menor que a unidade de espaço, registrar o caso como **incapacidade da implementação** em vez de decidir (questão 2 do T23). A T24 mede quantos casos caem nessa zona.
 
 ## 4. Decisões pedidas a Paulo
-1. **Tamanhos dos corpos** (Uint, raio da Upro, espessura do filopódio, corpo da Ustr): pesquisar no NB pelo método, ou já há valores decididos?
-2. **O território da Ustr (50 µm) é presença (T24) ou influência (T25)?** Proposta: presença, porque no NB o território é ocupado pelos processos do astrócito (Bushong 2002).
-3. **Branch:** continuar em `claude/t23-resolucao` ou abrir uma branch própria para a T24, empilhada sobre ela?
+1. **Tamanhos dos corpos** (Uint, raio da Upro, espessura do filopódio, corpo da Ustr): Paulo pediu a pesquisa no NB (19/12/2026). Levantamento em [literatura-tamanhos-2026-12-19.md](../docs/literatura-tamanhos-2026-12-19.md). **Escolha em aberto.**
+2. **O território da Ustr (50 µm):** decidido por Paulo (19/12/2026), **é presença** e entra na T24. No NB, o território é ocupado pelos processos do astrócito (Bushong 2002).
+3. **Branch:** decidido por Paulo (19/12/2026), branch nova `claude/t24-aabb-presenca`, criada a partir de `claude/t23-resolucao`.
