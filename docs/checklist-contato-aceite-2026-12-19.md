@@ -16,7 +16,7 @@
 | 11 | Diferenças da V20.3 | **Fechado em 19/12**: registro aprovado em [diferencas-v20-3-2026-12-19.md](diferencas-v20-3-2026-12-19.md), sem mudar a V20.3; tangência Upro→Uint conta (S-66) |
 | 12 | Apreciação do T23 (PR #31) | Aberto (depois dos 14 itens, a pedido do Paulo) |
 | 13 | GPU para T21/T22 | **Fechado em 19/12**: CPU por ora (só ouvidos); decisão sobre GPU adiada para o bloco I (desempenho), quando houver motor para medir. Opções gratuitas pesquisadas (Kaggle, Colab, Modal, Lightning, Studio Lab); Modal é a candidata por preservar a regra de rodar pelo GitHub Actions |
-| 14 | Leituras bloqueadas | Aberto |
+| 14 | Leituras bloqueadas | **Fechado em 19/12**: lista entregue ao responsável para pesquisa ([leituras-bloqueadas-2026-12-19.md](leituras-bloqueadas-2026-12-19.md)); leitura dos PDFs quando chegarem |
 
 Geometria do "meio do caminho": decidida em S-51 (detalhes em aberto no item 6).
 
