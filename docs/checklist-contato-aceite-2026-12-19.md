@@ -12,8 +12,8 @@
 | 7 | Autorreconhecimento de ramos | **Fechado em 19/12**: vale só entre ramos no revezamento Upro↔Upro, pela referência de origem (S-57); autapses (Upro na Uint de origem) permitidas (S-56) |
 | 8 | Ustr como origem de Upro | **Fechado em 19/12**: já coberto pela dispersão de partículas; a Ustr não é origem nem destino de Upro (S-58) |
 | 9 | Refazer a matriz de conexões | **Fechado em 19/12**: [matriz-conexoes-2026-12-19.md](matriz-conexoes-2026-12-19.md); Utrd só com Upro (S-60); ligação entre Ustrs por registro explícito a partir de qualquer sobreposição de territórios de 50 µm (S-61, S-62, S-64, S-65); Ustr cria Ustr para expandir (S-59) |
-| 10 | Revezamento Upro↔Upro | Aberto |
-| 11 | Diferenças da V20.3 | Aberto |
+| 10 | Revezamento Upro↔Upro | **Adiado em 19/12** pelo responsável: estudar o interneurônio mais a fundo mais adiante ("Se não precisamos, deixemos o interneurônio mais pra frente") |
+| 11 | Diferenças da V20.3 | Em andamento: registro em [diferencas-v20-3-2026-12-19.md](diferencas-v20-3-2026-12-19.md), aguardando aprovação |
 | 12 | Apreciação do T23 (PR #31) | Aberto (depois dos 14 itens, a pedido do Paulo) |
 | 13 | GPU para T21/T22 | **Fechado em 19/12**: CPU por ora (só ouvidos); decisão sobre GPU adiada para o bloco I (desempenho), quando houver motor para medir. Opções gratuitas pesquisadas (Kaggle, Colab, Modal, Lightning, Studio Lab); Modal é a candidata por preservar a regra de rodar pelo GitHub Actions |
 | 14 | Leituras bloqueadas | Aberto |
@@ -21,3 +21,4 @@
 Geometria do "meio do caminho": decidida em S-51 (detalhes em aberto no item 6).
 
 Para depois da T24 (responsável, 19/12/2026): plasticidade da rede de Ustr (S-63).
+Mais adiante (responsável, 19/12/2026): revezamento Upro↔Upro / interneurônio (item 10).
