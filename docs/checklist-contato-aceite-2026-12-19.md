@@ -19,3 +19,5 @@
 | 14 | Leituras bloqueadas | Aberto |
 
 Geometria do "meio do caminho": decidida em S-51 (detalhes em aberto no item 6).
+
+Para depois da T24 (responsável, 19/12/2026): plasticidade da rede de Ustr (S-63).
