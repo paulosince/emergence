@@ -10,8 +10,8 @@
 | 5 | Casos de borda do aceite | **Fechado em 19/12**: aceite sim/não pela janela de 100 ms; estabilidade inicial de 0,1 (borda) a 0,5 (diferença zero), exponencial com constante de 33 ms (S-43, S-47, S-48); confiança inicial 0,1 na mesma escala inteira (S-44, S-45); repetições antes do aceite sem efeito (S-46); conta a primeira emissão (S-49) |
 | 6 | Criação de Uint pela Ustr | **Fechado em 19/12**: sob demanda, sem Uints prévias (S-50); nasce numa Ustr da região central de conexão, sem localização precisa (S-51), sorteada entre as da região (S-54); espaço disponível = volume livre (S-52); vive enquanto vigora o prazo de conexão do grupo (S-53); com conexão parcial, continua com as ligações que tem (S-55) |
 | 7 | Autorreconhecimento de ramos | **Fechado em 19/12**: vale só entre ramos no revezamento Upro↔Upro, pela referência de origem (S-57); autapses (Upro na Uint de origem) permitidas (S-56) |
-| 8 | Ustr como origem de Upro | Aberto |
-| 9 | Refazer a matriz de conexões | Aberto |
+| 8 | Ustr como origem de Upro | **Fechado em 19/12**: já coberto pela dispersão de partículas; a Ustr não é origem nem destino de Upro (S-58) |
+| 9 | Refazer a matriz de conexões | Em andamento: proposta em [matriz-conexoes-2026-12-19.md](matriz-conexoes-2026-12-19.md), aguardando aprovação |
 | 10 | Revezamento Upro↔Upro | Aberto |
 | 11 | Diferenças da V20.3 | Aberto |
 | 12 | Apreciação do T23 (PR #31) | Aberto (depois dos 14 itens, a pedido do Paulo) |
