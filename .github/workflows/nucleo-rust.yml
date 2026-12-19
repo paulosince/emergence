@@ -1,0 +1,50 @@
+name: Rust · Duas chegadas e contrato da Uint
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'auditoria/nucleo-local/uint*.rs'
+      - 'exemplos/duas-chegadas.rs'
+      - '.github/workflows/nucleo-rust.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'auditoria/nucleo-local/uint*.rs'
+      - 'exemplos/duas-chegadas.rs'
+      - '.github/workflows/nucleo-rust.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  demonstracao:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            auditoria/nucleo-local
+            exemplos
+      - name: Executar a suíte da unidade integradora
+        run: |
+          set -euo pipefail
+          rustc -vV
+          rustc --edition=2021 --test auditoria/nucleo-local/uint.rs -C opt-level=2 -C overflow-checks=yes -o "$RUNNER_TEMP/uint"
+          "$RUNNER_TEMP/uint" --test-threads=1
+      - name: Comparar as duas resoluções e os controles
+        run: |
+          set -euo pipefail
+          rustc --edition=2021 exemplos/duas-chegadas.rs -C opt-level=2 -C overflow-checks=yes -o "$RUNNER_TEMP/duas-chegadas"
+          "$RUNNER_TEMP/duas-chegadas" | tee "$RUNNER_TEMP/saida"
+          {
+            echo '### O que acontece quando B chega no fim da janela de A?'
+            echo
+            echo 'Cada sinal soma 1. Só há disparo se a soma ultrapassar 1. O exemplo usa a Uint do projeto com chegadas sintéticas.'
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/saida"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
