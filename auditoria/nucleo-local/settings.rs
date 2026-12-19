@@ -102,6 +102,10 @@ pub const HALF_LIFE_CONSOLIDATED: Tick = 7_605_765_382_848_168;  // ~88,0 dias
 pub const REINFORCEMENT_GAIN_NUM: Stability = 3;
 pub const REINFORCEMENT_GAIN_DEN: Stability = 10;
 
+/// [S-36, S-37] Velocidade do sinal na rede de Ustr: 60 µm/s (Kuga 2011), em ticks por unidade de espaço.
+/// Valor exato 1_666,67; arredonda-se para CIMA (1_667, 59,99 µm/s) para nunca ficar acima da literatura.
+pub const USTR_SIGNAL_TICKS_PER_UNIT: Tick = (S + 60 * UNITS_PER_UM - 1) / (60 * UNITS_PER_UM);
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -129,4 +133,5 @@ const _: () = assert!(HALF_LIFE_EPHEMERAL < DECAY_TAU_EPHEMERAL);
 const _: () = assert!(HALF_LIFE_STABLE_LOW < HALF_LIFE_STABLE_HIGH);
 const _: () = assert!(HALF_LIFE_STABLE_HIGH < HALF_LIFE_CONSOLIDATED);
 const _: () = assert!(HALF_LIFE_CONSOLIDATED < u64::MAX / 2);
+const _: () = assert!(USTR_SIGNAL_TICKS_PER_UNIT == 1_667);
 const _: () = assert!((STABILITY_ONE as u64) * (REINFORCEMENT_GAIN_NUM as u64) < u32::MAX as u64);
