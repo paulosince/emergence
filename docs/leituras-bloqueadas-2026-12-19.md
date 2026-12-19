@@ -18,3 +18,19 @@ Dados bibliográficos: os marcados "conferido" vieram de página lida nesta sess
 11. **Park 2019**, *Mol Brain* (dados incompletos no registro; não sei o título). Bloqueado por login.
 12. **Kang M, Othmer HG (2009)**, revisão de modelos de ondas de cálcio (dados incompletos; conferir). Erro 503.
 13. **Kaethner RJ, Stürmer CA (1992)**, *J Neurosci*, filopódios de axônios retinianos (de memória; conferir). Lido: só resumo.
+
+
+## PDFs recebidos do responsável (19/12/2026) e o que foi lido
+
+| Leitura | Nível | Achados | Efeito nas configurações |
+|---|---|---|---|
+| Özel et al. 2015, *eLife* 4: e10721 | Texto integral (pdftotext) + Fig. 4 vista | Legenda da Fig. 7 (texto): filopódios transitórios **1,542 µm** (n = 143), estáveis **3,707 µm** (n = 10); velocidade transitórios 1,303 µm/min. >90% transitórios, vida <8 min; estáveis >60 min; dinâmica "apparently stochastic". Fig. 4b (**lido da figura, valor aproximado**): ~72 transitórios e ~4 estáveis por cone em P+28%, contados ao longo de 1 h de imagem (não simultâneos) | Confirma S-39 (3 µm, abaixo de 3,7) e S-40 (aleatório). A contagem de Özel é acumulada em 1 h, não comparável aos 3,6 simultâneos de Berman (S-42) |
+| Abraham 2003, *Phil Trans R Soc B* 358: 735 | Texto integral | Giro denteado: decaimento em três famílias, constantes médias **2,1 h (LTP1), 3,5 d (LTP2), 20,3 d (LTP3)** (Fig. 1; no texto "ca. 3.5 and 25 days"); LTP estável por meses, um caso até 1 ano; LTP estável pode ser revertida por atividade | S-32 usa Abraham 2002 (0,7 d; 1–32 d; 127 d). A fase de horas (LTP1, 2,1 h) não está na S-32 (já declarado como "fase inicial não captada"). Sem mudança sem decisão do responsável |
+| Kang e Othmer 2009, *Chaos* 19: 037116 | Texto integral (trechos de interesse) | Ondas de Ca²⁺ em astrócitos: alcance máximo 200–350 µm; velocidade experimental máxima **15–27 µm/s** (o texto grafa "µm²/s", provável erro tipográfico); frente de Ca²⁺ 28 µm/s, ATP 41 µm/s; modelo: junções comunicantes ~40 µm/s, ATP ~15 µm/s; ondas decaem e morrem em poucas células | S-36 (60 µm/s, Kuga 2011, regenerativa in vivo) está acima desses valores de cultura e modelo, mas dentro da literatura in vivo. Registrar divergência entre preparações |
+| Kaethner e Stürmer 1992, *J Neurosci* 12(8) | Texto integral (trechos) | No alvo, o cone para de avançar e envia "filopodia ... into all directions"; sem contagem por cone | Apoio qualitativo a S-40 |
+| Yasumatsu et al. 2008, *J Neurosci* 28(50): 13592 | Resumo e trechos | Volume das espinhas flutua também por processos intrínsecos, independentes de atividade; o modelo explica taxas de eliminação | Fora do escopo atual (seção D). Nota: decaimento na ausência de atividade é compatível com "tempo sem disparo" |
+| Siletti et al. 2022 (preprint; *Science* 2023) | Resumo | 461 clusters e 3.313 subclusters no cérebro humano adulto | Tema de identidade de tipo, já decidido (17/12); sem efeito |
+| Südhof 2017, *Cell* 171: 745 | PDF disponível; não relido nesta rodada | — | Tema decidido; sem efeito |
+| Sanes e Zipursky 2020, *Cell* 181: 536 | PDF disponível; não lido nesta rodada | — | Tema decidido; sem efeito |
+
+Ainda sem texto: Berman 1993 (S-42), Tashiro 2006, Toni 2007, Villarreal 2002, Park 2019.
