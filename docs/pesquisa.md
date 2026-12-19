@@ -57,4 +57,8 @@ Paulo aprovou o T23 como **caracterização das limitações de representação*
 
 Para testar a hipótese mais ampla, o [método da pesquisa](program-methodology.md) exige rastrear a origem de cada criação, controlar ligações pré-programadas, permutar identificadores e variar a história temporal. Se o observador ou a preparação do experimento já escolherem as relações finais, aquela execução não sustenta a alegação de determinação autônoma. Demonstrar que uma unidade foi criada ainda deixa em aberto o que ela representa.
 
+## Como testar a hipótese seguinte
+
+O [programa experimental](../auditoria/revisao/experimentos.md) propõe comparar a mesma sonda acústica após histórias diferentes. A [minuta de acesso e dinâmica endógena](../auditoria/revisao/acesso-e-dinamica.md) especifica controles, medidas e decisões que faltam antes da confirmação. A [matriz dos 70 critérios](../auditoria/revisao/criterios.md) mostra quais propriedades do motor precisam ser preservadas para interpretar essas provas.
+
 [Autoria e decisões](../AUTORIA.md) · [Cálculos dos parâmetros](https://github.com/paulosince/emergence/blob/4eb711bf164b730bac436d0fc9c9394e7f14a34c/docs/settings-calculos.md) · [Versões anteriores e resultado negativo](../PROJECT_GENERATIONS.md) · [Índice técnico](../auditoria/README.md)

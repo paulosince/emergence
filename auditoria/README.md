@@ -6,6 +6,10 @@
 
 O núcleo na página principal corresponde ao [componente de 15/12](https://github.com/paulosince/emergence/commit/143d97d97ab842480c756b74822c65d2b7464a30) e à [suíte original](https://github.com/paulosince/emergence/commit/7500fcacdff47ba7edccd74b7edd7f15802bab84). O exemplo acrescenta dois controles. O histórico das bancadas completas fica no ramo de pesquisa. Os links abaixo fixam as revisões consultadas, para que uma mudança posterior não altere o material associado aos resultados.
 
+## Como avaliar os testes
+
+A [revisão dos 70 critérios](revisao/README.md) separa o estado das execuções da força de cada conclusão. Consulte a [matriz por teste](revisao/criterios.md), a [unidade de contagem do T23](revisao/conferencias.md#t23) e os [doze casos propostos para a T24](revisao/t24.md).
+
 ## Um caminho curto pelo código
 
 1. [Contrato](UINT-CONTRATO-DE-FRONTEIRA.md). Identifique o que Paulo definiu e quais convenções valem apenas para a bancada. O documento arquiva as expectativas anteriores aos testes.

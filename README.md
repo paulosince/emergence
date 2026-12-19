@@ -10,6 +10,7 @@ A etapa atual usa **Rust** para investigar um problema anterior à interpretaç�
 |---|---|
 | **[Engenharia de IA aplicada](docs/engenharia.md)** | Quando uma otimização compensa, como detectar uma mudança de decisão e como auditar o custo. |
 | **[Pesquisa e formalização da CLEAR](docs/pesquisa.md)** | Da hipótese à regra executável, com um contraexemplo, controles e limites da evidência. |
+| **[Revisão dos 70 critérios em Rust](auditoria/revisao/README.md)** | O que cada teste demonstra, quais oito merecem revisão e como investigar acesso e memória. |
 
 ## Um experimento em 30 segundos
 
