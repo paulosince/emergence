@@ -112,6 +112,10 @@ pub const FILOPODIUM_LENGTH: SpaceUnit = 3 * UNITS_PER_UM;
 // Duração de cada tentativa: sorteada com chance igual entre os dois limites, em ticks inteiros (Pertz 2011). [S-41]
 pub const FILOPODIUM_LIFETIME_MIN: Tick = 5 * MIN;
 pub const FILOPODIUM_LIFETIME_MAX: Tick = 10 * MIN;
+// Quantidade de filopódios por exploração: sorteada com chance igual entre os dois limites, inteiros (média 3,5;
+// Berman et al. 1993: 3,6 com alvo presente). [S-42] VALOR DE CALIBRAÇÃO quanto à faixa.
+pub const FILOPODIA_COUNT_MIN: u32 = 1;
+pub const FILOPODIA_COUNT_MAX: u32 = 6;
 
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
@@ -143,4 +147,5 @@ const _: () = assert!(HALF_LIFE_CONSOLIDATED < u64::MAX / 2);
 const _: () = assert!(USTR_SIGNAL_TICKS_PER_UNIT == 1_667);
 const _: () = assert!(FILOPODIUM_LENGTH == 30_000);
 const _: () = assert!(FILOPODIUM_LIFETIME_MIN < FILOPODIUM_LIFETIME_MAX);
+const _: () = assert!(FILOPODIA_COUNT_MIN >= 1 && FILOPODIA_COUNT_MIN < FILOPODIA_COUNT_MAX);
 const _: () = assert!((STABILITY_ONE as u64) * (REINFORCEMENT_GAIN_NUM as u64) < u32::MAX as u64);
