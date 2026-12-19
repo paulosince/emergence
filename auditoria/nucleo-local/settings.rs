@@ -83,11 +83,24 @@ pub const DAY: Tick = 24 * 60 * MIN;
 /// de Abraham, Logan, Greenwood e Dragunow 2002 (texto integral). Efêmera: 0,7 dia.
 pub const DECAY_TAU_EPHEMERAL: Tick = DAY * 7 / 10;
 /// [S-32] Estável, no início da faixa (consolidação 0,1): 1 dia; no fim (0,64): 32 dias.
-/// Forma do crescimento no meio da faixa: em aberto.
+/// No meio da faixa cresce em reta [S-33, calibração].
 pub const DECAY_TAU_STABLE_LOW: Tick = DAY;
 pub const DECAY_TAU_STABLE_HIGH: Tick = 32 * DAY;
 /// [S-32] Consolidada: 127 dias (um único animal; confiança baixa; calibração).
 pub const DECAY_TAU_CONSOLIDATED: Tick = 127 * DAY;
+
+/// [S-34] O decaimento é escrito como meia-vida (cai à metade a cada meia-vida sem disparo; base 2).
+/// Meia-vida = constante de tempo × ln 2, arredondada ao tick (1 ns) mais próximo; o ln 2 é irracional,
+/// então o arredondamento é inevitável e fica abaixo de 1 ns em escalas de dias.
+pub const HALF_LIFE_EPHEMERAL: Tick = 41_921_541_480_265;        // ~11,6 h
+pub const HALF_LIFE_STABLE_LOW: Tick = 59_887_916_400_379;       // ~16,6 h
+pub const HALF_LIFE_STABLE_HIGH: Tick = 1_916_413_324_812_137;   // ~22,2 dias
+pub const HALF_LIFE_CONSOLIDATED: Tick = 7_605_765_382_848_168;  // ~88,0 dias
+
+/// [S-35] Reforço espaçado que soma: estabilidade += (1 − estabilidade) × 3/10, com divisão inteira
+/// (arredonda para baixo). Calibração herdada do V0.19 (02/12), sem número na literatura.
+pub const REINFORCEMENT_GAIN_NUM: Stability = 3;
+pub const REINFORCEMENT_GAIN_DEN: Stability = 10;
 
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
@@ -112,3 +125,8 @@ const _: () = assert!((DAY * 7) % 10 == 0);
 const _: () = assert!(DECAY_TAU_EPHEMERAL == 60_480_000_000_000);
 const _: () = assert!(DECAY_TAU_EPHEMERAL < DECAY_TAU_STABLE_LOW);
 const _: () = assert!(DECAY_TAU_STABLE_HIGH < DECAY_TAU_CONSOLIDATED);
+const _: () = assert!(HALF_LIFE_EPHEMERAL < DECAY_TAU_EPHEMERAL);
+const _: () = assert!(HALF_LIFE_STABLE_LOW < HALF_LIFE_STABLE_HIGH);
+const _: () = assert!(HALF_LIFE_STABLE_HIGH < HALF_LIFE_CONSOLIDATED);
+const _: () = assert!(HALF_LIFE_CONSOLIDATED < u64::MAX / 2);
+const _: () = assert!((STABILITY_ONE as u64) * (REINFORCEMENT_GAIN_NUM as u64) < u32::MAX as u64);
