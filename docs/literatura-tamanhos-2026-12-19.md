@@ -20,9 +20,9 @@ Faixa no NB auditivo lido: cerca de **8 a 21 µm** de diâmetro.
 | Fonte | O que foi lido | Medida | Confiança |
 |---|---|---|---|
 | Liewald et al. 2014, *Biol Cybern* 108:541 (PMC4228120). Humano e macaco | ~35% na íntegra | Axônios **mielinizados**, diâmetro interno: médias 0,45–1,34 µm; faixa 0,16–9 µm. Axônios sem mielina não foram medidos | alta |
-| Liu et al. 2021 (PMC8008129). Nervo auditivo humano | só por **resumo de modelo**, que se contradiz | Fibras radiais mielinizadas "around 2 μm"; fibras sem mielina "less than 0.5 μm"; trecho sem mielina "around 1 μm". Sem n, média ou desvio | **baixa: não usar sem ler o texto** |
+| Liu et al. 2021 (PMC8008129). Nervo auditivo humano | parte central lida em 20/12 por citação literal do serviço de leitura (não conferida no texto bruto) | Fibras radiais mielinizadas: "Their fiber diameter was around 2 μm." Fibras radiais sem mielina: "They have a diameter of less than 0.5μm." Trecho sem mielina sob a habenula perforata: "~20–30 μm" de comprimento, "with fibers having a diameter around 1μm"; no canal, "the neurite diameter diminished to around 0.5 μm". Sem n, média ou desvio. O texto não traz tamanho do corpo do gânglio espiral | **média**: os números existem no texto, mas são aproximados ("around", "less than") e a citação veio do serviço de leitura |
 | Kelly et al. 2026, *Sci Adv* 12(37):eaec4911 (PMC13564900). Células granulares do giro denteado, camundongo, microscopia de expansão | ~40k de 136k caracteres na íntegra | Dendrito: 0,80 ± 0,07 µm (1–100 µm do corpo); 0,62 ± 0,08 (100–200 µm); 0,54 ± 0,07 (> 200 µm). n = 6 dendritos, 5 células, 4 animais. O texto não diz se ± é desvio-padrão ou erro-padrão | alta nos números; um só tipo celular |
-| Kasthuri et al. 2015, *Cell* 162:648 (sem cópia no PMC) | não lido | Axônios sem mielina e dendritos do córtex: **não obtido**. Há PDF gratuito no site da Cell, ainda não buscado | — |
+| Kasthuri et al. 2015, *Cell* 162:648 (sem cópia no PMC) | não lido | Axônios sem mielina e dendritos do córtex: **não obtido**. Em 20/12 o site da Cell não está liberado na rede desta sessão. Há uma cópia em página de curso universitário, que não usamos por não ser do editor | — |
 
 ## Filopódio
 
@@ -34,13 +34,16 @@ Faixa no NB auditivo lido: cerca de **8 a 21 µm** de diâmetro.
 
 | Fonte | O que foi lido | Medida | Confiança |
 |---|---|---|---|
-| Bushong et al., método citado em página de busca (CA1, *stratum radiatum*) | **só trecho de resultado de busca** | Astrócitos escolhidos para injeção com corpo de "approx. 7–11 µm" (critério de escolha, não levantamento) | baixa |
+| Bushong et al. 2002, *J Neurosci* 22:183, texto lido em 20/12 (cerca de 83%, até a referência 23) | quase integral | "Astrocytes were chosen for dye injection based on the shape (rounded to oval) and size (7–9 μm in diameter) of their soma." É **critério de escolha**, não medição da população. O artigo não traz outra medida do corpo. **Correção:** a faixa "7–11 µm" anotada em 19/12 veio de trecho de busca e não confere com o texto, que diz 7–9 µm | alta no texto; baixa como tamanho típico |
 | PMC4468969, legenda da Figura 1 | **só trecho de resultado de busca** | astrócito identificado por corpo "with diameter <10 μm" | baixa |
 | Bushong et al. 2002 (PMC6757596) | integral (figuras não vistas) | território de 65.900 µm³ (≈ 50 µm, S-62); o diâmetro do corpo **não** foi registrado na nossa leitura | — |
 
 ## Território da Ustr
 
 Decisão de Paulo (19/12/2026): **o território da Ustr (50 µm, S-62) é presença** e entra na T24.
+
+## Tentativas de 20/12 que não deram resultado
+- Corpo do astrócito medido em população: a página da *Glia* (Wiley, 2024) e a da *Nature* (Elabbady et al., células do córtex de camundongo) falharam no próprio site; páginas do PMC e da Europe PMC ficaram temporariamente indisponíveis pelo limite do serviço de leitura (não do site).
 
 ## O que falta para fechar com texto lido
 - Kasthuri 2015 (PDF da Cell): axônios sem mielina e dendritos do córtex.
