@@ -213,3 +213,8 @@
 ## 19/12 · Tamanhos dos corpos no NB para a T24
 - Levantamento em [literatura-tamanhos-2026-12-19.md](literatura-tamanhos-2026-12-19.md). Nenhum valor foi decidido. Corpos de neurônios auditivos ≈ 8–21 µm (esfera equivalente, conta nossa); axônios mielinizados com médias de 0,45–1,34 µm (Liewald 2014); dendritos de células granulares de 0,80 a 0,54 µm do corpo para a ponta (Kelly 2026); filopódio < 400 nm (Atherton 2022). Corpo do astrócito ainda sem texto lido.
 - Decisão de Paulo (19/12): o território da Ustr é presença (T24). Não é novidade em si; é uma escolha de modelagem que segue Bushong 2002 (território ocupado pelos processos).
+
+## 20/12 · Afinamento da Upro nas divisões (T24)
+- O que existe: no NB, a área de seção do ramo pai é aproximadamente a soma das áreas dos filhos (Kubota 2011, interneurônios de rato, microscopia eletrônica); a regra 3/2 de Rall é a referência teórica clássica; em *Drosophila* o expoente varia muito (Liao 2021).
+- O que seria nosso: usar a divisão do ramo como o momento em que a espessura muda, numa Upro que não separa axônio de dendrito (decisão de Paulo, 20/12). Quanto afina ainda está em aberto.
+- O que falta para alegar: medidas em mais tipos celulares, inclusive axônios, e o efeito dessa escolha na presença e no contato.
