@@ -58,6 +58,13 @@ Paulo decidiu (20/12) que a espessura da Upro muda a cada divisão do ramo. Leit
 
 Conta nossa: se a área se conserva e os dois filhos são iguais, cada filho tem a espessura do pai dividida por √2, cerca de 71%. Pela regra 3/2 de Rall, cerca de 63%.
 
+## Espessura mínima e corpo do neurônio em outros tipos celulares (20/12)
+
+| Fonte | O que foi lido | Medida | Confiança |
+|---|---|---|---|
+| Fiala e Harris 1999, "Dendrite structure", cap. 1, pp. 1–34 (livro *Dendrites*, Oxford; cópia no site do laboratório da autora) | capítulo inteiro; a Tabela 1.1 veio achatada pela extração, então o alinhamento das colunas é inferido | Diâmetro distal dos dendritos (µm): célula granular do cerebelo (gato) 0,2–2; amácrina estrelada (macaco) 0,2–2; granular do giro denteado (rato) 0,5–1; CA1 (rato) basais 0,5–1, *stratum radiatum* 0,25–1, *lacunosum-moleculare* 0,25–1; globo pálido (humano) 0,3–0,5; Purkinje (cobaia) 0,8–2,2; motoneurônio (gato) 0,5–1,5. A primeira coluna parece ser o diâmetro do corpo (µm): 7, 9, 14, 21, 25, 33, 35 e 58 nos mesmos tipos | média: números do texto, colunas inferidas |
+| Harris e Spacek, "Dendrite structure" (edição posterior do mesmo capítulo) | quase todo o texto; tabelas não vieram | "In thin dendrites (<0.5 [µ]m diameter)…" e "The diameter of dendrites at their origin from the cell body is proportional to the diameter of the cell body." | média; sem valor mínimo |
+
 ## O que falta para fechar com texto lido
 - Kasthuri 2015 (PDF da Cell): axônios sem mielina e dendritos do córtex.
 - Liu 2021, parte central do texto: diâmetros das fibras do nervo auditivo humano.
