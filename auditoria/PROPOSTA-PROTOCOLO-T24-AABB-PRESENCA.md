@@ -41,5 +41,5 @@ Uma AABB (*axis-aligned bounding box*) delimita a extensão de uma presença nos
 
 1. **Tamanhos dos corpos** (Uint, raio da Upro, espessura do filopódio, corpo da Ustr): Paulo pediu a pesquisa no NB (19/12/2026). Levantamento em [literatura-tamanhos-2026-12-19.md](../docs/literatura-tamanhos-2026-12-19.md). **Escolha em aberto.**
 2. **O território da Ustr (50 µm):** decidido por Paulo (19/12/2026), **é presença** e entra na T24. No NB, o território é ocupado pelos processos do astrócito (Bushong 2002).
-3. **Upro com um tamanho só:** decidido por Paulo (20/12/2026). A Upro não separa o papel de axônio do de dendrito na T24; o valor está em aberto.
+3. **Upro com um tamanho só:** decidido por Paulo (20/12/2026). A Upro não separa o papel de axônio do de dendrito na T24; o valor está em aberto. **Afina em degraus** (Paulo, 20/12/2026): cada segmento tem a própria espessura, constante dentro dele, menor longe da origem. A regra de quanto e quando afina está em aberto. O afinamento contínuo (cone) fica fora, porque exigiria um predicado exato não testado em T21/T22.
 4. **Branch:** decidido por Paulo (19/12/2026), branch nova `claude/t24-aabb-presenca`, criada a partir de `claude/t23-resolucao`.
