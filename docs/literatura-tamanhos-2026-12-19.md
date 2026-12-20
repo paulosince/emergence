@@ -36,6 +36,7 @@ Faixa no NB auditivo lido: cerca de **8 a 21 µm** de diâmetro.
 |---|---|---|---|
 | Bushong et al. 2002, *J Neurosci* 22:183, texto lido em 20/12 (cerca de 83%, até a referência 23) | quase integral | "Astrocytes were chosen for dye injection based on the shape (rounded to oval) and size (7–9 μm in diameter) of their soma." É **critério de escolha**, não medição da população. O artigo não traz outra medida do corpo. **Correção:** a faixa "7–11 µm" anotada em 19/12 veio de trecho de busca e não confere com o texto, que diz 7–9 µm | alta no texto; baixa como tamanho típico |
 | PMC4468969, legenda da Figura 1 | **só trecho de resultado de busca** | astrócito identificado por corpo "with diameter <10 μm" | baixa |
+| Munger et al. 2022, *J Comp Neurol* 530:3106 (PMC9588662). Córtex pré-frontal de primatas, estereologia (nucleator, 6 raios) | texto lido em 20/12 até a referência 40, com tabelas e legendas | Volume do corpo, média ± DP (n animais), Tabela 4. Camada I, GFAP: macaco 356 ± 25 (6), babuíno 431 ± 56 (6), chimpanzé 388 ± 116 (7), humano 597 ± 89 (6) µm³. Substância branca, GFAP: 157 a 418 µm³; EAAT2: 91 a 146 µm³. Conta nossa (esfera de mesmo volume): GFAP camada I ≈ 8,8 a 10,5 µm; substância branca GFAP ≈ 6,7 a 9,3 µm; EAAT2 ≈ 5,6 a 6,5 µm | alta nos números; média na esfera equivalente. É primata, não roedor, e o tamanho depende do marcador usado |
 | Bushong et al. 2002 (PMC6757596) | integral (figuras não vistas) | território de 65.900 µm³ (≈ 50 µm, S-62); o diâmetro do corpo **não** foi registrado na nossa leitura | — |
 
 ## Território da Ustr
@@ -43,7 +44,8 @@ Faixa no NB auditivo lido: cerca de **8 a 21 µm** de diâmetro.
 Decisão de Paulo (19/12/2026): **o território da Ustr (50 µm, S-62) é presença** e entra na T24.
 
 ## Tentativas de 20/12 que não deram resultado
-- Corpo do astrócito medido em população: a página da *Glia* (Wiley, 2024) e a da *Nature* (Elabbady et al., células do córtex de camundongo) falharam no próprio site; páginas do PMC e da Europe PMC ficaram temporariamente indisponíveis pelo limite do serviço de leitura (não do site).
+- Kasthuri 2015, de novo depois da liberação do site da Cell por Paulo: a rede desta sessão ainda recusa o site (a liberação talvez só valha para sessões novas), e o serviço de leitura também falhou no site.
+- Corpo do astrócito medido em população: obtido em primatas (Munger 2022, acima). Em roedor, a página da *Glia* (Wiley, 2024) e a da *Nature* (Elabbady et al., células do córtex de camundongo) falharam no próprio site; páginas do PMC e da Europe PMC ficaram temporariamente indisponíveis pelo limite do serviço de leitura (não do site).
 
 ## O que falta para fechar com texto lido
 - Kasthuri 2015 (PDF da Cell): axônios sem mielina e dendritos do córtex.
