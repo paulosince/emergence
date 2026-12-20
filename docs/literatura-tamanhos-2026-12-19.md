@@ -30,6 +30,11 @@ Faixa no NB auditivo lido: cerca de **8 a 21 µm** de diâmetro.
 |---|---|---|---|
 | Atherton et al. 2022, *J Cell Sci* 135:jcs259234 (PMC9016625). Cones de crescimento de hipocampo de camundongo em cultura, tomografia crio-eletrônica | ~54% na íntegra | "Smaller filopodial extensions (< 400 nm diameter) contained a single F-actin bundle"; os maiores têm 2–3 feixes. **Sem diâmetro médio** | alta no limite; não é uma média |
 
+Leituras de 20/12 em busca de um diâmetro típico (não encontrado):
+- Atherton et al., versão bioRxiv 2021.08.06.455451v1 (mesmo estudo), texto principal e legendas: o único diâmetro em nm é o "less than ∼400 nm". O feixe de actina mede em média 11,6 ± 1,7 (DP) filamentos de largura e 6,4 ± 1,2 de altura (n = 14 feixes, 4 tomogramas), com 12,1 ± 1,2 nm entre filamentos (n = 60). Conta nossa: feixe de cerca de 140 × 77 nm, sem a membrana; é estimativa, não medida do filopódio.
+- Bray e Chapman 1985, *J Neurosci* 5:3204 (texto integral, OCR com erros): sem diâmetro de microespícula; comprimento médio 6,89 ± 0,42 µm (EPM, n = 81, gânglio de pintinho).
+- Portera-Cailliau, Pan e Yuste 2003, *J Neurosci* 23:7129 (até o meio dos Resultados): sem diâmetro.
+
 ## Corpo da Ustr (astrócito)
 
 | Fonte | O que foi lido | Medida | Confiança |
