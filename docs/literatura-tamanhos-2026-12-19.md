@@ -47,6 +47,17 @@ Decisão de Paulo (19/12/2026): **o território da Ustr (50 µm, S-62) é presen
 - Kasthuri 2015, de novo depois da liberação do site da Cell por Paulo: a rede desta sessão ainda recusa o site (a liberação talvez só valha para sessões novas), e o serviço de leitura também falhou no site.
 - Corpo do astrócito medido em população: obtido em primatas (Munger 2022, acima). Em roedor, a página da *Glia* (Wiley, 2024) e a da *Nature* (Elabbady et al., células do córtex de camundongo) falharam no próprio site; páginas do PMC e da Europe PMC ficaram temporariamente indisponíveis pelo limite do serviço de leitura (não do site).
 
+## Afinamento nas divisões da Upro (20/12)
+
+Paulo decidiu (20/12) que a espessura da Upro muda a cada divisão do ramo. Leituras sobre quanto os ramos filhos afinam:
+
+| Fonte | O que foi lido | Medida | Confiança |
+|---|---|---|---|
+| Kubota et al. 2011, *Sci Rep* 1:89 (PMC3216575). Rato Wistar de 19 a 23 dias, córtex, quatro tipos de interneurônio, reconstrução por microscopia eletrônica | texto integral, tabelas e legendas (sem as imagens das figuras e das equações) | "the cross-sectional area of parent dendrites matched well with the summed cross-sectional areas of the two daughter branches". Índice de conservação da área na microscopia eletrônica (Tabela 2): Martinotti 0,93 ± 0,15 (n = 7 divisões); cesto de disparo rápido 1,08 ± 0,29 (7); duplo buquê 1,07 ± 0,21 (11); cesto grande 1,03 ± 0,31 (10). O índice de conservação de condutância (a premissa da regra 3/2 de Rall) ficou mais longe de 1: 1,12 a 1,24. O texto não diz se ± é desvio-padrão ou erro-padrão. "Dendritic thickness steeply tapered over the first 50 µm of dendrite, where bifurcations were frequently found." | alta nos números; média na generalização (n pequeno, só interneurônios de rato jovem) |
+| Liao, Liang e Howard 2021, *PNAS* (preprint bioRxiv 2020.04.13.039388v2). *Drosophila*, neurônio sensorial de classe IV | texto principal, legendas e métodos (sem tabelas, equações e referências) | Expoente médio da relação pai-filhos 2,40 ± 0,80 (média ± DP, 31 larvas) ao longo do desenvolvimento; num estágio, 7,2 com DP 8,8 (253 divisões, 6 células). Diâmetro mínimo dos ramos terminais: 240 nm. Os autores dizem que os dados não seguem Rall, da Vinci nem Murray com precisão | média; inseto, não mamífero |
+
+Conta nossa: se a área se conserva e os dois filhos são iguais, cada filho tem a espessura do pai dividida por √2, cerca de 71%. Pela regra 3/2 de Rall, cerca de 63%.
+
 ## O que falta para fechar com texto lido
 - Kasthuri 2015 (PDF da Cell): axônios sem mielina e dendritos do córtex.
 - Liu 2021, parte central do texto: diâmetros das fibras do nervo auditivo humano.
