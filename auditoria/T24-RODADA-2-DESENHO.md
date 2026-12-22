@@ -9,7 +9,7 @@
 - Para cada par, a referência acha o primeiro tick de contato pela ocupação (busca exata nos ticks inteiros; a ocupação só cresce, então o contato é monótono dentro do avanço).
 - Verificações: a caixa de ocupação em cada instante consultado é a mínima; envelope ⊇ ocupação; zero falso negativo pela ocupação em cada instante consultado; o par vira candidato pelo envelope no tick do primeiro contato ou antes; e nenhum par conta como contato antes desse tick (o envelope sozinho nunca vira contato).
 - Instantes consultados: os de evento, o primeiro tick de contato de cada par, o tick anterior e instantes sorteados dentro dos avanços.
-- **Decidido por Paulo (22/12/2026): avanço em passos** (seção 5). Em aberto: como contar os passos.
+- **Decidido por Paulo (22/12/2026): avanço em passos de no máximo uma unidade** (seção 5).
 
 ## 2. Incerteza da grade (S-65)
 
@@ -37,3 +37,5 @@
 - **N = teto(comprimento):** passos de até 1 unidade, um a cada k ticks; a ponta nunca anda mais rápido que k e chega até k ticks depois do valor exato.
 - **N = piso(comprimento):** passos de pelo menos 1 unidade; chega até k ticks antes (sentido de S-05), podendo passar um pouco de k.
 Entre dois passos, a ponta fica parada no último passo dado.
+
+**Decisão de Paulo (22/12/2026): passos de no máximo uma unidade (N = teto do comprimento).** A ponta nunca anda mais rápido que um passo a cada k ticks; chega até k ticks depois do valor exato; com k igual à basal, fica abaixo dela por menos de um passo por avanço (diferença declarada em relação a S-13). Filopódios continuam aparecendo inteiros no evento (sem velocidade decidida).
