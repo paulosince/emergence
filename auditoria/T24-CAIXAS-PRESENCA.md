@@ -1,6 +1,6 @@
 # T24 · Caixas de presença (AABB) · resultado
 
-**22/12/2026 · Rodadas 1 e 2 executadas. Paulo aprovou o subescopo de contenção geométrica estática; o aceite integral, depois da rodada 2, segue em aberto (placar 23/70).** [Protocolo](PROTOCOLO-T24-AABB-PRESENCA.md) · [Execução no GitHub Actions 51043789538](https://github.com/paulosince/emergence/actions/runs/51043789538), revisão `2617a4a` · [Bancada Rust](benchmarks/t24.rs) · [Oráculo](benchmarks/t24-oraculo.py) · [Fluxo](../.github/workflows/t24-presenca.yml)
+**22/12/2026 · Concluído. Rodadas 1 e 2 executadas; Paulo deu o aceite integral depois da rodada 2 (placar 24/70).** [Protocolo](PROTOCOLO-T24-AABB-PRESENCA.md) · [Execução no GitHub Actions 51043789538](https://github.com/paulosince/emergence/actions/runs/51043789538), revisão `2617a4a` · [Bancada Rust](benchmarks/t24.rs) · [Oráculo](benchmarks/t24-oraculo.py) · [Fluxo](../.github/workflows/t24-presenca.yml)
 
 Os números abaixo foram lidos nos registros dos jobs. Os artefatos ficam no Actions (prazo de retenção padrão) e ainda não foram copiados para a branch, porque a rede desta sessão não alcança o armazenamento dos artefatos.
 
@@ -57,10 +57,12 @@ Eixo obrigatório aprovado nos quatro jobs (AMD EPYC 9V74 e 7763; Neoverse-N2 ×
 
 **Limites da rodada 2:** a ocupação é conferida nos ticks consultados (primeiro contato, tick anterior e 40 sorteados por caso), não em todos os ticks; filopódios aparecem inteiros no evento (sem velocidade decidida); a contagem de N segue a decisão de passos de no máximo uma unidade, e com k igual à basal a ponta fica abaixo dela por menos de um passo por avanço.
 
-## 6. Para decidir
+## 6. Aceite
 
-- Aceite integral da T24 (Paulo).
-- S-51 × S-52 e a incerteza da grade, antes da T27.
-- Custo linear com o tamanho da Cpro e do ramo, para a T26.
-- S-51 × S-52: Uint de 15 µm e Ustr de 8 µm no mesmo centro se sobrepõem (antes da T27).
-- Folga de segmentos finos e custo da Cpro são insumos para a T26 (índice), sem meta aqui.
+Paulo deu o aceite integral da T24 em 22/12/2026, depois da rodada 2. Placar 24/70.
+
+## 7. Pendências que seguem
+
+- Incerteza da grade (S-65) e sobreposição S-51 × S-52 (Uint de 15 µm e Ustr de 8 µm no mesmo centro), antes da T27.
+- Custo linear com o tamanho da Cpro e com os segmentos do ramo, e folga dos segmentos finos: insumos para a T26 (índice), sem meta aqui.
+- Kasthuri 2015 segue sem leitura.
