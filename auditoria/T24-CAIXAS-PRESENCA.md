@@ -1,6 +1,6 @@
 # T24 · Caixas de presença (AABB) · resultado
 
-**22/12/2026 · Executado. Paulo aprovou só o subescopo de contenção geométrica estática; o aceite integral segue em aberto (placar 23/70).** [Protocolo](PROTOCOLO-T24-AABB-PRESENCA.md) · [Execução no GitHub Actions 51043789538](https://github.com/paulosince/emergence/actions/runs/51043789538), revisão `2617a4a` · [Bancada Rust](benchmarks/t24.rs) · [Oráculo](benchmarks/t24-oraculo.py) · [Fluxo](../.github/workflows/t24-presenca.yml)
+**22/12/2026 · Rodadas 1 e 2 executadas. Paulo aprovou o subescopo de contenção geométrica estática; o aceite integral, depois da rodada 2, segue em aberto (placar 23/70).** [Protocolo](PROTOCOLO-T24-AABB-PRESENCA.md) · [Execução no GitHub Actions 51043789538](https://github.com/paulosince/emergence/actions/runs/51043789538), revisão `2617a4a` · [Bancada Rust](benchmarks/t24.rs) · [Oráculo](benchmarks/t24-oraculo.py) · [Fluxo](../.github/workflows/t24-presenca.yml)
 
 Os números abaixo foram lidos nos registros dos jobs. Os artefatos ficam no Actions (prazo de retenção padrão) e ainda não foram copiados para a branch, porque a rede desta sessão não alcança o armazenamento dos artefatos.
 
@@ -44,8 +44,23 @@ Aprovado: contenção geométrica estática. Em aberto até a rodada 2:
 3. **Localidade demonstrada só em parte.** As unidades remotas eram Uints, não Upros da mesma Cpro; o verificador confere identidades escritas, não lidas.
 4. **Rastreabilidade e simultaneidade.** O instante do evento não é usado; a permutação só compara o estado final; os artefatos brutos não estão no repositório.
 
-## 5. Para decidir
+## 5. Rodada 2 (22/12/2026): as quatro ressalvas
 
-- Desenho da rodada 2 (Paulo).
+[Desenho](T24-RODADA-2-DESENHO.md) · [Execução 51065910241](https://github.com/paulosince/emergence/actions/runs/51065910241), revisão `171a190` · Artefatos brutos preservados na branch, conferidos por SHA-256: [rodada 1](evidencias/2026-12-22-t24-rodada1/manifest.tsv) e [rodada 2](evidencias/2026-12-22-t24-rodada2/manifest.tsv).
+
+Eixo obrigatório aprovado nos quatro jobs (AMD EPYC 9V74 e 7763; Neoverse-N2 ×2), traços idênticos entre máquinas e entre release e verificação de estouro. 32 casos, 5.758 linhas. Os quatro defeitos plantados foram detectados, inclusive o novo, que devolve o envelope no lugar da ocupação.
+
+1. **Envelope × ocupação.** A ponta avança em passos de no máximo uma unidade, um a cada k ticks (decisão de Paulo). 2.623 consultas de ocupação, 1.541 com a ponta no meio do avanço, todas iguais à menor caixa da ocupação exata e contidas na caixa de busca; 7.126 pares conferidos pela ocupação sem falso negativo. 672 pares têm primeiro tick de contato; em todos, as ocupações se tocam nesse tick e a caixa de busca já os apontava como candidatos. 501 pares foram candidatos só pela busca e nunca se tocaram. No caso 12, a ponta encontra a Uint exatamente no passo 50.000 (t = 310.344.850.001); outra Uint, com caixa cruzando a da Upro, nunca é tocada.
+2. **Incerteza da grade (S-65).** Das 1.000 distâncias a até ±200 pm de 50 µm, 274 ficam **indeterminadas** depois da conversão: 129 sobreposições, 144 separações e a tangência exata. Usar a grade direto suprimiria as 129 ligações. Pendência explícita para a T27.
+3. **Localidade.** Todas as caixas lidas pertencem ao corpo afetado, aos ancestrais e às partes diretas deles (identidades conferidas). Caracterização: o mesmo evento leu 6, 33 e 403 caixas com 3, 30 e 400 Upros na mesma Cpro, e 4, 13 e 53 com 1, 10 e 50 segmentos no ramo; com 3 ou 400 Uints remotas, 7 leituras e 5 escritas. A atualização é local à árvore da Upro e à Cpro, mas o custo cresce linearmente com o tamanho da Cpro e com o número de segmentos do ramo.
+4. **Instante e simultaneidade.** O traço traz o instante de cada evento; a permutação coincide ao fim de cada instante (2 instantes comparados no caso 07).
+
+**Limites da rodada 2:** a ocupação é conferida nos ticks consultados (primeiro contato, tick anterior e 40 sorteados por caso), não em todos os ticks; filopódios aparecem inteiros no evento (sem velocidade decidida); a contagem de N segue a decisão de passos de no máximo uma unidade, e com k igual à basal a ponta fica abaixo dela por menos de um passo por avanço.
+
+## 6. Para decidir
+
+- Aceite integral da T24 (Paulo).
+- S-51 × S-52 e a incerteza da grade, antes da T27.
+- Custo linear com o tamanho da Cpro e do ramo, para a T26.
 - S-51 × S-52: Uint de 15 µm e Ustr de 8 µm no mesmo centro se sobrepõem (antes da T27).
 - Folga de segmentos finos e custo da Cpro são insumos para a T26 (índice), sem meta aqui.
