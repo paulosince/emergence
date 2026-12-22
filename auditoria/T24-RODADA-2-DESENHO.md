@@ -28,5 +28,5 @@
 
 ## 5. Decisão pendente: a ponta entre o início e o fim do avanço
 
-1. **Avanço linear:** a ponta vai de a até b em linha reta, com posição proporcional ao tempo. O fim é início + teto(k × comprimento), com k em ticks por unidade dentro de S-04 e S-10; arredondar para cima deixa a velocidade um pouco acima de k, nunca abaixo (mesmo espírito de S-05, chegar no prazo ou antes). Posições racionais, exatas.
+1. **Avanço linear:** a ponta vai de a até b em linha reta, com posição proporcional ao tempo. O fim é início + piso(k × comprimento), com k em ticks por unidade dentro de S-04 e S-10; o piso faz o avanço durar menos de 1 tick a menos que o exato, nunca mais (mesmo sentido de S-05, chegar no prazo ou antes). Posições racionais, exatas.
 2. **Avanço em passos:** a ponta anda uma unidade de espaço a cada k ticks. Fica mais perto da forma "ticks por unidade", mas em diagonal os passos não caem na grade e a posição precisa ser arredondada a cada passo.
