@@ -16,6 +16,7 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 - [S-43 a S-49 · Aceite e estabilidade inicial](#aceite-e-estabilidade-inicial)
 - [S-50 a S-60 · Criação de unidades e conexões](#criação-de-unidades-e-conexões)
 - [S-61 a S-66 · Territórios e contato](#territórios-e-contato)
+- [S-67 a S-72 · Tamanhos dos corpos (T24)](#tamanhos-dos-corpos-t24)
 
 ## Questões ainda abertas
 
@@ -130,3 +131,14 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 | S-64 | — (regra) | **Ligação entre Ustrs formalizada por registro explícito, criado pela sobreposição dos territórios.** O registro "Ustr A ↔ Ustr B" tem estado próprio (onde a plasticidade, S-63, agirá); o sinal passa pelo registro, não pela geometria | Responsável, 19/12/2026 ("Registro explícito pela sobreposição") | NB: canais (junções comunicantes) na zona de entrelaçamento, que abrem e fecham (Bushong 2002, integral; Imafidon 2026, parcial) | Sobreposição: S-65 |
 | S-65 | `USTR_TERRITORY_DIAMETER` (comparação) | **Qualquer sobreposição cria o registro:** distância entre centros estritamente menor que 50 µm (500.000 unidades); igual a 50 µm (tangência) não cria. Comparação exata em inteiros pelos quadrados das distâncias, sem raiz | Responsável, 19/12/2026 ("Qualquer sobreposição") | NB sem número (Bushong 2002: zona de interação "extremely limited") | Comparação pelos quadrados: nota de implementação nossa |
 | S-66 | — (regra) | **Upro→Uint: encostar exatamente na borda (tangência) conta como contato e já permite a avaliação do aceite** (diferente da ligação entre Ustrs, S-61) | Responsável, 19/12/2026 ("Conta e já permite avaliação de aceite") | Decisão do modelo. O T23-D usou uma convenção sintética diferente, preservada no [relatório, seção 3.4](../auditoria/T23-RESOLUCAO-TEMPOROTOPOLOGICA.md). | Contato permite avaliar o aceite. A geometria sozinha não estabelece a ligação. |
+
+## Tamanhos dos corpos (T24)
+
+| Id | Constante | Valor ou regra | Decisão | Fontes e nível de leitura | Confiança, perdas e situação |
+|---|---|---|---|---|---|
+| S-67 | — (regra) | **Tamanhos: valor típico da faixa lida no NB**, nunca maior que no NB | Responsável, 19/12/2026 ("Nunca maior que no NB") e 20/12/2026 ("Valor típico") | [Levantamento](literatura-tamanhos-2026-12-19.md) | — |
+| S-68 | `UINT_SOMA_DIAMETER` = 150.000 unidades (15 µm) | **Corpo da Uint: esfera de 15 µm** | Responsável, 20/12/2026 ("15 µm") | Spirou 2023, Ngodup 2020, Wallace 2021 (trechos de 11 a 25%); Fiala e Harris 1999 (integral, tabela desalinhada na extração) | Média: esferas equivalentes são conta nossa; faixa auditiva 8–21 µm |
+| S-69 | `UPRO_INITIAL_DIAMETER` = 8.000 unidades (0,8 µm) | **Upro com um tamanho só** (sem separar axônio e dendrito) e **0,8 µm na origem** | Responsável, 20/12/2026 ("Um tamanho só"; "0,8 µm") | Kelly 2026 (~30% integral): 0,80 µm a até 100 µm do corpo; Liewald 2014 (~35%); Liu 2021 (parte central) | Média; um só tipo celular para o dendrito. Diferença declarada: axônio e dendrito não se distinguem |
+| S-70 | `UPRO_MIN_DIAMETER` = 2.000 unidades (0,2 µm) | **A espessura muda a cada divisão; área de seção conservada; filhos iguais; mínimo de 0,2 µm.** Cada filho recebe raio² do pai ÷ 2; ao atingir o mínimo, deixa de afinar e a área deixa de se conservar dali em diante. Espessura constante dentro de cada segmento (sem cone) | Responsável, 20/12/2026 ("Afinar em degraus"; "A cada divisão"; "Área conservada"; "Sempre iguais"; "Piso de 0,2 µm") | Kubota 2011 (integral): índice de área 0,93–1,08; Liao 2021 (*Drosophila*); Fiala e Harris 1999 | Média. Diferenças declaradas: filhos sempre iguais; sem afinamento contínuo; área não conservada abaixo do mínimo |
+| S-71 | `FILOPODIUM_DIAMETER` = 2.000 unidades (0,2 µm) | **Espessura do filopódio: 0,2 µm** | Responsável, 21/12/2026 ("0,2 µm") | Atherton 2022 (~54% e versão bioRxiv): menores < ~400 nm; feixe ~140 × 77 nm (conta nossa) | Baixa a média: escolha dentro de limites, sem média medida |
+| S-72 | `USTR_SOMA_DIAMETER` = 80.000 unidades (8 µm) | **Corpo da Ustr: esfera de 8 µm** | Responsável, 22/12/2026 ("8 µm") | Bushong 2002 (integral): critério de escolha 7–9 µm; Munger 2022 (integral): primatas, 5,6–10,5 µm conforme o marcador | Média a baixa. Pendência: com S-51 e S-52, Uint e Ustr no mesmo centro se sobrepõem |

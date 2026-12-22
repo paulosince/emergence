@@ -150,6 +150,24 @@ pub const FILOPODIUM_LIFETIME_MAX: Tick = 10 * MIN;
 pub const FILOPODIA_COUNT_MIN: u32 = 1;
 pub const FILOPODIA_COUNT_MAX: u32 = 6;
 
+
+// --- Tamanhos dos corpos (T24, decisões de 20 a 22/12/2026) ----------------------
+// Regra do responsável: nunca maior que no NB; valor típico da faixa lida [S-67].
+// Diâmetros em unidades de espaço (100 pm). A espessura da Upro é guardada como
+// raio ao quadrado para que a conservação da área na divisão seja exata [S-70].
+
+/// [S-68] Corpo da Uint: esfera de 15 µm de diâmetro (meio da faixa auditiva lida, 8 a 21 µm).
+pub const UINT_SOMA_DIAMETER: SpaceUnit = 15 * UNITS_PER_UM;
+/// [S-69] Espessura da Upro na origem, antes da primeira divisão: 0,8 µm (Kelly 2026).
+pub const UPRO_INITIAL_DIAMETER: SpaceUnit = 8 * UNITS_PER_UM / 10;
+/// [S-70] Espessura mínima da Upro: 0,2 µm (Fiala e Harris 1999, menor diâmetro distal lido).
+/// Na divisão, cada filho recebe metade da área do pai (raio² / 2), sem descer abaixo deste mínimo.
+pub const UPRO_MIN_DIAMETER: SpaceUnit = 2 * UNITS_PER_UM / 10;
+/// [S-71] Espessura do filopódio: 0,2 µm (abaixo do teto de ~400 nm de Atherton 2022; sem média medida).
+pub const FILOPODIUM_DIAMETER: SpaceUnit = 2 * UNITS_PER_UM / 10;
+/// [S-72] Corpo da Ustr: esfera de 8 µm de diâmetro (Bushong 2002, critério 7 a 9 µm; Munger 2022, primatas).
+pub const USTR_SOMA_DIAMETER: SpaceUnit = 8 * UNITS_PER_UM;
+
 // Conferências de conversão (falham na compilação se a aritmética mudar).
 const _: () = assert!(HEBBIAN_WINDOW == 100_000_000);
 const _: () = assert!(BASAL_TICKS_PER_UNIT == 7_500_000);
@@ -195,3 +213,9 @@ const _: () = assert!(FILOPODIUM_LENGTH == 30_000);
 const _: () = assert!(FILOPODIUM_LIFETIME_MIN < FILOPODIUM_LIFETIME_MAX);
 const _: () = assert!(FILOPODIA_COUNT_MIN >= 1 && FILOPODIA_COUNT_MIN < FILOPODIA_COUNT_MAX);
 const _: () = assert!((STABILITY_ONE as u64) * (REINFORCEMENT_GAIN_NUM as u64) < u32::MAX as u64);
+const _: () = assert!(UINT_SOMA_DIAMETER == 150_000 && UINT_SOMA_DIAMETER % 2 == 0);
+const _: () = assert!(UPRO_INITIAL_DIAMETER == 8_000 && UPRO_MIN_DIAMETER == 2_000);
+const _: () = assert!(FILOPODIUM_DIAMETER == 2_000 && USTR_SOMA_DIAMETER == 80_000);
+const _: () = assert!(USTR_SOMA_DIAMETER < USTR_TERRITORY_DIAMETER);
+// Com área conservada e filhos iguais, a Upro chega ao mínimo em 4 divisões, com raios² inteiros exatos.
+const _: () = assert!((UPRO_INITIAL_DIAMETER / 2) * (UPRO_INITIAL_DIAMETER / 2) == 16 * (UPRO_MIN_DIAMETER / 2) * (UPRO_MIN_DIAMETER / 2));
