@@ -1,6 +1,6 @@
 # T24 · Caixas de presença (AABB) · resultado
 
-**22/12/2026 · Executado; aguarda o aceite de Paulo.** [Protocolo](PROTOCOLO-T24-AABB-PRESENCA.md) · [Execução no GitHub Actions 51043789538](https://github.com/paulosince/emergence/actions/runs/51043789538), revisão `2617a4a` · [Bancada Rust](benchmarks/t24.rs) · [Oráculo](benchmarks/t24-oraculo.py) · [Fluxo](../.github/workflows/t24-presenca.yml)
+**22/12/2026 · Executado. Paulo aprovou só o subescopo de contenção geométrica estática; o aceite integral segue em aberto (placar 23/70).** [Protocolo](PROTOCOLO-T24-AABB-PRESENCA.md) · [Execução no GitHub Actions 51043789538](https://github.com/paulosince/emergence/actions/runs/51043789538), revisão `2617a4a` · [Bancada Rust](benchmarks/t24.rs) · [Oráculo](benchmarks/t24-oraculo.py) · [Fluxo](../.github/workflows/t24-presenca.yml)
 
 Os números abaixo foram lidos nos registros dos jobs. Os artefatos ficam no Actions (prazo de retenção padrão) e ainda não foram copiados para a branch, porque a rede desta sessão não alcança o armazenamento dos artefatos.
 
@@ -36,8 +36,16 @@ Quatro jobs: x86 (Intel Xeon 6975P-C e AMD EPYC 9V74) e ARM (Neoverse-V3 e Neove
 - Poda e extensão simultâneas no mesmo ramo não foram geradas (sem regra).
 - Execuções locais serviram só para depurar a bancada.
 
-## 4. Para decidir
+## 4. Revisão de Paulo (22/12/2026)
 
-- Aceite da T24 (Paulo).
+Aprovado: contenção geométrica estática. Em aberto até a rodada 2:
+1. **Presença futura não é presença atual.** A bancada inclui o segmento inteiro no início do crescimento, também na referência. É preciso distinguir o envelope de busca da ocupação efetiva em cada instante.
+2. **A grade ainda pode alterar a constituição.** 129 sobreposições viraram tangência; S-65 na grade suprimiria a ligação. A incerteza precisa ficar explícita antes da T27.
+3. **Localidade demonstrada só em parte.** As unidades remotas eram Uints, não Upros da mesma Cpro; o verificador confere identidades escritas, não lidas.
+4. **Rastreabilidade e simultaneidade.** O instante do evento não é usado; a permutação só compara o estado final; os artefatos brutos não estão no repositório.
+
+## 5. Para decidir
+
+- Desenho da rodada 2 (Paulo).
 - S-51 × S-52: Uint de 15 µm e Ustr de 8 µm no mesmo centro se sobrepõem (antes da T27).
 - Folga de segmentos finos e custo da Cpro são insumos para a T26 (índice), sem meta aqui.
