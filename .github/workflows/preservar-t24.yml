@@ -1,0 +1,51 @@
+name: EMERGENCE · preservar evidências da T24
+# Copia para a branch os artefatos brutos listados em auditoria/evidencias/t24-preservar.tsv (ressalva 4 de Paulo, 22/12/2026).
+# Confere run, commit e SHA-256 de cada artefato antes de gravar; pastas já preservadas não são refeitas.
+on:
+  push:
+    branches: [claude/t24-aabb-presenca]
+    paths:
+      - .github/workflows/preservar-t24.yml
+      - auditoria/evidencias/t24-preservar.tsv
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: preservar-t24
+  cancel-in-progress: false
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/t24-aabb-presenca
+          fetch-depth: 1
+      - name: Baixar, conferir e gravar
+        shell: bash
+        run: |
+          set -euo pipefail
+          novo=0
+          while IFS=$'\t' read -r pasta run sha nome id esperado; do
+            [ "$pasta" = pasta ] && continue
+            dir="auditoria/evidencias/$pasta"
+            [ -f "$dir/$nome.zip" ] && continue
+            mkdir -p "$dir"
+            IFS=$'\t' read -r obs r s dig < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest] | @tsv')
+            test "$obs" = "$id"; test "$r" = "$run"; test "$s" = "$sha"; test "$dig" = "sha256:$esperado"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$nome.zip"
+            echo "$esperado  $dir/$nome.zip" | sha256sum -c -
+            unzip -tq "$dir/$nome.zip"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$nome" "$id" "$run" "$sha" "$esperado" >> "$dir/manifest.tsv"
+            novo=1
+          done < auditoria/evidencias/t24-preservar.tsv
+          [ "$novo" = 1 ] || { echo "nada novo"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add auditoria/evidencias
+          git commit -m "T24 · Preserva artefatos brutos do GitHub Actions (conferidos por SHA-256)"
+          git push origin HEAD:claude/t24-aabb-presenca
