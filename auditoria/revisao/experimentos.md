@@ -19,6 +19,8 @@
 
 Antes de perguntar o que uma Uint representa, o experimento precisa explicar por que ela nasceu ali, por que aquelas relações se estabeleceram e como as entradas seguintes poderiam modificá-las.
 
+[M01–M08 · Da primeira execução à melodia](#da-primeira-execução-à-melodia) acompanha, desde as primeiras convergências, quais relações se preservam, se agrupam ou se dividem e quais se generalizam.
+
 ### Uma história que pode falhar em cada passo
 
 Comece com Utrd operacionais e suporte inicial declarado. Sem Uints ou Upros representacionais prontas. Registre a primeira transdução, a origem da marca, o percurso, a interação com Ustrs, a criação provisória, o contato, o aceite e a eventual emissão. Cada passo precisa de antecedente local observável.
@@ -189,6 +191,38 @@ Identifique B e D em dados independentes. Omita o desfecho na primeira sondagem 
 > Uma associação entre o par inteiro e a resposta ainda resolve o segundo teste. Exija também recuperação flexível de uma relação omitida, por exemplo o local de um evento único a partir do item e da ocasião, em nova forma de consulta. Mesmo êxito aqui não estabelece recordação autobiográfica.
 
 [Critério histórico de episódio](https://github.com/paulosince/emergence/blob/6ea72ed68db2c87b094ff2b3359ce292992f70f1/docs/entity-event-memory-ops-v0.1.md) · [Desenho anterior](https://github.com/paulosince/emergence/blob/6ea72ed68db2c87b094ff2b3359ce292992f70f1/docs/research-design-v0.1.md)
+
+### Da primeira execução à melodia
+
+**M01–M08 · Propostas de 23/12/2026, sem execução.** A hipótese de Paulo é que a retenção de um acontecimento particular possa surgir nas primeiras malhas temporotopológicas e participar da divisão, do agrupamento e da generalização. Começar o registro na [constituição](#1-constituição). A posição desta seção no documento não fixa uma cronologia. Estes ensaios complementam E05 e os testes de pares acima. Não alteram T01–T70.
+
+**Pergunta discriminante.** O sistema consegue recuperar algo que só aconteceu naquela execução quando já aprendeu o que costuma acontecer em todas? Três possibilidades podem coexistir. A rede pode ajustar uma regularidade comum sem reter execuções separáveis, conservar ocorrências particulares das quais deriva uma regularidade, ou desenvolver as duas capacidades em paralelo.
+
+#### Material e desenho
+
+Começar com Dó–Mi–Sol–Ré–Fá. Gerar gravações controladas e guardar formas de onda, tempos, intensidade, timbre e posição da fonte. Num exemplo de dez execuções, a terceira contém uma substituição de nota, a sétima uma tosse e a nona uma interrupção. Variar essas posições entre histórias. Cruzar cada alteração com contextos acústicos e espaciais distinguíveis, reutilizando cada contexto e cada alteração em combinações diferentes. Reservar versões nunca ouvidas para a prova.
+
+Os nomes das notas, os números das execuções, as fronteiras de motivos e a identificação dos desvios pertencem ao observador. O motor recebe apenas transdução. Comparar o desenvolvimento desde a primeira malha com uma condição em que os componentes já são familiares e só a sequência é inédita. Relatar as duas condições separadamente.
+
+| Ensaio | Contraste | O que procurar e o que pode imitá-lo |
+| --- | --- | --- |
+| M01 · Uma única exposição | Após uma execução inédita, apresentar uma pista incompleta. Em histórias pareadas trocar a nota omitida ou o intervalo original e manter a pista idêntica. Incluir rede sem exposição e sequência permutada. | Recuperação específica já na primeira sondagem, após excluir saldo, trânsito e eco. Uma única sequência aprendida ainda pode ser só uma associação. |
+| M02 · Ordem e duração | Cruzar mesma ordem com intervalos diferentes e mesmos intervalos com ordem diferente. Deslocar o início em bloco e comparar ritmos com igual duração total. | Medir separadamente identidade da nota recuperada, ordem, erro de intervalo e fase. Verificar se a rede conserva a relação temporal sem um marcador de tempo fornecido pelo observador. |
+| M03 · Agrupamento | Inserir o mesmo motivo em melodias diferentes. Testar o motivo em contexto novo e uma recombinação inédita dos mesmos fragmentos, equilibrando frequências dos pares. | Procurar transferência seletiva do conjunto e efeito de interromper uma relação interna em comparação com uma externa. Familiaridade de uma nota ou de um par não basta. |
+| M04 · Divisão | Expor grupos a uma sequência inicialmente comum. Introduzir depois duas continuações incompatíveis, distinguíveis apenas pela combinação de pistas anteriores. Inverter as combinações em outra história. | Acompanhar se uma distinção antes comum se desdobra em duas reutilizáveis. Retestar ambas após alternância. Perder a primeira enquanto se aprende a segunda indica substituição. |
+| M05 · Generalização | Variar timbre, intensidade e andamento separadamente. Reservar combinações inéditas. Comparar com melodias diferentes sob as mesmas mudanças. Testar transposição em braço separado. | A mesma organização deve sustentar alguma operação seletiva nas variantes novas e discriminar os controles. Responder a qualquer sequência pode indicar perda de distinções. Não pressupor quais variações preservam a melodia para a rede. |
+| M06 · Aquela execução | Na série de dez, omitir o desvio na prova. Comparar pista genérica com pista da ocasião. Trocar entre histórias a associação de contexto, motivo e desvio, mantendo frequências e pares conforme H3/H4. | Medir recuperação da continuação habitual e da exceção específica. Recuperar sempre a nota habitual favorece generalização sem evidência de retenção particular. Recuperar sempre a tosse pode refletir saliência. |
+| M07 · Recuperação flexível | Em cópias independentes, fornecer ocasião e fragmento para sondar o desvio, depois fragmento e desvio para sondar o contexto omitido. Usar pistas parciais diferentes e combinações falsas de elementos familiares. | Verificar recuperação em direções não treinadas e rejeição de recombinações. Comparar com tabela de associações, modelo de transições e reprodução fixa. Completar o final decorado é insuficiente. |
+| M08 · Dependência causal | Sondar após 1, 2, 3, 7, 9 e 10 execuções. Se houver relações seletivas identificadas em histórias independentes, interromper as específicas da ocasião ou as comuns ao motivo, durante a formação e, em outro braço, apenas na recuperação. | Medir o que se perde e o que se preserva em M03–M07. Controlar dano equivalente em rotas alheias, intervenção simulada e recuperação após restauração. Se a manipulação atingir o reconhecimento dos componentes, a dependência fica indeterminada. |
+
+#### Como decidir entre as hipóteses
+
+- **Ordem de aparecimento.** Registrar a primeira evidência de agrupamento, divisão, transferência e recuperação específica, com incerteza e sensibilidade das sondagens. Quando duas capacidades surgirem entre os mesmos pontos de medida, deixar a ordem aberta. Uma tarefa que exige várias exposições por desenho não demonstra desenvolvimento mais tardio.
+- **Dependência.** Se a generalização se mantiver quando uma intervenção seletiva impedir a retenção particular durante a aprendizagem, enfraquece-se a hipótese de que aquela retenção seja necessária nas condições testadas. Perda seletiva da recuperação depois da aprendizagem testa outra questão. Precedência por si só não estabelece dependência.
+- **Mínimo episódico.** Confrontar a recuperação de uma ocorrência particular com o critério do [preprint v2.1.0, seção 3](https://doi.org/10.5281/zenodo.21724368), que requer uma transformação com papel de agente preenchido, inclusive por entidade mínima. Investigar separadamente a presença e a necessidade dessa estrutura. Reconhecer a pessoa que tocou, representar um self e constituir uma biografia são exigências adicionais que o teste não impõe. Ausência de um detector de entidade não prova ausência de entidade.
+- **Limite.** Uma malha alterada evidencia mudança. Recuperar uma exceção ligada à ocasião por pistas flexíveis sustenta uma hipótese mais forte. Reservar a classificação de memória episódica até explicitar o critério atendido. Não inferir experiência subjetiva de recordar a partir da sequência de disparos.
+
+**Registro e confirmação.** Usar o [protocolo comum](acesso-e-dinamica.md). Sondar uma vez por estado restaurado e verificar equivalência antes da prova, ou usar histórias independentes se a restauração falhar. Não deixar a sondagem ensinar as execuções seguintes. Identificar alvos em dados independentes e registrar alvo, alternativa, ambos, nenhum e indeterminado. Separar recuperação observável na rede do uso pelo próprio sistema. Contrabalançar pistas, novidade, recência, energia e posição. Fixar após piloto as janelas, margens, número de histórias, critérios de falha e parada antes da confirmação.
 
 ## 5. Modalidades
 
