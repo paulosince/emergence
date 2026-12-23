@@ -13,7 +13,7 @@
 | [5. Modalidades](#5-modalidades) | Que distinção nova cada modalidade permite testar? | Mais estímulo ou auxílio mecânico. |
 | [6. Orientação e valia](#6-orientação-e-valia) | O que sustenta uma assimetria em relação a alternativas? | Previsão, saliência, reflexo ou avaliação externa. |
 
-[Previsões e medidas detalhadas das etapas 2 e 3](acesso-e-dinamica.md) · [Controles de geometria da T24](t24.md)
+[E01–E14 · Eficácia, ancoragem e revisão](#eficácia-ancoragem-e-revisão) · [Previsões e medidas detalhadas das etapas 2 e 3](acesso-e-dinamica.md) · [Controles de geometria da T24](t24.md)
 
 ## 1. Constituição
 
@@ -103,6 +103,62 @@ Compare uma contribuição de 13, duas de 7 e 6 da mesma Upro e duas de 7 e 6 de
 **Previsão proposta.** Comparar histórias com exposições A, B, C e A, C, B. As letras são conteúdos identificados de forma independente. Durante o silêncio, contar trincas consecutivas de acessos em janelas tardias e comparar as ordens por tempo válido. Testar contra ruído, permutação e uma recorrência fixa. Silenciar microfones permite avaliar a retirada do estímulo auditivo. A conclusão sobre ausência de toda entrada sensorial exige identificar as demais vias.
 
 [Como evitar que tráfego residual ou ruído sejam confundidos com dinâmica própria](acesso-e-dinamica.md#2-dinâmica-depois-da-retirada-de-entradas)
+
+### Eficácia, ancoragem e revisão
+
+**Extensão de 23/12/2026 · Propostas sem execução.** Paulo formulou as perguntas sobre o papel da atividade endógena, do tempo, da ancoragem e da tríade. Os contrastes abaixo são propostas de operacionalização. Os identificadores E01–E14 são locais a esta seção. Preservam os critérios T01–T70, a etapa de constituição inicial e os [requisitos para avançar](#condições-para-avançar).
+
+**Pergunta comum.** Em que condições uma história interna e uma aferência atual, separadas ou em conjunto, alteram a ocorrência de um acesso e a persistência da relação que o tornou possível?
+
+**Antes de medir.** Aplicar o [protocolo de acesso e dinâmica](acesso-e-dinamica.md). Fixar antes da prova uma distinção demonstrada em dados independentes, as rotas candidatas, o evento de interesse e a janela. Uma mudança na integração pode preparar um acesso. Exigir o disparo que realiza a distinção para contar o acesso operacional. Se a constituição ainda não foi demonstrada, publicar apenas incidências, estados de integração e emissões. Não há inferência direta de experiência, criatividade ou condição clínica.
+
+Guardar versão, regras, cenário, semente, estado completo, relógio, contribuições em trânsito, saldo, expiração, refratariedade e origem causal. Verificar que restaurar o estado reproduz a trajetória sem intervenção. Preservar as fontes aleatórias por processo e os eventos simultâneos. Repetir com resolução de referência. Divergência de relógio, vazamento de rótulos ou falha de restauração impedem a interpretação. Uma origem rotulada na auditoria não fica disponível ao motor.
+
+#### A. Eficácia relativa e tempo
+
+| ID | Intervenção e controle | Medida e interpretação |
+|---|---|---|
+| E01 · Estado precedente | Reapresentar a mesma forma de onda em fases distintas da atividade em curso. Repetir com estado precedente restaurado e com início deslocado em bloco. | Estimar probabilidade e latência do evento-alvo por fase. Perda do efeito após controle de saldo e refratariedade favorece uma explicação local simples. |
+| E02 · Convergência | Cruzar presença/ausência de uma aferência específica com presença/ausência de uma contribuição interna identificada, partindo do mesmo estado. Interromper antes da convergência. Incluir intervenção simulada e rota alheia. | Estimar os quatro resultados, inclusive quando só há acesso com ambas ou quando uma suprime a outra. Se as rotas não forem separáveis, marcar efeito não identificado. |
+| E03 · Ordem e sincronização | Preservar número, magnitude e origem das emissões. Alterar separadamente atrasos relativos, ordem e dispersão. Comparar com translação temporal conjunta e sequência permutada. | Registrar chegadas, sobreposição, expiração e acesso. Se só a quantidade de sinal explicar o resultado, falta evidência para um efeito temporal adicional. |
+| E04 · Excitabilidade e modulação | Avaliar primeiro as regras vigentes. Se houver mecanismos especificados, variar separadamente atividade espontânea, excitabilidade da Uint e modulação por via. Parear taxa global e comparar padrões coerentes com embaralhados. | Medir seletividade para o alvo, falsos recrutamentos, diversidade e taxa total. Mais emissões podem coexistir com menor seletividade. Separar atividade rítmica, ruído, reativação aprendida e modulação da eficácia. |
+| E05 · Continuação musical | Após histórias com sequências sonoras de mesma composição e ordem distinta, testar sequência completa, interrupção, pulsação isolada, nota adiantada, atrasada, omitida e continuação incompatível. Se houver retorno motor, comparar retorno contingente, reprodução pareada e ausência. | Medir erro de intervalo, deriva de fase, omissões, inversões e tempo até ressincronizar. Separar completar a ordem de manter o andamento. Um oscilador fixo pode acertar o ritmo sem recuperar a sequência. |
+| E06 · Discriminação da origem | Cruzar preparação prévia e estímulo presente, ausente ou incongruente. Parear força do sinal integrado e variar alinhamento com a aferência. Depois inverter o pareamento. | Verificar se a distinção muda uma operação posterior do próprio sistema em provas novas. Comparar força isolada, tempo isolado e ambos. Decodificação pelo observador ou antecedência temporal isolada não bastam. |
+
+Em E02, seja p(i,j) a probabilidade do alvo com a contribuição sensorial i e a interna j, com 1 para preservada e 0 para interrompida. Relatar p(1,j) − p(0,j) e p(i,1) − p(i,0), além da interação p(1,1) − p(1,0) − p(0,1) + p(0,0). A interação depende da escala. Estimar por conteúdo e estado antes de agregar. Não atribuir uma origem exclusiva ao disparo nem pressupor uma proporção fixa por indivíduo.
+
+#### B. Confiança, estabilidade e consolidação
+
+A [arquitetura candidata](../../research/ARQUITETURA-UNIDADES.md) e as [decisões de 11/11](../../docs/regras-cientificas-e-continuidade-2026-11-11.md) distinguem dois estados da Upro. A confiança c aumenta com confirmação e diminui com contradição verificável. A ausência de contato a preserva. A estabilidade s é a marca de consolidação, sensível ao espaçamento e sujeita a decaimento dependente do estado. A magnitude após a Upro é c × modulação. A consolidação C = c × s é derivada. C = 0 implica poda.
+
+Ainda falta especificar o que a própria organização pode observar como confirmação e contradição, como s evolui, o domínio numérico, as condições de extinção e o uso das classes de C. Um disparo bem-sucedido não se torna automaticamente confirmação. Separar testes de conformidade com regras de previsões sobre retenção e revisão. Ensaios com estados impostos verificam o mecanismo. Repetir com estados alcançados pela história antes de alegar constituição autônoma.
+
+| ID | Intervenção e controle | Medida e interpretação |
+|---|---|---|
+| E07 · Silêncio e contradição | Comparar confirmação, ausência sem oportunidade, evidência incompatível observável, inibição, atraso e receptor indisponível. Parear tempo decorrido. | Registrar separadamente Δc, Δs, C e magnitude. Queda de c por mero silêncio viola o contrato. A classificação da evidência deve resultar de informação local disponível antes da atualização. |
+| E08 · Espaçamento e reativação | Cruzar exposições agrupadas ou espaçadas com reativação interna preservada, bloqueada ou embaralhada após retirar a fonte. Parear quantidade, duração total, recência e estado modulador com controles separados quando necessário. | Comparar s, c e retenção em nova prova sem pistas. Isolar reativação que mantém s de evidência que altera c. Sem efeito tardio, há no máximo facilitação transitória. |
+| E09 · Mesmo produto | Escolher pares admissíveis com mesmo C positivo e diferentes c e s. Fixar modulação não nula. Depois manter c fixo e variar s. Comparar transmissão imediata, intervalo sem contato e reversão da contingência. | A diferença de magnitude já decorre da fórmula. Medir se chega a mudar acessos, sobrevivência e tempo de revisão. Com c igual, procurar retenção diferente sem diferença inicial de magnitude. Controlar saturação, limiar e discretização. |
+| E10 · Valor adicional do produto | Comparar em histórias reservadas o modelo completo, apenas c, apenas s, um estado único, e versões que conservam c e s mas dispensam C ou substituem o produto por outra combinação com complexidade comparável. Preservar transmissão e parear taxa de poda quando possível. | Medir retenção seletiva, erros após reversão, custo e tempo de adaptação. Se C participar apenas da condição de zero, em aritmética exata testar c = 0 ou s = 0 dá a mesma decisão. Sem outro efeito do produto, não atribuir a ele poder explicativo próprio. |
+| E11 · Extinção e poda | Comparar c zero com s positivo e o inverso, ambos positivos muito pequenos, ausência prolongada e reativação antes da extinção. Conferir com referência numérica mais precisa. | Rastrear instante e causa da poda. Aproximação assintótica não garante zero em tempo finito. Arredondamento ou subfluxo não são mecanismos de esquecimento. Não introduzir limiar por conveniência. |
+
+#### C. Correção, persistência e controle
+
+| ID | Intervenção e controle | Medida e interpretação |
+|---|---|---|
+| E12 · Abertura e resistência | Cruzar disponibilidade de uma via corretiva e história de estabilização. Inverter a regularidade externa. Medir primeiro se a discrepância alcança e influencia o processo de revisão. Depois igualar a evidência local efetivamente disponível. | Estimar abertura pelo efeito da via na admissão da evidência e resistência pela persistência após doses comparáveis. Repetir sem pista e após intervalo. Se um único fator prediz ambas em histórias novas, a separação não ganhou suporte. |
+| E13 · Autorreforço e fonte | Após preparação idêntica, comparar continuação interna, nova apresentação externa, ambas e nenhuma. Introduzir evidência discrepante. Controlar familiaridade, ruído e repetição fixa. | Medir se a reativação facilita acessos futuros, se reforça a relação anterior apesar da discrepância e se a organização diferencia depois o ocorrido do apenas reativado. Separar viés imediato de mudança durável. |
+| E14 · Alternativa e controle | Quando existir uma via constituída de controle, comparar acesso a uma alternativa, tentativa de interromper uma sequência e mudança persistente após retirar a intervenção. Comparar com interrupção externa, alternativa irrelevante e ausência de intervenção. | Medir interrupção, retorno espontâneo, latência e transferência a novas provas. Sem critério independente de intenção, limitar a conclusão à capacidade causal da via. Exploração de novas combinações não mede criatividade humana. |
+
+**Extensões condicionais.** Em E04, se houver neuromodulação definida, comparar efeitos seletivos e globais sobre integração, decisão e aprendizagem, mantendo os demais parâmetros. [Schmack et al.](https://pubmed.ncbi.nlm.nih.gov/33795430/) medem falsas detecções com alta confiança decisória, uma medida distinta de c. Em E06 e E13, repetir em diferentes modalidades, separando acertos, falsos alarmes, sensibilidade e critério de resposta. Em E14, quantificar recombinações inéditas válidas em tarefa reservada e sua adequação, além de diversidade. Comparar essas medidas com eficácia endógena, atribuição de origem e revisão, permitindo dissociações e relações não monotônicas. [Rogers et al.](https://doi.org/10.1080/13546805.2024.2313467) mostram por que separar desempenho e relato.
+
+**Ordem proposta.** Começar com E01–E03 como controles instrumentais, depois E05–E06 quando houver sequência aprendida. E04 depende das operações manipuladas. E07–E14 exigem os mecanismos pertinentes e não antecipam a fase de consolidação. Pilotar antes de fixar tamanhos amostrais, janelas, margens de equivalência, efeito mínimo, exclusões e parada. Confirmar em histórias independentes, com contrastes pareados por estado, incerteza por história e registro de resultados nulos. Não tratar disparos como réplicas independentes.
+
+#### Referências e limites da aproximação
+
+- E01–E04. [Arieli et al.](https://pubmed.ncbi.nlm.nih.gov/8791593/), [Gil et al.](https://pubmed.ncbi.nlm.nih.gov/9331357/), [Takahashi et al.](https://pubmed.ncbi.nlm.nih.gov/28008068/) e [Keogh et al.](https://pubmed.ncbi.nlm.nih.gov/32369016/) motivam separar estado, via, excitabilidade e eficácia. Não identificam diretamente Upros ou acessos.
+- E05–E06. [Jakubowski et al.](https://doi.org/10.1177/0305735615625791), [Dijkstra et al.](https://pubmed.ncbi.nlm.nih.gov/29807570/), [Dijkstra e Fleming](https://doi.org/10.1038/s41467-023-37322-1) e [Dijkstra et al.](https://doi.org/10.1016/j.neuron.2025.05.015) motivam comparar tempo, força e atribuição de origem.
+- E07–E11. [Fusi et al.](https://doi.org/10.1016/j.neuron.2005.02.001), [Ziegler et al.](https://doi.org/10.1523/JNEUROSCI.3989-14.2015), [Wiegert e Oertner](https://pubmed.ncbi.nlm.nih.gov/24191047/), [San Martin et al.](https://doi.org/10.1523/JNEUROSCI.2607-16.2017) e [Aitchison et al.](https://doi.org/10.1038/s41593-021-00809-5) distinguem aspectos da persistência, plasticidade, confiabilidade e incerteza. [Iatropoulos, Gerstner e Brea](https://pmc.ncbi.nlm.nih.gov/articles/PMC12595459/) já usam fatores multiplicativos e poda. Ali o produto determina o peso transmitido. Na proposta da Upro, s entra em C e não diretamente na magnitude. Não presumir novidade da multiplicação.
+- E12–E14. [Tartaglia et al.](https://doi.org/10.1016/j.cub.2009.10.060), [Goff e Roediger](https://pubmed.ncbi.nlm.nih.gov/9519694/), [Powers et al.](https://pubmed.ncbi.nlm.nih.gov/28798131/), [Zetsche et al.](https://doi.org/10.1016/j.cpr.2018.06.001) e [Miller-Silva et al.](https://doi.org/10.1017/S0033291726105455) orientam controles de aprendizagem, memória, expectativa e persistência. Nenhum desses paralelos autoriza diagnóstico.
 
 ## 4. Memória episódica
 
