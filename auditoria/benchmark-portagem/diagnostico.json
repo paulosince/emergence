@@ -1,0 +1,211 @@
+{
+  "run": 49669783167,
+  "commit": "afe78cd5283d30297b73fa4a33f436a74cd46bbb",
+  "jobs": [
+    {
+      "id": 152990498839,
+      "sha": "5b0c0f81e3fb8a0ff8c9275ad329a37da92626e92651f4d8bdf2e4423f3db9d5",
+      "artifact": 16941092581,
+      "rows": [
+        {
+          "case": "passagem_0",
+          "medianas": {
+            "node": {
+              "total_ms": 1.43904068,
+              "growth_ms": 1.2607709599999999,
+              "audit_ms": 0.16236482000000002
+            },
+            "node_warm": {
+              "total_ms": 1.11304306,
+              "growth_ms": 1.02776624,
+              "audit_ms": 0.08640484
+            },
+            "rust": {
+              "total_ms": 0.04149776,
+              "growth_ms": 0.02269724,
+              "audit_ms": 0.018356459999999998
+            }
+          }
+        },
+        {
+          "case": "densidade_8",
+          "medianas": {
+            "node": {
+              "total_ms": 1.7575756200000001,
+              "growth_ms": 1.5398428400000002,
+              "audit_ms": 0.28092274
+            },
+            "node_warm": {
+              "total_ms": 1.5574576599999999,
+              "growth_ms": 1.17712764,
+              "audit_ms": 0.38323265999999995
+            },
+            "rust": {
+              "total_ms": 0.19445998,
+              "growth_ms": 0.10203076,
+              "audit_ms": 0.0891493
+            }
+          }
+        },
+        {
+          "case": "densidade_32",
+          "medianas": {
+            "node": {
+              "total_ms": 4.6543849,
+              "growth_ms": 2.8232073,
+              "audit_ms": 1.7503332
+            },
+            "node_warm": {
+              "total_ms": 4.0286705,
+              "growth_ms": 2.5493113,
+              "audit_ms": 1.4150075
+            },
+            "rust": {
+              "total_ms": 1.1296225,
+              "growth_ms": 0.548612,
+              "audit_ms": 0.5718985
+            }
+          }
+        },
+        {
+          "GC_scavenge": 226,
+          "GC_mark_compact": 20,
+          "deopt_lines": 24
+        }
+      ],
+      "bounds": []
+    },
+    {
+      "id": 152990499662,
+      "sha": "5bc99b2e95dba6ed2123b8db3f97fa00e1fa332650e9165fc81034f805c7e2b6",
+      "artifact": 16940127723,
+      "rows": [
+        {
+          "profile": "ativas",
+          "entries": 1,
+          "ns_per_sum": {
+            "numba": 3.380064010620117,
+            "o2": 3.6260643005371094,
+            "o3": 3.424663543701172,
+            "o3native": 3.3455028533935547
+          }
+        },
+        {
+          "profile": "ativas",
+          "entries": 8,
+          "ns_per_sum": {
+            "numba": 12.548635482788086,
+            "o2": 18.673145294189453,
+            "o3": 18.55415916442871,
+            "o3native": 17.07521629333496
+          }
+        },
+        {
+          "profile": "ativas",
+          "entries": 32,
+          "ns_per_sum": {
+            "numba": 28.76061248779297,
+            "o2": 55.37302589416504,
+            "o3": 55.25222206115723,
+            "o3native": 53.44363212585449
+          }
+        },
+        {
+          "profile": "ativas",
+          "entries": 64,
+          "ns_per_sum": {
+            "numba": 55.61999702453613,
+            "o2": 101.79614639282227,
+            "o3": 101.33487892150879,
+            "o3native": 101.39849853515625
+          }
+        },
+        {
+          "profile": "mistas",
+          "entries": 1,
+          "ns_per_sum": {
+            "numba": 3.3166236877441406,
+            "o2": 3.6364994049072266,
+            "o3": 3.2390384674072266,
+            "o3native": 3.1505870819091797
+          }
+        },
+        {
+          "profile": "mistas",
+          "entries": 8,
+          "ns_per_sum": {
+            "numba": 11.290048599243164,
+            "o2": 17.417783737182617,
+            "o3": 17.3790225982666,
+            "o3native": 16.001108169555664
+          }
+        },
+        {
+          "profile": "mistas",
+          "entries": 32,
+          "ns_per_sum": {
+            "numba": 30.541526794433594,
+            "o2": 54.210405349731445,
+            "o3": 54.04098892211914,
+            "o3native": 52.23094367980957
+          }
+        },
+        {
+          "profile": "mistas",
+          "entries": 64,
+          "ns_per_sum": {
+            "numba": 54.82338905334473,
+            "o2": 105.42282295227051,
+            "o3": 106.2824478149414,
+            "o3native": 104.27139091491699
+          }
+        },
+        {
+          "profile": "expiradas",
+          "entries": 1,
+          "ns_per_sum": {
+            "numba": 2.308046340942383,
+            "o2": 2.1956844329833984,
+            "o3": 2.1135101318359375,
+            "o3native": 2.15264892578125
+          }
+        },
+        {
+          "profile": "expiradas",
+          "entries": 8,
+          "ns_per_sum": {
+            "numba": 7.76997184753418,
+            "o2": 9.724803924560547,
+            "o3": 9.805761337280273,
+            "o3native": 9.00497055053711
+          }
+        },
+        {
+          "profile": "expiradas",
+          "entries": 32,
+          "ns_per_sum": {
+            "numba": 31.445579528808594,
+            "o2": 38.815250396728516,
+            "o3": 38.728485107421875,
+            "o3native": 34.91122627258301
+          }
+        },
+        {
+          "profile": "expiradas",
+          "entries": 64,
+          "ns_per_sum": {
+            "numba": 42.428781509399414,
+            "o2": 61.67873573303223,
+            "o3": 61.6953067779541,
+            "o3native": 49.66269111633301
+          }
+        }
+      ],
+      "bounds": [
+        "rust-o3native.ll scan_found False bounds_calls NA",
+        "rust-o2.ll scan_found False bounds_calls NA",
+        "rust-o3.ll scan_found False bounds_calls NA"
+      ]
+    }
+  ]
+}

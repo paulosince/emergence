@@ -1,0 +1,157 @@
+name: EMERGENCE · preservar T21 e controles espaciais
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-t21-geometria.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verificar evidências e medir controles
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-t21
+          mkdir -p "$dir"
+          printf 'artifact\tid\trun\tcommit\tsha256\n' > "$dir/manifest.tsv"
+          while read -r name id expected; do
+            IFS=$'\t' read -r observed run sha digest < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest] | @tsv')
+            test "$observed" = "$id"; test "$run" = 49683405350; test "$sha" = e691fad69cbbe07b95aaa85a55318d3048aea7b6
+            test "$digest" = "sha256:$expected"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$name.zip"
+            echo "$expected  $dir/$name.zip" | sha256sum -c -
+            unzip -tq "$dir/$name.zip"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$id" "$run" "$sha" "$expected" >> "$dir/manifest.tsv"
+          done <<'EOF'
+          forward 16946932573 f1beae03c8698f82f4a351124a9dce569e1c4d2df53a3f7548a3b32b680f88f8
+          reverse 16947580585 fd6365b1502c9d9b74a8585b96c9d9b6d6de7078b58ba5c672d72c524da6b029
+          EOF
+          work="$RUNNER_TEMP/t21-controle"
+          mkdir -p "$work"
+          unzip -q "$dir/forward.zip" -d "$work"
+          (
+          cd "$work"
+          sha256sum -c evidencias.sha256
+          # Independent supplementary diagnostic, not operational code.
+          cat > controle.rs <<'RS'
+          include!("t21-geometria.rs");
+          fn gcd(mut a:i128,mut b:i128)->i128{
+              while b!=0{let r=a%b;a=b;b=r;}a.abs()
+          }
+          fn rescue(p:[P;4],radius:i64)->R<Ordering>{
+              // Eliminate global translation and divide only by the exact common divisor.
+              // No rounding, no change in physical decision and no Float64 fallback.
+              let local=p.map(|q|diff(q,p[0]));
+              let mut g=radius as i128;
+              for q in local{for x in q{g=gcd(g,x.abs());}}
+              if g==0{g=1;}
+              let mut q=[[0i64;3];4];
+              for i in 0..4{for j in 0..3{q[i][j]=i64::try_from(local[i][j]/g).map_err(|_|())?;}}
+              exact(q,i64::try_from(radius as i128/g).map_err(|_|())?)
+          }
+          fn alternate(){
+              let cases=read("fixtures.csv");
+              println!("case,direct,rescue");
+              for c in &cases{
+                  let a=exact(c.p,c.pad);
+                  let b=rescue(c.p,c.pad);
+                  println!("{},{},{}",c.name,a.map(n).unwrap_or(9),b.map(n).unwrap_or(9));
+              }
+          }
+          fn boxbench(){
+              let cases=read("fixtures.csv");
+              println!("scale,kind,rep,eligible,total,ops,ns,count");
+              for scale in [1,1000,1000000]{
+                  let eligible:Vec<_>=cases.iter().filter(|c|c.scale==scale&&c.profile!="overflow").filter_map(|c|{
+                      let (p,r)=float(c);let i=aabb(c.p,c.pad).ok()?;
+                      if i==aabbf(p,r){Some((c.p,c.pad,p,r,i))}else{None}
+                  }).collect();
+                  let total=cases.iter().filter(|c|c.scale==scale&&c.profile!="overflow").count();
+                  let inputs_i:Vec<_>=eligible.iter().map(|x|(x.0,x.1)).collect();
+                  let inputs_f:Vec<_>=eligible.iter().map(|x|(x.2,x.3)).collect();
+                  let checksum=eligible.iter().filter(|x|x.4).count() as u64*1500;
+                  for rep in 0..11{
+                      let order=if rep%2==0{["int","float"]}else{["float","int"]};
+                      for kind in order{
+                          let mut sum=0u64;let start=Instant::now();
+                          for _ in 0..1500{if kind=="int"{
+                              for &(p,r) in &inputs_i{sum+=u64::from(black_box(aabb(black_box(p),r).unwrap()));}
+                          }else{
+                              for &(p,r) in &inputs_f{sum+=u64::from(black_box(aabbf(black_box(p),r)));}
+                          }}
+                          let ns=start.elapsed().as_nanos();assert_eq!(sum,checksum);
+                          println!("{},{},{},{},{},{},{},{}",scale,kind,rep,eligible.len(),total,eligible.len()*1500,ns,sum);
+                      }
+                  }
+              }
+          }
+          RS
+          # Rename the original entrypoint, add the two controls. Keep original source unchanged.
+          sed -e 's|^//!|//|' -e 's/^fn main()/fn original_main()/' t21-geometria.rs > original.rs
+          sed -i 's/include!("t21-geometria.rs")/include!("original.rs")/' controle.rs
+          cat >> controle.rs <<'RS'
+          fn main(){if env::args().nth(1).as_deref()==Some("box"){boxbench()}else{alternate()}}
+          RS
+          rustc --edition=2021 -C opt-level=2 controle.rs -o controle
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./controle > resgate.csv
+          taskset -c "$cpu" ./controle box > aabb-perf.csv
+          # Verify every recovered comparison against the same independent exact oracle.
+          cat > controle.py <<'PY'
+          import csv,statistics,json,collections
+          # Import the oracle without its command-line dispatch.
+          from pathlib import Path
+          src=Path("t21-oraculo.py").read_text().split('{"gen":gen,"verify":verify,"perf":perf}[sys.argv[1]]()')[0]
+          ns={};exec(src,ns)
+          dist2=ns["dist2"];cmp=ns["cmp"]
+          cases={}
+          for row in csv.reader(open("fixtures.csv")):
+              name,profile,scale,pad,*x=row;x=list(map(int,x));p=[x[i:i+3] for i in range(0,12,3)]
+              cases[name]=(cmp(dist2(p),int(pad)**2),profile,int(scale))
+          counts=collections.Counter();by=collections.defaultdict(collections.Counter)
+          for row in csv.DictReader(open("resgate.csv")):
+              expectation,profile,scale=cases[row["case"]];a,b=map(int,(row["direct"],row["rescue"]))
+              if a!=9:assert a==expectation
+              if b!=9:assert b==expectation
+              if a==9:counts["direct_reject"]+=1;by[scale]["direct_reject"]+=1
+              if a==9 and b!=9:counts["rescued"]+=1;by[scale]["rescued"]+=1
+              if a!=9 and b==9:counts["rescue_lost"]+=1
+              if a==9 and b==9:counts["still_rejected"]+=1;by[scale]["still_rejected"]+=1
+              counts["cases"]+=1
+          assert counts["cases"]==len(cases)
+          print(json.dumps(dict(kind="exact_rescue",**counts,by_scale=by)))
+          p=collections.defaultdict(list)
+          for row in csv.DictReader(open("aabb-perf.csv")):p[row["scale"],row["rep"]].append(row)
+          out=collections.defaultdict(list)
+          for (s,rep),v in p.items():
+              assert len(v)==2 and len(set((x["eligible"],x["total"],x["ops"],x["count"]) for x in v))==1
+              d={x["kind"]:int(x["ns"])/int(x["ops"]) for x in v};out[s].append((d,v[0]["eligible"],v[0]["total"]))
+          for s,v in out.items():
+              assert len(v)==11
+              print(json.dumps(dict(kind="aabb_perf",scale=int(s),integer_ns=statistics.median(d["int"] for d,_,_ in v),float_ns=statistics.median(d["float"] for d,_,_ in v),int_over_float=statistics.median(d["int"]/d["float"] for d,_,_ in v),eligible=int(v[0][1]),total=int(v[0][2]))))
+          PY
+          python3 controle.py | tee controle.jsonl
+          { rustc -vV; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; } > controle-ambiente.txt
+          )
+          cp "$work"/{controle.rs,original.rs,controle.py,controle.jsonl,resgate.csv,aabb-perf.csv,controle-ambiente.txt} "$dir/"
+          (
+          cd "$dir"
+          sha256sum *.zip *.tsv *.rs *.py *.jsonl *.csv controle-ambiente.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          )
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dir"; git commit -m "T21: preservar evidencias e controles inteiros de geometria"
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir"; sha256sum -c SHA256SUMS; sha256sum manifest.tsv)

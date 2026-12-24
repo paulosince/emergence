@@ -1,0 +1,29 @@
+name: Rust · Configurações e unidade integradora
+on:
+  push:
+    paths:
+      - 'auditoria/nucleo-local/**'
+      - 'docs/settings-fontes.md'
+      - 'docs/settings-calculos.md'
+      - '.github/workflows/conferir-settings.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contratos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: auditoria/nucleo-local
+      - name: Conferir a Uint e a matemática das configurações
+        working-directory: auditoria/nucleo-local
+        run: |
+          set -euo pipefail
+          rustc -vV
+          rustc --edition=2021 --test conferir_settings.rs -C opt-level=2 -C overflow-checks=yes -o "$RUNNER_TEMP/conferir"
+          "$RUNNER_TEMP/conferir" --test-threads=1

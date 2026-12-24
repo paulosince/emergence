@@ -1,0 +1,325 @@
+name: EMERGENCE · T04 · crescimento Cpro V20.4 versus Rust
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v204-crescimento-rust.yml]
+permissions:
+  contents: read
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Portagem serial em bancada, sem mutar o motor congelado
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t04-crescimento"
+          mkdir -p "$out"
+          git fetch --depth=1 origin 0e512180f461338ddb34a011b6e8dcf569d90e6e
+          git worktree add --detach "$RUNNER_TEMP/v204" FETCH_HEAD
+          cd "$RUNNER_TEMP/v204/toy-experiments/v20/rodada-oficial/cpros"
+          git rev-parse HEAD > "$out/revisao.txt"
+          sha256sum rodar.mjs rodar-bilateral.mjs pontos.mjs grade.mjs checkpoint.mjs > "$out/fontes.sha256"
+          node -v > "$out/ambiente.txt"
+          rustc -vV >> "$out/ambiente.txt"
+          uname -a >> "$out/ambiente.txt"
+          cat > "$out/fixture.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          import path from 'node:path';
+          const {trial}=await import(pathToFileURL(path.resolve('rodar.mjs')).href);
+          const {etapasCpro}=await import(pathToFileURL(path.resolve('rodar-bilateral.mjs')).href);
+          const out=process.argv[2],buf=new ArrayBuffer(8),dv=new DataView(buf);
+          const h=x=>{dv.setFloat64(0,x,false);return dv.getBigUint64(0,false).toString(16).padStart(16,'0')};
+          const config={diameter:2,step:20,hold:20,limit:-1};
+          const fixtures=[];
+          for(const ear of [0,1]){
+            const x=ear?2:-2,d=ear?-1:1;
+            const axis=(y,z=0)=>Array.from({length:16},(_,i)=>[x+d*i*.015,typeof y==='function'?y(i):y,typeof z==='function'?z(i):z]);
+            for(const nome of ['passagem','bloqueio','curva','competicao']){
+              const origins=[[0,ear*.0001,x,0,0],[1,0,x,.003,0]];
+              if(nome==='bloqueio') origins.push([2,.0002,x,0,0]);
+              let cases=[{ear,band:0,axis_mm:axis(0),origins},{ear,band:1,axis_mm:axis(.1),origins:[]}];
+              if(nome==='curva') cases=[
+                {ear,band:0,axis_mm:axis(i=>i*.0003,i=>i*.0002),origins:[[0,0,x,0,0],[1,.0001,x,.003,.001]]},
+                {ear,band:1,axis_mm:axis(.1),origins:[]}];
+              if(nome==='competicao') cases=[
+                {ear,band:0,axis_mm:axis(0),origins:[[0,0,x,0,0]]},
+                {ear,band:1,axis_mm:axis(i=>.004*Math.max(0,1-i/8),i=>.002*Math.max(0,1-i/8)),origins:[[0,.0001,x,.004,.002]]},
+                {ear,band:2,axis_mm:axis(.1),origins:[]}];
+              fixtures.push({nome:nome+'_'+ear,cases,config});
+            }
+            // Obstáculo tangente à frente; passo máximo 0,5 µm, deslocamentos
+            // mínimos positivos da V20.4 não permitem contorná-lo neste estado.
+            // O crescimento do obstáculo permanece registrado na ocupação.
+            for(const hold of [1,3,20]){
+              const short=Array.from({length:16},(_,i)=>[x+d*i*.00025,0,0]);
+              const cases=[{ear,band:0,axis_mm:short,origins:[[0,0,x+d*.002,0,0],[1,.0001,x,0,0]]},
+                {ear,band:1,axis_mm:short.map(p=>[p[0],.1,p[2]]),origins:[]}];
+              fixtures.push({nome:'sem_avanco_'+hold+'_'+ear,cases,config:{diameter:2,step:.5,hold,limit:-1}});
+            }
+          }
+          const input=[],output=[],summary=[];
+          const line=(a,...x)=>a.push(x.join('\t'));
+          for(const {nome,cases,config:c} of fixtures){
+            line(input,'C',nome,cases[0].ear,h(c.diameter),h(c.step),c.hold,c.limit);
+            for(const b of cases){
+              line(input,'B',b.band);
+              for(const p of b.axis_mm)line(input,'A',...p.map(h));
+              for(const [id,t,...p] of b.origins)line(input,'O',id,h(t),...p.map(h));
+            }
+            line(input,'E');
+            function run(){
+              const g=etapasCpro(cases,c),events=[];
+              let n=g.next();
+              while(!n.done&&n.value!==Infinity){events.push(n.value);n=g.next();assert(events.length<10000)}
+              assert(!n.done&&n.value===Infinity);
+              n=g.next();assert(n.done&&n.value);
+              const v=n.value;
+              const solo=trial(cases,c);
+              assert(Buffer.concat([...v.store.binary()]).equals(Buffer.concat([...solo.store.binary()])));
+              assert.deepEqual(v.rows,solo.rows);
+              const o=[];
+              line(o,'C',nome);
+              for(const t of events)line(o,'T',h(t));
+              for(let i=0;i<v.store.size;i++)
+                line(o,'P',i,v.store.owner(i),v.store.prev(i),h(v.store.time(i)),...v.store.xyz(i,[0,0,0]).map(h));
+              for(const r of v.rows)
+                line(o,'R',r.id,r.band,h(r.b),r.last,r.nascimento_bloqueado?1:0,r.passou===undefined?'-':h(r.passou));
+              line(o,'M',events.length,v.pontos_registrados,v.passos_negados,v.propostas_rejeitadas_por_outra_faixa,v.pares_com_penetracao,v.pares_interfaixa_com_penetracao,h(v.max_passo_um),v.menor_distancia_auditada_um===null?'-':h(v.menor_distancia_auditada_um));
+              for(const b of v.bands)line(o,'F',b.band,b.origens,b.nascidas,b.cruzaram,b.primeira_passagem_s===null?'-':h(b.primeira_passagem_s));
+              line(o,'E');
+              return {o,v,events};
+            }
+            const a=run(),b=run();
+            assert.deepEqual(a.o,b.o);
+            assert(a.v.pares_com_penetracao===0,nome);
+            if(nome.startsWith('passagem')||nome.startsWith('bloqueio')){
+              assert.equal(a.v.store.size,38);
+              assert.equal(a.v.rows.filter(r=>r.passou!==undefined).length,2);
+              assert.equal(a.v.rows.filter(r=>r.nascimento_bloqueado).length,nome.startsWith('bloqueio')?1:0);
+            }
+            if(nome.startsWith('sem_avanco')){
+              // Predição independente: ambos nascem; a Upro posterior fica no
+              // ponto de nascimento, sem passar, até consumir hold tentativas.
+              // O outro ramo completa a passagem.
+              const [frente,atras]=a.v.rows;
+              assert(frente.passou!==undefined&&atras.passou===undefined&&!atras.nascimento_bloqueado,nome);
+              assert.equal(a.v.passos_negados,c.hold,nome);
+              assert.equal(Array.from({length:a.v.store.size},(_,i)=>a.v.store.owner(i)).filter(u=>u===1).length,1,nome);
+            }
+            output.push(...a.o);
+            fs.writeFileSync(out+'/'+nome+'.upro',Buffer.concat([...a.v.store.binary()]));
+            const s={nome,eventos:a.events.length,pontos:a.v.store.size,passaram:a.v.rows.filter(r=>r.passou!==undefined).length,
+              bloqueadas:a.v.rows.filter(r=>r.nascimento_bloqueado).length,negados:a.v.passos_negados,
+              rejeitadas_interfaixa:a.v.propostas_rejeitadas_por_outra_faixa};
+            summary.push(s);console.log(JSON.stringify(s));
+          }
+          fs.writeFileSync(out+'/fixtures.json',JSON.stringify(fixtures,null,2));
+          fs.writeFileSync(out+'/entradas.tsv',input.join('\n')+'\n');
+          fs.writeFileSync(out+'/node.tsv',output.join('\n')+'\n');
+          fs.writeFileSync(out+'/resumo.json',JSON.stringify(summary,null,2));
+          JS
+          node "$out/fixture.mjs" "$out"
+          git diff --exit-code
+          cd "$out"
+          cat > crescimento.rs <<'RS'
+          use std::io::{self,BufRead};
+          type V=[f64;3];
+          fn sub(a:V,b:V)->V{[a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+          fn dot(a:V,b:V)->f64{a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+          fn clamp(x:f64)->f64{x.min(1.).max(0.)}
+          fn sq(x:f64)->f64{x*x}
+          fn segdist(a:V,b:V,c:V,d:V)->f64{
+              let v=sub(b,a);let w=sub(d,c);let r=sub(a,c);
+              let aa=dot(v,v);let bb=dot(v,w);let cc=dot(w,w);
+              let dd=dot(v,r);let ee=dot(w,r);
+              let f=|s:f64,t:f64|sq(r[0]+s*v[0]-t*w[0])+sq(r[1]+s*v[1]-t*w[1])+sq(r[2]+s*v[2]-t*w[2]);
+              let mut best=f(0.,clamp(if cc!=0.{ee/cc}else{0.}))
+                  .min(f(1.,clamp(if cc!=0.{(ee+bb)/cc}else{0.})))
+                  .min(f(clamp(if aa!=0.{-dd/aa}else{0.}),0.))
+                  .min(f(clamp(if aa!=0.{(bb-dd)/aa}else{0.}),1.));
+              let det=aa*cc-bb*bb;
+              if det>1e-12 {
+                  let s=(bb*ee-cc*dd)/det;
+                  let t=(aa*ee-bb*dd)/det;
+                  if (0. ..=1.).contains(&s)&&(0. ..=1.).contains(&t){best=best.min(f(s,t));}
+              }
+              best
+          }
+          use std::collections::{HashMap,HashSet};
+          #[derive(Clone,Copy)]
+          struct Orig{ id:u64,t:f64,p:V }
+          struct Band{ id:u64,axis:Vec<V>,orig:Vec<Orig> }
+          struct Case{nome:String,ear:u64,d:f64,step:f64,hold:u64,limit:i64,bands:Vec<Band>}
+          struct Corridor{axis:Vec<V>,x0:f64,x1:f64,shell:f64,mouth:f64}
+          struct Row{id:u64,band:u64,b:f64,p:V,cor:usize,last:Option<usize>,refusals:u64,pass:Option<f64>,blocked:bool}
+          #[derive(Clone,Copy)]
+          struct Point{p:V,t:f64,owner:usize,prev:usize}
+          #[derive(Clone,Copy)]
+          struct Event{t:f64,u:usize}
+          type Grade=HashMap<[i64;3],Vec<usize>>;
+          fn h(v:f64)->String{format!("{:016x}",v.to_bits())}
+          fn f(s:&str)->f64{f64::from_bits(u64::from_str_radix(s,16).unwrap())}
+          fn opt(v:Option<f64>)->String{v.map(h).unwrap_or("-".to_owned())}
+          fn center(a:&[V],x:f64)->[f64;2]{
+              if x<=a[0][0]{return [a[0][1],a[0][2]]}
+              let(mut lo,mut hi)=(0,a.len()-1);
+              while hi-lo>1{let mid=(hi+lo)/2;if x>=a[mid][0]{lo=mid}else{hi=mid}}
+              let v=a[lo];let w=a[hi];let f=clamp((x-v[0])/(w[0]-v[0]));
+              [v[1]+(w[1]-v[1])*f,v[2]+(w[2]-v[2])*f]
+          }
+          fn radius(c:&Corridor,x:f64)->f64{c.shell+(c.mouth-c.shell)*clamp((x-c.x0)/(c.axis[14][0]-c.x0))}
+          fn cells(a:V,b:V,pad:f64,mut visit:impl FnMut([i64;3])){
+              let lo:Vec<i64>=(0..3).map(|i|((a[i].min(b[i])-pad)/8.).floor() as i64).collect();
+              let hi:Vec<i64>=(0..3).map(|i|((a[i].max(b[i])+pad)/8.).floor() as i64).collect();
+              assert!(lo.iter().all(|x|*x>= -65536)&&hi.iter().all(|x|*x<65536));
+              for x in lo[0]..=hi[0]{for y in lo[1]..=hi[1]{for z in lo[2]..=hi[2]{visit([x,y,z]);}}}
+          }
+          fn cat(a:V,b:V,pad:f64,g:&Grade)->Vec<usize>{
+              let mut seen=HashSet::new();let mut v=Vec::new();
+              cells(a,b,pad,|key|if let Some(ids)=g.get(&key){for &i in ids{if seen.insert(i){v.push(i)}}});
+              v
+          }
+          fn near(a:V,b:V,c:V,d:V,pad:f64)->bool{
+              (0..3).all(|i|a[i].min(b[i])<=c[i].max(d[i])+pad&&c[i].min(d[i])<=a[i].max(b[i])+pad)
+          }
+          fn safe(a:V,b:V,u:usize,rows:&[Row],store:&[Point],g:&Grade,d:f64,cross:&mut u64)->bool{
+              for i in cat(a,b,d,g){
+                  let v=store[i].owner;if v==u{continue}
+                  let p=store[store[i].prev].p;let q=store[i].p;
+                  if near(a,b,p,q,d)&&segdist(a,b,p,q)<d*d{
+                      if rows[v].band!=rows[u].band{*cross+=1}
+                      return false
+                  }
+              }true
+          }
+          fn insert(a:V,b:V,u:usize,t:f64,rows:&mut[Row],s:&mut Vec<Point>,g:&mut Grade){
+              let i=s.len();s.push(Point{p:b,t,owner:u,prev:rows[u].last.unwrap_or(i)});
+              cells(a,b,0.,|key|g.entry(key).or_default().push(i));rows[u].last=Some(i);
+          }
+          fn less(a:Event,b:Event,rows:&[Row])->bool{
+              let p=rows[a.u].p;let q=rows[b.u].p;
+              a.t<b.t||(a.t==b.t&&(p[1]<q[1]||(p[1]==q[1]&&p[2]<q[2])))
+          }
+          fn push(h:&mut Vec<Event>,e:Event,rows:&[Row]){
+              let mut i=h.len();h.push(e);
+              while i>0{let j=(i-1)/2;if !less(e,h[j],rows){break}h[i]=h[j];i=j}
+              h[i]=e;
+          }
+          fn pop(h:&mut Vec<Event>,rows:&[Row])->Event{
+              let e=h[0];let tail=h.pop().unwrap();
+              if !h.is_empty(){let mut i=0;while i*2+1<h.len(){
+                  let mut j=i*2+1;if j+1<h.len()&&less(h[j+1],h[j],rows){j+=1}
+                  if !less(h[j],tail,rows){break}h[i]=h[j];i=j
+              }h[i]=tail}
+              e
+          }
+          fn run(c:Case){
+              let q=c.bands[0].axis[0];let dir=if c.ear==0{1.}else{-1.};
+              let transform=|p:V|[(p[0]-q[0])*1000.*dir,(p[1]-q[1])*1000.,(p[2]-q[2])*1000.];
+              let mouth=35.-c.d/2.;let mut rows=Vec::<Row>::new();let mut cors=Vec::<Corridor>::new();
+              for b in &c.bands{
+                  let a:Vec<V>=b.axis.iter().map(|&p|transform(p)).collect();
+                  if b.orig.is_empty(){continue}
+                  assert!(a.windows(2).all(|w|w[0][0]<w[1][0]));
+                  let ix=if c.limit<0{(a.len() as i64+c.limit) as usize}else{c.limit as usize};
+                  let x1=a[ix][0];let pp:Vec<V>=b.orig.iter().map(|o|transform(o.p)).collect();
+                  let x0=pp.iter().map(|p|p[0]).fold(f64::NEG_INFINITY,f64::max);
+                  assert!(x0<x1);
+                  let shell=pp.iter().map(|p|{let cc=center(&a,p[0]);(p[1]-cc[0]).hypot(p[2]-cc[1])}).fold(f64::NEG_INFINITY,f64::max)+c.d;
+                  let ci=cors.len();cors.push(Corridor{axis:a,x0,x1,shell,mouth});
+                  for (o,p) in b.orig.iter().zip(pp){rows.push(Row{id:o.id,band:b.id,b:o.t,p,cor:ci,last:None,refusals:0,pass:None,blocked:false})}
+              }
+              let mut heap=Vec::new();for (u,r) in rows.iter().enumerate(){push(&mut heap,Event{t:r.b,u},&rows)}
+              let mut g=Grade::new();let mut store=Vec::<Point>::new();let mut denied=0;let mut cross=0;
+              let mut look=vec![(0.,0.)];for i in 0..12{let a=2.*std::f64::consts::PI*(i as f64)/12.;for r in [0.4,1.,1.7,2.3]{look.push((r*a.cos(),r*a.sin()))}}
+              let dt=c.step/20000.;let mut events=0;
+              println!("C\t{}",c.nome);
+              while !heap.is_empty(){
+                  let Event{t,u}=pop(&mut heap,&rows);events+=1;assert!(events<10000);
+                  println!("T\t{}",h(t));let p=rows[u].p;
+                  if rows[u].last.is_none(){
+                      if !safe(p,p,u,&rows,&store,&g,c.d,&mut cross){rows[u].blocked=true;continue}
+                      insert(p,p,u,t,&mut rows,&mut store,&mut g);push(&mut heap,Event{t:t+dt,u},&rows);continue
+                  }
+                  let co=&cors[rows[u].cor];let r0=radius(co,p[0]);let mut next=None;
+                  'search:for dx in [c.step*0.65,c.step*0.38,c.step*0.15]{
+                      let x=co.x1.min(p[0]+dx);let r1=radius(co,x);let f=r1/r0;let cc0=center(&co.axis,p[0]);let cc1=center(&co.axis,x);
+                      let y=cc1[0]+(p[1]-cc0[0])*f;let z=cc1[1]+(p[2]-cc0[1])*f;
+                      for &(dy,dz) in &look{
+                          let cand=[x,y+dy,z+dz];let delta=sub(p,cand);
+                          if (cand[1]-cc1[0]).hypot(cand[2]-cc1[1])>r1+1e-10||dot(delta,delta)>c.step*c.step{continue}
+                          let outside=co.axis.iter().any(|a|{
+                              let k=a[0];if k<=p[0]||k>=cand[0]{return false}
+                              let f=(k-p[0])/(cand[0]-p[0]);let cc=center(&co.axis,k);
+                              (p[1]+(cand[1]-p[1])*f-cc[0]).hypot(p[2]+(cand[2]-p[2])*f-cc[1])>radius(co,k)+1e-10
+                          });
+                          if outside||!safe(p,cand,u,&rows,&store,&g,c.d,&mut cross){continue}
+                          next=Some(cand);break 'search;
+                      }
+                  }
+                  if let Some(n)=next{
+                      rows[u].refusals=0;insert(p,n,u,t,&mut rows,&mut store,&mut g);rows[u].p=n;
+                      if n[0]==co.x1{rows[u].pass=Some(t)}else{push(&mut heap,Event{t:t+dt,u},&rows)}
+                  }else{denied+=1;rows[u].refusals+=1;if rows[u].refusals<c.hold{push(&mut heap,Event{t:t+dt,u},&rows)}}
+              }
+              let mut min=f64::INFINITY;let mut conflicts=0;let mut cross_conflicts=0;let mut maxstep: f64=0.;
+              let broad=c.d+0.1;
+              for i in 0..store.len(){
+                  let b=store[i].p;let a=store[store[i].prev].p;let delta=sub(a,b);maxstep=maxstep.max(dot(delta,delta).sqrt());let u=store[i].owner;
+                  for j in cat(a,b,broad,&g){
+                      let v=store[j].owner;if j>=i||v==u{continue}
+                      let p=store[store[j].prev].p;let q=store[j].p;
+                      if !near(a,b,p,q,broad){continue}
+                      let val=segdist(a,b,p,q);min=min.min(val);
+                      if val<sq(c.d-1e-8){conflicts+=1;if rows[u].band!=rows[v].band{cross_conflicts+=1}}
+                  }
+              }
+              for (i,v) in store.iter().enumerate(){println!("P\t{}\t{}\t{}\t{}\t{}\t{}\t{}",i,v.owner,v.prev,h(v.t),h(v.p[0]),h(v.p[1]),h(v.p[2]))}
+              for r in &rows{println!("R\t{}\t{}\t{}\t{}\t{}\t{}",r.id,r.band,h(r.b),r.last.map(|i|i as i64).unwrap_or(-1),u8::from(r.blocked),opt(r.pass))}
+              println!("M\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",events,store.len(),denied,cross,conflicts,cross_conflicts,h(maxstep),if min.is_finite(){h(min.sqrt())}else{"-".into()});
+              for b in &c.bands{
+                  let rr:Vec<_>=rows.iter().filter(|r|r.band==b.id).collect();let p:Vec<_>=rr.iter().filter_map(|r|r.pass).collect();
+                  println!("F\t{}\t{}\t{}\t{}\t{}",b.id,rr.len(),rr.iter().filter(|r|r.last.is_some()).count(),p.len(),opt(p.into_iter().reduce(f64::min)));
+              }
+              println!("E");
+          }
+          fn main(){
+              let mut c:Option<Case>=None;
+              for ln in io::stdin().lock().lines(){
+                  let ln=ln.unwrap();let x:Vec<_>=ln.split('\t').collect();let p=|i:usize|[f(x[i]),f(x[i+1]),f(x[i+2])];
+                  match x[0]{
+                      "C"=>{assert!(c.is_none());c=Some(Case{nome:x[1].into(),ear:x[2].parse().unwrap(),d:f(x[3]),step:f(x[4]),hold:x[5].parse().unwrap(),limit:x[6].parse().unwrap(),bands:vec![]})}
+                      "B"=>c.as_mut().unwrap().bands.push(Band{id:x[1].parse().unwrap(),axis:vec![],orig:vec![]}),
+                      "A"=>c.as_mut().unwrap().bands.last_mut().unwrap().axis.push(p(1)),
+                      "O"=>c.as_mut().unwrap().bands.last_mut().unwrap().orig.push(Orig{id:x[1].parse().unwrap(),t:f(x[2]),p:p(3)}),
+                      "E"=>run(c.take().unwrap()),
+                      _=>panic!("registro desconhecido")
+                  }
+              }assert!(c.is_none());
+          }
+          RS
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 crescimento.rs -o crescimento' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 crescimento.rs -o crescimento
+          ./crescimento < entradas.tsv > rust.tsv
+          ./crescimento < entradas.tsv > rust-repeticao.tsv
+          diff -u rust.tsv rust-repeticao.tsv
+          sha256sum fixture.mjs crescimento.rs fixtures.json entradas.tsv node.tsv rust*.tsv *.upro > tracos.sha256
+          rm -f crescimento
+          # Guardar a divergência, se existir; não aceitar por tolerância post-hoc.
+          diff -u node.tsv rust.tsv | tee diferencas.txt
+          wc -l node.tsv rust.tsv
+          cat resumo.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t04-crescimento-v204-rust
+          if-no-files-found: error
+          path: ${{ runner.temp }}/t04-crescimento

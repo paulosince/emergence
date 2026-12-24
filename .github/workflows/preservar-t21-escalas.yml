@@ -1,0 +1,48 @@
+name: EMERGENCE · preservar T21 escalas
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-t21-escalas.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verificar e versionar evidências
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-t21-escalas
+          mkdir -p "$dir"
+          printf 'artifact\tid\trun\tcommit\tsha256\n' > "$dir/manifest.tsv"
+          while read -r name id expected; do
+            IFS=$'\t' read -r observed run sha digest < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest] | @tsv')
+            test "$observed" = "$id"; test "$run" = 49686881043; test "$sha" = fa42c90357ed4f261b602ad0bf38dcca0cc0bae7
+            test "$digest" = "sha256:$expected"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$name.zip"
+            echo "$expected  $dir/$name.zip" | sha256sum -c -
+            unzip -tq "$dir/$name.zip"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$id" "$run" "$sha" "$expected" >> "$dir/manifest.tsv"
+            work="$RUNNER_TEMP/t21-escala-$name"
+            mkdir -p "$work"; unzip -q "$dir/$name.zip" -d "$work"
+            (cd "$work"; sha256sum -c evidencias.sha256)
+          done <<'EOF'
+          forward 16949237800 55ba0fe5de11fdc74d080f2a7b8841106e7dac67d12824ac0e8a8392a8118431
+          reverse 16948196759 1dc2c5e82848d3d1bb1fac598c146fef54fb2f83ddbc2963ebf56adafe5bc93c
+          EOF
+          (cd "$dir"; sha256sum *.zip manifest.tsv > SHA256SUMS; sha256sum -c SHA256SUMS)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dir"; git commit -m "T21: preservar complemento das escalas espaciais"
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir"; sha256sum -c SHA256SUMS; sha256sum manifest.tsv)

@@ -1,0 +1,53 @@
+name: EMERGENCE · preservar primeira medição incremental
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-benchmark-uint-incremental.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/testes-v20
+          fetch-depth: 0
+      - name: Preservar resultados com hash verificado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-uint-incremental
+          mkdir -p "$dir"
+          : > "$dir/manifest.tsv"
+          for id in 16939869078 16939699627; do
+           gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> "$dir/manifest.tsv"
+           gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$dir/$id.zip"
+           unzip -tq "$dir/$id.zip"
+          done
+          (
+           cd "$dir"
+           cat > arquivos.sha256 <<'SHA'
+          d1a29ad48c24b3460710acfbf6748590cf7df71f04b2d3e9c72bc4dbd5167f57  16939869078.zip
+          722034f060622fc7acad78723c549e0ea69f8d244b564cd5d5276e9e23061adc  16939699627.zip
+          SHA
+           sha256sum -c arquivos.sha256
+           while IFS=$'\t' read -r id run head digest; do
+            test "$run" = 49671337963
+            test "$head" = 186e99107dd4d72c6987d692d1ffdf1622514c92
+            printf '%s  %s.zip\n' "${digest#sha256:}" "$id" | sha256sum -c -
+           done < manifest.tsv
+           sha256sum manifest.tsv arquivos.sha256
+          )
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m 'Preserva ZIPs brutos da primeira medição algorítmica Uint'
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir" && sha256sum -c arquivos.sha256)
+          

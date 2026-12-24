@@ -1,0 +1,72 @@
+name: EMERGENCE · T01 referência imutável
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v20-baseline.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  congelar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inventariar a revisão publicada e provar que os arquivos estão intactos
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=1ba53730352ce0616e1cc01c3b0adc17068fe99e
+          git fetch --depth=1 origin "$base"
+          mkdir -p evidencias-baseline
+          printf "publicacao=%s\nchecagem=%s\n" "$base" "$(git rev-parse HEAD)" > evidencias-baseline/revisoes.txt
+          git ls-tree --full-tree -r "$base" > evidencias-baseline/arvore-publicada.tsv
+          git diff --name-status "$base" HEAD > evidencias-baseline/diferencas.tsv
+          git diff --exit-code "$base" HEAD -- index.html opening.js v18-controls.js bancada-v20 toy-experiments research src vendor archive tests
+          git ls-tree --full-tree -r "$base" -- bancada-v20 toy-experiments research src tests |
+            grep -Ei '(v18|v19|v20|\.bin|\.gz|\.json|\.webp|\.png|fixture|seed)' > evidencias-baseline/indicios-referencia.tsv
+          sha256sum PLANO-TESTES-REFATORACAO.md > evidencias-baseline/plano.sha256
+          git --version > evidencias-baseline/ambiente.txt
+          uname -a >> evidencias-baseline/ambiente.txt
+          mkdir -p evidencias-baseline/schemas
+          for par in v19:2d488e6478a493afd886cb52baa99dda61c6a4f5 v203:46203e7df6062509021a88aa760582b6f8276202 v204:0e512180f461338ddb34a011b6e8dcf569d90e6e; do
+            chave="${par%%:*}"; rev="${par#*:}"
+            git fetch --depth=1 origin "$rev"
+            test "$(git rev-parse FETCH_HEAD)" = "$rev"
+            printf "%s %s\n" "$chave" "$rev" >> evidencias-baseline/referencias-historicas.txt
+            git ls-tree --full-tree -r "$rev" -- toy-experiments/v18 toy-experiments/v19/motor toy-experiments/v20 bancada-v20 > "evidencias-baseline/${chave}-git.tsv"
+          done
+          git ls-remote --heads origin main > evidencias-baseline/main-remoto.tsv
+          git show "$base:bancada-v20/v204-resultado/manifesto.json" > evidencias-baseline/schemas/v204-manifesto.json
+          git show "2d488e6478a493afd886cb52baa99dda61c6a4f5:toy-experiments/v18/borda/calibracao.json" > evidencias-baseline/schemas/v18-calibracao.json
+          git show "0e512180f461338ddb34a011b6e8dcf569d90e6e:toy-experiments/v20/rodada-oficial/cpros/pontos.mjs" > evidencias-baseline/schemas/v204-upro.mjs
+          git show "2d488e6478a493afd886cb52baa99dda61c6a4f5:.github/workflows/v19-r7-sem-meta.yml" > evidencias-baseline/schemas/v19-execucao.yml
+          git show "$base:bancada-v20/disputas-atlas-1.json" > evidencias-baseline/schemas/v201-disputas.json
+          git ls-tree --full-tree -r "$base" -- index.html opening.js opening.css v18-controls.js v19-results.js bancada-v20 toy-experiments/v18 > evidencias-baseline/observador-e-dados.tsv
+          node auditoria/fixtures-v20-baseline.mjs > evidencias-baseline/fixtures.json
+          (cd evidencias-baseline && sha256sum schemas/* fixtures.json > parametros-e-formatos.sha256)
+      - name: Conferir as capturas históricas automatizadas e da família V20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/capturas-t01.zip"
+          gh api repos/paulosince/emergence/actions/artifacts/16808302947/zip > "$zip"
+          unzip -Z1 "$zip" | tee evidencias-baseline/capturas-automatizadas.txt
+          python - "$zip" <<'PY'
+          import hashlib, pathlib, sys, zipfile
+          esperadas = {'coclea-'+v+'.png' for v in ('v18','v20','v20.1','v20.2','v20.3','v20.4','v20.5')}
+          with zipfile.ZipFile(sys.argv[1]) as z, open("evidencias-baseline/capturas.sha256","w") as out:
+              fotos = {pathlib.PurePosixPath(n).name:n for n in z.namelist() if n.endswith('.png')}
+              assert esperadas <= fotos.keys(), esperadas - fotos.keys()
+              for nome in sorted(esperadas):
+                  b=z.read(fotos[nome])
+                  assert b.startswith(b"\x89PNG\r\n\x1a\n"), nome
+                  out.write(f"{hashlib.sha256(b).hexdigest()}  {nome}\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t01-referencia-publicada
+          path: evidencias-baseline/
+          if-no-files-found: error

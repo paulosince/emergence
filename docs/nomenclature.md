@@ -118,3 +118,28 @@ A CLEAR separa três operações que a maior parte da literatura chama indistint
 | Incerteza esperada (média das falhas) | "incerteza esperada" | Estatística de **projeções não cumpridas**; não é previsão | Média móvel de frequência, sem alocação de estado futuro |
 | Pré-ativação de sucessores (proposta do desenho, ainda **não implementada**) | "antecipação" | **Preparação do campo representacional relacional** (definição confirmada) | Incidências dos nós acessados favorecem o acesso dos nós relacionados |
 | Nenhum mecanismo atual faz **previsão** no sentido da CLEAR | — | — | Não há cálculo probabilístico de tendência sobre dados passados |
+
+## Unidades e correspondência funcional com a neurobiologia (responsável, 16/12/2026)
+A abstração é **funcional**: cada unidade preserva uma função, não a identidade de uma célula.
+
+| Neurobiologia | Unidade | Observação |
+|---|---|---|
+| Soma (corpo celular) | **Uint** | integra e dispara |
+| Dendritos e axônios | **Upro** | a sinapse está onde uma Upro entrega a uma unidade, não exclusivamente entre Upros |
+| Astrócitos | **Ustr** | |
+| Tudo o que faz transdução, como conjunto | **Utrd** | por exemplo, orelha e cóclea formam juntas uma Utrd |
+| — | **Cpro** (Conjunto propagador) | invólucro deliberadamente simplificado que contém um conjunto de Upros; pode se dividir, como as Upros |
+
+- **Tiamat:** a Upro pode se dividir em ramos e por isso não pode ser representada como uma aresta simples de grafo (nome tirado do dragão de várias cabeças).
+- **Ramos:** subdivisões de uma Upro. Ao entregar incidências, contam como **a mesma origem** (a própria Upro).
+- **Branches:** subdivisões de uma Cpro, cada uma com um conjunto de Upros dentro.
+- **Pcrt** (de *Process of Creation*): possível processo de criação de unidades e relações no domínio. O nome é provisório até se definir se é ou não um processo.
+- **Ligação Upro ↔ Upro (em investigação):** como o tempo é constitutivo e o atraso depende de distância e velocidade, alguns destinos podem ficar inviáveis com a velocidade vigente. Estuda-se então a conexão por uma Upro intermediária (análoga a um "interneurônio"), que **só repassa, sem integrar**. Ela permite maior distância de contato e, se mielinizada, maior velocidade; a mielinização ainda não tem forma de implementação. Uma incidência repassada conta, na Uint de destino, como vinda da **Upro original**.
+- **Sinais de plasticidade** (responsável, 17/12/2026). Todos decaem por uma curva padrão no tempo, por isso a marca informa o horário de início do sinal. Na implementação do EMERGENCE, a marca é uma contagem regressiva inteira de ticks a partir de um valor configurado.
+  - **Nomes (responsável, 17/12/2026).** Em inglês, a forma curta: **Propagation Signal** e **Integration Signal**. Em português, a forma completa: **sinal de plasticidade de propagação** e **sinal de plasticidade de integração**. Os artigos em inglês explicam que se trata de sinais de plasticidade. Abreviações: PropSignal e IntSignal.
+  - **Propagation Signal / PropSignal** (*sinal de plasticidade de propagação*): emitido pela Upro a partir do disparo da origem.
+  - **Integration Signal / IntSignal** (*sinal de plasticidade de integração*): emitido pela Uint. A rede de Ustr capta o PropSignal, acompanha o seu decaimento e entrega à Uint a contagem atualizada, como se a Uint a recebesse diretamente das Upros. Enquanto estimulada, e até ser atingida pelas Upros, a Uint emite o IntSignal com essa contagem.
+  - **Aceite no toque:** a Upro e a Uint comparam o PropSignal com o IntSignal. O único critério é a janela do "juntos", que ainda será definida (ver [literatura-janela-coincidencia-2026-12-17.md](literatura-janela-coincidencia-2026-12-17.md)). Essa janela separa as Upros do episódio das Upros exploradoras de outros momentos. Não há ID de parceiro. **Aceite gradual (responsável, 18/12/2026):** dentro da janela, a ligação nasce mais forte quanto mais próximo o "juntos"; fora dela, não há aceite. Janela de 100 ms; a força inicial cai de forma exponencial com o tamanho da diferença (sem sinal), com força mínima na borda (responsável, 18/12/2026).
+  - **Nomes anteriores:** "glutamato" (para o PropSignal) e **ITS** (*Integration Target Signal*, registrado em 07/12/2026, commit e65807a, para o IntSignal).
+  - **Análogo neurobiológico do IntSignal:** mensageiro retrógrado. O candidato mais próximo é o BDNF; os endocanabinoides são os mais bem caracterizados, mas ligados sobretudo à depressão da transmissão. Fontes lidas só em resumo: [PMC2821174](https://pmc.ncbi.nlm.nih.gov/articles/PMC2821174), [PMC5479144](https://pmc.ncbi.nlm.nih.gov/articles/PMC5479144), [Regehr et al. 2009](https://pmc.ncbi.nlm.nih.gov/articles/PMC3251517), [PMC3517813](https://pmc.ncbi.nlm.nih.gov/articles/PMC3517813/).
+  - **Diferença declarada em relação à NB:** na NB, o encaixe no contato é por identidade molecular de tipo; aqui, por marcas temporais (decisão de 17/12, [innovation-tracking §13](innovation-tracking.md)).

@@ -1,0 +1,112 @@
+name: EMERGENCE · controle de checagem de índices na portagem
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/benchmark-portagem-bounds.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  observar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/testes-v20
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
+      - name: Preservar e distinguir efeito de checagem de índices
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-benchmark-diagnostico
+          mkdir -p "$dir"
+          : > "$dir/manifest.tsv"
+          for id in 16941092581 16940127723; do
+           gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> "$dir/manifest.tsv"
+           gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$dir/$id.zip"
+           unzip -tq "$dir/$id.zip"
+          done
+          (
+           cd "$dir"
+           cat > arquivos.sha256 <<'SHA'
+          5b0c0f81e3fb8a0ff8c9275ad329a37da92626e92651f4d8bdf2e4423f3db9d5  16941092581.zip
+          5bc99b2e95dba6ed2123b8db3f97fa00e1fa332650e9165fc81034f805c7e2b6  16940127723.zip
+          SHA
+           sha256sum -c arquivos.sha256
+           while IFS=$'\t' read -r id run head digest; do
+            test "$run" = 49669783167
+            test "$head" = afe78cd5283d30297b73fa4a33f436a74cd46bbb
+            printf '%s  %s.zip\n' "${digest#sha256:}" "$id" | sha256sum -c -
+           done < manifest.tsv
+          )
+          out="$RUNNER_TEMP/bounds";mkdir -p "$out"
+          unzip -q "$dir/16940127723.zip" -d "$out"
+          git fetch --depth=1 origin 2d488e6478a493afd886cb52baa99dda61c6a4f5
+          git worktree add --detach "$RUNNER_TEMP/v19" FETCH_HEAD
+          source="$RUNNER_TEMP/v19/toy-experiments/v19/motor/sdom_c.py"
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          cd "$out"
+          { date -u; python -VV; python -m pip freeze; rustc -vV; lscpu; } > bounds-ambiente.txt
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('scan-ir.py')
+          s=p.read_text();ref='@njit(fastmath=False)'
+          assert ref in s
+          for k in ['True','False']:
+           Path('scan-bounds-'+k+'.py').write_text(s.replace(ref,'@njit(fastmath=False,boundscheck='+k+')'))
+          PY
+          # Mesma fonte, mesmos dados, mesmo core; única variável Numba é boundscheck.
+          for flag in False True; do
+           taskset -c "$cpu" python "scan-bounds-$flag.py" "$source" "$out" > "bounds-$flag.csv"
+           cp numba.ll "numba-bounds-$flag.ll"
+           for p in *.numba.bin; do cmp "$p" "${p/.numba./.rust.}"; done
+           echo "boundscheck=$flag: todas as 49152 somas coincidentes"
+          done
+          rustc --edition=2021 -C opt-level=2 scan.rs -o scan
+          taskset -c "$cpu" ./scan "$out" > bounds-rust.csv
+          for p in *.numba.bin; do cmp "$p" "${p/.numba./.rust.}"; done
+          python - <<'PY' | tee bounds-resumo.jsonl
+          import csv,statistics as s,json
+          rows={k:list(csv.reader(open('bounds-'+k+'.csv'))) for k in ['False','True','rust']}
+          for profile in ['ativas','mistas','expiradas']:
+           for n in [1,8,32,64]:
+            a={k:s.median(int(r[6])/(int(r[4])*int(r[5])) for r in rows[k] if r[:2]==[profile,str(n)]) for k in rows}
+            print(json.dumps({'profile':profile,'entries':n,'ns_per_sum':a}))
+          PY
+          python - <<'PY' | tee bounds-ir.txt
+          from pathlib import Path
+          import re
+          for p in sorted(Path('.').glob('rust-*.ll')):
+           lines=p.read_text().splitlines()
+           matches=[(i,l) for i,l in enumerate(lines) if l.startswith('define ') and ('scan4scan' in l or 'scan::scan' in l or 'scan4scan' in ''.join(lines[max(0,i-2):i]))]
+           # Se mangling futuro mudar, registrar todas as definições de scan, sem adivinhar.
+           if not matches:
+            matches=[(i,l) for i,l in enumerate(lines) if l.startswith('define ') and 'scan' in l]
+           for i,l in matches:
+            if 'main' in l: continue
+            end=next((j for j in range(i+1,len(lines)) if lines[j].strip()=='}'),len(lines))
+            text='\n'.join(lines[i:end])
+            count=len(re.findall(r'\bcall\b[^\n]*panic_bounds_check',text))
+            print(p.name,'definition',l[:170],'bounds_calls',count)
+           if not matches: print(p.name,'scan_not_found')
+          PY
+          # Guardar protocolo, amostras, saídas, ambiente e IR sem duplicar os fixtures grandes.
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p "$dir/bounds"
+          cp "$out"/bounds-*.csv "$out"/bounds-*.txt "$out"/bounds-resumo.jsonl "$out"/scan-bounds-*.py "$out"/numba-bounds-*.ll "$dir/bounds/"
+          (cd "$dir/bounds" && sha256sum *.csv *.txt *.jsonl *.py *.ll > resultados.sha256 && sha256sum -c resultados.sha256)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m 'Preserva diagnósticos e controle de boundscheck pré-refatoração'
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir" && sha256sum -c arquivos.sha256 && cd bounds && sha256sum -c resultados.sha256)

@@ -1,0 +1,128 @@
+name: EMERGENCE · T18 · preservar e controlar épocas longas
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-t18-tempo.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/testes-v20
+          fetch-depth: 0
+      - name: Preservar e conferir comportamento com palavra alta não nula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-t18
+          mkdir -p "$dir"
+          : > "$dir/manifest.tsv"
+          for id in 16942158745 16942378558; do
+           gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> "$dir/manifest.tsv"
+           gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$dir/$id.zip"
+           unzip -tq "$dir/$id.zip"
+          done
+          (
+           cd "$dir"
+           cat > arquivos.sha256 <<'SHA'
+          b04a6c9801efca2c1ef4078acf43ef1c18cb5bffa8bb64508ecde0722f9a7a1f  16942158745.zip
+          8a70a5ea24f79978bdc880afee6d60d3dd8682dcdbfce2644cf6719574da9f25  16942378558.zip
+          SHA
+           sha256sum -c arquivos.sha256
+           while IFS=$'\t' read -r id run head digest; do
+            test "$run" = 49675834208
+            test "$head" = 074a65c503844d9f3279011e6ed896ea8626856b
+            printf '%s  %s.zip\n' "${digest#sha256:}" "$id" | sha256sum -c -
+           done < manifest.tsv
+           sha256sum manifest.tsv arquivos.sha256
+          )
+          out="$RUNNER_TEMP/t18-epoch";mkdir -p "$out"
+          unzip -q "$dir/16942158745.zip" -d "$out"
+          cd "$out"
+          { rustc -vV; uname -a; lscpu; cat /proc/self/status | grep Cpus_allowed_list; } > epoch-ambiente.txt
+          cat > epoch-main.rs <<'RS'
+          fn shift_steps(steps:&[Step],offset:u64)->Vec<Step>{
+           steps.iter().map(|(t,aa)|(t.checked_add(offset).unwrap(),aa.iter().map(|a|Arrival{at:a.at.checked_add(offset).unwrap(),..*a}).collect())).collect()
+          }
+          fn shift_canon(c:&Canon,offset:u64)->Canon{
+           let sa=|a:&Arrival|Arrival{at:a.at.checked_add(offset).unwrap(),..*a};
+           Canon{at:c.at+offset,expired:c.expired.iter().map(sa).collect(),
+           consumed:c.consumed.iter().map(|(&t,v)|(t+offset,v.iter().map(sa).collect())).collect(),
+           released:c.released,fired:c.fired,integrated:c.integrated,remaining:c.remaining,
+           next:c.next.map(|x|x+offset),refractory:c.refractory.map(|x|x+offset)}
+          }
+          fn main(){
+           for s in specs().into_iter().filter(|s|["steady_64","steady_4096","frequent_fire"].contains(&s.name)){
+            let z=schedule(s);let base=w64::verify(s,&z,1);
+            let mut jobs:Vec<(String,Bench)>=vec![];
+            for(epoch,seconds) in [("1s",1u64),("29h",104400),("100y",3153600000)]{
+             let off=(seconds-1).checked_mul(1000000000).unwrap();
+             let zz=shift_steps(&z,off);
+             let expected:Vec<_>=base.iter().map(|c|shift_canon(c,off)).collect();
+             assert_eq!(expected,w64::verify(s,&zz,1));
+             assert_eq!(expected,w128::verify(s,&zz,1));
+             assert_eq!(expected,w128::verify(s,&zz,1000000000));
+             let high=u128::from(zz[0].0)*1000000000>u128::from(u64::MAX);
+             assert_eq!(high,epoch!="1s");
+             println!("EPOCH_VERIFY,{},{epoch},{},{high}",s.name,zz.len());
+             jobs.push((format!("{epoch}_u64_ns"),w64::bench(s,&zz,1)));
+             jobs.push((format!("{epoch}_u128_ns"),w128::bench(s,&zz,1)));
+             jobs.push((format!("{epoch}_u128_as"),w128::bench(s,&zz,1000000000)));
+            }
+            let n=jobs.len();
+            for sample in 0..11{
+             let mut expected=None;
+             for j in 0..n{
+              let (name,run)=&mut jobs[(sample+j)%n];let(t,sum)=run(s.reps);
+              if let Some(e)=expected{assert_eq!(sum,e)}else{expected=Some(sum)}
+              println!("SAMPLE,{},{},{sample},{},{},{t},{sum}",s.name,name,s.reps,z.len());
+             }
+            }
+           }
+          }
+          
+          RS
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('bench.rs').read_text()
+          assert s.count('fn main(){')==1
+          Path('epoch.rs').write_text(s[:s.index('fn main(){')]+Path('epoch-main.rs').read_text())
+          PY
+          rustc --edition=2021 -C opt-level=2 epoch.rs -o epoch
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./epoch > epoch-dados.csv
+          grep '^EPOCH_VERIFY' epoch-dados.csv
+          python - <<'PY' | tee epoch-resumo.jsonl
+          import csv,json,statistics as s,math
+          from collections import defaultdict
+          samples=defaultdict(list);checks=defaultdict(set)
+          for r in csv.reader(open('epoch-dados.csv')):
+           if r[0]=='SAMPLE':
+            _,case,variant,sample,reps,steps,elapsed,checksum=r
+            samples[case,variant].append(int(elapsed)/(int(reps)*int(steps)))
+            checks[case,sample].add(checksum)
+          assert all(len(a)==1 for a in checks.values()) and len(checks)==33
+          for case in ['steady_64','steady_4096','frequent_fire']:
+           a={k:{'median':s.median(v),'min':min(v),'max':max(v),'n':len(v)} for (c,k),v in samples.items() if c==case}
+           assert len(a)==9 and all(x['n']==11 for x in a.values())
+           print(json.dumps({'case':case,'ns_per_step':a}))
+          PY
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p "$dir/epoch"
+          cp "$out"/epoch*.rs "$out"/epoch-dados.csv "$out"/epoch-resumo.jsonl "$out"/epoch-ambiente.txt "$dir/epoch/"
+          (cd "$dir/epoch" && sha256sum *.rs *.csv *.jsonl *.txt > epoch.sha256 && sha256sum -c epoch.sha256)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m 'Preserva T18 e controle de épocas longas exatas da Uint'
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir" && sha256sum -c arquivos.sha256 && cd epoch && sha256sum -c epoch.sha256)
+          

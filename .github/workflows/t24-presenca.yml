@@ -1,0 +1,154 @@
+name: EMERGENCE · T24 · Caixas de presença (AABB)
+# PROTOCOLO-T24-AABB-PRESENCA.md e T24-RODADA-2-DESENHO.md (22/12/2026). Auditoria; não altera motor, uint.rs, predicados nem versões publicadas.
+# 2 jobs x86 (ubuntu-24.04) e 2 ARM (ubuntu-24.04-arm), ordens forward/reverse no custo.
+# Eixo obrigatório (falha o job): contenção, zero falso negativo, sem fantasma, atualização local, recusa explícita,
+# invariâncias, permutação, composição, traço release = traço com verificação de estouro, defeitos plantados detectados.
+# Caracterização (sem meta): falsos positivos, folga, custo, conversão de fonte física para a grade.
+on:
+  push:
+    branches: [claude/t24-aabb-presenca]
+    paths:
+      - .github/workflows/t24-presenca.yml
+      - auditoria/benchmarks/t24.rs
+      - auditoria/benchmarks/t24-oraculo.py
+      - auditoria/nucleo-local/settings.rs
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUST_VERSION: "1.97.0"
+  RUSTFLAGS_FIXOS: "-C opt-level=2"
+jobs:
+  medir:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, order: forward, rep: a}
+          - {runner: ubuntu-24.04, order: reverse, rep: b}
+          - {runner: ubuntu-24.04-arm, order: forward, rep: a}
+          - {runner: ubuntu-24.04-arm, order: reverse, rep: b}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain fixa
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v rustup || { curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+      - name: Preparação (geração, compilação release e com verificação de estouro)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          out="$RUNNER_TEMP/t24"; mkdir -p "$out/w"
+          git rev-parse HEAD > "$out/revisao.txt"
+          { rustup run "$RUST_VERSION" rustc -vV; echo "flags: $RUSTFLAGS_FIXOS"; python3 --version; uname -a; lscpu; nproc; free -m; } > "$out/ambiente.txt"
+          cp auditoria/benchmarks/t24.rs auditoria/benchmarks/t24-oraculo.py auditoria/nucleo-local/settings.rs auditoria/nucleo-local/uint.rs .github/workflows/t24-presenca.yml "$out/"
+          ( cd "$out" && sha256sum t24.rs t24-oraculo.py settings.rs uint.rs t24-presenca.yml > fontes.sha256 )
+          R="rustup run $RUST_VERSION rustc --edition=2021 $RUSTFLAGS_FIXOS"
+          $R auditoria/benchmarks/t24.rs -o "$out/w/t24" 2> "$out/compilacao.txt" || { cat "$out/compilacao.txt"; exit 1; }
+          $R -C overflow-checks=on auditoria/benchmarks/t24.rs -o "$out/w/t24-ovf" 2> "$out/compilacao-ovf.txt" || { cat "$out/compilacao-ovf.txt"; exit 1; }
+          cp auditoria/benchmarks/t24-oraculo.py "$out/w/"
+          cd "$out/w" && python3 -I t24-oraculo.py gen | tee ../resumo.jsonl
+          cp manifesto.json conversao.jsonl ../
+      - name: Traços (release e com verificação de estouro devem ser idênticos)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t24/w"; mkdir -p ../tracos
+          ./t24 run fx/casos.csv > ../tracos/casos.csv
+          ./t24-ovf run fx/casos.csv > ../tracos/casos-ovf.csv
+          cmp ../tracos/casos.csv ../tracos/casos-ovf.csv
+          echo '{"kind":"overflow-checks","identico":true}' | tee -a ../resumo.jsonl
+          for d in ponta raio fantasma ocupacao; do ./t24 run fx/casos.csv defeito=$d > ../tracos/defeito-$d.csv; done
+          wc -l ../tracos/*.csv | tee -a ../ambiente.txt
+      - name: Verificação (eixo obrigatório)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t24/w"
+          st=0
+          python3 -I t24-oraculo.py verify ../tracos/casos.csv > ../verifica.jsonl || st=1
+          grep -E '"kind": "(aceite-T24|falha|composicao)"' ../verifica.jsonl | tee -a ../resumo.jsonl || true
+          for d in ponta raio fantasma ocupacao; do
+            python3 -I t24-oraculo.py verify-defeito ../tracos/defeito-$d.csv > ../defeito-$d.jsonl || { echo "defeito $d NÃO detectado"; st=1; }
+            cat ../defeito-$d.jsonl | tee -a ../resumo.jsonl
+          done
+          exit $st
+      - name: Caracterização (sem meta)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t24/w"
+          python3 -I t24-oraculo.py carac ../tracos/casos.csv > ../caracterizacao.jsonl
+          cat ../caracterizacao.jsonl ../conversao.jsonl
+      - name: Custo (afinidade a uma CPU)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/t24/w"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          echo "afinidade: cpu $cpu" >> ../ambiente.txt
+          taskset -c "$cpu" ./t24 bench fx/desempenho.csv "${{ matrix.order }}" > "../custo-${{ matrix.runner }}-${{ matrix.rep }}.csv"
+          python3 -I t24-oraculo.py perf ../custo-*.csv | tee ../custo.jsonl
+      - name: Hashes das evidências
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/t24" && rm -f w/t24 w/t24-ovf
+          find . -type f ! -name evidencias.sha256 -print0 | sort -z | xargs -0 sha256sum > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t24-${{ matrix.runner }}-${{ matrix.rep }}
+          path: ${{ runner.temp }}/t24
+          if-no-files-found: error
+  comparar:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: t24-*
+          path: art
+      - name: Mesma fonte, mesmos traços e mesmas verificações nos quatro jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 - <<'PY' | tee out/comparacao.jsonl
+          import hashlib, json, sys, re
+          from pathlib import Path
+          JOBS = {f"t24-ubuntu-24.04-{r}" for r in "ab"} | {f"t24-ubuntu-24.04-arm-{r}" for r in "ab"}
+          FILES = ["fontes.sha256", "manifesto.json", "conversao.jsonl", "w/fx/casos.csv", "w/fx/contatos.jsonl", "w/fx/desempenho.csv",
+                   "tracos/casos.csv", "tracos/casos-ovf.csv", "verifica.jsonl", "caracterizacao.jsonl"] + \
+                  [f"tracos/defeito-{d}.csv" for d in ("ponta", "raio", "fantasma", "ocupacao")] + [f"defeito-{d}.jsonl" for d in ("ponta", "raio", "fantasma", "ocupacao")]
+          found = [p.name for p in Path("art").iterdir() if p.is_dir()]
+          problems = [] if set(found) == JOBS else [f"artefatos {sorted(found)} != {sorted(JOBS)}"]
+          h = {}
+          for j in sorted(set(found) & JOBS):
+              amb = (Path("art") / j / "ambiente.txt").read_text(errors="replace")
+              m = re.search(r"Model name:\s*(.+)", amb); print(json.dumps(dict(kind="cpu", job=j, model=m.group(1).strip() if m else "?")))
+              for f in FILES:
+                  p = Path("art") / j / f
+                  if not p.exists(): problems.append(f"{j}: falta {f}"); continue
+                  h.setdefault(f, {})[j] = hashlib.sha256(p.read_bytes()).hexdigest()
+          for f, v in h.items():
+              ok = len(v) == len(JOBS) and len(set(v.values())) == 1
+              if not ok: problems.append(f"{f}: {len(v)} jobs, {len(set(v.values()))} hashes")
+              print(json.dumps(dict(kind="cross-job", file=f, identical=ok, sha256=sorted(set(v.values())))))
+          print(json.dumps(dict(kind="cross-job-check", ok=not problems, problems=problems)))
+          if problems: sys.exit("comparação reprovada")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t24-comparacao
+          path: out

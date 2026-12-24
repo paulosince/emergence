@@ -1,0 +1,102 @@
+name: EMERGENCE · benchmark primeira otimização Uint
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/benchmark-uint-incremental.yml, auditoria/benchmarks/uint-incremental.rs]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar semântica e comparar o custo por ativação de Uint
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/uint-incremental"
+          mkdir -p "$out"
+          cp auditoria/nucleo-local/uint.rs "$out/uint.rs"
+          cp auditoria/benchmarks/uint-incremental.rs "$out/bench.rs"
+          git rev-parse HEAD > "$out/revisao.txt"
+          git hash-object auditoria/nucleo-local/uint.rs > "$out/uint-git-blob.txt"
+          { rustc -vV; uname -a; lscpu; free -h; cat /proc/self/status | grep Cpus_allowed_list; } > "$out/ambiente.txt"
+          cd "$out"
+          # Derivar comparador mantendo literalmente o restante de Uint::step.
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('uint.rs').read_text()
+          start=s.index('#[derive(Debug)]\npub struct Uint')
+          end=s.index('\n#[cfg(test)]',start)
+          body=s[start:end].replace('pub struct Uint','pub struct TreeScan').replace('impl Uint','impl TreeScan')
+          old="""        let expired_sum = self.expiry.get(&t).map_or(Ok(0), |v|
+                      v.iter().try_fold(0u64, |s, a| s.checked_add(a.magnitude).ok_or(Fault::Invariant))
+                  )?;
+                  let mut integrated = self.sum.checked_sub(expired_sum).ok_or(Fault::Invariant)?;"""
+          new="""        // Recalculo por varredura de todas as contribuições ainda válidas.
+                  // O restante da agenda, validação, API e consumo fica idêntico.
+                  let mut integrated = self.expiry.iter().filter(|(&end,_)| end != t)
+                      .flat_map(|(_,v)|v.iter())
+                      .try_fold(0u64, |s,a| s.checked_add(a.magnitude).ok_or(Fault::Invariant))?;"""
+          assert body.count(old)==1
+          body=body.replace(old,new)
+          Path('tree_scan.rs').write_text('use std::collections::{BTreeMap,HashSet};\nuse super::uint::{Arrival,Config,Fault,Effect,Tick,Magnitude,Id};\n'+body)
+          Path('diferenca-algoritmica.txt').write_text('Único bloco de cálculo substituído no comparador TreeScan:\n'+old+'\n----\n'+new+'\n')
+          PY
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=2 bench.rs -o bench' > compilacao.txt
+          rustc --edition=2021 -C opt-level=2 bench.rs -o bench
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./bench "$ORDER" > dados.csv
+          grep '^VERIFY\|^FAULTS' dados.csv | tee verificacao.csv
+          python - <<'PY' | tee resumo.jsonl
+          import csv,json,statistics as s,math
+          from collections import defaultdict
+          rows=list(csv.reader(open('dados.csv')))
+          ver={r[1]:r[2:] for r in rows if r[0]=='VERIFY'}
+          samples=defaultdict(list);lats=defaultdict(list);checks=defaultdict(set)
+          for r in rows:
+           if r[0]=='SAMPLE':
+            _,case,engine,sample,reps,steps,elapsed,checksum=r
+            samples[case,engine].append(int(elapsed)/(int(reps)*int(steps)))
+            checks[case,sample].add(checksum)
+           elif r[0]=='LATENCY':
+            _,case,engine,kind,ns=r;lats[case,engine,kind].append(int(ns))
+          assert all(len(x)==1 for x in checks.values())
+          def stats(v):
+           v=sorted(v)
+           return {'n':len(v),'median':s.median(v),'p90':v[math.ceil(.9*len(v))-1],'p95':v[math.ceil(.95*len(v))-1],'p99':v[math.ceil(.99*len(v))-1],'min':v[0],'max':v[-1]}
+          for case,v in ver.items():
+           keys=['incremental','tree_scan','flat_scan']
+           a={k:stats(samples[case,k]) for k in keys}
+           assert all(x['n']==11 for x in a.values())
+           step,inc,peak,occ,fire,exp,cons,wake,exsteps,both,arronly=v
+           print(json.dumps({'case':case,'steps':int(step),'arrivals':int(inc),'peak_live':int(peak),'mean_live_before_consume':float(occ),'fires':int(fire),'expired':int(exp),'consumed':int(cons),'wake_only_calls':int(wake),'expiry_steps':int(exsteps),'both':int(both),'arrival_only':int(arronly),'ns_per_step':a,'gain_vs_tree':a['tree_scan']['median']/a['incremental']['median'],'gain_vs_flat':a['flat_scan']['median']/a['incremental']['median']}))
+           for kind in ['arrival_only','arrival_expiry','expiry_only','fire','wake_only']:
+            if (case,'incremental',kind) in lats:
+             a={k:stats(lats[case,k,kind]) for k in keys}
+             assert len({x['n'] for x in a.values()})==1
+             print(json.dumps({'latency_case':case,'kind':kind,'ns_instrumented':a}))
+          PY
+          # RSS do processo completo, incluindo fixture e oráculo de preparação (limite explicitado).
+          for profile in steady_1 steady_4096 cluster_expiry dense_refractory; do
+           for engine in incremental tree_scan flat_scan; do
+            /usr/bin/time -v -o "$profile.$engine.rss.txt" taskset -c "$cpu" ./bench rss "$profile" "$engine"
+           done
+          done
+          grep 'Maximum resident set size' *.rss.txt | tee recursos.txt
+          rm bench
+          sha256sum *.rs *.txt *.csv resumo.jsonl > evidencias.sha256
+          
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uint-incremental-${{ matrix.order }}
+          path: ${{ runner.temp }}/uint-incremental
+          if-no-files-found: error

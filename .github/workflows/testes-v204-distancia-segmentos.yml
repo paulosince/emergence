@@ -1,0 +1,143 @@
+name: EMERGENCE · T04 · portagem isolada da distância entre segmentos da V20.4
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v204-distancia-segmentos.yml]
+permissions:
+  contents: read
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compara F64 e fronteiras do núcleo geométrico sem modificar a referência
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t04-segdist"
+          mkdir -p "$out"
+          git fetch --depth=1 origin 0e512180f461338ddb34a011b6e8dcf569d90e6e
+          git worktree add --detach "$RUNNER_TEMP/v204" FETCH_HEAD
+          cd "$RUNNER_TEMP/v204/toy-experiments/v20/rodada-oficial/cpros"
+          git rev-parse HEAD > "$out/revisao.txt"
+          sha256sum rodar.mjs pontos.mjs grade.mjs checkpoint.mjs > "$out/fontes.sha256"
+          node -v > "$out/ambiente.txt"
+          rustc -vV >> "$out/ambiente.txt"
+          uname -a >> "$out/ambiente.txt"
+          cat > "$out/fixture.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          import path from 'node:path';
+          const {segdist}=await import(pathToFileURL(path.resolve('rodar.mjs')).href);
+          const out=process.argv[2];
+          const buf=new ArrayBuffer(8), dv=new DataView(buf);
+          const h=x=>{dv.setFloat64(0,x,false);return dv.getBigUint64(0,false).toString(16).padStart(16,'0')};
+          const f=x=>{dv.setBigUint64(0,BigInt('0x'+x),false);return dv.getFloat64(0,false)};
+          const low=f('3fffffffffffffff'), high=f('4000000000000001');
+          const p=(x,y=0,z=0)=>[x,y,z];
+          const casos=[
+            ['pontos_tangentes',p(0),p(0),p(2),p(2),4,false],
+            ['pontos_um_ulp_dentro',p(0),p(0),p(low),p(low),null,true],
+            ['pontos_um_ulp_fora',p(0),p(0),p(high),p(high),null,false],
+            ['pontos_coincidentes',p(0),p(0),p(0),p(0),0,true],
+            ['cruzamento',p(-2),p(2),p(0,-2),p(0,2),0,true],
+            ['cruzamento_desnivelado',p(-2),p(2),p(0,-2,3),p(0,2,3),9,false],
+            ['paralelos_tangentes',p(0),p(5),p(0,2),p(5,2),4,false],
+            ['paralelos_dentro',p(0),p(5),p(0,1.5),p(5,1.5),2.25,true],
+            ['paralelos_fora',p(0),p(5),p(0,2.5),p(5,2.5),6.25,false],
+            ['colineares_sobrepostos',p(0),p(5),p(3),p(8),0,true],
+            ['colineares_separados',p(0),p(3),p(4),p(8),1,true],
+            ['ponto_segmento',p(0,1),p(0,1),p(-2),p(2),1,true],
+            ['segmento_ponto',p(-2),p(2),p(0,1),p(0,1),1,true],
+            ['extremidades_proximas',p(0),p(2),p(3,1),p(3,4),2,true],
+            ['orientacao_invertida',p(2),p(-2),p(0,2,3),p(0,-2,3),9,false],
+            ['quase_paralelos_a',p(0),p(1),p(0,0,.5),p(1,2**-21,.5),null,null],
+            ['quase_paralelos_b',p(0),p(1),p(0,0,.5),p(1,2**-19,.5),null,null],
+            ['grande_translacao',p(1e9),p(1e9+5),p(1e9,2),p(1e9+5,2),4,false],
+          ];
+          // Fixture determinista em coordenadas binariamente exatas; nenhum
+          // ajuste dos casos a partir da saída da implementação Rust.
+          let seed=0x91f3e527;
+          const x=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return ((seed>>>16)%513-256)/16};
+          for(let i=0;i<128;i++)casos.push(['grade_'+i,...Array.from({length:4},()=>[x(),x(),x()]),null,null]);
+          function executar(){
+            const entrada=[],saida=[];
+            for(const [nome,a,b,c,d,esperado,penetra] of casos){
+              const dist=segdist(a,b,c,d), colisao=dist<4;
+              assert(Number.isFinite(dist)&&dist>=0);
+              if(esperado!==null)assert.equal(dist,esperado,nome);
+              if(penetra!==null)assert.equal(colisao,penetra,nome);
+              entrada.push([nome,...[a,b,c,d].flat().map(h)].join('\t'));
+              saida.push([nome,h(dist),Number(colisao)].join('\t'));
+            }
+            return {entrada:entrada.join('\n')+'\n',saida:saida.join('\n')+'\n'};
+          }
+          const a=executar(),b=executar();assert.deepEqual(a,b);
+          fs.writeFileSync(out+'/entradas.tsv',a.entrada);
+          fs.writeFileSync(out+'/node.tsv',a.saida);
+          fs.writeFileSync(out+'/node-repeticao.tsv',b.saida);
+          fs.writeFileSync(out+'/casos.json',JSON.stringify({seed:'0x91f3e527',diameter_um:2,casos},null,2));
+          console.log(casos.length+' casos nativos, incluindo fronteiras e degenerações');
+          JS
+          node "$out/fixture.mjs" "$out"
+          git diff --exit-code
+          cd "$out"
+          cat > segdist.rs <<'RS'
+          use std::io::{self,BufRead};
+          type V=[f64;3];
+          fn sub(a:V,b:V)->V{[a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+          fn dot(a:V,b:V)->f64{a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+          fn clamp(x:f64)->f64{x.min(1.).max(0.)}
+          fn sq(x:f64)->f64{x*x}
+          fn segdist(a:V,b:V,c:V,d:V)->f64{
+              let v=sub(b,a);let w=sub(d,c);let r=sub(a,c);
+              let aa=dot(v,v);let bb=dot(v,w);let cc=dot(w,w);
+              let dd=dot(v,r);let ee=dot(w,r);
+              let f=|s:f64,t:f64|sq(r[0]+s*v[0]-t*w[0])+sq(r[1]+s*v[1]-t*w[1])+sq(r[2]+s*v[2]-t*w[2]);
+              let mut best=f(0.,clamp(if cc!=0.{ee/cc}else{0.}))
+                  .min(f(1.,clamp(if cc!=0.{(ee+bb)/cc}else{0.})))
+                  .min(f(clamp(if aa!=0.{-dd/aa}else{0.}),0.))
+                  .min(f(clamp(if aa!=0.{(bb-dd)/aa}else{0.}),1.));
+              let det=aa*cc-bb*bb;
+              if det>1e-12 {
+                  let s=(bb*ee-cc*dd)/det;
+                  let t=(aa*ee-bb*dd)/det;
+                  if (0. ..=1.).contains(&s)&&(0. ..=1.).contains(&t){best=best.min(f(s,t));}
+              }
+              best
+          }
+          fn main(){
+              for ln in io::stdin().lock().lines(){
+                  let ln=ln.unwrap();let x:Vec<_>=ln.split('\t').collect();assert_eq!(x.len(),13);
+                  let mut p=[[0.;3];4];
+                  for i in 0..12{p[i/3][i%3]=f64::from_bits(u64::from_str_radix(x[i+1],16).unwrap());}
+                  let d=segdist(p[0],p[1],p[2],p[3]);assert!(d.is_finite()&&d>=0.);
+                  println!("{}\t{:016x}\t{}",x[0],d.to_bits(),u8::from(d<4.));
+              }
+          }
+          RS
+          printf '%s\n' 'rustc --edition=2021 -C opt-level=0 segdist.rs -o debug' 'rustc --edition=2021 -C opt-level=2 segdist.rs -o release' > compilacao.txt
+          rustc --edition=2021 -C opt-level=0 segdist.rs -o debug
+          rustc --edition=2021 -C opt-level=2 segdist.rs -o release
+          ./debug < entradas.tsv > rust-debug.tsv
+          ./release < entradas.tsv > rust.tsv
+          ./release < entradas.tsv > rust-repeticao.tsv
+          diff -u node.tsv rust-debug.tsv | tee diff-debug.txt
+          diff -u node.tsv rust.tsv | tee diff-release.txt
+          diff -u rust.tsv rust-repeticao.tsv
+          sha256sum fixture.mjs casos.json entradas.tsv node*.tsv segdist.rs rust*.tsv > tracos.sha256
+          head -18 rust.tsv
+          wc -l *.tsv
+          printf '%s\n' 'Distância quadrática e classificação de penetração (< diâmetro²) coincidentes em bits nos casos testados.' | tee resultado.txt
+          rm -f debug release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t04-segdist-v204
+          if-no-files-found: error
+          path: ${{ runner.temp }}/t04-segdist

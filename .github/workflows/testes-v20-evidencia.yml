@@ -1,0 +1,58 @@
+name: EMERGENCE · T06 conservação dos traços de referência
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v20-evidencia.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar a cópia durável versionada
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/t06-versionado"
+          mkdir -p "$dir"
+          base64 -d auditoria/evidencias/T03-T05-tracos.tar.gz.base64 > "$dir/pacote.tar.gz"
+          cd "$dir"
+          printf '%s  %s\n' '5c707eba31dbc943a91751145ca71868ec26d8821213b0b2725848fedc143849' pacote.tar.gz | sha256sum -c -
+          tar -xzf pacote.tar.gz
+          sha256sum -c arquivos.sha256
+          test "$(wc -l < manifest.tsv)" -eq 5
+      - name: Reunir somente os cinco artefatos públicos dos ensaios pequenos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/t06"
+          mkdir -p "$dir"
+          cd "$dir"
+          uname -a > ambiente.txt
+          : > manifest.tsv
+          for id in 16818288428 16819663771 16834611782 16841443103 16843964279; do
+            gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> manifest.tsv
+            gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$id.zip"
+            unzip -t "$id.zip"
+          done
+          while IFS=$'\t' read -r id run revisao digest; do
+            printf '%s  %s.zip\n' "${digest#sha256:}" "$id"
+          done < manifest.tsv > arquivos.sha256
+          sha256sum -c arquivos.sha256
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -cf - arquivos.sha256 manifest.tsv *.zip | gzip -n > pacote.tar.gz
+          sha256sum pacote.tar.gz
+          test "$(wc -c < pacote.tar.gz)" -le 80000
+          # O arquivo versionável será verificado por SHA-256; nenhum conteúdo privado.
+          base64 -w 512 pacote.tar.gz | sed 's/^/T06-PACOTE /'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t06-tracos-brutos
+          path: |
+            ${{ runner.temp }}/t06/pacote.tar.gz
+            ${{ runner.temp }}/t06/arquivos.sha256
+            ${{ runner.temp }}/t06/manifest.tsv
+            ${{ runner.temp }}/t06/ambiente.txt
+          if-no-files-found: error

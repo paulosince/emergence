@@ -1,0 +1,65 @@
+name: EMERGENCE · T20 limiar e erro acumulado
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-t20-limiar.yml, auditoria/benchmarks/t20-limiar.rs, auditoria/benchmarks/t20-oraculo.py]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
+    env:
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comparar semântica e desempenho em Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t20-limiar"
+          mkdir -p "$out"
+          cp auditoria/nucleo-local/uint.rs auditoria/benchmarks/t20-limiar.rs auditoria/benchmarks/t20-oraculo.py "$out/"
+          git rev-parse HEAD > "$out/revisao.txt"
+          { rustc -vV; python3 --version; uname -a; lscpu; grep Cpus_allowed_list /proc/self/status; } > "$out/ambiente.txt"
+          cd "$out"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("uint.rs").read_text()
+          changes=[
+          ("pub type Magnitude = u64;","pub type Magnitude = f64;"),
+          ("PartialEq, Eq","PartialEq"),
+          ("sum: 0,","sum: 0.0,"),
+          ("map_or(Ok(0),","map_or(Ok(0.0),"),
+          ("try_fold(0u64, |s, a| s.checked_add(a.magnitude)","try_fold(0.0f64, |s, a| finite(s + a.magnitude)"),
+          ("self.sum.checked_sub(expired_sum)","finite(self.sum - expired_sum)"),
+          ("integrated.checked_add(a.magnitude)","finite(integrated + a.magnitude)"),
+          ("if fired { 0 } else { integrated }","if fired { 0.0 } else { integrated }")
+          ]
+          for old,new in changes:
+              assert old in p,old
+              p=p.replace(old,new)
+          # Diagnostic comparator only: preserve negative finite residual, do not silently clamp.
+          p+="\nfn finite(x:f64)->Option<f64>{if x.is_finite(){Some(x)}else{None}}\n"
+          Path("uint_float.rs").write_text(p)
+          PY
+          diff -u uint.rs uint_float.rs > variante.diff || test "$?" = 1
+          python3 t20-oraculo.py generate | tee resumo.jsonl
+          rustc --edition=2021 -C opt-level=2 t20-limiar.rs -o bancada
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./bancada trace fixtures.csv > trace.csv
+          python3 t20-oraculo.py trace | tee -a resumo.jsonl
+          taskset -c "$cpu" ./bancada bench "$ORDER" > perf.csv
+          python3 t20-oraculo.py perf | tee -a resumo.jsonl
+          rm bancada
+          sha256sum *.rs *.py *.csv *.json *.jsonl *.txt *.diff > evidencias.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t20-limiar-${{ matrix.order }}
+          path: ${{ runner.temp }}/t20-limiar
+          if-no-files-found: error

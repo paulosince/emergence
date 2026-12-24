@@ -1,0 +1,45 @@
+name: EMERGENCE · preservar T21 100 pm
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-t21-100pm.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar e versionar medicao
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-t21-100pm
+          mkdir -p "$dir"
+          printf 'artifact\tid\trun\tcommit\tsha256\n' > "$dir/manifest.tsv"
+          while read -r name id expected; do
+            IFS=$'\t' read -r observed run sha digest < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest] | @tsv')
+            test "$observed" = "$id"; test "$run" = 49691577131; test "$sha" = 85d3982c60307474ee8563918556b5e2d8cdf4d3
+            test "$digest" = "sha256:$expected"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$name.zip"
+            echo "$expected  $dir/$name.zip" | sha256sum -c -
+            unzip -tq "$dir/$name.zip"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$id" "$run" "$sha" "$expected" >> "$dir/manifest.tsv"
+            work="$RUNNER_TEMP/t21-100pm-$name"; mkdir -p "$work"; unzip -q "$dir/$name.zip" -d "$work"
+            (cd "$work"; sha256sum -c evidencias.sha256)
+          done <<'EOF'
+          forward 16950806364 381dcdaa66498c208a839a7df47eb8f657564c21151f8c84e23449390f4278d4
+          reverse 16948999557 c3a336d65cd2b70eda606daa32a849af9b8614a56d51503db737094f32f9deed
+          EOF
+          (cd "$dir"; sha256sum *.zip manifest.tsv > SHA256SUMS; sha256sum -c SHA256SUMS)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dir"; git commit -m "T21: preservar medicao especifica de 100 pm"
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir"; sha256sum -c SHA256SUMS; sha256sum manifest.tsv)

@@ -1,0 +1,169 @@
+name: EMERGENCE · T04 · percorrimento por ramos maduros
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v19-ramos-percorrimento.yml]
+permissions:
+  contents: read
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
+      - name: Exercitar motor histórico com estado inicial explícito e observação nativa
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t04-v19-percorrimento"
+          mkdir -p "$out"
+          git fetch --depth=1 origin 2d488e6478a493afd886cb52baa99dda61c6a4f5
+          git worktree add --detach "$RUNNER_TEMP/v19" FETCH_HEAD
+          cd "$RUNNER_TEMP/v19/toy-experiments/v19/motor"
+          git rev-parse HEAD > "$out/revisao.txt"
+          sha256sum sdom_c.py teste_c.py ../../v18/borda/calibracao.json > "$out/fontes.sha256"
+          python -VV > "$out/ambiente.txt"
+          uname -a >> "$out/ambiente.txt"
+          python -m pip freeze >> "$out/ambiente.txt"
+          cat > "$out/fixture.py" <<'PY'
+          import inspect, json, pathlib, sys
+          import numpy as np
+          from numba import types
+          from numba.typed import Dict
+          sys.path.insert(0, str(pathlib.Path.cwd()))
+          import teste_c as driver
+          import sdom_c as sd
+
+          def caso():
+              # Estado instrumental: 2 pontas, 2 ramos maduros, 1 Uint.
+              # Entrega tipo 3 na ponta; o motor percorre os ramos e decide emissão.
+              E,N,P,R,L,H=3,2,4,8,96,128
+              I=lambda shape: np.zeros(shape,np.int64)
+              F=lambda shape: np.zeros(shape,np.float64)
+              D=lambda: Dict.empty(key_type=types.int64,value_type=types.int64)
+              a={}
+              for ns,n,fn in [
+                  ("px py pz pu",N,I),("ux uy uz",1,F),
+                  ("ex ey ez",E,F),("eu u_rn u_nin d_head a_head r_head",E,I),
+                  ("lastf u_refr u_pend u_last u_q u_s u_qt u_nu u_nut",E,F),
+                  ("p_a p_b p_u p_cnt p_r0 p_r1 p_nv",P,I),
+                  ("p_dmin p_dmax p_t",P,F),
+                  ("r_src r_dst r_part r_sem r_next a_next r_mi d_next r_ch",R,I),
+                  ("r_len r_atr r_f r_born r_mk r_mt r_rho r_c r_cc r_ct r_gan r_per",R,F),
+                  ("ht hw",H,F),("ha hb hc",H,I)]:
+                  for k in ns.split(): a[k]=fn(n)
+              for k in 'r_ok r_head_dummy'.split(): a[k]=np.zeros(R,np.int8)
+              a['hk']=np.zeros(H,np.int8)
+              for k in 'r_head r_next a_head a_next d_head d_next r_mi'.split(): a[k].fill(-1)
+              for k in 'lastf u_refr u_pend u_last r_born'.split(): a[k].fill(-1.)
+              a['lastf'].fill(-1e9)
+              a['u_q'].fill(1.); a['u_s'].fill(1.); a['r_rho'].fill(sd.RHO0)
+              a['r_src'][:3]=[0,1,0]; a['r_dst'][:3]=[2,2,2]
+              a['r_head'][:2]=[0,1]; a['d_head'][2]=0; a['d_next'][0]=1
+              a['r_next'][0]=2; a['d_next'][1]=2
+              a['r_atr'][:3]=[.00020,.00006,.00012]; a['r_f'][:3]=[1.,.5,.25]; a['r_ok'][:3]=1
+              a['ex'][:]=[0,0,1]; a['ey'][:]=[0,1,.5]
+              par=json.loads((driver.V18/'calibracao.json').read_text())['parametros']
+              a.update(ev_t=F(0),ev_p=I(0),ev_m=F(0),lado=-1,BU=I((1,1)),by0=0,bz0=0,
+                PG=driver.m18.lambdas(1.,par['tcG'],par['tdG'],par['MG']), fG=par['fG'],
+                nervo=263,modo=1,LUT=I((1,1,1)),la0=I(3),mem=I((1,sd.MAXM)),nmem=I(1),
+                pslot=np.full((1,sd.MAXM,sd.MAXM),-1,np.int32),cubos=D(),celas=D(),b_id=I(16),b_next=I(16),
+                b_n=I(1),nu_n=np.array([1],np.int64),nu0=1,log_g=F((L,8)),log_p=F((L,6)),
+                p_vr=I((P,sd.MAXVAR)),u_ring_t=np.full((1,sd.RING),-1e9),u_ring_a=F((1,sd.RING)),
+                u_ring_r=I((1,sd.RING)),u_ring_i=I((1,sd.RING)),integ=np.zeros(1024,np.int8),
+                cont=I(len(sd.CONTADORES)),ser=F((4,5)),log_r=F((R,5)),log_u=F((E,5)),
+                log_s=F((L,3)),log_f=F((L,2)),t_fim=.004,W=sd.J_RAPIDA,
+                glob=np.array([0,0,1<<40],np.int64),t_ini=0.,ne0=3,npar0=0,nr0=3,
+                obs=np.array([-10,10,-10,10,-10,10,0,.004],float),log_c=F((L,4)),tr_cnt=I(N),
+                log_t=F((L,3)),cond=2,xfolha=0,corr=1+2+8+16+32+64)
+              # r_head aponta as saídas, r_next encadeia os ramos do mesmo emissor.
+              nh=0
+              entrada=[(.001,0,101,.125),(.00102,1,102,.25)]
+              for t,src,e,m in entrada:
+                  nh=sd._push(nh,*[a[k] for k in 'ht hk ha hb hc hw'.split()],t,3,src,0,e,m)
+              a['glob'][0]=nh
+              motor=sd.simular
+              ordem=inspect.signature(motor.py_func).parameters
+              a['fixture_f']=a['r_f'].copy()
+              fim=motor(*[a[k] for k in ordem])
+              a['fixture_t']=[row[0] for row in entrada]
+              a['fixture_src']=[row[1] for row in entrada]
+              a['fixture_id']=[row[2] for row in entrada]
+              a['fixture_mag']=[row[3] for row in entrada]
+              return a
+          def bits(x):return np.float64(x).view(np.uint64).item()
+          def traco():
+              a=caso()
+              n=int(a['cont'][16])
+              assert n==3 and a['cont'][12]==0 and a['glob'][0]==0
+              ramos=[[i,int(a['r_src'][i]),int(a['r_dst'][i]),float(a['r_atr'][i]),float(a['fixture_f'][i])] for i in (0,1,2)]
+              observada=[[bits(a['u_ring_t'][0,j]),int(a['u_ring_r'][0,j]),
+                           int(a['r_src'][a['u_ring_r'][0,j]]),int(a['r_dst'][a['u_ring_r'][0,j]]),
+                           int(a['u_ring_i'][0,j]),bits(a['u_ring_a'][0,j])] for j in range(n)]
+              assert [r[1] for r in observada]==[1,2,0]
+              assert [r[4] for r in observada]==[102,101,101]
+              return dict(entradas=[[float(a['fixture_t'][i]),int(a['fixture_src'][i]),int(a['fixture_id'][i]),float(a['fixture_mag'][i])] for i in range(2)],
+                          ramos=ramos, chegadas=observada,
+                          log_c=a['log_c'][:n].tolist(),flags=a['corr'])
+          obtido=traco()
+          assert obtido==traco()
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(obtido,indent=2))
+          PY
+          python "$out/fixture.py" "$out/referencia.json"
+          rustc -vV >> "$out/ambiente.txt"
+          cat > "$out/percurso.rs" <<'RS'
+          use std::io::{self, BufRead};
+          fn main() {
+              let stdin=io::stdin();
+              let mut ramos: Vec<(u64,u64,u64,f64,f64)> = Vec::new();
+              let mut chegadas: Vec<(f64,u64,u64,u64,u64,f64)> = Vec::new();
+              for line in stdin.lock().lines() {
+                  let l=line.unwrap();
+                  let p:Vec<_>=l.split_ascii_whitespace().collect();
+                  let u=|i:usize| p[i].parse::<u64>().unwrap();
+                  let f=|i:usize| p[i].parse::<f64>().unwrap();
+                  match p[0] {
+                      "R" => ramos.push((u(1),u(2),u(3),f(4),f(5))),
+                      "I" => {
+                          let (t,origem,id,m)=(f(1),u(2),u(3),f(4));
+                          for &(ramo,src,dst,atraso,fator) in &ramos {
+                              if src == origem {
+                                  chegadas.push((t+atraso,ramo,src,dst,id,m*fator));
+                              }
+                          }
+                      }
+                      _ => panic!("registro desconhecido")
+                  }
+              }
+              chegadas.sort_by(|a,b| a.0.total_cmp(&b.0));
+              for (t,r,o,d,id,m) in chegadas {
+                  println!("{} {} {} {} {} {}",t.to_bits(),r,o,d,id,m.to_bits());
+              }
+          }
+          RS
+          rustc --edition=2021 -C opt-level=0 "$out/percurso.rs" -o "$out/percurso"
+          python - "$out" <<'PY'
+          import json, pathlib, subprocess, sys
+          p=pathlib.Path(sys.argv[1]); ref=json.loads((p/'referencia.json').read_text())
+          entrada="".join(k+" "+" ".join(map(str,row))+"\n" for k,key in [('R','ramos'),('I','entradas')] for row in ref[key])
+          (p/'entradas.txt').write_text(entrada)
+          saida=subprocess.check_output([str(p/'percurso')],input=entrada,text=True)
+          rows=[list(map(int,linha.split())) for linha in saida.splitlines()]
+          (p/'rust.json').write_text(json.dumps(rows,indent=2))
+          for i in range(max(len(rows),len(ref['chegadas']))):
+              a=ref['chegadas'][i:i+1]; b=rows[i:i+1]
+              assert a==b, (i, a, b)
+          msg="3 chegadas em ordem idêntica; origem, ramo, destino, emissão, magnitude e tempo Float64 nativo iguais."
+          print(msg); (p/'resultado.txt').write_text(msg+"\n")
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t04-percorrimento-ramos-maduros
+          path: |
+            ${{ runner.temp }}/t04-v19-percorrimento/*
+            !${{ runner.temp }}/t04-v19-percorrimento/percurso

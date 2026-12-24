@@ -1,0 +1,125 @@
+name: EMERGENCE · T05 referência V19 · fim da refratariedade
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/testes-v19-uint-refratario.yml]
+permissions:
+  contents: read
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.16.3 numba==0.65.1 llvmlite==0.47.0
+      - name: Exercitar motor histórico com estado inicial explícito e observação nativa
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t05-v19"
+          mkdir -p "$out"
+          git fetch --depth=1 origin 2d488e6478a493afd886cb52baa99dda61c6a4f5
+          git worktree add --detach "$RUNNER_TEMP/v19" FETCH_HEAD
+          cd "$RUNNER_TEMP/v19/toy-experiments/v19/motor"
+          git rev-parse HEAD > "$out/revisao.txt"
+          sha256sum sdom_c.py teste_c.py ../../v18/borda/calibracao.json > "$out/fontes.sha256"
+          python -VV > "$out/ambiente.txt"
+          uname -a >> "$out/ambiente.txt"
+          python -m pip freeze >> "$out/ambiente.txt"
+          cat > "$out/fixture.py" <<'PY'
+          import inspect, json, pathlib, sys
+          import numpy as np
+          from numba import types
+          from numba.typed import Dict
+          sys.path.insert(0, str(pathlib.Path.cwd()))
+          import teste_c as driver
+          import sdom_c as sd
+
+          def caso(amp, fim_ref=-1., terceira=False):
+              # Estado instrumental: 2 pontas, 2 ramos maduros, 1 Uint.
+              # Entrega tipo 3 na ponta; o motor percorre os ramos e decide emissão.
+              E,N,P,R,L,H=3,2,4,8,96,128
+              I=lambda shape: np.zeros(shape,np.int64)
+              F=lambda shape: np.zeros(shape,np.float64)
+              D=lambda: Dict.empty(key_type=types.int64,value_type=types.int64)
+              a={}
+              for ns,n,fn in [
+                  ("px py pz pu",N,I),("ux uy uz",1,F),
+                  ("ex ey ez",E,F),("eu u_rn u_nin d_head a_head r_head",E,I),
+                  ("lastf u_refr u_pend u_last u_q u_s u_qt u_nu u_nut",E,F),
+                  ("p_a p_b p_u p_cnt p_r0 p_r1 p_nv",P,I),
+                  ("p_dmin p_dmax p_t",P,F),
+                  ("r_src r_dst r_part r_sem r_next a_next r_mi d_next r_ch",R,I),
+                  ("r_len r_atr r_f r_born r_mk r_mt r_rho r_c r_cc r_ct r_gan r_per",R,F),
+                  ("ht hw",H,F),("ha hb hc",H,I)]:
+                  for k in ns.split(): a[k]=fn(n)
+              for k in 'r_ok r_head_dummy'.split(): a[k]=np.zeros(R,np.int8)
+              a['hk']=np.zeros(H,np.int8)
+              for k in 'r_head r_next a_head a_next d_head d_next r_mi'.split(): a[k].fill(-1)
+              for k in 'lastf u_refr u_pend u_last r_born'.split(): a[k].fill(-1.)
+              a['lastf'].fill(-1e9)
+              a['u_q'].fill(1.); a['u_s'].fill(1.); a['r_rho'].fill(sd.RHO0)
+              a['r_src'][:2]=[0,1]; a['r_dst'][:2]=[2,2]
+              a['r_head'][:2]=[0,1]; a['d_head'][2]=0; a['d_next'][0]=1
+              a['r_atr'][:2]=.0001; a['r_f'][:2]=1.; a['r_ok'][:2]=1
+              a['ex'][:]=[0,0,1]; a['ey'][:]=[0,1,.5]
+              par=json.loads((driver.V18/'calibracao.json').read_text())['parametros']
+              a.update(ev_t=F(0),ev_p=I(0),ev_m=F(0),lado=-1,BU=I((1,1)),by0=0,bz0=0,
+                PG=driver.m18.lambdas(1.,par['tcG'],par['tdG'],par['MG']), fG=par['fG'],
+                nervo=263,modo=1,LUT=I((1,1,1)),la0=I(3),mem=I((1,sd.MAXM)),nmem=I(1),
+                pslot=np.full((1,sd.MAXM,sd.MAXM),-1,np.int32),cubos=D(),celas=D(),b_id=I(16),b_next=I(16),
+                b_n=I(1),nu_n=np.array([1],np.int64),nu0=1,log_g=F((L,8)),log_p=F((L,6)),
+                p_vr=I((P,sd.MAXVAR)),u_ring_t=np.full((1,sd.RING),-1e9),u_ring_a=F((1,sd.RING)),
+                u_ring_r=I((1,sd.RING)),u_ring_i=I((1,sd.RING)),integ=np.zeros(1024,np.int8),
+                cont=I(len(sd.CONTADORES)),ser=F((4,5)),log_r=F((R,5)),log_u=F((E,5)),
+                log_s=F((L,3)),log_f=F((L,2)),t_fim=.004,W=sd.J_RAPIDA,
+                glob=np.array([0,0,1<<40],np.int64),t_ini=0.,ne0=3,npar0=0,nr0=2,
+                obs=np.array([-10,10,-10,10,-10,10,0,.004],float),log_c=F((L,4)),tr_cnt=I(N),
+                log_t=F((L,3)),cond=2,xfolha=0,corr=1+2+8+16+32+64)
+              # r_head aponta as saídas, r_next encadeia os ramos do mesmo emissor.
+              a['u_refr'][2]=fim_ref
+              nh=0
+              entrada=[(.001,0,101,amp),(.00105,1,102,amp)]
+              if terceira: entrada.append((.00122,0,103,.125))
+              for t,src,e,m in entrada:
+                  nh=sd._push(nh,*[a[k] for k in 'ht hk ha hb hc hw'.split()],t,3,src,0,e,m)
+              a['glob'][0]=nh
+              motor=sd.simular
+              ordem=inspect.signature(motor.py_func).parameters
+              fim=motor(*[a[k] for k in ordem])
+              c=a['cont']
+              assert c[16]==len(entrada) and c[14]==0 and a['glob'][0]==0
+              assert c[48]<=L and c[12]<=L
+              assert list(a['u_ring_i'][0,:2])==[101,102]
+              def bruto(key,cont):return a[key][:int(c[cont])].tolist()
+              return dict(entradas=entrada,topologia=[[0,0,2],[1,1,2]],saida_motor=list(fim),
+                chegadas_nativas=bruto('log_c',16),identidades_anel=a['u_ring_i'][0,:2].tolist(),
+                participacoes_nativas=bruto('log_p',48),disparos_nativos=bruto('log_f',12),
+                limiar_historico=sd.LIMIAR,atraso_ramo_s=.0001,atraso_disparo_s=sd.T_DISPARO,
+                fim_refratariedade_inicial_s=fim_ref,fim_s=a['t_fim'],flags=a['corr'],numba_signatures=[str(s) for s in motor.signatures])
+          result={}
+          for label,fim_ref,terceira,n in [('livre',-1.,False,1),('sem_nova_chegada',.0013,False,0),('com_nova_chegada',.0013,True,1)]:
+              primeiro=caso(1.,fim_ref,terceira); segundo=caso(1.,fim_ref,terceira)
+              assert primeiro==segundo
+              chegadas=primeiro['chegadas_nativas']
+              assert chegadas[1][3]>sd.LIMIAR
+              assert len(primeiro['disparos_nativos'])==n, (label,primeiro)
+              if fim_ref>0:
+                  assert chegadas[1][0]<fim_ref<chegadas[0][0]+sd.J_RAPIDA
+              if terceira:
+                  assert chegadas[2][0]>fim_ref
+                  assert abs(primeiro['disparos_nativos'][0][0]-(chegadas[2][0]+sd.T_DISPARO))<1e-15
+              result[label]=primeiro
+          print(json.dumps({k:{'chegadas':len(v['chegadas_nativas']),'participacoes':len(v['participacoes_nativas']),'disparos':len(v['disparos_nativos'])} for k,v in result.items()}))
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(result,indent=2))
+          PY
+          python "$out/fixture.py" "$out/tracos.json" | tee "$out/resultado.txt"
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t05-v19-uint-referencia
+          path: ${{ runner.temp }}/t05-v19
+          if-no-files-found: error

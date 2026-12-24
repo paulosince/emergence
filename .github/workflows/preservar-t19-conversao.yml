@@ -1,0 +1,126 @@
+name: EMERGENCE · T19 · preservar e medir reuso do fator
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-t19-conversao.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/testes-v20
+          fetch-depth: 0
+      - name: Preservar e medir custo de recalcular fator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=auditoria/evidencias/2026-12-15-t19
+          mkdir -p "$dir"
+          : > "$dir/manifest.tsv"
+          for id in 16944198055 16943209085; do
+           gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> "$dir/manifest.tsv"
+           gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$dir/$id.zip"
+           unzip -tq "$dir/$id.zip"
+          done
+          (
+           cd "$dir"
+           cat > arquivos.sha256 <<'SHA'
+          92c3d6caafd8e463f5adf51256fe487d779dfbce40903dc78f141d568474e203  16944198055.zip
+          c6baa4131cec34b5db302fe4d06d63b0c4772ad6c36303290dcecec5eb885f51  16943209085.zip
+          SHA
+           sha256sum -c arquivos.sha256
+           while IFS=$'\t' read -r id run head digest; do
+            test "$run" = 49677281506
+            test "$head" = 7b50c6d4110e36c8b8cc2e392c4aa2db2cab38e9
+            printf '%s  %s.zip\n' "${digest#sha256:}" "$id" | sha256sum -c -
+           done < manifest.tsv
+           sha256sum manifest.tsv arquivos.sha256
+          )
+          out="$RUNNER_TEMP/t19-reuse";mkdir -p "$out"
+          unzip -q "$dir/16944198055.zip" -d "$out"
+          cd "$out"
+          { rustc -vV; uname -a; lscpu; cat /proc/self/status | grep Cpus_allowed_list; } > reuse-ambiente.txt
+          cat > reuse-main.rs <<'RS'
+          fn use_group(cs:&[Case],group:usize,prepared:bool)->u128{
+           let mut sum=0u128;
+           if prepared{
+            for batch in black_box(cs).chunks(group){
+             let p=prepare(black_box(batch[0])).unwrap();
+             for &c in batch{sum=sum.wrapping_add(black_box(prepared_ceil(black_box(p),black_box(c.d)).unwrap()));}
+            }
+           }else{
+            for &c in black_box(cs){sum=sum.wrapping_add(black_box(ceiling(black_box(c)).unwrap()));}
+           }
+           black_box(sum)
+          }
+          fn main(){
+           for reuse in [1usize,4,16,64,256,1024]{
+            let mut seed=0x19250103u64;let mut cs=vec![];
+            for i in 0..16384usize{
+             seed=seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+             let g=(i/reuse)as u128;
+             cs.push(Case{d:1+(seed>>16)as u128%1_000_000_000,unit:1_000_000_000_000,vn:17+g%41,vd:1+g%17,tps:1_000_000_000_000_000_000});
+            }
+            for b in cs.chunks(reuse){
+             let p=prepare(b[0]).unwrap();
+             for &c in b{
+              assert_eq!((c.unit,c.vn,c.vd,c.tps),(b[0].unit,b[0].vn,b[0].vd,b[0].tps));
+              assert_eq!(prepared_ceil(p,c.d),ceiling(c));
+             }
+            }
+            assert_eq!(use_group(&cs,reuse,false),use_group(&cs,reuse,true));
+            for sample in 0..11{
+             for j in 0..2{
+              let pre=(sample+j)%2==1;
+              let start=Instant::now();let mut sum=0u128;let reps=32;
+              for _ in 0..reps{sum=sum.wrapping_add(use_group(black_box(&cs),reuse,pre));}
+              let elapsed=start.elapsed().as_nanos();
+              println!("REUSE,{reuse},{sample},{pre},{reps},{},{elapsed},{sum}",cs.len());
+             }
+            }
+           }
+          }
+          
+          RS
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('bench.rs').read_text()
+          assert s.count('fn main(){')==1
+          Path('reuse.rs').write_text(s[:s.index('fn main(){')]+Path('reuse-main.rs').read_text())
+          PY
+          rustc --edition=2021 -C opt-level=2 reuse.rs -o reuse
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" ./reuse > reuse.csv
+          python - <<'PY' | tee reuse-resumo.jsonl
+          import csv,json,statistics as s
+          from collections import defaultdict
+          a=defaultdict(list);checks=defaultdict(set)
+          for r in csv.reader(open('reuse.csv')):
+           _,group,sample,prepared,reps,n,elapsed,checksum=r
+           a[int(group),prepared].append(int(elapsed)/(int(reps)*int(n)))
+           checks[group,sample].add(checksum)
+          assert len(checks)==66 and all(len(x)==1 for x in checks.values())
+          for g in [1,4,16,64,256,1024]:
+           x={m:dict(median=s.median(a[g,m]),min=min(a[g,m]),max=max(a[g,m]),n=len(a[g,m])) for m in ['false','true']}
+           assert all(v['n']==11 for v in x.values())
+           print(json.dumps({'reuse':g,'dynamic':x['false'],'prepared_including_preparation':x['true'],'speedup':x['false']['median']/x['true']['median']}))
+          PY
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p "$dir/reuso"
+          cp "$out"/reuse*.rs "$out"/reuse.csv "$out"/reuse-resumo.jsonl "$out"/reuse-ambiente.txt "$dir/reuso/"
+          (cd "$dir/reuso" && sha256sum *.rs *.csv *.jsonl *.txt > reuso.sha256 && sha256sum -c reuso.sha256)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m 'Preserva T19 e mede custo de preparação incluído'
+          git pull --rebase origin auditoria/testes-v20
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          (cd "$dir" && sha256sum -c arquivos.sha256 && cd reuso && sha256sum -c reuso.sha256)
+          

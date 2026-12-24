@@ -1,0 +1,57 @@
+name: EMERGENCE · conservação incremental de evidências A-B
+on:
+  push:
+    branches: [auditoria/testes-v20]
+    paths: [.github/workflows/preservar-evidencias-a-b.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preservar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preservar somente os artefatos de auditoria identificados, com digest e origem
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="auditoria/evidencias/2026-12-15-a-b"
+          test ! -e "$dir"
+          mkdir -p "$dir"
+          : > "$dir/manifest.tsv"
+          for id in 16862278917 16864261779 16863882848 16864732584 16866323900 16868093422 16871819840 16874625413 16938346266 16939640025 16938149934; do
+            gh api "repos/paulosince/emergence/actions/artifacts/$id" --jq '[.id,.workflow_run.id,.workflow_run.head_sha,.digest]|@tsv' >> "$dir/manifest.tsv"
+            gh api "repos/paulosince/emergence/actions/artifacts/$id/zip" > "$dir/$id.zip"
+            test "$(wc -c < "$dir/$id.zip")" -le 2097152
+            unzip -t "$dir/$id.zip" > /dev/null
+          done
+          (
+            cd "$dir"
+            while IFS=$'\t' read -r id run rev digest; do
+              test -n "$run" && test -n "$rev" && [[ "$digest" == sha256:* ]]
+              printf '%s  %s.zip\n' "${digest#sha256:}" "$id"
+            done < manifest.tsv > arquivos.sha256
+            sha256sum -c arquivos.sha256
+            # Verificações contra digests também registrados no diário,
+            # independentes da resposta de metadados da coleta.
+            printf '%s\n' \
+              'a0a8d48ff0bfeab1c0865be027385f05d08fe07181aebd9bd561039f7a279168  16868093422.zip' \
+              '746af56d7b91209e743b15a99f6f257ac7ed6dad3534db7303317d0b22171fdb  16871819840.zip' \
+              '4e2343e611fb21adc8308fa8e5670b78d4f69fe897ecb88bd9ce95d61ee930f9  16874625413.zip' \
+              '484c3cd2f9ad11e0347c787ba0af9d4f989a0bf442e8d2744e83e30810e10369  16938346266.zip' \
+              'a55e3c60c7167c332ff00d02877c460506926b71f056e5e39ce72c101fa58a51  16939640025.zip' \
+              '51d081d6460dcbc4e8af63c4c76a73dc110c9f8f586d43415fe5f08a38fe85d8  16938149934.zip' | sha256sum -c -
+            sha256sum manifest.tsv arquivos.sha256
+          )
+          git add "$dir"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Preserva traços brutos dos ensaios A-B com manifest e digests'
+          git push origin HEAD:refs/heads/auditoria/testes-v20
+          git rev-parse HEAD
+          git fetch origin auditoria/testes-v20
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+          (cd "$dir" && sha256sum -c arquivos.sha256)
