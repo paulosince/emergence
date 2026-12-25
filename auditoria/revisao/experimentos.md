@@ -215,6 +215,16 @@ Os nomes das notas, os números das execuções, as fronteiras de motivos e a id
 | M07 · Recuperação flexível | Em cópias independentes, fornecer ocasião e fragmento para sondar o desvio, depois fragmento e desvio para sondar o contexto omitido. Usar pistas parciais diferentes e combinações falsas de elementos familiares. | Verificar recuperação em direções não treinadas e rejeição de recombinações. Comparar com tabela de associações, modelo de transições e reprodução fixa. Completar o final decorado é insuficiente. |
 | M08 · Dependência causal | Sondar após 1, 2, 3, 7, 9 e 10 execuções. Se houver relações seletivas identificadas em histórias independentes, interromper as específicas da ocasião ou as comuns ao motivo, durante a formação e, em outro braço, apenas na recuperação. | Medir o que se perde e o que se preserva em M03–M07. Controlar dano equivalente em rotas alheias, intervenção simulada e recuperação após restauração. Se a manipulação atingir o reconhecimento dos componentes, a dependência fica indeterminada. |
 
+#### Critério de teste aprovado em 25/12/2026
+
+> **Mesma nota na mesma oitava, com outra duração ou intensidade, tem de chegar à mesma representação; oitavas diferentes podem formar outras.**
+
+**Origem.** Paulo, canal emergence, 25/12/2026 ("Guarda o critério"). Palavras dele que o originaram: "não acho que, na mesma oitava, com apenas a duração, devesse se formar outro Lá. Em oitavas diferentes é esperado. Por duração ou intensidade, não." Ele chamou as oitavas diferentes de excelente meio de testar generalização.
+
+**Situação.** Critério de teste decidido pelo responsável, não resultado. Nenhuma execução no motor em Rust.
+
+**Observação que o motivou (exploratória).** Abertura da BWV 565 sintetizada (mono), passada pela borda V18 sem mudanças, três primeiras notas (Lá, Sol, Lá longo). Faixa e intervalo ficam estáveis entre o primeiro Lá e o Lá longo. Magnitude, ritmo e coincidência fina seguem o desgaste da borda, tanto pelo Sol antes quanto pela própria duração da nota. Uma janela curta de coincidência separa Lá de Sol, mas também deixa o Lá longo diferente do primeiro Lá. Partindo do repouso, sem o Sol antes, os primeiros 90 ms do Lá longo saem idênticos aos do primeiro Lá; o fim do Lá longo continua diferente. Os arquivos da análise estão fora do repositório.
+
 #### Como decidir entre as hipóteses
 
 - **Ordem de aparecimento.** Registrar a primeira evidência de agrupamento, divisão, transferência e recuperação específica, com incerteza e sensibilidade das sondagens. Quando duas capacidades surgirem entre os mesmos pontos de medida, deixar a ordem aberta. Uma tarefa que exige várias exposições por desenho não demonstra desenvolvimento mais tardio.
