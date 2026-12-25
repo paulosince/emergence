@@ -8,7 +8,7 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 
 **Revisão de 19/12/2026.** Corrigimos a expressão do aceite, os cálculos de atraso e as desigualdades de classe. Os valores escolhidos para janela, escalas, velocidades e calibrações permanecem os mesmos. As regras superadas ficam identificadas junto de suas sucessoras. [Registro antes da revisão](https://github.com/paulosince/emergence/blob/3a1034b5d1513680212d716322e002520c2965b3/docs/settings-fontes.md).
 
-- [S-01 a S-02 · Unidades de medida](#unidades-de-medida)
+- [S-01 a S-02 e S-73 · Unidades de medida](#unidades-de-medida)
 - [S-03 a S-16 · Janela, deslocamento e marca](#janela-deslocamento-e-marca)
 - [S-17 a S-28 · Repetição e reforço](#repetição-e-reforço)
 - [S-29 a S-35 · Classes e decaimento](#classes-e-decaimento)
@@ -20,7 +20,7 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 
 ## Questões ainda abertas
 
-- Conversão das curvas para aritmética inteira, tratamento de resíduos e detecção de decisões indeterminadas pela resolução.
+- Conversão das curvas para aritmética inteira e tratamento de resíduos. Para colisões e conexões entre unidades, a indeterminação abaixo do quantum foi resolvida por S-73: não há mundo mais fino que o quantum, e o contato é decidido pela geometria inteira exata.
 - Situação em que o teto de velocidade impede chegar no prazo. A restrição matemática está em [Prazos](settings-calculos.md#prazos).
 - Delimitação da região central e conciliação entre criação junto à Ustr e disponibilidade de volume (S-51, S-52 e S-54).
 - Caso de conexão parcial sem confirmação pelo disparo (S-50, S-53 e S-55). Critério de expansão da rede (S-59), sua plasticidade (S-63) e revezamento entre Upros.
@@ -32,6 +32,7 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 |---|---|---|---|---|---|
 | S-01 | `TICK_NS` | 1 tick = 1 ns, `u64` | Engenharia, provisório ([REGISTRO-TESTES-V20.md](../REGISTRO-TESTES-V20.md)); o plano manda não fixar quantum antes da caracterização | T23: nenhum tick demonstrado suficiente | Provisório |
 | S-02 | `SPACE_UNIT_PM` | 1 unidade = 100 pm | Engenharia, provisório | Testes de geometria: escalas de 1 µm a 1 nm mudaram decisões de colisão e crescimento | Provisório |
+| S-73 | — (regra) | **Mundo feito de quanta.** O espaço e o tempo do Sdom são discretos, em quanta de 100 pm e 1 ns. É uma decisão de engenharia, tomada para que colisões e conexões entre unidades sejam decididas de forma determinística e exata dentro do modelo. Não é uma afirmação de que o espaço ou o tempo sejam discretos, e o quantum pode ser refinado em versões futuras. Posições e instantes só existem em múltiplos do quantum; todo contato é decidido pela geometria inteira exata (E2, zero erros contra o oráculo no T21) | Responsável, 25/12/2026 ("Feito de quanta"; "declaramos, cientificamente, que isso pode vir a ser melhorado. É uma decisão de engenharia para não ferir a ciência"; texto da declaração aprovado: "Assim está bom") | Princípio do responsável: transdução e representação podem perder definição abaixo do quantum; colisões e conexões entre unidades precisam ser determinísticas. As 274 distâncias que o T24 marcou como indeterminadas deixam de ser erro: não há mundo contínuo de referência | Decisão de engenharia declarada, não resultado. Resolve a pendência de incerteza do quantum antes do T27. S-01 e S-02 seguem com seus valores provisórios |
 
 ## Janela, deslocamento e marca
 
