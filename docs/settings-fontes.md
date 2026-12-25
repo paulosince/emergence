@@ -17,6 +17,7 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 - [S-50 a S-60 · Criação de unidades e conexões](#criação-de-unidades-e-conexões)
 - [S-61 a S-66 · Territórios e contato](#territórios-e-contato)
 - [S-67 a S-72 · Tamanhos dos corpos (T24)](#tamanhos-dos-corpos-t24)
+- [S-74 · Condução na Upro](#condução-na-upro)
 
 ## Questões ainda abertas
 
@@ -143,3 +144,9 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 | S-70 | `UPRO_MIN_DIAMETER` = 2.000 unidades (0,2 µm) | **A espessura muda a cada divisão; área de seção conservada; filhos iguais; mínimo de 0,2 µm.** Cada filho recebe raio² do pai ÷ 2; ao atingir o mínimo, deixa de afinar e a área deixa de se conservar dali em diante. Espessura constante dentro de cada segmento (sem cone) | Responsável, 20/12/2026 ("Afinar em degraus"; "A cada divisão"; "Área conservada"; "Sempre iguais"; "Piso de 0,2 µm") | Kubota 2011 (integral): índice de área 0,93–1,08; Liao 2021 (*Drosophila*); Fiala e Harris 1999 | Média. Diferenças declaradas: filhos sempre iguais; sem afinamento contínuo; área não conservada abaixo do mínimo |
 | S-71 | `FILOPODIUM_DIAMETER` = 2.000 unidades (0,2 µm) | **Espessura do filopódio: 0,2 µm** | Responsável, 21/12/2026 ("0,2 µm") | Atherton 2022 (~54% e versão bioRxiv): menores < ~400 nm; feixe ~140 × 77 nm (conta nossa) | Baixa a média: escolha dentro de limites, sem média medida |
 | S-72 | `USTR_SOMA_DIAMETER` = 80.000 unidades (8 µm) | **Corpo da Ustr: esfera de 8 µm** | Responsável, 22/12/2026 ("8 µm") | Bushong 2002 (integral): critério de escolha 7–9 µm; Munger 2022 (integral): primatas, 5,6–10,5 µm conforme o marcador | Média a baixa. Pendência: com S-51 e S-52, Uint e Ustr no mesmo centro se sobrepõem |
+
+## Condução na Upro
+
+| Id | Constante | Valor ou regra | Decisão | Fontes e nível de leitura | Confiança, perdas e situação |
+|---|---|---|---|---|---|
+| S-74 | `UPRO_CONDUCTION` = 0,37 m/s (37 unidades a cada 10 ticks) | **Condução da incidência na Upro: velocidade única de 0,37 m/s, sem mielina; atraso proporcional ao comprimento.** Atraso em ticks = comprimento em unidades × 10 ÷ 37, **arredondado para cima** (a incidência nunca chega mais rápido que a literatura, mesmo princípio de S-10 e S-37). Ex.: 150 µm ≈ 0,41 ms | Responsável, 25/12/2026 ("Por hora, vamos de linear"; "Aprovo" a 0,37 m/s com arredondamento para cima). Princípio do responsável: "tudo que a gente faz aqui é simplificação", feita onde a perda não importa para a representação | [Levantamento](literatura-conducao-upro-2026-12-25.md): Meeks, Jiang e Mennerick 2005 (quase integral): CA3 sem mielina, ~0,37 m/s a 25 °C; Liewald et al. 2014 (quase integral): sem mielina < 1 m/s, corticocorticais 0,21–0,4 m/s; faixa medida em fibras finas do SNC 0,1–0,7 m/s | Média: medida a 25 °C, fora do sistema auditivo. **Simplificação declarada:** no NB a velocidade sem mielina cai com a raiz do diâmetro (Hodgkin 1954), e a Upro afina a cada divisão (S-70); a mielina acelera e é ajustada pelo uso em dias a semanas. Rever por teste: linear × velocidade pela espessura, conferindo se representações distintas (ex.: Lá e Sol) se constituem e são acessadas nos dois casos |
