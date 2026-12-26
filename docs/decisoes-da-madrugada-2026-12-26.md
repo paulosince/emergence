@@ -2,7 +2,7 @@
 
 Paulo foi dormir às 02:30 UTC (23:30 em São Paulo) e pediu: "toda decisão que precisar me perguntar, decida usando o método e anote em um arquivo decisões da madrugada. Amanhã cedo você me mostra ele."
 
-Este é o arquivo. Cada decisão diz a pergunta em palavras simples, o que escolhi, por quê, quanta confiança tenho e como desfazer. Todas estão no motor como linhas de configuração com a fonte ao lado (pasta `motor-sdom/config`), menos as três marcadas "no código", que explico no fim.
+Este é o arquivo. Cada decisão diz a pergunta em palavras simples, o que escolhi, por quê, quanta confiança tenho e como desfazer. Todas estão no motor como linhas de configuração com a fonte ao lado (pasta `motor-sdom/config`), menos as marcadas "no código", que explico na Parte 2.
 
 Nenhuma decisão daqui muda uma escolha que o Paulo já fez. Onde chegou perto, está escrito.
 
