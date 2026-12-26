@@ -54,6 +54,8 @@ fn main() {
     e.exige("ARREDONDAR_INSTANTE", "MAIS_PROXIMO");
     let esc = e.int("ESCALA_MAGNITUDE"); assert_eq!(e.int("UPROS_POR_PONTO"), 1);
     let passo = e.int("PASSO_ENTRADA_UM") * upu; let lado = e.int("LADO_PLACA_ENTRADA");
+    let ordem_placa = e.texto("ORDEM_NA_PLACA"); let semente_placa = e.int("SEMENTE_PLACA") as u64;
+    assert!(ordem_placa == "FAIXAS_EM_ORDEM_NO_EIXO_LONGO" || ordem_placa == "EMBARALHADA_COM_SEMENTE");
     // ---- Módulo 3 · Espaço
     let s = cfg.m("espaco");
     let a_long = s.um_em_quanta("SEMIEIXO_LONGO_UM", upu);
@@ -147,7 +149,13 @@ fn main() {
     for i in 1..cap.len() { cap_off[i] = cap_off[i - 1] + cap[i - 1]; }
     let total: u32 = cap.iter().sum();
     let metade = lado * passo / 2;
-    let entradas: Vec<P3> = (0..total as i64).map(|i| [ (i / lado) * passo - metade + passo / 2, y0, (i % lado) * passo - metade + passo / 2 ]).collect();
+    let mut lugar: Vec<i64> = (0..total as i64).collect();
+    if ordem_placa == "EMBARALHADA_COM_SEMENTE" {
+        // controle: cada ponto vai para um lugar sorteado da placa (Fisher–Yates com a semente do config); a ordem tonotópica some
+        let mut sr = Sorteio::novo(semente_placa);
+        for i in (1..lugar.len()).rev() { let j = sr.entre(0, i as i64) as usize; lugar.swap(i, j); }
+    }
+    let entradas: Vec<P3> = (0..total as usize).map(|o| { let i = lugar[o]; [ (i / lado) * passo - metade + passo / 2, y0, (i % lado) * passo - metade + passo / 2 ] }).collect();
 
     let par = sdom::Par { upu, tms, r_upro, r_min, r_uint, r_filo, l_filo, filo_vida, filo_n, basal, teto, explora, contato, vida_marca,
         procura_ini, janela, tau_aceite, s_min, s_max, conf_ini, x_uint, limiar, refr, cond_u, cond_t, sinal_tpu,
@@ -164,6 +172,7 @@ fn main() {
     let mut n_inc = 0u64;
     let mut passos_laco = 0u64;
     let mut parou = false;
+    let tocar_em: Tick = std::env::var("SDOM_TOCAR_NS").ok().and_then(|x| x.parse().ok()).unwrap_or(i64::MAX); // congelar e tocar num instante fixo (rodadas de controle)
     let ate: Tick = std::env::var("SDOM_ATE_NS").ok().and_then(|x| x.parse().ok()).unwrap_or(i64::MAX); // só para testes de equivalência
     let mut ultimo_relato = 0i64;
     let mut off_extra: Tick = 0; // D-31: deslocamento da 2ª audição quando a 1ª é encerrada antes do fim
@@ -187,7 +196,7 @@ fn main() {
             passos_laco += 1;
             if t >= ate { parou = true; break; }
             if passos_laco % 1_000_000 == 0 && std::path::Path::new(&format!("{}/PARAR", saida)).exists() { eprintln!("[{}] parada pedida em t = {} ns", orelha, t); parou = true; break; }
-            if h == 0 && ti.is_none() && !sd.congelado && passos_laco % 1_000_000 == 0 && std::path::Path::new(&format!("{}/TOCAR", saida)).exists() {
+            if h == 0 && ti.is_none() && !sd.congelado && (t >= tocar_em || (passos_laco % 1_000_000 == 0 && std::path::Path::new(&format!("{}/TOCAR", saida)).exists())) {
                 // D-31: encerra a 1ª audição aqui (crescimento congelado) e toca a 2ª uma espera depois deste instante
                 eprintln!("[{}] crescimento congelado em t = {} ns; 2ª audição em seguida", orelha, t);
                 sd.congelar(t);

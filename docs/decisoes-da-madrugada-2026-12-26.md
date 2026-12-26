@@ -80,7 +80,13 @@ Quando rodei as 9 notas, o motor travou várias vezes. Cada trava mostrou uma co
 
 **D-30 · Telemetria do desvio por episódio (no código).** O Paulo pediu "contatos e desvios (cada tentativa)". Gravar uma linha por tentativa daria dezenas de GB por rodada (100 mil desvios por segundo de modelo). Cada linha de `desvios.csv` agora é um episódio: os encostos seguidos de uma ponta no mesmo obstáculo, do primeiro até o passo livre. Cada tentativa continua contada: número de encostos, vezes sem saída, tentativas de ângulo e quantas vezes cada ângulo livrou. Confiança alta de que nada se perde na contagem; perde-se o lugar exato de cada tentativa no meio do episódio (fica o começo e o fim).
 
-As decisões 28, 29 e 30 estão no código e não em arquivo de configuração. Isso fere o pedido dele ("cada regra deve estar em um arquivo de config"). Estão escritas assim porque apareceram com as rodadas já marcadas. Na próxima versão elas viram linhas de configuração, com o motor exigindo a chave.
+**D-31 · Congelar o crescimento e tocar a segunda audição antes do fim da primeira (no código).** A primeira audição só termina quando o relógio da procura acaba, 60 min de modelo depois, e isso não coube na noite (Parte 3). Para o Paulo ver o Bach tocar pelas ligações, o motor ganhou um pedido de congelamento: as pontas param onde estão, continuam como obstáculos, os contatos em andamento terminam, e a segunda audição começa 24 h + 1 s depois do instante do congelamento (as marcas da primeira já venceram, como na D-24). Isso muda o protocolo da D-24: a segunda audição toca sobre a estrutura de 2,5 min, e não sobre a estrutura acabada. Confiança alta de que está registrado e é honesto; é um atalho de tempo, não uma regra.
+
+**D-32 · Distância exata e trechos emendados (versão 0.3, engenharia).** Na versão 0.3, a distância usada para o trecho seguro passou a ser o piso exato, e um trecho novo em linha reta com o anterior é emendado nele. A emenda não muda nada (conferido bit a bit). A distância exata muda as trajetórias depois de uns 74 s de modelo, porque o tamanho do trecho seguro decide de quanto em quanto a ponta olha a rota. Isso hoje é engenharia e precisa virar regra (está na análise).
+
+**Controle da placa embaralhada (versão 0.4, só para comparar).** Para saber se a semelhança entre notas vizinhas vem do Sdom ou da ordem das faixas na placa de entrada (D-05), rodei as 9 notas com os pontos sorteados na placa (`ORDEM_NA_PLACA = EMBARALHADA_COM_SEMENTE`, semente 565003), junto com uma rodada igual sem embaralhar. As duas congeladas aos 90 s de modelo.
+
+As decisões 28, 29, 30 e 31 estão no código e não em arquivo de configuração. Isso fere o pedido dele ("cada regra deve estar em um arquivo de config"). Estão escritas assim porque apareceram com as rodadas já marcadas. Na próxima versão elas viram linhas de configuração, com o motor exigindo a chave.
 
 ---
 
@@ -90,8 +96,8 @@ Nada disso muda regra; está aqui porque decide o que dá para mostrar de manhã
 
 1. O desvio anda um quantum (100 pm) por vez, como na regra. Para contornar uma Upro vizinha de 0,8 µm, uma ponta precisa de milhares de encostos seguidos. Nas 9 notas, as pontas chegam juntas às Uints (umas 130 por Uint) e margeiam umas às outras. Dá cerca de 100 mil desvios por segundo de modelo.
 2. Cada desvio custa cerca de 50 µs de máquina, porque cada passo de um quantum vira um trecho novo da Upro e o motor confere o contato com cada trecho vizinho, um a um, com conta inteira exata. Tentei várias acelerações exatas. Todas deram o mesmo resultado bit a bit, e nenhuma baixou muito o custo, porque o volume está nos trechos que realmente estão perto.
-3. A primeira audição precisa de 60 minutos de modelo (o relógio da procura) para terminar. Isso não coube na madrugada. As quatro rodadas (9 notas e Tocata, nas duas orelhas) rodaram em paralelo e foram paradas pelo arquivo de parada, que grava tudo até o instante em que pararam.
-4. Por isso a segunda audição, a que tocaria a Tocata pelas ligações já formadas, não aconteceu.
+3. A primeira audição precisa de 60 minutos de modelo (o relógio da procura) para terminar. Isso não coube na madrugada. Além do tempo, a memória: cada desvio guardava um trecho novo, e as rodadas da versão 0.2 iam passar da memória da máquina por volta de 2,5 min de modelo.
+4. As quatro rodadas (9 notas e Tocata, nas duas orelhas) rodaram em paralelo, foram congeladas entre 141 s e 167 s de modelo (D-31) e tocaram a segunda audição pelas ligações formadas até ali.
 5. A exatidão não foi trocada por velocidade, como o Paulo pediu.
 
 ## Para o Paulo decidir de manhã

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bach no Sdom</title>
+<meta name="claude:search" content="Replay em 3D do motor do Sdom do EMERGENCE: as Upros crescendo no núcleo coclear das duas orelhas, os desvios ao encostar, os filopódios, os aceites e as ligações com as Uints, e depois a segunda audição tocando pelas ligações. Tem play, linha do tempo por fases e contadores. Parecido com a bancada da V20.">
+<style>
+:root{color-scheme:dark;--bg:#050b15;--painel:#0b1626;--linha:#1c2b40;--ink:#e6eef7;--fraco:#8fa3ba;--upro:#8fb3d9;--lig:#5fe3a1;--uint:#ffb347;--desvio:#ff5d73;--filo:#ffd84a;--ustr:#3fa7a0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Figtree",system-ui,sans-serif;overflow:hidden}
+#cena{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:12px 16px 8px;background:linear-gradient(#050b15f2,#050b1500);pointer-events:none}
+header>*{pointer-events:auto}
+h1{margin:0;font-size:clamp(20px,3.2vw,34px);line-height:1.05;font-weight:800}
+#sub{margin:4px 0 8px;color:var(--fraco);font-size:14px;max-width:70ch}
+.barra{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer}
+button[aria-pressed=true]{background:#14304a;border-color:#3b6b97}
+button:focus-visible,select:focus-visible{outline:2px solid var(--lig);outline-offset:2px}
+#play{background:var(--lig);color:#05210f;font-weight:700;border:0;min-width:96px}
+#rodape{position:fixed;left:0;right:0;bottom:0;padding:8px 16px 14px;background:linear-gradient(#050b1500,#050b15f2)}
+#fases{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;cursor:pointer;position:relative}
+#fases div{height:100%;background:#16263b}
+#fases div.on{background:#24496c}
+#agulha{position:absolute;top:-3px;width:3px;height:18px;background:var(--ink);border-radius:2px;pointer-events:none}
+#nomesfases{display:flex;gap:2px;font-size:12px;color:var(--fraco);margin-top:4px}
+#nomesfases span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#relogio{font-size:15px;margin:6px 0 2px}
+#relogio b{font-size:18px}
+#painel{position:fixed;right:12px;top:130px;width:min(330px,calc(100vw - 24px));background:#0b1626e8;border:1px solid var(--linha);border-radius:14px;padding:12px 14px;font-size:14px;max-height:calc(100vh - 260px);overflow:auto}
+#painel h2{font-size:15px;margin:0 0 6px}
+.conta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-bottom:8px}
+.conta div{background:#0f1e33;border-radius:10px;padding:6px 8px}
+.conta b{display:block;font-size:20px;line-height:1.1}
+.conta small{color:var(--fraco);font-size:12px}
+.cor{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#agora{color:var(--ink);margin:6px 0 8px}
+#aviso{color:var(--fraco);font-size:13px;margin:8px 0 0}
+#carga{position:fixed;inset:0;display:grid;place-items:center;font-size:16px;color:var(--fraco);pointer-events:none}
+.rotulo{position:fixed;font-size:13px;color:var(--ink);background:#08111dcc;padding:3px 7px;border-radius:6px;pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%)}
+#esconder{display:none}
+@media(max-width:700px){#painel{top:auto;bottom:96px;max-height:34vh}#painel.fechado .corpo{display:none}#esconder{display:inline-flex}#sub{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;700;800&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="cena"></div>
+<div id="carga">Carregando a telemetria…</div>
+<header>
+  <h1 id="titulo">Bach no Sdom</h1>
+  <p id="sub">Tudo aqui é telemetria gravada pelo motor do Sdom, versão 0.2. Nada é desenhado à mão: cada Upro, desvio, filopódio, aceite e disparo é uma linha dos arquivos da rodada.</p>
+  <div class="barra">
+    <button id="play" type="button">Tocar</button>
+    <select id="estimulo" aria-label="Estímulo"><option value="9notas">9 notas da abertura</option><option value="tocata">1º minuto da Tocata e Fuga</option></select>
+    <select id="vel" aria-label="Velocidade"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <button id="grosso" type="button" aria-pressed="false">Engrossar as Upros ×4</button>
+    <button id="vEntrada" type="button">Placa de entrada</button>
+    <button id="vUint" type="button">Uma Uint de perto</button>
+    <button id="vTudo" type="button">Núcleos inteiros</button>
+  </div>
+</header>
+<aside id="painel">
+  <h2>Agora <button id="esconder" type="button">Mostrar</button></h2>
+  <div class="corpo">
+  <p id="agora"></p>
+  <div class="conta" id="conta"></div>
+  <p><span class="cor" style="background:var(--upro)"></span>Upro crescendo (espessura real)<br>
+  <span class="cor" style="background:var(--lig)"></span>Upro ligada a uma Uint<br>
+  <span class="cor" style="background:var(--uint)"></span>Uint (15 µm); acende quando dispara<br>
+  <span class="cor" style="background:var(--desvio)"></span>Desvio: a ponta encostou e está margeando<br>
+  <span class="cor" style="background:var(--filo)"></span>Filopódio tateando<br>
+  <span class="cor" style="background:var(--ustr)"></span>Ustr e as ligações entre Ustrs<br>
+  <span class="cor" style="background:#ffffff"></span>Aceite: uma ligação se forma</p>
+  <p id="aviso"></p>
+  </div>
+</aside>
+<div id="rodape">
+  <div id="relogio"></div>
+  <div id="fases" role="slider" aria-label="Linha do tempo" tabindex="0"><span id="agulha"></span></div>
+  <div id="nomesfases"></div>
+</div>
+<div id="rotulos"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+{
+const $ = id => document.getElementById(id);
+const ORELHAS = ['esq', 'dir'];
+const NOME_OR = { esq: 'orelha esquerda', dir: 'orelha direita' };
+const cena = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 20000);
+const ren = new THREE.WebGLRenderer({ antialias: true });
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.setSize(innerWidth, innerHeight);
+ren.setClearColor(0x050b15);
+$('cena').appendChild(ren.domElement);
+const ctl = new OrbitControls(cam, ren.domElement);
+ctl.enableDamping = true;
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
+
+const U = { uT: { value: 0 }, uEsp: { value: 1 }, uJan: { value: 1 } };
+let dados = {}, grupo = null, estado = { est: '9notas', p: 0, tocando: false };
+let fases = [], audio = null, somLigado = true, offs = {};
+
+// ---------- materiais com o tempo no shader ----------
+const vUpro = `
+attribute vec3 iA; attribute vec3 iB; attribute float iR; attribute float iT; attribute float iTL;
+uniform float uT; uniform float uEsp; varying float vLig; varying float vLuz;
+void main(){
+  if (uT < iT) { gl_Position = vec4(2.,2.,2.,1.); return; }
+  vec3 d = iB - iA; float L = length(d); vec3 y = L > 0. ? d / L : vec3(0.,1.,0.);
+  vec3 a = abs(y.y) < .9 ? vec3(0.,1.,0.) : vec3(1.,0.,0.);
+  vec3 x = normalize(cross(y, a)); vec3 z = cross(y, x);
+  vec3 n = x * position.x + z * position.z;
+  vec3 w = iA + d * (position.y + .5) + n * iR * uEsp;
+  vLig = uT >= iTL ? 1. : 0.;
+  vLuz = .55 + .45 * max(dot(n, normalize(vec3(.4,.8,.3))), 0.);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.);
+}`;
+const fUpro = `varying float vLig; varying float vLuz;
+void main(){ vec3 c = mix(vec3(.56,.70,.85), vec3(.37,.89,.63), vLig); gl_FragColor = vec4(c * vLuz, 1.); }`;
+const matUpro = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vUpro, fragmentShader: fUpro });
+
+const vPonto = `attribute float aT0; attribute float aT1; attribute float aK; uniform float uT; uniform float uJan; varying float vK; varying float vA;
+void main(){ float fim = max(aT1, aT0 + uJan); vA = (uT >= aT0 && uT <= fim) ? 1. : 0.; vK = aK;
+  vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = vA > 0. ? clamp(900. / -mv.z, 3., 12.) : 0.; gl_Position = projectionMatrix * mv; }`;
+const fPonto = `varying float vK; varying float vA;
+void main(){ if (vA < .5) discard; vec2 q = gl_PointCoord - .5; if (dot(q,q) > .25) discard;
+  vec3 c = vK < .5 ? vec3(1.,.36,.45) : (vK < 1.5 ? vec3(1.,.55,.6) : vec3(1.,.75,.3)); gl_FragColor = vec4(c, .95); }`;
+const matDesvio = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vPonto, fragmentShader: fPonto, transparent: true, depthWrite: false });
+
+const vFilo = `attribute float aT0; attribute float aT1; attribute float aK; uniform float uT; varying float vA; varying float vK;
+void main(){ vA = (uT >= aT0 && uT <= aT1) ? 1. : 0.; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`;
+const fFilo = `varying float vA; varying float vK; void main(){ if (vA < .5) discard; gl_FragColor = vK > .5 ? vec4(1.,.85,.29,.95) : vec4(1.,.85,.29,.35); }`;
+const matFilo = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vFilo, fragmentShader: fFilo, transparent: true, depthWrite: false });
+
+const vAce = `attribute float aT0; uniform float uT; uniform float uJan; varying float vA;
+void main(){ float k = (uT - aT0) / max(uJan * 3., 1e-6); vA = (k >= 0. && k <= 1.) ? 1. - k : 0.;
+  vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = vA > 0. ? (8. + 40. * (1. - vA)) * clamp(300. / -mv.z, .4, 3.) : 0.; gl_Position = projectionMatrix * mv; }`;
+const fAce = `varying float vA; void main(){ vec2 q = gl_PointCoord - .5; float r = length(q); if (r > .5 || r < .38) discard; gl_FragColor = vec4(1.,1.,1., vA); }`;
+const matAce = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vAce, fragmentShader: fAce, transparent: true, depthWrite: false });
+
+const vUint = `attribute vec3 iP; attribute float iTB; attribute float iG; uniform float uT; varying float vG; varying vec3 vN;
+void main(){ if (uT < iTB) { gl_Position = vec4(2.,2.,2.,1.); return; } vG = iG; vN = normal;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(iP + position * 7.5, 1.); }`;
+const fUint = `varying float vG; varying vec3 vN;
+void main(){ float l = .45 + .55 * max(dot(normalize(vN), normalize(vec3(.4,.8,.3))), 0.);
+  vec3 c = mix(vec3(1.,.70,.28) * l, vec3(1.,.98,.85), clamp(vG, 0., 1.)); gl_FragColor = vec4(c, .55 + .45 * clamp(vG,0.,1.)); }`;
+
+// ---------- montagem de uma rodada (uma orelha) ----------
+function montar(d, dx) {
+  const g = new THREE.Group(); g.position.x = dx;
+  const [lo, hi] = d.regiao_um;
+  const cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
+  const sub = new THREE.Group(); sub.position.set(-cx, 0, -cz); g.add(sub);
+  // Ustrs e ligações entre Ustrs
+  const ug = new THREE.InstancedMesh(new THREE.SphereGeometry(4, 12, 8), new THREE.MeshBasicMaterial({ color: 0x3fa7a0, transparent: true, opacity: .25, depthWrite: false }), d.ustr.length);
+  const m4 = new THREE.Matrix4();
+  d.ustr.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); ug.setMatrixAt(i, m4); });
+  sub.add(ug);
+  const tp = new Float32Array(d.tubos.length * 6);
+  d.tubos.forEach(([a, b], i) => { tp.set(d.ustr[a], i * 6); tp.set(d.ustr[b], i * 6 + 3); });
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3));
+  sub.add(new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: 0x3fa7a0, transparent: true, opacity: .35 })));
+  // Upros: um cilindro por trecho gravado, com a espessura do ramo
+  let n = 0; for (const r of d.ramos) n += Math.max(r.pts.length / 4 - 1, 1);
+  const A = new Float32Array(n * 3), B = new Float32Array(n * 3), R = new Float32Array(n), T = new Float32Array(n), TL = new Float32Array(n);
+  let k = 0;
+  for (const r of d.ramos) {
+    const q = r.pts, tl = r.tl == null ? 1e12 : r.tl;
+    const pontos = q.length / 4;
+    if (pontos === 1) { A.set(q.slice(0, 3), k * 3); B.set(q.slice(0, 3), k * 3); R[k] = r.r; T[k] = q[3]; TL[k] = tl; k++; continue; }
+    for (let i = 1; i < pontos; i++) {
+      A.set(q.slice((i - 1) * 4, (i - 1) * 4 + 3), k * 3); B.set(q.slice(i * 4, i * 4 + 3), k * 3);
+      R[k] = r.r; T[k] = q[i * 4 + 3]; TL[k] = tl; k++;
+    }
+  }
+  const cil = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+  const ig = new THREE.InstancedBufferGeometry(); ig.index = cil.index; ig.setAttribute('position', cil.getAttribute('position'));
+  ig.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 3)); ig.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 3));
+  ig.setAttribute('iR', new THREE.InstancedBufferAttribute(R, 1)); ig.setAttribute('iT', new THREE.InstancedBufferAttribute(T, 1));
+  ig.setAttribute('iTL', new THREE.InstancedBufferAttribute(TL, 1)); ig.instanceCount = n;
+  const mu = new THREE.Mesh(ig, matUpro); mu.frustumCulled = false; sub.add(mu);
+  // Uints
+  const sg = new THREE.SphereGeometry(1, 20, 14);
+  const ui = new THREE.InstancedBufferGeometry(); ui.index = sg.index; ui.setAttribute('position', sg.getAttribute('position')); ui.setAttribute('normal', sg.getAttribute('normal'));
+  const P = new Float32Array(d.uints.length * 3), TB = new Float32Array(d.uints.length), G = new Float32Array(d.uints.length);
+  d.uints.forEach((u, i) => { P.set(u.slice(0, 3), i * 3); TB[i] = u[3]; });
+  ui.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 3)); ui.setAttribute('iTB', new THREE.InstancedBufferAttribute(TB, 1));
+  const gA = new THREE.InstancedBufferAttribute(G, 1); gA.setUsage(THREE.DynamicDrawUsage); ui.setAttribute('iG', gA); ui.instanceCount = d.uints.length;
+  const mUint = new THREE.Mesh(ui, new THREE.ShaderMaterial({ uniforms: U, vertexShader: vUint, fragmentShader: fUint, transparent: true, depthWrite: false }));
+  mUint.frustumCulled = false; sub.add(mUint);
+  // Desvios (começo de cada episódio)
+  const ND = d.desvios.length / 11, dp = new Float32Array(ND * 3), d0 = new Float32Array(ND), d1 = new Float32Array(ND), dk = new Float32Array(ND);
+  for (let i = 0; i < ND; i++) { const o = i * 11; dp.set(d.desvios.slice(o, o + 3), i * 3); d0[i] = d.desvios[o + 6]; d1[i] = d.desvios[o + 7]; dk[i] = d.desvios[o + 8] === 1 ? 1 : (d.desvios[o + 8] === 2 ? 2 : 0); }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+  dg.setAttribute('aT0', new THREE.BufferAttribute(d0, 1)); dg.setAttribute('aT1', new THREE.BufferAttribute(d1, 1)); dg.setAttribute('aK', new THREE.BufferAttribute(dk, 1));
+  const pd = new THREE.Points(dg, matDesvio); pd.frustumCulled = false; sub.add(pd);
+  // Filopódios
+  const NF = d.filopodios.length / 9, fp = new Float32Array(NF * 6), f0 = new Float32Array(NF * 2), f1 = new Float32Array(NF * 2), fk = new Float32Array(NF * 2);
+  for (let i = 0; i < NF; i++) { const o = i * 9; fp.set(d.filopodios.slice(o, o + 6), i * 6); const t = d.filopodios[o + 6], v = d.filopodios[o + 7], tc = d.filopodios[o + 8] >= 0 ? 1 : 0;
+    f0[i * 2] = f0[i * 2 + 1] = t; f1[i * 2] = f1[i * 2 + 1] = t + v; fk[i * 2] = fk[i * 2 + 1] = tc; }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+  fg.setAttribute('aT0', new THREE.BufferAttribute(f0, 1)); fg.setAttribute('aT1', new THREE.BufferAttribute(f1, 1)); fg.setAttribute('aK', new THREE.BufferAttribute(fk, 1));
+  const lf = new THREE.LineSegments(fg, matFilo); lf.frustumCulled = false; sub.add(lf);
+  // Aceites: anel na ponta do ramo que se ligou
+  const ap = new Float32Array(d.aceites.length * 3), at = new Float32Array(d.aceites.length);
+  d.aceites.forEach((a, i) => { const q = d.ramos[a[1]].pts; ap.set(q.slice(q.length - 4, q.length - 1), i * 3); at[i] = a[0]; });
+  const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(ap, 3)); ag.setAttribute('aT0', new THREE.BufferAttribute(at, 1));
+  const pa = new THREE.Points(ag, matAce); pa.frustumCulled = false; sub.add(pa);
+  // séries para os contadores
+  const ord = a => Float64Array.from(a).sort();
+  const serie = {
+    nasc: ord(d.ramos.map(r => r.pts[3])), uint: ord(d.uints.map(u => u[3])), desv: ord(d0),
+    ace: ord(d.aceites.map(a => a[0])), rec: ord(d.recusas.map(a => a[0])),
+    st: Float64Array.from(d.serie.t), se: d.serie.encostos, sd: d.serie.disparos,
+  };
+  const disp = d.disparos.slice().sort((a, b) => a[0] - b[0]);
+  const dispT = Float64Array.from(disp.map(x => x[0]));
+  // ponto para a câmera "uma Uint de perto": a Uint com mais ligações
+  const conta = new Map(); d.aceites.forEach(a => conta.set(a[2], (conta.get(a[2]) || 0) + 1));
+  let melhor = 0, mv = -1; conta.forEach((v, u) => { if (v > mv) { mv = v; melhor = u; } });
+  const pu = d.uints[melhor] || [cx, 0, cz];
+  return { g, serie, disp, dispT, gA, G, cx, cz, foco: new THREE.Vector3(pu[0] - cx + dx, pu[1], pu[2] - cz), largura: hi[0] - lo[0], alto: hi[1] - lo[1] };
+}
+
+const busca = (a, x) => { let l = 0, h = a.length; while (l < h) { const m = (l + h) >> 1; if (a[m] <= x) l = m + 1; else h = m; } return l; };
+
+async function baixar(nome) {
+  const r = await fetch(`dados/${nome}.json`);
+  if (!r.ok) throw new Error(nome);
+  const total = +r.headers.get('Content-Length') || 0; const leitor = r.body.getReader(); const partes = []; let rec = 0;
+  for (;;) { const { done, value } = await leitor.read(); if (done) break; partes.push(value); rec += value.length;
+    $('carga').textContent = `Carregando a telemetria (${nome}): ${(rec / 1e6).toFixed(1)} MB${total ? ' de ' + (total / 1e6).toFixed(1) : ''}`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(partes).arrayBuffer()));
+}
+
+let rodadas = [];
+async function carregar(est) {
+  $('carga').style.display = 'grid';
+  estado.tocando = false; $('play').textContent = 'Tocar'; if (audio) audio.pause();
+  if (grupo) { cena.remove(grupo); grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  grupo = new THREE.Group(); cena.add(grupo); rodadas = [];
+  rot.length = 0; $('rotulos').innerHTML = '';
+  const ds = [];
+  for (const o of ORELHAS) { const k = `${est}-${o}`; if (!dados[k]) dados[k] = await baixar(k); ds.push(dados[k]); }
+  const larg = Math.max(...ds.map(d => d.regiao_um[1][0] - d.regiao_um[0][0]));
+  ds.forEach((d, i) => { const r = montar(d, (i === 0 ? -1 : 1) * (larg / 2 + 40)); r.d = d; grupo.add(r.g); rodadas.push(r); });
+  definirFases(ds); vista('entrada');
+  $('carga').style.display = 'none';
+  estado.p = 0; desenharFases(); aplicar();
+}
+
+// ---------- linha do tempo em fases ----------
+function definirFases(ds) {
+  const toc = ds[0].estimulo === 'tocata';
+  const t1 = Math.max(...ds.map(d => d.t_congelado_s ?? Math.max(...d.fotografias.map(f => +f.t_ns / 1e9))));
+  const ent = toc ? 61 : 6;
+  // segunda audição: começa uma espera (24 h + 1 s) depois do congelamento
+  ds.forEach(d => { offs[d.orelha] = (d.t_congelado_s ?? t1) + 86401; });
+  const o2 = Math.min(...Object.values(offs));
+  fases = [
+    { nome: 'Primeiro segundo: as pontas nascem, as Uints são criadas', t0: 0, t1: 1, real: 8 },
+    { nome: toc ? 'Resto do minuto: entrada e contatos' : 'Contatos e primeiro minuto', t0: 1, t1: 75, real: 12 },
+    { nome: 'Crescimento: desvios e aceites', t0: 75, t1: t1, real: 16 },
+    { nome: '2ª audição: o som passa pelas ligações', t0: o2, t1: o2 + ent, real: ent, segunda: true },
+  ];
+  let soma = 0; fases.forEach(f => { f.p0 = soma; soma += f.real; f.p1 = soma; }); fases.forEach(f => { f.p0 /= soma; f.p1 /= soma; });
+  estado.realTotal = soma;
+}
+function tempo(p) { for (const f of fases) if (p <= f.p1) return { f, t: f.t0 + (f.t1 - f.t0) * (p - f.p0) / (f.p1 - f.p0) }; const f = fases[fases.length - 1]; return { f, t: f.t1 }; }
+function desenharFases() {
+  const box = $('fases'); box.querySelectorAll('div').forEach(x => x.remove());
+  $('nomesfases').innerHTML = '';
+  fases.forEach(f => { const d = document.createElement('div'); d.style.flex = f.p1 - f.p0; box.appendChild(d);
+    const s = document.createElement('span'); s.style.flex = f.p1 - f.p0; s.textContent = f.nome; s.title = f.nome; $('nomesfases').appendChild(s); });
+}
+$('fases').addEventListener('pointerdown', e => { const r = $('fases').getBoundingClientRect(); estado.p = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1); if (audio) audio.pause(); aplicar(); });
+$('fases').addEventListener('keydown', e => { if (e.key === 'ArrowRight') estado.p = Math.min(1, estado.p + .01); if (e.key === 'ArrowLeft') estado.p = Math.max(0, estado.p - .01); aplicar(); });
+
+const fmt = t => t < 1 ? `${(t * 1000).toFixed(1)} ms` : t < 120 ? `${t.toFixed(2)} s` : `${(t / 60).toFixed(1)} min`;
+const num = x => x.toLocaleString('pt-BR');
+function aplicar() {
+  if (!fases.length) return;
+  const { f, t } = tempo(estado.p);
+  U.uT.value = t;
+  const passo = (f.t1 - f.t0) / Math.max(f.real, 1e-9) / 60 * (+$('vel').value);
+  U.uJan.value = Math.max(passo * 20, 1e-3);
+  document.querySelectorAll('#fases div').forEach((d, i) => d.classList.toggle('on', fases[i] === f));
+  $('agulha').style.left = `calc(${(estado.p * 100).toFixed(3)}% - 1px)`;
+  const rel = f.segunda ? t - f.t0 : t;
+  $('relogio').innerHTML = f.segunda ? `<b>${fmt(rel)}</b> da segunda audição` : `<b>${fmt(rel)}</b> de tempo do modelo, primeira audição`;
+  let html = '';
+  for (const r of rodadas) {
+    const S = r.serie, T = f.segunda ? (offs[r.d.orelha] + rel) : t;
+    const i = busca(S.st, T);
+    const cel = [['Ramos de Upro', busca(S.nasc, T)], ['Uints', busca(S.uint, T)], ['Encostos', i ? S.se[i - 1] : 0], ['Ligações', busca(S.ace, T)],
+      ['Recusas', busca(S.rec, T)], ['Disparos', i ? S.sd[i - 1] : 0]];
+    html += `<div style="grid-column:1/-1;background:none;padding:2px 0"><small>${NOME_OR[r.d.orelha]}</small></div>` + cel.map(([n, v]) => `<div><b>${num(v)}</b><small>${n}</small></div>`).join('');
+    // brilho das Uints que dispararam há pouco (janela de 20 ms de modelo)
+    r.G.fill(0);
+    // cada registro de disparo é uma caixa de 10 ms de uma Uint; acende por 20 ms, mais forte com mais disparos
+    if (f.segunda) { const a = busca(r.dispT, T - .02), b = busca(r.dispT, T);
+      for (let k = a; k < b; k++) { const [tc, u, n] = r.disp[k]; r.G[u] = Math.max(r.G[u], Math.min(1, .35 + n / 10) * (1 - (T - tc) / .02)); } }
+    r.gA.needsUpdate = true;
+  }
+  $('conta').innerHTML = html;
+  $('agora').textContent = f.segunda ? 'A mesma entrada toca de novo, 24 h depois. Cada incidência segue pela ligação já formada até a Uint, com o atraso do comprimento da Upro; a Uint acende quando dispara.'
+    : (t < 1 ? 'As pontas nascem na placa de entrada no instante da primeira emissão. As Ustrs captam o sinal, criam as Uints e as respostas voltam pela rede.'
+    : (t < 75 ? 'Os filopódios tateiam; quem encosta numa Uint fica um minuto em contato, e então vem o aceite ou a recusa.' : 'As pontas guiadas crescem até a Uint. Ao encostar em outra Upro ou num tubo entre Ustrs, desviam e vão margeando.'));
+}
+
+// ---------- câmera ----------
+function vista(qual) {
+  if (!rodadas.length) return;
+  const L = rodadas[0].largura, H = rodadas[0].alto;
+  if (qual === 'entrada') { cam.position.set(0, H * .9 + 120, L * 1.6 + 200); ctl.target.set(0, 0, 0); }
+  if (qual === 'uint') { const f = rodadas[0].foco; cam.position.set(f.x + 25, f.y + 18, f.z + 35); ctl.target.copy(f); }
+  if (qual === 'tudo') { cam.position.set(0, 1400, 3200); ctl.target.set(0, 300, 0); }
+  ctl.update();
+}
+$('vEntrada').onclick = () => vista('entrada'); $('vUint').onclick = () => vista('uint'); $('vTudo').onclick = () => vista('tudo');
+$('grosso').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); U.uEsp.value = on ? 4 : 1; };
+$('esconder').onclick = () => { const p = $('painel'); p.classList.toggle('fechado'); $('esconder').textContent = p.classList.contains('fechado') ? 'Mostrar' : 'Esconder'; };
+if (innerWidth <= 700) $('painel').classList.add('fechado');
+$('estimulo').onchange = e => { estado.est = e.target.value; carregar(estado.est).catch(falha); };
+$('play').onclick = () => {
+  estado.tocando = !estado.tocando; $('play').textContent = estado.tocando ? 'Pausar' : 'Tocar';
+  if (estado.p >= 1) estado.p = 0;
+  if (!estado.tocando && audio) audio.pause();
+};
+
+let ultimo = performance.now();
+function quadro(agora) {
+  const dt = Math.min((agora - ultimo) / 1000, .1); ultimo = agora;
+  if (estado.tocando && fases.length) {
+    const vel = +$('vel').value;
+    estado.p += dt * vel / estado.realTotal;
+    const { f, t } = tempo(estado.p);
+    if (estado.p >= 1) { estado.p = 1; estado.tocando = false; $('play').textContent = 'Tocar de novo'; if (audio) audio.pause(); }
+    aplicar();
+  }
+  ctl.update(); ren.render(cena, cam); rotular();
+  requestAnimationFrame(quadro);
+}
+// rótulos no lugar
+const rot = [];
+function rotular() {
+  if (!rodadas.length) return;
+  if (!rot.length) rodadas.forEach(r => { const s = document.createElement('span'); s.className = 'rotulo'; s.textContent = NOME_OR[r.d.orelha]; $('rotulos').appendChild(s); rot.push([s, r]); });
+  for (const [s, r] of rot) {
+    const v = new THREE.Vector3(r.g.position.x, -25, 0).project(cam);
+    s.style.display = v.z < 1 ? 'block' : 'none'; s.style.left = `${(v.x + 1) / 2 * innerWidth}px`; s.style.top = `${(1 - v.y) / 2 * innerHeight}px`;
+  }
+}
+function falha(e) { $('carga').style.display = 'grid'; $('carga').textContent = 'Não consegui carregar a telemetria desta rodada.'; console.error(e); }
+fetch('dados/rodada.json').then(r => r.json()).then(info => {
+  $('aviso').textContent = info.aviso;
+  $('sub').textContent = info.sub;
+}).catch(() => {});
+carregar(estado.est).catch(falha);
+requestAnimationFrame(quadro);
+}
+</script>
+</body>
+</html>
