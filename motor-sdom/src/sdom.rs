@@ -364,8 +364,19 @@ impl Sdom {
     fn fechar_trecho(&mut self, b: u32) {
         let r = &mut self.ramos[b as usize];
         if r.k == 0 { return; }
-        r.segs.push((r.o, r.ponta, r.k));
-        if r.segs.len() % BLOCO == 0 { r.cels.clear(); let pt = r.ponta; r.caixas.push([pt[0], pt[1], pt[2], pt[0], pt[1], pt[2]]); }
+        // Trecho colinear e emendado no anterior, do mesmo bloco: a união das duas cápsulas de mesmo raio é a cápsula
+        // do começo do anterior ao fim deste (conta exata). Junta os dois em vez de guardar mais um (só memória e tempo).
+        let n = r.segs.len();
+        let junta = n > 0 && n % BLOCO != 0 && {
+            let (a0, e0, _) = r.segs[n - 1];
+            let u = sub(e0, a0); let v = sub(r.ponta, r.o);
+            e0 == r.o && cross(u, v) == [0, 0, 0] && dot(u, v) > 0
+        };
+        if junta { let (a0, _, k0) = r.segs[n - 1]; r.segs[n - 1] = (a0, r.ponta, k0 + r.k); }
+        else {
+            r.segs.push((r.o, r.ponta, r.k));
+            if r.segs.len() % BLOCO == 0 { r.cels.clear(); let pt = r.ponta; r.caixas.push([pt[0], pt[1], pt[2], pt[0], pt[1], pt[2]]); }
+        }
         r.fechado += r.k;
         r.o = r.ponta; r.k = 0;
         let (i, pt, rr) = (r.segs.len() as u32, r.ponta, r.r);

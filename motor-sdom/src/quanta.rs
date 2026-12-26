@@ -53,10 +53,8 @@ pub fn dist_ponto_segmento_baixo(p: P3, a: P3, b: P3) -> i64 {
     if t >= l2 { return isqrt(d2(p, b) as u128) as i64; }
     let c = cross(ap, ab);
     let c2 = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) as u128;
-    // floor(sqrt(c2 / l2)) ≥ floor(sqrt(c2) / sqrt(l2)) – usamos o menor dos dois para ficar do lado seguro
-    let num = isqrt(c2);
-    let den = isqrt_cima(l2 as u128);
-    (num / den.max(1)) as i64
+    // piso exato da distância: floor(sqrt(c2 / l2)) = floor(sqrt(floor(c2 / l2)))
+    isqrt(c2 / l2 as u128) as i64
 }
 
 /// Direção inteira de norma ≈ N apontando de a para b.
