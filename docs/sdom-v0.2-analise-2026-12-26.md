@@ -50,7 +50,14 @@ O critério do Paulo: "mesma nota na mesma oitava, com outra duração ou intens
 2. **Observado.** O número de disparos por segundo segue o número de incidências por segundo: correlação de 0,93 (esquerda) e 0,91 (direita). As duas orelhas andam juntas (0,94). Os quatro segundos com menos incidências (4, 10, 15 e 42) estão entre os de menos disparos nas duas orelhas.
 3. **Inferido.** Nesta rodada, a estrutura acompanha quanto som entra, e pouco mais. Os atrasos são quase zero e cada Uint junta dezenas de origens, então quase nenhuma ligação espera por um padrão de tempo específico.
 
-### 3.4 Comparação com o que já fizemos
+### 3.4 Uma rodada um pouco mais longa (9 notas, motor 0.3)
+
+- **Executado.** Com os trechos emendados (motor 0.3, mesmo resultado bit a bit da emenda), as 9 notas cresceram até 243 s (esquerda) e 259 s (direita) de modelo antes do congelamento. A Tocata nessa versão não terminou: a rodada da esquerda foi encerrada pelo sistema por falta de memória, porque eu rodei os controles ao mesmo tempo, e parei a da direita.
+- **Observado.** As ligações subiram 12% e 17% (2.595 e 1.977), e as que se formaram depois do primeiro minuto passaram de cerca de 230 para cerca de 510 por orelha. O atraso máximo chegou a 9 µs, e o ramo mais longo a 3,8 µm.
+- **Observado.** O resultado do critério quase não mudou: mesma nota 0,99; notas diferentes 0,94 e 0,90; correlação com a distância em semitons −0,96 e −0,92.
+- **Inferido.** Nesse trecho do crescimento, mais ligações não mudam o que a estrutura separa. Falta ver se muda quando as ligações ficarem longas.
+
+### 3.5 Comparação com o que já fizemos
 
 - **V18 (20/11).** A borda produzia incidências e "criado: nada". Agora, com o mesmo som e a mesma borda, o Sdom cria Uints, forma ligações e dispara. É a primeira vez que as incidências viram estrutura pelas regras do Sdom, e não por agrupamento feito por mim.
 - **V20.3 (11/12).** O piloto tinha 6 Upros por lado e nenhum contato. Agora são de 21 a 30 mil ramos por orelha e dezenas de milhões de encostos.
