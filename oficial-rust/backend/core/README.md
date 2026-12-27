@@ -4,7 +4,7 @@
 - `tempo`: instantes e durações inteiras de 1 fs, em `u128`.
 - `medidas`: conversões de unidades; quociente e resto explícitos.
 - `universo`: relógio compartilhado, cadastro instrumental localizado de Uints e bloqueio de avanço além de prazo local pendente.
-- `sdom/integracao`: adaptação da Uint isolada de `auditoria/nucleo-local/uint.rs`, com `Tick = u128` e entrada em fs. Magnitudes e consumo seguem o contrato instrumental; ainda requer testes de equivalência próprios.
+- `sdom/integracao`: adaptação da Uint isolada de `auditoria/nucleo-local/uint.rs`, com `Tick = u128` e entrada em fs. Magnitudes e consumo seguem o contrato instrumental; comparação pareada de um traço com a referência em ns; isso não estabelece equivalência completa.
 - `sdom/parametros`: valores físicos escolhidos convertidos para pm/fs; não implementa sozinho os mecanismos.
 
 O chamador cadastra Uints e fornece lotes completos. Isso é um ensaio instrumental, não criação autônoma; sua localização não define volume nem contato. O relógio impede ultrapassar prazos internos conhecidos, mas não é agenda geral, não detecta entradas externas futuras e não resolve simultaneidade entre unidades.

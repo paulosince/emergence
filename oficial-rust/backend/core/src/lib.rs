@@ -1,5 +1,5 @@
 //! Base inicial do universo oficial: coordenadas inteiras e tempo discreto.
-//! Não implementa ocupação, eventos nem dinâmica.
+//! A Uint instrumental integra lotes no relógio comum; não há ocupação ou agenda geral.
 #![forbid(unsafe_code)]
 
 pub mod espaco;
