@@ -20,8 +20,8 @@ try {
     options:[...document.querySelectorAll("#experiment option")].map(e=>e.value)
   }));
   assert.deepEqual(await structure(page),await structure(old),"IDs, textos traduzíveis e opções da interface histórica");
-  assert.equal(await page.locator("#glass .wordmark .rust-engine").innerText(),"Rust engine");
-  assert.equal(await page.locator("#scene-chrome .wordmark .rust-engine").innerText(),"Rust engine");
+  assert.equal(await page.locator("#glass .wordmark .rust-engine").textContent(),"Rust engine");
+  assert.equal(await page.locator("#scene-chrome .wordmark .rust-engine").textContent(),"Rust engine");
   assert.equal(await page.locator("#glass").evaluate(el=>getComputedStyle(el,"::before").backgroundColor),"rgba(7, 25, 47, 0.84)");
   await old.screenshot({path:"/tmp/emergence-interface-anterior.png"});
   await page.screenshot({path:"/tmp/emergence-interface-rust.png"});
