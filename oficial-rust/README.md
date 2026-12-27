@@ -7,4 +7,4 @@ Esta árvore separa a nova implementação das bancadas e interfaces históricas
 - [Decisão sobre espaço e tempo](DECISAO-UNIVERSO.md)
 - [Tamanhos, réguas e relógios do universo](TAMANHOS-REGUAS-RELOGIOS.md)
 
-A primeira etapa define tipos e contratos mínimos. Ela não implementa Upro, transdução, crescimento, ocupação, agenda de eventos, persistência, comunicação entre interface e backend nem simulação científica integrada. Não há experimento oficial novo nesta estrutura.
+A base conecta uma Uint instrumental localizada ao relógio compartilhado, com prazos locais verificados. Ela não implementa constituição autônoma, Upro, Ustr, Utrd, transdução, crescimento, ocupação, agenda geral, persistência ou comunicação entre interface e backend. Não há experimento oficial integrado nesta estrutura.

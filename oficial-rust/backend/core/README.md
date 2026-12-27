@@ -1,9 +1,14 @@
-# Core oficial · etapa inicial
+# Core oficial · módulos
 
-O pacote contém réguas e relógios de conversão inteira, os tipos de posição em voxels inteiros e instante em femtossegundos, e um estado inicial de universo com relógio. Um avanço explícito só aceita tempos não anteriores ao atual; erro é retornado em caso de regressão ou estouro. Esse relógio **não é um escalonador** e não verifica eventos pendentes.
+- `espaco`: índices de voxels inteiros de 1 pm; limite de representação atual `i64`, endereçamento global por decidir.
+- `tempo`: instantes e durações inteiras de 1 fs, em `u128`.
+- `medidas`: conversões de unidades; quociente e resto explícitos.
+- `universo`: relógio compartilhado, cadastro instrumental localizado de Uints e bloqueio de avanço além de prazo local pendente.
+- `sdom/integracao`: adaptação da Uint isolada de `auditoria/nucleo-local/uint.rs`, com `Tick = u128` e entrada em fs. Magnitudes e consumo seguem o contrato instrumental; ainda requer testes de equivalência próprios.
+- `sdom/parametros`: valores físicos escolhidos convertidos para pm/fs; não implementa sozinho os mecanismos.
 
-As [réguas e relógios](src/medidas.rs) convertem medidas inteiras de várias escalas com verificação de capacidade; leituras retornam quociente e resto na unidade fundamental. Por enquanto coordenadas de voxel ainda usam `i64`; conversões incompatíveis falham explicitamente. A capacidade global e seu endereçamento continuam em discussão.
+O chamador cadastra Uints e fornece lotes completos. Isso é um ensaio instrumental, não criação autônoma; sua localização não define volume nem contato. O relógio impede ultrapassar prazos internos conhecidos, mas não é agenda geral, não detecta entradas externas futuras e não resolve simultaneidade entre unidades.
 
-A posição identifica um voxel por índices inteiros; esta etapa não define como objetos ocupam voxels nem como volumes se tocam. `i64` limita a faixa representável, não determina uma borda física. Não há alocação de todos os voxels.
+Utrd, Upro, Ustr, geometria de ocupação e contato, corpo, ambiente, transdução, crescimento e propagação não estão conectados. Não há motor integrado nem campanha científica oficial. Regras e conversões antigas em 100 pm/1 ns não são importadas como se tivessem os mesmos números.
 
-Na nuvem, o workflow [core-oficial-rust](../../../.github/workflows/core-oficial-rust.yml) executa os testes. Nenhum experimento científico integrado é executado.
+Testes na nuvem: [core-oficial-rust](../../../.github/workflows/core-oficial-rust.yml).
