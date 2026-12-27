@@ -1,0 +1,138 @@
+// Ambiente de observação na interface Rust. Não alimenta o motor nem altera replays.
+const PM_POR_MM=1_000_000_000;
+function mm(valor) {
+  const n=Number(valor);
+  if(!Number.isSafeInteger(n))throw Error("Coordenada fora da faixa exata de visualização");
+  return n/PM_POR_MM;
+}
+// Rust: x frente, y esquerda, z cima. Three: x direita, y cima, z fundo.
+function posicao(T, xyz) { return new T.Vector3(-mm(xyz[1]),mm(xyz[2]),-mm(xyz[0])); }
+
+export async function criarAmbienteAdam(T,v) {
+  const res=await fetch(new URL("./adam-casca.json",import.meta.url),{cache:"no-cache"});
+  if(!res.ok)throw Error("Casca de Adam não disponível");
+  const modelo=await res.json();
+  if(modelo.schema!=="emergence.adam.casca.v1" || modelo.unidade!=="pm" ||
+     !Array.isArray(modelo.partes)||modelo.partes.length!==31)throw Error("Casca de Adam incompatível");
+  const {cena,camera,ctrl}=v;
+  // A origem adapta o centro da cabeça ao atlas histórico, sem afirmar equivalência
+  // anatômica ou que os dados do atlas tenham sido produzidos pelo motor Rust.
+  const raiz=new T.Group(), corpo=new T.Group(), sala=new T.Group();
+  raiz.name="ambiente-adam-referencia";corpo.name="adam-casca-rust";sala.name="sala-referencia";
+  cena.add(raiz);raiz.add(corpo,sala);
+  const origem=new T.Vector3(0,-195,0), chao=-345;
+  const mats=[];
+  function material(cor,opacidade=1,linhas=false){
+    const m=linhas?new T.LineBasicMaterial({color:cor,transparent:true,opacity:0,depthWrite:false}):
+      new T.MeshBasicMaterial({color:cor,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
+    m.userData.opacidadeBase=opacidade;mats.push(m);return m;
+  }
+  const corpoMat=material(0x86bd96,.82), cabecaMat=material(0xc7e5b7,.46),
+    olhoMat=material(0xf3d67c,.85), rodaMat=material(0x385e65,.95),
+    suporteMat=material(0xa1cbbb,.7), ambienteMat=material(0x7ea5aa,.30,true),
+    janelaMat=material(0xa7dcc8,.65,true), pisoMat=material(0x1b454a,.20),
+    caixaMat=material(0x9ab7a0,.85), altoMat=material(0xe9c969,.85),
+    brinquedoA=material(0xe48a65,.85), brinquedoB=material(0x91cf8e,.85),
+    brinquedoC=material(0xe7e8db,.85), brinquedoD=material(0xf0d875,.85);
+  function segmento(geo,a,b,mat,pai){
+    const d=b.clone().sub(a),mesh=new T.Mesh(geo,mat);
+    mesh.position.copy(a).add(b).multiplyScalar(.5);
+    if(d.lengthSq()>0)mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+    pai.add(mesh);return mesh;
+  }
+  function parteMaterial(nome){
+    if(nome==="cabeca")return cabecaMat;
+    if(nome.startsWith("olho"))return olhoMat;
+    if(nome.startsWith("roda"))return rodaMat;
+    if(nome.startsWith("suporte"))return suporteMat;
+    return corpoMat;
+  }
+  for(const parte of modelo.partes){
+    const f=parte.forma, local=posicao(T,parte.posicao_pm).add(origem), mat=parteMaterial(parte.nome);
+    let mesh=null;
+    if(f.tipo==="caixa"){
+      const e=f.semi_eixos_pm, centro=posicao(T,f.centro_pm).add(local);
+      mesh=new T.Mesh(new T.BoxGeometry(2*mm(e[1]),2*mm(e[2]),2*mm(e[0])),mat);
+      mesh.position.copy(centro);corpo.add(mesh);
+    }else if(f.tipo==="esfera"){
+      mesh=new T.Mesh(new T.SphereGeometry(mm(f.raio_pm),16,10),mat);
+      mesh.position.copy(posicao(T,f.centro_pm).add(local));corpo.add(mesh);
+    }else if(f.tipo==="cilindro"||f.tipo==="capsula"){
+      const a=posicao(T,f.inicio_pm).add(local),b=posicao(T,f.fim_pm).add(local);
+      const comprimento=a.distanceTo(b),raio=mm(f.raio_pm);
+      const geo=f.tipo==="cilindro"?new T.CylinderGeometry(raio,raio,comprimento,16):
+        new T.CapsuleGeometry(raio,comprimento,4,8);
+      mesh=segmento(geo,a,b,mat,corpo);
+    }else if(f.tipo!=="marco")throw Error("Forma não reconhecida: "+f.tipo);
+    if(mesh)mesh.name=parte.nome;
+  }
+  // Sala histórica de 3 × 2,5 × 2,5 m; orientação visual e disposição
+  // das caixas são uma referência para navegação, não física do motor.
+  const floor=new T.Mesh(new T.PlaneGeometry(3000,2500),pisoMat);
+  floor.rotation.x=-Math.PI/2;floor.position.y=chao;sala.add(floor);
+  const edges=new T.EdgesGeometry(new T.BoxGeometry(3000,2500,2500));
+  const frame=new T.LineSegments(edges,ambienteMat);frame.position.y=chao+1250;sala.add(frame);
+  const grid=new T.GridHelper(3000,15,0x6e9e8f,0x3e6b69);
+  grid.position.y=chao+1;grid.scale.z=2500/3000;
+  grid.material.transparent=true;grid.material.opacity=0;grid.material.depthWrite=false;
+  grid.material.userData.opacidadeBase=.2;mats.push(grid.material);sala.add(grid);
+  function retangulo(x,y,z,w,h,mat){
+    const pts=[new T.Vector3(x-w/2,y-h/2,z),new T.Vector3(x+w/2,y-h/2,z),
+      new T.Vector3(x+w/2,y+h/2,z),new T.Vector3(x-w/2,y+h/2,z),
+      new T.Vector3(x-w/2,y-h/2,z)];
+    sala.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),mat));
+  }
+  // Janela 1,2 × 1,5 m e peitoril 20 cm na parede de referência.
+  retangulo(0,chao+950,-1250,1200,1500,janelaMat);
+  // Duas caixas em posições históricas do atlas (-600 e +1400 mm).
+  // Seu tamanho, posição vertical e suportes são representação visual.
+  function caixa(x) {
+    const box=new T.Mesh(new T.BoxGeometry(90,160,80),caixaMat);
+    box.position.set(x,0,0);sala.add(box);
+    for(const dy of [-35,35]){
+      const cone=new T.Mesh(new T.CircleGeometry(23,24),altoMat);
+      cone.position.set(x,dy,40.5);sala.add(cone);
+    }
+    const h=0-chao-80;
+    const stand=new T.Mesh(new T.CylinderGeometry(7,7,h,10),suporteMat);
+    stand.position.set(x,chao+h/2,0);sala.add(stand);
+  }
+  caixa(-600);caixa(1400);
+  // Objetos de referência; a disposição não é um estado registrado de experimento.
+  for(const [x,z,material] of [[-520,300,brinquedoA],[340,620,brinquedoB]]){
+    const o=new T.Mesh(new T.BoxGeometry(32,11.4,16),material);
+    o.position.set(x,chao+5.7,z);sala.add(o);
+  }
+  for(const [x,z,r,material] of [[-360,-400,20,brinquedoC],[450,-300,15,brinquedoD]]){
+    const o=new T.Mesh(new T.SphereGeometry(r,16,10),material);
+    o.position.set(x,chao+r,z);sala.add(o);
+  }
+  const aviso=document.getElementById("ambiente-aviso");
+  let distancia=0,ativo=false;
+  function atualizar(atlasAtivo){
+    distancia=camera.position.distanceTo(ctrl.target);
+    ativo=!!atlasAtivo;
+    const fatorCorpo=ativo?T.MathUtils.smoothstep(distancia,140,500):0;
+    const fatorSala=ativo?T.MathUtils.smoothstep(distancia,450,1700):0;
+    corpo.visible=fatorCorpo>0;sala.visible=fatorSala>0;
+    // Materiais podem ser compartilhados entre corpo e sala: cada categoria
+    // recebe sua própria transição de opacidade.
+    for(const m of [corpoMat,cabecaMat,olhoMat,rodaMat])m.opacity=m.userData.opacidadeBase*fatorCorpo;
+    for(const m of [ambienteMat,janelaMat,pisoMat,caixaMat,altoMat,brinquedoA,brinquedoB,brinquedoC,brinquedoD,grid.material])
+      m.opacity=m.userData.opacidadeBase*fatorSala;
+    suporteMat.opacity=suporteMat.userData.opacidadeBase*Math.max(fatorCorpo,fatorSala);
+    if(aviso)aviso.hidden=!(ativo&&distancia>550);
+  }
+  function enquadrar(){
+    const k=Math.max(1,1.15/Math.max(.3,camera.aspect));
+    const target=new T.Vector3(0,chao+700,0);
+    ctrl.target.copy(target);camera.position.copy(target).add(new T.Vector3(1800,1500,2400).multiplyScalar(k));
+    ctrl.update();
+  }
+  atualizar(false);
+  return {atualizar,enquadrar,estado:()=>({
+    disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
+    corpo_visivel:corpo.visible,sala_visivel:sala.visible,
+    origem_casca:"Rust: AdamCasca",sala:"referência visual",caixas:"posições históricas"
+  })};
+}

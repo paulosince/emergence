@@ -218,7 +218,7 @@ function renderPanel(key){
         const back=opener;
         openPreview.disabled=true;
         try{
-          const {abrirPreviaDesfasciculacao}=await import("./bancada-v20/desfasciculacao-previa.js?v=3");
+          const {abrirPreviaDesfasciculacao}=await import("../../bancada-v20/desfasciculacao-previa.js?v=3");
           api.pause?.();close(false);paint();
           await abrirPreviaDesfasciculacao({en,retorno:back});
         }catch{
@@ -231,7 +231,16 @@ function renderPanel(key){
       const nuclei=pills(document.documentElement.lang==="en"?"Inspect Ustrs":"Inspecionar Ustrs",
         innerAll("#nucleo-e,#nucleo-d").filter(button=>!button.disabled));
       if(nuclei)sheetContent.append(nuclei);
-      if(atlas)sheetContent.append(atlas);
+      if(atlas){
+        const ambiente=replay.contentWindow?.emergenceAmbiente;
+        if(ambiente){
+          const b=document.createElement("button");b.type="button";
+          b.textContent=document.documentElement.lang==="en"?"Room and Adam":"Sala e Adam";
+          b.addEventListener("click",()=>{ambiente.irParaSala();paint();});
+          atlas.querySelector(".v18-pills")?.append(b);
+        }
+        sheetContent.append(atlas);
+      }
       sheetContent.append(note(document.documentElement.lang==="en"
         ?"Anatomical map, no simulation. *Cochlear nuclei and robotic hearing hardware are reference landmarks, not measured neonatal positions."
         :"Mapa anatômico, sem simulação. *Núcleos cocleares e componentes do robô são referências de posição, não estruturas medidas no atlas neonatal."));

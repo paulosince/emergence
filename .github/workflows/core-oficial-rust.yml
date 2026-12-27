@@ -35,3 +35,7 @@ jobs:
         run: |
           resultado="$(cargo run --quiet --example exportar_adam)"
           printf 'ADAM_JSON=%s\n' "$resultado"
+      - name: Conferir exportação usada pela interface
+        run: |
+          cargo run --quiet --example exportar_adam > "$RUNNER_TEMP/adam-export.json"
+          cmp "$RUNNER_TEMP/adam-export.json" ../../interface/adam-casca.json

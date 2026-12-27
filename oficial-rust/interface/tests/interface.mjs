@@ -1,7 +1,8 @@
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const browser = await chromium.launch({headless:true,args:["--no-sandbox"]});
+const browser = await chromium.launch({headless:true,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 const context = await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,reducedMotion:"reduce"});
 await context.addInitScript(() => {
   const d = new Date();
@@ -45,6 +46,22 @@ try {
   const v20Base=await page.locator("#v20-cena").evaluate(f=>f.contentDocument.baseURI);
   assert.ok(v20Base.endsWith("/bancada-v20/"),v20Base);
   await page.screenshot({path:"/tmp/emergence-interface-cena.png"});
+  await page.waitForFunction(() => {
+    const w=document.querySelector("#v20-cena")?.contentWindow;
+    return !!w?.emergenceAmbiente && !!w?.emergenceReplay?.state()?.atlasAvailable;
+  },{timeout:60000});
+  await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.irParaSala());
+  await page.waitForFunction(() => {
+    const s=document.querySelector("#v20-cena")?.contentWindow?.emergenceAmbiente?.estado();
+    return s?.ativo && s?.sala_visivel && s?.corpo_visivel && s?.partes===31;
+  },{timeout:20000});
+  const estado=await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.estado());
+  assert.equal(estado.origem_casca,"Rust: AdamCasca");
+  const aviso=page.frameLocator("#v20-cena").locator("#ambiente-aviso");
+  await aviso.waitFor({state:"visible"});
+  await page.screenshot({path:"/tmp/emergence-interface-sala.png"});
+  if(process.env.CAPTURAR_VISUAL==="1")console.log("ADAM_SCREENSHOT="+readFileSync("/tmp/emergence-interface-sala.png").toString("base64"));
+
   console.log("Estrutura, identidade, menu e carregamento dos três quadros verificados.");
 } finally {
   await browser.close();
