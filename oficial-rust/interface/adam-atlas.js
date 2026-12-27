@@ -28,7 +28,7 @@ export function criadorasDoRegistro(units,worlds,paisExatos=false){
   });
   return matches.flatMap((rows,i)=>rows.length===1?[{...rows[0],time:units[i][0]}]:[]);
 }
-export function mapaSdom(T, v, data, cochlearReference) {
+export function mapaSdom(T, v, data, cochlearReference, ambiente) {
   if(data.schema!=="emergence.sdom-map.v1" || data.units!=="mm")throw new Error("Mapa incompatível");
   const {cena,camera,ctrl}=v, group=new T.Group();
   const toWorld=([x,y,z])=>new T.Vector3(x,z,-y);
@@ -53,7 +53,6 @@ export function mapaSdom(T, v, data, cochlearReference) {
     const node=new T.Mesh(geo,mat);node.renderOrder=0;
     // Ajuste visual da envoltória, sem alterar o registro de crescimento.
     if(!["tronco","ventriculos","talamo","profundo"].includes(r.id)){
-      node.userData.envoltoria=true;
       mat.opacity=.42;
     }
     meshes[r.id]=node;group.add(node);
@@ -65,23 +64,23 @@ export function mapaSdom(T, v, data, cochlearReference) {
       talamo:[7,26,13],tronco:[0,-10,0],ventriculos:[-4,42,25]};
     label(labels,positions[r.id]?new T.Vector3(...positions[r.id]):center,names[r.id],r.id,colorText(colors[r.id]));
   }
-  // Ajuste exclusivo da superfície externa. Calculado uma vez sobre os vértices.
-  const casca=Object.values(meshes).filter(m=>m.userData.envoltoria);
-  const limites=new T.Box3(),vtx=new T.Vector3(),centro=new T.Vector3(0,26.74,0);
-  for(const obj of casca)limites.union(obj.geometry.boundingBox);
-  const origem=limites.getCenter(new T.Vector3()),raios=new T.Vector3(76.908,69.2055,72.15);
-  const ajuste=raios.clone().multiplyScalar(2).divide(limites.getSize(new T.Vector3()));
-  let maximo=0;
-  for(const obj of casca){
+  // Os vértices do atlas permanecem nas coordenadas de origem em qualquer zoom.
+  const centro=new T.Vector3(0,25,0),raios=new T.Vector3(60,64,70),ponto=new T.Vector3();
+  let limite=0;
+  for(const obj of Object.values(meshes)){
     const attr=obj.geometry.attributes.position;
     for(let i=0;i<attr.count;i++){
-      vtx.fromBufferAttribute(attr,i).sub(origem).multiply(ajuste).divide(raios);
-      maximo=Math.max(maximo,vtx.length());
+      ponto.fromBufferAttribute(attr,i).sub(centro).divide(raios);
+      limite=Math.max(limite,ponto.length());
     }
   }
-  ajuste.multiplyScalar(.975/maximo);
-  let tecnica=false;
-  function vistaTecnica(on){tecnica=on;}
+  raios.multiplyScalar(Math.max(1,limite/.97));
+  const head={x:raios.x,y:raios.y,z:raios.z,base:centro.y-raios.y,cy:centro.y,cz:0};
+  const ouvido=ambiente?.ajustarCabeca(raios)??{x:raios.x*82/75.4,y:25-5*raios.y/59.15};
+  function medidas(){
+    return {raios:raios.toArray(),ocupacao:limite/Math.max(1,limite/.97),
+      original:Object.values(meshes).every(m=>m.position.lengthSq()===0&&m.scale.x===1&&m.scale.y===1&&m.scale.z===1)};
+  }
   const marker=(pt, size, hex)=>{
     const m=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color:hex,roughness:.73}));
     m.position.copy(toWorld(pt));m.scale.set(size[0],size[2],size[1]);m.renderOrder=5;group.add(m);return m;
@@ -114,14 +113,14 @@ export function mapaSdom(T, v, data, cochlearReference) {
   const entradasV19=[];
   let ultimoQuadro=null;
   data.microphones_mm.forEach((p,i)=>{
-    const micWorld=new T.Vector3((i?1:-1)*83.64,20.89,0);
+    const micWorld=new T.Vector3((i?1:-1)*ouvido.x,ouvido.y,0);
     const m=v.bolas(Float32Array.from(micWorld.toArray()),.8,3,new T.Color(.55,.60,.62),v.cor('--eletrico'));
     m.frustumCulled=false;m.material.uniforms.semNevoa.value=1;
     m.luz[0]=.32;m.aLuz.needsUpdate=true;micLayer.add(m);
     label(labels,micWorld.clone().add(new T.Vector3(0,-4.2,0)),"Microfone "+side(i),"microfone","#d3e5ee");
     const sg=i?1:-1;
-    const entrance=new T.Vector3(sg*84.64,20.89,0);
-    const c1=new T.Vector3(sg*84.14,20.89,0);
+    const entrance=new T.Vector3(sg*(ouvido.x+1),ouvido.y,0);
+    const c1=new T.Vector3(sg*(ouvido.x+.5),ouvido.y,0);
     const channel=new T.QuadraticBezierCurve3(entrance,c1,micWorld.clone());
     const tube=new T.Mesh(new T.TubeGeometry(channel,14,.62,10,false),
       new T.MeshBasicMaterial({color:white,transparent:true,opacity:.36,depthWrite:false}));
@@ -170,7 +169,6 @@ export function mapaSdom(T, v, data, cochlearReference) {
     regioesFeixe.push({boca:skinData.boca,entrada:skinData.entrada,bulbo:skinData.bulbo,perfil:skinData.perfil,sinal:skinData.sinal,lados:skinData.lados,guias:skinData.guias,centroCoclear:original.hub,malha:fascicle,indicesInteiros:envelope.index});
     label(labels,toWorld(c).add(new T.Vector3(0,4,0)),"Cóclea "+side(i),"coclea","#c4d8c9");
   });
-  const head={x:76.908,y:69.2055,z:72.15,base:-42.4655,cy:26.74,cz:0};
   const scale=new T.Group();group.add(scale);
   const span=[[-5,-15,-17],[5,-15,-17],[-5,-16.2,-17],[-5,-13.8,-17],[5,-16.2,-17],[5,-13.8,-17]]
     .map(x=>new T.Vector3(...x));
@@ -340,12 +338,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
   }
   function update(){
     const pos=camera.position;
-    const ampliar=tecnica||mode!=="mapa"?0:T.MathUtils.smoothstep(pos.distanceTo(centro),90,150);
-    for(const obj of casca){
-      obj.scale.setScalar(1).lerp(ajuste,ampliar);
-      obj.position.copy(origem).multiply(ajuste).sub(centro).multiplyScalar(-ampliar);
-    }
-    scale.visible=ampliar===0;
+    scale.visible=pos.distanceTo(centro)<=90;
 
     for(const nucleus of nuclei)nucleus.visible=regionsVisible;
     const view=camera.getWorldDirection(new T.Vector3());
@@ -425,7 +418,7 @@ export function mapaSdom(T, v, data, cochlearReference) {
       }
     }
   }
-  return {group,vistaTecnica,focus,update,exterior,regioesFeixe,carregarCriadoras,marcarCriadoras,ustrPigment,
+  return {group,medidas,focus,update,exterior,regioesFeixe,carregarCriadoras,marcarCriadoras,ustrPigment,
     setLayer(id,on){if(id==='ustr')ustrVisible=Boolean(on);else if(layers[id])layers[id].visible=Boolean(on);update();},
     setCocleaCompartilhada(versao){
       versaoCoclear=versao;ultimoQuadro=null;

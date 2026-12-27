@@ -88,11 +88,14 @@ try {
   await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceReplay.state().atlasRegions);
   await page.locator('[data-panel="config"]').click();
   for(const [d,min,max] of [[450,.94,1],[285,.3,.5],[135,0,.001],[500,.99,1]]){
-    await page.locator("#v20-cena").evaluate((f,d)=>f.contentWindow.emergenceAmbiente.inspecionar(d),d);
+    await page.locator("#v20-cena").evaluate((f,d)=>f.contentWindow.emergenceAmbiente.inspecionar(d,d===285),d);
     await page.waitForFunction(([d,min,max])=>{
       const s=document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado();
       return Math.abs(s.distancia_mm-d)<1 && s.opacidade>=min && s.opacidade<=max;
     },[d,min,max]);
+    const {atlas}=await estadoCamera();
+    assert.ok(atlas.original && atlas.ocupacao>0 && atlas.ocupacao<=.970001,JSON.stringify(atlas));
+    console.log("MEDIDAS="+JSON.stringify(atlas));
     if(d===285||d===135){
       await page.locator("#v18-close").click();
       await page.waitForTimeout(550);

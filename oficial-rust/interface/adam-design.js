@@ -89,7 +89,12 @@ export function vestir(T,raiz,corpo,chao){
   const V=(...args)=>new T.Vector3(...args);
   const cabeca=new T.Group();grupo.add(cabeca);
   for(const m of grupo.children.slice(inicioCabeca,-1))cabeca.add(m);
-  cabeca.scale.set(1.02,1.17,1.11);cabeca.position.y=1;
+  grupo.userData.ajustarCabeca=raios=>{
+    cabeca.scale.set(raios.x/(65*1.16),raios.y/(65*.91),raios.z/65);
+    cabeca.position.y=25-22*cabeca.scale.y;
+    return {x:82*cabeca.scale.x,y:25-5*cabeca.scale.y};
+  };
+  grupo.userData.ajustarCabeca(new T.Vector3(60,64,70));
   disco(0,-270,-35,28,286,junta,"x");
   for(const s of [-1,1]){
     const inicio=grupo.children.length;

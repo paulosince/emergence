@@ -1,6 +1,6 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=14";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=15";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
-import {mapaSdom} from "./adam-atlas.js?v=14";
+import {mapaSdom} from "./adam-atlas.js?v=15";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,new URL("../../bancada-v20/",import.meta.url)));
@@ -137,7 +137,7 @@ export async function createScene(placeholder) {
           camera.position.add(target.clone().sub(ctrl.target));ctrl.target.copy(target);camera.lookAt(ctrl.target);
         }
       }
-      atlas.vistaTecnica(ambiente?.tecnico??false);atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
+      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d,frame);
@@ -240,8 +240,8 @@ export async function createScene(placeholder) {
     }
   });}
   if(ambiente) window.emergenceAmbiente=Object.freeze({
-    estado:()=>({...ambiente.estado(),direcao:camera.getWorldDirection(new THREE.Vector3()).toArray()}),
-    inspecionar:(d=285)=>{if(atlasActive&&Number.isFinite(d)){overview=false;nascimento?.releaseCamera();ambiente.inspecionar(Math.max(1,d));schedule();}},
+    estado:()=>({...ambiente.estado(),atlas:atlas?.medidas(),direcao:camera.getWorldDirection(new THREE.Vector3()).toArray()}),
+    inspecionar:(d=285,perfil=false)=>{if(atlasActive&&Number.isFinite(d)){overview=false;nascimento?.releaseCamera();ambiente.inspecionar(Math.max(1,d),perfil);schedule();}},
     retrato:(perfil=false)=>{if(atlasActive){overview=false;nascimento?.releaseCamera();ambiente.retrato(perfil);schedule();}},
     alternar:()=>{ambiente.alternar();schedule();},
     irParaSala:()=>{if(atlasActive)focus("sala");}
@@ -278,7 +278,7 @@ export async function createScene(placeholder) {
       }
       replayLabels.concat(nucleiLabels).forEach(r=>{r.oculto=true;});
       atlasActive=true;
-      if(!atlas){atlas=mapaSdom(THREE,v,data,cochlearReference);facetarRegioes(THREE,atlas.group,data);}
+      if(!atlas){atlas=mapaSdom(THREE,v,data,cochlearReference,ambiente);facetarRegioes(THREE,atlas.group,data);}
       atlas.setVisible(true);focus("geral");
     },
     setIntegral(registro,criar){
