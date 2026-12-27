@@ -1,6 +1,6 @@
 import {criarAmbienteAdam} from "./adam-ambiente.js?v=12";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
-import {mapaSdom} from "../../bancada-v20/mapa-sdom.js?v=coclea19";
+import {mapaSdom} from "./adam-atlas.js?v=1";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,new URL("../../bancada-v20/",import.meta.url)));
@@ -240,7 +240,7 @@ export async function createScene(placeholder) {
     }
   });}
   if(ambiente) window.emergenceAmbiente=Object.freeze({
-    estado:()=>ambiente.estado(),
+    estado:()=>({...ambiente.estado(),direcao:camera.getWorldDirection(new THREE.Vector3()).toArray()}),
     inspecionar:(d=285)=>{if(atlasActive&&Number.isFinite(d)){overview=false;nascimento?.releaseCamera();ambiente.inspecionar(Math.max(1,d));schedule();}},
     retrato:(perfil=false)=>{if(atlasActive){overview=false;nascimento?.releaseCamera();ambiente.retrato(perfil);schedule();}},
     alternar:()=>{ambiente.alternar();schedule();},
@@ -248,7 +248,7 @@ export async function createScene(placeholder) {
   });
   ctrl.addEventListener("change",schedule);
   ctrl.addEventListener("start",()=>{overview=false;follow=null;nascimento?.releaseCamera();});
-  new ResizeObserver(()=>{v.tamanho();if(overview){if(atlasActive)atlas.focus(atlasFocus);else fitBothNuclei();}schedule();}).observe(palco);
+  new ResizeObserver(()=>{v.tamanho();if(overview&&!atlasActive)fitBothNuclei();schedule();}).observe(palco);
   v.tamanho();focus("geral");
   function enquadrarV204(lado){
     const f=atlas?.regioesFeixe?.[lado];if(!f)return;
@@ -284,7 +284,7 @@ export async function createScene(placeholder) {
     setIntegral(registro,criar){
       if(!atlasActive||!atlas)throw Error("Atlas indisponível");
       integral?.dispose();integral=criar(THREE,atlas.group,registro,atlas.regioesFeixe,on=>atlas.setLayer("cpro",on));
-      enquadrarV204(0);schedule();
+      schedule();
     },
     modoIntegral(interno){integral?.mostrarTrilhas(interno);atlas?.inspecionarCoclea(interno);schedule();},
     mostrarOuvidoIntegral(lado){integral?.setOuvido(lado);if(lado===null)focus("geral");else enquadrarV204(lado);schedule();},

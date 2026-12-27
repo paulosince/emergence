@@ -49,12 +49,27 @@ try {
   await page.frameLocator("#v20-cena").locator("canvas").first().waitFor({state:"attached",timeout:20000});
   const v20Base=await page.locator("#v20-cena").evaluate(f=>f.contentDocument.baseURI);
   assert.ok(v20Base.endsWith("/bancada-v20/"),v20Base);
-  await page.screenshot({path:"/tmp/emergence-interface-cena.png"});
+  const cena=page.locator("#v20-cena");
+  await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceAmbiente?.estado().ativo,null,{timeout:60000});
+  const estadoCamera=()=>cena.evaluate(f=>f.contentWindow.emergenceAmbiente.estado());
+  const inicial=await estadoCamera();
+  const dev=await context.newCDPSession(page);
+  const toque=(type,d)=>dev.send("Input.dispatchTouchEvent",{type,touchPoints:d?[{x:195-d,y:380,id:1},{x:195+d,y:380,id:2}]:[]});
+  await toque("touchStart",65);
+  for(const d of [72,80,90,100])await toque("touchMove",d);
+  await toque("touchEnd",0);
+  await page.waitForFunction(d=>document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado().distancia_mm<d*.95,inicial.distancia_mm);
+  await page.setViewportSize({width:390,height:820});
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:"/tmp/emergence-interface-cena.png",timeout:60000});
   await page.waitForFunction(() => {
     const w=document.querySelector("#v20-cena")?.contentWindow;
     return !!w?.emergenceAmbiente && !!w?.emergenceReplay?.state()?.atlasAvailable;
   },null,{timeout:60000});
   await page.locator('[data-panel="config"]').click();
+  const depois=await estadoCamera();
+  assert.ok(depois.distancia_mm<inicial.distancia_mm*.95 && depois.direcao[2]>0,"Pinça preserva zoom e frente");
+  assert.ok(await cena.evaluate(f=>f.contentWindow.emergenceReplay.state().atlasRegions));
   const botaoSala=page.getByRole("button",{name:"Sala e Adam"});
   await botaoSala.waitFor({state:"visible",timeout:10000});
   await page.getByRole("button",{name:"Adam",exact:true}).click();

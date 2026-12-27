@@ -168,7 +168,7 @@ async function syncSharedDataset(){
   if(!api?.selectView)return;
   const restaurar=restaurarCena;restaurarCena=null;
   try{
-    await api.selectView(choice);
+    if(!api.state()?.atlasAvailable)await api.selectView(choice);
     if(restaurar&&api.version()===restaurar.versao){
       if(restaurar.source==="auditivo-sem-guia")await api.choose(restaurar.source);
       if(Number.isFinite(restaurar.time))api.seek(restaurar.time);
@@ -190,7 +190,7 @@ const paginaCanonica=new URL("./",fonteCanonica);
 paginaCanonica.pathname=paginaCanonica.pathname.replace(/bancada-v20\/$/,"");
 let consultaCena=null,ultimaConsulta=0,restaurarCena=null;
 function atualizarCenaSeParada(){
-  if(!replay.hasAttribute("src"))return;
+  if(!replay.hasAttribute("src")||document.body.dataset.view==="main")return;
   const atual=new URL(replay.src), nova=new URL(replay.dataset.src,location.href);
   if(atual.searchParams.get("v")===nova.searchParams.get("v"))return;
   const api=replay.contentWindow?.emergenceReplay;

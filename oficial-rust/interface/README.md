@@ -19,3 +19,5 @@ Na carenagem, a cabeça ampliada, a postura dos braços, o visor, as lentes, as 
 O perfil ilustrativo usa apenas o apoio dianteiro, recolhido sob o casco. A vista técnica conserva os dois apoios da geometria Rust. O visor usa uma textura curva e o peito tem uma cavidade para o reator.
 
 A opacidade da cabeça varia suavemente entre 145 e 475 mm do centro visual da cabeça. O visor perde opacidade primeiro. O acabamento das regiões mistura 56% da normal da face à normal suave, sem mover os vértices do atlas.
+
+Na vista Rust as regiões do atlas são ampliadas em 22% no eixo lateral, 3% na altura e 6% na profundidade em torno de (0, 19, −2) mm. Os microfones visuais ficam nas tampas laterais. As coordenadas dos registros, os feixes, o core e a escala de inspeção das unidades permanecem históricos. O enquadramento de ouvido é manual.
