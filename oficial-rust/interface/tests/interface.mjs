@@ -74,7 +74,6 @@ try {
     return n;
   },captura.toString("base64"));
   assert.ok(pixels>600,"A área da cena precisa conter geometria visível; pixels="+pixels);
-  if(process.env.CAPTURAR_VISUAL==="1")console.log("ADAM_SCREENSHOT="+captura.toString("base64"));
   const antes=estado.distancia_mm;
   await page.mouse.move(195,420);await page.mouse.wheel(0,-320);
   await page.waitForFunction(d=>{

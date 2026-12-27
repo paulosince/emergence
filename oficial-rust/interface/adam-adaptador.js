@@ -1,4 +1,4 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=1";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=2";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
 import {mapaSdom} from "../../bancada-v20/mapa-sdom.js?v=coclea19";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
@@ -188,8 +188,8 @@ export async function createScene(placeholder) {
   }
   function focus(name){
     nascimento?.releaseCamera();
-    if(localGrowth){focusGrowthFixture();return;}
     if(atlasActive&&name==="sala"&&ambiente){overview=false;ambiente.enquadrar();schedule();return;}
+    if(localGrowth){focusGrowthFixture();return;}
     if(atlasActive){overview=true;atlasFocus=name==="tronco"?"tronco":"mapa";atlas.focus(atlasFocus);schedule();return;}
     overview=name!=="sala";
     if(overview)fitBothNuclei();
