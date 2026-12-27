@@ -2,6 +2,7 @@
 
 Esta árvore separa a nova implementação das bancadas e interfaces históricas.
 
+- [Arquitetura e padrões](ARQUITETURA-E-PADROES.md)
 - [Core](backend/core/README.md)
 - [Página da nova interface](interface/index.html)
 - [Decisão sobre espaço e tempo](DECISAO-UNIVERSO.md)

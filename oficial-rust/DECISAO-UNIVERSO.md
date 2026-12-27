@@ -6,7 +6,7 @@
 - Espaço discreto: voxel cúbico de **1 picômetro de lado**. O voxel é a menor unidade espacial do modelo; não existem frações de voxel no universo.
 - Tempo discreto: **1 femtossegundo por instante**. Não existem instantes intermediários no modelo.
 - Representação inteira: a primeira implementação usa coordenadas `i64` e instante `u128`; limites e endereçamento global das coordenadas permanecem em discussão. Verificar operações e comunicar capacidade esgotada.
-- Réguas e relógios comuns convertem escalas de trabalho para as unidades fundamentais; leituras expõem o resto e não arredondam silenciosamente.
+- Réguas e relógios comuns convertem escalas de trabalho para as unidades fundamentais. As primitivas atuais expõem o resto; apresentação pode arredondar automaticamente sem alterar o estado. Política de arredondamento que afete configuração ou dinâmica deve ser definida e rastreável conforme o experimento. [Arquitetura e padrões](ARQUITETURA-E-PADROES.md).
 - Consultas e descrições compactas podem usar escalas maiores, desde que preservem as decisões do universo discreto. O índice de busca não é a ocupação e não pode descartar interação possível.
 - Estrutura separada das implementações e interfaces históricas. A interface oficial nova será uma camada de observação separada do backend.
 
