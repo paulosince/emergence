@@ -1,4 +1,4 @@
-use emergence_core::jarbas::sdom::parametros::*;
+use emergence_core::adam::sdom::parametros::*;
 use emergence_core::{Duracao, UnidadeTemporal};
 #[test]
 fn conversoes_mantem_grandezas_fisicas_e_nao_ticks_antigos() {

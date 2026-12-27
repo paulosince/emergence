@@ -1,4 +1,4 @@
-//! Bancada instrumental da Uint de Jarbas no relógio de um universo.
+//! Bancada instrumental da Uint de Adam no relógio de um universo.
 //! Esta estrutura não implementa o robô, a constituição nem uma agenda geral.
 use std::collections::BTreeMap;
 use crate::{Duracao, ErroRelogio, Instante, Universo, Voxel};

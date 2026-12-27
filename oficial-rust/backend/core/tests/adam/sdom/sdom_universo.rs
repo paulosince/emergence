@@ -1,7 +1,7 @@
 use emergence_core::{Duracao, ErroRelogio, Instante, Voxel};
-use emergence_core::jarbas::sdom::ensaio::EnsaioSdom as Universo;
-use emergence_core::jarbas::sdom::ensaio::ErroUint;
-use emergence_core::jarbas::sdom::integracao::{Arrival, Config, Fault};
+use emergence_core::adam::sdom::ensaio::EnsaioSdom as Universo;
+use emergence_core::adam::sdom::ensaio::ErroUint;
+use emergence_core::adam::sdom::integracao::{Arrival, Config, Fault};
 
 fn incidencia(id: u64, at: u128, duration: u128) -> Arrival {
     Arrival { id, origin: id, emission: id, branch: id, at, duration, magnitude: 1 }

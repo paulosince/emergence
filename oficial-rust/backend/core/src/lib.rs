@@ -4,7 +4,7 @@
 
 pub mod espaco;
 pub mod medidas;
-pub mod jarbas;
+pub mod adam;
 pub mod tempo;
 pub mod universo;
 
