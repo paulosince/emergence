@@ -43,7 +43,8 @@ export function vestir(T,raiz,corpo,chao){
   caixa(0,-296,0,183,44,168,20,junta);
   disco(0,-67,0,30,7,junta);
   bola(0,-48,0,25,pneu).scale.y=1.26;
-  // Perfil da cúpula do atlas, com uma borda arredondada na base.
+  // Cúpula de apresentação ampliada para o retrato.
+  const inicioCabeca=grupo.children.length;
   bola(0,22,0,65,porcelana).scale.set(1.16,.91,1);
   caixa(0,20,-50,126,73,46,22,junta);
   caixa(0,20,-53,122,69,45,21,vidro);
@@ -54,8 +55,12 @@ export function vestir(T,raiz,corpo,chao){
     m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),vetor.normalize());return m;
   }
   const V=(...args)=>new T.Vector3(...args);
+  const cabeca=new T.Group();grupo.add(cabeca);
+  for(const m of grupo.children.slice(inicioCabeca,-1))cabeca.add(m);
+  cabeca.scale.setScalar(1.11);cabeca.position.y=1;
   disco(0,-270,-35,28,286,junta,"x");
   for(const s of [-1,1]){
+    const inicio=grupo.children.length;
     const x=28*s;
     for(const [z,r,m] of [[-76,15,verde],[-78,13,junta],[-80,11,iris],[-82,7,vidro]])
       disco(x,13,z,r,2.3,m,"z");
@@ -64,9 +69,10 @@ export function vestir(T,raiz,corpo,chao){
     colocar(new T.TubeGeometry(arco,20,2,8,false),luz,0,0,0);
     for(const t of [0,1])bola(...arco.getPoint(t).toArray(),2,luz);
     disco(s*72,17,0,24,11,verde,"x");disco(s*79,17,0,16,6,ouro,"x");
+    for(const m of grupo.children.slice(inicio))cabeca.add(m);
     const p=corpo.getObjectByName(s<0?"roda_esquerda":"roda_direita").position;
     const {y,z}=p;
-    disco(s*116,y,z,40,39,verde,"x");
+    disco(s*110,y,z,46,54,verde,"x");
     disco(p.x,y,z,75,43,pneu,"x");
     for(const d of [-19,19])colocar(new T.TorusGeometry(68,6.8,12,64),pneu,p.x+d,y,z).rotation.y=Math.PI/2;
     for(const [d,r,mat] of [[22,60,junta],[24,53,verde],[27,16,ouro]])
@@ -95,8 +101,8 @@ export function vestir(T,raiz,corpo,chao){
   }
   for(const p of corpo.children.filter(o=>o.name.startsWith("rodinha"))){
     const {y,z}=p.position;
-    ligar(V(0,-285,Math.sign(z)*55),V(0,y+15,z),14,junta);
-    disco(0,y+15,z,23,16,verde);bola(0,y,z,20,pneu);
+    caixa(0,y+13,z*.69,45,26,Math.abs(z)*.72,8,junta);
+    disco(0,y+10,z,22,13,verde);bola(0,y,z,20,pneu);
   }
   // Reator decorativo segmentado.
   disco(0,-139,-103,23,9,ouro,"z");disco(0,-139,-108,21,3,junta,"z");
@@ -114,5 +120,6 @@ export function vestir(T,raiz,corpo,chao){
   const sombra=colocar(new T.PlaneGeometry(550,440),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false}),0,chao+2,-38);
   sombra.rotation.x=-Math.PI/2;
   const recorte=new T.DirectionalLight(0xbbeaff,1.5);recorte.position.set(-350,200,350);grupo.add(recorte);
+  const frente=new T.DirectionalLight(0xffedd5,.95);frente.position.set(220,150,-380);grupo.add(frente);
   return grupo;
 }
