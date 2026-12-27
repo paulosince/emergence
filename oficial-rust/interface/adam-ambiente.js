@@ -157,7 +157,8 @@ export async function criarAmbienteAdam(T,v) {
   const centro=new T.Vector3(0,25,0);
   let distancia=0,ativo=false,opacidade=0;
   function inspecionar(d){
-    const direcao=camera.position.clone().sub(ctrl.target).normalize();
+    tecnico=false;
+    const direcao=new T.Vector3(.58,.45,-1).normalize();
     ctrl.target.copy(centro);camera.position.copy(centro).addScaledVector(direcao,d);ctrl.update();
   }
   function atualizar(atlasAtivo){

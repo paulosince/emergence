@@ -205,7 +205,13 @@ function renderPanel(key){
         modo.textContent=en?"Technical view":"Vista técnica";
         modo.setAttribute("aria-pressed",String(ambiente.estado().tecnico));
         modo.onclick=()=>{ambiente.alternar();modo.setAttribute("aria-pressed",String(ambiente.estado().tecnico));};
-        row.append(retrato,verSala,modo);
+        const cerebro=document.createElement("button");
+        cerebro.type="button";cerebro.textContent=en?"Brain":"Cérebro";
+        cerebro.onclick=()=>{
+          api.setAtlasRegions(true);paintRegions(api.state());
+          ambiente.inspecionar();document.querySelector("#v18-close").click();
+        };
+        row.append(retrato,cerebro,verSala,modo);
       }
       sec.append(row);sheetContent.append(sec);
       if(["v20.4","v20.5"].includes(api.version())){

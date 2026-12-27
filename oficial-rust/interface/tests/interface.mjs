@@ -67,6 +67,9 @@ try {
   await page.screenshot({path:"/tmp/emergence-interface-perfil.png"});
   assert.equal(await page.frameLocator("#v20-cena").getByText(/Núcleo coclear E/).first().isVisible(),false,"Legenda cobre o rosto");
   await page.locator('[data-panel="config"]').click();
+  await page.getByRole("button",{name:"Cérebro",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceReplay.state().atlasRegions);
+  await page.locator('[data-panel="config"]').click();
   for(const [d,min,max] of [[450,.94,1],[285,.3,.5],[135,0,.001],[500,.99,1]]){
     await page.locator("#v20-cena").evaluate((f,d)=>f.contentWindow.emergenceAmbiente.inspecionar(d),d);
     await page.waitForFunction(([d,min,max])=>{
