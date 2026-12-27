@@ -58,7 +58,12 @@ try {
   await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado().design);
   await page.waitForTimeout(650);
   await page.screenshot({path:"/tmp/emergence-interface-adam.png"});
-  if(process.env.GITHUB_ACTIONS)console.log("PREVIEW="+(await page.screenshot({type:"jpeg",quality:80})).toString("base64"));
+  const foto=async()=> (await page.screenshot({type:"jpeg",quality:83,clip:{x:0,y:185,width:390,height:450}})).toString("base64");
+  console.log("PREVIEW="+await foto());
+  await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.retrato(true));
+  await page.waitForTimeout(550);
+  await page.screenshot({path:"/tmp/emergence-interface-perfil.png"});
+  console.log("PERFIL="+await foto());
   assert.equal(await page.frameLocator("#v20-cena").getByText(/Núcleo coclear E/).first().isVisible(),false,"Legenda cobre o rosto");
   await page.locator('[data-panel="config"]').click();
   await botaoSala.click();

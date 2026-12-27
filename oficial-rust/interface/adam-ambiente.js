@@ -1,4 +1,4 @@
-import {vestir} from "./adam-design.js?v=4";
+import {vestir} from "./adam-design.js?v=5";
 // Ambiente de observação na interface Rust. Não alimenta o motor nem altera replays.
 const PM_POR_MM=1_000_000_000;
 function mm(valor) {
@@ -147,10 +147,10 @@ export async function criarAmbienteAdam(T,v) {
   }
   const roupa=vestir(T,raiz,corpo,chao);
   let tecnico=false;
-  function retrato(){
+  function retrato(perfil=false){
     ctrl.target.set(0,-127,-48);
     const d=1.18*Math.max(440,440/camera.aspect)/(2*Math.tan(camera.fov*Math.PI/360));
-    camera.position.copy(ctrl.target).add(new T.Vector3(.48,.105,-1).normalize().multiplyScalar(Math.max(530,d)));
+    camera.position.copy(ctrl.target).add((perfil?new T.Vector3(1,0,0):new T.Vector3(.48,.105,-1)).normalize().multiplyScalar(Math.max(530,d)));
     ctrl.update();
   }
   const aviso=document.getElementById("ambiente-aviso");

@@ -20,35 +20,67 @@ export function vestir(T,raiz,corpo,chao){
   function bola(x,y,z,r,mat){return colocar(new T.SphereGeometry(r,32,20),mat,x,y,z)}
   // Seções transversais do casco, da base à gola. A última coluna
   // controla a abertura do painel marfim sobre o casco verde.
-  const secoes=[[-320,1,1,0],[-314,78,74,0],[-303,91,88,.09],[-281,95,96,.13],
-    [-238,99,99,.22],[-197,105,101,.35],[-168,114,103,.55],[-147,121,104,.86],
-    [-132,124,102,1.28],[-120,124,98,1.7],[-104,119,88,2.1],[-90,103,71,2.6],
-    [-77,74,52,Math.PI],[-68,35,32,Math.PI],[-68,0,0,Math.PI]];
-  function casco(painel,mat){
-    const coords=[],indices=[],n=80;
-    for(let i=0;i<secoes.length;i++){
-      const [y,w,d,lim]=secoes[i];
+  // Altura, largura, profundidade frontal, traseira e limite do painel.
+  const secoes=[[-319,1,55,-54,0],[-314,72,95,13,0],[-300,90,109,25,.09],
+    [-265,95,111,36,.15],[-218,100,110,52,.24],[-182,108,108,70,.37],
+    [-151,117,106,93,.65],[-134,122,103,108,1.12],[-124,123,100,113,1.65],
+    [-119,122,98,115,2.2],[-113,121,97,115,Math.PI],
+    [-98,113,83,96,Math.PI],[-79,79,56,60,Math.PI],[-68,35,34,34,Math.PI],[-67,0,0,0,Math.PI]];
+  const linhas=secoes[0].map((_,k)=>new T.SplineCurve(secoes.map((p,i)=>new T.Vector2(i,p[k]))));
+  const amostras=Array.from({length:141},(_,i)=>linhas.map(l=>l.getPoint(i/140).y));
+  function casco(a,b,mat,n){
+    const coords=[],indices=[];
+    for(const [i,[y,w,f,tr,lim]] of amostras.entries()){
       for(let j=0;j<=n;j++){
-        const t=(2*j/n-1)*(painel?lim:Math.PI),r=painel?1.018:1;
-        coords.push(r*w*Math.sin(t),y,-r*d*Math.cos(t));
-        const a=i*(n+1)+j;
-        if(i&&j)indices.push(a-n-2,a-1,a,a-n-2,a,a-n-1);
+        const u=a+(b-a)*j/n, borda=T.MathUtils.clamp(lim,0,Math.PI);
+        const t=u<=1?u*borda:borda+(u-1)*(Math.PI-borda);
+        const sulco=Math.min(1,Math.abs(u-1)*16)*Math.min(1,borda*5,(Math.PI-borda)*5);
+        const x=(w+2*sulco)*Math.sin(t);
+        let z=(tr-f)/2-((tr+f)/2+2*sulco)*Math.cos(t);
+        // Cavidade circular inclinada com o peito.
+        const r=Math.hypot(x,y+143);
+        if(z<0&&r<27)z=T.MathUtils.lerp(-94+.18*(y+143),z,T.MathUtils.smoothstep(r,21,27));
+        coords.push(x,y,z);
+        const k=i*(n+1)+j;
+        if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
       }
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.Float32BufferAttribute(coords,3));
-    geo.setIndex(indices);geo.computeVertexNormals();colocar(geo,mat,0,0,0);
+    geo.setIndex(indices);geo.computeVertexNormals();
+    const m=colocar(geo,mat,0,0,0);
+    const espelho=m.clone();espelho.scale.x=-1;grupo.add(espelho);
   }
-  casco(false,verde);casco(true,porcelana);
-  caixa(0,-296,0,183,44,168,20,junta);
+  casco(0,.987,porcelana,80);casco(.987,1.013,junta,4);casco(1.013,2,verde,52);
   disco(0,-67,0,30,7,junta);
   bola(0,-48,0,25,pneu).scale.y=1.26;
   // Cúpula de apresentação ampliada para o retrato.
   const inicioCabeca=grupo.children.length;
-  bola(0,22,0,65,porcelana).scale.set(1.16,.91,1);
-  caixa(0,20,-50,126,73,46,22,junta);
-  caixa(0,20,-53,122,69,45,21,vidro);
-  const iris=acabamento(0x125580,.32,.16),aco=acabamento(0xb7b9b5,.52);
+  // Visor e óptica seguem a superfície elipsoidal, inclusive em perfil.
+  const tela=document.createElement("canvas");tela.width=1024;tela.height=824;
+  const ctxFace=tela.getContext("2d");ctxFace.translate(512,412);ctxFace.scale(-6,-6);
+  function ret(w,h,r,cor){
+    ctxFace.fillStyle=cor;ctxFace.beginPath();ctxFace.roundRect(-w/2,-h/2,w,h,r);ctxFace.fill();
+  }
+  function ponto(x,y,r,cor){
+    ctxFace.fillStyle=cor;ctxFace.beginPath();ctxFace.arc(x,y,r,0,Math.PI*2);ctxFace.fill();
+  }
+  ret(124,72,26,"#292928");ret(121,69,25,"#081319");
+  for(const s of [-1,1]){
+    const x=28*s;
+    for(const [r,cor] of [[15,"#425f5a"],[14,"#0a161c"],[12,"#977448"],[11,"#07172a"],[9,"#18426a"],[7,"#030c16"]])ponto(x,-7,r,cor);
+    ponto(x+3,-2,1.8,"#ffffff");ponto(x-4,-11,1,"#9feaff");
+    ctxFace.strokeStyle="#9affd5";ctxFace.lineWidth=4;ctxFace.lineCap="round";
+    ctxFace.shadowColor="#57efaa";ctxFace.shadowBlur=26;
+    ctxFace.beginPath();ctxFace.moveTo(x-12,16);ctxFace.quadraticCurveTo(x,23,x+12,16);ctxFace.stroke();ctxFace.shadowBlur=0;
+  }
+  const textura=new T.CanvasTexture(tela);textura.colorSpace=T.SRGBColorSpace;
+  const cab=bola(0,22,0,65,porcelana);cab.scale.set(1.16,.91,1);
+  const face=new T.SphereGeometry(65.2,96,64,Math.PI,Math.PI);
+  const {position,uv}=face.attributes;
+  for(let i=0;i<position.count;i++)uv.setXY(i,.5-position.getX(i)*1.16*6/1024,.5+position.getY(i)*.91*6/824);
+  colocar(face,new T.MeshBasicMaterial({map:textura,alphaTest:.5}),0,22,0).scale.copy(cab.scale);
+  const aco=acabamento(0xb7b9b5,.52);
   function ligar(a,b,r,mat){
     const vetor=b.clone().sub(a),meio=a.clone().lerp(b,.5);
     const m=colocar(new T.CylinderGeometry(r,r,vetor.length(),24),mat,...meio.toArray());
@@ -61,13 +93,6 @@ export function vestir(T,raiz,corpo,chao){
   disco(0,-270,-35,28,286,junta,"x");
   for(const s of [-1,1]){
     const inicio=grupo.children.length;
-    const x=28*s;
-    for(const [z,r,m] of [[-76,15,verde],[-78,13,junta],[-80,11,iris],[-82,7,vidro]])
-      disco(x,13,z,r,2.3,m,"z");
-    bola(x+3,18,-84,1.6,brilho);bola(x-4,10,-84,.8,luz);
-    const arco=new T.QuadraticBezierCurve3(V(x-12,35,-76),V(x,42,-76),V(x+12,35,-76));
-    colocar(new T.TubeGeometry(arco,20,2,8,false),luz,0,0,0);
-    for(const t of [0,1])bola(...arco.getPoint(t).toArray(),2,luz);
     disco(s*72,17,0,24,11,verde,"x");disco(s*79,17,0,16,6,ouro,"x");
     for(const m of grupo.children.slice(inicio))cabeca.add(m);
     const p=corpo.getObjectByName(s<0?"roda_esquerda":"roda_direita").position;
@@ -99,20 +124,26 @@ export function vestir(T,raiz,corpo,chao){
       bola(...meio.toArray(),5,porcelana);ligar(meio,ponta,5,porcelana);bola(...ponta.toArray(),5,porcelana);
     }
   }
-  for(const p of corpo.children.filter(o=>o.name.startsWith("rodinha"))){
-    const {y,z}=p.position;
+  for(const p of corpo.children.filter(o=>o.name==="rodinha_frontal")){
+    const y=chao+22,z=-111;
     caixa(0,y+13,z*.69,45,26,Math.abs(z)*.72,8,junta);
     disco(0,y+10,z,22,13,verde);bola(0,y,z,20,pneu);
   }
   // Reator decorativo segmentado.
-  disco(0,-139,-103,23,9,ouro,"z");disco(0,-139,-108,21,3,junta,"z");
-  for(let i=0;i<24;i++)colocar(new T.RingGeometry(14,17,5,1,i*Math.PI/12,.20),luz,0,-139,-110).rotation.y=Math.PI;
-  disco(0,-139,-110,12,2,aco,"z");disco(0,-139,-112,10,2,luz,"z");
-  bola(0,-139,-113,8,brilho).scale.z=.26;
+  const reator=new T.Group();
+  reator.position.set(0,-143,-94);reator.rotation.x=Math.atan(.18);
+  const primeiro=grupo.children.length;
+  disco(0,0,-4,22,9,junta,"z");
+  colocar(new T.TorusGeometry(21,1.45,10,64),ouro,0,0,-9);
+  for(let i=0;i<24;i++)colocar(new T.RingGeometry(14,17,5,1,i*Math.PI/12,.20),luz,0,0,-9).rotation.y=Math.PI;
+  disco(0,0,-9,12,1,aco,"z");disco(0,0,-10,10,1,luz,"z");
+  disco(0,0,-10.6,7,.5,brilho,"z");
+  for(const m of grupo.children.slice(primeiro))reator.add(m);
+  grupo.add(reator);
   const placa=document.createElement("canvas");placa.width=256;placa.height=64;
   const tinta=placa.getContext("2d");tinta.font="bold 54px sans-serif";tinta.fillStyle="#b78235";tinta.fillText("A D A M",8,53);
   const mapa=new T.CanvasTexture(placa);mapa.colorSpace=T.SRGBColorSpace;
-  const marca=colocar(new T.PlaneGeometry(40,10),new T.MeshBasicMaterial({map:mapa,transparent:true}),-39,-112,-92);
+  const marca=colocar(new T.PlaneGeometry(40,10),new T.MeshBasicMaterial({map:mapa,transparent:true}),-39,-112,-96);
   marca.rotation.set(.56,Math.PI+.28,0,"YXZ");
   const cv=document.createElement("canvas");cv.width=cv.height=128;
   const ctx=cv.getContext("2d"),g=ctx.createRadialGradient(64,64,0,64,64,64);
