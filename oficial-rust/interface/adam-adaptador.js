@@ -1,4 +1,4 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=5";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=6";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
 import {mapaSdom} from "../../bancada-v20/mapa-sdom.js?v=coclea19";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";

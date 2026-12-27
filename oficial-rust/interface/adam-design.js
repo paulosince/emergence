@@ -35,7 +35,11 @@ export function vestir(T,raiz,corpo,chao){
   disco(0,-22,-2,42,5,verde).scale.z=1.16;
   caixa(0,20,-51,101,61,41,20,junta);
   caixa(0,20,-55,97,56,39,19,vidro);
+  disco(0,-270,-35,29,282,junta,"x");
   for(const s of [-1,1]){
+    disco(s*54,9,0,15,8,verde,"x");
+    disco(s*59,9,0,10,3,ouro,"x");
+    disco(s*115,-270,-35,42,34,verde,"x");
     const olho=corpo.getObjectByName(s<0?"olho_esquerdo":"olho_direito").position;
     caixa(olho.x,olho.y,-75,13,24,5,2.5,luz);
     caixa(olho.x+2,olho.y+6,-78,5,6,1,0.5,brilho);
@@ -51,7 +55,7 @@ export function vestir(T,raiz,corpo,chao){
     const lado=s<0?"esquerdo":"direito";
     const a=corpo.getObjectByName("braco_"+lado).position,b=corpo.getObjectByName("antebraco_"+lado).position;
     const h=corpo.getObjectByName(s<0?"mao_esquerda":"mao_direita").position;
-    const l=colocar(new T.CapsuleGeometry(18,91,8,24),junta,s*109,a.y+60,-68);
+    const l=colocar(new T.CapsuleGeometry(19,117,8,24),junta,s*103,a.y+60,-62);
     l.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(s*55,0,-55).normalize());
     bola(a.x,a.y+60,a.z,29,verde);
     disco(a.x+s*24,a.y+60,a.z,16,7,ouro,"x");

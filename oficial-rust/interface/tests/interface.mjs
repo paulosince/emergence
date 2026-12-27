@@ -58,7 +58,7 @@ try {
   await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado().design);
   await page.waitForTimeout(650);
   await page.screenshot({path:"/tmp/emergence-interface-adam.png"});
-  console.log("PREVIEW="+(await page.screenshot({type:"jpeg",quality:62})).toString("base64"));
+  assert.equal(await page.frameLocator("#v20-cena").getByText(/Núcleo coclear E/).first().isVisible(),false,"Legenda cobre o rosto");
   await page.locator('[data-panel="config"]').click();
   await botaoSala.click();
   await page.locator("#v18-close").click();
