@@ -1,9 +1,9 @@
 //! Comparação localizada: componente de auditoria em ticks de 1 ns versus
 //! componente oficial em fs. Não demonstra equivalência do motor integrado.
-#[path = "../../../../auditoria/nucleo-local/uint.rs"]
+#[path = "../../../../../../auditoria/nucleo-local/uint.rs"]
 mod referencia;
 
-use emergence_core::sdom::integracao as nova;
+use emergence_core::jarbas::sdom::integracao as nova;
 const FS_POR_NS: u128 = 1_000_000;
 
 fn antiga(id: u64, t: u64, duracao: u64) -> referencia::Arrival {

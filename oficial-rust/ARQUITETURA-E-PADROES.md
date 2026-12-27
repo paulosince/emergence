@@ -37,6 +37,12 @@ A divisão abaixo não impõe uma pilha nem diz que todos os caminhos passam por
 
 Utrd é fronteira importante entre transdução e domínio. Sua localização operacional e sua relação exata com o processo de constituição devem ser conciliadas com as decisões científicas; não duplicar mecanismos nem presumir que a Utrd já pertença a um Sdom constituído.
 
+### Jarbas · organização do primeiro robô
+
+**Decisão de Paulo:** o primeiro robô chama-se **Jarbas**. Tudo que é específico do robô fica sob `backend/core/src/jarbas/`; dentro dessa área, tudo que pertence ao Sdom fica em `jarbas/sdom/`. Corpo e processos endógenos que não pertençam ao Sdom ficam fora dessa subpasta. Os testes específicos acompanham a mesma organização em `tests/jarbas/sdom/`.
+
+O universo, espaço, tempo e ferramentas comuns não pertencem ao robô e permanecem compartilhados. `corpo/` e `endogeno/` são espaços reservados, não mecanismos já implementados. Utrd, transdução e Pcrt exigem conciliação de fronteiras científicas; a existência de uma pasta não decide sua função ou pertencimento. A bancada `sdom/ensaio` usa um relógio do universo para testar a Uint, mas não contém um universo próprio do robô como premissa arquitetural.
+
 ### Paradigmas e escolhas
 
 - **Regras locais como transformações explícitas:** privilegiar funções com entradas e saídas claras; quando adequadas, funções puras facilitam comparação e teste.
@@ -151,7 +157,7 @@ Essa árvore descreve responsabilidades; a divisão concreta de arquivos/módulo
 
 ## 10. Estado atual e pendências
 
-O [core atual](backend/core/README.md) contém tipos espaciais e temporais, medidas e uma Uint instrumental ligada ao relógio, com bloqueio de certos prazos locais. O teste pareado cobre um traço; não demonstra equivalência global. Cadastro explícito e entrega manual de incidências não demonstram constituição autônoma.
+O [core atual](backend/core/README.md) contém tipos espaciais e temporais e medidas; na pasta de Jarbas, uma bancada de Sdom liga uma Uint instrumental ao relógio, com bloqueio de certos prazos locais. O teste pareado cobre um traço; não demonstra equivalência global. Cadastro explícito e entrega manual de incidências não demonstram constituição autônoma.
 
 Permanecem pendentes, entre outros: capacidade global e endereçamento; geometria e ocupação discreta; agenda geral e simultaneidade; física da sala; corpo e sentidos; fronteira operacional Utrd/Pcrt/Sdom; Upro, Ustr e suas relações; transdução e propagação; políticas numéricas específicas; conexão da interface. O documento não autoriza presumir esses mecanismos como concluídos.
 
