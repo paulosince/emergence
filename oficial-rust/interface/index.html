@@ -15,7 +15,16 @@
 <script src="./opening.js?v=v20-coclea19-1" defer></script>
 <script type="module" src="./v18-controls.js?v=v20-adam-5"></script>
 <script src="./v19-results.js?v=1" defer></script>
-</head>
+<style>
+#glass .adam-play{display:flex;align-items:center;gap:13px;width:100%;padding:8px 15px 8px 8px;margin:14px 0;border:1px solid #85dbc443;border-radius:18px;background:linear-gradient(110deg,#16434c,#0b2439);color:#eff8ed;font:600 15px system-ui;cursor:pointer}
+.adam-play img{width:50px;height:50px;object-fit:cover;object-position:50% 12%;border-radius:12px}
+.adam-play small{margin-left:auto;color:#f5d273;white-space:nowrap}
+.adam-film{background:#091e31;color:white;padding:0;border:1px solid #ffffff26;border-radius:22px;width:min(90vw,43dvh,510px);overflow:hidden}
+.adam-film::backdrop{background:#020c19db;backdrop-filter:blur(10px)}
+.adam-film video{display:block;width:100%;max-height:76dvh;aspect-ratio:512/910;background:black}
+.adam-film form{display:flex;align-items:center;justify-content:space-between;padding:5px 10px 5px 18px;font:600 14px system-ui}
+.adam-film button{border:0;color:white;background:transparent;font-size:26px;width:44px;height:44px;cursor:pointer}
+</style></head>
 <body data-experiment="v20">
 <main id="scene">
   <iframe id="v18" title="Cóclea em luz · V18" src="./v18.html?embedded=1&amp;ui=5" inert></iframe>
@@ -88,6 +97,7 @@
     <section class="wrap content" aria-labelledby="spatial-title">
       <h2 class="row reveal" id="spatial-title" data-i="heading" style="--delay:1350ms">Audição</h2>
       <p class="row reveal spatial-note" data-i="intro" style="--delay:1830ms">Como o som se transforma em incidências no sistema.</p>
+      <button type="button" class="adam-play row reveal" style="--delay:2000ms" aria-haspopup="dialog"><img src="adam-capa.jpg" alt=""><span>Conheça o Adam</span><small>▶　0:04</small></button>
       <div class="row reveal experiment" style="--delay:2310ms">
         <label class="kicker" for="experiment" data-i="choose">Demonstração</label>
         <div class="select-wrap"><select id="experiment"><option value="v18" data-i="v18">V18 · Transdução sensorial</option><option value="v19" data-i="v19">V19 · Transdução representacional</option><option value="v20" selected data-i="v20">V20 · SDOM</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -149,6 +159,23 @@
     <button class="swipe" type="button" data-i="explore">Deslize para explorar</button>
   </footer>
 </div>
-</body>
+<dialog class="adam-film" aria-label="Adam">
+<form method="dialog"><span>ADAM</span><button aria-label="Fechar" autofocus>×</button></form>
+<video controls playsinline preload="none" poster="adam-capa.jpg" aria-label="Adam">
+<source src="adam.mp4" type="video/mp4"><source src="adam.webm" type="video/webm">
+</video></dialog>
+<script type="module">
+const play=document.querySelector(".adam-play"),film=document.querySelector(".adam-film"),video=film.querySelector("video");
+function idioma(){
+ const en=document.documentElement.lang.startsWith("en");
+ play.querySelector("span").textContent=en?"Meet Adam":"Conheça o Adam";
+ film.querySelector("button").ariaLabel=en?"Close":"Fechar";
+}
+idioma();
+new MutationObserver(idioma).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+play.onclick=()=>{film.showModal();video.currentTime=0;video.play().catch(()=>{});};
+film.onclose=()=>video.pause();
+film.onclick=e=>{if(e.target===film)film.close();};
+</script></body>
 </html>
 

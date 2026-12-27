@@ -23,6 +23,10 @@ try {
   assert.equal(await page.locator("#glass .wordmark .rust-engine").textContent(),"Rust engine");
   assert.equal(await page.locator("#scene-chrome .wordmark .rust-engine").textContent(),"Rust engine");
   assert.equal(await page.locator("#glass").evaluate(el=>getComputedStyle(el,"::before").backgroundColor),"rgba(7, 25, 47, 0.84)");
+  await page.locator(".adam-play").click();
+  await page.waitForFunction(()=>document.querySelector(".adam-film video").currentTime>0);
+  await page.locator(".adam-film button").click();
+  await page.waitForFunction(()=>document.querySelector(".adam-film video").paused);
   await old.screenshot({path:"/tmp/emergence-interface-anterior.png"});
   await page.screenshot({path:"/tmp/emergence-interface-rust.png"});
   await page.selectOption("#experiment","v18");
@@ -58,12 +62,9 @@ try {
   await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado().design);
   await page.waitForTimeout(650);
   await page.screenshot({path:"/tmp/emergence-interface-adam.png"});
-  const foto=async()=> (await page.screenshot({type:"jpeg",quality:83,clip:{x:0,y:185,width:390,height:450}})).toString("base64");
-  console.log("PREVIEW="+await foto());
   await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.retrato(true));
   await page.waitForTimeout(550);
   await page.screenshot({path:"/tmp/emergence-interface-perfil.png"});
-  console.log("PERFIL="+await foto());
   assert.equal(await page.frameLocator("#v20-cena").getByText(/Núcleo coclear E/).first().isVisible(),false,"Legenda cobre o rosto");
   await page.locator('[data-panel="config"]').click();
   await botaoSala.click();
