@@ -23,7 +23,9 @@ const format=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}
 let panel=null, opener=null, pending=false, frame=0, timer=0, scrubbing=false;
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 function paintRegions(s){
-  regions.hidden=!s?.atlasAvailable;
+  const legenda=document.querySelector(".adam-regions");
+  legenda.hidden=regions.hidden=!s?.atlasAvailable;
+  legenda.textContent=document.documentElement.lang==="en"?"Show Sdom regions":"Exibir regiões do Sdom";
   regions.disabled=!s?.atlasAvailable;
   if(s?.atlasAvailable)regions.setAttribute("aria-checked",String(s.atlasRegions));
 }
@@ -75,7 +77,7 @@ function syncLang(){
   const l=labels();
   footer.setAttribute("aria-label",l.title);
   const en=document.documentElement.lang==="en";
-  regions.setAttribute("aria-label",en?"Brain regions":"Regiões cerebrais");
+  regions.setAttribute("aria-label",en?"Show Sdom regions":"Exibir regiões do Sdom");
   regions.title=en?"Show or hide brain regions":"Exibir ou ocultar regiões cerebrais";
   for(const el of footer.querySelectorAll("[data-copy]"))set(el,l[el.dataset.copy]);
   seek.setAttribute("aria-label",l.progress);

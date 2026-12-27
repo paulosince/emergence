@@ -1,6 +1,6 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=12";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=14";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
-import {mapaSdom} from "./adam-atlas.js?v=1";
+import {mapaSdom} from "./adam-atlas.js?v=14";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
 const raw = async name => {
   const response=await fetch(new URL(name,new URL("../../bancada-v20/",import.meta.url)));
@@ -137,7 +137,7 @@ export async function createScene(placeholder) {
           camera.position.add(target.clone().sub(ctrl.target));ctrl.target.copy(target);camera.lookAt(ctrl.target);
         }
       }
-      atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
+      atlas.vistaTecnica(ambiente?.tecnico??false);atlas.update();atlas.marcarCriadoras(simClock*1000);growth?.update(simClock);pilot?.update(simClock);disputes?.update(simClock);
       const d=transduction;
       const frame=d&&simClock>0&&simClock<d.dur?Math.min(d.NF-1,Math.floor(simClock/d.FR)):-1;
       atlas.luzV18(d,frame);

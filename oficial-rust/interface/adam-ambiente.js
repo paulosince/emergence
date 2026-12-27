@@ -1,4 +1,4 @@
-import {vestir} from "./adam-design.js?v=7";
+import {vestir} from "./adam-design.js?v=14";
 // Ambiente de observação na interface Rust. Não alimenta o motor nem altera replays.
 const PM_POR_MM=1_000_000_000;
 function mm(valor) {
@@ -154,7 +154,7 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   const aviso=document.getElementById("ambiente-aviso");
-  const centro=new T.Vector3(0,25,0);
+  const centro=new T.Vector3(0,26.74,0);
   let distancia=0,ativo=false,opacidade=0;
   function inspecionar(d){
     tecnico=false;
@@ -188,7 +188,7 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   atualizar(false);
-  return {grupo:raiz,inspecionar,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
+  return {get tecnico(){return tecnico;},grupo:raiz,inspecionar,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
     opacidade,disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
     grupo_visivel:raiz.visible,design:roupa.visible,tecnico,corpo_visivel:corpo.visible||roupa.visible,sala_visivel:sala.visible,
     menor_ponto_dedos_mm:Math.min(...modelo.partes.filter(p=>p.nome.startsWith("dedo_")).map(p=>

@@ -67,6 +67,8 @@ try {
     return !!w?.emergenceAmbiente && !!w?.emergenceReplay?.state()?.atlasAvailable;
   },null,{timeout:60000});
   await page.locator('[data-panel="config"]').click();
+  assert.ok(await page.locator("#scene-chrome #sdom-zoom").isVisible());
+  assert.ok(await page.locator(".gesture-guide .adam-regions").isVisible());
   const depois=await estadoCamera();
   assert.ok(depois.distancia_mm<inicial.distancia_mm*.95 && depois.direcao[2]>0,"Pinça preserva zoom e frente");
   assert.ok(await cena.evaluate(f=>f.contentWindow.emergenceReplay.state().atlasRegions));

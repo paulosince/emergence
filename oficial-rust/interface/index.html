@@ -11,9 +11,9 @@
 <meta name="description" content="Experimentos de implementação da arquitetura do programa CLEAR">
 <link rel="stylesheet" href="./opening.css?v=17">
 <link rel="stylesheet" href="../../bancada-v20/desfasciculacao-previa.css?v=1">
-<link rel="stylesheet" href="./rust-theme.css?v=1">
+<link rel="stylesheet" href="./rust-theme.css?v=14">
 <script src="./opening.js?v=adam13" defer></script>
-<script type="module" src="./v18-controls.js?v=v20-adam-13"></script>
+<script type="module" src="./v18-controls.js?v=v20-adam-14"></script>
 <script src="./v19-results.js?v=1" defer></script>
 <style>
 #glass .adam-play{display:flex;align-items:center;gap:13px;width:100%;padding:8px 15px 8px 8px;margin:14px 0;border:1px solid #85dbc443;border-radius:18px;background:linear-gradient(110deg,#16434c,#0b2439);color:#eff8ed;font:600 15px system-ui;cursor:pointer}
@@ -28,19 +28,21 @@
 <body data-experiment="v20">
 <main id="scene">
   <iframe id="v18" title="Cóclea em luz · V18" src="./v18.html?embedded=1&amp;ui=5" inert></iframe>
-  <iframe id="v20-cena" class="scene-surface" title="Cena 3D do EMERGENCE" data-src="./replay.html?v=v20-adam-13" inert hidden></iframe>
+  <iframe id="v20-cena" class="scene-surface" title="Cena 3D do EMERGENCE" data-src="./replay.html?v=v20-adam-14" inert hidden></iframe>
   <iframe id="v19-cena" title="V19 · Cóclea, Cpros e núcleo coclear" data-src="./v19.html?embedded=1&amp;ui=1" inert></iframe>
 </main>
 <header id="scene-chrome" class="fixed scene-header" inert aria-hidden="true">
   <div class="wrap"><div class="identity">
     <button class="reopen view-name" type="button" data-aria="open" aria-label="Abrir menu" aria-controls="glass"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/></svg></button>
     <div class="wordmark"><h1>EMERGENCE</h1><span class="rust-engine">Rust engine</span><p class="scene-tag" data-i="tag">Experimentos de implementação da arquitetura do programa CLEAR</p><p class="scene-sdom-title" data-i="sceneSdomTitle">V20 · Espaço do SDOM</p></div>
+    <span id="sdom-zoom" aria-label="Nível de zoom">Zoom · —</span>
   </div></div>
 </header>
 <footer class="scene-footer" id="v18-controls" inert aria-label="Controles da visualização">
   <div class="wrap scene-controls">
-    <div class="now-playing"><span id="v18-title"></span><span id="sdom-zoom" aria-label="Nível de zoom">Zoom · —</span></div>
+    <div class="now-playing"><span id="v18-title"></span></div>
       <div class="gesture-guide">
+        <label class="adam-regions" for="sdom-regions-switch">Exibir regiões do Sdom</label>
         <button id="sdom-regions-switch" class="region-switch" type="button" role="switch"
           aria-checked="true" aria-label="Regiões cerebrais" title="Exibir ou ocultar regiões cerebrais" hidden disabled><span class="region-switch-track" aria-hidden="true"></span></button>
         <svg aria-hidden="true" class="pinch-icon" viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
