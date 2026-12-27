@@ -17,3 +17,5 @@ Exportação: `cargo run --quiet --example exportar_adam` dentro de `backend/cor
 Na carenagem, a cabeça ampliada, a postura dos braços, o visor, as lentes, as sobrancelhas e o reator são escolhas visuais. As medidas de referência pertencem à vista técnica. As lentes e o reator não implementam sensores ou energia.
 
 O perfil ilustrativo usa apenas o apoio dianteiro, recolhido sob o casco. A vista técnica conserva os dois apoios da geometria Rust. O visor usa uma textura curva e o peito tem uma cavidade para o reator.
+
+A opacidade da cabeça varia suavemente entre 145 e 475 mm do centro visual da cabeça. O visor perde opacidade primeiro. O acabamento das regiões mistura 56% da normal da face à normal suave, sem mover os vértices do atlas.

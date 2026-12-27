@@ -152,5 +152,26 @@ export function vestir(T,raiz,corpo,chao){
   sombra.rotation.x=-Math.PI/2;
   const recorte=new T.DirectionalLight(0xbbeaff,1.5);recorte.position.set(-350,200,350);grupo.add(recorte);
   const frente=new T.DirectionalLight(0xffedd5,.95);frente.position.set(220,150,-380);grupo.add(frente);
+  // Isola materiais antes de variar a opacidade da cabeça e do corpo.
+  const camadas=[];
+  grupo.traverse(m=>{
+    if(!m.isMesh||m===sombra)return;
+    const rosto=m.parent===cabeca;
+    const mat=m.material=m.material.clone();
+    camadas.push({m,mat,rosto,visor:mat.map===textura,teste:mat.alphaTest});
+  });
+  grupo.userData.inspecionar=(casco,tronco)=>{
+    for(const {m,mat,rosto,visor,teste} of camadas){
+      const op=rosto?(visor?casco*casco:casco):tronco;
+      m.visible=op>.002;
+      if(!m.visible)continue;
+      const translucido=op<1||m===marca;
+      if(mat.transparent!==translucido){mat.transparent=translucido;mat.needsUpdate=true;}
+      mat.opacity=op;mat.alphaTest=teste*op;mat.depthWrite=!translucido;
+      m.renderOrder=rosto?(visor?32:31):0;
+    }
+    sombra.visible=tronco>0;sombra.material.opacity=tronco;
+    recorte.intensity=1.5*casco;frente.intensity=.95*casco;
+  };
   return grupo;
 }

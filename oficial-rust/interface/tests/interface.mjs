@@ -67,6 +67,20 @@ try {
   await page.screenshot({path:"/tmp/emergence-interface-perfil.png"});
   assert.equal(await page.frameLocator("#v20-cena").getByText(/Núcleo coclear E/).first().isVisible(),false,"Legenda cobre o rosto");
   await page.locator('[data-panel="config"]').click();
+  for(const [d,min,max] of [[450,.94,1],[285,.3,.5],[135,0,.001],[500,.99,1]]){
+    await page.locator("#v20-cena").evaluate((f,d)=>f.contentWindow.emergenceAmbiente.inspecionar(d),d);
+    await page.waitForFunction(([d,min,max])=>{
+      const s=document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado();
+      return Math.abs(s.distancia_mm-d)<1 && s.opacidade>=min && s.opacidade<=max;
+    },[d,min,max]);
+    if(d===285||d===135){
+      await page.locator("#v18-close").click();
+      await page.waitForTimeout(550);
+      await page.screenshot({path:"/tmp/emergence-interface-inspecao-"+d+".png"});
+      console.log("VISTA="+(await page.screenshot({type:"jpeg",quality:75})).toString("base64"));
+      await page.locator('[data-panel="config"]').click();
+    }
+  }
   await botaoSala.click();
   await page.locator("#v18-close").click();
   await page.waitForFunction(() => {

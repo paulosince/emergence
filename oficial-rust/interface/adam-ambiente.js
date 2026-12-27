@@ -1,4 +1,4 @@
-import {vestir} from "./adam-design.js?v=6";
+import {vestir} from "./adam-design.js?v=7";
 // Ambiente de observação na interface Rust. Não alimenta o motor nem altera replays.
 const PM_POR_MM=1_000_000_000;
 function mm(valor) {
@@ -154,14 +154,23 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   const aviso=document.getElementById("ambiente-aviso");
-  let distancia=0,ativo=false;
+  const centro=new T.Vector3(0,25,0);
+  let distancia=0,ativo=false,opacidade=0;
+  function inspecionar(d){
+    const direcao=camera.position.clone().sub(ctrl.target).normalize();
+    ctrl.target.copy(centro);camera.position.copy(centro).addScaledVector(direcao,d);ctrl.update();
+  }
   function atualizar(atlasAtivo){
     distancia=camera.position.distanceTo(ctrl.target);
     ativo=!!atlasAtivo;
     const fatorCorpo=ativo?T.MathUtils.smoothstep(distancia,140,500):0;
     const fatorSala=ativo?T.MathUtils.smoothstep(distancia,450,1700):0;
-    roupa.visible=ativo&&!tecnico&&distancia>330;
-    corpo.visible=!roupa.visible&&fatorCorpo>0;
+    const raio=camera.position.distanceTo(centro);
+    opacidade=T.MathUtils.smoothstep(raio,145,475);
+    const tronco=T.MathUtils.smoothstep(raio,105,295);
+    roupa.visible=ativo&&!tecnico&&tronco>0;
+    if(roupa.visible)roupa.userData.inspecionar(opacidade,tronco);
+    corpo.visible=tecnico&&fatorCorpo>0;
     document.body.classList.toggle("vista-adam",ativo&&distancia>330);sala.visible=fatorSala>0;
     // Materiais podem ser compartilhados entre corpo e sala: cada categoria
     // recebe sua própria transição de opacidade.
@@ -178,8 +187,8 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   atualizar(false);
-  return {grupo:raiz,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
-    disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
+  return {grupo:raiz,inspecionar,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
+    opacidade,disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
     grupo_visivel:raiz.visible,design:roupa.visible,tecnico,corpo_visivel:corpo.visible||roupa.visible,sala_visivel:sala.visible,
     menor_ponto_dedos_mm:Math.min(...modelo.partes.filter(p=>p.nome.startsWith("dedo_")).map(p=>
       mm(p.posicao_pm[2])+Math.min(mm(p.forma.inicio_pm[2]),mm(p.forma.fim_pm[2]))-mm(p.forma.raio_pm)+origem.y-chao)),

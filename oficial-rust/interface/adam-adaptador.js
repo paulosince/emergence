@@ -1,4 +1,4 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=10";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=11";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
 import {mapaSdom} from "../../bancada-v20/mapa-sdom.js?v=coclea19";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
@@ -7,6 +7,23 @@ const raw = async name => {
   if(!response.ok)throw new Error("Recurso da cena: "+name);
   return response.arrayBuffer();
 };
+// Mantém os triângulos e suas posições. Mistura a normal suave com a de cada face.
+function facetarRegioes(T,grupo,dados){
+  const regioes=grupo.children.filter(o=>o.isMesh&&o.material.isMeshStandardMaterial&&o.geometry.boundingBox);
+  for(const [i,r] of dados.meshes.entries()){
+    const o=regioes[i];
+    if(!o?.geometry.index||o.geometry.index.count!==atob(r.index).length/2)continue;
+    const original=o.geometry,geo=original.toNonIndexed(),suave=geo.attributes.normal.clone();
+    geo.computeVertexNormals();
+    const n=geo.attributes.normal,a=new T.Vector3(),b=new T.Vector3();
+    for(let j=0;j<n.count;j++){
+      a.fromBufferAttribute(suave,j).lerp(b.fromBufferAttribute(n,j),.56).normalize();
+      n.setXYZ(j,a.x,a.y,a.z);
+    }
+    o.geometry=geo;original.dispose();
+    o.material.roughness=.55;
+  }
+}
 export async function createScene(placeholder) {
   const palco=placeholder.parentElement;
   placeholder.remove();
@@ -224,6 +241,7 @@ export async function createScene(placeholder) {
   });}
   if(ambiente) window.emergenceAmbiente=Object.freeze({
     estado:()=>ambiente.estado(),
+    inspecionar:(d=285)=>{if(atlasActive&&Number.isFinite(d)){overview=false;nascimento?.releaseCamera();ambiente.inspecionar(Math.max(1,d));schedule();}},
     retrato:(perfil=false)=>{if(atlasActive){overview=false;nascimento?.releaseCamera();ambiente.retrato(perfil);schedule();}},
     alternar:()=>{ambiente.alternar();schedule();},
     irParaSala:()=>{if(atlasActive)focus("sala");}
@@ -260,7 +278,7 @@ export async function createScene(placeholder) {
       }
       replayLabels.concat(nucleiLabels).forEach(r=>{r.oculto=true;});
       atlasActive=true;
-      if(!atlas)atlas=mapaSdom(THREE,v,data,cochlearReference);
+      if(!atlas){atlas=mapaSdom(THREE,v,data,cochlearReference);facetarRegioes(THREE,atlas.group,data);}
       atlas.setVisible(true);focus("geral");
     },
     setIntegral(registro,criar){
