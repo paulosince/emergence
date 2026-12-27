@@ -12,6 +12,10 @@ A etapa atual usa **Rust** para investigar um problema anterior à interpretaç�
 | **[Pesquisa e formalização da CLEAR](docs/pesquisa.md)** | Da hipótese à regra executável, com um contraexemplo, controles e limites da evidência. |
 | **[Revisão dos 70 critérios em Rust](auditoria/revisao/README.md)** | O que cada teste demonstra, quais oito merecem revisão e como investigar acesso e memória. |
 
+## Organização do repositório
+
+O [mapa de pastas](organizacao/README.md) separa os experimentos históricos V18–V20, a base Rust em desenvolvimento, os ensaios de portagem e as evidências. Os arquivos históricos seguem nos caminhos originais.
+
 ## Um experimento em 30 segundos
 
 Cada sinal soma 1 enquanto está ativo. A unidade dispara quando a soma **ultrapassa** 1. O sinal B chega um femtossegundo antes de A expirar. As duas execuções abaixo usam o mesmo código da unidade integradora.
