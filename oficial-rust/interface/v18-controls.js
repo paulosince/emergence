@@ -193,7 +193,15 @@ function renderPanel(key){
       row.className="v18-pills";
       const openPreview=document.createElement("button");openPreview.type="button";
       openPreview.textContent=en?"Defasciculation preview":"Prévia de desfasciculação";
-      row.append(openPreview);sec.append(row);sheetContent.append(sec);
+      row.append(openPreview);
+      const ambiente=replay.contentWindow?.emergenceAmbiente;
+      if(ambiente&&api.state().atlasAvailable){
+        const verSala=document.createElement("button");verSala.type="button";
+        verSala.textContent=en?"Room and Adam":"Sala e Adam";
+        verSala.addEventListener("click",()=>{ambiente.irParaSala();paint();});
+        row.append(verSala);
+      }
+      sec.append(row);sheetContent.append(sec);
       if(["v20.4","v20.5"].includes(api.version())){
         const o=document.createElement("div");o.className="v18-pills";
         for(const [lado,label] of [[null,en?"Both ears":"Dois ouvidos"],[0,en?"Left":"Esquerdo"],[1,en?"Right":"Direito"]]){
@@ -231,16 +239,7 @@ function renderPanel(key){
       const nuclei=pills(document.documentElement.lang==="en"?"Inspect Ustrs":"Inspecionar Ustrs",
         innerAll("#nucleo-e,#nucleo-d").filter(button=>!button.disabled));
       if(nuclei)sheetContent.append(nuclei);
-      if(atlas){
-        const ambiente=replay.contentWindow?.emergenceAmbiente;
-        if(ambiente){
-          const b=document.createElement("button");b.type="button";
-          b.textContent=document.documentElement.lang==="en"?"Room and Adam":"Sala e Adam";
-          b.addEventListener("click",()=>{ambiente.irParaSala();paint();});
-          atlas.querySelector(".v18-pills")?.append(b);
-        }
-        sheetContent.append(atlas);
-      }
+      if(atlas)sheetContent.append(atlas);
       sheetContent.append(note(document.documentElement.lang==="en"
         ?"Anatomical map, no simulation. *Cochlear nuclei and robotic hearing hardware are reference landmarks, not measured neonatal positions."
         :"Mapa anatômico, sem simulação. *Núcleos cocleares e componentes do robô são referências de posição, não estruturas medidas no atlas neonatal."));
