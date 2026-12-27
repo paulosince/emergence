@@ -13,3 +13,5 @@ A interface preserva os controles das visualizações V18–V20. Na visualizaç�
 Exportação: `cargo run --quiet --example exportar_adam` dentro de `backend/core`, executada pela CI em nuvem. Mudanças na casca exigem atualizar o JSON de visualização e passar a comparação.
 
 **Adam** enquadra a carenagem ilustrativa. A silhueta externa, acabamentos e iluminação são escolhas de apresentação, sem efeito na ocupação ou nas medidas do core. **Vista técnica** alterna para os contornos exportados e a cabeça histórica. Ao aproximar a câmera, o atlas volta a ficar acessível.
+
+Na carenagem, a cabeça ampliada, a postura dos braços, o visor, as lentes, as sobrancelhas e o reator são escolhas visuais. As medidas de referência pertencem à vista técnica. As lentes e o reator não implementam sensores ou energia.
