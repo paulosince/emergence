@@ -23,9 +23,9 @@ export function vestir(T,raiz,corpo,chao){
   // Altura, largura, profundidade frontal, traseira e limite do painel.
   const secoes=[[-319,1,55,-54,0],[-314,72,95,13,0],[-300,90,109,25,.09],
     [-265,95,111,36,.15],[-218,100,110,52,.24],[-182,108,108,70,.37],
-    [-151,117,106,93,.65],[-134,122,103,108,1.12],[-124,123,100,113,1.65],
-    [-119,122,98,115,2.2],[-113,121,97,115,Math.PI],
-    [-98,113,83,96,Math.PI],[-79,79,56,60,Math.PI],[-68,35,34,34,Math.PI],[-67,0,0,0,Math.PI]];
+    [-151,117,106,94,.65],[-134,122,103,104,1.12],[-124,123,100,106,1.65],
+    [-119,122,98,105,2.2],[-113,121,95,102,Math.PI],
+    [-98,113,83,87,Math.PI],[-79,79,56,60,Math.PI],[-68,35,34,34,Math.PI],[-67,0,0,0,Math.PI]];
   const linhas=secoes[0].map((_,k)=>new T.SplineCurve(secoes.map((p,i)=>new T.Vector2(i,p[k]))));
   const amostras=Array.from({length:141},(_,i)=>linhas.map(l=>l.getPoint(i/140).y));
   function casco(a,b,mat,n){
@@ -34,7 +34,7 @@ export function vestir(T,raiz,corpo,chao){
       for(let j=0;j<=n;j++){
         const u=a+(b-a)*j/n, borda=T.MathUtils.clamp(lim,0,Math.PI);
         const t=u<=1?u*borda:borda+(u-1)*(Math.PI-borda);
-        const sulco=Math.min(1,Math.abs(u-1)*16)*Math.min(1,borda*5,(Math.PI-borda)*5);
+        const sulco=1-(1-Math.min(1,Math.abs(u-1)*16))*Math.min(1,borda*5,(Math.PI-borda)*5);
         const x=(w+2*sulco)*Math.sin(t);
         let z=(tr-f)/2-((tr+f)/2+2*sulco)*Math.cos(t);
         // Cavidade circular inclinada com o peito.

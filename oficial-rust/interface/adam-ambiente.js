@@ -1,4 +1,4 @@
-import {vestir} from "./adam-design.js?v=5";
+import {vestir} from "./adam-design.js?v=6";
 // Ambiente de observação na interface Rust. Não alimenta o motor nem altera replays.
 const PM_POR_MM=1_000_000_000;
 function mm(valor) {
