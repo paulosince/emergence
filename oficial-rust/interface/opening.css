@@ -156,3 +156,11 @@ body[data-view="main"][data-experiment="v20"] .scene-footer .gesture-guide butto
 body[data-experiment="v20"] :is(.scene-header .scene-tag,#v18-title){display:none}
 body[data-experiment="v20"] :is(.scene-header .scene-sdom-title,#sdom-zoom){display:block}
 #sdom-zoom{font-variant-numeric:tabular-nums}
+
+body[data-experiment="v20"]{--footer-space:calc(98px + env(safe-area-inset-bottom))}
+#v18-controls .aux{display:flex;justify-content:center}
+#v18-controls .aux button{flex-direction:row;font-size:14px;gap:8px}
+#v18-controls .camada{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:50px;color:inherit;font-size:16px;border-bottom:1px solid #ffffff1c}
+#v18-controls .camada:last-child{border-bottom:0}
+#v18-sheet-content{gap:0}
+#v18-controls #v18-sheet{background:rgba(6,26,47,.92)}

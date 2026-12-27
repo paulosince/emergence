@@ -1,6 +1,6 @@
 # Interface Rust · vista ampla
 
-A interface preserva os controles das visualizações V18–V20. Na visualização V20 do atlas, o zoom para fora revela Adam e uma sala de referência. Em Ajustes há também o atalho **Sala e Adam**.
+A interface abre uma cena de referência sem rodadas oficiais. O menu de Ajustes controla robô, sala, ondas sonoras e regiões do cérebro. Sem sinal oficial, a camada de ondas permanece vazia. O atlas reutiliza geometria histórica sem reproduzir ensaios.
 
 - A pose de referência tem antebraços voltados para a frente para manter dedos acima do piso. É uma alteração deliberada da pose histórica; não implementa articulações ou física.
 - A casca estática é exportada diretamente de `AdamCasca` em Rust para [adam-casca.json](adam-casca.json). O CI compara a exportação a este arquivo.
@@ -12,7 +12,6 @@ A interface preserva os controles das visualizações V18–V20. Na visualizaç�
 
 Exportação: `cargo run --quiet --example exportar_adam` dentro de `backend/core`, executada pela CI em nuvem. Mudanças na casca exigem atualizar o JSON de visualização e passar a comparação.
 
-**Adam** enquadra a carenagem ilustrativa. A silhueta externa, acabamentos e iluminação são escolhas de apresentação, sem efeito na ocupação ou nas medidas do core. **Vista técnica** alterna para os contornos exportados e a cabeça histórica. Ao aproximar a câmera, o atlas volta a ficar acessível.
 
 Na carenagem, a cabeça ampliada, a postura dos braços, o visor, as lentes, as sobrancelhas e o reator são escolhas visuais. As medidas de referência pertencem à vista técnica. As lentes e o reator não implementam sensores ou energia.
 

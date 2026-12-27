@@ -155,6 +155,7 @@ export async function criarAmbienteAdam(T,v) {
   }
   const aviso=document.getElementById("ambiente-aviso");
   const centro=new T.Vector3(0,25,0);
+  let robo=true,ambiente=true;
   let distancia=0,ativo=false,opacidade=0;
   function inspecionar(d,perfil=false){
     tecnico=false;
@@ -169,17 +170,17 @@ export async function criarAmbienteAdam(T,v) {
     const raio=camera.position.distanceTo(centro);
     opacidade=T.MathUtils.smoothstep(raio,145,475);
     const tronco=T.MathUtils.smoothstep(raio,105,295);
-    roupa.visible=ativo&&!tecnico&&tronco>0;
+    roupa.visible=robo&&ativo&&!tecnico&&tronco>0;
     if(roupa.visible)roupa.userData.inspecionar(opacidade,tronco);
-    corpo.visible=tecnico&&fatorCorpo>0;
-    document.body.classList.toggle("vista-adam",ativo&&distancia>330);sala.visible=fatorSala>0;
+    corpo.visible=robo&&tecnico&&fatorCorpo>0;
+    document.body.classList.toggle("vista-adam",ativo&&distancia>330);sala.visible=ambiente&&fatorSala>0;
     // Materiais podem ser compartilhados entre corpo e sala: cada categoria
     // recebe sua própria transição de opacidade.
     for(const m of [corpoMat,olhoMat,rodaMat,suporteCorpoMat])m.opacity=m.userData.opacidadeBase*fatorCorpo;
     for(const m of [ambienteMat,janelaMat,pisoMat,paredeMat,portaMat,caixaMat,altoMat,brinquedoA,brinquedoB,brinquedoC,brinquedoD,grid.material])
       m.opacity=m.userData.opacidadeBase*fatorSala;
     suporteMat.opacity=suporteMat.userData.opacidadeBase*Math.max(fatorCorpo,fatorSala);
-    if(aviso)aviso.hidden=!(ativo&&distancia>330);
+    if(aviso)aviso.hidden=!(robo&&ativo&&distancia>330);
   }
   function enquadrar(){
     const k=Math.max(1,1.15/Math.max(.3,camera.aspect));
@@ -188,7 +189,7 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   atualizar(false);
-  return {ajustarCabeca:roupa.userData.ajustarCabeca,get tecnico(){return tecnico;},grupo:raiz,inspecionar,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
+  return {camadas(r,s){robo=r;ambiente=s;},ajustarCabeca:roupa.userData.ajustarCabeca,get tecnico(){return tecnico;},grupo:raiz,inspecionar,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
     opacidade,disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
     grupo_visivel:raiz.visible,design:roupa.visible,tecnico,corpo_visivel:corpo.visible||roupa.visible,sala_visivel:sala.visible,
     menor_ponto_dedos_mm:Math.min(...modelo.partes.filter(p=>p.nome.startsWith("dedo_")).map(p=>

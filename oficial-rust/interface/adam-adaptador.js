@@ -1,4 +1,4 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=15";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=16";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
 import {mapaSdom} from "./adam-atlas.js?v=15";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
@@ -66,6 +66,7 @@ export async function createScene(placeholder) {
   const nucleiLabels=[v.rotulo("Núcleo coclear E",0,0,0),v.rotulo("Núcleo coclear D",0,0,0)];
   nucleiLabels.forEach(label=>{label.oculto=true;});
   let integral=null;
+  let ondas=false;
   let growth=null, localGrowth=null, disputes=null, nascimento=null, atlasData=null, pilot=null, transduction=null, soundOutside=false, lastWaves=null, brilhoAuditivo=0;
   let initialPoints=[], overview=true, atlas=null, atlasActive=false, atlasFocus="mapa", hidden=[];
   let follow=null;
@@ -144,7 +145,7 @@ export async function createScene(placeholder) {
       brilhoAuditivo=0;
       if(frame>=0&&d?.green)for(const ear of d.green)for(const dose of ear.subarray(frame*64,(frame+1)*64))brilhoAuditivo=Math.max(brilhoAuditivo,dose);
       const p=camera.position;
-      soundOutside=Boolean(frame>=0&&atlas.exterior(p.x,p.y,p.z));
+      soundOutside=ondas&&Boolean(frame>=0&&atlas.exterior(p.x,p.y,p.z));
       if(soundOutside&&lastWaves!==simClock){
         v.tempo(simClock);v.moverOndas(simClock,{...d,foraDaCabeca:atlas.exterior,escala:.8});lastWaves=simClock;
       }
@@ -261,6 +262,9 @@ export async function createScene(placeholder) {
     ctrl.update();schedule();
   }
   return {
+    camadas({robo,sala,ondas:exibir,regioes}){
+      ambiente?.camadas(robo,sala);ondas=exibir;atlas?.setRegions(regioes);schedule();
+    },
     setAtlasRegions(on){if(atlas){atlas.setRegions(on);schedule();}},
     setCocleaCompartilhada(versao){atlas?.setCocleaCompartilhada(versao);schedule();},
     statusCoclea(){return atlas?.statusCoclea();},
