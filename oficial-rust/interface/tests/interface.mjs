@@ -50,7 +50,11 @@ try {
     const w=document.querySelector("#v20-cena")?.contentWindow;
     return !!w?.emergenceAmbiente && !!w?.emergenceReplay?.state()?.atlasAvailable;
   },{timeout:60000});
-  await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.irParaSala());
+  await page.locator('[data-panel="config"]').click();
+  const botaoSala=page.getByRole("button",{name:"Sala e Adam"});
+  await botaoSala.waitFor({state:"visible",timeout:10000});
+  await botaoSala.click();
+  await page.locator("#v18-close").click();
   await page.waitForFunction(() => {
     const s=document.querySelector("#v20-cena")?.contentWindow?.emergenceAmbiente?.estado();
     return s?.ativo && s?.grupo_visivel && s?.sala_visivel && s?.corpo_visivel && s?.partes===31;
@@ -61,7 +65,22 @@ try {
   await aviso.waitFor({state:"visible"});
   await page.waitForTimeout(750);
   await page.screenshot({path:"/tmp/emergence-interface-sala.png"});
-  if(process.env.CAPTURAR_VISUAL==="1")console.log("ADAM_SCREENSHOT="+readFileSync("/tmp/emergence-interface-sala.png").toString("base64"));
+  const captura=readFileSync("/tmp/emergence-interface-sala.png");
+  const pixels=await page.evaluate(async base64=>{
+    const img=new Image();img.src="data:image/png;base64,"+base64;await img.decode();
+    const cv=document.createElement("canvas");cv.width=img.width;cv.height=img.height;
+    const ctx=cv.getContext("2d");ctx.drawImage(img,0,0);const data=ctx.getImageData(20,220,350,380).data;
+    let n=0;for(let i=0;i<data.length;i+=4)if(data[i]>35&&data[i+1]>75&&data[i+2]>40)n++;
+    return n;
+  },captura.toString("base64"));
+  assert.ok(pixels>600,"A área da cena precisa conter geometria visível; pixels="+pixels);
+  if(process.env.CAPTURAR_VISUAL==="1")console.log("ADAM_SCREENSHOT="+captura.toString("base64"));
+  const antes=estado.distancia_mm;
+  await page.mouse.move(195,420);await page.mouse.wheel(0,-320);
+  await page.waitForFunction(d=>{
+    const s=document.querySelector("#v20-cena")?.contentWindow?.emergenceAmbiente?.estado();
+    return s && s.distancia_mm<d;
+  },antes,{timeout:10000});
 
   console.log("Estrutura, identidade, menu e carregamento dos três quadros verificados.");
 } finally {

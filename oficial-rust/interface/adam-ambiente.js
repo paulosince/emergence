@@ -33,7 +33,8 @@ export async function criarAmbienteAdam(T,v) {
     janelaMat=material(0xa7dcc8,.65,true), pisoMat=material(0x1b454a,.20),
     caixaMat=material(0x9ab7a0,.85), altoMat=material(0xe9c969,.85),
     brinquedoA=material(0xe48a65,.85), brinquedoB=material(0x91cf8e,.85),
-    brinquedoC=material(0xe7e8db,.85), brinquedoD=material(0xf0d875,.85);
+    brinquedoC=material(0xe7e8db,.85), brinquedoD=material(0xf0d875,.85),
+    paredeMat=material(0x31525d,.13), portaMat=material(0x91ad9c,.55,true);
   function segmento(geo,a,b,mat,pai){
     const d=b.clone().sub(a),mesh=new T.Mesh(geo,mat);
     mesh.position.copy(a).add(b).multiplyScalar(.5);
@@ -70,6 +71,14 @@ export async function criarAmbienteAdam(T,v) {
   // das caixas são uma referência para navegação, não física do motor.
   const floor=new T.Mesh(new T.PlaneGeometry(3000,2500),pisoMat);
   floor.rotation.x=-Math.PI/2;floor.position.y=chao;sala.add(floor);
+  // Superfícies leves de referência mantêm o interior visível.
+  const paredeFundo=new T.Mesh(new T.PlaneGeometry(3000,2500),paredeMat);
+  paredeFundo.position.set(0,chao+1250,-1250);sala.add(paredeFundo);
+  const paredeLateral=new T.Mesh(new T.PlaneGeometry(2500,2500),paredeMat);
+  paredeLateral.rotation.y=Math.PI/2;paredeLateral.position.set(-1500,chao+1250,0);sala.add(paredeLateral);
+  // Porta de referência: 0,8 × 2 m, na parede lateral.
+  const porta=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1,2000,800)),portaMat);
+  porta.position.set(-1498,chao+1000,400);sala.add(porta);
   const edges=new T.EdgesGeometry(new T.BoxGeometry(3000,2500,2500));
   const frame=new T.LineSegments(edges,ambienteMat);frame.position.y=chao+1250;sala.add(frame);
   const grid=new T.GridHelper(3000,15,0x6e9e8f,0x3e6b69);
@@ -118,15 +127,15 @@ export async function criarAmbienteAdam(T,v) {
     // Materiais podem ser compartilhados entre corpo e sala: cada categoria
     // recebe sua própria transição de opacidade.
     for(const m of [corpoMat,cabecaMat,olhoMat,rodaMat])m.opacity=m.userData.opacidadeBase*fatorCorpo;
-    for(const m of [ambienteMat,janelaMat,pisoMat,caixaMat,altoMat,brinquedoA,brinquedoB,brinquedoC,brinquedoD,grid.material])
+    for(const m of [ambienteMat,janelaMat,pisoMat,paredeMat,portaMat,caixaMat,altoMat,brinquedoA,brinquedoB,brinquedoC,brinquedoD,grid.material])
       m.opacity=m.userData.opacidadeBase*fatorSala;
     suporteMat.opacity=suporteMat.userData.opacidadeBase*Math.max(fatorCorpo,fatorSala);
     if(aviso)aviso.hidden=!(ativo&&distancia>550);
   }
   function enquadrar(){
     const k=Math.max(1,1.15/Math.max(.3,camera.aspect));
-    const target=new T.Vector3(0,chao+700,0);
-    ctrl.target.copy(target);camera.position.copy(target).add(new T.Vector3(1800,1500,2400).multiplyScalar(k));
+    const target=new T.Vector3(0,chao+1050,0);
+    ctrl.target.copy(target);camera.position.copy(target).add(new T.Vector3(2450,2050,3300).multiplyScalar(k));
     ctrl.update();
   }
   atualizar(false);
