@@ -31,3 +31,7 @@ jobs:
         env:
           RUSTFLAGS: -C overflow-checks=yes
         run: cargo test --release
+      - name: Exportar geometria da casca para inspeção
+        run: |
+          resultado="$(cargo run --quiet --example exportar_adam)"
+          printf 'ADAM_JSON=%s\n' "$resultado"
