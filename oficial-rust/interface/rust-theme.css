@@ -1,0 +1,22 @@
+/* Tema Rust: preserva o layout, os controles e os significados das cores das cenas históricas. */
+:root{color-scheme:dark;--ink:#f0f6ec;--sub:#c4d9ce;--fine:#aecbb4;--line:rgba(184,222,184,.2);--glass:rgba(7,25,47,.84)}
+body,#scene{background:#081a31}
+#scene{background:radial-gradient(ellipse at 50% 54%,#173c4a,#081a31 68%)}
+.wordmark h1{color:#eff7e9}
+.rust-engine{display:block;width:max-content;max-width:100%;margin-top:3px;color:#f3d67c;font-size:clamp(11px,2.6vw,13px);font-weight:650;letter-spacing:.07em;line-height:1.2;will-change:transform}
+.scene-header .rust-engine{color:#f3d67c}
+#glass[data-state="splash"] .rust-engine{font-size:clamp(13px,3.1vw,19px)}
+.select-wrap select{color:#eff7e9;background:rgba(168,221,169,.12);border-color:rgba(190,235,182,.22);color-scheme:dark}
+.select-wrap select option{background:#10283c;color:#f0f6ec}
+.languages{background:#10283c;color:#f0f6ec;border-color:var(--line)}
+.languages button:hover,.flag:hover{background:rgba(164,229,165,.14)}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline-color:#f3d67c}
+.swipe{background-image:linear-gradient(90deg,#a7d89c 30%,#d0edb5 43%,#f5df8e 49%,#fff3bd 51%,#b8e6a1 54%,#a7d89c 63%)}
+.scene-header::before{background:linear-gradient(180deg,rgba(8,26,49,.86),rgba(8,26,49,.60) 72%,rgba(8,26,49,.20))}
+body[data-experiment="v20"] .scene-footer{--sdom-popup-glass:rgba(8,26,49,.62)}
+.region-switch[aria-checked="true"] .region-switch-track{background:#76bd79}
+.track-fill{background:#b8e9a5}
+.v19-results{background:radial-gradient(ellipse at 80% 14%,#234442 0,transparent 65%),#081a31}
+.v19-tabs button[aria-pressed=true]{background:#b8e9a5;color:#102a22}
+.v19-row .v19-bar i{background:#a7dc94}.v19-row:last-child .v19-bar i{background:#f3d67c}
+.sound-key{color:#f3d67c}.cochlea-key{color:#bed7c8}.incidence-key{color:#9de78d}

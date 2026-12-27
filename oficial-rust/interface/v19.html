@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base href="../../toy-experiments/v19/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dados" content="visual/">
+<title>Sdom — borda em luz (V0.19)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Mesmo mundo visual da V0.18 ("Cóclea em luz"): fundo escuro, luzes. */
+  --fundo: #081a31;
+  --palco: #081a31;
+  --linha: #1a2428;
+  --texto: #d7e3df;
+  --apagado: #7d8f8a;
+  --excit: #39ff14;      /* incidência excitatória (decisão do responsável) */
+  --som: #ffd23f;        /* som chegando */
+  --eletrico: #eef3ff;   /* sinal elétrico do microfone: cor PROVISÓRIA, a confirmar com o responsável */
+  --inib: #ff3b3b;       /* incidência inibitória */
+  --nova: #b45cff;       /* nova constituição */
+  --acesso: #3d7bff;     /* acesso a constituição existente */
+  --modif: #29e7ff;      /* modificação do que existe */
+  --ponto: #8fa09b;      /* ponto transdutivo em repouso: cor neutra, não decidida */
+  --ustr: #a26b80;       /* Ustr: cor provisória (rosa-acinzentado), mantida pelo responsável em 27/11 */
+  --grade: #2b3c3a;      /* arestas dos cubos (só de perto) */
+  --uint: #cfd6d4;       /* Uint e ramo já formados: cor PROVISÓRIA (neutra), a confirmar */
+  --corpo: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --cartao: #17242c;     /* cinza azulado, mais claro que o fundo */
+  --neon: #39ff14;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font-family: var(--corpo); }
+body { display: flex; flex-direction: column; }
+header { padding: 12px 16px 6px; display: grid; gap: 2px; }
+header .brand { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.mark { width: 56px; height: 28px; flex: none; filter: drop-shadow(0 0 6px rgba(57,255,20,.35)); }
+.word { font-size: 30px; font-weight: 800; letter-spacing: .32em; line-height: 1; background: linear-gradient(90deg, #2bd40f, #39ff14 45%, #e9fbe4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.expand { color: var(--apagado); font-size: 12.5px; margin-top: 5px; }
+.expand b { color: var(--excit); font-weight: 700; }
+.ver { color: var(--apagado); font-weight: 400; font-size: .8rem; margin-left: 6px; letter-spacing: .04em; }
+#diario { margin: 6px 16px 0; max-height: 9.5em; overflow-y: auto; font: .78rem/1.45 var(--mono); color: var(--apagado); border-left: 2px solid var(--linha); padding-left: 8px; }
+#diario b { color: var(--texto); }
+@media (max-width: 420px) { .word { font-size: 26px; letter-spacing: .26em; } .expand { font-size: 11.5px; } }
+h1 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: .02em; text-wrap: balance; }
+.sub { color: var(--apagado); font-size: .85rem; max-width: 72ch; }
+#palco { position: relative; flex: 1; min-height: 380px; margin: 0 16px; background: var(--palco); border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; touch-action: none; }
+#palco canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.leitura { margin: 6px 16px 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+#contagem { font: 500 .74rem var(--mono); font-variant-numeric: tabular-nums; line-height: 1.5; }
+#contagem .ok { color: var(--excit); }
+#contagem .zero { color: var(--apagado); }
+#escala { font: 500 .72rem var(--mono); color: var(--apagado); line-height: 1.5; font-variant-numeric: tabular-nums; }
+#carregando { position: absolute; inset: 0; display: grid; place-items: center; color: var(--apagado); font: .9rem var(--mono); }
+.controles { padding: 10px 16px 6px; display: grid; gap: 8px; }
+.linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grupo { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.grupo > span { color: var(--apagado); font-size: .8rem; margin-right: 2px; }
+button { font: 500 .85rem var(--corpo); color: var(--texto); background: #0d1417; border: 1px solid #2a3a3e; border-radius: 6px; padding: 7px 11px; cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--excit); color: var(--excit); box-shadow: 0 0 8px #39ff1433 inset; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--excit); outline-offset: 2px; }
+#play { min-width: 92px; font-weight: 600; }
+#tempo { flex: 1; min-width: 160px; accent-color: var(--excit); }
+#rotulo-tempo { font: 500 .85rem var(--mono); font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
+#obra { color: var(--apagado); font-size: .8rem; }
+.legenda { color: var(--apagado); font-size: .8rem; display: grid; gap: 4px; max-width: 80ch; }
+.legenda .demo { color: var(--texto); border-left: 2px solid var(--eletrico); padding-left: 8px; }
+.legenda i { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.testes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.cartao { border: 1px solid var(--linha); border-radius: 8px; padding: 8px; display: grid; gap: 4px; align-content: start; }
+.cartao button { text-align: left; font-weight: 600; }
+.cartao p { margin: 0; color: var(--apagado); font-size: .78rem; line-height: 1.4; }
+.cartao.ativo { border-color: var(--neon); }
+.titulo-testes { color: var(--apagado); font-size: .8rem; }
+details.vc { margin: 0; border-top: 0; padding-top: 0; font-size: .85rem; }
+details { margin: 4px 16px 16px; border-top: 1px solid var(--linha); padding-top: 8px; font-size: .88rem; }
+summary { cursor: pointer; font-weight: 600; }
+details ul { padding-left: 20px; max-width: 74ch; line-height: 1.45; }
+@media (max-width: 480px) { header { padding: 10px 12px 4px; } #palco { margin: 0 12px; } .leitura { margin: 6px 12px 0; } .controles { padding: 8px 12px; } details { margin: 4px 12px 12px; } }
+/* ---- catálogo, miniplayer e player expandido (guia da Clara, revisão de 28/11) ---- */
+body { display: block; }
+.topo { padding: 12px 16px 4px; display: grid; gap: 4px; }
+.marca { display: flex; align-items: center; gap: 8px; }
+.marca .word { font-size: 20px; letter-spacing: .28em; }
+.topo h1 { font-size: 1.15rem; }
+#catalogo { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 8px 12px; }
+@media (min-width: 760px) { #catalogo { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; } }
+.estudo { border: 1px solid var(--linha); border-radius: 12px; padding: 12px; display: grid; gap: 6px; background: #071014; }
+.estudo.planejado { border-color: #3d7bff66; }
+
+.estudo h2 { margin: 0; font-size: 1.05rem; }
+.estudo .perg { margin: 0; font-weight: 600; line-height: 1.4; }
+.estudo .linha-e { color: var(--apagado); font-size: .82rem; }
+.estudo .disp { font: 500 .75rem var(--mono); color: var(--apagado); }
+.estudo details { margin: 0; border-top: 1px solid var(--linha); padding-top: 6px; font-size: .88rem; }
+.estudo details summary { min-height: 44px; display: flex; align-items: center; color: var(--texto); }
+.ficha { display: grid; gap: 8px; line-height: 1.45; }
+.ficha h3 { margin: 6px 0 0; font-size: .8rem; color: var(--apagado); text-transform: uppercase; letter-spacing: .06em; }
+.ficha p, .ficha ul { margin: 0; } .ficha ul { padding-left: 18px; }
+.selo { display: inline-block; font: 600 .7rem var(--mono); padding: 2px 6px; border-radius: 6px; border: 1px solid; margin-right: 4px; }
+.selo.prev { color: #9fb3ff; border-color: #3d7bff88; } .selo.obs { color: var(--excit); border-color: #39ff1466; } .selo.aberto { color: var(--apagado); border-color: #2a3a3e; }
+.segmentos { display: inline-flex; border: 1px solid #2a3a3e; border-radius: 10px; overflow: hidden; width: fit-content; }
+.segmentos button { border: 0; border-radius: 0; min-height: 44px; }
+
+.sobre { padding: 0 12px; } .sobre details { margin: 6px 0 0; }
+#reserva { height: 0; } body.com-mini #reserva { height: calc(76px + env(safe-area-inset-bottom)); }
+#mini { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 20; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px;
+  background: #0d1417f2; border: 1px solid #2a3a3e; border-radius: 14px; padding: 8px 8px 8px 12px; box-shadow: 0 6px 24px #000a; overflow: hidden; }
+#mini[hidden] { display: none; } #b-braco[hidden], .pop-corpo button[hidden] { display: none; }
+#mini-prog { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #1a2428; } #mini-prog i { display: block; height: 100%; width: 0; background: var(--neon); }
+#mini-abrir { background: none; border: 0; text-align: left; display: grid; padding: 4px 0; min-height: 48px; }
+#mini-titulo { font-weight: 600; } #mini-sub { color: var(--apagado); font-size: .78rem; }
+.mini-play { width: 48px; height: 48px; border-radius: 50%; padding: 0; font-size: 1.1rem; }
+#player { position: fixed; inset: 0; z-index: 30; background: var(--fundo); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; padding-bottom: env(safe-area-inset-bottom); }
+#player[hidden] { display: none; }
+.alca { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; padding: 6px 10px; touch-action: none; position: relative; }
+.puxador { position: absolute; left: 50%; top: 3px; width: 40px; height: 4px; border-radius: 2px; background: #2a3a3e; transform: translateX(-50%); }
+#recolher { min-height: 44px; }
+.p-tit { display: grid; } .p-tit span { color: var(--apagado); font-size: .78rem; }
+.p-cena { position: relative; min-height: 0; }
+.p-cena #palco { position: absolute; inset: 0; margin: 0 8px; height: auto; min-height: 0; }
+#escala { position: absolute; left: 8px; bottom: 6px; pointer-events: none; }
+.menu { position: absolute; right: 8px; top: 8px; margin: 0; border: 0; padding: 0; font-size: .85rem; z-index: 2; }
+.menu > summary { list-style: none; width: 44px; height: 44px; display: grid; place-items: center; background: #0d1417cc; border: 1px solid #2a3a3e; border-radius: 10px; font-size: 1.3rem; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-corpo { position: absolute; right: 0; top: 50px; width: min(86vw, 340px); max-height: 55vh; overflow: auto; background: #0b1114f2; border: 1px solid #2a3a3e; border-radius: 10px; padding: 10px; display: grid; gap: 10px; }
+.menu-grupo > span { color: var(--apagado); font-size: .78rem; display: block; margin-bottom: 4px; }
+.botoes { display: flex; flex-wrap: wrap; gap: 6px; } button { min-height: 40px; }
+.p-controles { display: grid; gap: 6px; padding: 6px 12px 0; }
+.estado { margin: 0; color: var(--apagado); font-size: .8rem; line-height: 1.4; }
+#barra { width: 100%; accent-color: var(--neon); min-height: 30px; margin: 0; }
+.tempos { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font: 500 .85rem var(--mono); font-variant-numeric: tabular-nums; }
+#t-dur { text-align: right; }
+
+.diario { margin: 0 12px 8px; border: 1px solid var(--linha); border-radius: 10px; padding: 6px 10px; font-size: .85rem; }
+#diario-todos { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 2px; max-height: 18vh; overflow: auto; overscroll-behavior: contain; }
+#diario-todos li button { width: 100%; text-align: left; background: none; border: 0; padding: 6px 4px; font: .78rem/1.4 var(--mono); color: var(--apagado); min-height: 0; }
+#diario-todos li.atual button { color: var(--texto); background: #39ff1414; border-left: 3px solid var(--neon); }
+#diario-todos li.vizinho button { color: #aebdb8; }
+@media (max-height: 700px) { #diario-todos { max-height: 14vh; } }
+@media (max-height: 560px) { #diario-todos { max-height: 8vh; } }
+@media (min-width: 900px) {
+  #player { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .alca { grid-column: 1 / -1; } .p-cena { grid-column: 1; grid-row: 2; } .p-controles { grid-column: 1; grid-row: 3; padding-bottom: 10px; }
+  .diario { grid-column: 2; grid-row: 2 / 4; margin: 0 12px 12px 0; display: flex; flex-direction: column; min-height: 0; }
+  #diario-todos { max-height: none; flex: 1; }
+}
+
+/* ---- ajustes de 28/11 (Paulo): cabeçalho fixo, cards, play redondo neon, fonte ---- */
+.topo.fixo { position: fixed; top: 0; left: 0; right: 0; z-index: 15; background: #04070ae6; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--linha); padding: calc(8px + env(safe-area-inset-top)) 16px 8px; display: flex; }
+.marca .word { font-size: 22px; letter-spacing: .26em; }
+.marca .emerg { font-size: 11px; font-weight: 600; letter-spacing: .2em; color: var(--apagado); align-self: center; margin-left: 2px; }
+.intro { padding: calc(62px + env(safe-area-inset-top)) 16px 2px; display: grid; gap: 6px; }
+.intro h1 { font-size: 1.2rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.intro .sub { font-size: .9rem; line-height: 1.5; margin: 0; }
+body, button, input { font-family: var(--corpo); }
+.estudo { background: var(--cartao); border: 1px solid #26363f; box-shadow: 0 2px 10px #0006; border-radius: 14px; padding: 14px 14px 12px; gap: 0; position: relative; }
+.estudo h2 { font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #2a3b45; }
+.estudo .perg { font-weight: 400; font-size: .95rem; line-height: 1.5; color: var(--texto); margin: 0 0 8px; }
+.estudo .linha-e { font-size: .82rem; line-height: 1.45; }
+.estudo .disp { font: 500 .78rem var(--corpo); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.estudo details { border-top: 0; margin-top: 8px; padding-top: 0; }
+.estudo details summary { font-weight: 500; padding-right: 64px; }
+.estudo.com-play { padding-bottom: 14px; }
+.play-neon { position: absolute; right: 12px; bottom: 12px; width: 52px; height: 52px; min-height: 0; padding: 0; border-radius: 50%; aspect-ratio: 1 / 1;
+  display: grid; place-items: center; background: var(--neon); border: 0; color: #04140a; font-size: 1.15rem; line-height: 1;
+  box-shadow: 0 0 14px #39ff1488, 0 0 2px #39ff14; }
+.play-neon:active { transform: scale(.96); }
+.estudo.tocando .play-neon { box-shadow: 0 0 20px #39ff14aa, 0 0 2px #39ff14; }
+.ficha { font-size: .9rem; font-weight: 400; padding-bottom: 60px; }
+.ficha h3 { font-weight: 600; }
+.ficha b { font-weight: 600; }
+.estudo:not(.com-play) { background: #10181d; border: 1px dashed #26363f; box-shadow: none; opacity: .6; }
+.estudo:not(.com-play) h2, .estudo:not(.com-play) .perg { color: #a9b6b2; }
+
+/* ---- player no estilo do Apple Music (28/11): ícones brancos sem moldura; acento verde neon ---- */
+:root { --acento: var(--neon); }
+.icone { background: none; border: 0; color: var(--texto); padding: 0; display: grid; place-items: center; min-height: 0; box-shadow: none; }
+.icone svg { fill: currentColor; }
+#recolher { width: 44px; height: 44px; } #recolher svg { width: 26px; height: 26px; }
+.alca { grid-template-columns: auto 1fr auto; }
+.p-tit b { font-size: 1.05rem; } 
+#menu { position: relative; right: auto; top: auto; }
+#menu > summary { background: none; border: 0; width: 44px; height: 44px; } #menu > summary svg { width: 24px; height: 24px; fill: var(--texto); }
+#menu .menu-corpo { right: 0; top: 46px; z-index: 5; }
+#barra { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; }
+#barra::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--acento) var(--p, 0%), #ffffff2e var(--p, 0%)); }
+#barra::-moz-range-track { height: 6px; border-radius: 3px; background: #ffffff2e; } #barra::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--acento); }
+#barra::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; margin-top: -4px; box-shadow: 0 0 6px #0008; }
+#barra::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.tempos { grid-template-columns: 1fr auto 1fr; color: #ffffffa0; font: 500 .8rem var(--corpo); font-variant-numeric: tabular-nums; }
+#t-vel { font-size: .72rem; padding: 2px 8px; border-radius: 6px; background: #ffffff14; color: #ffffffb0; }
+.transporte-am { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 4px 0 2px; }
+.icone.grande { width: 64px; height: 48px; } .icone.grande svg { width: 52px; height: 34px; }
+.icone.enorme { width: 72px; height: 72px; } .icone.enorme svg { width: 46px; height: 46px; }
+.icone:active { transform: scale(.92); opacity: .8; }
+.baixo-am { display: flex; justify-content: space-around; align-items: center; padding: 6px 0 4px; }
+.opc { background: none; border: 0; color: #ffffffa8; display: grid; justify-items: center; gap: 3px; font-size: .7rem; min-height: 0; padding: 6px 10px; border-radius: 14px; box-shadow: none; }
+.opc svg { width: 26px; height: 26px; fill: currentColor; }
+.opc[aria-pressed="true"] { color: #04140a; background: var(--acento); box-shadow: 0 0 12px #39ff1455; }
+details.pop { margin: 0; border: 0; padding: 0; position: relative; }
+details.pop > summary { list-style: none; cursor: pointer; } details.pop > summary::-webkit-details-marker { display: none; }
+details.pop[open] > summary { color: var(--acento); }
+.pop-corpo { position: absolute; bottom: 64px; right: 0; width: min(86vw, 320px); background: #0b1114f2; border: 1px solid #2a3a3e; border-radius: 12px; padding: 10px; z-index: 5; }
+#diario-todos li.atual button { background: #39ff1414; border-left-color: var(--acento); }
+#mini-prog i { background: var(--acento); }
+.mini-play { background: none; border: 0; color: var(--texto); } .mini-play svg { width: 26px; height: 26px; fill: currentColor; }
+.estudo.tocando { border-color: #39ff1488; box-shadow: 0 0 14px #39ff1422 inset, 0 2px 10px #0006; }
+
+/* ---- escala única de fontes (28/11): 22 título · 20 título de card/player · 17 texto · 15 secundário · 13 legenda (mínimo) ---- */
+html { -webkit-text-size-adjust: 100%; }
+body { font-size: 17px; line-height: 1.5; }
+button, input, summary { font-size: 15px; }
+.intro h1 { font-size: 22px; } .intro .sub { font-size: 15px; }
+.marca .emerg { font-size: 13px; }
+.estudo h2, .p-tit b { font-size: 20px; }
+.estudo .perg, .ficha, .estudo details summary, .sobre details summary, .diario > summary, #mini-titulo { font-size: 17px; }
+.estudo .linha-e, .estudo .disp, .explic-cond, .legenda span, .sobre li, #contagem, #mini-sub, .p-tit span, .estado, .tempos, .menu-corpo button, .pop-corpo button { font-size: 15px; }
+.ficha h3, .selo, #t-vel, .opc, .menu-grupo > span, #escala { font-size: 13px; }
+#diario-todos li button { font: 400 17px/1.45 var(--corpo); font-variant-numeric: tabular-nums; }
+.tempos, #contagem, .estado, .estudo .disp { font-variant-numeric: tabular-nums; }
+.rotulo { font-size: 13px; }
+
+/* ---- tela "reproduzindo" (28/11): cena 3D em tela cheia; título e controles em vidro desfocado por cima; log como ícone ---- */
+#player { position: fixed; inset: 0; z-index: 30; display: block; padding: 0; background: var(--palco);
+  transform: translateY(100%); visibility: hidden; transition: transform .38s cubic-bezier(.2,.8,.2,1), visibility 0s linear .38s; }
+#player.aberto { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+#player[hidden] { display: block; }
+#mini { transition: opacity .25s, transform .25s; } body.player-aberto #mini { opacity: 0; transform: translateY(20px); pointer-events: none; }
+.p-cena { position: absolute; inset: 0; }
+.p-cena #palco { position: absolute; inset: 0; margin: 0; border: 0; border-radius: 0; height: auto; min-height: 0; }
+.vidro { background: rgba(12, 18, 21, .52); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); }
+.vidro-topo { background: linear-gradient(180deg, rgba(4,7,10,.72), rgba(4,7,10,.25)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.alca { position: absolute; top: 0; left: 0; right: 0; z-index: 3; padding: calc(10px + env(safe-area-inset-top)) 10px 8px; }
+.puxador { top: calc(4px + env(safe-area-inset-top)); }
+#escala { position: absolute; left: 12px; top: calc(78px + env(safe-area-inset-top)); z-index: 2; pointer-events: none; text-shadow: 0 0 6px #000; }
+.p-controles { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 4px; padding: 12px 18px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0; max-height: 40vh; box-shadow: 0 -1px 0 #ffffff14; }
+.transporte-am { padding: 0; } .icone.enorme { width: 64px; height: 64px; } .icone.enorme svg { width: 42px; height: 42px; }
+.icone.grande { height: 44px; } .icone.grande svg { width: 46px; height: 30px; }
+.baixo-am { padding: 2px 0 0; justify-content: space-around; }
+.opc.redondo { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.opc.redondo svg { width: 24px; height: 24px; }
+.opc.redondo[aria-pressed="true"] { color: #04140a; background: var(--acento); }
+details.pop > summary.opc.redondo { display: grid; }
+.pop-corpo { bottom: 58px; left: 50%; right: auto; transform: translateX(-50%); }
+.log-painel { position: absolute; left: 10px; right: 10px; top: calc(70px + env(safe-area-inset-top)); bottom: calc(var(--hc, 230px) + 10px); z-index: 2;
+  overflow: auto; overscroll-behavior: contain; padding: 12px 14px; border-radius: 18px;
+  background: rgba(10, 15, 18, .62); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
+.log-painel h2 { margin: 0 0 6px; font-size: 17px; }
+.log-painel .estado { margin-bottom: 8px; }
+.log-painel #diario-todos { max-height: none; }
+@media (min-width: 900px) { .log-painel { left: auto; width: 400px; } .p-controles { left: 50%; right: auto; width: 560px; transform: translateX(-50%); border-radius: 22px; bottom: 16px; } }
+html[data-embedded-v19] body > :is(.topo,.intro,#catalogo,.sobre,#reserva,#mini) { display:none !important; }
+html[data-embedded-v19] #player { transform:none;visibility:visible;transition:none; }
+html[data-embedded-v19] .alca { display:none; }
+html[data-embedded-v19] #escala { top:28px; }
+html[data-embedded-v19] .p-controles.vidro { background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none; }
+#historico-v19 { position:absolute;top:2px;left:12px;z-index:2;font:600 12px var(--corpo);color:#bdd4e0;pointer-events:none; }
+#historico-v19:not([hidden]) { display:block; }
+html[data-embedded-v19] #carregando { z-index:2; }
+</style>
+<script>if (new URLSearchParams(location.search).get("embedded")==="1") document.documentElement.dataset.embeddedV19="";</script>
+</head>
+<body>
+<header class="topo fixo">
+  <div class="marca"><svg class="mark" viewBox="0 0 64 32" aria-hidden="true">
+      <defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#39ff14"/><stop offset="1" stop-color="#e9fbe4"/></linearGradient></defs>
+      <path d="M6 6 Q22 8 30 16 M6 26 Q22 24 30 16" fill="none" stroke="url(#cg)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M38 16 L58 16" fill="none" stroke="#e9fbe4" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3"/>
+      <circle cx="6" cy="6" r="3.6" fill="#8fa09b"/><circle cx="6" cy="26" r="3.6" fill="#8fa09b"/>
+      <circle cx="34" cy="16" r="6" fill="#39ff14"/><circle cx="34" cy="16" r="2.4" fill="#04070a"/>
+    </svg><span class="word">CLEAR</span><span class="emerg">EMERGENCE</span></div>
+</header>
+<div class="intro">
+  <h1>Sdom · estudos da V19</h1>
+  <p class="sub">Cada card é um estudo. Abra a ficha para ler a pergunta, o que muda, o que procurar na cena e o que os dados permitem dizer. O play abre a cena 3D; recolha para voltar ao catálogo, com o estudo tocando na barra de baixo.</p>
+</div>
+<audio id="audio" preload="auto" src="visual/v18-satie/audio.mp3"></audio>
+<main id="catalogo" aria-label="Estudos da V19"></main>
+<section class="sobre">
+  <details><summary>Legenda da cena</summary>
+    <div class="legenda">
+      <span><b>Fidelidade:</b> tempos e posições vêm dos registros do motor. Cores, curvas e brilho são desenho; a proporção física dos eixos é a do motor (uma camada de poucos cubos parece plana diante de uma faixa de 27,8 mm, e é).</span>
+      <span><b style="color:var(--nova)">Roxo</b> = nascendo ou crescendo (Uint candidata; ramo crescendo cubo a cubo; Upro do nervo crescendo) · neutro = já chegou e funciona · <b style="color:var(--acesso)">azul</b> = disparo · <b style="color:var(--excit)">verde</b> = incidência excitatória.</span>
+      <span><b>Upros:</b> traçado curvo só de desenho (o motor guarda comprimento e atraso); espessura mínima de ~1/10 do diâmetro desenhado da Uint.</span>
+      <span class="demo"><b>Demonstração do robô.</b> Sala, alto-falantes, ondas, microfone e fios mostram a Utrd completa da V0.18 num ambiente simulado. Não fazem parte do Sdom. O microfone está desenhado 3 mm para fora da faixa.</span>
+      <span><i style="background:var(--ponto)"></i>ponto transdutivo (Utrd) · <i style="background:var(--ustr)"></i>Ustr (estrelas; cores provisórias).</span>
+    </div>
+  </details>
+  <details><summary>O que é cada coisa</summary>
+    <ul>
+      <li><b>Sdom:</b> o espaço onde as representações se constituem, em cubos de 20 µm; as incidências andam a 0,3 m/s (≈ 67 µs por cubo).</li>
+      <li><b>Utrd e pontos transdutivos:</b> a fronteira entre o som e o Sdom (V0.18). Cada ponto converte o sinal da sua banda e sensibilidade em <b>incidências</b>.</li>
+      <li><b>Ustr:</b> as glias. Registram, no seu território, as incidências que não integraram; duas na mesma janela de 0,3 ms são uma <b>coincidência</b>.</li>
+      <li><b>Uint:</b> unidade que integra. Nasce como <b>candidata</b> perto de um par que coincide (ou o par reutiliza uma Uint que já está ali); soma o que chega pelos ramos e <b>dispara</b> ao passar do limiar (1,5).</li>
+      <li><b>Upro e ramos:</b> a Upro é a aresta com várias cabeças; cada cabeça é um <b>ramo</b>. Cresce 1 cubo a cada ~12 coincidências (ramos) ou reacessos (nervo) e só funciona quando chega.</li>
+      <li><b>Cpro (a fibra):</b> o feixe das Upros de uma faixa.</li>
+    </ul>
+  </details>
+  <details><summary>Contagem do instante zero</summary><div id="contagem"></div></details>
+</section>
+<div id="reserva" aria-hidden="true"></div>
+<!-- miniplayer: fixo no rodapé, depois do primeiro play -->
+<div id="mini" hidden>
+  <div id="mini-prog"><i></i></div>
+  <button id="mini-abrir" aria-label="Expandir o player"><span id="mini-titulo"></span><span id="mini-sub"></span></button>
+  <button id="mini-play" class="mini-play" aria-label="Reproduzir">▶</button>
+</div>
+<!-- player expandido: cena fixa, transporte e diário -->
+<section id="player" aria-label="Player do estudo">
+  <div class="p-cena">
+    <div id="palco" aria-label="Espaço 3D do Sdom: arraste para girar, pince para aproximar">
+      <div id="historico-v19" hidden></div><div id="carregando">carregando as coordenadas…</div>
+    </div>
+  </div>
+  <div class="alca vidro-topo" id="alca"><span class="puxador" aria-hidden="true"></span>
+    <button id="recolher" class="icone" aria-label="Recolher o player"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="p-tit"><b id="p-titulo"></b><span id="p-sub"></span></div>
+    <details class="menu" id="menu"><summary aria-label="Mais ações"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
+      <div class="menu-corpo">
+        <div class="menu-grupo"><span>Velocidade</span><div id="m-vel" class="botoes"></div></div>
+        <div class="menu-grupo"><span>Mostrar</span><div id="m-cam" class="botoes"></div></div>
+        <div class="menu-grupo"><button id="foto">Salvar imagem da cena</button></div>
+      </div>
+    </details>
+  </div>
+  <div id="escala" aria-hidden="true"></div>
+  <section class="log-painel" id="log" aria-label="Log do motor" hidden>
+    <h2>Log do motor</h2>
+    <p id="p-estado" class="estado" aria-live="polite"></p>
+    <ol id="diario-todos"></ol>
+  </section>
+  <div class="p-controles vidro" id="controles">
+    <div id="p-falha" hidden><span>Não foi possível carregar os dados.</span> <button id="p-tentar">Tentar de novo</button></div>
+    <input id="barra" type="range" min="0" max="1" step="0.001" value="0" aria-label="Tempo do teste">
+    <div class="tempos"><span id="t-dec">0:00</span><span id="t-vel"></span><span id="t-dur">0:00</span></div>
+    <div class="transporte-am">
+      <button id="volta" class="icone grande" aria-label="Acontecimento anterior"><svg viewBox="0 0 48 32"><path d="M22 6.2v19.6a1.3 1.3 0 0 1-2 1.1L4.6 17.1a1.3 1.3 0 0 1 0-2.2L20 5.1a1.3 1.3 0 0 1 2 1.1zM44 6.2v19.6a1.3 1.3 0 0 1-2 1.1L26.6 17.1a1.3 1.3 0 0 1 0-2.2L42 5.1a1.3 1.3 0 0 1 2 1.1z"/></svg></button>
+      <button id="play" class="icone enorme" aria-label="Reproduzir"></button>
+      <button id="avanca" class="icone grande" aria-label="Próximo acontecimento"><svg viewBox="0 0 48 32"><path d="M4 6.2v19.6a1.3 1.3 0 0 0 2 1.1l15.4-9.8a1.3 1.3 0 0 0 0-2.2L6 5.1a1.3 1.3 0 0 0-2 1.1zM26 6.2v19.6a1.3 1.3 0 0 0 2 1.1l15.4-9.8a1.3 1.3 0 0 0 0-2.2L28 5.1a1.3 1.3 0 0 0-2 1.1z"/></svg></button>
+    </div>
+    <div class="baixo-am">
+      <button id="b-log" class="opc redondo" aria-pressed="false" aria-label="Log do motor"><svg viewBox="0 0 24 24"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-6.2l-4.4 3.4a.9.9 0 0 1-1.4-.7v-2.7H5A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5zm2 5h10v1.7H7zm0 3.3h7v1.7H7z"/></svg></button>
+      <button id="b-prof" class="opc redondo" aria-pressed="false" aria-label="Profundidade local (B); desligado = folha fixa (A)" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="2.4" rx="1.2"/><rect x="6" y="10.8" width="12" height="2.4" rx="1.2" opacity=".75"/><rect x="9" y="16.6" width="6" height="2.4" rx="1.2" opacity=".5"/></svg></button>
+      <details class="pop" id="b-braco" hidden><summary class="opc redondo" aria-label="Braço"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="3.2" rx="1.6"/><rect x="3" y="10.4" width="18" height="3.2" rx="1.6" opacity=".75"/><circle cx="12" cy="18.6" r="2.6" opacity=".9"/></svg><span>Braço</span></summary>
+        <div class="pop-corpo botoes"><button data-braco="faixa790">Faixa 790</button><button data-braco="faixa263">Faixa 263</button><button data-braco="compacta263">Compacta 263</button></div>
+      </details>
+      <details class="pop" id="vistas"><summary class="opc redondo" aria-label="Vistas"><svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.3 1.6 11.4a1.3 1.3 0 0 0 0 1.2C2.7 14.7 6.5 19 12 19s9.3-4.3 10.4-6.4a1.3 1.3 0 0 0 0-1.2C21.3 9.3 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg><span>Vistas</span></summary>
+        <div class="pop-corpo botoes">
+          <button data-vista="geral">Geral</button><button data-vista="sala">Sala</button><button data-vista="cima">De cima</button>
+          <button data-vista="E">Ouvido E</button><button data-vista="D">Ouvido D</button><button data-vista="nervo">Nervo E</button>
+          <button data-vista="nucleo">Núcleo E</button><button data-vista="detalhe">Dentro (cubos)</button>
+          <button data-vista="b-entrada" hidden>Entrada do braço</button><button data-vista="b-nervo" hidden>Nervo do braço</button></div>
+      </details>
+    </div>
+  </div>
+</section>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const EMBEDDED = document.documentElement.hasAttribute("data-embedded-v19");
+const BASE = document.querySelector('meta[name="dados"]')?.content || "";
+const palco = document.getElementById("palco");
+const css = getComputedStyle(document.documentElement);
+const cor = n => new THREE.Color(css.getPropertyValue(n).trim());
+function dec(s, Tipo) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Tipo(u.buffer); }
+const fmt = n => n.toLocaleString("pt-BR");
+
+const dados = await (await fetch(BASE + "instante-zero.json")).json();
+const V18 = BASE + "v18-satie/";   // cópia dos arquivos publicados da V0.18 (sem alterá-los)
+const meta = await (await fetch(V18 + "meta.json")).json();
+const bin = async n => new Uint8Array(await (await fetch(V18 + n)).arrayBuffer());
+const G = { E: await bin("grade-esq.bin"), D: await bin("grade-dir.bin") };
+const S = { E: await bin("som-esq.bin"), D: await bin("som-dir.bin") };
+const CAN = await bin("canais.bin");                             // nível de cada canal da gravação, quadros de 5 ms
+if (!EMBEDDED) document.getElementById("carregando").remove();
+const MM = dados.cubo_mm, O = dados.ouvidos, LARG = dados.largura;
+const NF = meta.quadros, FR = meta.quadro, SUB = meta.sub, DUR = meta.dur, P99 = meta.verde_p99 || 255;
+const meia = 2500 * MM, LADO = { E: -1, D: 1 };
+
+// ---------- palco: câmera, renderização com brilho (bloom) ----------
+// Eixos do Sdom → cena: x (esquerda/direita) → x; z (sensibilidade) → y; y (frequência) → −z. Unidade da cena: mm.
+const cena = new THREE.Scene();
+cena.background = cor("--palco");
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 5000);
+let render;
+try { render = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); }
+catch (error) {
+  const status = document.getElementById("carregando");
+  if (status) status.textContent = "O navegador não conseguiu abrir a cena 3D da V19 (WebGL).";
+  throw error;
+}
+render.setPixelRatio(Math.min(devicePixelRatio, 2));
+palco.appendChild(render.domElement);
+const alvoMSAA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(render, alvoMSAA);
+composer.addPass(new RenderPass(cena, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.4, 0.55);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const ctrl = new OrbitControls(camera, render.domElement);
+ctrl.enableDamping = true; ctrl.minDistance = 0.01; ctrl.maxDistance = 4000; ctrl.zoomSpeed = 1.4;
+// Navegação de precisão no Sdom: distância focal em mm. A partir de 1 mm, velocidades originais.
+// OrbitControls já escala a translação pela distância; a redução adicional é mais suave que a da rotação.
+function ajustarSensibilidadeCamera() {
+  const dist = camera.position.distanceTo(ctrl.target);
+  const fator = Math.min(1, dist / 1.0);
+  ctrl.rotateSpeed = Math.max(0.05, fator);
+  ctrl.panSpeed = Math.max(0.12, Math.sqrt(fator));
+}
+ctrl.addEventListener("change", ajustarSensibilidadeCamera);
+ajustarSensibilidadeCamera();
+
+// Uniformes comuns: tamanho de um pixel no mundo (por unidade de profundidade), foco (distância da órbita) e cor de fundo (névoa).
+const COMUM = { uPix: { value: 0.001 }, uFoco: { value: 100 }, uFundo: { value: cor("--palco") }, uMinU: { value: 1.5 }, uRU: { value: 0.01 } };
+const NEVOA = `float dd = max(0.0, -mv.z - uFoco) / (uFoco * 6.0); vFog = exp(-dd * dd);`;
+
+// (1) unidades como bolas: cartões que sempre olham para a câmera, sombreados como esferas; tamanho real no mundo,
+//     com mínimo em pixels para continuarem visíveis de longe
+function bolas(centros, raio, minPx, corBase, corAtiva, forma = 0) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("centro", new THREE.InstancedBufferAttribute(centros, 3));
+  const luz = new Float32Array(centros.length / 3), aL = new THREE.InstancedBufferAttribute(luz, 1);
+  aL.setUsage(THREE.DynamicDrawUsage); g.setAttribute("luz", aL); g.instanceCount = luz.length;
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...COMUM, cor: { value: corBase }, ativa: { value: corAtiva || corBase }, raio: { value: raio }, minPx: { value: minPx }, semNevoa: { value: 0 }, forma: { value: forma } },
+    vertexShader: `attribute vec3 centro; attribute float luz; uniform float raio, minPx, uPix, uFoco, semNevoa; varying vec2 vC; varying float vL, vFog;
+      void main(){ vec4 mv = modelViewMatrix * vec4(centro, 1.0); float r = max(raio, 0.5 * minPx * (-mv.z) * uPix);
+        mv.xy += position.xy * r; vC = position.xy; vL = luz; ${NEVOA} vFog = max(vFog, semNevoa); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 cor, ativa, uFundo; uniform float forma; varying vec2 vC; varying float vL, vFog;
+      void main(){ if (vL < -0.5) discard; vec2 q = vC; if (forma > 0.5) { float ang = atan(vC.y, vC.x), rr = length(vC);
+          float R = 0.32 + 0.68 * pow(abs(cos(3.0 * ang)), 5.0); if (rr > R) discard; q = vC / max(R, 0.32) * 0.9; }
+        float d2 = dot(q, q); if (d2 > 1.0) discard; vec3 n = vec3(q, sqrt(1.0 - d2));
+        float dif = max(dot(n, normalize(vec3(-0.35, 0.6, 0.72))), 0.0), rim = pow(1.0 - n.z, 3.0);
+        vec3 repouso = cor * (0.07 + 0.45 * dif) + cor * rim * 0.35;
+        vec3 aceso = ativa * (0.55 + 1.3 * dif) + ativa * rim * 1.6;
+        gl_FragColor = vec4(mix(uFundo, mix(repouso, aceso, clamp(vL, 0.0, 1.0)), vFog), 1.0); }` });
+  m.userData.min0 = minPx;
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.luz = luz; o.aLuz = aL; return o;
+}
+
+// (3) tubos: cada segmento vira uma fita voltada para a câmera, com espessura no mundo (W) e mínimo em pixels
+function tubos(p0, p1, W, minPx, extra, fragCorpo, vertExtra) {
+  const n = p0.length / 3, g = new THREE.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("pa", new THREE.InstancedBufferAttribute(p0, 3)); g.setAttribute("pb", new THREE.InstancedBufferAttribute(p1, 3));
+  let decl = ""; for (const [nome, arr, k] of extra) { g.setAttribute(nome, new THREE.InstancedBufferAttribute(arr, k)); decl += `attribute ${k === 1 ? "float" : "vec" + k} ${nome}; `; }
+  g.instanceCount = n;
+  const m = new THREE.ShaderMaterial({ uniforms: { ...COMUM, W: { value: W }, minPx: { value: minPx }, uT: { value: 0 } },
+    vertexShader: `attribute vec3 pa, pb; ${decl} uniform float W, minPx, uPix, uFoco, uT, uMinU, uRU; varying float vFog; ${vertExtra.decl}
+      void main(){ vec4 a = modelViewMatrix * vec4(pa, 1.0), b = modelViewMatrix * vec4(pb, 1.0);
+        vec2 sa = a.xy / -a.z, sb = b.xy / -b.z; vec2 d = sb - sa; float L = length(d); d = L > 1e-9 ? d / L : vec2(1.0, 0.0);
+        vec2 perp = vec2(-d.y, d.x); vec4 mv = mix(a, b, position.x); float px1 = (-mv.z) * uPix;
+        float w = max(max(W, 0.1 * max(2.0 * uRU, uMinU * px1)), minPx * px1);   // [R 28/11] Upro com diâmetro mínimo ≈ 1/10 do diâmetro desenhado da Uint
+        mv.xy += perp * w * 0.5 * position.y; ${NEVOA} ${vertExtra.corpo} gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vFog; ${vertExtra.decl.replace(/attribute[^;]*;/g, "")} void main(){ ${fragCorpo} }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.userData.min0 = minPx;
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o;
+}
+const W_UPRO = 0.002;        // espessura desenhada da Upro: 2 µm (processo central da fibra do nervo auditivo no modelo de Rattay et al. 2013)
+// (2) partículas luminosas (som, incidências): brilho aditivo, núcleo forte (fótons)
+function particulas(n, tam, minPx, corAtiva) {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), luz = new Float32Array(n);
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute("luz", new THREE.BufferAttribute(luz, 1).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...COMUM, ativa: { value: corAtiva }, tam: { value: tam }, minPx: { value: minPx } },
+    vertexShader: `attribute float luz; uniform float tam, minPx, uPix, uFoco; varying float vL, vFog;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vL = luz; ${NEVOA}
+        gl_PointSize = luz <= 0.0 ? 0.0 : max(minPx * (0.7 + 0.6 * luz), tam / ((-mv.z) * uPix)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 ativa; varying float vL, vFog;
+      void main(){ vec2 c = gl_PointCoord * 2.0 - 1.0; float d2 = dot(c, c); if (d2 > 1.0) discard;
+        float a = exp(-d2 * 5.0) + 0.7 * exp(-d2 * 45.0); gl_FragColor = vec4(ativa * vL * a * 1.5 * vFog, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.userData.min0 = minPx;
+  const o = new THREE.Points(g, m); o.frustumCulled = false; o.pos = pos; o.luz = luz; return o;
+}
+function marcar(o) { o.geometry.attributes.position.needsUpdate = true; o.geometry.attributes.luz.needsUpdate = true; }
+
+// ---------- unidades do instante zero ----------
+function centrosDe(lista) {
+  const pos = [];
+  for (const o of lista) { const x = dec(o.x, Int16Array), y = dec(o.y, Int16Array), z = dec(o.z, Int16Array); for (let i = 0; i < x.length; i++) pos.push(x[i] * MM, z[i] * MM, -y[i] * MM); }
+  return new Float32Array(pos);
+}
+const R_UN = 0.225 * MM;    // ponto transdutivo: diâmetro desenhado = 45% do cubo (ilustrativo)
+const R_UINT = 0.5 * MM;    // Uint: diâmetro ≈ 1 cubo (corpos de ~18–25 µm no núcleo coclear) [R 27/11: menor ou igual a 1 cubo, não muda o motor]
+const R_USTR = 0.42 * MM;   // Ustr: estrela (astrócito); tamanho desenhado, não medido
+COMUM.uRU.value = R_UINT;
+const pontos = bolas(centrosDe([O.E.pontos, O.D.pontos]), R_UN, 1.6, cor("--ponto"), cor("--excit"));
+const ustr = bolas(centrosDe([O.E.ustr, O.D.ustr, ...(O.E.ustr_entrada ? [O.E.ustr_entrada, O.D.ustr_entrada] : [])]), R_USTR, 1.6, cor("--ustr"), undefined, 1);   // Ustr na cóclea e na zona de entrada do núcleo
+cena.add(pontos, ustr);
+
+// grade dos cubos (as duas camadas de cubos de cada ouvido: a das Utrd e a das Ustr), visível só de perto
+const grade = (() => {
+  const v = [], ymin = -694, ymax = 693, zmin = -8, zmax = 7;
+  for (const lado of [-1, 1]) {
+    const xs = [2498.5, 2499.5, 2500.5].map(a => lado * a * MM);
+    const zE = (yy) => -yy * MM, sE = (zz) => zz * MM;      // frequência → cena z; sensibilidade → cena y
+    for (const x of xs) for (let s = zmin - 0.5; s <= zmax + 0.5; s++) v.push(x, sE(s), zE(ymin - 0.5), x, sE(s), zE(ymax + 0.5));
+    for (let f = ymin - 0.5; f <= ymax + 0.5; f++) {
+      for (const x of xs) v.push(x, sE(zmin - 0.5), zE(f), x, sE(zmax + 0.5), zE(f));
+      for (let s = zmin - 0.5; s <= zmax + 0.5; s++) v.push(xs[0], sE(s), zE(f), xs[2], sE(s), zE(f));
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  const m = new THREE.ShaderMaterial({ uniforms: { ...COMUM, cor: { value: cor("--grade") }, alfa: { value: 0 } },
+    vertexShader: `uniform float uPix, uFoco; varying float vFog; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); ${NEVOA} gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 cor; uniform float alfa; varying float vFog; void main(){ gl_FragColor = vec4(cor * 1.6, alfa * vFog); }`,
+    transparent: true, depthWrite: false });
+  const o = new THREE.LineSegments(g, m); o.frustumCulled = false; return o;
+})();
+cena.add(grade);
+
+// ---------- posições de referência ----------
+const baseY = {}, bandaYc = {};
+for (const k of ["E", "D"]) {
+  const b = dec(O[k].pontos.banda, Uint8Array), y = dec(O[k].pontos.y, Int16Array), soma = new Float64Array(64), n = new Float64Array(64);
+  let ymax = -1e9; for (let i = 0; i < y.length; i++) { soma[b[i]] += y[i]; n[b[i]]++; if (b[i] === 63) ymax = Math.max(ymax, y[i]); }
+  baseY[k] = ymax + 1; bandaYc[k] = Array.from(soma, (v, i) => v / n[i]);
+}
+const zBase = { E: -baseY.E * MM, D: -baseY.D * MM }, zBanda = k => b => -bandaYc[k][b] * MM;
+const MIC = { E: new THREE.Vector3(-(meia + 3), 0, zBase.E - 1.5), D: new THREE.Vector3(meia + 3, 0, zBase.D - 1.5) };   // 3 mm para fora só no desenho
+const MIC_ESP = new THREE.Vector3(-(meia + 3), 0, 0);    // entrada compacta: no eixo da espiral, 3 mm para fora do ápice (só desenho)
+const ALTO = [new THREE.Vector3(-600, 0, 0), new THREE.Vector3(1400, 0, 0)];   // mm: sala da V0.18 (próximo: canal esquerdo; distante: canal direito)
+const TAU = dados.bandas_fc_hz.map(f => 3 / (2 * Math.PI * 1.019 * 24.7 * (4.37 * f / 1000 + 1)));   // s, atraso de grupo de cada filtro gamatone (n = 4)
+const nivel01 = db => Math.pow(Math.max(0, Math.min(1, (db - 15) / 60)), 0.8);
+
+// nível de cada banda no ouvido (V0.18) + nível total do ouvido, numa textura (130 colunas: E 0–64, D 65–129; 2000 linhas = quadros)
+const TEXD = new Uint8Array(130 * NF), TOTAL = { E: new Float32Array(NF), D: new Float32Array(NF) };
+["E", "D"].forEach((k, o) => {
+  const g = S[k];
+  for (let f = 0; f < NF; f++) {
+    let pw = 0;
+    for (let b = 0; b < 64; b++) { const v = g[f * 64 + b]; TEXD[f * 130 + o * 65 + b] = v; pw += Math.pow(10, v / 255 * meta.som_db_max / 10); }
+    const db = 10 * Math.log10(pw + 1e-9); TEXD[f * 130 + o * 65 + 64] = Math.max(0, Math.min(255, Math.round(db / 90 * 255))); TOTAL[k][f] = nivel01(db);
+  }
+});
+const texNivel = new THREE.DataTexture(TEXD, 130, NF, THREE.RedFormat, THREE.UnsignedByteType);
+texNivel.unpackAlignment = 1; texNivel.magFilter = texNivel.minFilter = THREE.NearestFilter; texNivel.needsUpdate = true;
+// som de uma gravação inteira para os estudos dos braços (motor/som_visual.py): mesma forma e normalização da V0.18, quadros de 10 ms
+const SONS = {};
+async function carregarSom(nome) {
+  if (SONS[nome]) return SONS[nome];
+  const mj = await (await fetch(BASE + `som/${nome}.json`, { cache: "no-cache" })).json();
+  const r = await fetch(BASE + `som/${nome}.bin`, { cache: "no-cache" }); if (!r.ok) throw new Error(`som/${nome}.bin: HTTP ${r.status}`);
+  const buf = new Uint8Array(await r.arrayBuffer()), pega = k => buf.subarray(mj[k].off, mj[k].off + mj[k].n), nf = mj.quadros;
+  const tx = new Uint8Array(130 * nf), tot = { E: new Float32Array(nf), D: new Float32Array(nf) };
+  [["E", pega("som_esq")], ["D", pega("som_dir")]].forEach(([k, g], o) => { for (let f = 0; f < nf; f++) { let pw = 0;
+    for (let b = 0; b < 64; b++) { const v = g[f * 64 + b]; tx[f * 130 + o * 65 + b] = v; pw += Math.pow(10, v / 255 * mj.som_db_max / 10); }
+    const db = 10 * Math.log10(pw + 1e-9); tx[f * 130 + o * 65 + 64] = Math.max(0, Math.min(255, Math.round(db / 90 * 255))); tot[k][f] = nivel01(db); } });
+  const tex = new THREE.DataTexture(tx, 130, nf, THREE.RedFormat, THREE.UnsignedByteType);
+  tex.unpackAlignment = 1; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
+  return SONS[nome] = { NF: nf, FR: mj.quadro, G: pega("grade_esq"), CAN: pega("canais"), TOTAL: tot, P99: mj.verde_p99 || 255, tex };
+}
+const arqSom = a => `${a.gravacao.toLowerCase()}-${Math.floor(a.dur)}`;   // arquivo do som da apresentação (som_visual.py)
+const PEDIDOS = {};
+function pedirSom(nome, aps) {                        // carrega o som da apresentação em curso e libera os que não são dela
+  if (PEDIDOS[nome]) return; PEDIDOS[nome] = true;
+  carregarSom(nome).then(() => { for (const k of Object.keys(SONS)) if (k !== nome && aps.some(a => arqSom(a) === k)) { SONS[k].tex.dispose(); delete SONS[k]; delete PEDIDOS[k]; } })
+    .catch(e => { console.warn(e); delete PEDIDOS[nome]; });
+}
+
+// ---------- fios do sinal elétrico ----------
+// Um fio do microfone até a base da faixa; ali ele se abre em 64 fios (feixe 8 × 8 rente à borda de baixo da faixa, do lado de fora),
+// cada um correndo ao longo da faixa até o centro da sua banda, onde sobe e toca a borda. Brilho = nível da banda no ouvido no instante
+// (T − atraso), com o atraso real do filtro proporcional ao trecho percorrido; pulsos só indicam o sentido.
+const fios = (() => {
+  const P = [], D = [], A = [], ARC = [], COL = [], RAI = [], IDX = [];
+  const R = 5, up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0);
+  function tubo(pts, atr, col, raio, arc0) {
+    const base = P.length / 3; let arc = arc0;
+    for (let i = 0; i < pts.length; i++) {
+      const t = (i < pts.length - 1 ? pts[i + 1].clone().sub(pts[i]) : pts[i].clone().sub(pts[i - 1])).normalize();
+      const n = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > 0.9 ? ax : up).normalize(), bb = new THREE.Vector3().crossVectors(t, n);
+      if (i > 0) arc += pts[i].distanceTo(pts[i - 1]);
+      for (let j = 0; j < R; j++) {
+        const a = j / R * 2 * Math.PI, d = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(bb, Math.sin(a));
+        P.push(pts[i].x, pts[i].y, pts[i].z); D.push(d.x, d.y, d.z); A.push(atr[i]); ARC.push(arc); COL.push(col); RAI.push(raio);
+      }
+      if (i > 0) for (let j = 0; j < R; j++) { const a0 = base + (i - 1) * R + j, a1 = base + (i - 1) * R + (j + 1) % R, b0 = a0 + R, b1 = a1 + R; IDX.push(a0, b0, a1, a1, b0, b1); }
+    }
+    return arc;
+  }
+  ["E", "D"].forEach((k, o) => {
+    const lado = LADO[k], m = MIC[k], zb = zBase[k], zB = zBanda(k);
+    const p0 = new THREE.Vector3(lado * (meia + 0.11), -0.30, zb - 0.35);            // onde o fio se abre
+    const ctl = new THREE.Vector3(lado * (meia + 1.6), -0.8, zb - 1.3), cab = [];
+    for (let i = 0; i <= 28; i++) { const t = i / 28; cab.push(new THREE.Vector3().copy(m).multiplyScalar((1 - t) ** 2).addScaledVector(ctl, 2 * t * (1 - t)).addScaledVector(p0, t * t)); }
+    const arcCab = tubo(cab, cab.map(() => 0), o * 65 + 64, 0.03, 0);
+    for (let b = 0; b < 64; b++) {
+      const i8 = b % 8, j8 = b >> 3, bx = lado * (meia + 0.035 + i8 * 0.007), by = -0.205 - j8 * 0.007, zf = zB(b), pts = [], atr = [];
+      for (let s = 0; s <= 6; s++) { const t = s / 6; pts.push(new THREE.Vector3(p0.x + (bx - p0.x) * t, p0.y + (by - p0.y) * t, p0.z + (zb - p0.z) * t)); atr.push(0); }
+      const L = Math.max(0.05, zf - zb), nS = Math.max(2, Math.ceil(L / 0.2));
+      for (let s = 1; s <= nS; s++) { const u = s / nS; pts.push(new THREE.Vector3(bx, by, zb + L * u)); atr.push(TAU[b] * u); }
+      for (let s = 1; s <= 6; s++) { const t = s / 6, e = t * t * (3 - 2 * t); pts.push(new THREE.Vector3(bx + (lado * meia - bx) * e, by + (-0.17 - by) * e, zf + 0.12 * t)); atr.push(TAU[b]); }
+      tubo(pts, atr, o * 65 + b, 0.0025, arcCab);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("dir", new THREE.Float32BufferAttribute(D, 3));
+  g.setAttribute("atraso", new THREE.Float32BufferAttribute(A, 1)); g.setAttribute("arco", new THREE.Float32BufferAttribute(ARC, 1));
+  g.setAttribute("coluna", new THREE.Float32BufferAttribute(COL, 1)); g.setAttribute("raio", new THREE.Float32BufferAttribute(RAI, 1)); g.setIndex(IDX);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...COMUM, cor: { value: cor("--eletrico") }, tex: { value: texNivel }, uT: { value: 0 }, uTv: { value: 0 }, quadro: { value: FR }, nq: { value: NF }, minPx: { value: 1.2 }, ativo: { value: 1 } },
+    vertexShader: `attribute vec3 dir; attribute float atraso, arco, coluna, raio; uniform sampler2D tex; uniform float uT, uTv, quadro, nq, minPx, uPix, uFoco, ativo;
+      varying float vB, vFog;
+      void main(){ vec4 c = modelViewMatrix * vec4(position, 1.0); float r = max(raio, 0.5 * minPx * (-c.z) * uPix);
+        vec4 mv = modelViewMatrix * vec4(position + dir * r, 1.0);
+        float f = clamp(floor((uT - atraso) / quadro), 0.0, nq - 1.0);
+        float v = texture2D(tex, vec2((coluna + 0.5) / 130.0, (f + 0.5) / nq)).r;
+        float lvl = pow(clamp((v * 90.0 - 15.0) / 60.0, 0.0, 1.0), 0.8);
+        float ph = fract(arco / 0.8 - uTv * 5.0 / 0.8); float dash = exp(-pow((ph - 0.5) * 5.0, 2.0));
+        vB = ativo * lvl * (0.22 + 1.1 * dash); ${NEVOA} gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 cor; varying float vB, vFog; void main(){ gl_FragColor = vec4(cor * (0.03 + 0.45 * vB) * vFog, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.userData.min0 = 1.2;
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.tubo = tubo; return o;
+})();
+cena.add(fios);
+// fios do ouvido E até uma espiral (entrada compacta): do microfone a um ponto no eixo, depois um fio por banda até o centro da banda
+function fiosEspiral(ancora) {                            // ancora: Float32Array 64 × 3 (cena), centro das origens de cada banda
+  const P = [], D = [], A = [], ARC = [], COL = [], RAI = [], IDX = [], R = 5, up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0);
+  function tubo(pts, atr, col, raio, arc0) {
+    const base = P.length / 3; let arc = arc0;
+    for (let i = 0; i < pts.length; i++) {
+      const t = (i < pts.length - 1 ? pts[i + 1].clone().sub(pts[i]) : pts[i].clone().sub(pts[i - 1])).normalize();
+      const n = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > 0.9 ? ax : up).normalize(), bb = new THREE.Vector3().crossVectors(t, n);
+      if (i > 0) arc += pts[i].distanceTo(pts[i - 1]);
+      for (let j = 0; j < R; j++) { const a = j / R * 2 * Math.PI, d = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(bb, Math.sin(a));
+        P.push(pts[i].x, pts[i].y, pts[i].z); D.push(d.x, d.y, d.z); A.push(atr[i]); ARC.push(arc); COL.push(col); RAI.push(raio); }
+      if (i > 0) for (let j = 0; j < R; j++) { const a0 = base + (i - 1) * R + j, a1 = base + (i - 1) * R + (j + 1) % R, b0 = a0 + R, b1 = a1 + R; IDX.push(a0, b0, a1, a1, b0, b1); }
+    }
+    return arc;
+  }
+  let cx = 0; for (let b = 0; b < 64; b++) cx = Math.min(cx, ancora[3 * b]);
+  const m = MIC_ESP, p0 = new THREE.Vector3(cx - 0.6, 0, 0), ctl = new THREE.Vector3((m.x + p0.x) / 2, -0.5, m.z * 0.4), cab = [];
+  for (let i = 0; i <= 28; i++) { const t = i / 28; cab.push(new THREE.Vector3().copy(m).multiplyScalar((1 - t) ** 2).addScaledVector(ctl, 2 * t * (1 - t)).addScaledVector(p0, t * t)); }
+  const arcCab = tubo(cab, cab.map(() => 0), 64, 0.03, 0);
+  for (let b = 0; b < 64; b++) {
+    const q = new THREE.Vector3(ancora[3 * b], ancora[3 * b + 1], ancora[3 * b + 2]), c1 = new THREE.Vector3(p0.x + 0.3, q.y * 0.5, q.z * 0.5), pts = [], atr = [];
+    for (let s = 0; s <= 16; s++) { const t = s / 16; pts.push(new THREE.Vector3().copy(p0).multiplyScalar((1 - t) ** 2).addScaledVector(c1, 2 * t * (1 - t)).addScaledVector(q, t * t)); atr.push(TAU[b] * t); }
+    tubo(pts, atr, b, 0.0025, arcCab);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("dir", new THREE.Float32BufferAttribute(D, 3));
+  g.setAttribute("atraso", new THREE.Float32BufferAttribute(A, 1)); g.setAttribute("arco", new THREE.Float32BufferAttribute(ARC, 1));
+  g.setAttribute("coluna", new THREE.Float32BufferAttribute(COL, 1)); g.setAttribute("raio", new THREE.Float32BufferAttribute(RAI, 1)); g.setIndex(IDX);
+  const o = new THREE.Mesh(g, fios.material); o.frustumCulled = false; o.visible = false; cena.add(o); return o;
+}
+
+// microfones (acendem com o nível total do ouvido) e alto-falantes (referência)
+const mics = bolas(new Float32Array([MIC.E.x, MIC.E.y, MIC.E.z, MIC.D.x, MIC.D.y, MIC.D.z]), 0.7, 3, new THREE.Color(0.55, 0.6, 0.62), cor("--eletrico"));
+const altos = bolas(new Float32Array([...ALTO[0].toArray(), ...ALTO[1].toArray()]), 30, 4, new THREE.Color(0.35, 0.38, 0.4), cor("--som"));
+mics.material.uniforms.semNevoa.value = 1; altos.material.uniforms.semNevoa.value = 1;   // referências da demonstração: não somem na névoa do zoom
+cena.add(mics, altos);
+
+// ---------- som: ondas esféricas que se expandem a partir de cada alto-falante ----------
+// Duas populações por alto-falante: perto do robô (densa, cristas a cada 16 mm) e no caminho todo (rala, a cada 40 mm, cone largo).
+// Cada partícula fica numa crista e anda para fora com ela; o brilho é o nível do canal no instante em que a crista saiu.
+const CV = 60, NW = 24000;
+const dMic = [ALTO[0].distanceTo(MIC.E), ALTO[1].distanceTo(MIC.D)], micX = [MIC.E.x, MIC.D.x];
+const wDir = new Float32Array(NW * 3), wFase = new Float32Array(NW), wR0 = new Float32Array(NW), wSpan = new Float32Array(NW), wPeso = new Float32Array(NW);
+for (let i = 0; i < NW; i++) {
+  const c = i % 2, perto = ((i >> 1) % 10) < 7, m = c ? MIC.D : MIC.E;
+  const alvo = perto ? new THREE.Vector3(m.x, (Math.random() * 2 - 1) * 60, m.z + (Math.random() * 2 - 1) * 70)
+                     : new THREE.Vector3(400 * (Math.random() * 2 - 1), (Math.random() * 2 - 1) * 420, (Math.random() * 2 - 1) * 520);
+  const d = alvo.sub(ALTO[c]).normalize(); wDir.set([d.x, d.y, d.z], 3 * i);
+  const lam = perto ? 16 : 40; wR0[i] = perto ? dMic[c] - 170 : 40; wSpan[i] = perto ? 175 : dMic[c] - 30;
+  wFase[i] = Math.floor(Math.random() * (wSpan[i] / lam)) * lam + (Math.random() - 0.5) * (perto ? 1.5 : 3);
+  wPeso[i] = perto ? 0.32 : 0.22;
+}
+const ondas = particulas(NW, 0.3, 1.6, cor("--som")); cena.add(ondas);
+let Tv = 0;   // relógio visual (avança com a velocidade escolhida)
+function moverOndas(Tl = T, F = null) {                 // F: som de uma gravação inteira (estudos dos braços); null = V0.18
+  const nf = F ? F.NF : NF, fr_ = F ? F.FR : FR, can = F ? F.CAN : CAN;
+  const P = ondas.pos, L = ondas.luz;
+  for (let i = 0; i < NW; i++) {
+    const c = i % 2, r = wR0[i] + ((wFase[i] + CV * Tv) % wSpan[i] + wSpan[i]) % wSpan[i];
+    const x = ALTO[c].x + wDir[3 * i] * r, y = ALTO[c].y + wDir[3 * i + 1] * r, z = ALTO[c].z + wDir[3 * i + 2] * r;
+    P[3 * i] = x; P[3 * i + 1] = y; P[3 * i + 2] = z;
+    if (c === 0 ? x > micX[0] : x < micX[1]) { L[i] = 0; continue; }       // a onda para no plano do microfone
+    const f = Math.min(nf - 1, Math.max(0, Math.floor(Tl / fr_ - (r - dMic[c]) / CV / fr_)));
+    L[i] = (F && F.silencio) ? 0 : nivel01(can[c * nf + f] / 255 * 90) * wPeso[i] * (F && F.escala || 1);
+  }
+  marcar(ondas);
+}
+
+// ---------- incidências: fótons que nascem nas Utrd ativas e seguem para dentro (verde) ----------
+// Só visual: sem Upro ainda, o fóton se afasta da faixa (passa pelas Ustr sem interagir) e some. Quantidade proporcional à atividade da
+// coluna (V0.18). A distância percorrida é proporcional ao zoom, para o movimento ser visível em qualquer escala.
+const NP = 20000, pDir = new Float32Array(NP * 3), pVida = new Float32Array(NP), pA = new Float32Array(NP);
+let pProx = 0;
+const fotons = particulas(NP, 0.007, 1.8, new THREE.Color(0.45, 1, 0.3));   // não entra na cena: as incidências agora andam pelas Upros (janela de observação)
+const posPontos = pontos.geometry.attributes.centro.array, nE = O.E.n_pontos;
+const celula = [];
+for (const k of ["E", "D"]) { const b = dec(O[k].pontos.banda, Uint8Array), z = dec(O[k].pontos.z, Int16Array); for (let i = 0; i < b.length; i++) celula.push(b[i] * SUB + (z[i] + (LARG >> 1))); }
+const celulaPontos = [new Map(), new Map()];
+for (let i = 0; i < celula.length; i++) { const m = celulaPontos[i < nE ? 0 : 1]; if (!m.has(celula[i])) m.set(celula[i], []); m.get(celula[i]).push(i); }
+function soltar(i, a, lado) {
+  const j = pProx; pProx = (pProx + 1) % NP;
+  fotons.pos[3 * j] = posPontos[3 * i]; fotons.pos[3 * j + 1] = posPontos[3 * i + 1]; fotons.pos[3 * j + 2] = posPontos[3 * i + 2];
+  pDir[3 * j] = -lado * (0.3 + Math.random() * 0.6); pDir[3 * j + 1] = (Math.random() - 0.5) * 0.12; pDir[3 * j + 2] = (Math.random() - 0.5) * 0.12;
+  pVida[j] = 1; pA[j] = a;
+}
+function limparFotons() { pVida.fill(0); fotons.luz.fill(0); marcar(fotons); }
+function moverFotons(dtv, fr, esc) {
+  if (dtv > 0) for (let o = 0; o < 2; o++) {
+    const g = o ? G.D : G.E, lado = o ? 1 : -1;
+    for (const [cel, lista] of celulaPontos[o]) {
+      const a = Math.min(1, g[fr * 64 * SUB + cel] / P99); if (a < 0.05) continue;
+      const n = 40 * a * a * dtv; let k = Math.floor(n); if (Math.random() < n - k) k++;
+      for (let m = 0; m < k; m++) soltar(lista[(Math.random() * lista.length) | 0], a, lado);
+    }
+  }
+  const L = fotons.luz, P = fotons.pos;
+  for (let j = 0; j < NP; j++) {
+    if (pVida[j] <= 0) { L[j] = 0; continue; }
+    if (dtv > 0) { pVida[j] -= dtv * 0.9; P[3 * j] += pDir[3 * j] * esc * dtv; P[3 * j + 1] += pDir[3 * j + 1] * esc * dtv; P[3 * j + 2] += pDir[3 * j + 2] * esc * dtv; }
+    const v = Math.max(0, pVida[j]); L[j] = v * Math.min(1, (1 - v) * 8 + 0.3) * (0.4 + 0.6 * pA[j]);
+  }
+  marcar(fotons);
+}
+
+
+// ---------- malha do piloto: o que o motor constituiu (só o que está nos registros dele) ----------
+const malha = EMBEDDED ? null : await (async () => {
+  try {
+    const mj = await (await fetch(BASE + "piloto-esq.json")).json();
+    const buf = await (await fetch(BASE + "piloto-esq.bin")).arrayBuffer();
+    const A = (n, T) => new T(buf, mj[n].off, mj[n].n);
+    const ut = A("u_t", Uint16Array), uxyz = A("u_xyz", Int16Array), st = A("s_t", Uint16Array), sseg = A("s_seg", Int16Array);
+    const ft = A("f_t", Uint16Array), fu = A("f_u", Uint16Array), rft = A("r_fun_t", Uint16Array), SB = mj.sub;
+    const nU = ut.length, cen = new Float32Array(nU * 3);
+    for (let i = 0; i < nU; i++) { cen[3 * i] = uxyz[3 * i] * MM; cen[3 * i + 1] = uxyz[3 * i + 2] * MM; cen[3 * i + 2] = -uxyz[3 * i + 1] * MM; }
+    const uints = bolas(cen, R_UINT, 1.5, cor("--uint"), cor("--nova")); uints.luz.fill(-1); cena.add(uints);
+    // ramos: um segmento por passo de crescimento, aceso a partir do instante do passo
+    const nS = st.length, pa = new Float32Array(nS * 3), pb = new Float32Array(nS * 3), tn = new Float32Array(nS);
+    for (let i = 0; i < nS; i++) {
+      const o = 6 * i;
+      pa[3 * i] = sseg[o] / SB * MM; pa[3 * i + 1] = sseg[o + 2] / SB * MM; pa[3 * i + 2] = -sseg[o + 1] / SB * MM;
+      pb[3 * i] = sseg[o + 3] / SB * MM; pb[3 * i + 1] = sseg[o + 5] / SB * MM; pb[3 * i + 2] = -sseg[o + 4] / SB * MM;
+      tn[i] = st[i] / 1000;
+    }
+    const ramos = tubos(pa, pb, W_UPRO, 1.4, [["tn", tn, 1]], `if (vA < 0.5) discard; vec3 k = mix(feita * 0.12, nova * 1.1, vN); gl_FragColor = vec4(k * vFog, 1.0);`,
+      { decl: "varying float vA, vN;", corpo: "float idade = uT - tn; vA = idade < 0.0 ? 0.0 : 1.0; vN = idade < 0.0 ? 0.0 : max(0.0, 1.0 - idade / 0.5);" });
+    ramos.material.uniforms.nova = { value: cor("--nova") }; ramos.material.uniforms.feita = { value: cor("--uint") };
+    ramos.material.fragmentShader = "uniform vec3 nova, feita; " + ramos.material.fragmentShader;
+    const mat = ramos.material; cena.add(ramos);
+    // disparos: clarão azul na Uint, no instante registrado
+    const disp = particulas(ft.length, 0.012, 2.2, cor("--acesso"));
+    for (let i = 0; i < ft.length; i++) disp.pos.set(cen.subarray(3 * fu[i], 3 * fu[i] + 3), 3 * i);
+    cena.add(disp);
+    const ate = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= v) lo = m + 1; else hi = m; } return lo; };
+    const ft_ord = Array.from(ft).sort((a, b) => a - b);
+    return { uints, ramos, disp, objs: [uints, ramos, disp], dados: { ut, rft, ft, fu }, atualizar(T) {
+        const ms = T * 1000, L = uints.luz;
+        for (let i = 0; i < nU; i++) L[i] = ut[i] > ms ? -1 : Math.max(0, 1 - (ms - ut[i]) / 600);
+        uints.aLuz.needsUpdate = true; mat.uniforms.uT.value = T;
+        const D = disp.luz; for (let i = 0; i < ft.length; i++) { const d = ms - ft[i]; D[i] = d < 0 || d > 150 ? 0 : 1 - d / 150; }
+        marcar(disp);
+        return { u: ate(ut, ms), r: ate(rft, ms), f: ate(ft_ord, ms) };
+      } };
+  } catch (e) { console.warn("sem dados do piloto", e); return null; }
+})();
+
+
+// ---------- janela de observação do piloto: cada incidência andando pelo ramo até a Uint (como as bolinhas na esteira) ----------
+const obs = EMBEDDED ? null : await (async () => {
+  try {
+    const mj = await (await fetch(BASE + "obs-esq.json")).json(); if (!malha) return null;
+    const buf = await (await fetch(BASE + "obs-esq.bin")).arrayBuffer();
+    const T_ = { float32: Float32Array, int32: Int32Array }, A = n => new T_[mj[n].tipo](buf, mj[n].off, mj[n].n);
+    const geo = A("r_geo"), atr = A("r_atr"), ru = A("r_u"), uid = A("u_id"), ct = A("c_t"), cr = A("c_r"), ca = A("c_a"), cv = A("c_v"), ft = A("f_t"), fu = A("f_u");
+    const P = (i, k) => { const g = 9 * i + 3 * k; return [geo[g] * MM, geo[g + 2] * MM, -geo[g + 1] * MM]; };
+    // fótons: um por chegada registrada; parte de (chegada − atraso do ramo) e chega na Uint
+    const n = ct.length, q0 = new Float32Array(n * 3), qc = new Float32Array(n * 3), q1 = new Float32Array(n * 3), ta = new Float32Array(n), tb = new Float32Array(n), am = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const r = cr[i]; q0.set(P(r, 0), 3 * i); qc.set(P(r, 1), 3 * i); q1.set(P(r, 2), 3 * i); tb[i] = ct[i]; ta[i] = ct[i] - atr[r]; am[i] = ca[i]; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(q0, 3)); g.setAttribute("qc", new THREE.BufferAttribute(qc, 3)); g.setAttribute("q1", new THREE.BufferAttribute(q1, 3));
+    g.setAttribute("ta", new THREE.BufferAttribute(ta, 1)); g.setAttribute("tb", new THREE.BufferAttribute(tb, 1)); g.setAttribute("am", new THREE.BufferAttribute(am, 1));
+    const m = new THREE.ShaderMaterial({ uniforms: { ...COMUM, uT: { value: 0 }, minPx: { value: 3 }, ativa: { value: new THREE.Color(0.45, 1, 0.3) } },
+      vertexShader: `attribute vec3 qc, q1; attribute float ta, tb, am; uniform float uT, minPx, uPix, uFoco; varying float vL, vFog;
+        void main(){ float f = (uT - ta) / max(tb - ta, 1e-9); vec3 p = position;
+          if (f < 0.0 || f > 1.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vL = 0.0; vFog = 0.0; return; }
+          p = (1.0 - f) * (1.0 - f) * position + 2.0 * (1.0 - f) * f * qc + f * f * q1;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); ${NEVOA} vL = 0.5 + 0.5 * min(1.0, am * 3.0);
+          gl_PointSize = max(minPx, 0.006 / ((-mv.z) * uPix)); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 ativa; varying float vL, vFog; void main(){ vec2 c = gl_PointCoord * 2.0 - 1.0; float d2 = dot(c, c); if (d2 > 1.0) discard;
+          float a = exp(-d2 * 5.0) + 0.7 * exp(-d2 * 45.0); gl_FragColor = vec4(ativa * vL * a * 1.6 * vFog, 1.0); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    m.userData.min0 = 3;
+    const fot = new THREE.Points(g, m); fot.frustumCulled = false; cena.add(fot);
+    // Uints da janela: o quanto a soma das chegadas encheu em direção ao limiar (1,5), e o clarão do disparo
+    const nU = uid.length, cen = new Float32Array(nU * 3), porU = Array.from({ length: nU }, () => []);
+    for (let r = 0; r < atr.length; r++) cen.set(P(r, 2), 3 * ru[r]);
+    for (let i = 0; i < n; i++) porU[ru[cr[i]]].push(i);
+    const enche = bolas(cen, R_UINT * 1.03, 1.6, cor("--uint"), cor("--excit")); enche.luz.fill(0); cena.add(enche);
+    const iduU = new Map(); for (let k = 0; k < nU; k++) iduU.set(uid[k], k);
+    const ftU = Array.from(fu, x => iduU.get(x));
+    function eventos(a, b) { const out = []; if (b <= a) return out;
+      let lo = 0, hi = n; while (lo < hi) { const md = (lo + hi) >> 1; if (ct[md] <= a) lo = md + 1; else hi = md; }
+      for (let i = lo; i < n && ct[i] <= b && out.length < 6; i++) out.push({ u: ru[cr[i]], v: cv[i] + ca[i], atr: Math.round(atr[cr[i]] * 1e6) });
+      for (let i = 0; i < ft.length; i++) if (ft[i] > a && ft[i] <= b) out.unshift({ f: true, u: ftU[i] });
+      return out; }
+    return { objs: [fot, enche], t0: mj.t0, t1: mj.t1, eventos, dados: { ct, ru: Array.from(cr, r => ru[r]), ft, ftU }, atualizar(T) {
+        m.uniforms.uT.value = T;
+        for (let k = 0; k < nU; k++) {
+          const L = porU[k]; let lo = 0, hi = L.length; while (lo < hi) { const md = (lo + hi) >> 1; if (ct[L[md]] <= T) lo = md + 1; else hi = md; }
+          const j = lo - 1; let v = 0; if (j >= 0 && T - ct[L[j]] <= 0.0009) v = cv[L[j]] + ca[L[j]] * 0;  // soma registrada pelo motor na última chegada (janela de 0,9 ms)
+          enche.luz[k] = Math.min(1, v / 1.5);
+        }
+        enche.aLuz.needsUpdate = true;
+      } };
+  } catch (e) { console.warn("sem janela de observação", e); return null; }
+})();
+// ---------- ensaio com as 4 gravações (planar, com o nervo): estado do Sdom em cada instante, só dos registros ----------
+const sessoes = EMBEDDED ? null : await (async () => {
+  let mj; try { const r = await fetch(BASE + "sessoes.json"); if (!r.ok) return null; mj = await r.json(); } catch (e) { return null; }
+  const aps = mj.ouvidos.esq.apresentacoes, NOMES = ["forma", "forma", "volta", "volta"], NERVO = mj.ouvidos.esq.nervo || 0;
+  const FIM = aps[aps.length - 1].inicio + aps[aps.length - 1].dur;
+  const NOVA = cor("--nova"), ACESSO = cor("--acesso"), FEITA = cor("--uint");
+  let D = null;
+  function bolasCor(centros, raio, minPx) {
+    const o = bolas(centros, raio, minPx, new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1));
+    const c = new Float32Array(centros.length); const at = new THREE.InstancedBufferAttribute(c, 3); at.setUsage(THREE.DynamicDrawUsage); o.geometry.setAttribute("corI", at); o.cor = c; o.aCor = at;
+    o.material.vertexShader = o.material.vertexShader.replace("attribute float luz;", "attribute float luz; attribute vec3 corI; varying vec3 vK;").replace("vL = luz;", "vL = luz; vK = corI;");
+    o.material.fragmentShader = o.material.fragmentShader.replace("varying vec2 vC;", "varying vec2 vC; varying vec3 vK;")
+      .replace("vec3 aceso = ativa * (0.55 + 1.3 * dif) + ativa * rim * 1.6;", "vec3 aceso = vK * (0.55 + 1.3 * dif) + vK * rim * 1.6;")
+      .replace("mix(repouso, aceso, clamp(vL, 0.0, 1.0))", "aceso * max(vL, 0.0)");
+    return o;
+  }
+  async function carregar() {
+    const buf = await (await fetch(BASE + "sessoes.bin")).arrayBuffer();
+    const T_ = { int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, int32: Int32Array, float32: Float32Array };
+    const A = n => new T_[mj[n].tipo](buf, mj[n].off, mj[n].n);
+    const out = {};
+    for (const o of ["esq", "dir"]) {
+      const lado = o === "esq" ? -1 : 1, K = o === "esq" ? "E" : "D";
+      const uxyz = A(o + "_u_xyz"), nU = uxyz.length / 3, cen = new Float32Array(nU * 3);
+      for (let i = 0; i < nU; i++) { cen[3 * i] = uxyz[3 * i] * MM; cen[3 * i + 1] = uxyz[3 * i + 2] * MM; cen[3 * i + 2] = -uxyz[3 * i + 1] * MM; }
+      const u = bolasCor(cen, R_UINT, 1.5); u.luz.fill(-1); cena.add(u);
+      const rs = A(o + "_r_src"), rd = A(o + "_r_dst"), nR = rd.length, pa = new Float32Array(nR * 3), pb = new Float32Array(nR * 3), col = new Float32Array(nR * 3);
+      for (let i = 0; i < nR; i++) {
+        pa[3 * i] = rs[3 * i] * MM; pa[3 * i + 1] = rs[3 * i + 2] * MM; pa[3 * i + 2] = -rs[3 * i + 1] * MM;
+        pb[3 * i] = cen[3 * rd[i]]; pb[3 * i + 1] = cen[3 * rd[i] + 1]; pb[3 * i + 2] = cen[3 * rd[i] + 2];
+      }
+      const lr = tubos(pa, pb, W_UPRO, 1.4, [["corR", col, 3]], `if (vK.r + vK.g + vK.b < 0.001) discard; gl_FragColor = vec4(vK * vFog, 1.0);`, { decl: "varying vec3 vK;", corpo: "vK = corR;" });
+      lr.geometry.attributes.corR.setUsage(THREE.DynamicDrawUsage); cena.add(lr);
+      const P = centrosDe([O[K].pontos]), nP = P.length / 3, fa = new Float32Array(P), fb = new Float32Array(P), fc = new Float32Array(nP * 3);
+      const fib = tubos(fa, fb, W_UPRO, 0.7, [["corF", fc, 3]], `if (vK.r + vK.g + vK.b < 0.001) discard; gl_FragColor = vec4(vK * vFog, 1.0);`, { decl: "varying vec3 vK;", corpo: "vK = corF;" });
+      fib.geometry.attributes.pb.setUsage(THREE.DynamicDrawUsage); fib.geometry.attributes.corF.setUsage(THREE.DynamicDrawUsage); cena.add(fib);
+      const fp = A(o + "_f_p"), ft = A(o + "_f_t"), ffr = A(o + "_f_fr"), ini = new Int32Array(nP + 1);
+      for (let i = 0; i < fp.length; i++) ini[fp[i] + 1]++; for (let i = 0; i < nP; i++) ini[i + 1] += ini[i];
+      const chegou = []; for (let i = 0; i < fp.length; i++) if (ffr[i] >= 100) chegou.push(ft[i]);
+      out[o] = { lado, u, lr, fib, col, fc, P, nU, nR, nP, ini, ft, ffr, chegou, u_t: A(o + "_u_t"), r_t: A(o + "_r_t"), u_ap: A(o + "_u_ap"), u_f: A(o + "_u_fires"), r_ap: A(o + "_r_ap"), r_uso: A(o + "_r_uso") };
+    }
+    return out;
+  }
+  const apDe = t => { let a = -1; aps.forEach((x, i) => { if (t >= x.inicio) a = i; }); return a; };
+  function desenhar(t) {
+    const a = apDe(t), noAp = a >= 0 && t <= aps[a].inicio + aps[a].dur, tot = { f: 0, u: 0, r: 0 };
+    for (const o of ["esq", "dir"]) {
+      const d = D[o], fb = d.fib.geometry.attributes.pb.array, fc = d.fc, dx = -d.lado * NERVO * MM;
+      for (let p = 0; p < d.nP; p++) {
+        let fr = 0, recente = false; for (let k = d.ini[p]; k < d.ini[p + 1]; k++) { if (d.ft[k] <= t) { fr = d.ffr[k] / 100; recente = t - d.ft[k] < 8; } else break; }
+        fb[3 * p] = d.P[3 * p] + dx * fr; fb[3 * p + 1] = d.P[3 * p + 1]; fb[3 * p + 2] = d.P[3 * p + 2];
+        const k = fr >= 1 ? FEITA : NOVA, v = fr <= 0 ? 0 : fr >= 1 ? 0.004 : recente ? 0.07 : 0.02;
+        fc[3 * p] = k.r * v; fc[3 * p + 1] = k.g * v; fc[3 * p + 2] = k.b * v; if (fr >= 1) tot.f++;
+      }
+      d.fib.geometry.attributes.pb.needsUpdate = true; d.fib.geometry.attributes.corF.needsUpdate = true;
+      const L = d.u.luz, C = d.u.cor;
+      for (let i = 0; i < d.nU; i++) {
+        if (d.u_t[i] > t) { L[i] = -1; continue; } tot.u++;
+        let k = FEITA, v = 0.25;
+        if (t - d.u_t[i] < 5) { k = NOVA; v = 1; } else if (noAp && d.u_ap[i] < a && d.u_f[a * d.nU + i] > 0) { k = ACESSO; v = 0.75; }
+        L[i] = v; C[3 * i] = k.r; C[3 * i + 1] = k.g; C[3 * i + 2] = k.b;
+      }
+      d.u.aLuz.needsUpdate = true; d.u.aCor.needsUpdate = true;
+      const col = d.col;
+      for (let i = 0; i < d.nR; i++) {
+        let k = null, v = 0;
+        if (d.r_t[i] <= t) { tot.r++; if (t - d.r_t[i] < 5) { k = NOVA; v = 0.9; } else if (noAp && d.r_ap[i] < a && ((d.r_uso[i] >> a) & 1)) { k = ACESSO; v = 0.6; } else { k = FEITA; v = 0.12; } }
+        col[3 * i] = k ? k.r * v : 0; col[3 * i + 1] = k ? k.g * v : 0; col[3 * i + 2] = k ? k.b * v : 0;
+      }
+      d.lr.geometry.attributes.corR.needsUpdate = true;
+    }
+    const nome = a >= 0 ? (noAp ? `apresentação ${a + 1} (${aps[a].gravacao.replace("satie-gymnopedie1-", "")}, ${NOMES[a]})` : "silêncio entre apresentações") : "antes da primeira apresentação";
+    return `${nome} · Upros do nervo que chegaram ao núcleo ${fmt(tot.f)} de ${fmt(D.esq.nP + D.dir.nP)} · Uints ${fmt(tot.u)} · ramos funcionando ${fmt(tot.r)} (os dois ouvidos). Azul = já existia e foi usado nesta apresentação.`;
+  }
+  function eventos() {
+    const ev = [], B = 10;
+    aps.forEach((x, i) => { ev.push({ t: x.inicio, txt: `<b>Início da apresentação ${i + 1}</b> · ${x.gravacao.replace("satie-gymnopedie1-", "")} (${NOMES[i]})` }); });
+    const nb = Math.ceil(FIM / B) + 1, cf = new Int32Array(nb), cu = new Int32Array(nb), cr = new Int32Array(nb), bin = v => Math.min(nb - 1, Math.max(0, Math.floor(v / B)));
+    for (const o of ["esq", "dir"]) { const d = D[o]; for (const v of d.chegou) cf[bin(v)]++; for (let i = 0; i < d.nU; i++) cu[bin(d.u_t[i])]++; for (let i = 0; i < d.nR; i++) cr[bin(d.r_t[i])]++; }
+    for (let k = 0; k < nb; k++) {
+      const b0 = k * B, b1 = b0 + B, f = cf[k], u = cu[k], r = cr[k];
+      const p = []; if (f) p.push(`${fmt(f)} Upros do nervo chegaram ao núcleo`); if (u) p.push(`<span style="color:var(--nova)">${fmt(u)} Uints candidatas nasceram</span>`); if (r) p.push(`${fmt(r)} ramos chegaram à Uint`);
+      if (p.length) ev.push({ t: b0, txt: `<b>${fmtT(b0)}–${fmtT(b1)}</b> (${B} s) · ${p.join(" · ")}` });
+    }
+    return ev.sort((x, y) => x.t - y.t);
+  }
+  return { FIM, async carregar() { if (!D) D = await carregar(); }, mostrar(v) { if (D) for (const o of ["esq", "dir"]) [D[o].u, D[o].lr, D[o].fib].forEach(x => x.visible = v); },
+    ir: t => desenhar(t), eventos };
+})();
+
+// ---------- teste A × B (90 s, ouvido E): as "pontes" crescendo, passo a passo, como o motor registrou ----------
+// O traçado curvo é desenho (o motor guarda o comprimento em cubos e o atraso, não o caminho).
+const teste = EMBEDDED ? null : await (async () => {
+  let mj; try { const r = await fetch(BASE + "teste-ab.json"); if (!r.ok) return null; mj = await r.json(); } catch (e) { return null; }
+  const FIMT = mj.condicoes.A.dur, NERVO = mj.nervo;
+  const NOVA = cor("--nova"), FEITA = cor("--uint"), ACESSO = cor("--acesso");
+  let D = null;
+  const hash = (i, k) => { let x = Math.imul((i + 1) * 2654435761 + k * 40503, 2246822507) >>> 0; x ^= x >>> 15; x = Math.imul(x, 3266489909) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296 * 2 - 1; };
+  const C3 = (x, y, z) => [x * MM, z * MM, -y * MM];
+  function curva(P0, P1, id, amp) {
+    const d = [P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]], L = Math.hypot(...d) || 1e-9;
+    let a = [d[1], -d[0], 0]; if (Math.hypot(...a) < 1e-9 * L) a = [0, d[2], -d[1]]; const na = Math.hypot(...a); a = a.map(v => v / na);
+    let b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]]; const nb = Math.hypot(...b) || 1; b = b.map(v => v / nb);
+    const h = amp * L, c1 = [], c2 = [];
+    for (let j = 0; j < 3; j++) { c1.push(P0[j] + d[j] / 3 + (a[j] * hash(id, 1) + b[j] * hash(id, 2)) * h); c2.push(P0[j] + 2 * d[j] / 3 + (a[j] * hash(id, 3) + b[j] * hash(id, 4)) * h); }
+    return u => { const v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u; return [0, 1, 2].map(j => w0 * P0[j] + w1 * c1[j] + w2 * c2[j] + w3 * P1[j]); };
+  }
+  async function carregar() {
+    const buf = await (await fetch(BASE + "teste-ab.bin")).arrayBuffer();
+    const T_ = { int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, int32: Int32Array, float32: Float32Array };
+    const A = n => new T_[mj[n].tipo](buf, mj[n].off, mj[n].n);
+    const Pt = centrosDe([O.E.pontos]), nP = Pt.length / 3, out = {};
+    for (const c of ["A", "B"]) {
+      const p = c + "_", m = mj.condicoes[c];
+      const uxyz = A(p + "u_xyz"), ut = A(p + "u_t"), nU = ut.length, cen = new Float32Array(nU * 3);
+      for (let i = 0; i < nU; i++) cen.set(C3(uxyz[3 * i], uxyz[3 * i + 1], uxyz[3 * i + 2]), 3 * i);
+      const u = bolas(cen, R_UINT, 1.5, FEITA, NOVA); u.luz.fill(-1);
+      const rs = A(p + "r_src"), rd = A(p + "r_dst"), rl = A(p + "r_len"), rb = A(p + "r_born");
+      const st = A(p + "s_t"), sr = A(p + "s_r"), sk = A(p + "s_k"), nS = st.length, SUBP = 2;
+      const pa = new Float32Array(nS * SUBP * 3), pb = new Float32Array(nS * SUBP * 3), tn = new Float32Array(nS * SUBP), tb = new Float32Array(nS * SUBP);
+      const cache = new Map();
+      for (let i = 0; i < nS; i++) {
+        const r = sr[i]; let f = cache.get(r);
+        if (!f) { const P0 = C3(rs[3 * r], rs[3 * r + 1], rs[3 * r + 2]), j = rd[r], P1 = [cen[3 * j], cen[3 * j + 1], cen[3 * j + 2]];
+          const reta = Math.hypot(P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]) / MM, exc = Math.max(0, rl[r] - Math.max(1, reta));
+          f = curva(P0, P1, r, 0.16 + 0.35 * exc / Math.max(1, rl[r])); cache.set(r, f); }
+        const L = Math.max(1, rl[r]), u0 = (sk[i] - 1) / L, u1 = sk[i] / L;
+        for (let q = 0; q < SUBP; q++) { const k = i * SUBP + q, a0 = f(u0 + (u1 - u0) * q / SUBP), a1 = f(u0 + (u1 - u0) * (q + 1) / SUBP);
+          pa.set(a0, 3 * k); pb.set(a1, 3 * k); tn[k] = st[i]; tb[k] = rb[r]; }
+      }
+      const ramos = tubos(pa, pb, W_UPRO, 0.6, [["tn", tn, 1], ["tb", tb, 1]],
+        `if (vA < 0.5) discard; vec3 k = vF > 0.5 ? feita * 0.45 : nova * (0.45 + 0.9 * vN); gl_FragColor = vec4(k * vFog, 1.0);`,
+        { decl: "varying float vA, vN, vF;", corpo: "float idade = uT - tn; vA = idade < 0.0 ? 0.0 : 1.0; vN = idade < 0.0 ? 0.0 : max(0.0, 1.0 - idade / 1.5); vF = (tb >= 0.0 && uT >= tb) ? 1.0 : 0.0;" });
+      ramos.material.uniforms.nova = { value: NOVA }; ramos.material.uniforms.feita = { value: FEITA };
+      ramos.material.fragmentShader = "uniform vec3 nova, feita; " + ramos.material.fragmentShader;
+      const np_ = A(p + "n_p"), nt = A(p + "n_t"), nfr = A(p + "n_fr"), tSeg = new Float32Array(nP * 10).fill(1e9);
+      for (let i = 0; i < np_.length; i++) { const k = nfr[i] - 1; if (k >= 0 && k < 10) tSeg[np_[i] * 10 + k] = Math.min(tSeg[np_[i] * 10 + k], nt[i]); }
+      const fa = new Float32Array(nP * 30), fb = new Float32Array(nP * 30), ftn = new Float32Array(nP * 10), fch = new Float32Array(nP * 10);
+      const dx = NERVO * MM;
+      for (let q = 0; q < nP; q++) {
+        const P0 = [Pt[3 * q], Pt[3 * q + 1], Pt[3 * q + 2]], P1 = [P0[0] + dx, P0[1], P0[2]], f = curva(P0, P1, 900000 + q, 0.012);
+        for (let k = 0; k < 10; k++) { fa.set(f(k / 10), 30 * q + 3 * k); fb.set(f((k + 1) / 10), 30 * q + 3 * k); ftn[10 * q + k] = tSeg[10 * q + k]; fch[10 * q + k] = tSeg[10 * q + 9]; }
+      }
+      const nervo = tubos(fa, fb, W_UPRO, 0.6, [["tn", ftn, 1], ["tc", fch, 1]],
+        `if (vA < 0.5) discard; vec3 k = vC > 0.5 ? feita * 0.05 : nova * (0.03 + 0.12 * vN); gl_FragColor = vec4(k * vFog, 1.0);`,
+        { decl: "varying float vA, vN, vC;", corpo: "float idade = uT - tn; vA = idade < 0.0 ? 0.0 : 1.0; vN = idade < 0.0 ? 0.0 : max(0.0, 1.0 - idade / 3.0); vC = uT >= tc ? 1.0 : 0.0;" });
+      nervo.material.uniforms.nova = { value: NOVA }; nervo.material.uniforms.feita = { value: FEITA };
+      nervo.material.fragmentShader = "uniform vec3 nova, feita; " + nervo.material.fragmentShader;
+      const ft = A(p + "f_t"), fu = A(p + "f_u"), nF = ft.length, gp = new Float32Array(nF * 3);
+      const pt = A(p + "p_t"), pu = A(p + "p_u"), tNovo = [], tReuso = [];
+      for (let i = 0; i < pt.length; i++) (pt[i] > ut[pu[i]] + 1e-9 ? tReuso : tNovo).push(pt[i]);
+      for (let i = 0; i < nF; i++) gp.set(cen.subarray(3 * fu[i], 3 * fu[i] + 3), 3 * i);
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(gp, 3)); g.setAttribute("ft", new THREE.BufferAttribute(ft, 1));
+      const mf = new THREE.ShaderMaterial({ uniforms: { ...COMUM, uT: { value: 0 }, minPx: { value: 3 }, ativa: { value: ACESSO } },
+        vertexShader: `attribute float ft; uniform float uT, minPx, uPix, uFoco; varying float vL, vFog;
+          void main(){ float a = uT - ft; if (a < 0.0 || a > 0.12) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vL = 0.0; vFog = 0.0; return; }
+            vec4 mv = modelViewMatrix * vec4(position, 1.0); ${NEVOA} vL = 1.0 - a / 0.12; gl_PointSize = max(minPx, 0.03 / ((-mv.z) * uPix)); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform vec3 ativa; varying float vL, vFog; void main(){ vec2 c = gl_PointCoord * 2.0 - 1.0; float d2 = dot(c, c); if (d2 > 1.0) discard;
+            float a = exp(-d2 * 4.0); gl_FragColor = vec4(ativa * vL * a * 1.4 * vFog, 1.0); }`, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      mf.userData.min0 = 3; const disp = new THREE.Points(g, mf); disp.frustumCulled = false;
+      const objs = [u, ramos, nervo, disp]; objs.forEach(o => { o.visible = false; cena.add(o); });
+      const fora = new Uint8Array(nU); for (let i = 0; i < nU; i++) fora[i] = Math.abs(uxyz[3 * i]) < Math.abs(m.xfolha) ? 1 : 0;
+      const chegou = Array.from({ length: nP }, (_, q) => tSeg[10 * q + 9]).filter(v => v < 1e8).sort((x, y) => x - y);
+      const funcion = Array.from(rb).filter(v => v >= 0).sort((x, y) => x - y);
+      const prim = new Float32Array(nU).fill(1e9); for (let i = 0; i < nF; i++) if (ft[i] < prim[fu[i]]) prim[fu[i]] = ft[i];
+      out[c] = { objs, u, ut, nU, fora, ramos, nervo, mf, st, ft, chegou, funcion, prim, rb, tNovo, tReuso };
+    }
+    return out;
+  }
+  const ate = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const md = (lo + hi) >> 1; if (arr[md] <= v) lo = md + 1; else hi = md; } return lo; };
+  let ultimo = null;
+  function desenhar(t, cond) {
+    const d = D[cond];
+    for (const c of ["A", "B"]) D[c].objs.forEach(o => o.visible = c === cond);
+    d.ramos.material.uniforms.uT.value = t; d.nervo.material.uniforms.uT.value = t; d.mf.uniforms.uT.value = t;
+    const L = d.u.luz; let nu = 0, nfora = 0, nprim = 0;
+    for (let i = 0; i < d.nU; i++) { if (d.ut[i] > t) { L[i] = -1; continue; } nu++; nfora += d.fora[i]; if (d.prim[i] <= t) nprim++; L[i] = Math.max(0, 1 - (t - d.ut[i]) / 1.5); }
+    d.u.aLuz.needsUpdate = true;
+    return `Upros do nervo que chegaram ao núcleo ${fmt(ate(d.chegou, t))} de ${fmt(mj.n_pontos)} · Uints candidatas ${fmt(nu)}${cond === "B" ? ` (fora da folha ${fmt(nfora)})` : ""} · pares que reutilizaram uma Uint ${fmt(ate(d.tReuso, t))} · ramos que chegaram à Uint ${fmt(ate(d.funcion, t))} · Uints que já dispararam ${fmt(nprim)} · disparos ${fmt(ate(d.ft, t))}.`;
+  }
+  function eventos(cond) {
+    const d = D[cond], ev = [], B = 1;
+    for (let b0 = 0; b0 < FIMT; b0 += B) {
+      const b1 = b0 + B; let f = 0, u = 0, uf = 0, r = 0, p1 = 0, pn = 0, pr = 0;
+      for (const v of d.tNovo) if (v >= b0 && v < b1) pn++; for (const v of d.tReuso) if (v >= b0 && v < b1) pr++;
+      for (const v of d.chegou) if (v >= b0 && v < b1) f++;
+      for (let i = 0; i < d.nU; i++) { if (d.ut[i] >= b0 && d.ut[i] < b1) { u++; uf += d.fora[i]; } if (d.prim[i] >= b0 && d.prim[i] < b1) p1++; }
+      for (const v of d.funcion) if (v >= b0 && v < b1) r++;
+      const p = []; if (f) p.push(`${fmt(f)} Upros do nervo chegaram ao núcleo`); if (u) p.push(`<span style="color:var(--nova)">${fmt(u)} Uints candidatas nasceram</span>${cond === "B" && uf ? ` (${fmt(uf)} fora da folha)` : ""}`);
+      if (pr) p.push(`${fmt(pr)} pares reutilizaram uma Uint já existente (de ${fmt(pn + pr)} pares novos)`);
+      if (r) p.push(`${fmt(r)} ramos chegaram à Uint`); if (p1) p.push(`<span style="color:var(--acesso)">${fmt(p1)} Uints dispararam pela primeira vez</span>`);
+      if (p.length) ev.push({ t: b0, txt: `<b>${fmtT(b0)}–${fmtT(b1)}</b> (1 s) · ${p.join(" · ")}` });
+    }
+    return ev;
+  }
+  return { FIMT, mj, async carregar() { if (!D) D = await carregar(); }, mostrar(v) { if (D) for (const c of ["A", "B"]) D[c].objs.forEach(o => o.visible = v); },
+    ir: (t, cond) => desenhar(t, cond), eventos };
+})();
+// ---------- teste de 60 s dos três braços (faixa 790 · faixa 263 · compacta 263; regra B nos três; ouvido E) ----------
+// Nervo [R 28/11]: cada Upro do nervo é desenhada como curva suave pela rota origem -> Cpro da banda -> nervo (as Cpro juntas,
+// em ordem tonotópica) -> leque até a chegada (pontos de controle de coordenadas.rota). O caminho é desenho: no motor o nervo
+// é só comprimento de condução (790 ou 263 cubos), igual para todas. Na compacta, as origens ficam na espiral do instante zero
+// (base voltada para o núcleo). Só entram as Ustr que o motor usa (zona de entrada).
+async function fabricaBracos(ARQ) {                    // um conjunto de braços exportado (teste-c: uma gravação; teste-d: duas)
+  let mj; try { const r = await fetch(BASE + ARQ + ".json", { cache: "no-cache" }); if (!r.ok) return null; mj = await r.json(); } catch (e) { return null; }   // no-cache: o .json e o .bin precisam ser da mesma exportação
+  const NOMES = Object.keys(mj.bracos || {}); if (!NOMES.length) return null;
+  const FIMT = mj.fim || Math.max(...NOMES.map(b => mj.bracos[b].dur)), APS = mj.apresentacoes || [];
+  const fase = t => { for (const a of APS) { if (t < a.inicio) return "silêncio"; if (t <= a.inicio + a.dur) return a.gravacao; } return APS.length ? "fim" : ""; };
+  const NOVA = cor("--nova"), FEITA = cor("--uint"), ACESSO = cor("--acesso");
+  const hash = (i, k) => { let x = Math.imul((i + 1) * 2654435761 + k * 40503, 2246822507) >>> 0; x ^= x >>> 15; x = Math.imul(x, 3266489909) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296 * 2 - 1; };
+  const C3 = (x, y, z) => [x * MM, z * MM, -y * MM];
+  const norm = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); };
+  function curva(P0, P1, id, amp) {
+    const d = [P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]], L = Math.hypot(...d) || 1e-9;
+    let a = [d[1], -d[0], 0]; if (Math.hypot(...a) < 1e-9 * L) a = [0, d[2], -d[1]]; a = norm(a);
+    const b = norm([d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]]);
+    const k1 = norm([0, 1, 2].map(j => a[j] * hash(id, 1) + b[j] * hash(id, 2))), k2 = norm([0, 1, 2].map(j => a[j] * hash(id, 3) + b[j] * hash(id, 4)));
+    const h = amp * L, c1 = [0, 1, 2].map(j => P0[j] + d[j] / 3 + k1[j] * h), c2 = [0, 1, 2].map(j => P0[j] + 2 * d[j] / 3 + k2[j] * h);
+    return u => { const v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u; return [0, 1, 2].map(j => w0 * P0[j] + w1 * c1[j] + w2 * c2[j] + w3 * P1[j]); };
+  }
+  const compr = f => { let s = 0, q = f(0); for (let i = 1; i <= 24; i++) { const r = f(i / 24); s += Math.hypot(r[0] - q[0], r[1] - q[1], r[2] - q[2]); q = r; } return s; };
+  function rotaSuave(C, q) {                              // Catmull-Rom centrípeta pelos 5 pontos; parâmetro = comprimento de arco
+    const P = []; for (let k = 0; k < 5; k++) P.push(C3(C[15 * q + 3 * k], C[15 * q + 3 * k + 1], C[15 * q + 3 * k + 2]));
+    const E = [P[0].map((v, j) => 2 * v - P[1][j]), ...P, P[4].map((v, j) => 2 * v - P[3][j])], pts = [];
+    for (let i = 1; i < E.length - 2; i++) {
+      const p0 = E[i - 1], p1 = E[i], p2 = E[i + 1], p3 = E[i + 2], d = (a, b) => Math.pow(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-9, 0.5);
+      const t1 = d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3);
+      for (let k = 0; k < 10; k++) { const t = t1 + (t2 - t1) * k / 10, L = (a, b, ta, tb) => a.map((v, j) => ((tb - t) * v + (t - ta) * b[j]) / (tb - ta));
+        const A1 = L(p0, p1, 0, t1), A2 = L(p1, p2, t1, t2), A3 = L(p2, p3, t2, t3), B1 = L(A1, A2, 0, t2), B2 = L(A2, A3, t1, t3); pts.push(L(B1, B2, t1, t2)); }
+    }
+    pts.push(P[4]); const ac = [0]; for (let i = 1; i < pts.length; i++) ac.push(ac[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+    const Lt = ac[ac.length - 1] || 1e-9;
+    return u => { const a = u * Lt; let lo = 0, hi = ac.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (ac[md] <= a) lo = md; else hi = md; }
+      const w = (a - ac[lo]) / Math.max(1e-12, ac[hi] - ac[lo]); return pts[lo].map((v, j) => v + (pts[hi][j] - v) * w); };
+  }
+  function curvaDeComprimento(P0, P1, id, alvo, amin) {   // amplitude tal que o comprimento desenhado ≈ alvo; nunca abaixo de amin
+    const f0 = curva(P0, P1, id, amin); if (compr(f0) >= alvo) return f0;
+    let lo = amin, hi = 1; while (compr(curva(P0, P1, id, hi)) < alvo && hi < 64) hi *= 2;
+    for (let it = 0; it < 16; it++) { const md = (lo + hi) / 2; if (compr(curva(P0, P1, id, md)) < alvo) lo = md; else hi = md; }
+    return curva(P0, P1, id, hi);
+  }
+  let buf = null; const D = {};
+  async function carregar(b) {
+    if (D[b]) return;
+    for (const k of Object.keys(D)) { D[k].objs.forEach(o => { cena.remove(o); o.geometry.dispose(); if (o.material !== fios.material) o.material.dispose(); }); delete D[k]; }   // um braço por vez na memória (celular)
+    { const r = await fetch(BASE + `${ARQ}-${b}.bin`, { cache: "no-cache" }); if (!r.ok) throw new Error(`${ARQ}-${b}.bin: HTTP ${r.status}`); buf = await r.arrayBuffer(); }   // um arquivo por braço
+    if (APS.length) await carregarSom(arqSom(APS[0]));   // o som das outras apresentações vem quando for preciso
+    if (!mj[b + "_n_ctl"]) throw new Error("dados de outra versão (recarregue a página)");
+    const T_ = { int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, int32: Int32Array, float32: Float32Array };
+    const p = b + "_", m = mj.bracos[b], A = n => new T_[mj[p + n].tipo](buf, mj[p + n].off, mj[p + n].n);
+    const ox = A("o_xyz"), cx = A("c_xyz"), nP = cx.length / 3, org = new Float32Array(nP * 3), che = new Float32Array(nP * 3);
+    for (let q = 0; q < nP; q++) { org.set(C3(ox[3 * q], ox[3 * q + 1], ox[3 * q + 2]), 3 * q); che.set(C3(cx[3 * q], cx[3 * q + 1], cx[3 * q + 2]), 3 * q); }
+    const origens = bolas(org, R_UN, 1.6, cor("--ponto"), cor("--excit"));
+    const gx = A("g_xyz"), nG = gx.length / 3, gc = new Float32Array(nG * 3);
+    for (let i = 0; i < nG; i++) gc.set(C3(gx[3 * i], gx[3 * i + 1], gx[3 * i + 2]), 3 * i);
+    const glias = bolas(gc, R_USTR, 1.6, cor("--ustr"), undefined, 1);
+    let fe = null;                                            // fios do microfone até o centro de cada banda na espiral ([R 28/11] todas com espiral)
+    { const bd = A("banda"), anc = new Float32Array(64 * 3), nb = new Float32Array(64);
+      for (let q = 0; q < nP; q++) { const b2 = bd[q]; anc[3 * b2] += org[3 * q]; anc[3 * b2 + 1] += org[3 * q + 1]; anc[3 * b2 + 2] += org[3 * q + 2]; nb[b2]++; }
+      for (let b2 = 0; b2 < 64; b2++) for (let j = 0; j < 3; j++) anc[3 * b2 + j] /= Math.max(1, nb[b2]);
+      fe = fiosEspiral(anc); }
+    const uxyz = A("u_xyz"), ut = A("u_t"), nU = ut.length, cen = new Float32Array(nU * 3);
+    for (let i = 0; i < nU; i++) cen.set(C3(uxyz[3 * i], uxyz[3 * i + 1], uxyz[3 * i + 2]), 3 * i);
+    const u = bolas(cen, R_UINT, 1.5, FEITA, NOVA); u.luz.fill(-1);
+    const rs = A("r_src"), rd = A("r_dst"), rl = A("r_len"), rb = A("r_born");
+    const st = A("s_t"), sr = A("s_r"), sk = A("s_k"), nS = st.length, SUBP = nS > 800000 ? 1 : 2;   // muitos passos: um pedaço por passo (memória do celular)
+    const pa = new Float32Array(nS * SUBP * 3), pb = new Float32Array(nS * SUBP * 3), tn = new Float32Array(nS * SUBP), tb = new Float32Array(nS * SUBP), cache = new Map();
+    for (let i = 0; i < nS; i++) {
+      const r = sr[i]; let f = cache.get(r);
+      if (!f) { const P0 = C3(rs[3 * r], rs[3 * r + 1], rs[3 * r + 2]), j = rd[r], P1 = [cen[3 * j], cen[3 * j + 1], cen[3 * j + 2]];
+        const reta = Math.hypot(P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]) / MM, exc = Math.max(0, rl[r] - Math.max(1, reta));
+        f = curva(P0, P1, r, 0.16 + 0.35 * exc / Math.max(1, rl[r])); cache.set(r, f); }
+      const L = Math.max(1, rl[r]), u0 = (sk[i] - 1) / L, u1 = sk[i] / L;
+      for (let q = 0; q < SUBP; q++) { const k = i * SUBP + q; pa.set(f(u0 + (u1 - u0) * q / SUBP), 3 * k); pb.set(f(u0 + (u1 - u0) * (q + 1) / SUBP), 3 * k); tn[k] = st[i]; tb[k] = rb[r]; }
+    }
+    const ramos = tubos(pa, pb, W_UPRO, 0.6, [["tn", tn, 1], ["tb", tb, 1]],
+      `if (vA < 0.5) discard; vec3 k = vF > 0.5 ? feita * 0.18 : nova * (0.2 + 0.6 * vN); gl_FragColor = vec4(k * vFog, 1.0);`,   // [R 28/11] menos brilho: ver as Uints e as Upros
+      { decl: "varying float vA, vN, vF;", corpo: "float idade = uT - tn; vA = idade < 0.0 ? 0.0 : 1.0; vN = idade < 0.0 ? 0.0 : max(0.0, 1.0 - idade / 1.5); vF = (tb >= 0.0 && uT >= tb) ? 1.0 : 0.0;" });
+    ramos.material.uniforms.nova = { value: NOVA }; ramos.material.uniforms.feita = { value: FEITA };
+    ramos.material.fragmentShader = "uniform vec3 nova, feita; " + ramos.material.fragmentShader;
+    // nervo: 10 marcas de crescimento do motor por Upro; cada décimo desenhado com SUBN pedaços da curva
+    const np_ = A("n_p"), nt = A("n_t"), nfr = A("n_fr"), tSeg = new Float32Array(nP * 10).fill(1e9);
+    for (let i = 0; i < np_.length; i++) { const k = nfr[i] - 1; if (k >= 0 && k < 10) tSeg[np_[i] * 10 + k] = Math.min(tSeg[np_[i] * 10 + k], nt[i]); }
+    for (let q = 0; q < nP; q++) for (let k = 8; k >= 0; k--) tSeg[10 * q + k] = Math.min(tSeg[10 * q + k], tSeg[10 * q + k + 1]);
+    const ctl = A("n_ctl"), SUBN = 3, nN = nP * 10 * SUBN, fa = new Float32Array(nN * 3), fb = new Float32Array(nN * 3), ftn = new Float32Array(nN), fch = new Float32Array(nN);
+    const excesso = 0;
+    for (let q = 0; q < nP; q++) {
+      const f = rotaSuave(ctl, q);
+      for (let k = 0; k < 10; k++) for (let s = 0; s < SUBN; s++) { const i = (10 * q + k) * SUBN + s;
+        fa.set(f((k + s / SUBN) / 10), 3 * i); fb.set(f((k + (s + 1) / SUBN) / 10), 3 * i); ftn[i] = tSeg[10 * q + k]; fch[i] = tSeg[10 * q + 9]; }
+    }
+    const nervo = tubos(fa, fb, W_UPRO, 0.6, [["tn", ftn, 1], ["tc", fch, 1]],
+      `if (vA < 0.5) discard; vec3 k = vC > 0.5 ? feita * 0.05 : nova * (0.03 + 0.12 * vN); gl_FragColor = vec4(k * vFog, 1.0);`,
+      { decl: "varying float vA, vN, vC;", corpo: "float idade = uT - tn; vA = idade < 0.0 ? 0.0 : 1.0; vN = idade < 0.0 ? 0.0 : max(0.0, 1.0 - idade / 3.0); vC = uT >= tc ? 1.0 : 0.0;" });
+    nervo.material.uniforms.nova = { value: NOVA }; nervo.material.uniforms.feita = { value: FEITA };
+    nervo.material.fragmentShader = "uniform vec3 nova, feita; " + nervo.material.fragmentShader;
+    const ft = A("f_t"), fu = A("f_u"), nF = ft.length, gp = new Float32Array(nF * 3);
+    for (let i = 0; i < nF; i++) gp.set(cen.subarray(3 * fu[i], 3 * fu[i] + 3), 3 * i);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(gp, 3)); g.setAttribute("ft", new THREE.BufferAttribute(ft, 1));
+    const mf = new THREE.ShaderMaterial({ uniforms: { ...COMUM, uT: { value: 0 }, minPx: { value: 3 }, ativa: { value: ACESSO } },
+      vertexShader: `attribute float ft; uniform float uT, minPx, uPix, uFoco; varying float vL, vFog;
+        void main(){ float a = uT - ft; if (a < 0.0 || a > 0.12) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vL = 0.0; vFog = 0.0; return; }
+          vec4 mv = modelViewMatrix * vec4(position, 1.0); ${NEVOA} vL = 1.0 - a / 0.12; gl_PointSize = max(minPx, 0.03 / ((-mv.z) * uPix)); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 ativa; varying float vL, vFog; void main(){ vec2 c = gl_PointCoord * 2.0 - 1.0; float d2 = dot(c, c); if (d2 > 1.0) discard;
+          float a = exp(-d2 * 4.0); gl_FragColor = vec4(ativa * vL * a * 0.5 * vFog, 1.0); }`, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    mf.userData.min0 = 2; mf.uniforms.minPx.value = 2; const disp = new THREE.Points(g, mf); disp.frustumCulled = false;
+    const objs = [origens, glias, u, ramos, nervo, disp]; objs.forEach(o => { o.visible = false; cena.add(o); });
+    if (fe) objs.push(fe);
+    tamanho();
+    const dentro = new Uint8Array(nU); for (let i = 0; i < nU; i++) dentro[i] = uxyz[3 * i] > m.xlim ? 1 : 0;   // ouvido E: para dentro da cabeça = x maior
+    const pt = A("p_t"), pu = A("p_u"), tNovo = [], tReuso = [];
+    for (let i = 0; i < pt.length; i++) (pt[i] > ut[pu[i]] + 1e-9 ? tReuso : tNovo).push(pt[i]);
+    const chegou = Array.from({ length: nP }, (_, q) => tSeg[10 * q + 9]).filter(v => v < 1e8).sort((x, y) => x - y);
+    const funcion = Array.from(rb).filter(v => v >= 0).sort((x, y) => x - y);
+    const prim = new Float32Array(nU).fill(1e9); for (let i = 0; i < nF; i++) if (ft[i] < prim[fu[i]]) prim[fu[i]] = ft[i];
+    const caixa = (...listas) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const L of listas) for (let i = 0; i < L.length; i += 3) for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], L[i + j]); hi[j] = Math.max(hi[j], L[i + j]); } return [lo, hi]; };
+    const kf = m.disparos_1_em || 1;                      // disparos desenhados: 1 em kf (exportação para o celular); as contagens são multiplicadas
+    D[b] = { kf, objs, origens, glias, fe, u, ut, nU, dentro, ramos, nervo, mf, ft, chegou, funcion, prim, tNovo, tReuso, nP, excesso,
+             cx: { entrada: caixa(che, gc, cen), nervo: caixa(org, che) } };
+  }
+  const ate = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const md = (lo + hi) >> 1; if (arr[md] <= v) lo = md + 1; else hi = md; } return lo; };
+  const onde = b => mj.bracos[b].modo === 1 ? "para dentro da face" : "para dentro da folha";
+  function desenhar(t, b) {
+    const d = D[b]; if (!d) return "";
+    d.ramos.material.uniforms.uT.value = t; d.nervo.material.uniforms.uT.value = t; d.mf.uniforms.uT.value = t;
+    const L = d.u.luz; let nu = 0, nd = 0, nprim = 0;
+    for (let i = 0; i < d.nU; i++) { if (d.ut[i] > t) { L[i] = -1; continue; } nu++; nd += d.dentro[i]; if (d.prim[i] <= t) nprim++; L[i] = Math.max(0, 1 - (t - d.ut[i]) / 1.5); }
+    d.u.aLuz.needsUpdate = true;
+    return `${APS.length > 1 ? `${fase(t)} · ` : ""}Upros do nervo prontas ${fmt(ate(d.chegou, t))} de ${fmt(d.nP)} (nervo de ${mj.bracos[b].nervo} cubos) · Uints candidatas ${fmt(nu)} (${onde(b)} ${fmt(nd)}) · pares que reutilizaram uma Uint ${fmt(ate(d.tReuso, t))} · ramos que chegaram à Uint ${fmt(ate(d.funcion, t))} · Uints que já dispararam${d.kf > 1 ? " (na amostra)" : ""} ${fmt(nprim)} · disparos ${d.kf > 1 ? "≈ " : ""}${fmt(d.kf * ate(d.ft, t))}.`;
+  }
+  function eventos(b) {
+    const d = D[b], ev = []; if (!d) return ev;
+    for (let b0 = 0; b0 < FIMT; b0 += 1) {
+      const b1 = b0 + 1; let f = 0, u = 0, ud = 0, r = 0, p1 = 0, pn = 0, pr = 0;
+      for (const v of d.tNovo) if (v >= b0 && v < b1) pn++; for (const v of d.tReuso) if (v >= b0 && v < b1) pr++;
+      for (const v of d.chegou) if (v >= b0 && v < b1) f++;
+      for (let i = 0; i < d.nU; i++) { if (d.ut[i] >= b0 && d.ut[i] < b1) { u++; ud += d.dentro[i]; } if (d.prim[i] >= b0 && d.prim[i] < b1) p1++; }
+      for (const v of d.funcion) if (v >= b0 && v < b1) r++;
+      const p = []; if (f) p.push(`${fmt(f)} Upros do nervo ficaram prontas`); if (u) p.push(`<span style="color:var(--nova)">${fmt(u)} Uints candidatas nasceram</span>${ud ? ` (${fmt(ud)} ${onde(b)})` : ""}`);
+      if (pr) p.push(`${fmt(pr)} pares reutilizaram uma Uint já existente (de ${fmt(pn + pr)} pares novos)`);
+      if (r) p.push(`${fmt(r)} ramos chegaram à Uint`); if (p1) p.push(`<span style="color:var(--acesso)">${fmt(p1)} Uints dispararam pela primeira vez</span>`);
+      if (p.length) ev.push({ t: b0, txt: `<b>${fmtT(b0)}–${fmtT(b1)}</b> (1 s) · ${p.join(" · ")}` });
+    }
+    return ev;
+  }
+  return { FIMT, mj, NOMES, D, carregar, ir: (t, b) => desenhar(t, b), eventos, APS,
+    mostrar(b) { for (const k in D) D[k].objs.forEach(o => o.visible = k === b); },
+    liberar() { for (const k of Object.keys(D)) { D[k].objs.forEach(o => { cena.remove(o); o.geometry.dispose(); if (o.material !== fios.material) o.material.dispose(); }); delete D[k]; } buf = null; },
+    caixa: (b, qual) => D[b] && D[b].cx[qual] };
+}
+const bracos = EMBEDDED ? null : await fabricaBracos("teste-c"), duas = await fabricaBracos("teste-d"), principal = EMBEDDED ? null : await fabricaBracos("principal"), MODB = { bracos, duas, principal };
+// ---------- rótulos (com prioridade: os de trás somem se sobrepõem os da frente) ----------
+const rotulos = [];
+function rotulo(texto, x, y, z, ate = Infinity, cls = "") {
+  const d = document.createElement("div"); d.textContent = texto;
+  d.style.cssText = `position:absolute;font:500 13px var(--corpo);color:${cls || "var(--apagado)"};text-shadow:0 0 6px #000;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap`;
+  palco.appendChild(d); const r = { d, v: new THREE.Vector3(x, y, z), ate, w: texto.length * 7.5 + 10 }; rotulos.push(r); return r;
+}
+const ROT_FAIXA_E = [];
+{
+  const FC = dados.bandas_fc_hz, marcas = [[0, "50 Hz · grave", 0], [63, "8 kHz · agudo", 0], [null, "1 kHz", 1000], [null, "200 Hz", 200], [null, "4 kHz", 4000]];
+  for (const k of ["E", "D"]) for (const [bb, texto, hz] of marcas) {
+    let banda = bb; if (banda === null) { let dm = 1e9; FC.forEach((f, i) => { const d = Math.abs(Math.log(f / hz)); if (d < dm) { dm = d; banda = i; } }); }
+    const r = rotulo(texto, LADO[k] * meia, 0.9, zBanda(k)(banda), bb === null ? 45 : 300, "#9fb3ad"); if (k === "E") ROT_FAIXA_E.push(r);
+  }
+}
+rotulo("Utrd E", -meia, 2.4, 0, 400); rotulo("Utrd D", meia, 2.4, 0, 400);
+const ROT_MIC_E = rotulo("microfone E", MIC.E.x - 1, -2.6, MIC.E.z, 60); rotulo("microfone D", MIC.D.x + 1, -2.6, MIC.D.z, 60);
+rotulo("fios do sinal elétrico", -meia - 0.4, -0.9, 3, 12); rotulo("fios do sinal elétrico", meia + 0.4, -0.9, 3, 12);
+rotulo("Ustr (1 cubo para dentro)", -meia + 0.02, 0.1, zBanda("E")(24) - 0.06, 0.6); rotulo("Ustr (1 cubo para dentro)", meia - 0.02, 0.1, zBanda("D")(24) - 0.06, 0.6);
+rotulo("folha (teste A × B)", -1709 * MM, 0.34, 0, 1.2, "#b45cff"); rotulo("sem malha inicial", 0, 3, 0, 400); rotulo("10 cm", 0, -2.5, 0, 400);
+rotulo("alto-falante próximo · canal esquerdo", ALTO[0].x, 70, 0); rotulo("alto-falante distante · canal direito", ALTO[1].x, 70, 0);
+const linhaG = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-meia, 0, 0), new THREE.Vector3(meia, 0, 0)]);
+cena.add(new THREE.Line(linhaG, new THREE.LineDashedMaterial({ color: 0x1f3a40, dashSize: 2, gapSize: 2 })).computeLineDistances());
+
+// ---------- vistas ----------
+const zb24 = zBanda("E")(24);
+const VISTAS = {
+  sala: [new THREE.Vector3(400, 900, 1900), new THREE.Vector3(400, 0, 0)],
+  geral: [new THREE.Vector3(0, 110, 210), new THREE.Vector3(0, 0, 0)],
+  cima: [new THREE.Vector3(0, 160, 0.01), new THREE.Vector3(0, 0, 0)],
+  E: [new THREE.Vector3(-meia + 13, 12, 22), new THREE.Vector3(-meia - 1.5, 0, -1.5)],
+  nucleo: [new THREE.Vector3(-meia + (dados.nervo_cubos || 0) * MM + 0.5, 0.3, 0.6), new THREE.Vector3(-meia + (dados.nervo_cubos || 0) * MM + 0.03, 0, 0)],
+  nervo: [new THREE.Vector3(-meia + 8, 14, 26), new THREE.Vector3(-meia + 8, 0, 0)],
+  D: [new THREE.Vector3(meia - 13, 12, 22), new THREE.Vector3(meia + 1.5, 0, -1.5)],
+  detalhe: [new THREE.Vector3(-meia + 0.32, 0.14, zb24 + 0.26), new THREE.Vector3(-meia + 0.03, 0, zb24)],
+};
+function vista(n) {
+  if (n.startsWith("b-")) {                                     // enquadra o braço aberto: zona de entrada ou nervo inteiro
+    const c = P.f && P.f.braco ? MODB[P.f.estudo].caixa(P.f.braco, n === "b-nervo" ? "nervo" : "entrada") : null; if (!c) return vista("geral");
+    const [lo, hi] = c, a = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
+    const r = Math.max(0.05, 0.5 * Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])), dir = new THREE.Vector3(0.62, 0.38, 0.69).normalize();
+    camera.position.copy(a).add(dir.multiplyScalar(r * 2.4 * Math.max(1, 1.2 / camera.aspect))); ctrl.target.copy(a); ctrl.update(); return;
+  }
+  const [p, a] = VISTAS[n], k = n === "detalhe" ? 1 : (n === "E" || n === "D") ? Math.max(1, 1.0 / camera.aspect) : Math.max(1, 1.5 / camera.aspect);
+  camera.position.copy(a).add(p.clone().sub(a).multiplyScalar(k)); ctrl.target.copy(a); ctrl.update();
+}
+// som nos estudos dos braços: a gravação da apresentação em curso (no silêncio entre elas, tudo apagado); a cóclea acesa é a do braço
+// (faixa ou espiral), com as incidências do ouvido E calculadas como a entrada do motor no modo contínuo
+// [R 28/11] nos estudos dos braços o principal são as Uints e as Upros: menos brilho no som e no pós-processamento;
+// na compacta, o microfone fica junto da espiral e as marcas de frequência da faixa somem
+function ajustarCena(f) {
+  const emB = !!(f && f.braco), comp = emB, pos = comp ? MIC_ESP : MIC.E;        // [R 28/11] todas com espiral: microfone junto dela
+  const c = mics.geometry.attributes.centro; c.setXYZ(0, pos.x, pos.y, pos.z); c.needsUpdate = true;
+  ROT_MIC_E.v.set(pos.x - 1, -2.6, pos.z); ROT_FAIXA_E.forEach(r => r.oculto = comp);
+  bloom.strength = emB ? 0.22 : 0.7; bloom.threshold = emB ? 0.9 : 0.55;
+}
+function somBraco(t, f) {
+  const mod = MODB[f.estudo], d = mod.D[f.braco]; if (!d || !mod.APS.length) return;
+  let a = mod.APS.find(x => t >= x.inicio && t <= x.inicio + x.dur), sil = !a; if (!a) a = mod.APS.find(x => t < x.inicio) || mod.APS[mod.APS.length - 1];
+  const F = SONS[arqSom(a)];
+  if (!F) { pedirSom(arqSom(a), mod.APS); return; }
+  const tl = Math.max(0, t - a.inicio), fr = Math.min(F.NF - 1, Math.floor(tl / F.FR)), u = fios.material.uniforms;
+  u.tex.value = F.tex; u.quadro.value = F.FR; u.nq.value = F.NF; u.uT.value = tl; u.uTv.value = Tv; u.ativo.value = sil ? 0 : 1;
+  moverOndas(tl, { ...F, silencio: sil, escala: 0.3 });
+  const L = d.origens.luz;
+  for (let i = 0; i < L.length; i++) { const g = sil ? 0 : F.G[fr * 64 * SUB + celula[i]]; L[i] = Math.max(0.4 * Math.pow(Math.min(1, g / F.P99), 0.85), L[i] * 0.82); }
+  d.origens.aLuz.needsUpdate = true;
+  mics.luz[0] = 0.35 + (sil ? 0 : 0.65 * F.TOTAL.E[fr]); mics.luz[1] = 0.35 + (sil ? 0 : 0.65 * F.TOTAL.D[fr]); mics.aLuz.needsUpdate = true;
+  altos.luz[0] = sil ? 0 : nivel01(F.CAN[fr] / 255 * 90) * 0.15; altos.luz[1] = sil ? 0 : nivel01(F.CAN[F.NF + fr] / 255 * 90) * 0.15; altos.aLuz.needsUpdate = true;
+}
+function aplicar(fr) {
+  const L = pontos.luz;
+  for (let i = 0; i < L.length; i++) { const g = (i < nE ? G.E : G.D)[fr * 64 * SUB + celula[i]]; L[i] = Math.max(Math.pow(Math.min(1, g / P99), 0.85), L[i] * 0.82); }
+  pontos.aLuz.needsUpdate = true;
+  mics.luz[0] = 0.35 + 0.65 * TOTAL.E[fr]; mics.luz[1] = 0.35 + 0.65 * TOTAL.D[fr]; mics.aLuz.needsUpdate = true;
+  altos.luz[0] = nivel01(CAN[fr] / 255 * 90) * 0.6; altos.luz[1] = nivel01(CAN[NF + fr] / 255 * 90) * 0.6; altos.aLuz.needsUpdate = true;
+}
+function tamanho() {
+  const w = palco.clientWidth, h = palco.clientHeight, pr = render.getPixelRatio(); if (!w || !h) return;
+  render.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  COMUM.uPix.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (h * pr);
+  COMUM.uMinU.value = 1.5 * pr;
+  cena.traverse(o => { const m = o.material; if (m && m.userData && m.userData.min0 !== undefined && m.uniforms.minPx) m.uniforms.minPx.value = m.userData.min0 * pr; });   // mínimo em pixels de tela, também em telas densas
+}
+// ---------- catálogo de estudos, miniplayer e player expandido (guia da Clara, revisão de 28/11) ----------
+function fmtT(t) { const m = Math.floor(t / 60), s2 = t - 60 * m; return `${m}:${String(Math.floor(s2)).padStart(2, "0")}`; }
+const fmtMs = t => `${(t * 1000).toFixed(2).replace(".", ",")} ms`;
+const audio = document.getElementById("audio");
+let T = 0;                                 // relógio da V0.18 (demonstração, piloto e lupa)
+const LUPA0 = obs ? Math.max(obs.t0, (obs.dados.ft.length ? Math.min(...obs.dados.ft) : obs.t0) - 0.004) : 0;
+function eventosPiloto() {
+  if (!malha) return []; const { ut, rft, ft, fu } = malha.dados, ev = [], prim = new Map();
+  for (let i = 0; i < ft.length; i++) if (!prim.has(fu[i]) || ft[i] < prim.get(fu[i])) prim.set(fu[i], ft[i]);
+  const P1 = [...prim.values()];
+  for (let b0 = 0; b0 < 10; b0 += 0.5) { const a = b0 * 1000, b = a + 500;
+    const u = ut.filter(v => v >= a && v < b).length, r = rft.filter(v => v >= a && v < b).length, p1 = P1.filter(v => v >= a && v < b).length, p = [];
+    if (u) p.push(`<span style="color:var(--nova)">${fmt(u)} Uints candidatas nasceram</span>`); if (r) p.push(`${fmt(r)} ramos chegaram à Uint`); if (p1) p.push(`<span style="color:var(--acesso)">${fmt(p1)} Uints dispararam pela primeira vez</span>`);
+    if (p.length) ev.push({ t: b0, txt: `<b>${b0.toFixed(1).replace(".", ",")}–${(b0 + 0.5).toFixed(1).replace(".", ",")} s</b> (0,5 s) · ${p.join(" · ")}` }); }
+  return ev;
+}
+function eventosLupa() {
+  if (!obs) return []; const { ct, ru, ft, ftU } = obs.dados, ev = [], B = 0.0005;
+  for (let b0 = 0; b0 < 0.01 - 1e-9; b0 += B) { const a = LUPA0 + b0, b = a + B; const us = new Set(); let n = 0;
+    for (let i = 0; i < ct.length; i++) if (ct[i] >= a && ct[i] < b) { n++; us.add(ru[i]); }
+    let nf = 0; for (let i = 0; i < ft.length; i++) if (ft[i] >= a && ft[i] < b) nf++;
+    const p = []; if (n) p.push(`${n} incidências chegaram a ${us.size} Uint(s) pelos ramos`); if (nf) p.push(`<span style="color:var(--acesso)">${nf} disparo(s): a soma passou de 1,5</span>`);
+    if (p.length) ev.push({ t: b0, txt: `<b>${fmtMs(b0)}–${fmtMs(b0 + B)}</b> (0,5 ms) · ${p.join(" · ")}` }); }
+  return ev;
+}
+// faixas (o que o player toca)
+const FAM18 = ["demo", "piloto", "lupa"];
+const FAIXAS = {
+  A: { estudo: "ab", sub: "A · Folha fixa", dur: () => teste.FIMT, vel: 1, vista: "nucleo" },
+  B: { estudo: "ab", sub: "B · Profundidade local", dur: () => teste.FIMT, vel: 1, vista: "nucleo" },
+  p790: { estudo: "principal", braco: "faixa790", sub: "Faixa · nervo de 790 cubos", dur: () => principal.FIMT, vel: 5, vista: "b-entrada",
+    explic: "Faixa 790: a entrada planar de sempre, com o nervo de 790 cubos." },
+  p263: { estudo: "principal", braco: "faixa263", sub: "Faixa · nervo de 263 cubos", dur: () => principal.FIMT, vel: 5, vista: "b-entrada",
+    explic: "Faixa 263: a mesma faixa, com o nervo encurtado para o percurso comum de 263 cubos." },
+  pc263: { estudo: "principal", braco: "compacta263", sub: "Compacta · nervo de 263 cubos", dur: () => principal.FIMT, vel: 5, vista: "b-entrada",
+    explic: "Compacta 263: chegadas na meia-esfera e territórios de Ustr em 3D (grade 3 × 3 × 3)." },
+  d790: { estudo: "duas", braco: "faixa790", sub: "Faixa · nervo de 790 cubos", dur: () => duas.FIMT, vel: 1, vista: "b-entrada",
+    explic: "Faixa 790: a entrada planar de sempre, com o nervo de 790 cubos." },
+  d263: { estudo: "duas", braco: "faixa263", sub: "Faixa · nervo de 263 cubos", dur: () => duas.FIMT, vel: 1, vista: "b-entrada",
+    explic: "Faixa 263: a mesma faixa, com o nervo encurtado para o percurso comum de 263 cubos." },
+  dc263: { estudo: "duas", braco: "compacta263", sub: "Compacta · nervo de 263 cubos", dur: () => duas.FIMT, vel: 1, vista: "b-entrada",
+    explic: "Compacta 263: origens na espiral, chegadas na meia-esfera e territórios de Ustr em 3D (grade 3 × 3 × 3)." },
+  f790: { estudo: "bracos", braco: "faixa790", sub: "Faixa · nervo de 790 cubos", dur: () => bracos.FIMT, vel: 1, vista: "b-entrada",
+    explic: "Faixa 790: a entrada planar de sempre, com o nervo de 790 cubos." },
+  f263: { estudo: "bracos", braco: "faixa263", sub: "Faixa · nervo de 263 cubos", dur: () => bracos.FIMT, vel: 1, vista: "b-entrada",
+    explic: "Faixa 263: a mesma faixa, com o nervo encurtado para o percurso comum de 263 cubos." },
+  c263: { estudo: "bracos", braco: "compacta263", sub: "Compacta · nervo de 263 cubos", dur: () => bracos.FIMT, vel: 1, vista: "b-entrada",
+    explic: "Compacta 263: origens na espiral, chegadas na meia-esfera e territórios de Ustr em 3D (grade 3 × 3 × 3)." },
+  ensaio: { estudo: "ensaio", sub: "4 gravações · dois ouvidos", dur: () => sessoes.FIM, vel: 10, vista: "nervo" },
+  piloto: { estudo: "piloto", sub: "ouvido E · 9–19 s da Alciatore", dur: () => 10, vel: 1, vista: "E" },
+  lupa: { estudo: "lupa", sub: "10 ms a 1/1.000×", dur: () => 0.01, vel: 0.001, vista: "detalhe" },
+  demo: { estudo: "demo", sub: "Alciatore · 9–19 s", dur: () => 10, vel: 1, vista: "geral", audio: true },
+};
+const VELS = { A: [5, 1, 0.25, 0.05], B: [5, 1, 0.25, 0.05], f790: [5, 1, 0.25, 0.05], f263: [5, 1, 0.25, 0.05], c263: [5, 1, 0.25, 0.05], d790: [10, 5, 1, 0.25], p790: [20, 5, 1, 0.25], p263: [20, 5, 1, 0.25], pc263: [20, 5, 1, 0.25], d263: [10, 5, 1, 0.25], dc263: [10, 5, 1, 0.25], ensaio: [60, 10, 1], piloto: [1, 0.25, 0.05], lupa: [0.01, 0.001, 0.0001], demo: [1, 0.25, 0.05] };
+const velTxt = v => v >= 1 ? `${v}×` : v === 0.25 ? "¼×" : `1/${fmt(Math.round(1 / v))}×`;
+// estudos (o catálogo). Selos: previsão registrada · observado · em aberto
+const S_PREV = `<span class="selo prev">previsão registrada</span>`, S_OBS = `<span class="selo obs">observado</span>`, S_AB = `<span class="selo aberto">em aberto</span>`;
+const mAB = teste ? teste.mj.condicoes : null;
+const ESTUDOS = [
+  // ordem [R 28/11]: a rodada principal fixa no topo; depois, o estudo mais recente primeiro
+  { id: "principal", titulo: "Rodada principal (pra valer)", planejada: !principal, faixas: principal ? ["p790", "p263", "pc263"] : undefined,
+    pergunta: "A volta da obra percorre, em sua maioria, a malha já formada? E uma obra diferente reutiliza o genérico e constitui novo no específico?",
+    linha: "Gymnopédie ×4 (2 formam, 2 voltam) + Chaconne · 3:04 cada · ouvido esquerdo · três braços", disp: "rodando · sem dados ainda",
+    ficha: () => `<h3>Motivação</h3><p>É o teste da V19: transdução representacional fundamentada.</p>
+      <h3>Previsões</h3><ul><li>${S_PREV} Na volta (Kolodin e Coleman), pelo menos 2/3 das passagens de incidências por ramos que já existiam antes da apresentação.</li>
+      <li>${S_PREV} Chaconne: "Generaliza, abstrai, reutiliza. E constitui novo no que é específico." (a) pelo menos 2/3 das passagens por ramos que já existiam; (b) o reuso se concentra nas bandas comuns às duas obras; (c) as Uints novas nascem mais em territórios virgens que na volta da Gymnopédie.</li></ul>
+      <h3>Estado</h3><p>Pré-registro congelado em 28/11, 22:08 (<code>preregistro-rodada-principal.md</code>, com PDF). Rodada de 22:09 a 02:22, sem quedas.${principal ? ` Resultado, pelos critérios pré-registrados e sem leitura: previsão 1 confirma nos três braços; Chaconne (a) e (c) confirmam nos três; (b) confirma na faixa 263 e na compacta e não confirma na faixa 790, com uma só banda exclusiva pelo limiar (<code>resultado-rodada-principal.md</code>).` : ""}</p>
+      ${principal ? `<h3>O que foi medido</h3>${tabelaAfastamento(principal)}` : ""}` },
+  { id: "duas", titulo: "Duas gravações · três braços", faixas: ["d790", "d263", "dc263"],
+    pergunta: "Na segunda gravação da mesma obra, as incidências passam sobretudo por ramos que já existiam? E isso muda entre faixa e compacta?",
+    linha: "Gymnopédie: Alciatore e Baiocchi, 60 s cada, 1 min de silêncio · ouvido esquerdo · regra B · entrada contínua", disp: () => duas ? `teste para observação · ${fmtT(duas.FIMT)} por braço` : "",
+    ficha: () => `<h3>Motivação</h3><p>Ensaio do que a rodada principal vai medir: depois de uma gravação, uma <b>outra gravação da mesma obra</b> percorre, em sua maioria, a malha que já existia? Os três braços do teste de 60 s, agora com duas apresentações.</p>
+      <h3>O que muda em relação ao teste de 60 s</h3><p>Duas gravações em sequência (Alciatore, 1 min de silêncio, Baiocchi), no mesmo Sdom. A entrada é calculada de forma <b>contínua</b> [R 28/11]: o som de cada apresentação é lido de uma vez e a cóclea guarda o estado dos filtros entre os pedaços, de modo que o tamanho do pedaço não muda o resultado (conferido). A forma anterior continua disponível.</p>
+      <h3>Previsão</h3><p>${S_PREV} Para a rodada principal: na volta da obra, pelo menos 2/3 das passagens por ramos que já existiam. ${S_AB} Este teste é curto (60 s por gravação) e não é o teste da previsão.</p>
+      <h3>O que foi medido</h3>${tabelaAfastamento(duas)}
+      <p><code>teste-duas-gravacoes.md</code></p>` },
+  { id: "bracos", titulo: "Faixa × compacta · três braços", faixas: ["f790", "f263", "c263"],
+    pergunta: "Encurtar o nervo e reorganizar as chegadas em volume muda quais bandas chegam a coincidir e integrar?",
+    linha: "Alciatore, 0–60 s · ouvido esquerdo · regra B nos três braços", disp: "teste para observação · 1:00 por braço",
+    ficha: () => `<h3>Motivação</h3><p>Na faixa, as chegadas espelham o espectro: quase todos os pares possíveis num território são da mesma banda. A proposta de Paulo e Clara (<code>proposta-coordenadas-auditivas.md</code>) organiza a entrada como na cóclea e no núcleo: origens numa espiral aberta, chegadas numa meia-esfera compacta, territórios de Ustr em 3D.</p>
+      <h3>Os três braços</h3><p><b>Faixa 790</b>: a entrada planar, com o nervo de 790 cubos. <b>Faixa 263</b>: a mesma, com o nervo encurtado para o percurso comum de 263 cubos. <b>Compacta 263</b>: espiral, meia-esfera e grade de Ustr 3 × 3 × 3. Faixa 790 × faixa 263 mostra o efeito do encurtamento; faixa 263 × compacta 263, o da reorganização.</p>
+      <h3>O que se mantém</h3><p>A regra B (a Uint candidata nasce na superfície de entrada ou mais para dentro), a coincidência, o crescimento, o ganho de 0,0065 e a punição de 1/60. O estímulo e o ouvido.</p>
+      <h3>Declarado</h3><p>A densidade de Ustr difere entre os braços (faixa: 4 Upros por Ustr; compacta: ~3,2). Essa diferença faz parte do efeito conjunto [R 28/11].</p>
+      <h3>O desenho</h3><p><b>Os três braços têm a mesma cóclea em espiral</b> [R 28/11: "Todas com espiral. Iguais."]: o motor não usa a posição das origens, então só as chegadas diferem (meia-esfera na compacta; plano da faixa, com as Ustr em fileira, nas faixas). Cada Upro do nervo junta-se às da sua banda numa <b>Cpro</b> no eixo da espiral, as Cpro saem juntas pela base, em ordem tonotópica, e se abrem em leque nas chegadas. <b>O caminho é desenho</b>: no motor, o nervo é só comprimento de condução (790 ou 263 cubos, igual para todas). O desenho mede 168–236 cubos na compacta, 284–991 na faixa 263 e 811–1.518 na faixa 790, porque o leque precisa alcançar a faixa inteira. Só aparecem as Ustr que o motor usa.</p>
+      <h3>Previsão</h3><p>${S_AB} Ainda não há previsão registrada (Paulo e Clara).</p>
+      <h3>O que foi medido</h3>${tabelaAfastamento(bracos)}
+      <p><code>auditoria-coordenadas.md</code> · <code>motor/sdom_c.py</code> · <code>motor/medida_afastamento.py</code></p>` },
+  { id: "ab", titulo: "Folha × profundidade", faixas: ["A", "B"],
+    pergunta: "Permitir que uma Uint se forme em profundidade muda quais parceiros chegam a integrar?",
+    linha: "Mesmo trecho da Alciatore · ouvido esquerdo · 90 s por condição", disp: "teste para observação · 1:30 por condição",
+    ficha: `<h3>Motivação</h3><p>No desenho planar, a malha ficou uma lâmina fina. A pergunta (parecer da Clara) é se a liberdade de nascer em profundidade muda quem converge e integra, quando a entrada é a mesma.</p>
+      <h3>O que muda</h3><p>Só onde a Uint candidata pode nascer. <b>A</b>: só na folha, o primeiro plano de cubos atrás das pontas das Upros de entrada. <b>B</b>: na folha ou mais para dentro da cabeça, na mesma caixa de busca (3 cubos em volta do ponto médio do par).</p>
+      <h3>O que se mantém</h3><p>A entrada, os territórios das Ustr (sem comunicação entre elas), a ocupação, o reuso de Uint, a pontuação e o desempate. O nervo de 790 cubos, o ganho de 0,0065 e a punição de 1/60. O estímulo e o estado inicial.</p>
+      <h3>O que procurar na cena</h3><p>Onde nasce uma Uint candidata (<b style="color:var(--nova)">roxo</b>), quando os ramos chegam a ela (ficam neutros) e se ela dispara (<b style="color:var(--acesso)">azul</b>). O log separa os pares que criaram uma Uint nova dos que <b>reutilizaram</b> uma Uint já existente.</p>
+      <h3>Previsão</h3><p>${S_AB} Ainda não há previsão registrada (Paulo e Clara).</p>
+      <h3>O que este teste mostrou</h3><p>${S_OBS} Em B, ${mAB ? fmt(mAB.B.uints_fora_da_folha) : "—"} de ${mAB ? fmt(mAB.B.n_uints) : "—"} Uints nasceram fora da folha (até ${mAB ? mAB.B.profundidade_max : "—"} cubos). Pares que reutilizaram Uint: A ${mAB ? fmt(mAB.A.pares_que_reutilizaram_uint) : "—"} de ${mAB ? fmt(mAB.A.pares) : "—"}; B ${mAB ? fmt(mAB.B.pares_que_reutilizaram_uint) : "—"} de ${mAB ? fmt(mAB.B.pares) : "—"}. Disparos: A ${mAB ? fmt(mAB.A.n_disparos) : "—"}; B ${mAB ? fmt(mAB.B.n_disparos) : "—"}.</p>
+      <h3>O que os dados permitem dizer</h3><p>Só para este trecho, este ouvido e estas regras: em B, a profundidade foi usada, sobretudo pela regra de caminhos iguais (quanto mais fundo, menor a diferença entre os caminhos do par). As Uints ficaram menos compartilhadas e dispararam menos. Não diz nada sobre a reutilização na volta da obra, nem sobre genérico × específico.</p>
+      <p><code>preregistro-folha-x-profundidade.md</code></p>` },
+  { id: "ensaio", titulo: "Ensaio com o nervo · 4 gravações", faixas: ["ensaio"],
+    pergunta: "A volta da obra (outra gravação) percorre, em sua maioria, a malha que já existia?",
+    linha: "Alciatore → Baiocchi → Kolodin → Coleman · desenho planar · dois ouvidos", disp: () => sessoes ? `${fmtT(sessoes.FIM)} de Sdom contínuo` : "",
+    ficha: `<h3>O que acontece</h3><p>As Upros do nervo crescem 790 cubos com os reacessos dos seus pontos. Depois nascem Uints e ramos na zona de entrada. As 4 gravações passam no mesmo Sdom, com 1 min de silêncio entre elas.</p>
+      <h3>O que procurar na cena</h3><p>O nervo crescendo (roxo), a zona de entrada se enchendo e, nas voltas, o <b style="color:var(--acesso)">azul</b> do que já existia e foi usado. Disparos individuais não entram nesta gravação.</p>
+      <h3>O que foi medido</h3><p>${S_OBS} Passagens por ramos que já existiam: ouvido E 93,9% / 98,1% / 99,3%; ouvido D 94,5% / 97,9% / 99,2% (Baiocchi / Kolodin / Coleman).</p>
+      <h3>O que os dados permitem dizer</h3><p>O limiar de 2/3 foi decidido <b>depois</b> desta execução, então este não é o teste da previsão. O desenho planar tende a espelhar o espectro, e a separação entre genérico e específico ainda não foi medida.</p>
+      <p><code>ensaio-nervo-4-gravacoes.md</code></p>` },
+  { id: "piloto", titulo: "Piloto de 10 s", faixas: ["piloto"],
+    pergunta: "Incidências que não integraram, coincidindo na mesma janela, fazem nascer Uints e ramos? Essas Uints disparam?",
+    linha: "Motor mínimo de 27/11, ainda sem nervo · ouvido esquerdo", disp: "10 s",
+    ficha: `<h3>O que procurar na cena</h3><p>Uints candidatas nascendo (roxo) perto da faixa, ramos crescendo cubo a cubo até elas e os primeiros disparos (azul).</p>
+      <h3>O que os dados permitem dizer</h3><p>${S_OBS} O mecanismo funciona de ponta a ponta. Foi um piloto com escolhas provisórias, para medir a velocidade do motor: não é resultado da V19. <code>piloto-10s.md</code></p>` },
+  { id: "lupa", titulo: "Incidências andando", faixas: ["lupa"],
+    pergunta: "A incidência desce pelo ramo no tempo do próprio ramo, e a Uint soma as chegadas até o limiar antes de disparar?",
+    linha: "10 ms do piloto (banda ~600 Hz) · 1/1.000×", disp: "10 ms",
+    ficha: `<h3>O que procurar na cena</h3><p>Cada fóton verde é uma chegada registrada pelo motor, andando no tempo do ramo (0,07–0,5 ms). A Uint acende em verde conforme a soma se aproxima de 1,5 e solta um clarão azul ao disparar.</p>
+      <h3>Natureza</h3><p>Demonstração do mecanismo com os registros do piloto; não testa hipótese nova.</p>` },
+  { id: "demo", titulo: "Robô ouvindo", faixas: ["demo"],
+    pergunta: "Não é teste: a Utrd completa (microfone + cóclea) da V0.18 recebendo a Gymnopédie e gerando incidências.",
+    linha: "Alciatore, 9–19 s · dados publicados da V0.18 · com som", disp: "10 s",
+    ficha: `<h3>O que observar</h3><p>As ondas saindo dos alto-falantes, o sinal elétrico do microfone abrindo-se nas 64 bandas com o atraso de cada filtro, e os pontos transdutivos acendendo (verde) conforme a banda e a sensibilidade. Sala, ondas e fios são demonstração do robô, não unidades do Sdom.</p>` },
+];
+function tabelaAfastamento(mod) {
+  if (!mod) return "";
+  const nomes = { faixa790: "Faixa 790", faixa263: "Faixa 263", compacta263: "Compacta 263" };
+  let h = `<p>${S_OBS} Pares entre chegadas que dividem um território, por afastamento entre bandas: disponíveis · com as duas Upros prontas · que coincidiram (até o fim). Sem leitura ainda.</p>`;
+  for (const b of mod.NOMES) { const m = mod.mj.bracos[b];
+    h += `<p><b>${nomes[b] || b}</b> · Uints ${fmt(m.n_uints)} · disparos ${fmt(m.n_disparos)} · pares que reutilizaram Uint ${fmt(m.pares_que_reutilizaram_uint)} de ${fmt(m.pares)}<br>`
+      + (m.passagens ? m.passagens.map(a => `${a.gravacao}: ${fmt(a.passagens)} passagens por ramos, ${(100 * a.fracao_por_ramos_antigos).toFixed(1).replace(".", ",")}% por ramos que já existiam antes dela`).join("<br>") + "<br>" : "")
+      + m.afastamento.map(l => `${l.afastamento}: ${fmt(l.disponiveis)} · ${fmt(l.ambas_prontas)} · ${fmt(l.coincidiram)}`).join("<br>") + `</p>`; }
+  return h;
+}
+const ICON = {
+  play: `<svg viewBox="0 0 24 24"><path d="M7 4.6v14.8a1.2 1.2 0 0 0 1.8 1l11.6-7.4a1.2 1.2 0 0 0 0-2L8.8 3.6A1.2 1.2 0 0 0 7 4.6z"/></svg>`,
+  pausa: `<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.6" height="16" rx="1.3"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.3"/></svg>`,
+  repetir: `<svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.9 8.1 1.2 1.2 0 1 1 2.4-.4A4.6 4.6 0 1 0 12 7.4h-1.6l1.5 1.5a1.2 1.2 0 0 1-1.7 1.7L6.6 7.1a1.2 1.2 0 0 1 0-1.7l3.6-3.5a1.2 1.2 0 1 1 1.7 1.7L10.4 5z"/></svg>` };
+const P = { f: null, fid: null, t: 0, tocando: false, vel: 1, eventos: [], fim: false, carregando: false, sel: { ab: "A", bracos: "c263", duas: "dc263", principal: "pc263" }, aberto: false, usado: false };
+const MULTI = ["ab", "bracos", "duas", "principal"];
+const el = id => document.getElementById(id);
+const barraEl = el("barra"), playEl = el("play"), playerEl = el("player"), miniEl = el("mini"); playerEl.hidden = false;
+const fmtTempo = (fid, t) => fid === "lupa" ? fmtMs(t) : fmtT(t);
+function mostrarV18(v) { [ondas, altos, fios, mics].forEach(o => o.visible = v); }
+function esconderTudo() { if (malha) malha.objs.forEach(o => o.visible = false); if (obs) obs.objs.forEach(o => o.visible = false); if (sessoes) sessoes.mostrar(false); if (teste) teste.mostrar(false); for (const m of Object.values(MODB)) if (m) m.mostrar(null); }
+// camadas (menu ⋯): no estudo dos três braços, os pontos transdutivos e as Ustr são os do braço (a faixa ou a espiral; só as Ustr que o motor usa)
+const CAM = { pontos: true, ustr: true, cubos: true };
+function camadas() {
+  const emB = !!(P.f && P.f.braco), d = emB ? MODB[P.f.estudo].D[P.f.braco] : null;
+  pontos.visible = CAM.pontos && !emB; ustr.visible = CAM.ustr && !emB; grade.visible = CAM.cubos;
+  if (d) { d.origens.visible = CAM.pontos; d.glias.visible = CAM.ustr; }
+}
+// catálogo
+function montarCatalogo() {
+  const cat = el("catalogo"); cat.innerHTML = "";
+  for (const e of ESTUDOS) {
+    if (e.id === "ab" && !teste) continue; if ((e.id === "bracos" || e.id === "duas") && !MODB[e.id]) continue; if (e.id === "ensaio" && !sessoes) continue; if ((e.id === "piloto") && !malha) continue; if (e.id === "lupa" && !obs) continue;
+    const art = document.createElement("article"); art.className = "estudo" + (e.planejada ? " planejado" : ""); art.dataset.estudo = e.id;
+    const disp = typeof e.disp === "function" ? e.disp() : e.disp, ficha = typeof e.ficha === "function" ? e.ficha() : e.ficha;
+    let acoes = "";
+    if (e.faixas) {
+      if (e.faixas.length > 1) acoes += `<div class="segmentos" role="group" aria-label="Condição">${e.faixas.map(c => `<button data-sel="${c}">${FAIXAS[c].sub}</button>`).join("")}</div><p class="explic-cond"></p>`;
+
+    }
+    if (e.faixas) art.classList.add("com-play");
+    art.innerHTML = `<h2>${e.titulo}</h2><p class="perg">${e.pergunta}</p><div class="linha-e">${e.linha}</div><div class="disp">${disp}</div>`
+      + `<details><summary>${e.planejada ? "Ver ficha ⌄" : "Explorar estudo ⌄"}</summary><div class="ficha">${ficha}${acoes}</div></details>`
+      + (e.faixas ? `<button class="play-neon reproduzir" aria-label="Reproduzir ${e.titulo}">▶</button>` : "");
+    cat.appendChild(art);
+    if (e.faixas) {
+      const atualizarSel = () => { const sel = P.sel[e.id]; art.querySelectorAll("[data-sel]").forEach(b => b.setAttribute("aria-pressed", b.dataset.sel === sel));
+        const ex = art.querySelector(".explic-cond"); if (ex) ex.textContent = e.id === "ab" ? (sel === "A" ? "A · Folha fixa: a Uint candidata só pode nascer na folha." : "B · Profundidade local: a Uint candidata pode nascer na folha ou mais para dentro da cabeça.") : (FAIXAS[sel].explic || ""); };
+      art.atualizarSel = atualizarSel;
+      art.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => { P.sel[e.id] = b.dataset.sel; atualizarSel(); if (P.f && P.f.estudo === e.id) abrir(b.dataset.sel); });
+      atualizarSel();
+      art.querySelector(".reproduzir").onclick = () => {
+        const fid = e.faixas.length > 1 ? P.sel[e.id] : e.faixas[0];
+        if (P.fid === fid) { alternar(); if (P.tocando) expandir(); } else { abrir(fid, { tocar: true }); expandir(); }
+      };
+    }
+  }
+  estadoCatalogo();
+}
+function estadoCatalogo() {
+  document.querySelectorAll(".estudo").forEach(art => { const ativo = P.f && P.f.estudo === art.dataset.estudo; art.classList.toggle("tocando", !!ativo);
+    const b = art.querySelector(".reproduzir"); if (!b) return;
+    const meu = ativo && (!(art.dataset.estudo in P.sel) || P.fid === P.sel[art.dataset.estudo]);
+    b.textContent = meu ? (P.tocando ? "❚❚" : P.fim ? "↺" : "▶") : "▶";
+    b.setAttribute("aria-label", meu ? (P.tocando ? "Pausar" : P.fim ? "Repetir" : "Continuar") : "Reproduzir"); });
+}
+// abrir uma faixa (A ↔ B conserva instante, câmera e reprodução)
+async function abrir(fid, { tocar = false } = {}) {
+  const f = FAIXAS[fid]; if (!f) return;
+  const mesmoEstudo = P.f && P.f.estudo === f.estudo && MULTI.includes(f.estudo), estavaTocando = P.tocando;
+  if (!mesmoEstudo) { P.tocando = false; P.t = 0; P.vel = f.vel; audio.pause(); }
+  P.f = f; P.fid = fid; P.fim = false; P.carregando = true; P.usado = true;
+  if (MULTI.includes(f.estudo)) { P.sel[f.estudo] = fid; document.querySelectorAll(".estudo").forEach(a => a.atualizarSel && a.atualizarSel()); }
+  montarCabeca(); miniEl.hidden = false; document.body.classList.add("com-mini");
+  el("p-falha").hidden = true; el("p-estado").textContent = "carregando os dados do estudo…"; el("mini-sub").textContent = "carregando…";
+  try { if (f.estudo === "ab") await teste.carregar(); else if (f.braco) { for (const [k, m] of Object.entries(MODB)) if (m && k !== f.estudo) m.liberar(); await MODB[f.estudo].carregar(f.braco); } else if (fid === "ensaio") await sessoes.carregar(); }
+  catch (e) { console.warn(e); P.carregando = false; el("p-estado").textContent = ""; el("p-falha").hidden = false;
+    el("p-falha").querySelector("span").textContent = `Não foi possível carregar os dados (${(e && e.message) || e}).`; el("mini-sub").textContent = "falha ao carregar · toque para tentar de novo"; return; }
+  P.carregando = false;
+  esconderTudo(); pontos.luz.fill(0); pontos.aLuz.needsUpdate = true; mostrarV18(FAM18.includes(fid) || !!f.braco);
+  if (f.braco) { const d = MODB[f.estudo].D[f.braco]; fios.visible = !d.fe; }
+  ajustarCena(f);   // compacta: fios até a espiral (do braço); faixas: os fios da V0.18
+  if (fid === "piloto" || fid === "lupa") malha.objs.forEach(o => o.visible = true);
+  if (fid === "lupa") obs.objs.forEach(o => o.visible = true);
+  if (fid === "ensaio") sessoes.mostrar(true);
+  if (f.braco) MODB[f.estudo].mostrar(f.braco);
+  camadas();
+  if (!mesmoEstudo) vista(f.vista);
+  P.eventos = f.estudo === "ab" ? teste.eventos(fid) : f.braco ? MODB[f.estudo].eventos(f.braco) : fid === "ensaio" ? sessoes.eventos() : fid === "piloto" ? eventosPiloto() : fid === "lupa" ? eventosLupa() : [];
+  montarDiario(); montarVel(); barraEl.max = f.dur();
+  ir(P.t); alternar(tocar || (mesmoEstudo && estavaTocando));
+}
+function montarCabeca() {
+  const e = ESTUDOS.find(x => x.id === P.f.estudo);
+  if (EMBEDDED) el("historico-v19").textContent="V19 · Cena histórica · "+P.f.sub;
+  el("p-titulo").textContent = e.titulo; el("p-sub").textContent = P.f.sub; el("mini-titulo").textContent = e.titulo;
+  el("b-prof").hidden = P.f.estudo !== "ab"; el("b-prof").setAttribute("aria-pressed", P.fid === "B");
+  el("b-braco").hidden = !P.f.braco; document.querySelectorAll("[data-braco]").forEach(b => b.setAttribute("aria-pressed", b.dataset.braco === P.f.braco));
+  document.querySelectorAll("[data-vista^='b-']").forEach(b => b.hidden = !P.f.braco);
+}
+function alternar(forcar) {
+  if (!P.f || P.carregando) return;
+  const quer = forcar === undefined ? !P.tocando : !!forcar;
+  if (quer && P.fim) { P.fim = false; ir(0); }
+  P.tocando = quer;
+  const ic = quer ? ICON.pausa : P.fim ? ICON.repetir : ICON.play, rot = quer ? "Pausar" : P.fim ? "Repetir" : "Reproduzir";
+  for (const b of [playEl, el("mini-play")]) { b.innerHTML = ic; b.setAttribute("aria-label", rot); }
+  if (P.f.audio) { if (quer && P.vel === 1) { try { audio.currentTime = P.t; } catch (e) {} audio.play().catch(() => {}); } else audio.pause(); }
+  estadoCatalogo();
+}
+function ir(t) {
+  const f = P.f; if (!f) return; P.t = Math.min(Math.max(t, 0), f.dur());
+  if (FAM18.includes(P.fid)) { T = P.fid === "lupa" ? LUPA0 + P.t : Math.min(P.t, DUR - 0.005); limparFotons(); if (f.audio && !audio.paused) try { audio.currentTime = P.t; } catch (e) {} }
+  desenhar(true);
+}
+let ultDes = -1, ultEst = 0;
+function desenhar(forcar) {
+  const f = P.f; if (!f || P.carregando) return;
+  let est = "";
+  if (f.estudo === "ab") { if (forcar || Math.abs(P.t - ultDes) > 0.004) { est = teste.ir(P.t, P.fid); ultDes = P.t; } }
+  else if (f.braco) { if (forcar || Math.abs(P.t - ultDes) > 0.004) { est = MODB[f.estudo].ir(P.t, f.braco); ultDes = P.t; } }
+  else if (P.fid === "ensaio") { if (forcar || (P.aberto && Math.abs(P.t - ultDes) > 0.049)) { est = sessoes.ir(P.t); ultDes = P.t; } }
+  else if (P.fid === "piloto" || P.fid === "lupa") { const v = malha.atualizar(T); est = P.fid === "piloto" ? `Até agora (ouvido E): Uints ${fmt(v.u)} · ramos funcionando ${fmt(v.r)} · disparos ${fmt(v.f)}.` : `Instante do motor: ${T.toFixed(5).replace(".", ",")} s.`; }
+  else est = "Demonstração: nenhuma constituição do motor aparece aqui.";
+  if (est && (forcar || performance.now() - ultEst > 250)) { el("p-estado").textContent = est; ultEst = performance.now(); }
+  barraEl.value = P.t; barraEl.style.setProperty("--p", `${100 * P.t / Math.max(1e-9, f.dur())}%`); el("t-dec").textContent = fmtTempo(P.fid, P.t);
+  el("t-dur").textContent = "−" + fmtTempo(P.fid, Math.max(0, f.dur() - P.t));
+  el("mini-sub").textContent = `${P.f.sub} · ${fmtTempo(P.fid, P.t)} / ${fmtTempo(P.fid, f.dur())}`;
+  el("mini-prog").firstElementChild.style.width = `${100 * P.t / Math.max(1e-9, f.dur())}%`;
+  marcarDiario();
+}
+// diário: lista completa com rolagem própria; o atual em destaque, anterior e seguinte discretos; toque leva ao instante
+let diarioIdx = -2, toqueDiario = 0;
+function montarDiario() {
+  const ol = el("diario-todos"); ol.innerHTML = ""; diarioIdx = -2;
+  if (!P.eventos.length) { const li = document.createElement("li"); li.innerHTML = `<button disabled>${P.fid === "demo" ? "Demonstração: o motor não constitui nada aqui." : "Sem acontecimentos registrados no log."}</button>`; ol.appendChild(li); return; }
+  for (const e of P.eventos) { const li = document.createElement("li"), b = document.createElement("button"); b.innerHTML = e.txt; b.onclick = () => ir(e.t); li.appendChild(b); ol.appendChild(li); }
+}
+el("diario-todos").addEventListener("touchstart", () => { toqueDiario = performance.now(); }, { passive: true });
+el("diario-todos").addEventListener("wheel", () => { toqueDiario = performance.now(); }, { passive: true });
+function marcarDiario() {
+  const ev = P.eventos; if (!ev.length) return;
+  let lo = 0, hi = ev.length; while (lo < hi) { const md = (lo + hi) >> 1; if (ev[md].t <= P.t) lo = md + 1; else hi = md; }
+  const i = lo - 1; if (i === diarioIdx) return; diarioIdx = i;
+  const lis = el("diario-todos").children;
+  for (let k = 0; k < lis.length; k++) lis[k].className = k === i ? "atual" : (k === i - 1 || k === i + 1) ? "vizinho" : "";
+  if (i >= 0 && P.aberto && !el("log").hidden && performance.now() - toqueDiario > 2500) lis[i].scrollIntoView({ block: "nearest" });
+}
+function montarVel() {
+  const box = el("m-vel"); box.innerHTML = "";
+  for (const v of VELS[P.fid] || [1]) { const b = document.createElement("button"); b.textContent = velTxt(v); b.setAttribute("aria-pressed", v === P.vel);
+    b.onclick = () => { P.vel = v; montarVel(); if (P.f.audio) alternar(P.tocando); }; box.appendChild(b); }
+  el("t-vel").textContent = velTxt(P.vel);
+}
+// expandir e recolher
+let recolhendo = null;
+function expandir() { if (!P.usado) return; if (P.carregando === false && el("p-falha").hidden === false) abrir(P.fid);
+  clearTimeout(recolhendo); P.aberto = true; playerEl.classList.add("aberto"); document.body.classList.add("player-aberto"); document.body.style.overflow = "hidden";
+  requestAnimationFrame(() => { tamanho(); medirControles(); desenhar(true); }); }
+function recolher() { playerEl.classList.remove("aberto"); document.body.classList.remove("player-aberto"); document.body.style.overflow = "";
+  recolhendo = setTimeout(() => { P.aberto = false; }, 400); }
+function medirControles() { playerEl.style.setProperty("--hc", el("controles").offsetHeight + "px"); }
+new ResizeObserver(medirControles).observe(el("controles"));
+el("b-log").onclick = () => { const v = el("log").hidden; el("log").hidden = !v; el("b-log").setAttribute("aria-pressed", v); diarioIdx = -2; marcarDiario(); };
+el("b-prof").onclick = () => { if (!P.f || P.f.estudo !== "ab") return; abrir(P.fid === "B" ? "A" : "B"); };
+document.querySelectorAll("[data-braco]").forEach(b => b.onclick = () => { el("b-braco").open = false; if (!P.f || !P.f.braco || b.dataset.braco === P.f.braco) return;
+  const fid = ESTUDOS.find(e => e.id === P.f.estudo).faixas.find(x => FAIXAS[x].braco === b.dataset.braco); if (fid) abrir(fid); });
+el("mini-abrir").onclick = expandir; el("mini-play").onclick = e => { e.stopPropagation(); alternar(); };
+el("recolher").onclick = recolher;
+{ let y0 = null; const alca = el("alca");
+  alca.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; }, { passive: true });
+  alca.addEventListener("touchmove", e => { if (y0 !== null && e.touches[0].clientY - y0 > 70) { y0 = null; recolher(); } }, { passive: true });
+  alca.addEventListener("touchend", () => { y0 = null; }); }
+document.addEventListener("keydown", e => { if (e.target.closest("input, textarea")) return;
+  if (e.key === "Escape" && P.aberto) recolher();
+  else if (e.code === "Space" && P.usado) { e.preventDefault(); alternar(); }
+  else if (P.aberto && e.key === "ArrowRight") ir(P.t + P.f.dur() / 60); else if (P.aberto && e.key === "ArrowLeft") ir(P.t - P.f.dur() / 60); });
+playEl.onclick = () => alternar();
+barraEl.oninput = () => ir(+barraEl.value);
+
+function pularEvento(dir) {
+  if (!P.f) return; const ev = P.eventos, passo = P.f.dur() / 20;
+  if (!ev.length) return ir(P.t + dir * passo);
+  let lo = 0, hi = ev.length; while (lo < hi) { const md = (lo + hi) >> 1; if (ev[md].t <= P.t + 1e-9) lo = md + 1; else hi = md; } const i = lo - 1;
+  if (dir > 0) ir(i + 1 < ev.length ? ev[i + 1].t : P.f.dur());
+  else ir(i >= 0 && P.t - ev[i].t > P.f.dur() / 200 ? ev[i].t : i - 1 >= 0 ? ev[i - 1].t : 0);
+}
+el("volta").onclick = () => pularEvento(-1); el("avanca").onclick = () => pularEvento(1);
+playEl.innerHTML = ICON.play; el("mini-play").innerHTML = ICON.play;
+el("p-tentar").onclick = () => abrir(P.fid);
+document.querySelectorAll("[data-vista]").forEach(b => b.onclick = () => { vista(b.dataset.vista); el("vistas").open = false; });
+{ const cams = [["Pontos transdutivos", "pontos"], ["Ustr", "ustr"], ["Cubos", "cubos"]];
+  for (const [nome, k] of cams) { const b = document.createElement("button"); b.textContent = nome; b.setAttribute("aria-pressed", "true");
+    b.onclick = () => { CAM[k] = !CAM[k]; camadas(); b.setAttribute("aria-pressed", CAM[k]); }; el("m-cam").appendChild(b); } }
+el("foto").onclick = () => { composer.render(); const a = document.createElement("a"); a.href = render.domElement.toDataURL("image/png"); a.download = `sdom-v19-${P.fid || "cena"}-${P.t.toFixed(3)}.png`; a.click(); };
+
+const c0 = dados.contagem;
+el("contagem").innerHTML = `pontos transdutivos <b>${fmt(c0.pontos)}</b> · Ustr <b>${fmt(c0.ustr)}</b><br>instante zero: Uint ${c0.uint} · Upro ${c0.upro} · Cpro ${c0.cpro} · ramos ${c0.ramos} — nada representacional.`;
+const escalaEl = el("escala");
+new ResizeObserver(() => { if (P.aberto) tamanho(); }).observe(palco);
+if (EMBEDDED) {
+  const status=el("carregando");
+  status.textContent="Carregando a cóclea e o trajeto das Cpros…";
+  el("historico-v19").hidden=false;
+  P.usado=true; expandir();
+  window.emergenceV19=Object.freeze({
+    setVisible(on){if(!on)alternar(false); P.aberto=!!on; if(on)requestAnimationFrame(tamanho);},
+  });
+  if (duas?.NOMES.includes("compacta263")) {
+    abrir("dc263").then(()=>{
+      status.remove();
+      if(el("p-falha").hidden){
+        // Start at a recorded frame in which most of the completed paths can be inspected.
+        const arrivals=duas.D.compacta263.chegou;
+        if(arrivals.length)ir(arrivals[Math.floor((arrivals.length-1)*.90)]);
+        vista("b-nervo");
+      }
+    }).catch(error=>{console.error(error);status.textContent="Não foi possível carregar a cena histórica da V19.";});
+  } else status.textContent="O arquivo da cena histórica da V19 não está disponível.";
+} else { montarCatalogo(); vista("geral"); }
+
+const tmp = new THREE.Vector3(); let nq = 0, ultimoQ = performance.now();
+(function quadro() {
+  requestAnimationFrame(quadro);
+  const agora = performance.now(), dt = Math.min(0.1, (agora - ultimoQ) / 1000); ultimoQ = agora;
+  const f = P.f;
+  if (f && P.tocando && !P.carregando) {                       // um único relógio: cena, progresso, diário e miniplayer
+    if (f.audio && P.vel === 1 && !audio.paused && audio.currentTime > 0) P.t = audio.currentTime; else P.t += dt * P.vel;
+    if (P.t >= f.dur()) { P.t = f.dur(); P.fim = true; alternar(false); audio.pause(); }
+    if (FAM18.includes(P.fid)) T = P.fid === "lupa" ? LUPA0 + P.t : Math.min(P.t, DUR - 0.005);
+  }
+  if (f && !P.carregando) {
+    if (!P.aberto) { if (nq++ % 6 === 0) { el("mini-sub").textContent = `${f.sub} · ${fmtTempo(P.fid, P.t)} / ${fmtTempo(P.fid, f.dur())}`; el("mini-prog").firstElementChild.style.width = `${100 * P.t / Math.max(1e-9, f.dur())}%`; marcarDiario(); } return; }
+  }
+  if (!P.aberto) return;                                      // recolhido: sem renderizar a cena
+  const dtv = f && P.tocando ? dt * P.vel : 0; Tv += dtv;
+  ctrl.update();
+  const dist = camera.position.distanceTo(ctrl.target);
+  camera.near = dist / 400; camera.far = Math.max(dist * 4000, 6000); camera.updateProjectionMatrix();
+  COMUM.uFoco.value = dist;
+  grade.material.uniforms.alfa.value = Math.max(0, Math.min(1, (1.0 - dist) / 0.7)) * 0.55;
+  if (f && f.braco) somBraco(P.t, f);
+  if (f && FAM18.includes(P.fid)) {
+    const fr = Math.min(NF - 1, Math.floor(T / FR)), uf = fios.material.uniforms; uf.tex.value = texNivel; uf.quadro.value = FR; uf.nq.value = NF; uf.ativo.value = 1;
+    fios.material.uniforms.uT.value = T; fios.material.uniforms.uTv.value = Tv; moverOndas(); aplicar(fr);
+    if (P.fid === "lupa") obs.atualizar(T);
+  }
+  if (f) desenhar(false);
+  composer.render();
+  const w = palco.clientWidth, h = palco.clientHeight, postos = [];
+  for (const r of rotulos) {
+    tmp.copy(r.v).project(camera);
+    let vis = !r.oculto && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && camera.position.distanceTo(r.v) <= r.ate;
+    const x = (tmp.x + 1) / 2 * w, y = (1 - tmp.y) / 2 * h;
+    if (vis) for (const p of postos) if (Math.abs(p.x - x) < (p.w + r.w) / 2 && Math.abs(p.y - y) < 15) { vis = false; break; }
+    r.d.style.display = vis ? "" : "none";
+    if (vis) { r.d.style.left = x + "px"; r.d.style.top = y + "px"; postos.push({ x, y, w: r.w }); }
+  }
+  if (++nq % 10 === 0) { const px = MM / (dist * COMUM.uPix.value) / render.getPixelRatio(); escalaEl.innerHTML = `1 cubo (20 µm) ≈ ${px < 1 ? "menos de 1" : fmt(Math.round(px))} px`; }
+})();
+</script>
+</body>
+</html>
