@@ -1,4 +1,3 @@
-import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -61,6 +60,6 @@ try {
   assert.ok(await page.locator(".gesture-guide .adam-regions").isVisible());
   const depois=await estadoCamera();
   assert.ok(depois.distancia_mm<inicial.distancia_mm*.95 && depois.direcao[2]>0,"Pinça preserva zoom e frente");
-  assert.ok(await cena.evaluate(f=>f.contentWindow.emergenceReplay.state().atlasRegions));
+  assert.equal(await atalho.getAttribute("aria-checked"),"true");
   assert.ok(depois.atlas.original);
 } finally {await browser.close();}
