@@ -1,0 +1,33 @@
+name: Rust oficial · core
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['oficial-rust/backend/core/**', '.github/workflows/core-oficial-rust.yml']
+  pull_request:
+    paths: ['oficial-rust/backend/core/**', '.github/workflows/core-oficial-rust.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: oficial-rust/backend/core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ferramentas
+        run: |
+          rustc -Vv
+          cargo -V
+      - name: Testes em desenvolvimento
+        run: cargo test
+      - name: Testes otimizados com verificação de overflow
+        env:
+          RUSTFLAGS: -C overflow-checks=yes
+        run: cargo test --release
