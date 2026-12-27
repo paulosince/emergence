@@ -49,7 +49,7 @@ try {
   await page.waitForFunction(() => {
     const w=document.querySelector("#v20-cena")?.contentWindow;
     return !!w?.emergenceAmbiente && !!w?.emergenceReplay?.state()?.atlasAvailable;
-  },{timeout:60000});
+  },null,{timeout:60000});
   await page.locator('[data-panel="config"]').click();
   const botaoSala=page.getByRole("button",{name:"Sala e Adam"});
   await botaoSala.waitFor({state:"visible",timeout:10000});
@@ -58,9 +58,14 @@ try {
   await page.waitForFunction(() => {
     const s=document.querySelector("#v20-cena")?.contentWindow?.emergenceAmbiente?.estado();
     return s?.ativo && s?.grupo_visivel && s?.sala_visivel && s?.corpo_visivel && s?.partes===31;
-  },{timeout:20000});
+  },null,{timeout:20000});
   const estado=await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.estado());
   assert.equal(estado.origem_casca,"Rust: AdamCasca");
+  assert.equal(estado.cabeca,"atlas histórico");
+  assert.ok(!estado.partes_desenhadas.some(p=>p.nome==="cabeca" || p.nome.startsWith("orelha_")));
+  assert.ok(estado.partes_desenhadas.every(p=>p.tipo==="LineSegments"));
+  for(const nome of ["tronco","pescoco","olho_esquerdo","olho_direito","braco_esquerdo","braco_direito","roda_esquerda","roda_direita"])
+    assert.ok(estado.partes_desenhadas.some(p=>p.nome===nome),`Parte ausente: ${nome}`);
   const aviso=page.frameLocator("#v20-cena").locator("#ambiente-aviso");
   await aviso.waitFor({state:"visible"});
   await page.waitForTimeout(750);

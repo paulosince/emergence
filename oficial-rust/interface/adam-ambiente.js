@@ -27,36 +27,41 @@ export async function criarAmbienteAdam(T,v) {
       new T.MeshBasicMaterial({color:cor,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
     m.userData.opacidadeBase=opacidade;mats.push(m);return m;
   }
-  const corpoMat=material(0x86bd96,.82), cabecaMat=material(0xc7e5b7,.46),
-    olhoMat=material(0xf3d67c,.85), rodaMat=material(0x385e65,.95),
-    suporteMat=material(0xa1cbbb,.7), ambienteMat=material(0x7ea5aa,.30,true),
+  const corpoMat=material(0x93adc0,.7,true),
+    olhoMat=material(0xc9d9b5,.8,true), rodaMat=material(0x93adc0,.7,true),
+    suporteCorpoMat=material(0x93adc0,.7,true), suporteMat=material(0xa1cbbb,.7), ambienteMat=material(0x7ea5aa,.30,true),
     janelaMat=material(0xa7dcc8,.65,true), pisoMat=material(0x1b454a,.20),
     caixaMat=material(0x9ab7a0,.85), altoMat=material(0xe9c969,.85),
     brinquedoA=material(0xe48a65,.85), brinquedoB=material(0x91cf8e,.85),
     brinquedoC=material(0xe7e8db,.85), brinquedoD=material(0xf0d875,.85),
     paredeMat=material(0x31525d,.13), portaMat=material(0x91ad9c,.55,true);
+  function contorno(geo,mat){
+    const linhas=new T.EdgesGeometry(geo,20);geo.dispose();
+    return new T.LineSegments(linhas,mat);
+  }
   function segmento(geo,a,b,mat,pai){
-    const d=b.clone().sub(a),mesh=new T.Mesh(geo,mat);
+    const d=b.clone().sub(a),mesh=contorno(geo,mat);
     mesh.position.copy(a).add(b).multiplyScalar(.5);
     if(d.lengthSq()>0)mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
     pai.add(mesh);return mesh;
   }
   function parteMaterial(nome){
-    if(nome==="cabeca")return cabecaMat;
     if(nome.startsWith("olho"))return olhoMat;
     if(nome.startsWith("roda"))return rodaMat;
-    if(nome.startsWith("suporte"))return suporteMat;
+    if(nome.startsWith("suporte"))return suporteCorpoMat;
     return corpoMat;
   }
   for(const parte of modelo.partes){
+    // Cabeça e pavilhões pertencem ao atlas original; não desenhar outra cabeça.
+    if(parte.nome==="cabeca" || parte.nome.startsWith("orelha_"))continue;
     const f=parte.forma, local=posicao(T,parte.posicao_pm).add(origem), mat=parteMaterial(parte.nome);
     let mesh=null;
     if(f.tipo==="caixa"){
       const e=f.semi_eixos_pm, centro=posicao(T,f.centro_pm).add(local);
-      mesh=new T.Mesh(new T.BoxGeometry(2*mm(e[1]),2*mm(e[2]),2*mm(e[0])),mat);
+      mesh=contorno(new T.BoxGeometry(2*mm(e[1]),2*mm(e[2]),2*mm(e[0])),mat);
       mesh.position.copy(centro);corpo.add(mesh);
     }else if(f.tipo==="esfera"){
-      mesh=new T.Mesh(new T.SphereGeometry(mm(f.raio_pm),16,10),mat);
+      mesh=contorno(new T.SphereGeometry(mm(f.raio_pm),16,10),mat);
       mesh.position.copy(posicao(T,f.centro_pm).add(local));corpo.add(mesh);
     }else if(f.tipo==="cilindro"||f.tipo==="capsula"){
       const a=posicao(T,f.inicio_pm).add(local),b=posicao(T,f.fim_pm).add(local);
@@ -126,7 +131,7 @@ export async function criarAmbienteAdam(T,v) {
     corpo.visible=fatorCorpo>0;sala.visible=fatorSala>0;
     // Materiais podem ser compartilhados entre corpo e sala: cada categoria
     // recebe sua própria transição de opacidade.
-    for(const m of [corpoMat,cabecaMat,olhoMat,rodaMat])m.opacity=m.userData.opacidadeBase*fatorCorpo;
+    for(const m of [corpoMat,olhoMat,rodaMat,suporteCorpoMat])m.opacity=m.userData.opacidadeBase*fatorCorpo;
     for(const m of [ambienteMat,janelaMat,pisoMat,paredeMat,portaMat,caixaMat,altoMat,brinquedoA,brinquedoB,brinquedoC,brinquedoD,grid.material])
       m.opacity=m.userData.opacidadeBase*fatorSala;
     suporteMat.opacity=suporteMat.userData.opacidadeBase*Math.max(fatorCorpo,fatorSala);
@@ -142,6 +147,7 @@ export async function criarAmbienteAdam(T,v) {
   return {grupo:raiz,atualizar,enquadrar,estado:()=>({
     disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
     grupo_visivel:raiz.visible,corpo_visivel:corpo.visible,sala_visivel:sala.visible,
-    origem_casca:"Rust: AdamCasca",sala:"referência visual",caixas:"posições históricas"
+    partes_desenhadas:corpo.children.map(p=>({nome:p.name,tipo:p.type})),
+    cabeca:"atlas histórico",origem_casca:"Rust: AdamCasca",sala:"referência visual",caixas:"posições históricas"
   })};
 }

@@ -3,7 +3,7 @@
 A interface preserva os controles das visualizações V18–V20. Na visualização V20 do atlas, o zoom para fora revela Adam e uma sala de referência. Em Ajustes há também o atalho **Sala e Adam**.
 
 - A casca estática é exportada diretamente de `AdamCasca` em Rust para [adam-casca.json](adam-casca.json). O CI compara a exportação a este arquivo.
-- A cabeça é alinhada visualmente ao atlas histórico para navegação. Esse alinhamento **não demonstra correspondência anatômica** entre os dois modelos nem que o atlas seja resultado do novo motor.
+- A cabeça e os pavilhões do atlas histórico são preservados; a cabeça em caixa do modelo Rust não é desenhada como uma segunda cabeça. Olhos, pescoço e demais partes são contornos das formas exportadas pelo Rust. A casca é alinhada visualmente ao atlas histórico para navegação. Esse alinhamento **não demonstra correspondência anatômica** entre os dois modelos nem que o atlas seja resultado do novo motor.
 - Sala de 3 × 2,5 × 2,5 m e janela usam medidas da referência histórica. Posições horizontais das fontes acústicas são as do atlas V18/V19. Tamanho das caixas, suportes e distribuição dos objetos são **ilustrativos**; não são estados de uma simulação Rust nem configuram uma experiência auditiva.
 - A cena é observacional. Não altera coordenadas do motor, não simula física, sensores, som ou atividade constitutiva. Adam continua casca estática.
 - As partes só aparecem progressivamente com o afastamento, para não cobrir a cóclea e o Sdom ao inspecionar perto.
