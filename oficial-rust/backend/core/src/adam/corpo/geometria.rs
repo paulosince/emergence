@@ -57,7 +57,9 @@ fn parte(nome: &'static str, pai: Option<&'static str>, deslocamento: Voxel, for
 }
 
 impl AdamCasca {
-    /// Monta a pose neutra a partir de uma origem escolhida pelo cenário.
+    /// Monta a pose de referência a partir de uma origem escolhida pelo cenário.
+    /// Antebraços projetados para a frente mantêm mãos e dedos acima do piso;
+    /// isto altera a pose histórica, sem implementar dinâmica ou juntas móveis.
     /// Uma origem no chão deve colocar o centro do tronco a 150 mm de altura.
     pub fn nova(origem: Voxel) -> Self {
         let mut v = vec![
@@ -110,9 +112,9 @@ impl AdamCasca {
                      junta("abducao",Eixo::X,Some(abd)),
                      junta("rotacao",Eixo::Z,Some((-1600,1600)))]));
             v.push(parte(antebraco,Some(braco),p(0,0,-120),
-                Forma::Capsula{inicio:p(0,0,0),fim:p(0,0,-120),raio_pm:10_800_000_000},
+                Forma::Capsula{inicio:p(0,0,0),fim:p(120,0,0),raio_pm:10_800_000_000},
                 vec![junta("cotovelo",Eixo::Y,Some((-2600,0)))]));
-            v.push(parte(mao,Some(antebraco),p(0,0,-120),
+            v.push(parte(mao,Some(antebraco),p(120,0,0),
                 Forma::Caixa{centro:p(0,0,-25),semi_eixos:p(8,20,25)},
                 vec![junta("flexao_punho",Eixo::Y,Some((-1400,1400))),
                      junta("desvio_punho",Eixo::X,Some((-600,600)))]));

@@ -62,6 +62,7 @@ try {
   const estado=await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.estado());
   assert.equal(estado.origem_casca,"Rust: AdamCasca");
   assert.equal(estado.cabeca,"atlas histórico");
+  assert.ok(estado.menor_ponto_dedos_mm>0,`Dedos atravessam o piso: ${estado.menor_ponto_dedos_mm} mm`);
   assert.ok(!estado.partes_desenhadas.some(p=>p.nome==="cabeca" || p.nome.startsWith("orelha_")));
   assert.ok(estado.partes_desenhadas.every(p=>p.tipo==="LineSegments"));
   for(const nome of ["tronco","pescoco","olho_esquerdo","olho_direito","braco_esquerdo","braco_direito","roda_esquerda","roda_direita"])

@@ -27,9 +27,9 @@ export async function criarAmbienteAdam(T,v) {
       new T.MeshBasicMaterial({color:cor,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
     m.userData.opacidadeBase=opacidade;mats.push(m);return m;
   }
-  const corpoMat=material(0x93adc0,.7,true),
-    olhoMat=material(0xc9d9b5,.8,true), rodaMat=material(0x93adc0,.7,true),
-    suporteCorpoMat=material(0x93adc0,.7,true), suporteMat=material(0xa1cbbb,.7), ambienteMat=material(0x7ea5aa,.30,true),
+  const corpoMat=material(0xa6d1c5,.86,true),
+    olhoMat=material(0xe8d385,.92,true), rodaMat=material(0x83b8a9,.86,true),
+    suporteCorpoMat=material(0x83b8a9,.7,true), suporteMat=material(0xa1cbbb,.7), ambienteMat=material(0x7ea5aa,.30,true),
     janelaMat=material(0xa7dcc8,.65,true), pisoMat=material(0x1b454a,.20),
     caixaMat=material(0x9ab7a0,.85), altoMat=material(0xe9c969,.85),
     brinquedoA=material(0xe48a65,.85), brinquedoB=material(0x91cf8e,.85),
@@ -39,8 +39,33 @@ export async function criarAmbienteAdam(T,v) {
     const linhas=new T.EdgesGeometry(geo,20);geo.dispose();
     return new T.LineSegments(linhas,mat);
   }
-  function segmento(geo,a,b,mat,pai){
-    const d=b.clone().sub(a),mesh=contorno(geo,mat);
+  // Perfis suaves: duas silhuetas ortogonais, sem a malha triangular interna.
+  function perfil(tipo,raio,comprimento,mat){
+    const pontos=[],metade=comprimento/2, passos=24;
+    const linha=(a,b)=>{pontos.push(a,b);};
+    const v=(x,y,plano)=>plano===0?new T.Vector3(x,y,0):new T.Vector3(0,y,x);
+    for(let plano=0;plano<2;plano++){
+      if(tipo==="capsula"){
+        for(const sinal of [-1,1]){
+          let anterior=null;
+          for(let i=0;i<=passos;i++){
+            const ang=Math.PI*i/passos, p=v(raio*Math.cos(ang),sinal*(metade+raio*Math.sin(ang)),plano);
+            if(anterior)linha(anterior,p);anterior=p;
+          }
+        }
+        for(const sinal of [-1,1])linha(v(sinal*raio,-metade,plano),v(sinal*raio,metade,plano));
+      }else{
+        for(const sinal of [-1,1])linha(v(sinal*raio,-metade,plano),v(sinal*raio,metade,plano));
+      }
+    }
+    if(tipo==="cilindro")for(const y of [-metade,metade])for(let i=0;i<passos;i++){
+      const a=2*Math.PI*i/passos,b=2*Math.PI*(i+1)/passos;
+      linha(new T.Vector3(raio*Math.cos(a),y,raio*Math.sin(a)),new T.Vector3(raio*Math.cos(b),y,raio*Math.sin(b)));
+    }
+    return new T.LineSegments(new T.BufferGeometry().setFromPoints(pontos),mat);
+  }
+  function segmento(tipo,raio,comprimento,a,b,mat,pai){
+    const d=b.clone().sub(a),mesh=perfil(tipo,raio,comprimento,mat);
     mesh.position.copy(a).add(b).multiplyScalar(.5);
     if(d.lengthSq()>0)mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
     pai.add(mesh);return mesh;
@@ -66,9 +91,7 @@ export async function criarAmbienteAdam(T,v) {
     }else if(f.tipo==="cilindro"||f.tipo==="capsula"){
       const a=posicao(T,f.inicio_pm).add(local),b=posicao(T,f.fim_pm).add(local);
       const comprimento=a.distanceTo(b),raio=mm(f.raio_pm);
-      const geo=f.tipo==="cilindro"?new T.CylinderGeometry(raio,raio,comprimento,16):
-        new T.CapsuleGeometry(raio,comprimento,4,8);
-      mesh=segmento(geo,a,b,mat,corpo);
+      mesh=segmento(f.tipo,raio,comprimento,a,b,mat,corpo);
     }else if(f.tipo!=="marco")throw Error("Forma não reconhecida: "+f.tipo);
     if(mesh)mesh.name=parte.nome;
   }
@@ -147,6 +170,8 @@ export async function criarAmbienteAdam(T,v) {
   return {grupo:raiz,atualizar,enquadrar,estado:()=>({
     disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
     grupo_visivel:raiz.visible,corpo_visivel:corpo.visible,sala_visivel:sala.visible,
+    menor_ponto_dedos_mm:Math.min(...modelo.partes.filter(p=>p.nome.startsWith("dedo_")).map(p=>
+      mm(p.posicao_pm[2])+Math.min(mm(p.forma.inicio_pm[2]),mm(p.forma.fim_pm[2]))-mm(p.forma.raio_pm)+origem.y-chao)),
     partes_desenhadas:corpo.children.map(p=>({nome:p.name,tipo:p.type})),
     cabeca:"atlas histórico",origem_casca:"Rust: AdamCasca",sala:"referência visual",caixas:"posições históricas"
   })};
