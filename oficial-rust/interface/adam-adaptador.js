@@ -253,7 +253,7 @@ export async function createScene(placeholder) {
       atlas?.carregarCriadoras([]);
       ctrl.localGrowthNavigation=false;ctrl.growthFine=false;v.ajustarSensibilidadeCamera();
       if(!atlasActive){
-        hidden=cena.children.filter(x=>x!==atlas?.group).map(x=>[x,x.visible]);
+        hidden=cena.children.filter(x=>x!==atlas?.group && x!==ambiente?.grupo).map(x=>[x,x.visible]);
         for(const [x] of hidden)x.visible=false;
       }
       replayLabels.concat(nucleiLabels).forEach(r=>{r.oculto=true;});

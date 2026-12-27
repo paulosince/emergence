@@ -53,12 +53,13 @@ try {
   await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.irParaSala());
   await page.waitForFunction(() => {
     const s=document.querySelector("#v20-cena")?.contentWindow?.emergenceAmbiente?.estado();
-    return s?.ativo && s?.sala_visivel && s?.corpo_visivel && s?.partes===31;
+    return s?.ativo && s?.grupo_visivel && s?.sala_visivel && s?.corpo_visivel && s?.partes===31;
   },{timeout:20000});
   const estado=await page.locator("#v20-cena").evaluate(f=>f.contentWindow.emergenceAmbiente.estado());
   assert.equal(estado.origem_casca,"Rust: AdamCasca");
   const aviso=page.frameLocator("#v20-cena").locator("#ambiente-aviso");
   await aviso.waitFor({state:"visible"});
+  await page.waitForTimeout(750);
   await page.screenshot({path:"/tmp/emergence-interface-sala.png"});
   if(process.env.CAPTURAR_VISUAL==="1")console.log("ADAM_SCREENSHOT="+readFileSync("/tmp/emergence-interface-sala.png").toString("base64"));
 

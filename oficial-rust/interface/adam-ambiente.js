@@ -130,9 +130,9 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   atualizar(false);
-  return {atualizar,enquadrar,estado:()=>({
+  return {grupo:raiz,atualizar,enquadrar,estado:()=>({
     disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
-    corpo_visivel:corpo.visible,sala_visivel:sala.visible,
+    grupo_visivel:raiz.visible,corpo_visivel:corpo.visible,sala_visivel:sala.visible,
     origem_casca:"Rust: AdamCasca",sala:"referência visual",caixas:"posições históricas"
   })};
 }
