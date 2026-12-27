@@ -53,6 +53,13 @@ try {
   await page.locator('[data-panel="config"]').click();
   const botaoSala=page.getByRole("button",{name:"Sala e Adam"});
   await botaoSala.waitFor({state:"visible",timeout:10000});
+  await page.getByRole("button",{name:"Adam",exact:true}).click();
+  await page.locator("#v18-close").click();
+  await page.waitForFunction(()=>document.querySelector("#v20-cena").contentWindow.emergenceAmbiente.estado().design);
+  await page.waitForTimeout(650);
+  await page.screenshot({path:"/tmp/emergence-interface-adam.png"});
+  console.log("PREVIEW="+(await page.screenshot({type:"jpeg",quality:62})).toString("base64"));
+  await page.locator('[data-panel="config"]').click();
   await botaoSala.click();
   await page.locator("#v18-close").click();
   await page.waitForFunction(() => {

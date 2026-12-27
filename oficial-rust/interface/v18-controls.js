@@ -199,7 +199,13 @@ function renderPanel(key){
         const verSala=document.createElement("button");verSala.type="button";
         verSala.textContent=en?"Room and Adam":"Sala e Adam";
         verSala.addEventListener("click",()=>{ambiente.irParaSala();paint();});
-        row.append(verSala);
+        const retrato=document.createElement("button"),modo=document.createElement("button");
+        retrato.type=modo.type="button";retrato.textContent="Adam";
+        retrato.onclick=()=>ambiente.retrato();
+        modo.textContent=en?"Technical view":"Vista técnica";
+        modo.setAttribute("aria-pressed",String(ambiente.estado().tecnico));
+        modo.onclick=()=>{ambiente.alternar();modo.setAttribute("aria-pressed",String(ambiente.estado().tecnico));};
+        row.append(retrato,verSala,modo);
       }
       sec.append(row);sheetContent.append(sec);
       if(["v20.4","v20.5"].includes(api.version())){

@@ -1,3 +1,4 @@
+import {vestir} from "./adam-design.js?v=1";
 // Ambiente de observação na interface Rust. Não alimenta o motor nem altera replays.
 const PM_POR_MM=1_000_000_000;
 function mm(valor) {
@@ -144,6 +145,14 @@ export async function criarAmbienteAdam(T,v) {
     const o=new T.Mesh(new T.SphereGeometry(r,16,10),material);
     o.position.set(x,chao+r,z);sala.add(o);
   }
+  const roupa=vestir(T,raiz,corpo,chao);
+  let tecnico=false;
+  function retrato(){
+    ctrl.target.set(0,-143,-49);
+    const d=1.18*Math.max(440,440/camera.aspect)/(2*Math.tan(camera.fov*Math.PI/360));
+    camera.position.copy(ctrl.target).add(new T.Vector3(.43,.21,-1).normalize().multiplyScalar(Math.max(530,d)));
+    ctrl.update();
+  }
   const aviso=document.getElementById("ambiente-aviso");
   let distancia=0,ativo=false;
   function atualizar(atlasAtivo){
@@ -151,14 +160,16 @@ export async function criarAmbienteAdam(T,v) {
     ativo=!!atlasAtivo;
     const fatorCorpo=ativo?T.MathUtils.smoothstep(distancia,140,500):0;
     const fatorSala=ativo?T.MathUtils.smoothstep(distancia,450,1700):0;
-    corpo.visible=fatorCorpo>0;sala.visible=fatorSala>0;
+    roupa.visible=ativo&&!tecnico&&distancia>330;
+    corpo.visible=!roupa.visible&&fatorCorpo>0;
+    document.body.classList.toggle("vista-adam",ativo&&distancia>330);sala.visible=fatorSala>0;
     // Materiais podem ser compartilhados entre corpo e sala: cada categoria
     // recebe sua própria transição de opacidade.
     for(const m of [corpoMat,olhoMat,rodaMat,suporteCorpoMat])m.opacity=m.userData.opacidadeBase*fatorCorpo;
     for(const m of [ambienteMat,janelaMat,pisoMat,paredeMat,portaMat,caixaMat,altoMat,brinquedoA,brinquedoB,brinquedoC,brinquedoD,grid.material])
       m.opacity=m.userData.opacidadeBase*fatorSala;
     suporteMat.opacity=suporteMat.userData.opacidadeBase*Math.max(fatorCorpo,fatorSala);
-    if(aviso)aviso.hidden=!(ativo&&distancia>550);
+    if(aviso)aviso.hidden=!(ativo&&distancia>330);
   }
   function enquadrar(){
     const k=Math.max(1,1.15/Math.max(.3,camera.aspect));
@@ -167,9 +178,9 @@ export async function criarAmbienteAdam(T,v) {
     ctrl.update();
   }
   atualizar(false);
-  return {grupo:raiz,atualizar,enquadrar,estado:()=>({
+  return {grupo:raiz,retrato,alternar(){tecnico=!tecnico;},atualizar,enquadrar,estado:()=>({
     disponivel:true,ativo,distancia_mm:distancia,partes:modelo.partes.length,
-    grupo_visivel:raiz.visible,corpo_visivel:corpo.visible,sala_visivel:sala.visible,
+    grupo_visivel:raiz.visible,design:roupa.visible,tecnico,corpo_visivel:corpo.visible||roupa.visible,sala_visivel:sala.visible,
     menor_ponto_dedos_mm:Math.min(...modelo.partes.filter(p=>p.nome.startsWith("dedo_")).map(p=>
       mm(p.posicao_pm[2])+Math.min(mm(p.forma.inicio_pm[2]),mm(p.forma.fim_pm[2]))-mm(p.forma.raio_pm)+origem.y-chao)),
     partes_desenhadas:corpo.children.map(p=>({nome:p.name,tipo:p.type})),

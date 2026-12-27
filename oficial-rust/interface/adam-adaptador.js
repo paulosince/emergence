@@ -1,4 +1,4 @@
-import {criarAmbienteAdam} from "./adam-ambiente.js?v=4";
+import {criarAmbienteAdam} from "./adam-ambiente.js?v=5";
 import {componentesV19} from "../../bancada-v20/v19-componentes.js?v=coclea19";
 import {mapaSdom} from "../../bancada-v20/mapa-sdom.js?v=coclea19";
 import {loadCochlearReference} from "../../bancada-v20/geometria-coclear.js";
@@ -224,6 +224,8 @@ export async function createScene(placeholder) {
   });}
   if(ambiente) window.emergenceAmbiente=Object.freeze({
     estado:()=>ambiente.estado(),
+    retrato:()=>{if(atlasActive){overview=false;nascimento?.releaseCamera();ambiente.retrato();schedule();}},
+    alternar:()=>{ambiente.alternar();schedule();},
     irParaSala:()=>{if(atlasActive)focus("sala");}
   });
   ctrl.addEventListener("change",schedule);
