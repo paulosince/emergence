@@ -1,8 +1,8 @@
-name: V21 T25 envelope causal
+name: V21 T25 e T26 integridade espacial
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
-    paths: ['.github/workflows/v21-t25-influencia.yml','oficial-rust/backend/core/**','oficial-rust/ensaios/t25/**']
+    paths: ['.github/workflows/v21-t25-influencia.yml']
 permissions:
   contents: read
 jobs:
@@ -23,14 +23,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          T25_TRACE="$PWD/evidencias-t25/debug.csv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-t25/debug.log
-          T25_TRACE="$PWD/evidencias-t25/release.csv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-t25/release.log
+          T26_TRACE="$PWD/evidencias-t25/t26-debug.csv" T25_TRACE="$PWD/evidencias-t25/debug.csv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-t25/debug.log
+          T26_TRACE="$PWD/evidencias-t25/t26-release.csv" T25_TRACE="$PWD/evidencias-t25/release.csv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-t25/release.log
           cmp evidencias-t25/debug.csv evidencias-t25/release.csv
           python3 oficial-rust/ensaios/t25/oraculo.py evidencias-t25/debug.csv | tee evidencias-t25/oraculo.log
+          cmp evidencias-t25/t26-debug.csv evidencias-t25/t26-release.csv
+          python3 oficial-rust/ensaios/t26/oraculo.py evidencias-t25/t26-debug.csv | tee evidencias-t25/t26-oraculo.log
           sha256sum evidencias-t25/*.csv > evidencias-t25/SHA256SUMS
       - name: Preservar evidências
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: t25-influencia
+          name: t25-t26-integridade
           path: evidencias-t25
