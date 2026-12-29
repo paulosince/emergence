@@ -246,3 +246,9 @@ const _: () = assert!(UINT_INITIAL_CONTRIBUTION_DURATION == 1_000_000);
 /// [S-82] Número inicial de protuberâncias, sorteado e registrado pelo backend.
 pub const USTR_PROTRUSIONS_MIN: u32 = 5;
 pub const USTR_PROTRUSIONS_MAX: u32 = 10;
+
+/// [S-83] Distâncias radiais e diâmetros na grade legada 100 pm.
+pub const USTR_PROTRUSION_TIP_DISTANCE_MIN: SpaceUnit = 10 * UNITS_PER_UM;
+pub const USTR_PROTRUSION_TIP_DISTANCE_MAX: SpaceUnit = 25 * UNITS_PER_UM;
+pub const USTR_PROTRUSION_BASE_DIAMETER: SpaceUnit = 16 * UNITS_PER_UM / 10;
+pub const USTR_PROTRUSION_TIP_DIAMETER: SpaceUnit = UNITS_PER_UM / 4;
