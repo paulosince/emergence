@@ -1,0 +1,20 @@
+name: Cubo — minuto de Anil Seth
+on:
+  push:
+    branches: [auditoria/cubo-magico-fala-seth]
+    paths: ['.github/workflows/cubo-fala-seth.yml']
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python oficial-rust/ensaios/cubo-magico-musical/recortar_seth.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oficial-rust/ensaios/cubo-magico-musical/anil-seth-being-you-60s.wav oficial-rust/ensaios/cubo-magico-musical/anil-seth-60s.json
+          git commit -m 'ensaio: publicar recorte de fala candidato a aprovação'
+          git push origin HEAD:refs/heads/auditoria/cubo-magico-fala-seth
