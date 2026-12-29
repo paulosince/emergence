@@ -783,3 +783,6 @@ Na fala, 41 clusters no total (15 RIL/10 RIP/7 ILN/9 ILP), nenhum par exatamente
 
 
 **18h44 BRT — questão de transporte Ustr:** ao retornar o mesmo sinal de plasticidade via outro caminho/ciclo a uma Ustr que já o retransmitiu, repetir encaminhamento ou não? Distinguir episódios distintos, chegada física e nova emissão; não introduzir guarda de deduplicação ou refratariedade sem decisão. Aguardando resposta.
+
+
+**18h59 BRT — S-84 aprovada, transporte feedforward:** Paulo respondeu à pergunta de 18h44: “Feedforward. Ele não recircula”. O mesmo sinal de plasticidade não deve voltar a causar novo encaminhamento ou nova emissão por Ustr que já o propagou; sinais de episódios distintos não são bloqueados por esta regra. Não implica uma rede topologicamente acíclica: impedir a recirculação de cada sinal, não eliminar enlaces físicos. A chegada duplicada pode ser observada, sem reemissão. Distinguir identidade causal do sinal de sua trajetória; não confundir com refratariedade generalizada, nem com prazo de validade de marca. Pendentes propagação e dispersão exterior e integração à dinâmica real.
