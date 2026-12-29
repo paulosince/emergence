@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#091321"><title>Cubo mágico · Ustr e Uint</title>
+<style>
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#091321;color:#dff8ff}
+body{height:100dvh}iframe{width:100%;height:100%;border:0;display:block;position:absolute;inset:0;opacity:0;transition:opacity .25s ease}iframe.ready{opacity:1}
+#load{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#load[hidden]{display:none}.ring{width:26px;height:26px;border:2px solid #264b60;border-top-color:#8de4e8;border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}#error{font:14px system-ui,sans-serif;color:#c4dce3;display:none;text-align:center;padding:20px}
+</style></head><body>
+<div id="load"><div class="ring" role="status" aria-label="Carregando mapa"></div><div id="error"></div></div>
+<iframe id="viewer" title="Clusters translúcidos e unidades estruturais e integradoras candidatas" sandbox="allow-scripts"></iframe>
+<script>
+const URL_MAP="https://raw.githubusercontent.com/paulosince/emergence/8318eb01411a02d8cfc74e5afc5d229e0e0f81bb/oficial-rust/ensaios/bwv565-9-notas/analise-ustr-v4/ustr-uint-3d.html";
+(async()=>{
+  const v=document.getElementById('viewer'),l=document.getElementById('load');
+  try{
+    const r=await fetch(URL_MAP);if(!r.ok)throw Error('HTTP '+r.status);
+    const html=(await r.text()).replace('<head>','<head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{height:100%;width:100%;margin:0;overflow:hidden;background:#091321}body>div,.plotly-graph-div{height:100%!important;width:100%!important}</style>');
+    v.onload=()=>{v.classList.add('ready');l.hidden=true};
+    v.srcdoc=html;
+  }catch(e){document.querySelector('.ring').style.display='none';const el=document.getElementById('error');el.style.display='block';el.textContent='Não foi possível carregar o mapa. Reabra a página para tentar novamente.'}
+})();
+</script></body></html>
