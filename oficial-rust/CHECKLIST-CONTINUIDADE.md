@@ -1,6 +1,8 @@
 # EMERGENCE — checklist de continuidade do Rust
 **Retrato em 29/12/2026. Proposta de organização, não alteração do método.** Revisão de referência: [main `dc7f4cf2`](https://github.com/paulosince/emergence/commit/dc7f4cf275d6485fd1c873647a04a5b0d6a60951). A conferência foi documental (código, decisões e logs existentes), sem executar novos testes ou motor. Atualizar esta lista após cada entrega com revisão, execução, resultado e limitações. Um check em componente não significa check de integração ou da tese científica.
 
+[Sequência experimental da V21: P01–P06, com backend congelado](V21-ETAPAS-EXPERIMENTAIS.md) · Proposta de 29/12/2026.
+
 ## Placar verificável
 
 - **24/70 critérios T encerrados** no [registro oficial de 22/12](../REGISTRO-TESTES-V20.md), nos escopos respectivos (34,3% do número de critérios, não 34,3% do motor ou da pesquisa). T25–T70 ainda não encerrados.
