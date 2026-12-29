@@ -24,4 +24,18 @@ jobs:
                   if "Anil Seth" in (i.findtext("title") or ""):
                       print("EPISODE",i.findtext("title"),i.find("enclosure").attrib if i.find("enclosure") is not None else None)
                       print("TRANSCRIPT",[(z.tag,z.attrib) for z in i if "transcript" in z.tag.lower()])
+          # Inspect only metadata / speaker boundaries, not the copyrighted transcript content.
+          q=requests.get("https://www.buzzsprout.com/1648477/10543716/transcript.json",timeout=20)
+          print("TRANSCRIPT_JSON",q.status_code,len(q.content))
+          if q.ok:
+              d=q.json(); print("root",list(d) if isinstance(d,dict) else type(d).__name__)
+              if isinstance(d,dict):
+                  for k,val in d.items():
+                      if isinstance(val,list):
+                          print("list",k,len(val),"keys",list(val[0]) if val and isinstance(val[0],dict) else None)
+                          for z in val[:25]:
+                              if isinstance(z,dict):print({a:b for a,b in z.items() if a.lower() in ("speaker","start","end","start_time","end_time","starttime","endtime","speaker_name","speakername","speakerid","time","duration")})
+          # Kaltura downloadable asset endpoint metadata is public.
+          for m in re.findall(r'.{0,100}entryId.{0,10}1_63c0n504.{0,120}',r.text,re.I)[:8]:
+              print("KALTURA",m[:220])
           PY
