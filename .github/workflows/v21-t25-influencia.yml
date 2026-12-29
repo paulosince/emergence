@@ -1,4 +1,4 @@
-name: V21 geometria Ustr e contrato frontend
+name: V21 Ustr S84 ida e volta sem recirculacao
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
