@@ -1,0 +1,3132 @@
+{
+  "status": "sondagem observacional; Ustr aqui é restrição de disponibilidade, não simulação real de PCRT",
+  "controle_reproduz_339": true,
+  "metricas_baseline": {
+    "clusters": 339,
+    "voxeis": 165371,
+    "relacoes": 127748409,
+    "fracao_relacoes_baseline": 1.0,
+    "fracao_voxeis_baseline": 1.0,
+    "retencao_grupos_baseline": 339,
+    "concordancia_particao_baseline": 1.0,
+    "mesma_altura": 0.7422782724492913,
+    "alturas_diferentes": 0.7418407806512425,
+    "dif_pp": 0.04374917980488613,
+    "suporte_janelas_retido": 0.9160889798635788,
+    "mesma_por_par": [
+      0.7150697751547648,
+      0.7512201560931246,
+      0.7605448860999845
+    ]
+  },
+  "relacoes_todas": 132289425,
+  "metrica_distancia": "euclidiana em coordenadas normalizadas de 0 a 1 em cada eixo; raios e N são escolhas de sensibilidade, não medidas anatômicas",
+  "regra_centros": "permite criação de Uint candidata se existe Ustr dentro do raio; cluster pode se estender ao redor do centro além desse raio",
+  "regra_territorio": "hipótese EXTRA: toda a região do cluster também fica restrita ao alcance de Ustr; não se presume que PCRT exija isso",
+  "regra_nascimento": "se pico da densidade sem Ustr no raio, cria Ustr nesse local antes de permitir o centro; em ordem decrescente de densidade para o exercício",
+  "observacao": "sem cronologia de incidências, integração real, magnitude e crescimento; os escores são de agregados do observador",
+  "execucoes": [
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 67,
+      "centros_secundarios": 7,
+      "clusters": 74,
+      "voxeis": 164677,
+      "relacoes": 127649828,
+      "fracao_relacoes_baseline": 0.999228319156601,
+      "fracao_voxeis_baseline": 0.9958033754406758,
+      "retencao_grupos_baseline": 284,
+      "concordancia_particao_baseline": 0.9954042728168784,
+      "mesma_altura": 0.8063615947381347,
+      "alturas_diferentes": 0.827142470421653,
+      "dif_pp": -2.0780875683518274,
+      "suporte_janelas_retido": 0.9150017536356575,
+      "mesma_por_par": [
+        0.7950086575337898,
+        0.79156630341193,
+        0.8325098232686844
+      ],
+      "ustr_usadas": 40,
+      "ustr_iniciais_usadas": 40,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.060000000000000026
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 164,
+      "picos_originais_com_suporte_inicial": 67,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 197,
+      "ustr_iniciais_usadas": 33,
+      "ustr_novas_usadas": 164,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05982069562450776
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 67,
+      "centros_secundarios": 79,
+      "clusters": 146,
+      "voxeis": 33834,
+      "relacoes": 21411900,
+      "fracao_relacoes_baseline": 0.1676099152045017,
+      "fracao_voxeis_baseline": 0.2045945177812313,
+      "retencao_grupos_baseline": 196,
+      "concordancia_particao_baseline": 0.1571436346155009,
+      "mesma_altura": 0.766661128985309,
+      "alturas_diferentes": 0.7864027102197081,
+      "dif_pp": -1.9741581234399064,
+      "suporte_janelas_retido": 0.17743268854928887,
+      "mesma_por_par": [
+        0.7517022471367489,
+        0.7732163254873555,
+        0.7750648143318226
+      ],
+      "ustr_usadas": 62,
+      "ustr_iniciais_usadas": 62,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 9,
+      "distancia_centro_ustr_max": 0.060000000000000026
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 164,
+      "picos_originais_com_suporte_inicial": 67,
+      "centros_secundarios": 42,
+      "clusters": 381,
+      "voxeis": 112682,
+      "relacoes": 88614297,
+      "fracao_relacoes_baseline": 0.6936626271408202,
+      "fracao_voxeis_baseline": 0.681389119011193,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.5533860229423538,
+      "mesma_altura": 0.7205293518750366,
+      "alturas_diferentes": 0.7204989997178869,
+      "dif_pp": 0.0030352157149748926,
+      "suporte_janelas_retido": 0.6392844776200962,
+      "mesma_por_par": [
+        0.7149288218831051,
+        0.7276989072502618,
+        0.7189603264917429
+      ],
+      "ustr_usadas": 208,
+      "ustr_iniciais_usadas": 44,
+      "ustr_novas_usadas": 164,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.06
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 65,
+      "centros_secundarios": 5,
+      "clusters": 70,
+      "voxeis": 164662,
+      "relacoes": 127647712,
+      "fracao_relacoes_baseline": 0.9992117553495323,
+      "fracao_voxeis_baseline": 0.9957126702989036,
+      "retencao_grupos_baseline": 282,
+      "concordancia_particao_baseline": 0.9956582472138404,
+      "mesma_altura": 0.8329666726224719,
+      "alturas_diferentes": 0.8664827490032719,
+      "dif_pp": -3.351607638080001,
+      "suporte_janelas_retido": 0.9149795334827315,
+      "mesma_por_par": [
+        0.818556533228246,
+        0.7860723861805485,
+        0.8942710984586214
+      ],
+      "ustr_usadas": 37,
+      "ustr_iniciais_usadas": 37,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.05943746713984369
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 164,
+      "picos_originais_com_suporte_inicial": 65,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 198,
+      "ustr_iniciais_usadas": 34,
+      "ustr_novas_usadas": 164,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05982069562450776
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 65,
+      "centros_secundarios": 73,
+      "clusters": 138,
+      "voxeis": 32014,
+      "relacoes": 22238473,
+      "fracao_relacoes_baseline": 0.1740802345334884,
+      "fracao_voxeis_baseline": 0.1935889605795454,
+      "retencao_grupos_baseline": 207,
+      "concordancia_particao_baseline": 0.15018957374630376,
+      "mesma_altura": 0.7607170434537819,
+      "alturas_diferentes": 0.7965330612068703,
+      "dif_pp": -3.5816017753088403,
+      "suporte_janelas_retido": 0.17594469105623511,
+      "mesma_por_par": [
+        0.7408393939174635,
+        0.7382634094356606,
+        0.8030483270082214
+      ],
+      "ustr_usadas": 57,
+      "ustr_iniciais_usadas": 57,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.060000000000000026
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 164,
+      "picos_originais_com_suporte_inicial": 65,
+      "centros_secundarios": 41,
+      "clusters": 380,
+      "voxeis": 111087,
+      "relacoes": 89627151,
+      "fracao_relacoes_baseline": 0.7015911329275342,
+      "fracao_voxeis_baseline": 0.6717441389360892,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.5299599083273367,
+      "mesma_altura": 0.7170918112728963,
+      "alturas_diferentes": 0.7230325171820988,
+      "dif_pp": -0.5940705909202482,
+      "suporte_janelas_retido": 0.6425505891825493,
+      "mesma_por_par": [
+        0.6878506747557719,
+        0.7396673986960721,
+        0.723757360366845
+      ],
+      "ustr_usadas": 208,
+      "ustr_iniciais_usadas": 44,
+      "ustr_novas_usadas": 164,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.06000000000000001
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 72,
+      "centros_secundarios": 11,
+      "clusters": 83,
+      "voxeis": 164618,
+      "relacoes": 127650591,
+      "fracao_relacoes_baseline": 0.9992342918337245,
+      "fracao_voxeis_baseline": 0.9954466018830388,
+      "retencao_grupos_baseline": 288,
+      "concordancia_particao_baseline": 0.995005170193081,
+      "mesma_altura": 0.7972135189374336,
+      "alturas_diferentes": 0.8320640223571844,
+      "dif_pp": -3.485050341975071,
+      "suporte_janelas_retido": 0.914719108829681,
+      "mesma_por_par": [
+        0.7866992139854264,
+        0.7692858141604967,
+        0.8356555286663777
+      ],
+      "ustr_usadas": 45,
+      "ustr_iniciais_usadas": 45,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 9,
+      "distancia_centro_ustr_max": 0.05963430220938282
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 161,
+      "picos_originais_com_suporte_inicial": 72,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 196,
+      "ustr_iniciais_usadas": 35,
+      "ustr_novas_usadas": 161,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.05958515440107544
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 72,
+      "centros_secundarios": 89,
+      "clusters": 161,
+      "voxeis": 38006,
+      "relacoes": 32443625,
+      "fracao_relacoes_baseline": 0.2539650024134547,
+      "fracao_voxeis_baseline": 0.22982264121278823,
+      "retencao_grupos_baseline": 225,
+      "concordancia_particao_baseline": 0.15330983062326525,
+      "mesma_altura": 0.7950131589618709,
+      "alturas_diferentes": 0.8273757320841418,
+      "dif_pp": -3.2362573122270977,
+      "suporte_janelas_retido": 0.22071534394956666,
+      "mesma_por_par": [
+        0.7826226596144481,
+        0.7718955736110404,
+        0.8305212436601239
+      ],
+      "ustr_usadas": 66,
+      "ustr_iniciais_usadas": 66,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 10,
+      "distancia_centro_ustr_max": 0.060000000000000005
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 161,
+      "picos_originais_com_suporte_inicial": 72,
+      "centros_secundarios": 42,
+      "clusters": 381,
+      "voxeis": 114221,
+      "relacoes": 94033866,
+      "fracao_relacoes_baseline": 0.7360863961914391,
+      "fracao_voxeis_baseline": 0.6906954665570142,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.5432149530449716,
+      "mesma_altura": 0.7271553743665237,
+      "alturas_diferentes": 0.7279389211472569,
+      "dif_pp": -0.07835467807332241,
+      "suporte_janelas_retido": 0.6602334259126572,
+      "mesma_por_par": [
+        0.7015287720326104,
+        0.7353127601409861,
+        0.7446245909259745
+      ],
+      "ustr_usadas": 204,
+      "ustr_iniciais_usadas": 43,
+      "ustr_novas_usadas": 161,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.06
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 12,
+      "clusters": 210,
+      "voxeis": 165176,
+      "relacoes": 127720604,
+      "fracao_relacoes_baseline": 0.9997823456259248,
+      "fracao_voxeis_baseline": 0.9988208331569622,
+      "retencao_grupos_baseline": 319,
+      "concordancia_particao_baseline": 0.9985184826843885,
+      "mesma_altura": 0.7583628002986429,
+      "alturas_diferentes": 0.759942509108538,
+      "dif_pp": -0.15797088098951084,
+      "suporte_janelas_retido": 0.9157480385208794,
+      "mesma_por_par": [
+        0.7307504383159407,
+        0.7645236038071,
+        0.7798143587728877
+      ],
+      "ustr_usadas": 137,
+      "ustr_iniciais_usadas": 137,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.059820695624507716
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 92,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 210,
+      "ustr_iniciais_usadas": 118,
+      "ustr_novas_usadas": 92,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.059820695624507765
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 101,
+      "clusters": 299,
+      "voxeis": 101800,
+      "relacoes": 80250730,
+      "fracao_relacoes_baseline": 0.628193576954841,
+      "fracao_voxeis_baseline": 0.6155855621602336,
+      "retencao_grupos_baseline": 316,
+      "concordancia_particao_baseline": 0.4666356253514824,
+      "mesma_altura": 0.7859802315569143,
+      "alturas_diferentes": 0.7863316490555328,
+      "dif_pp": -0.035141749861844485,
+      "suporte_janelas_retido": 0.5727820969690819,
+      "mesma_por_par": [
+        0.7663585494987365,
+        0.7945283434265482,
+        0.7970538017454579
+      ],
+      "ustr_usadas": 168,
+      "ustr_iniciais_usadas": 168,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.060000000000000026
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 92,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 43,
+      "clusters": 382,
+      "voxeis": 133541,
+      "relacoes": 106519940,
+      "fracao_relacoes_baseline": 0.8338259617777314,
+      "fracao_voxeis_baseline": 0.8075236891595261,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.6588519147855428,
+      "mesma_altura": 0.7362624310952302,
+      "alturas_diferentes": 0.7428561389638026,
+      "dif_pp": -0.6593707868572496,
+      "suporte_janelas_retido": 0.7530600802824998,
+      "mesma_por_par": [
+        0.724061640124765,
+        0.7407572646044608,
+        0.7439683885564644
+      ],
+      "ustr_usadas": 226,
+      "ustr_iniciais_usadas": 134,
+      "ustr_novas_usadas": 92,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.060000000000000026
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 9,
+      "clusters": 207,
+      "voxeis": 165138,
+      "relacoes": 127713031,
+      "fracao_relacoes_baseline": 0.9997230650441995,
+      "fracao_voxeis_baseline": 0.9985910467978062,
+      "retencao_grupos_baseline": 312,
+      "concordancia_particao_baseline": 0.9982342732401691,
+      "mesma_altura": 0.7585469756276657,
+      "alturas_diferentes": 0.7614043558576905,
+      "dif_pp": -0.28573802300247975,
+      "suporte_janelas_retido": 0.9157167016929136,
+      "mesma_por_par": [
+        0.7266946274140578,
+        0.7577809589175705,
+        0.791165340551369
+      ],
+      "ustr_usadas": 120,
+      "ustr_iniciais_usadas": 120,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.05982069562450775
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 98,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 203,
+      "ustr_iniciais_usadas": 105,
+      "ustr_novas_usadas": 98,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05982069562450775
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 95,
+      "clusters": 293,
+      "voxeis": 103464,
+      "relacoes": 89509247,
+      "fracao_relacoes_baseline": 0.7006681938402849,
+      "fracao_voxeis_baseline": 0.6256477858874894,
+      "retencao_grupos_baseline": 302,
+      "concordancia_particao_baseline": 0.4977656300076797,
+      "mesma_altura": 0.7554164110159926,
+      "alturas_diferentes": 0.7660477912275385,
+      "dif_pp": -1.063138021154597,
+      "suporte_janelas_retido": 0.6087602046819005,
+      "mesma_por_par": [
+        0.7276977613588714,
+        0.7553067328747676,
+        0.7832447388143385
+      ],
+      "ustr_usadas": 161,
+      "ustr_iniciais_usadas": 161,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.06000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 98,
+      "picos_originais_com_suporte_inicial": 198,
+      "centros_secundarios": 42,
+      "clusters": 381,
+      "voxeis": 132596,
+      "relacoes": 107109103,
+      "fracao_relacoes_baseline": 0.8384378626586262,
+      "fracao_voxeis_baseline": 0.8018092652278815,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.6967606170368444,
+      "mesma_altura": 0.7411167964663434,
+      "alturas_diferentes": 0.7460365677537457,
+      "dif_pp": -0.4919771287402286,
+      "suporte_janelas_retido": 0.7598926797281391,
+      "mesma_por_par": [
+        0.7100710677892692,
+        0.7592567477397354,
+        0.7540225738700255
+      ],
+      "ustr_usadas": 219,
+      "ustr_iniciais_usadas": 121,
+      "ustr_novas_usadas": 98,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.06000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 188,
+      "centros_secundarios": 9,
+      "clusters": 197,
+      "voxeis": 165288,
+      "relacoes": 127734892,
+      "fracao_relacoes_baseline": 0.9998941904630687,
+      "fracao_voxeis_baseline": 0.9994980982155275,
+      "retencao_grupos_baseline": 319,
+      "concordancia_particao_baseline": 0.9993952990548525,
+      "mesma_altura": 0.7543736034180203,
+      "alturas_diferentes": 0.75287892842138,
+      "dif_pp": 0.1494674996640244,
+      "suporte_janelas_retido": 0.9159170176261293,
+      "mesma_por_par": [
+        0.732266697949441,
+        0.7570277341976622,
+        0.7738263781069578
+      ],
+      "ustr_usadas": 118,
+      "ustr_iniciais_usadas": 118,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.06
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 101,
+      "picos_originais_com_suporte_inicial": 188,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 209,
+      "ustr_iniciais_usadas": 108,
+      "ustr_novas_usadas": 101,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.059820695624507716
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 188,
+      "centros_secundarios": 105,
+      "clusters": 293,
+      "voxeis": 100642,
+      "relacoes": 85138481,
+      "fracao_relacoes_baseline": 0.6664543352551655,
+      "fracao_voxeis_baseline": 0.6085831252154247,
+      "retencao_grupos_baseline": 310,
+      "concordancia_particao_baseline": 0.49332712507029647,
+      "mesma_altura": 0.7548868368167203,
+      "alturas_diferentes": 0.7624585415310025,
+      "dif_pp": -0.7571704714282146,
+      "suporte_janelas_retido": 0.5794154120318922,
+      "mesma_por_par": [
+        0.7463398441283671,
+        0.7423391276932149,
+        0.775981538628579
+      ],
+      "ustr_usadas": 151,
+      "ustr_iniciais_usadas": 151,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.060000000000000005
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 101,
+      "picos_originais_com_suporte_inicial": 188,
+      "centros_secundarios": 48,
+      "clusters": 387,
+      "voxeis": 136295,
+      "relacoes": 109070296,
+      "fracao_relacoes_baseline": 0.8537898581578421,
+      "fracao_voxeis_baseline": 0.8241771531888904,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.7043314728700921,
+      "mesma_altura": 0.7363981899449077,
+      "alturas_diferentes": 0.7386070212951431,
+      "dif_pp": -0.22088313502354184,
+      "suporte_janelas_retido": 0.771655504548022,
+      "mesma_por_par": [
+        0.7095594534582512,
+        0.746384495807388,
+        0.7532506205690839
+      ],
+      "ustr_usadas": 224,
+      "ustr_iniciais_usadas": 123,
+      "ustr_novas_usadas": 101,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.060000000000000005
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 322,
+      "centros_secundarios": 4,
+      "clusters": 326,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7429583936309213,
+      "alturas_diferentes": 0.7467769437821428,
+      "dif_pp": -0.3818550151221456,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7521341651858663,
+        0.7616712405521325
+      ],
+      "ustr_usadas": 250,
+      "ustr_iniciais_usadas": 250,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.05852683679304735
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 16,
+      "picos_originais_com_suporte_inicial": 322,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 260,
+      "ustr_iniciais_usadas": 244,
+      "ustr_novas_usadas": 16,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05839319844810697
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 322,
+      "centros_secundarios": 15,
+      "clusters": 337,
+      "voxeis": 160520,
+      "relacoes": 123202714,
+      "fracao_relacoes_baseline": 0.9644168171205952,
+      "fracao_voxeis_baseline": 0.970665957150891,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.9403160167139342,
+      "mesma_altura": 0.7473088459727103,
+      "alturas_diferentes": 0.7501686607018331,
+      "dif_pp": -0.2859814729122778,
+      "suporte_janelas_retido": 0.887558916860942,
+      "mesma_por_par": [
+        0.7209656034699651,
+        0.7548570026381642,
+        0.7661039318100015
+      ],
+      "ustr_usadas": 257,
+      "ustr_iniciais_usadas": 257,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.06
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 18,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 16,
+      "picos_originais_com_suporte_inicial": 322,
+      "centros_secundarios": 7,
+      "clusters": 346,
+      "voxeis": 161773,
+      "relacoes": 124683754,
+      "fracao_relacoes_baseline": 0.9760102296068517,
+      "fracao_voxeis_baseline": 0.9782428599935902,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.9569694807432984,
+      "mesma_altura": 0.7422277642145466,
+      "alturas_diferentes": 0.7418451138699573,
+      "dif_pp": 0.03826503445892859,
+      "suporte_janelas_retido": 0.8954039411915913,
+      "mesma_por_par": [
+        0.7140647184791483,
+        0.7528301056692303,
+        0.7597884684952614
+      ],
+      "ustr_usadas": 265,
+      "ustr_iniciais_usadas": 249,
+      "ustr_novas_usadas": 16,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.06
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 325,
+      "centros_secundarios": 4,
+      "clusters": 329,
+      "voxeis": 165368,
+      "relacoes": 127748132,
+      "fracao_relacoes_baseline": 0.9999978316755397,
+      "fracao_voxeis_baseline": 0.9999818589716456,
+      "retencao_grupos_baseline": 338,
+      "concordancia_particao_baseline": 0.9999032478487764,
+      "mesma_altura": 0.7425015350632859,
+      "alturas_diferentes": 0.7422883877916338,
+      "dif_pp": 0.021314727165211433,
+      "suporte_janelas_retido": 0.9160820099285331,
+      "mesma_por_par": [
+        0.715097245247854,
+        0.7512354869972957,
+        0.7611718729447076
+      ],
+      "ustr_usadas": 257,
+      "ustr_iniciais_usadas": 257,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.058643520528699505
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 13,
+      "picos_originais_com_suporte_inicial": 325,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 265,
+      "ustr_iniciais_usadas": 252,
+      "ustr_novas_usadas": 13,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.058643520528699505
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 325,
+      "centros_secundarios": 12,
+      "clusters": 337,
+      "voxeis": 159629,
+      "relacoes": 123522142,
+      "fracao_relacoes_baseline": 0.9669172631339776,
+      "fracao_voxeis_baseline": 0.9652780717296261,
+      "retencao_grupos_baseline": 338,
+      "concordancia_particao_baseline": 0.9094218454263444,
+      "mesma_altura": 0.7427574336760471,
+      "alturas_diferentes": 0.7434308617812706,
+      "dif_pp": -0.0673428105223528,
+      "suporte_janelas_retido": 0.8851020147573041,
+      "mesma_por_par": [
+        0.7147726574725659,
+        0.7530922497431455,
+        0.7604073938124296
+      ],
+      "ustr_usadas": 263,
+      "ustr_iniciais_usadas": 263,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.05982069562450774
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 29,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 13,
+      "picos_originais_com_suporte_inicial": 325,
+      "centros_secundarios": 6,
+      "clusters": 345,
+      "voxeis": 160874,
+      "relacoes": 125119526,
+      "fracao_relacoes_baseline": 0.9794214032051076,
+      "fracao_voxeis_baseline": 0.9728065984967135,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.9203306504768067,
+      "mesma_altura": 0.7415020494732619,
+      "alturas_diferentes": 0.7417593907994396,
+      "dif_pp": -0.0257341326177718,
+      "suporte_janelas_retido": 0.8944999127364133,
+      "mesma_por_par": [
+        0.7141587379550389,
+        0.7515955959495865,
+        0.7587518145151606
+      ],
+      "ustr_usadas": 270,
+      "ustr_iniciais_usadas": 257,
+      "ustr_novas_usadas": 13,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.05982069562450774
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 327,
+      "centros_secundarios": 3,
+      "clusters": 330,
+      "voxeis": 165370,
+      "relacoes": 127748232,
+      "fracao_relacoes_baseline": 0.9999986144641535,
+      "fracao_voxeis_baseline": 0.9999939529905485,
+      "retencao_grupos_baseline": 338,
+      "concordancia_particao_baseline": 0.9999939529905485,
+      "mesma_altura": 0.742417386769672,
+      "alturas_diferentes": 0.7422092506610152,
+      "dif_pp": 0.020813610865677568,
+      "suporte_janelas_retido": 0.9160865543261829,
+      "mesma_por_par": [
+        0.7150722728821534,
+        0.7512752731303749,
+        0.7609046142964873
+      ],
+      "ustr_usadas": 254,
+      "ustr_iniciais_usadas": 254,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05958515440107549
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 11,
+      "picos_originais_com_suporte_inicial": 327,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 263,
+      "ustr_iniciais_usadas": 252,
+      "ustr_novas_usadas": 11,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05958515440107549
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 327,
+      "centros_secundarios": 13,
+      "clusters": 340,
+      "voxeis": 159726,
+      "relacoes": 122836581,
+      "fracao_relacoes_baseline": 0.9615507696851239,
+      "fracao_voxeis_baseline": 0.9658646316464192,
+      "retencao_grupos_baseline": 338,
+      "concordancia_particao_baseline": 0.8913412871664318,
+      "mesma_altura": 0.7414522042474504,
+      "alturas_diferentes": 0.743673818835271,
+      "dif_pp": -0.2221614587820553,
+      "suporte_janelas_retido": 0.8815803853760726,
+      "mesma_por_par": [
+        0.721363000209866,
+        0.7476717911107719,
+        0.7553218214217134
+      ],
+      "ustr_usadas": 256,
+      "ustr_iniciais_usadas": 256,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.06
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "semente": 43,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 11,
+      "picos_originais_com_suporte_inicial": 327,
+      "centros_secundarios": 6,
+      "clusters": 345,
+      "voxeis": 160761,
+      "relacoes": 123413346,
+      "fracao_relacoes_baseline": 0.966065620433676,
+      "fracao_voxeis_baseline": 0.9721232864286967,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.8991298353399326,
+      "mesma_altura": 0.7401158376171054,
+      "alturas_diferentes": 0.7417503836049383,
+      "dif_pp": -0.16345459878328583,
+      "suporte_janelas_retido": 0.8869079528074062,
+      "mesma_por_par": [
+        0.719544261251942,
+        0.7464256037488728,
+        0.7543776478505017
+      ],
+      "ustr_usadas": 264,
+      "ustr_iniciais_usadas": 253,
+      "ustr_novas_usadas": 11,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.05958515440107549
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 18,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 79,
+      "centros_secundarios": 14,
+      "clusters": 93,
+      "voxeis": 164913,
+      "relacoes": 127683829,
+      "fracao_relacoes_baseline": 0.9994944751131891,
+      "fracao_voxeis_baseline": 0.9972304696712241,
+      "retencao_grupos_baseline": 291,
+      "concordancia_particao_baseline": 0.9969523072364562,
+      "mesma_altura": 0.800600411589239,
+      "alturas_diferentes": 0.8222861520084006,
+      "dif_pp": -2.1685740419161603,
+      "suporte_janelas_retido": 0.9153868564868071,
+      "mesma_por_par": [
+        0.793543354419217,
+        0.7812142997065381,
+        0.8270435806419622
+      ],
+      "ustr_usadas": 74,
+      "ustr_iniciais_usadas": 74,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 4,
+      "distancia_centro_ustr_max": 0.03952847075210473
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 18,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 199,
+      "picos_originais_com_suporte_inicial": 79,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 261,
+      "ustr_iniciais_usadas": 62,
+      "ustr_novas_usadas": 199,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.03952847075210473
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 18,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 79,
+      "centros_secundarios": 186,
+      "clusters": 265,
+      "voxeis": 39850,
+      "relacoes": 30315906,
+      "fracao_relacoes_baseline": 0.23730946034717348,
+      "fracao_voxeis_baseline": 0.24097332664130955,
+      "retencao_grupos_baseline": 267,
+      "concordancia_particao_baseline": 0.15641799348132382,
+      "mesma_altura": 0.786940815428026,
+      "alturas_diferentes": 0.816064678115812,
+      "dif_pp": -2.9123862687785995,
+      "suporte_janelas_retido": 0.2188227556669754,
+      "mesma_por_par": [
+        0.795981575208123,
+        0.7751885974977535,
+        0.7896522735782016
+      ],
+      "ustr_usadas": 164,
+      "ustr_iniciais_usadas": 164,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 18,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 199,
+      "picos_originais_com_suporte_inicial": 79,
+      "centros_secundarios": 116,
+      "clusters": 455,
+      "voxeis": 75631,
+      "relacoes": 60985848,
+      "fracao_relacoes_baseline": 0.47739027419120345,
+      "fracao_voxeis_baseline": 0.45734137182456414,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.3235694287390171,
+      "mesma_altura": 0.7105101254308043,
+      "alturas_diferentes": 0.7298249615947447,
+      "dif_pp": -1.9314836163940474,
+      "suporte_janelas_retido": 0.4235943174398369,
+      "mesma_por_par": [
+        0.7109019719417965,
+        0.7182390406888248,
+        0.7023893636617916
+      ],
+      "ustr_usadas": 307,
+      "ustr_iniciais_usadas": 108,
+      "ustr_novas_usadas": 199,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 29,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 76,
+      "centros_secundarios": 10,
+      "clusters": 86,
+      "voxeis": 164918,
+      "relacoes": 127685744,
+      "fracao_relacoes_baseline": 0.9995094655151439,
+      "fracao_voxeis_baseline": 0.9972607047184815,
+      "retencao_grupos_baseline": 286,
+      "concordancia_particao_baseline": 0.9966983328394943,
+      "mesma_altura": 0.7787790307467236,
+      "alturas_diferentes": 0.8058210583102555,
+      "dif_pp": -2.704202756353191,
+      "suporte_janelas_retido": 0.9153252422610023,
+      "mesma_por_par": [
+        0.7515818900497008,
+        0.7672111196058684,
+        0.8175440825846015
+      ],
+      "ustr_usadas": 66,
+      "ustr_iniciais_usadas": 66,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 3,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 29,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 213,
+      "picos_originais_com_suporte_inicial": 76,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 264,
+      "ustr_iniciais_usadas": 51,
+      "ustr_novas_usadas": 213,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.03915114940841453
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 29,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 76,
+      "centros_secundarios": 165,
+      "clusters": 241,
+      "voxeis": 41292,
+      "relacoes": 38376475,
+      "fracao_relacoes_baseline": 0.3004066766890224,
+      "fracao_voxeis_baseline": 0.2496931142703376,
+      "retencao_grupos_baseline": 248,
+      "concordancia_particao_baseline": 0.1486354923172745,
+      "mesma_altura": 0.7809368037982393,
+      "alturas_diferentes": 0.8146033951824345,
+      "dif_pp": -3.3666591384195255,
+      "suporte_janelas_retido": 0.2519654938031701,
+      "mesma_por_par": [
+        0.7563532599558722,
+        0.7724719655810418,
+        0.813985185857804
+      ],
+      "ustr_usadas": 144,
+      "ustr_iniciais_usadas": 144,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 8,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 29,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 213,
+      "picos_originais_com_suporte_inicial": 76,
+      "centros_secundarios": 115,
+      "clusters": 454,
+      "voxeis": 77288,
+      "relacoes": 64672381,
+      "fracao_relacoes_baseline": 0.5062480347602607,
+      "fracao_voxeis_baseline": 0.4673612664856595,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.3066196612465305,
+      "mesma_altura": 0.7095068811117821,
+      "alturas_diferentes": 0.7283550320736287,
+      "dif_pp": -1.8848150961846666,
+      "suporte_janelas_retido": 0.44074200255712975,
+      "mesma_por_par": [
+        0.6700426075787109,
+        0.7283575146054422,
+        0.7301205211511932
+      ],
+      "ustr_usadas": 304,
+      "ustr_iniciais_usadas": 91,
+      "ustr_novas_usadas": 213,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 43,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 77,
+      "centros_secundarios": 14,
+      "clusters": 91,
+      "voxeis": 165054,
+      "relacoes": 127700897,
+      "fracao_relacoes_baseline": 0.9996280814737974,
+      "fracao_voxeis_baseline": 0.9980830980038822,
+      "retencao_grupos_baseline": 295,
+      "concordancia_particao_baseline": 0.997484444068186,
+      "mesma_altura": 0.7848450216826887,
+      "alturas_diferentes": 0.7881591850092169,
+      "dif_pp": -0.331416332652823,
+      "suporte_janelas_retido": 0.9155406690133974,
+      "mesma_por_par": [
+        0.7424797490257111,
+        0.7801652773616676,
+        0.8318900386606871
+      ],
+      "ustr_usadas": 69,
+      "ustr_iniciais_usadas": 69,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 3,
+      "distancia_centro_ustr_max": 0.039999999999999994
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 43,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 205,
+      "picos_originais_com_suporte_inicial": 77,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 262,
+      "ustr_iniciais_usadas": 57,
+      "ustr_novas_usadas": 205,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.039999999999999994
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 43,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 77,
+      "centros_secundarios": 187,
+      "clusters": 264,
+      "voxeis": 41084,
+      "relacoes": 39581071,
+      "fracao_relacoes_baseline": 0.3098361170196648,
+      "fracao_voxeis_baseline": 0.24843533630443065,
+      "retencao_grupos_baseline": 249,
+      "concordancia_particao_baseline": 0.165482460649086,
+      "mesma_altura": 0.8005854393625486,
+      "alturas_diferentes": 0.829093614170087,
+      "dif_pp": -2.8508174807538422,
+      "suporte_janelas_retido": 0.2535316382079572,
+      "mesma_por_par": [
+        0.808355821758653,
+        0.7766418419383334,
+        0.8167586543906596
+      ],
+      "ustr_usadas": 150,
+      "ustr_iniciais_usadas": 150,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "semente": 43,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 205,
+      "picos_originais_com_suporte_inicial": 77,
+      "centros_secundarios": 112,
+      "clusters": 451,
+      "voxeis": 77778,
+      "relacoes": 66272590,
+      "fracao_relacoes_baseline": 0.5187742886097313,
+      "fracao_voxeis_baseline": 0.47032430111688267,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.3199049410114228,
+      "mesma_altura": 0.7196326800520912,
+      "alturas_diferentes": 0.7386361971043397,
+      "dif_pp": -1.9003517052248453,
+      "suporte_janelas_retido": 0.44664679212921476,
+      "mesma_por_par": [
+        0.6963237861802329,
+        0.7202424563038825,
+        0.742331797672158
+      ],
+      "ustr_usadas": 312,
+      "ustr_iniciais_usadas": 107,
+      "ustr_novas_usadas": 205,
+      "max_centros_por_ustr": 5,
+      "distancia_centro_ustr_max": 0.04000000000000001
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 18,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 298,
+      "centros_secundarios": 6,
+      "clusters": 304,
+      "voxeis": 165362,
+      "relacoes": 127747180,
+      "fracao_relacoes_baseline": 0.999990379527936,
+      "fracao_voxeis_baseline": 0.9999455769149367,
+      "retencao_grupos_baseline": 334,
+      "concordancia_particao_baseline": 0.999873012801519,
+      "mesma_altura": 0.7486929539355148,
+      "alturas_diferentes": 0.7440446620131513,
+      "dif_pp": 0.464829192236349,
+      "suporte_janelas_retido": 0.9160713319880429,
+      "mesma_por_par": [
+        0.728913115781859,
+        0.7515132205195787,
+        0.7656525255051067
+      ],
+      "ustr_usadas": 166,
+      "ustr_iniciais_usadas": 166,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.07965011377895201
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 18,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 28,
+      "picos_originais_com_suporte_inicial": 298,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 181,
+      "ustr_iniciais_usadas": 153,
+      "ustr_novas_usadas": 28,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.07965011377895201
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 18,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 298,
+      "centros_secundarios": 28,
+      "clusters": 326,
+      "voxeis": 149403,
+      "relacoes": 116857674,
+      "fracao_relacoes_baseline": 0.9147485664576848,
+      "fracao_voxeis_baseline": 0.9034413530788349,
+      "retencao_grupos_baseline": 334,
+      "concordancia_particao_baseline": 0.7562269079826571,
+      "mesma_altura": 0.7566615421340028,
+      "alturas_diferentes": 0.7558257225785037,
+      "dif_pp": 0.08358195554991621,
+      "suporte_janelas_retido": 0.8331770023368799,
+      "mesma_por_par": [
+        0.7418702896125865,
+        0.7579686594648815,
+        0.7701456773245405
+      ],
+      "ustr_usadas": 170,
+      "ustr_iniciais_usadas": 170,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.07999999999999999
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 18,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 28,
+      "picos_originais_com_suporte_inicial": 298,
+      "centros_secundarios": 4,
+      "clusters": 343,
+      "voxeis": 158695,
+      "relacoes": 123064181,
+      "fracao_relacoes_baseline": 0.9633323965701992,
+      "fracao_voxeis_baseline": 0.9596301649019477,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.8560267519698134,
+      "mesma_altura": 0.7462778487829743,
+      "alturas_diferentes": 0.744922499846832,
+      "dif_pp": 0.13553489361423088,
+      "suporte_janelas_retido": 0.8840920990489105,
+      "mesma_por_par": [
+        0.7341528104484973,
+        0.7526404100924686,
+        0.7520403258079572
+      ],
+      "ustr_usadas": 182,
+      "ustr_iniciais_usadas": 154,
+      "ustr_novas_usadas": 28,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.07965011377895201
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 29,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 299,
+      "centros_secundarios": 2,
+      "clusters": 301,
+      "voxeis": 165357,
+      "relacoes": 127746710,
+      "fracao_relacoes_baseline": 0.999986700421451,
+      "fracao_voxeis_baseline": 0.9999153418676794,
+      "retencao_grupos_baseline": 332,
+      "concordancia_particao_baseline": 0.9998427777542617,
+      "mesma_altura": 0.742682303381185,
+      "alturas_diferentes": 0.7429305152714518,
+      "dif_pp": -0.02482118902668029,
+      "suporte_janelas_retido": 0.9160611837626162,
+      "mesma_por_par": [
+        0.7151172517013145,
+        0.7515585844857642,
+        0.7613710739564767
+      ],
+      "ustr_usadas": 154,
+      "ustr_iniciais_usadas": 154,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.07984604326452246
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 29,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 26,
+      "picos_originais_com_suporte_inicial": 299,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 169,
+      "ustr_iniciais_usadas": 143,
+      "ustr_novas_usadas": 26,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.07984604326452246
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 29,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 299,
+      "centros_secundarios": 31,
+      "clusters": 330,
+      "voxeis": 149266,
+      "relacoes": 119438744,
+      "fracao_relacoes_baseline": 0.934952888532647,
+      "fracao_voxeis_baseline": 0.9026129127839827,
+      "retencao_grupos_baseline": 328,
+      "concordancia_particao_baseline": 0.8525860035919236,
+      "mesma_altura": 0.7468995673558392,
+      "alturas_diferentes": 0.7456815501366916,
+      "dif_pp": 0.12180172191476046,
+      "suporte_janelas_retido": 0.8450117011269549,
+      "mesma_por_par": [
+        0.7292935092314808,
+        0.7530460695847889,
+        0.7583591232512478
+      ],
+      "ustr_usadas": 165,
+      "ustr_iniciais_usadas": 165,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.08000000000000002
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 29,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 26,
+      "picos_originais_com_suporte_inicial": 299,
+      "centros_secundarios": 10,
+      "clusters": 349,
+      "voxeis": 155799,
+      "relacoes": 122160610,
+      "fracao_relacoes_baseline": 0.9562593456643362,
+      "fracao_voxeis_baseline": 0.9421180255304739,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.9056303705002691,
+      "mesma_altura": 0.7411714353512439,
+      "alturas_diferentes": 0.7411947637128247,
+      "dif_pp": -0.0023328361580809975,
+      "suporte_janelas_retido": 0.8709833797716873,
+      "mesma_por_par": [
+        0.7153198812714517,
+        0.7524773950560784,
+        0.755717029726201
+      ],
+      "ustr_usadas": 172,
+      "ustr_iniciais_usadas": 146,
+      "ustr_novas_usadas": 26,
+      "max_centros_por_ustr": 6,
+      "distancia_centro_ustr_max": 0.07999999999999999
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 43,
+      "modo": "inicial_centros",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 276,
+      "centros_secundarios": 5,
+      "clusters": 281,
+      "voxeis": 165355,
+      "relacoes": 127746205,
+      "fracao_relacoes_baseline": 0.9999827473389512,
+      "fracao_voxeis_baseline": 0.9999032478487764,
+      "retencao_grupos_baseline": 332,
+      "concordancia_particao_baseline": 0.9997097435463291,
+      "mesma_altura": 0.7432723471149453,
+      "alturas_diferentes": 0.7444401325976278,
+      "dif_pp": -0.11677854826824818,
+      "suporte_janelas_retido": 0.9160568066434075,
+      "mesma_por_par": [
+        0.7158773593680194,
+        0.752803186130528,
+        0.7611364958462881
+      ],
+      "ustr_usadas": 148,
+      "ustr_iniciais_usadas": 148,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.07993161139374086
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 43,
+      "modo": "adaptativa_centros",
+      "ustr_novas": 40,
+      "picos_originais_com_suporte_inicial": 276,
+      "centros_secundarios": 0,
+      "clusters": 339,
+      "voxeis": 165371,
+      "relacoes": 127748409,
+      "fracao_relacoes_baseline": 1.0,
+      "fracao_voxeis_baseline": 1.0,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 1.0,
+      "mesma_altura": 0.7422782724492913,
+      "alturas_diferentes": 0.7418407806512425,
+      "dif_pp": 0.04374917980488613,
+      "suporte_janelas_retido": 0.9160889798635788,
+      "mesma_por_par": [
+        0.7150697751547648,
+        0.7512201560931246,
+        0.7605448860999845
+      ],
+      "ustr_usadas": 175,
+      "ustr_iniciais_usadas": 135,
+      "ustr_novas_usadas": 40,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.07980444849756183
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 43,
+      "modo": "inicial_territorio",
+      "ustr_novas": 0,
+      "picos_originais_com_suporte_inicial": 276,
+      "centros_secundarios": 46,
+      "clusters": 322,
+      "voxeis": 145862,
+      "relacoes": 115932272,
+      "fracao_relacoes_baseline": 0.9075046249695368,
+      "fracao_voxeis_baseline": 0.8820288926111591,
+      "retencao_grupos_baseline": 331,
+      "concordancia_particao_baseline": 0.7795804584842566,
+      "mesma_altura": 0.7424150023087224,
+      "alturas_diferentes": 0.7456887985495291,
+      "dif_pp": -0.32737962408067034,
+      "suporte_janelas_retido": 0.8174748538683418,
+      "mesma_por_par": [
+        0.7163257166989999,
+        0.7520036245415834,
+        0.7589156656855838
+      ],
+      "ustr_usadas": 159,
+      "ustr_iniciais_usadas": 159,
+      "ustr_novas_usadas": 0,
+      "max_centros_por_ustr": 7,
+      "distancia_centro_ustr_max": 0.08000000000000002
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "semente": 43,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": 40,
+      "picos_originais_com_suporte_inicial": 276,
+      "centros_secundarios": 11,
+      "clusters": 350,
+      "voxeis": 156990,
+      "relacoes": 123404789,
+      "fracao_relacoes_baseline": 0.9659986372119906,
+      "fracao_voxeis_baseline": 0.9493200137871816,
+      "retencao_grupos_baseline": 339,
+      "concordancia_particao_baseline": 0.8751413488459282,
+      "mesma_altura": 0.7375205823024747,
+      "alturas_diferentes": 0.7411387416828594,
+      "dif_pp": -0.3618159380384678,
+      "suporte_janelas_retido": 0.8782433756343337,
+      "mesma_por_par": [
+        0.7032042187633558,
+        0.750687501011965,
+        0.7586700271321035
+      ],
+      "ustr_usadas": 179,
+      "ustr_iniciais_usadas": 139,
+      "ustr_novas_usadas": 40,
+      "max_centros_por_ustr": 8,
+      "distancia_centro_ustr_max": 0.07999999999999999
+    }
+  ],
+  "resumo": [
+    {
+      "N": 256,
+      "raio": 0.06,
+      "modo": "inicial_centros",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 68.0,
+        "min": 65.0,
+        "max": 72.0
+      },
+      "clusters": {
+        "media": 75.66666666666667,
+        "min": 70.0,
+        "max": 83.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9992247887799527,
+        "min": 0.9992117553495323,
+        "max": 0.9992342918337245
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.9956542158742061,
+        "min": 0.9954466018830388,
+        "max": 0.9958033754406758
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9953558967412666,
+        "min": 0.995005170193081,
+        "max": 0.9956582472138404
+      },
+      "mesma_altura": {
+        "media": 0.8121805954326801,
+        "min": 0.7972135189374336,
+        "max": 0.8329666726224719
+      },
+      "alturas_diferentes": {
+        "media": 0.8418964139273698,
+        "min": 0.827142470421653,
+        "max": 0.8664827490032719
+      },
+      "dif_pp": {
+        "media": -2.9715818494689668,
+        "min": -3.485050341975071,
+        "max": -2.0780875683518274
+      },
+      "ustr_usadas": {
+        "media": 40.666666666666664,
+        "min": 37.0,
+        "max": 45.0
+      },
+      "max_centros_por_ustr": {
+        "media": 7.333333333333333,
+        "min": 6.0,
+        "max": 9.0
+      },
+      "centros_secundarios": {
+        "media": 7.666666666666667,
+        "min": 5.0,
+        "max": 11.0
+      }
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "modo": "adaptativa_centros",
+      "ustr_novas": {
+        "media": 163.0,
+        "min": 161.0,
+        "max": 164.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 68.0,
+        "min": 65.0,
+        "max": 72.0
+      },
+      "clusters": {
+        "media": 339.0,
+        "min": 339.0,
+        "max": 339.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "fracao_voxeis_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "concordancia_particao_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "mesma_altura": {
+        "media": 0.7422782724492913,
+        "min": 0.7422782724492913,
+        "max": 0.7422782724492913
+      },
+      "alturas_diferentes": {
+        "media": 0.7418407806512425,
+        "min": 0.7418407806512425,
+        "max": 0.7418407806512425
+      },
+      "dif_pp": {
+        "media": 0.04374917980488613,
+        "min": 0.04374917980488613,
+        "max": 0.04374917980488613
+      },
+      "ustr_usadas": {
+        "media": 197.0,
+        "min": 196.0,
+        "max": 198.0
+      },
+      "max_centros_por_ustr": {
+        "media": 5.666666666666667,
+        "min": 5.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "modo": "inicial_territorio",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 68.0,
+        "min": 65.0,
+        "max": 72.0
+      },
+      "clusters": {
+        "media": 148.33333333333334,
+        "min": 138.0,
+        "max": 161.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.19855171738381494,
+        "min": 0.1676099152045017,
+        "max": 0.2539650024134547
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.2093353731911883,
+        "min": 0.1935889605795454,
+        "max": 0.22982264121278823
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.15354767966168997,
+        "min": 0.15018957374630376,
+        "max": 0.1571436346155009
+      },
+      "mesma_altura": {
+        "media": 0.7741304438003206,
+        "min": 0.7607170434537819,
+        "max": 0.7950131589618709
+      },
+      "alturas_diferentes": {
+        "media": 0.8034371678369068,
+        "min": 0.7864027102197081,
+        "max": 0.8273757320841418
+      },
+      "dif_pp": {
+        "media": -2.930672403658615,
+        "min": -3.5816017753088403,
+        "max": -1.9741581234399064
+      },
+      "ustr_usadas": {
+        "media": 61.666666666666664,
+        "min": 57.0,
+        "max": 66.0
+      },
+      "max_centros_por_ustr": {
+        "media": 8.666666666666666,
+        "min": 7.0,
+        "max": 10.0
+      },
+      "centros_secundarios": {
+        "media": 80.33333333333333,
+        "min": 73.0,
+        "max": 89.0
+      }
+    },
+    {
+      "N": 256,
+      "raio": 0.06,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": {
+        "media": 163.0,
+        "min": 161.0,
+        "max": 164.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 68.0,
+        "min": 65.0,
+        "max": 72.0
+      },
+      "clusters": {
+        "media": 380.6666666666667,
+        "min": 380.0,
+        "max": 381.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.7104467187532645,
+        "min": 0.6936626271408202,
+        "max": 0.7360863961914391
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.6812762415014322,
+        "min": 0.6717441389360892,
+        "max": 0.6906954665570142
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.5421869614382208,
+        "min": 0.5299599083273367,
+        "max": 0.5533860229423538
+      },
+      "mesma_altura": {
+        "media": 0.7215921791714855,
+        "min": 0.7170918112728963,
+        "max": 0.7271553743665237
+      },
+      "alturas_diferentes": {
+        "media": 0.7238234793490808,
+        "min": 0.7204989997178869,
+        "max": 0.7279389211472569
+      },
+      "dif_pp": {
+        "media": -0.2231300177595319,
+        "min": -0.5940705909202482,
+        "max": 0.0030352157149748926
+      },
+      "ustr_usadas": {
+        "media": 206.66666666666666,
+        "min": 204.0,
+        "max": 208.0
+      },
+      "max_centros_por_ustr": {
+        "media": 5.666666666666667,
+        "min": 5.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 41.666666666666664,
+        "min": 41.0,
+        "max": 42.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "modo": "inicial_centros",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 194.66666666666666,
+        "min": 188.0,
+        "max": 198.0
+      },
+      "clusters": {
+        "media": 204.66666666666666,
+        "min": 197.0,
+        "max": 210.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9997998670443976,
+        "min": 0.9997230650441995,
+        "max": 0.9998941904630687
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.998969992723432,
+        "min": 0.9985910467978062,
+        "max": 0.9994980982155275
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9987160183264701,
+        "min": 0.9982342732401691,
+        "max": 0.9993952990548525
+      },
+      "mesma_altura": {
+        "media": 0.757094459781443,
+        "min": 0.7543736034180203,
+        "max": 0.7585469756276657
+      },
+      "alturas_diferentes": {
+        "media": 0.7580752644625361,
+        "min": 0.75287892842138,
+        "max": 0.7614043558576905
+      },
+      "dif_pp": {
+        "media": -0.09808046810932207,
+        "min": -0.28573802300247975,
+        "max": 0.1494674996640244
+      },
+      "ustr_usadas": {
+        "media": 125.0,
+        "min": 118.0,
+        "max": 137.0
+      },
+      "max_centros_por_ustr": {
+        "media": 6.0,
+        "min": 6.0,
+        "max": 6.0
+      },
+      "centros_secundarios": {
+        "media": 10.0,
+        "min": 9.0,
+        "max": 12.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "modo": "adaptativa_centros",
+      "ustr_novas": {
+        "media": 97.0,
+        "min": 92.0,
+        "max": 101.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 194.66666666666666,
+        "min": 188.0,
+        "max": 198.0
+      },
+      "clusters": {
+        "media": 339.0,
+        "min": 339.0,
+        "max": 339.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "fracao_voxeis_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "concordancia_particao_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "mesma_altura": {
+        "media": 0.7422782724492913,
+        "min": 0.7422782724492913,
+        "max": 0.7422782724492913
+      },
+      "alturas_diferentes": {
+        "media": 0.7418407806512425,
+        "min": 0.7418407806512425,
+        "max": 0.7418407806512425
+      },
+      "dif_pp": {
+        "media": 0.04374917980488613,
+        "min": 0.04374917980488613,
+        "max": 0.04374917980488613
+      },
+      "ustr_usadas": {
+        "media": 207.33333333333334,
+        "min": 203.0,
+        "max": 210.0
+      },
+      "max_centros_por_ustr": {
+        "media": 5.333333333333333,
+        "min": 5.0,
+        "max": 6.0
+      },
+      "centros_secundarios": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "modo": "inicial_territorio",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 194.66666666666666,
+        "min": 188.0,
+        "max": 198.0
+      },
+      "clusters": {
+        "media": 295.0,
+        "min": 293.0,
+        "max": 299.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.6651053686834304,
+        "min": 0.628193576954841,
+        "max": 0.7006681938402849
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.6166054910877158,
+        "min": 0.6085831252154247,
+        "max": 0.6256477858874894
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.48590946014315284,
+        "min": 0.4666356253514824,
+        "max": 0.4977656300076797
+      },
+      "mesma_altura": {
+        "media": 0.7654278264632092,
+        "min": 0.7548868368167203,
+        "max": 0.7859802315569143
+      },
+      "alturas_diferentes": {
+        "media": 0.7716126606046912,
+        "min": 0.7624585415310025,
+        "max": 0.7863316490555328
+      },
+      "dif_pp": {
+        "media": -0.6184834141482187,
+        "min": -1.063138021154597,
+        "max": -0.035141749861844485
+      },
+      "ustr_usadas": {
+        "media": 160.0,
+        "min": 151.0,
+        "max": 168.0
+      },
+      "max_centros_por_ustr": {
+        "media": 6.666666666666667,
+        "min": 6.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 100.33333333333333,
+        "min": 95.0,
+        "max": 105.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.06,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": {
+        "media": 97.0,
+        "min": 92.0,
+        "max": 101.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 194.66666666666666,
+        "min": 188.0,
+        "max": 198.0
+      },
+      "clusters": {
+        "media": 383.3333333333333,
+        "min": 381.0,
+        "max": 387.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.8420178941980665,
+        "min": 0.8338259617777314,
+        "max": 0.8537898581578421
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.811170035858766,
+        "min": 0.8018092652278815,
+        "max": 0.8241771531888904
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.6866480015641598,
+        "min": 0.6588519147855428,
+        "max": 0.7043314728700921
+      },
+      "mesma_altura": {
+        "media": 0.7379258058354937,
+        "min": 0.7362624310952302,
+        "max": 0.7411167964663434
+      },
+      "alturas_diferentes": {
+        "media": 0.7424999093375638,
+        "min": 0.7386070212951431,
+        "max": 0.7460365677537457
+      },
+      "dif_pp": {
+        "media": -0.45741035020700666,
+        "min": -0.6593707868572496,
+        "max": -0.22088313502354184
+      },
+      "ustr_usadas": {
+        "media": 223.0,
+        "min": 219.0,
+        "max": 226.0
+      },
+      "max_centros_por_ustr": {
+        "media": 6.0,
+        "min": 5.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 44.333333333333336,
+        "min": 42.0,
+        "max": 48.0
+      }
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "modo": "inicial_centros",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 324.6666666666667,
+        "min": 322.0,
+        "max": 327.0
+      },
+      "clusters": {
+        "media": 328.3333333333333,
+        "min": 326.0,
+        "max": 330.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9999988153798977,
+        "min": 0.9999978316755397,
+        "max": 1.0
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.9999919373207313,
+        "min": 0.9999818589716456,
+        "max": 1.0
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9999657336131084,
+        "min": 0.9999032478487764,
+        "max": 1.0
+      },
+      "mesma_altura": {
+        "media": 0.7426257718212931,
+        "min": 0.742417386769672,
+        "max": 0.7429583936309213
+      },
+      "alturas_diferentes": {
+        "media": 0.7437581940782639,
+        "min": 0.7422092506610152,
+        "max": 0.7467769437821428
+      },
+      "dif_pp": {
+        "media": -0.11324222569708553,
+        "min": -0.3818550151221456,
+        "max": 0.021314727165211433
+      },
+      "ustr_usadas": {
+        "media": 253.66666666666666,
+        "min": 250.0,
+        "max": 257.0
+      },
+      "max_centros_por_ustr": {
+        "media": 4.333333333333333,
+        "min": 4.0,
+        "max": 5.0
+      },
+      "centros_secundarios": {
+        "media": 3.6666666666666665,
+        "min": 3.0,
+        "max": 4.0
+      }
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "modo": "adaptativa_centros",
+      "ustr_novas": {
+        "media": 13.333333333333334,
+        "min": 11.0,
+        "max": 16.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 324.6666666666667,
+        "min": 322.0,
+        "max": 327.0
+      },
+      "clusters": {
+        "media": 339.0,
+        "min": 339.0,
+        "max": 339.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "fracao_voxeis_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "concordancia_particao_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "mesma_altura": {
+        "media": 0.7422782724492913,
+        "min": 0.7422782724492913,
+        "max": 0.7422782724492913
+      },
+      "alturas_diferentes": {
+        "media": 0.7418407806512425,
+        "min": 0.7418407806512425,
+        "max": 0.7418407806512425
+      },
+      "dif_pp": {
+        "media": 0.04374917980488613,
+        "min": 0.04374917980488613,
+        "max": 0.04374917980488613
+      },
+      "ustr_usadas": {
+        "media": 262.6666666666667,
+        "min": 260.0,
+        "max": 265.0
+      },
+      "max_centros_por_ustr": {
+        "media": 4.666666666666667,
+        "min": 4.0,
+        "max": 5.0
+      },
+      "centros_secundarios": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "modo": "inicial_territorio",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 324.6666666666667,
+        "min": 322.0,
+        "max": 327.0
+      },
+      "clusters": {
+        "media": 338.0,
+        "min": 337.0,
+        "max": 340.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.964294949979899,
+        "min": 0.9615507696851239,
+        "max": 0.9669172631339776
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.9672695535089787,
+        "min": 0.9652780717296261,
+        "max": 0.970665957150891
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9136930497689034,
+        "min": 0.8913412871664318,
+        "max": 0.9403160167139342
+      },
+      "mesma_altura": {
+        "media": 0.7438394946320693,
+        "min": 0.7414522042474504,
+        "max": 0.7473088459727103
+      },
+      "alturas_diferentes": {
+        "media": 0.7457577804394582,
+        "min": 0.7434308617812706,
+        "max": 0.7501686607018331
+      },
+      "dif_pp": {
+        "media": -0.1918285807388953,
+        "min": -0.2859814729122778,
+        "max": -0.0673428105223528
+      },
+      "ustr_usadas": {
+        "media": 258.6666666666667,
+        "min": 256.0,
+        "max": 263.0
+      },
+      "max_centros_por_ustr": {
+        "media": 4.333333333333333,
+        "min": 4.0,
+        "max": 5.0
+      },
+      "centros_secundarios": {
+        "media": 13.333333333333334,
+        "min": 12.0,
+        "max": 15.0
+      }
+    },
+    {
+      "N": 4096,
+      "raio": 0.06,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": {
+        "media": 13.333333333333334,
+        "min": 11.0,
+        "max": 16.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 324.6666666666667,
+        "min": 322.0,
+        "max": 327.0
+      },
+      "clusters": {
+        "media": 345.3333333333333,
+        "min": 345.0,
+        "max": 346.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.973832417748545,
+        "min": 0.966065620433676,
+        "max": 0.9794214032051076
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.9743909149730001,
+        "min": 0.9721232864286967,
+        "max": 0.9782428599935902
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9254766555200126,
+        "min": 0.8991298353399326,
+        "max": 0.9569694807432984
+      },
+      "mesma_altura": {
+        "media": 0.7412818837683046,
+        "min": 0.7401158376171054,
+        "max": 0.7422277642145466
+      },
+      "alturas_diferentes": {
+        "media": 0.7417849627581118,
+        "min": 0.7417503836049383,
+        "max": 0.7418451138699573
+      },
+      "dif_pp": {
+        "media": -0.05030789898070968,
+        "min": -0.16345459878328583,
+        "max": 0.03826503445892859
+      },
+      "ustr_usadas": {
+        "media": 266.3333333333333,
+        "min": 264.0,
+        "max": 270.0
+      },
+      "max_centros_por_ustr": {
+        "media": 4.666666666666667,
+        "min": 4.0,
+        "max": 5.0
+      },
+      "centros_secundarios": {
+        "media": 6.333333333333333,
+        "min": 6.0,
+        "max": 7.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "modo": "inicial_centros",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 77.33333333333333,
+        "min": 76.0,
+        "max": 79.0
+      },
+      "clusters": {
+        "media": 90.0,
+        "min": 86.0,
+        "max": 93.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9995440073673768,
+        "min": 0.9994944751131891,
+        "max": 0.9996280814737974
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.9975247574645293,
+        "min": 0.9972304696712241,
+        "max": 0.9980830980038822
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9970450280480456,
+        "min": 0.9966983328394943,
+        "max": 0.997484444068186
+      },
+      "mesma_altura": {
+        "media": 0.7880748213395504,
+        "min": 0.7787790307467236,
+        "max": 0.800600411589239
+      },
+      "alturas_diferentes": {
+        "media": 0.8054221317759577,
+        "min": 0.7881591850092169,
+        "max": 0.8222861520084006
+      },
+      "dif_pp": {
+        "media": -1.7347310436407248,
+        "min": -2.704202756353191,
+        "max": -0.331416332652823
+      },
+      "ustr_usadas": {
+        "media": 69.66666666666667,
+        "min": 66.0,
+        "max": 74.0
+      },
+      "max_centros_por_ustr": {
+        "media": 3.3333333333333335,
+        "min": 3.0,
+        "max": 4.0
+      },
+      "centros_secundarios": {
+        "media": 12.666666666666666,
+        "min": 10.0,
+        "max": 14.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "modo": "adaptativa_centros",
+      "ustr_novas": {
+        "media": 205.66666666666666,
+        "min": 199.0,
+        "max": 213.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 77.33333333333333,
+        "min": 76.0,
+        "max": 79.0
+      },
+      "clusters": {
+        "media": 339.0,
+        "min": 339.0,
+        "max": 339.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "fracao_voxeis_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "concordancia_particao_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "mesma_altura": {
+        "media": 0.7422782724492913,
+        "min": 0.7422782724492913,
+        "max": 0.7422782724492913
+      },
+      "alturas_diferentes": {
+        "media": 0.7418407806512425,
+        "min": 0.7418407806512425,
+        "max": 0.7418407806512425
+      },
+      "dif_pp": {
+        "media": 0.04374917980488613,
+        "min": 0.04374917980488613,
+        "max": 0.04374917980488613
+      },
+      "ustr_usadas": {
+        "media": 262.3333333333333,
+        "min": 261.0,
+        "max": 264.0
+      },
+      "max_centros_por_ustr": {
+        "media": 5.0,
+        "min": 5.0,
+        "max": 5.0
+      },
+      "centros_secundarios": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "modo": "inicial_territorio",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 77.33333333333333,
+        "min": 76.0,
+        "max": 79.0
+      },
+      "clusters": {
+        "media": 256.6666666666667,
+        "min": 241.0,
+        "max": 265.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.28251741801862024,
+        "min": 0.23730946034717348,
+        "max": 0.3098361170196648
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.24636725907202592,
+        "min": 0.24097332664130955,
+        "max": 0.2496931142703376
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.15684531548256145,
+        "min": 0.1486354923172745,
+        "max": 0.165482460649086
+      },
+      "mesma_altura": {
+        "media": 0.7894876861962712,
+        "min": 0.7809368037982393,
+        "max": 0.8005854393625486
+      },
+      "alturas_diferentes": {
+        "media": 0.8199205624894446,
+        "min": 0.8146033951824345,
+        "max": 0.829093614170087
+      },
+      "dif_pp": {
+        "media": -3.0432876293173226,
+        "min": -3.3666591384195255,
+        "max": -2.8508174807538422
+      },
+      "ustr_usadas": {
+        "media": 152.66666666666666,
+        "min": 144.0,
+        "max": 164.0
+      },
+      "max_centros_por_ustr": {
+        "media": 6.666666666666667,
+        "min": 6.0,
+        "max": 8.0
+      },
+      "centros_secundarios": {
+        "media": 179.33333333333334,
+        "min": 165.0,
+        "max": 187.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.04,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": {
+        "media": 205.66666666666666,
+        "min": 199.0,
+        "max": 213.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 77.33333333333333,
+        "min": 76.0,
+        "max": 79.0
+      },
+      "clusters": {
+        "media": 453.3333333333333,
+        "min": 451.0,
+        "max": 455.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.5008041991870652,
+        "min": 0.47739027419120345,
+        "max": 0.5187742886097313
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.4650089798090355,
+        "min": 0.45734137182456414,
+        "max": 0.47032430111688267
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.3166980103323234,
+        "min": 0.3066196612465305,
+        "max": 0.3235694287390171
+      },
+      "mesma_altura": {
+        "media": 0.7132165621982258,
+        "min": 0.7095068811117821,
+        "max": 0.7196326800520912
+      },
+      "alturas_diferentes": {
+        "media": 0.7322720635909045,
+        "min": 0.7283550320736287,
+        "max": 0.7386361971043397
+      },
+      "dif_pp": {
+        "media": -1.905550139267853,
+        "min": -1.9314836163940474,
+        "max": -1.8848150961846666
+      },
+      "ustr_usadas": {
+        "media": 307.6666666666667,
+        "min": 304.0,
+        "max": 312.0
+      },
+      "max_centros_por_ustr": {
+        "media": 5.0,
+        "min": 5.0,
+        "max": 5.0
+      },
+      "centros_secundarios": {
+        "media": 114.33333333333333,
+        "min": 112.0,
+        "max": 116.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "modo": "inicial_centros",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 291.0,
+        "min": 276.0,
+        "max": 299.0
+      },
+      "clusters": {
+        "media": 295.3333333333333,
+        "min": 281.0,
+        "max": 304.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9999866090961128,
+        "min": 0.9999827473389512,
+        "max": 0.999990379527936
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.9999213888771309,
+        "min": 0.9999032478487764,
+        "max": 0.9999455769149367
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.9998085113673699,
+        "min": 0.9997097435463291,
+        "max": 0.999873012801519
+      },
+      "mesma_altura": {
+        "media": 0.7448825348105483,
+        "min": 0.742682303381185,
+        "max": 0.7486929539355148
+      },
+      "alturas_diferentes": {
+        "media": 0.743805103294077,
+        "min": 0.7429305152714518,
+        "max": 0.7444401325976278
+      },
+      "dif_pp": {
+        "media": 0.10774315164714017,
+        "min": -0.11677854826824818,
+        "max": 0.464829192236349
+      },
+      "ustr_usadas": {
+        "media": 156.0,
+        "min": 148.0,
+        "max": 166.0
+      },
+      "max_centros_por_ustr": {
+        "media": 6.666666666666667,
+        "min": 6.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 4.333333333333333,
+        "min": 2.0,
+        "max": 6.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "modo": "adaptativa_centros",
+      "ustr_novas": {
+        "media": 31.333333333333332,
+        "min": 26.0,
+        "max": 40.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 291.0,
+        "min": 276.0,
+        "max": 299.0
+      },
+      "clusters": {
+        "media": 339.0,
+        "min": 339.0,
+        "max": 339.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "fracao_voxeis_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "concordancia_particao_baseline": {
+        "media": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "mesma_altura": {
+        "media": 0.7422782724492913,
+        "min": 0.7422782724492913,
+        "max": 0.7422782724492913
+      },
+      "alturas_diferentes": {
+        "media": 0.7418407806512425,
+        "min": 0.7418407806512425,
+        "max": 0.7418407806512425
+      },
+      "dif_pp": {
+        "media": 0.04374917980488613,
+        "min": 0.04374917980488613,
+        "max": 0.04374917980488613
+      },
+      "ustr_usadas": {
+        "media": 175.0,
+        "min": 169.0,
+        "max": 181.0
+      },
+      "max_centros_por_ustr": {
+        "media": 6.666666666666667,
+        "min": 6.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "modo": "inicial_territorio",
+      "ustr_novas": {
+        "media": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 291.0,
+        "min": 276.0,
+        "max": 299.0
+      },
+      "clusters": {
+        "media": 326.0,
+        "min": 322.0,
+        "max": 330.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9190686933199562,
+        "min": 0.9075046249695368,
+        "max": 0.934952888532647
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.8960277194913256,
+        "min": 0.8820288926111591,
+        "max": 0.9034413530788349
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.7961311233529457,
+        "min": 0.7562269079826571,
+        "max": 0.8525860035919236
+      },
+      "mesma_altura": {
+        "media": 0.7486587039328548,
+        "min": 0.7424150023087224,
+        "max": 0.7566615421340028
+      },
+      "alturas_diferentes": {
+        "media": 0.7490653570882415,
+        "min": 0.7456815501366916,
+        "max": 0.7558257225785037
+      },
+      "dif_pp": {
+        "media": -0.04066531553866456,
+        "min": -0.32737962408067034,
+        "max": 0.12180172191476046
+      },
+      "ustr_usadas": {
+        "media": 164.66666666666666,
+        "min": 159.0,
+        "max": 170.0
+      },
+      "max_centros_por_ustr": {
+        "media": 7.0,
+        "min": 7.0,
+        "max": 7.0
+      },
+      "centros_secundarios": {
+        "media": 35.0,
+        "min": 28.0,
+        "max": 46.0
+      }
+    },
+    {
+      "N": 1024,
+      "raio": 0.08,
+      "modo": "adaptativa_territorio",
+      "ustr_novas": {
+        "media": 31.333333333333332,
+        "min": 26.0,
+        "max": 40.0
+      },
+      "picos_originais_com_suporte_inicial": {
+        "media": 291.0,
+        "min": 276.0,
+        "max": 299.0
+      },
+      "clusters": {
+        "media": 347.3333333333333,
+        "min": 343.0,
+        "max": 350.0
+      },
+      "fracao_relacoes_baseline": {
+        "media": 0.9618634598155088,
+        "min": 0.9562593456643362,
+        "max": 0.9659986372119906
+      },
+      "fracao_voxeis_baseline": {
+        "media": 0.950356068073201,
+        "min": 0.9421180255304739,
+        "max": 0.9596301649019477
+      },
+      "concordancia_particao_baseline": {
+        "media": 0.8789328237720037,
+        "min": 0.8560267519698134,
+        "max": 0.9056303705002691
+      },
+      "mesma_altura": {
+        "media": 0.7416566221455643,
+        "min": 0.7375205823024747,
+        "max": 0.7462778487829743
+      },
+      "alturas_diferentes": {
+        "media": 0.7424186684141721,
+        "min": 0.7411387416828594,
+        "max": 0.744922499846832
+      },
+      "dif_pp": {
+        "media": -0.07620462686077263,
+        "min": -0.3618159380384678,
+        "max": 0.13553489361423088
+      },
+      "ustr_usadas": {
+        "media": 177.66666666666666,
+        "min": 172.0,
+        "max": 182.0
+      },
+      "max_centros_por_ustr": {
+        "media": 7.0,
+        "min": 6.0,
+        "max": 8.0
+      },
+      "centros_secundarios": {
+        "media": 8.333333333333334,
+        "min": 4.0,
+        "max": 11.0
+      }
+    }
+  ]
+}
