@@ -233,3 +233,7 @@ const _: () = assert!(USTR_CREATION_RADIUS == 250_000);
 /// Catálogo legado de 1 ns/tick; não confundir com refratariedade do reforço.
 pub const UINT_ABSOLUTE_REFRACTORY_INITIAL: Tick = 700 * US;
 const _: () = assert!(UINT_ABSOLUTE_REFRACTORY_INITIAL == 700_000);
+
+/// [S-79] Parâmetro de calibração: limiar inicial = 3/10 da referência constitutiva.
+pub const UINT_INITIAL_THRESHOLD_NUM: u64 = 3;
+pub const UINT_INITIAL_THRESHOLD_DEN: u64 = 10;
