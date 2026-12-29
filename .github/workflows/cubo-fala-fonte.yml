@@ -1,0 +1,27 @@
+name: Cubo — fonte de fala Anil Seth
+on:
+  push:
+    branches: [auditoria/cubo-magico-violino-piano]
+    paths: ['.github/workflows/cubo-fala-fonte.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import requests,re
+          from xml.etree import ElementTree as ET
+          u="https://sdgacademylibrary.mediaspace.kaltura.com/media/Conversation%2Bwith%2BAnil%2BSeth%2C%2BBeing%2BYou/1_63c0n504/123653171"
+          r=requests.get(u,timeout=20); print("PAGE",r.status_code,len(r.content))
+          for patt in [r'partnerId.{0,25}',r'partner_id.{0,25}',r'uiConfId.{0,25}',r'entryId.{0,25}',r'.{0,50}Creative Commons.{0,100}']:
+              print(patt, re.findall(patt,r.text,re.I)[:8])
+          p=requests.get("https://feeds.buzzsprout.com/1648477.rss",timeout=20)
+          print("RSS",p.status_code,len(p.content))
+          if p.ok:
+              for i in ET.fromstring(p.content).findall("./channel/item"):
+                  if "Anil Seth" in (i.findtext("title") or ""):
+                      print("EPISODE",i.findtext("title"),i.find("enclosure").attrib if i.find("enclosure") is not None else None)
+                      print("TRANSCRIPT",[(z.tag,z.attrib) for z in i if "transcript" in z.tag.lower()])
+          PY
