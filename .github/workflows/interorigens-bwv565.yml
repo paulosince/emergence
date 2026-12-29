@@ -1,0 +1,39 @@
+name: BWV565 — cubo mágico interorigens
+on:
+  push:
+    branches: [auditoria/bwv565-estimulo-9-notas]
+    paths:
+      - '.github/workflows/interorigens-bwv565.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.12.0 scikit-image==0.23.2 plotly==5.24.1 matplotlib==3.9.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: bwv565-v4-v18-incidencias
+          run-id: 52524436211
+          github-token: ${{ github.token }}
+          path: oficial-rust/ensaios/bwv565-9-notas/resultado-v4
+      - run: python oficial-rust/ensaios/bwv565-9-notas/interorigens_v4.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bwv565-v4-interorigens
+          path: oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/
+          retention-days: 30
+      - name: Publicar relatórios e visualizações no branch isolado
+        run: |
+          DIR=oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$DIR/"*.json "$DIR/"*.png "$DIR/"*.html
+          git commit -m 'ensaio: relatorio e volumes interorigens'
+          git push origin HEAD:refs/heads/auditoria/bwv565-estimulo-9-notas
