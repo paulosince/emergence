@@ -33,6 +33,24 @@ A e B representam duas obras diferentes; `a1`/`a2` e `b1`/`b2` são interpretaç
 
 Não há meta de obter um resultado positivo específico. A única meta experimental é que a prova seja informativa, reprodutível e capaz de diferenciar hipóteses.
 
+## Observações transversais: preparação e previsão
+
+**Decisão de Paulo (29/12/2026):** observar também a preparação do campo representacional e a ocorrência de acesso endógeno prévio em um campo favorecido (previsão). Observar em P01–P06, inclusive antes de reconhecimento consolidado da obra. Não são resultados exigidos nem etapas adicionais da sequência. A instrumentação deve estar pronta no backend congelado e não introduzir preparação, acesso, rótulos ou resposta.
+
+| Observação | O que registrar | O que não é suficiente |
+|---|---|---|
+| OBS01 · Preparação do campo representacional | Identificar representações e relações relevantes constituídas pelo Sdom; registrar a preparação pelos mecanismos aprovados, quais relações e unidades foram favorecidas, por qual evento, em que instante e por quanto tempo. Acompanhar preparação com e sem emissão/acesso. | Confundir estado carregado pelo observador, facilitação inespecífica, soma ou preparação com acesso. Os contratos de preparação ainda devem ser implementados/validados (T38–T42). |
+| OBS02 · Acesso endógeno prévio (previsão) | Localizar o acesso efetivo à representação pertencente ao campo favorecido **antes** da chegada da aferência correspondente ao referente. Rastrear Uint e conjunto das aferências (Upro/ramos) que efetivamente participaram da integração; explicitar a origem causal endógena e distinguir componente sensorial contemporâneo ou ainda em trânsito. Comparar o tempo de acesso e de chegada em um mesmo relógio. | Inferir previsão com base apenas em preparação, um disparo qualquer, ritmo fixo, decodificação externa ou antecipação decorrente da entrada que já chegou. Não pressupor que todo o campo foi acessado. |
+
+### Contrastes a pré-especificar
+
+- Comparar continuidade prevista, nota/evento diferente, adiantado, atrasado ou omitido **após o mesmo contexto precedente**. A modificação do estímulo não altera o código nem o modelo; as condições e sua ordenação devem ser fixadas previamente.
+- Distinguir o conhecimento de uma obra já apresentada de regularidades compartilhadas por obras diferentes. Uma obra inédita poderá permitir preparação ou previsão por relações anteriores sem que sua entidade seja reconhecida.
+- Medir separadamente: preparação sem acesso, acesso endógeno anterior à aferência pertinente, acesso após aferência, combinação de contribuições endógenas e sensoriais, nenhum evento/indeterminado. Preservar ordem, instante, identidades e origem das participações; descontar efeitos residuais apenas por um controle causal justificado, não por uma janela arbitrária de silêncio.
+- Não confundir acesso endógeno prévio com reconhecimento do erro, noticing, awareness, atenção ou valoração. Eventual surpresa diante de continuação diferente é hipótese adicional, a avaliar somente se os mecanismos pertinentes estiverem especificados. O experimento pode encontrar preparação sem acesso prévio, acesso prévio, ambos ou algum resultado inconclusivo.
+
+[Protocolo de acesso e dinâmica endógena](../auditoria/revisao/acesso-e-dinamica.md) · [E01–E06 no programa experimental](../auditoria/revisao/experimentos.md#eficácia-ancoragem-e-revisão).
+
 ## Decisões ainda necessárias antes do congelamento
 
 Trecho e duração de A/B; interpretações e andamento nominal; posição do robô e fontes; controle de intensidade/timbre; intervalo(s) entre exposições; quais sondagens episódicas podem ser feitas sem contaminar a sequência; tonalidades e deslocamentos; matriz de controles, medidas e protocolo ético. As alterações de código necessárias ao backend antecedem o congelamento; nenhuma decisão científica pendente é substituída por um parâmetro inventado.
