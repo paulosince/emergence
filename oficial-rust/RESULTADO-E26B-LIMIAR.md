@@ -19,3 +19,5 @@ No braço de 1,4 ms com defasagem total de 200 µs, 10% e 30% produziram mais de
 
 ## Conclusão
 Sem guarda, uma origem de grande magnitude ou somações de uma só origem podem disparar. A duração da contribuição é constitutivamente relevante: não é mero parâmetro de desempenho. A comparação não demonstra ótimo único. 30% proposto como hipótese inicial intermediária por tolerar metade da magnitude de referência, ainda com sensibilidade temporal limitada nos casos instrumentais. Aguardar aprovação explícita da calibração; a referência de magnitude do grupo real deve ser obtida localmente e não retrospectivamente por rótulo do observador. Não se trata de reconhecimento de obra ou representação demonstrada. Nenhum código oficial alterado.
+
+**15h53 BRT — decisão de Paulo:** aprovado (“Sim”) limiar inicial 30% como calibração, S-79. Razão 3/10 exata; não pressupõe ótimo nem legitima determinação observacional da referência local. Duração permanece por decidir.
