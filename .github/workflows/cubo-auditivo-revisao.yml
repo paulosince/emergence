@@ -1,0 +1,40 @@
+name: Cubo auditivo — revisão exata e cobertura global
+on:
+  push:
+    branches: [auditoria/cubo-magico-calibracao-auditiva]
+    paths:
+      - '.github/workflows/cubo-auditivo-revisao.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  reavaliar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.12.0 scikit-image==0.23.2 matplotlib==3.9.2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cubo-auditivo-shard-*
+          run-id: 52545490774
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: oficial-rust/ensaios/cubo-magico-auditivo/aquisicao
+      - run: python oficial-rust/ensaios/cubo-magico-auditivo/03_revisao_criterios.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cubo-auditivo-revisao
+          path: oficial-rust/ensaios/cubo-magico-auditivo/resultado-revisao/
+          retention-days: 30
+      - name: Publicar revisão separada sem apagar a primeira análise
+        run: |
+          DIR=oficial-rust/ensaios/cubo-magico-auditivo/resultado-revisao
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$DIR/"*.json "$DIR/"*.png
+          git commit -m 'ensaio: revisao exata do ranking e cobertura global Ustr'
+          git push origin HEAD:refs/heads/auditoria/cubo-magico-calibracao-auditiva
