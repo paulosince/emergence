@@ -1,0 +1,16 @@
+name: V21 bancada geometrica elasticidade Ustr
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-elasticidade.yml']
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/elasticidade.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-elasticidade
+          path: evidencias-elasticidade/
