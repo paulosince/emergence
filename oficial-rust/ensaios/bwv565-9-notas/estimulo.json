@@ -1,0 +1,105 @@
+{
+  "status": "candidato para aprovação auditiva; nenhuma incidência gerada",
+  "fonte": "J. S. Bach, BWV 565; Bach-Gesellschaft-Ausgabe XV, Wilhelm Rust, 1867, p. 267",
+  "partitura": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1780",
+  "render": "síntese aditiva própria de órgão, nota escrita em oitavas, ornamentação inicial realizada em três ataques",
+  "referencia_hz": 440,
+  "sample_rate_hz": 48000,
+  "canais": 1,
+  "pcm_bits": 16,
+  "duration_s": 3.08,
+  "peak_fraction": 0.8,
+  "eventos": [
+    {
+      "ordem": 1,
+      "nota": "A",
+      "midi_superior": 81,
+      "midi_inferior": 69,
+      "inicio_s": 0.0,
+      "duracao_s": 0.11,
+      "f_superior_hz": 880.0,
+      "f_inferior_hz": 440.0
+    },
+    {
+      "ordem": 2,
+      "nota": "G",
+      "midi_superior": 79,
+      "midi_inferior": 67,
+      "inicio_s": 0.11,
+      "duracao_s": 0.11,
+      "f_superior_hz": 783.9908719634985,
+      "f_inferior_hz": 391.99543598174927
+    },
+    {
+      "ordem": 3,
+      "nota": "A",
+      "midi_superior": 81,
+      "midi_inferior": 69,
+      "inicio_s": 0.22,
+      "duracao_s": 1.1,
+      "f_superior_hz": 880.0,
+      "f_inferior_hz": 440.0
+    },
+    {
+      "ordem": 4,
+      "nota": "G",
+      "midi_superior": 79,
+      "midi_inferior": 67,
+      "inicio_s": 1.67,
+      "duracao_s": 0.105,
+      "f_superior_hz": 783.9908719634985,
+      "f_inferior_hz": 391.99543598174927
+    },
+    {
+      "ordem": 5,
+      "nota": "F",
+      "midi_superior": 77,
+      "midi_inferior": 65,
+      "inicio_s": 1.78,
+      "duracao_s": 0.105,
+      "f_superior_hz": 698.4564628660078,
+      "f_inferior_hz": 349.2282314330039
+    },
+    {
+      "ordem": 6,
+      "nota": "E",
+      "midi_superior": 76,
+      "midi_inferior": 64,
+      "inicio_s": 1.89,
+      "duracao_s": 0.105,
+      "f_superior_hz": 659.2551138257398,
+      "f_inferior_hz": 329.6275569128699
+    },
+    {
+      "ordem": 7,
+      "nota": "D",
+      "midi_superior": 74,
+      "midi_inferior": 62,
+      "inicio_s": 2.0,
+      "duracao_s": 0.105,
+      "f_superior_hz": 587.3295358348151,
+      "f_inferior_hz": 293.6647679174076
+    },
+    {
+      "ordem": 8,
+      "nota": "C#",
+      "midi_superior": 73,
+      "midi_inferior": 61,
+      "inicio_s": 2.11,
+      "duracao_s": 0.105,
+      "f_superior_hz": 554.3652619537442,
+      "f_inferior_hz": 277.1826309768721
+    },
+    {
+      "ordem": 9,
+      "nota": "D",
+      "midi_superior": 74,
+      "midi_inferior": 62,
+      "inicio_s": 2.22,
+      "duracao_s": 0.225,
+      "f_superior_hz": 587.3295358348151,
+      "f_inferior_hz": 293.6647679174076
+    }
+  ],
+  "sha256_wav": "188d78c849e271ebbfc4386df9d4354d236d23c3550b748730e7053d38877eb6"
+}
