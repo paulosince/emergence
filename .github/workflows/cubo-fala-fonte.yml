@@ -35,6 +35,15 @@ jobs:
                           print("list",k,len(val),"keys",list(val[0]) if val and isinstance(val[0],dict) else None)
                           for z in val[:25]:
                               if isinstance(z,dict):print({a:b for a,b in z.items() if a.lower() in ("speaker","start","end","start_time","end_time","starttime","endtime","speaker_name","speakername","speakerid","time","duration")})
+          seg=d["segments"]; groups=[]
+          for a in seg:
+              sp=a["speaker"]; st=a["startTime"]; en=a["endTime"]
+              if not groups or groups[-1]["speaker"]!=sp or st-groups[-1]["end"]>5:
+                  groups.append({"speaker":sp,"start":st,"end":en,"words":[a["body"]]})
+              else:
+                  groups[-1]["end"]=en;groups[-1]["words"].append(a["body"])
+          print("FIRST_TURNS",[(g["speaker"],g["start"],g["end"]," ".join(g["words"][:4])) for g in groups[:12]])
+          print("LONG_TURNS",[(g["speaker"],g["start"],g["end"],len(g["words"])) for g in groups if g["end"]-g["start"]>=68][:30])
           # Kaltura downloadable asset endpoint metadata is public.
           for m in re.findall(r'.{0,100}entryId.{0,10}1_63c0n504.{0,120}',r.text,re.I)[:8]:
               print("KALTURA",m[:220])
