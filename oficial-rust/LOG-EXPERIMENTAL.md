@@ -367,3 +367,109 @@ escolha final de eixos. A organização auditiva específica não precisa
 ser generalizada a outras modalidades sem experimentação. Preservar
 a separação explícita entre dados, hipóteses, decisão de engenharia e
 constituição autônoma do Sdom.
+
+
+## E12 · Calibração concluída: 54 condições e revisão dos critérios
+
+**R. Aquisição:** 49.142.479 incidências, 38.711.941 âncoras elegíveis,
+62.110.828 relações candidatas. Nove shards V18 concluíram.
+[Run](https://github.com/paulosince/emergence/actions/runs/52545490774).
+[Análise pré-especificada](https://github.com/paulosince/emergence/actions/runs/52545859953).
+[Dados da análise original](https://github.com/paulosince/emergence/blob/auditoria/cubo-magico-calibracao-auditiva/oficial-rust/ensaios/cubo-magico-auditivo/resultado/resumo.json).
+
+**R. Intensidade:** em 18/18 contextos emparelhados, maior nível físico
+levou a maior recrutamento e quantidade de incidências na janela de
+20–120 ms após onset. Medianas de 65/75/85 dB: 10.780/16.457/20.273
+origens recrutadas, 193.496/299.519/372.767 incidências. Magnitude
+média repassada decresceu com nível em 16/18 contextos no trecho
+inicial e 10/18 na janela posterior. A sustentação local da atividade
+aumentou em 27/27 pares de duração.
+
+**I.** Existe informação transdutiva sobre intensidade, mas magnitude
+repassada não ficou demonstrada como a propriedade intensidade do
+som: é efeito condicionado pela reserva e histórico, podendo covariar
+inversamente com nível. Não descartar magnitude na integração nem
+atribuir a ela sozinha o código de intensidade. Duração física deve
+ser investigada em relações temporais; a disponibilidade dessa
+informação no observador não demonstra representação pelo Sdom.
+
+**Auditoria de decisão.** O pior desempenho ajustado à chance de
+RLP, RLM e RMN era exatamente 1/12. A primeira classificação ordenou
+RLM acima de RLP por diferenças de representação de ponto flutuante
+da ordem de 1e-16, antes do critério de desempate pela média. A revisão
+implementou frações exatas nas acurácias e no desempate, sem repetir
+a aquisição; RLP, RLM, RMN é a ordem correta. Preservamos a primeira
+rodada, corrigimos em documento e código separados.
+
+**D/H.** Para avaliar a distinção explicitada por Paulo entre
+discriminantes e propriedades, acrescentamos uma análise de
+sensibilidade: maximizar o pior desempenho de F0/altura física,
+timbre e frequência pura, sem permitir que intensidade/duração
+fiquem ao acaso ou abaixo nas três resoluções. Não é substituição
+retrospectiva do protocolo geral; são objetivos diferentes.
+
+| Tripla | F0 | Timbre | Freq. pura | Nível | Duração |
+|---|---:|---:|---:|---:|---:|
+| RIM | 74,1% | 55,6% | 100% | 37,0% | 100% |
+| RIP | 74,1% | 55,6% | 100% | 37,0% | 100% |
+| RMP | 55,6% | 64,8% | 100% | 37,0% | 98,1% |
+| RIN (controle relevante) | 57,4% | 59,3% | 100% | 57,4% | 55,6% |
+| RLP (geral 1º) | 55,6% | 63,0% | 100% | 40,7% | 98,1% |
+| RLM (geral 2º) | 55,6% | 63,0% | 100% | 38,9% | 98,1% |
+| RMN (geral 3º) | 38,9% | 51,9% | 88,9% | 53,7% | 90,7% |
+
+R: região, I: intervalo, L: defasagem, M: magnitude, N: recrutamento,
+P: persistência. Mostradas acurácias balanceadas a 32 bins, ranqueamento
+considera 16/32/64. Frequência pura = senoides; F0 físico não é
+percepção de altura demonstrada; o classificador externo utiliza
+treinamento fora de contexto, não revela capacidades de acesso do Sdom.
+Acaso: 33,3% para três classes e 50% para duração.
+
+**I/D proposta (não aprovação de código):** nenhum espaço se revelou
+excelente em todas as propriedades. Região aparece nos três melhores
+segundo ambos os critérios. Clara prefere testar RIP como primeira
+organização auditiva, pela interpretabilidade da persistência em
+contraste com magnitude/história de reserva, com RIN como alternativa
+mais informativa sobre nível e RIM como controle empírico. A escolha
+da distribuição inicial é hipótese arquitetônica que precisa
+comparação causal no motor; não instalar rótulos ou clusters.
+
+**R. Ustr:** a primeira varredura não encontrou nenhuma solução sob
+os limites analíticos de 95% de cobertura e 5% de ocupação hipotética.
+A revisão acrescentou densidades intermediárias e mediu cobertura
+do domínio inteiro, independentemente dos poucos máximos dos tons.
+Distribuição aleatória estratificada, raio de suporte 8% no cubo
+normalizado:
+
+| Ustr | Cobertura mínima do domínio | Ocupação máxima proxy (raio corpos 1,5%) | Menor cobertura de centros |
+|---:|---:|---:|---:|
+| 1.728 | 99,44% | 2,48% | 80% (98% média, até 1 Ustr adicional por cenário) |
+| 2.197 | 99,92% | 3,16% | 100% |
+
+1.728 foi a menor quantidade testada atendendo a cobertura do
+domínio e a ocupação; 2.197 a menor atendendo também a cobertura
+mínima dos centros. Ao dobrar o raio hipotético dos corpos para 3%,
+nenhuma configuração atendeu aos dois limites. A maior densidade
+pode aumentar ocupação, mas essa foI uma proxy geométrica; nenhum
+impedimento físico a crescimento foi demonstrado.
+
+**D proposta.** Distribuição aleatória estratificada por combinar
+menores vazios e aleatoriedade. Preferência provisória pela variante
+mais econômica (1.728 no espaço observacional, permitindo nascimento
+adaptativo) em vez de semear excessivamente. **Não transpor a quantidade
+absoluta para Sdom** antes de conhecer dimensões físicas, raio de
+suporte, tamanho e custo/tempo real de ocupação e crescimento.
+A hipótese de uma quantidade ótima física continua em aberto.
+
+**Q.** Mais F0, espectros, posições e durações independentes; testar
+causalmente incremento de estrutura inicial, constituição temporal,
+reutilização, generalização e abstração pelo motor. Não confundir
+acurácia do classificador externo com reconhecimento. Não assumir
+que os três eixos de maior acurácia sejam necessariamente dimensões
+anatômicas; revisar a correspondência com NB e as condições
+temporotopológicas antes da implementação.
+
+**Evidências da revisão:** [run](https://github.com/paulosince/emergence/actions/runs/52546621569),
+[script revisão](https://github.com/paulosince/emergence/blob/3cf686ede5bada4c50810cf08b00d1e0f1a0e9de/oficial-rust/ensaios/cubo-magico-auditivo/03_revisao_criterios.py),
+[relatório consolidado](https://github.com/paulosince/emergence/blob/auditoria/cubo-magico-calibracao-auditiva/oficial-rust/ensaios/cubo-magico-auditivo/RESULTADOS-EIXOS-USTR.md),
+[ranking exato e dados](https://github.com/paulosince/emergence/blob/auditoria/cubo-magico-calibracao-auditiva/oficial-rust/ensaios/cubo-magico-auditivo/resultado-revisao/resumo.json).
