@@ -1,0 +1,16 @@
+name: V21 bancada geometrica deformacao direcional
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-direcional.yml']
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/direcional.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-direcional
+          path: evidencias-direcional/
