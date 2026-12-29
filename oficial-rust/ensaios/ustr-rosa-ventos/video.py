@@ -4,6 +4,7 @@ from ensaio import *
 from PIL import Image,ImageDraw,ImageFont
 from math import sin,cos,pi,sqrt
 import subprocess
+import imageio_ffmpeg
 from pathlib import Path
 def faces_for(i,sites,L,R):
     p=sites[i];faces=box(R);neighbors=[]
@@ -64,7 +65,9 @@ UP=xyzcross(D,Z);UP=mul(UP,1/sqrt(dot(UP,UP)));V=xyzcross(UP,D)
 # Keep A–B axis predominantly horizontal but show shared face.
 W,H=1120,800;S=2;WW,HH=W*S,H*S
 fontdir="/usr/share/fonts/truetype/dejavu/"
-def font(size,bold=False):return ImageFont.truetype(fontdir+("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"),int(size*S))
+def font(size,bold=False):
+    try:return ImageFont.truetype(fontdir+("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"),int(size*S))
+    except OSError:return ImageFont.load_default(size=int(size*S))
 f16=font(16);f22=font(22);f28=font(28,True);f34=font(34,True)
 teal=(52,210,195);blue=(100,154,245);gold=(255,179,72);white=(224,239,252)
 def paint(frame):
@@ -120,11 +123,13 @@ def paint(frame):
     dr.text((47*S,696*S),desc,font=f16,fill=white)
     dr.text((47*S,735*S),"Estados geométricos certificados · transição ilustrativa · não é dinâmica do motor",font=f16,fill=(146,177,200))
     return im.convert("RGB").resize((W,H),Image.Resampling.LANCZOS)
-cmd=["ffmpeg","-y","-hide_banner","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r","24","-i","-","-an","-c:v","libx264","-crf","20","-pix_fmt","yuv420p","-movflags","+faststart",str(out/"USTR-deformacao-direcional.mp4")]
+ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
+cmd=[ffmpeg,"-y","-hide_banner","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r","24","-i","-","-an","-c:v","libx264","-crf","20","-pix_fmt","yuv420p","-movflags","+faststart",str(out/"USTR-deformacao-direcional.mp4")]
 proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
 for f in range(240):
     im=paint(f)
     if f in (0,100,235):im.save(out/f"quadro-{f:03d}.png")
     proc.stdin.write(im.tobytes())
 proc.stdin.close();assert proc.wait()==0
-subprocess.run(["ffprobe","-v","error","-show_entries","format=duration,size:stream=width,height,codec_name","-of","json",str(out/"USTR-deformacao-direcional.mp4")],check=True)
+subprocess.run([ffmpeg,"-v","error","-i",str(out/"USTR-deformacao-direcional.mp4"),"-f","null","-"],check=True)
+print("VIDEO_OK",json.dumps({"frames":240,"fps":24,"duration_s":10,"width":W,"height":H,"bytes":(out/"USTR-deformacao-direcional.mp4").stat().st_size}),flush=True)
