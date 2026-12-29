@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
           python oficial-rust/ensaios/cubo-magico-musical/recortar_seth.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
