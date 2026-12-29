@@ -22,3 +22,6 @@ impl Duracao {
     pub const fn de_femtossegundos(valor: u128) -> Self { Self(valor) }
     pub const fn femtossegundos(self) -> u128 { self.0 }
 }
+
+/// Agenda serial comum e prazos (R12).
+pub mod agenda;
