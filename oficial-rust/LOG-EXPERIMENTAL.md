@@ -450,7 +450,7 @@ normalizado:
 domínio e a ocupação; 2.197 a menor atendendo também a cobertura
 mínima dos centros. Ao dobrar o raio hipotético dos corpos para 3%,
 nenhuma configuração atendeu aos dois limites. A maior densidade
-pode aumentar ocupação, mas essa foI uma proxy geométrica; nenhum
+pode aumentar ocupação, mas essa foi uma proxy geométrica; nenhum
 impedimento físico a crescimento foi demonstrado.
 
 **D proposta.** Distribuição aleatória estratificada por combinar
@@ -473,3 +473,37 @@ temporotopológicas antes da implementação.
 [script revisão](https://github.com/paulosince/emergence/blob/3cf686ede5bada4c50810cf08b00d1e0f1a0e9de/oficial-rust/ensaios/cubo-magico-auditivo/03_revisao_criterios.py),
 [relatório consolidado](https://github.com/paulosince/emergence/blob/auditoria/cubo-magico-calibracao-auditiva/oficial-rust/ensaios/cubo-magico-auditivo/RESULTADOS-EIXOS-USTR.md),
 [ranking exato e dados](https://github.com/paulosince/emergence/blob/auditoria/cubo-magico-calibracao-auditiva/oficial-rust/ensaios/cubo-magico-auditivo/resultado-revisao/resumo.json).
+
+
+## E13 · Mudar a natureza do som: violino rápido e piano expressivo
+
+**P. (12h02 BRT)** Paulo propôs duas novas sonoridades, violino e piano,
+e repetir o cubo mágico para verificar se o tipo de som modifica os
+espaços organizadores mais úteis. Pediu Vivaldi, Quatro Estações,
+um trecho energético e rápido, e sugeriu procurar uma passagem com
+três repetições de notas para investigar reutilização. Clara sugeriu
+*Verão* III, Presto, e *Clair de lune* de Debussy para contraste
+expressivo, com ataques de piano, sustentação e acordes.
+
+**H.** As propriedades discriminantes e generalizáveis podem mudar
+conforme material sonoro, timbre instrumental, articulação, densidade
+temporal e estrutura espectral. Repetições permitem investigar
+convergências compartilhadas entre acessos potenciais. Esta hipótese
+não foi testada ainda; a comparação de obras/instrumentos diferentes
+combina múltiplas variáveis e não isolará causalmente timbre sem
+uma condição complementar de mesma sequência em instrumentos diferentes.
+
+**M. em preparação.** [Partitura Le Cène 1725 de Vivaldi, Violino Principale
+p.8](https://commons.wikimedia.org/wiki/File:Il_cimento_dell%27armonia_e_delle_inventione_._Concerti_a_4_e_5_consacrati_all%27illustrissimo_signore_il_Signor_Venceslao_conte_di_Marzin..._da_Antonio_Vivaldi..._Opera_ottava._Libro_primo_-_bpt6k320397r_(22_of_40).jpg);
+[Debussy Fromont 1905, transcrição pública Mutopia](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1778).
+Renderizações próprias por instrumentos virtuais, estéreo, sem
+gravações musicais externas. Vivaldi parte isolada de violino nos
+quatro primeiros compassos do Presto, candidato à passagem lembrada
+por Paulo; Debussy quatro compassos da abertura como contraste.
+[Script candidato](https://github.com/paulosince/emergence/blob/auditoria/cubo-magico-violino-piano/oficial-rust/ensaios/cubo-magico-musical/render_vivaldi_debussy.py).
+
+**D.** Aprovação auditiva primeiro, depois gerar incidências V18 e
+comparar os mesmos critérios de espaços de propriedades. Não presumir
+que a hipótese de melhores eixos seja invariável; registrar mudanças
+e resultados negativos. **Status:** candidatos em renderização,
+nenhuma nova transdução autorizada antes de aprovação sonora.
