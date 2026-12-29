@@ -507,3 +507,10 @@ comparar os mesmos critérios de espaços de propriedades. Não presumir
 que a hipótese de melhores eixos seja invariável; registrar mudanças
 e resultados negativos. **Status:** candidatos em renderização,
 nenhuma nova transdução autorizada antes de aprovação sonora.
+
+
+## E14 · Revisão dos estímulos musicais (29/12, 12h08–12h10 BRT)
+
+**R.** [Render inicial](https://github.com/paulosince/emergence/actions/runs/52548349367): Vivaldi 45 ataques, 6,96658 s, estéreo 48 kHz; Debussy 32 ataques em quatro compassos, 15,4037 s. Ambos candidatos sem nova transdução. Paulo confirmou que o motivo de Vivaldi era exatamente o que tinha em mente, mas pediu a continuação em que a mesma figura aparece em altura mais elevada; isso permite observar repetições temporais e a reutilização de relações sob mudança de altura, sem pressupor que sejam a mesma representação.
+
+**D.** Paulo recuperou a preferência de piano em 6/12: a obra que confundira com Clair de lune era *Für Elise*, Beethoven, identificada naquela conversa pelo assobio dele. Em vez de fabricar mais uma interpretação, recuperar a prévia lenta com rubato que aprovou (“Bézier com freio”); buscar o arquivo-mestre no repositório, preservando a versão anterior. Debussy permanece candidato arquivado, não será usado sem nova decisão. Comparar Bach, Vivaldi ampliado e Beethoven. A transdução e a análise permanecem pendentes da confirmação do recorte de Vivaldi.
