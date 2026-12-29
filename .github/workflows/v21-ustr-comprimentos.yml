@@ -1,0 +1,16 @@
+name: V21 bancada comprimentos protuberancias
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-comprimentos.yml']
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/comprimentos.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-comprimentos
+          path: evidencias-comprimentos/
