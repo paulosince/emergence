@@ -1,0 +1,53 @@
+name: Verificar visualizador BWV565 publicado
+on:
+  push:
+    branches: [auditoria/bwv565-estimulo-9-notas]
+    paths:
+      - '.github/workflows/verificar-visualizador-bwv565.yml'
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Aguardar e verificar publicação Pages
+        run: |
+          URL=https://paulosince.github.io/emergence/ensaios/bwv565-v18/
+          for i in $(seq 1 30); do
+            if curl -fsSL "$URL?ver=$i" -o /tmp/bwv-page.html && grep -q "Convergências · Tocata e Fuga" /tmp/bwv-page.html; then
+              echo "PAGES_OK $URL"; break
+            fi
+            sleep 10
+          done
+          grep -q "Convergências · Tocata e Fuga" /tmp/bwv-page.html
+      - name: Verificar arquivo Plotly e CORS
+        run: |
+          RAW=https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.html
+          curl -fsSL -H 'Origin: https://paulosince.github.io' -D /tmp/bwv-headers.txt "$RAW" -o /tmp/bwv-data.html
+          grep -i 'access-control-allow-origin: \*' /tmp/bwv-headers.txt
+          grep -q 'Plotly.newPlot' /tmp/bwv-data.html
+          echo "PLOTLY_OK $(wc -c < /tmp/bwv-data.html) bytes"
+      - name: Testar gesto e carregamento no navegador móvel
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+          page.on('pageerror',e=>console.log("pageerror",e.message));
+          await page.goto('https://paulosince.github.io/emergence/ensaios/bwv565-v18/',{waitUntil:'domcontentloaded'});
+          await page.waitForSelector('#viewer.ready',{timeout:90000});
+          const frame=page.frameLocator('#viewer');
+          await frame.locator('.gl-container canvas').first().waitFor({state:'attached',timeout:90000});
+          const box=await page.locator('#viewer').boundingBox();
+          if(!box||box.width<300||box.height<300)throw Error('viewport inadequado');
+          await page.screenshot({path:'/tmp/bwv-mobile.png'});
+          console.log("MOBILE_WEBGL_OK",box);
+          await browser.close();
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visualizador-bwv565-mobile
+          path: /tmp/bwv-mobile.png
