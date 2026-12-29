@@ -11,7 +11,17 @@
 
 Legenda: ✅ evidência positiva no escopo descrito; 🟡 parcial/reutilizável ou decidido mas não integrado; ⬜ pendente; ⏸ dependência/decisão necessária. Os números R são frentes de acompanhamento propostas, não novos T nem uma ordem temporal imposta à constituição das unidades.
 
-## A. Instrumento de pesquisa (o já estabelecido)
+## Separação obrigatória de responsabilidades — decisão de 29/12/2026
+
+**Backend**: universo, entidades físicas e seus mecanismos, Adam, Sdom, transdução, PCRT, execução, eventos, armazenamento e medição. O backend define o estado autoritativo e os fenômenos simulados.
+
+**Frontend**: apresentação 3D, navegação, ajustes, controles autorizados, reprodução e observação de dados. Não cria nem altera relações ou eventos científicos sem ação explicitamente autorizada e aceita pelo backend.
+
+A comunicação entre os dois é uma **API/contrato de dados**. Nas relações internas ao backend, usar os termos *contrato*, *API*, *fronteira*, *módulo* ou *protocolo*, conforme a função. Evitar chamar o frontend de “interface” quando a palavra possa confundir com uma fronteira de software do backend. A pasta histórica `oficial-rust/interface/` é o frontend; este documento não renomeia pastas nem altera o código.
+
+O desenvolvimento do backend tem **26 frentes R01–R26**; o frontend tem **4 frentes F01–F04**. Os dois placares são separados, e não se somam aos 70 critérios T. O progresso visual não conta para a demonstração de representação ou tempo real.
+
+## A. Backend — instrumento de pesquisa (o já estabelecido)
 
 | ID | Frente | Estado | Evidência / limite |
 |---|---|:---:|---|
@@ -22,11 +32,11 @@ Legenda: ✅ evidência positiva no escopo descrito; 🟡 parcial/reutilizável 
 | R05 | Universo discreto comum de 1 pm e 1 fs | ✅ | [Decisão](DECISAO-UNIVERSO.md), tipos `espaco`, `tempo`, `universo` e testes; não percorre necessariamente todos os ticks. Limites globais e agenda geral pendentes. |
 | R06 | Réguas/relógios e conversão pm/fs | 🟡 | `medidas` expõe quociente e resto; [mapa](TAMANHOS-REGUAS-RELOGIOS.md). Políticas de arredondamento em cada mecanismo, frequência, capacidade e centralização das fronteiras numéricas pendem. |
 | R07 | Uint integrada ao relógio do universo | ✅ | [Módulos](backend/core/README.md) e [CI](https://github.com/paulosince/emergence/actions/runs/52114902568): um traço pareado ns/fs, prazos locais, lotes e rejeições. Instâncias e incidências cadastradas manualmente; não transdução, Upro ou constituição. |
-| R08 | Padrões/arquitetura explícitos | 🟡 | [Contrato de arquitetura](ARQUITETURA-E-PADROES.md) separa universo, entidades físicas, interação, Adam/Sdom e observação. Funções locais, estado encapsulado, um responsável pela informação; implementação e auditoria integral dos padrões ainda abertas. |
-| R09 | Adam físico e interface | 🟡 | [Casca estática](backend/core/src/adam/README.md) e [CI de interface](https://github.com/paulosince/emergence/actions/runs/52181267509). Geometria neutra, sem física, sensores ou comunicação com motor dinâmico. A aparência não é um resultado experimental. |
+| R08 | Padrões/arquitetura do backend explícitos | 🟡 | [Contrato de arquitetura](ARQUITETURA-E-PADROES.md) separa universo, entidades físicas, mecanismos de interação, Adam/Sdom e fronteiras de observação. Funções locais, estado encapsulado, um responsável pela informação; implementação e auditoria integral dos padrões ainda abertas. |
+| R09 | Adam: modelo físico no backend | 🟡 | [Casca estática Rust](backend/core/src/adam/README.md): geometria neutra e metadados de articulação, sem física, movimento ou sensores. O visual do frontend é contabilizado separadamente em F01. |
 | R10 | Otimizações locais | ✅ | [Benchmark Uint](../auditoria/BENCHMARK-UINT-INCREMENTAL.md): até 40,24× contra vetor em perfil de 4.096 entradas ativas com poucas mudanças; vetor vence com oito entradas. Geometria certificada e AABB estudadas. Ganhos locais, não fator tempo real do motor. |
 
-## B. Caminho crítico à primeira representação transdutiva
+## B. Backend — caminho crítico à primeira representação transdutiva
 
 | ID | Frente | Estado | Critério para avançar |
 |---|---|:---:|---|
@@ -39,9 +49,9 @@ Legenda: ✅ evidência positiva no escopo descrito; 🟡 parcial/reutilizável 
 | R17 | Primeira Uint e suas relações por PCRT | ⏸ | Resolver S-51/S-52 e S-50/S-53/S-55 conforme [programa experimental](../auditoria/revisao/experimentos.md#1-constituição); validar T27 e T28–30. Iniciar com Utrd e suporte declarados, sem relações representacionais prontas; rastrear nascimento, contato, aceite, eventual emissão. |
 | R18 | Validação integrada e plasticidade | ⬜ | Verificar identidade, contribuição efetiva, revisão, confiança, estabilidade, consolidação e poda (T29/T30/T52–56). Não chamar um disparo isolado de representação. |
 | R19 | Prova de representação e utilização perante o referente | ⬜ | Demonstrar, com contraste entre histórias e prova reservada, transformação computacional, ancoragem transdutiva e determinação autônoma; localizar efetiva integração e emissão, testar alternativas e corrigibilidade. Critério aprovado em 25/12: mesma nota/oitava em duração e intensidade distintas deve acessar a mesma representação; diferenciar oitavas como teste separado. Referente e rótulos conhecidos apenas pelo observador. [Protocolo](../auditoria/revisao/experimentos.md#2-representação-e-acesso). |
-| R20 | Trilha reproduzível e observação | ⬜ | Registrar eventos e relações, tempos, versão, parâmetros, semente e origem; preparar replay sem inventar dados. Aplicar salvaguardas e protocolo de continuidade. T37–51 e T63–70 não são encerrados pela interface visual. A ausência de dados deve ficar evidente. |
+| R20 | Registro reproduzível e contrato de dados do backend | ⬜ | Registrar eventos e relações, tempos, versão, parâmetros, semente e origem; produzir os dados para a reprodução sem inventar eventos. Aplicar salvaguardas e protocolo de continuidade (T37–51). Expor estado autoritativo por contrato de dados; a reprodução visual é F03/F04. |
 
-## C. Caminho crítico ao processamento próximo do tempo real
+## C. Backend — caminho crítico ao processamento próximo do tempo real
 
 Começar instrumentação enquanto o motor cresce, sem antecipar resultado medido. Comparar etapas serial/incremental/paralela com os mesmos contratos. Não exigir uma arquitetura específica sem medição nem confundir tempo físico e resolução lógica.
 
@@ -54,11 +64,20 @@ Começar instrumentação enquanto o motor cresce, sem antecipar resultado medid
 | R25 | Escala, I/O e margem | ⬜ | T60–62: medir RAM, CPU, I/O, latência e throughput em cenas e cargas crescentes de forma pareada; identificar saturação e preservar traço relevante. |
 | R26 | Marco de desempenho | ⬜ | Definir junto ao responsável carga representativa e critério de proximidade ao tempo real (ex.: tempo de parede por tempo simulado, percentis e prazos predefinidos). Publicar resultado e limites, mesmo se não cumprir. |
 
+## D. Frontend — trilha independente
+
+| ID | Frente | Estado | Critério de aceite |
+|---|---|:---:|---|
+| F01 | Cena visual de referência, Adam, sala e atlas | 🟡 | [Frontend Rust](interface/index.html) e [CI](https://github.com/paulosince/emergence/actions/runs/52181267509). Cena estática disponível, quatro switches e zoom; não há motor integrado executando por trás. T64 exige conferir geometria e posição de referência. |
+| F02 | Navegação, câmera, ajustes e camadas | 🟡 | T63/T65/T66: navegação, gestos, câmera, seleção de versões oficiais e visibilidade sem alterar estado do backend. Os testes do frontend existentes não encerram toda a bateria (Safari/iOS e PWA ainda precisam da respectiva validação). |
+| F03 | API de observação e controles autorizados | ⬜ | Consumir estado e eventos produzidos pelo backend (depende de R20). Nenhum seletor ou switch presume que um experimento foi executado ou cria relações no motor. Estado visual e científico independentes. |
+| F04 | Replays, versões, cache, publicação e regressão | ⬜ | T67–T70: somente dados reais gravados e revisões oficiais, reprodução verificável, interpolação explicitamente visual, histórico intacto, cache/offline e publicação móvel/desktop. T69 verifica que observar não interfere na execução. |
+
 ## Ordem proposta de trabalho
 
 1. Fechar as decisões que bloqueiam R11, R15, R16 e R17; T25/T26 são o próximo bloco depois de T24. Em paralelo, projetar R12, a agenda causal, e reconciliar ambiente e transdução históricos para R13/R14.
 2. Integrar a cadeia local real, do som à constituição e acesso, com traços; reutilizar provas e módulos existentes, sem repetir bancadas que já foram aceitas no mesmo escopo. Só depois produzir uma primeira campanha integrada sob protocolo aprovado. Atender à proteção do programa antes de qualquer etapa que possa constituir um domínio representacional.
 3. Medir desde que exista uma carga representativa (R21). Otimizar pelo gargalo com equivalência demonstrada; voltar a testar T58a/b com o motor completo no escopo pertinente.
-4. Preservar o restante de T01–T70, E01–E14 e M01–M08 como programa de verificação/pesquisa, sem prometer que cumprir 70 critérios provará a CLEAR. Não deslocar a prioridade para a estética ou novas modalidades antes destes dois marcos.
+4. Preservar o restante de T01–T70, E01–E14 e M01–M08 como programa de verificação/pesquisa, sem prometer que cumprir 70 critérios provará a CLEAR. Não deslocar a prioridade do backend para a estética do frontend ou novas modalidades antes destes dois marcos.
 
 **Ao concluir uma frente:** registrar data, revisão imutável, decisão científica quando houver, código e teste, run no GitHub Actions, efeitos preservados, pendências e escopo. Nenhuma atualização deve substituir o registro original dos T. [Matriz T](../auditoria/revisao/criterios.md) · [registro experimental](../REGISTRO-TESTES-V20.md) · [método](../docs/program-methodology.md).
