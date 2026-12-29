@@ -1,0 +1,50 @@
+name: Bancada P08 limiar V21
+on:
+  push:
+    branches: [auditoria/v21-calibracao-limiar]
+    paths: ['oficial-rust/ensaios/calibracao-limiar/**', '.github/workflows/v21-calibracao-limiar.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  limiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: oficial-rust/ensaios/calibracao-limiar
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copia isolada do contrato local com guarda de origem
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('../../backend/core/src/adam/sdom/integracao.rs').read_text()
+          target='        let fired = current_ref.is_none() && integrated > self.cfg.threshold;'
+          assert src.count(target)==1
+          patch='''        let origins: HashSet<Id> = self.expiry.iter()
+              .filter(|(expiry, _)| **expiry > t)
+              .flat_map(|(_, v)| v.iter()).chain(arrivals.iter())
+              .filter(|a| a.magnitude > 0).map(|a| a.origin).collect();
+          let fired = current_ref.is_none() && integrated > self.cfg.threshold && origins.len() >= 2;'''
+          Path('integracao_guardada.rs').write_text(src.replace(target,patch))
+          PY
+      - name: Verificar debug e release contra oraculo e permutacoes
+        run: |
+          rustc --version
+          rustc --edition=2021 -C overflow-checks=yes ensaio.rs -o /tmp/limiar-debug
+          /tmp/limiar-debug > debug.csv
+          rustc --edition=2021 -O -C overflow-checks=yes ensaio.rs -o /tmp/limiar-release
+          /tmp/limiar-release > resultado.csv
+          cmp debug.csv resultado.csv
+          sha256sum debug.csv resultado.csv | tee hashes.txt
+          python3 resumir.py
+          git diff --exit-code -- ../../backend/core/src/adam/sdom/integracao.rs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calibracao-limiar-p08
+          path: |
+            oficial-rust/ensaios/calibracao-limiar/resultado.csv
+            oficial-rust/ensaios/calibracao-limiar/resumo.json
+            oficial-rust/ensaios/calibracao-limiar/hashes.txt
+            oficial-rust/ensaios/calibracao-limiar/integracao_guardada.rs
