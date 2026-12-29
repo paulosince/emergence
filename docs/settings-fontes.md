@@ -18,6 +18,7 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 - [S-61 a S-66 · Territórios e contato](#territórios-e-contato)
 - [S-67 a S-72 · Tamanhos dos corpos (T24)](#tamanhos-dos-corpos-t24)
 - [S-74 · Condução na Upro](#condução-na-upro)
+- [S-75 a S-76 · Alcance e capacidade da Ustr](#alcance-e-capacidade-da-ustr)
 
 ## Questões ainda abertas
 
@@ -150,3 +151,11 @@ A [auditoria arquitetural](../AUDITORIA-ARQUITETURAL.md) orienta a rastreabilida
 | Id | Constante | Valor ou regra | Decisão | Fontes e nível de leitura | Confiança, perdas e situação |
 |---|---|---|---|---|---|
 | S-74 | `UPRO_CONDUCTION` = 0,37 m/s (37 unidades a cada 10 ticks) | **Condução da incidência na Upro: velocidade única de 0,37 m/s, sem mielina; atraso proporcional ao comprimento.** Atraso em ticks = comprimento em unidades × 10 ÷ 37, **arredondado para cima** (a incidência nunca chega mais rápido que a literatura, mesmo princípio de S-10 e S-37). Ex.: 150 µm ≈ 0,41 ms | Responsável, 25/12/2026 ("Por hora, vamos de linear"; "Aprovo" a 0,37 m/s com arredondamento para cima). Princípio do responsável: "tudo que a gente faz aqui é simplificação", feita onde a perda não importa para a representação | [Levantamento](literatura-conducao-upro-2026-12-25.md): Meeks, Jiang e Mennerick 2005 (quase integral): CA3 sem mielina, ~0,37 m/s a 25 °C; Liewald et al. 2014 (quase integral): sem mielina < 1 m/s, corticocorticais 0,21–0,4 m/s; faixa medida em fibras finas do SNC 0,1–0,7 m/s | Média: medida a 25 °C, fora do sistema auditivo. **Simplificação declarada:** no NB a velocidade sem mielina cai com a raiz do diâmetro (Hodgkin 1954), e a Upro afina a cada divisão (S-70); a mielina acelera e é ajustada pelo uso em dias a semanas. Rever por teste: linear × velocidade pela espessura, conferindo se representações distintas (ex.: Lá e Sol) se constituem e são acessadas nos dois casos |
+
+
+## Alcance e capacidade da Ustr
+
+| Id | Constante | Valor ou regra | Decisão | Fontes e nível de leitura | Confiança, perdas e situação |
+|---|---|---|---|---|---|
+| S-75 | `USTR_CREATION_RADIUS_PM` (oficial) | **Raio de criação de Uint: 25 µm** = 25.000.000 pm, derivado do território de 50 µm de diâmetro S-62. Verificar alcance e volume livre independentemente. Não confundir com alcance de toda dispersão de partículas ou conexão Ustr↔Ustr (S-65). | Responsável, 29/12/2026, 14h30 BRT (“Podemos”) | [Pesquisa NB separada](literatura-capacidade-alcance-ustr-2026-12-29.md): Bushong 2002 (integral anterior); via auditiva MNTB 2010 (trechos). | Derivação geométrica exata; aplicação ao nascimento é abstração candidata, não raio fisiológico medido no núcleo coclear. |
+| S-76 | `USTR_MAX_UINTS` (oficial) | **Capacidade inicial: 8 Uints por Ustr.** Calibrações alternativas para teste de impacto: 4 e 14. Não confundir com volume livre, distâncias e quantidade de sinapses. | Responsável, 29/12/2026, 14h30 BRT (“Podemos. Esses números tem que ir para o settings com a pesquisa que justificou sua escolha em arquivo separado”) | [Pesquisa NB separada](literatura-capacidade-alcance-ustr-2026-12-29.md): Halassa 2007 (integral), 4 somas média, 8 máximo observado no córtex; Refaeli 2021 (resumo/trechos), quase 14 em CA1, 5 na amígdala. | **Calibração**, não teto biológico universal nem dado direto do núcleo coclear. Testar 4/8/14, sem mudar outras regras. |
