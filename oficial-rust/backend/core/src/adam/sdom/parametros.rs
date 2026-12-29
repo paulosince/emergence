@@ -28,3 +28,8 @@ const _: () = assert!(USTR_CREATION_RADIUS_PM == 25_000_000);
 /// S-77: refratariedade absoluta inicial da Uint (0,7 ms, calibração NB).
 /// Distinta da refratariedade de reforço das ligações. Catálogo, não regra operacional.
 pub const UINT_REFRATARIEDADE_ABSOLUTA_INICIAL: Duracao = Duracao::de_femtossegundos(700_000_000_000);
+
+/// S-79: limiar inicial = 3/10 da magnitude de referência constitutiva.
+/// Calibração; não cria o valor local nem arredonda uma razão para decidir disparo.
+pub const UINT_LIMIAR_INICIAL_NUM: u64 = 3;
+pub const UINT_LIMIAR_INICIAL_DEN: u64 = 10;
