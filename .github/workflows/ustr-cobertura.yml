@@ -1,4 +1,4 @@
-name: Ustr cobertura raio e repulsão
+name: Ustr cobertura e domínios deformados sem dependências
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
@@ -11,8 +11,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare NumPy
-        run: python -m pip install numpy==2.2.6
       - name: Ensaio em grade inteira
         shell: bash
         run: |
