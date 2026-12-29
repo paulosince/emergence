@@ -24,3 +24,6 @@ impl Voxel {
         })
     }
 }
+
+/// Envelope conservador de busca causal (T25).
+pub mod influencia;
