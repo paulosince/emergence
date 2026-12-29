@@ -1,0 +1,39 @@
+name: Renderizar candidato BWV565 — 9 notas
+on:
+  push:
+    branches: [auditoria/bwv565-estimulo-9-notas]
+    paths:
+      - 'oficial-rust/ensaios/bwv565-9-notas/render.py'
+      - '.github/workflows/render-bwv565-9-notas.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Renderizar áudio seco de órgão
+        run: python3 oficial-rust/ensaios/bwv565-9-notas/render.py
+      - name: Conferir formato WAV e criar prévia MP3
+        run: |
+          ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,duration -of json oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.wav
+          ffmpeg -v error -y -i oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.wav -codec:a libmp3lame -b:a 192k oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.mp3
+          ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,duration -of json oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.mp3
+      - name: Publicar somente os arquivos do estímulo no branch isolado
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.wav oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.mp3 oficial-rust/ensaios/bwv565-9-notas/estimulo.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'ensaio: estimulo BWV565 candidato para aprovacao; sem transducao'
+            git push origin HEAD:refs/heads/auditoria/bwv565-estimulo-9-notas
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bwv565-9-notas-candidato
+          path: |
+            oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.wav
+            oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas.mp3
+            oficial-rust/ensaios/bwv565-9-notas/estimulo.json
