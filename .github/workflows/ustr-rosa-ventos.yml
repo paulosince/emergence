@@ -1,0 +1,25 @@
+name: Ustr rosa dos ventos FCC BCC exato
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/ustr-rosa-ventos.yml']
+permissions:
+  contents: read
+jobs:
+  geometria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Voronoi com aritmética racional e prova do volume
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-rosa
+          git rev-parse HEAD > evidencias-rosa/revisao.txt
+          python oficial-rust/ensaios/ustr-rosa-ventos/ensaio.py | tee evidencias-rosa/resultado.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ustr-rosa-ventos
+          path: evidencias-rosa
