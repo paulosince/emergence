@@ -15,7 +15,7 @@ jobs:
         run: |
           URL=https://paulosince.github.io/emergence/ensaios/bwv565-v18/
           for i in $(seq 1 30); do
-            if curl -fsSL "$URL?ver=$i" -o /tmp/bwv-page.html && grep -q "Convergências · Tocata e Fuga" /tmp/bwv-page.html; then
+            if curl -fsSL "$URL?ver=$i" -o /tmp/bwv-page.html && grep -q 'id="interorigens"' /tmp/bwv-page.html; then
               echo "PAGES_OK $URL"; break
             fi
             sleep 10
@@ -23,7 +23,7 @@ jobs:
           grep -q "Convergências · Tocata e Fuga" /tmp/bwv-page.html
       - name: Verificar arquivo Plotly e CORS
         run: |
-          RAW=https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.html
+          RAW=https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/interorigens-3d.html
           curl -fsSL -H 'Origin: https://paulosince.github.io' -D /tmp/bwv-headers.txt "$RAW" -o /tmp/bwv-data.html
           grep -i 'access-control-allow-origin: \*' /tmp/bwv-headers.txt
           grep -q 'Plotly.newPlot' /tmp/bwv-data.html
@@ -44,6 +44,13 @@ jobs:
           const box=await page.locator('#viewer').boundingBox();
           if(!box||box.width<300||box.height<300)throw Error('viewport inadequado');
           await page.screenshot({path:'/tmp/bwv-mobile.png'});
+          await page.click('#binaural');
+          await page.waitForSelector('#viewer.ready',{timeout:90000});
+          await frame.locator('.gl-container canvas').first().waitFor({state:'attached',timeout:90000});
+          if (!(await page.locator('#summary').textContent()).includes('166')) throw Error('seletor não mudou para o mapa antigo');
+          await page.click('#interorigens');
+          await page.waitForSelector('#viewer.ready',{timeout:90000});
+          if (!(await page.locator('#summary').textContent()).includes('339')) throw Error('seletor não mudou para o mapa novo');
           console.log("MOBILE_WEBGL_OK",box);
           await browser.close();
           JS
