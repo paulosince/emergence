@@ -762,3 +762,6 @@ Na fala, 41 clusters no total (15 RIL/10 RIP/7 ILN/9 ILP), nenhum par exatamente
 
 
 **18h31 BRT — R12 recorte aprovado:** run 52617880550, [artefato 18184249535](https://github.com/paulosince/emergence/actions/runs/52617880550/artifacts/18184249535), revisão 536a27003c500bebcdd1659c843162f0a857be57. 41 funções de teste passaram em debug e release (três novas da agenda); T25/T26 traços repetiram hashes. Duas Uints: disparos em 0 (Uint 1, duas contribuições), 0,7 ms (Uint 1, sem chegada nova) e 1 ms (Uint 2, após expiração e nova chegada); traço igual com entradas invertidas. Falha explícita ao saltar prazo, reabrir instante fechado ou exceder u128. R12 parcial, falta coordenação dos mecanismos reais; sem alteração em main. Componentes verificados em branch, não contados como critérios científicos integrais.
+
+
+**18h31 BRT — lacuna S-58/T25:** proposta encaminhada a Paulo (não aprovada): dispersão de partículas no local em que Ustr recebe o sinal, propagada pelo ambiente sem destino predefinido; compatível em princípio com eventos locais ATP (Hatashita/Wu et al. 2023, DOI 10.1002/glia.24392), mas não afirma equivalência fisiológica nem define alcance/velocidade. Não usar soma ou território inteiro como fonte por pressuposição. Aguardando resposta; continuar engenharia reversível independente quando aplicável.
