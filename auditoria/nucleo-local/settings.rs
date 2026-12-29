@@ -219,3 +219,12 @@ const _: () = assert!(FILOPODIUM_DIAMETER == 2_000 && USTR_SOMA_DIAMETER == 80_0
 const _: () = assert!(USTR_SOMA_DIAMETER < USTR_TERRITORY_DIAMETER);
 // Com área conservada e filhos iguais, a Upro chega ao mínimo em 4 divisões, com raios² inteiros exatos.
 const _: () = assert!((UPRO_INITIAL_DIAMETER / 2) * (UPRO_INITIAL_DIAMETER / 2) == 16 * (UPRO_MIN_DIAMETER / 2) * (UPRO_MIN_DIAMETER / 2));
+
+
+// S-75/S-76 (29/12/2026). Só catálogo dos parâmetros; não implementa suporte ou nascimento.
+// Fontes: docs/literatura-capacidade-alcance-ustr-2026-12-29.md.
+// A grade LEGADA deste arquivo é de 100 pm; o core oficial tem 1 pm.
+pub const USTR_CREATION_RADIUS: SpaceUnit = USTR_TERRITORY_DIAMETER / 2;
+pub const USTR_MAX_UINTS: u32 = 8;
+pub const USTR_CAPACITY_TRIALS: [u32; 3] = [4, 8, 14];
+const _: () = assert!(USTR_CREATION_RADIUS == 250_000);
