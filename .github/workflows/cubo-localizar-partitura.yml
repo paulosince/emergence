@@ -1,0 +1,42 @@
+name: Cubo — fac-símile histórico
+on:
+  push:
+    branches: [auditoria/cubo-magico-violino-piano]
+    paths: ['.github/workflows/cubo-localizar-partitura.yml']
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - run: |
+          git ls-tree -r --name-only HEAD | grep -Ei 'elise|beethoven|woo59|fur_elise' || true
+          python -m pip install pillow requests
+          python - <<'PY'
+          import requests,io,hashlib
+          from PIL import Image
+          from urllib.parse import quote
+          from pathlib import Path
+          title="Il cimento dell'armonia e delle inventione . Concerti a 4 e 5 consacrati all'illustrissimo signore il Signor Venceslao conte di Marzin... da Antonio Vivaldi... Opera ottava. Libro primo - bpt6k320397r (22 of 40).jpg".replace(" ","_")
+          for i in (22,23):
+              n=title.replace("(22_of_40)",f"({i}_of_40)")
+              h=hashlib.md5(n.encode()).hexdigest()
+              urls=[f"https://upload.wikimedia.org/wikipedia/commons/{h[0]}/{h[:2]}/{quote(n)}",f"https://gallica.bnf.fr/ark:/12148/bpt6k320397r/f{i}.highres"]
+              for url in urls:
+                  try:
+                      q=requests.get(url,headers={'User-Agent':'EMERGENCE-Research/1.0 (research score inspection)'},timeout=30)
+                      q.raise_for_status(); im=Image.open(io.BytesIO(q.content)).convert("RGB")
+                      print(i,url,im.size)
+                      if im.width>1900: im.thumbnail((1900,2700))
+                      p=Path("oficial-rust/ensaios/cubo-magico-musical"); im.save(p/f"partitura-p{i}.jpg",quality=90)
+                      break
+                  except Exception as e: print(type(e).__name__,str(e)[:300])
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oficial-rust/ensaios/cubo-magico-musical/partitura-*.jpg
+          git commit -m 'ensaio: páginas da primeira edição Vivaldi 1725'
+          git push origin HEAD:refs/heads/auditoria/cubo-magico-violino-piano
