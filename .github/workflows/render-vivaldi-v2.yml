@@ -25,4 +25,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add oficial-rust/ensaios/cubo-magico-musical/vivaldi-verao-presto-v2.wav oficial-rust/ensaios/cubo-magico-musical/vivaldi-verao-presto-v2.mid oficial-rust/ensaios/cubo-magico-musical/vivaldi-v2.json
           git commit -m 'ensaio: publicar Vivaldi v2 para aprovar audição'
+          git pull --rebase origin auditoria/cubo-magico-violino-piano
           git push origin HEAD:refs/heads/auditoria/cubo-magico-violino-piano
