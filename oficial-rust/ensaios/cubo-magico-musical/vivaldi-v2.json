@@ -1,0 +1,739 @@
+{
+  "sha256": "2db6b58ab2d63634a5a6ec4a577371ec99103db9826a9ec773a67ebe703c1e0e",
+  "duracao_s": 12.153145833333333,
+  "canais": 2,
+  "fs": 48000,
+  "peak_fraction": 0.88,
+  "rms_diferenca_canais": 0.12269516515270534,
+  "compositor": "Antonio Vivaldi",
+  "obra": "L'estate RV315 op.8 no.2 III Presto",
+  "edicao": "Amsterdam, Michel-Charles Le Cène, 1725, plate 520, Violino Principale p.8, linhas 1 e 2, BnF AC E6-20 (1)",
+  "partitura": "partitura-p22.jpg",
+  "notas": [
+    {
+      "pitch": 67,
+      "inicio_s": 0.0,
+      "duracao_s": 0.08750000000000001,
+      "vel": 99,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.09615384615384616,
+      "duracao_s": 0.09004485297180245,
+      "vel": 83,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.1919462429323594,
+      "duracao_s": 0.08970907400934462,
+      "vel": 79,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.2873814280486835,
+      "duracao_s": 0.08937863994338927,
+      "vel": 84,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.3824650875629274,
+      "duracao_s": 0.08621268358985848,
+      "vel": 88,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.4772043002990356,
+      "duracao_s": 0.08873898772504524,
+      "vel": 81,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.5716074787299348,
+      "duracao_s": 0.08843221856168205,
+      "vel": 75,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.6656843069870434,
+      "duracao_s": 0.08813568743703402,
+      "vel": 80,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.7594456766009093,
+      "duracao_s": 0.08504672897196261,
+      "vel": 86,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.852903620526143,
+      "duracao_s": 0.08757756789596623,
+      "vel": 82,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 0.9460712459473837,
+      "duracao_s": 0.0873179351362518,
+      "vel": 78,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.0389626663050984,
+      "duracao_s": 0.08707245061962182,
+      "vel": 84,
+      "compasso": 1,
+      "frase": 1
+    },
+    {
+      "pitch": 65,
+      "inicio_s": 1.1315929329217174,
+      "duracao_s": 0.08407038060263146,
+      "vel": 97,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.2239779665509827,
+      "duracao_s": 0.08662713121231963,
+      "vel": 84,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.3161344891172801,
+      "duracao_s": 0.08642873873614541,
+      "vel": 79,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.4080799558578603,
+      "duracao_s": 0.08624738024163706,
+      "vel": 82,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.4998324880298146,
+      "duracao_s": 0.08333626962214938,
+      "vel": 86,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.591410806295913,
+      "duracao_s": 0.0859379570495711,
+      "vel": 80,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.6828341648592864,
+      "duracao_s": 0.08581083422637681,
+      "vel": 75,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.7741222863767085,
+      "duracao_s": 0.08570263059131326,
+      "vel": 81,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.865295297644063,
+      "duracao_s": 0.08288131521811631,
+      "vel": 87,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 1.9563736660156195,
+      "duracao_s": 0.08554420224687106,
+      "vel": 84,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.047378136491014,
+      "duracao_s": 0.08549444091602575,
+      "vel": 79,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.1383296693804033,
+      "duracao_s": 0.08546452651518066,
+      "vel": 83,
+      "compasso": 2,
+      "frase": 1
+    },
+    {
+      "pitch": 63,
+      "inicio_s": 2.229249378439106,
+      "duracao_s": 0.08272727272727273,
+      "vel": 95,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.320158469348197,
+      "duracao_s": 0.08546452651518066,
+      "vel": 83,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.4110781784068998,
+      "duracao_s": 0.08549444091602573,
+      "vel": 77,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.502029711296289,
+      "duracao_s": 0.08554420224687106,
+      "vel": 80,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.5930341817716838,
+      "duracao_s": 0.08288131521811631,
+      "vel": 85,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.68411255014324,
+      "duracao_s": 0.08570263059131326,
+      "vel": 80,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.7752855614105947,
+      "duracao_s": 0.08581083422637681,
+      "vel": 77,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.8665736829280166,
+      "duracao_s": 0.0859379570495711,
+      "vel": 83,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 2.95799704149139,
+      "duracao_s": 0.08333626962214938,
+      "vel": 89,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.049575359757488,
+      "duracao_s": 0.08624738024163706,
+      "vel": 84,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.1413278919294423,
+      "duracao_s": 0.08642873873614541,
+      "vel": 78,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.2332733586700226,
+      "duracao_s": 0.08662713121231963,
+      "vel": 82,
+      "compasso": 3,
+      "frase": 1
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 3.32542988123632,
+      "duracao_s": 0.08407038060263146,
+      "vel": 93,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.4178149148655854,
+      "duracao_s": 0.08707245061962182,
+      "vel": 81,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.510445181482204,
+      "duracao_s": 0.0873179351362518,
+      "vel": 75,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.603336601839919,
+      "duracao_s": 0.08757756789596623,
+      "vel": 80,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.6965042272611597,
+      "duracao_s": 0.08504672897196261,
+      "vel": 86,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.789962171186393,
+      "duracao_s": 0.08925146606345469,
+      "vel": 82,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.8849105393390047,
+      "duracao_s": 0.09070781961980176,
+      "vel": 79,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 3.981408219785602,
+      "duracao_s": 0.09222138444958056,
+      "vel": 84,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 55,
+      "inicio_s": 4.079516075583029,
+      "duracao_s": 0.18160123829882807,
+      "vel": 89,
+      "compasso": 4,
+      "frase": 1
+    },
+    {
+      "pitch": 74,
+      "inicio_s": 5.186577875911411,
+      "duracao_s": 0.08750000000000001,
+      "vel": 99,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.2827317220652565,
+      "duracao_s": 0.09004485297180245,
+      "vel": 83,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.37852411884377,
+      "duracao_s": 0.08970907400934462,
+      "vel": 79,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.473959303960094,
+      "duracao_s": 0.08937863994338927,
+      "vel": 84,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.569042963474338,
+      "duracao_s": 0.08621268358985848,
+      "vel": 88,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.6637821762104466,
+      "duracao_s": 0.08873898772504524,
+      "vel": 81,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.758185354641346,
+      "duracao_s": 0.08843221856168205,
+      "vel": 75,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.852262182898454,
+      "duracao_s": 0.08813568743703402,
+      "vel": 80,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 5.946023552512321,
+      "duracao_s": 0.08504672897196261,
+      "vel": 86,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.0394814964375545,
+      "duracao_s": 0.08757756789596623,
+      "vel": 82,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.132649121858795,
+      "duracao_s": 0.0873179351362518,
+      "vel": 78,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.2255405422165095,
+      "duracao_s": 0.08707245061962182,
+      "vel": 84,
+      "compasso": 5,
+      "frase": 2
+    },
+    {
+      "pitch": 72,
+      "inicio_s": 6.318170808833129,
+      "duracao_s": 0.08407038060263146,
+      "vel": 97,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.4105558424623945,
+      "duracao_s": 0.08662713121231963,
+      "vel": 84,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.502712365028692,
+      "duracao_s": 0.08642873873614541,
+      "vel": 79,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.594657831769273,
+      "duracao_s": 0.08624738024163706,
+      "vel": 82,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.686410363941227,
+      "duracao_s": 0.08333626962214938,
+      "vel": 86,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.777988682207325,
+      "duracao_s": 0.0859379570495711,
+      "vel": 80,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.8694120407706984,
+      "duracao_s": 0.08581083422637681,
+      "vel": 75,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 6.960700162288121,
+      "duracao_s": 0.08570263059131326,
+      "vel": 81,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.051873173555475,
+      "duracao_s": 0.08288131521811631,
+      "vel": 87,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.142951541927032,
+      "duracao_s": 0.08554420224687106,
+      "vel": 84,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.233956012402427,
+      "duracao_s": 0.08549444091602575,
+      "vel": 79,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.324907545291816,
+      "duracao_s": 0.08546452651518066,
+      "vel": 83,
+      "compasso": 6,
+      "frase": 2
+    },
+    {
+      "pitch": 70,
+      "inicio_s": 7.415827254350519,
+      "duracao_s": 0.08272727272727273,
+      "vel": 95,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.506736345259609,
+      "duracao_s": 0.08546452651518066,
+      "vel": 83,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.597656054318312,
+      "duracao_s": 0.08549444091602573,
+      "vel": 77,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.688607587207701,
+      "duracao_s": 0.08554420224687106,
+      "vel": 80,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.779612057683096,
+      "duracao_s": 0.08288131521811631,
+      "vel": 85,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.870690426054653,
+      "duracao_s": 0.08570263059131326,
+      "vel": 80,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 7.961863437322007,
+      "duracao_s": 0.08581083422637681,
+      "vel": 77,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.05315155883943,
+      "duracao_s": 0.0859379570495711,
+      "vel": 83,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.144574917402803,
+      "duracao_s": 0.08333626962214938,
+      "vel": 89,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.236153235668901,
+      "duracao_s": 0.08624738024163706,
+      "vel": 84,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.327905767840855,
+      "duracao_s": 0.08642873873614541,
+      "vel": 78,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.419851234581435,
+      "duracao_s": 0.08662713121231963,
+      "vel": 82,
+      "compasso": 7,
+      "frase": 2
+    },
+    {
+      "pitch": 69,
+      "inicio_s": 8.512007757147732,
+      "duracao_s": 0.08407038060263146,
+      "vel": 93,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.604392790776997,
+      "duracao_s": 0.08707245061962182,
+      "vel": 81,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.697023057393615,
+      "duracao_s": 0.0873179351362518,
+      "vel": 75,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.78991447775133,
+      "duracao_s": 0.08757756789596623,
+      "vel": 80,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.88308210317257,
+      "duracao_s": 0.08504672897196261,
+      "vel": 86,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 8.976540047097805,
+      "duracao_s": 0.08925146606345469,
+      "vel": 82,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 9.071488415250416,
+      "duracao_s": 0.09070781961980176,
+      "vel": 79,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 9.167986095697014,
+      "duracao_s": 0.09222138444958056,
+      "vel": 84,
+      "compasso": 8,
+      "frase": 2
+    },
+    {
+      "pitch": 62,
+      "inicio_s": 9.26609395149444,
+      "duracao_s": 0.18160123829882807,
+      "vel": 89,
+      "compasso": 8,
+      "frase": 2
+    }
+  ],
+  "midi_sha256": "5f1dd32d0da7f8725f5aea0533de76df9c613622f197377a07970a397acf4f67",
+  "frase_2_inicio_s": 5.186577875911411,
+  "transposicao_semitons": 7,
+  "ataques": 90,
+  "status": "audicao v2; transducao V18 ainda nao executada"
+}
