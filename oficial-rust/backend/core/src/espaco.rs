@@ -27,3 +27,6 @@ impl Voxel {
 
 /// Envelope conservador de busca causal (T25).
 pub mod influencia;
+
+/// Índice de candidatos espaciais (T26).
+pub mod indice;
