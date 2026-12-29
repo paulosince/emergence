@@ -1,0 +1,22 @@
+name: Cubo — fala científica NeuroMat
+on:
+  push:
+    branches: [auditoria/cubo-magico-voz-neuromat]
+    paths: ['.github/workflows/voz-neuromat.yml']
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python oficial-rust/ensaios/cubo-magico-musical/recortar_neuromat.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oficial-rust/ensaios/cubo-magico-musical/claudia-vargas-neuromat-60s.wav oficial-rust/ensaios/cubo-magico-musical/claudia-vargas-60s.json
+          git commit -m 'ensaio: publicar fala NeuroMat licenciada para aprovação'
+          git push origin HEAD:refs/heads/auditoria/cubo-magico-voz-neuromat
