@@ -11,29 +11,41 @@
 header{padding:14px max(16px,env(safe-area-inset-left));border-bottom:1px solid #244254;display:flex;gap:10px;align-items:center;justify-content:space-between}
 small{font-size:11px;color:#65dbe5;letter-spacing:.12em;font-weight:700}h1{font-size:19px;line-height:1.2;margin:5px 0}p{font-size:12px;color:#aac8d8;margin:0}
 nav{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap}a,button{color:#d9f7fa;background:#142b3b;border:1px solid #315367;padding:8px 12px;border-radius:999px;text-decoration:none;font:inherit;font-size:13px;cursor:pointer}
-main{position:relative;flex:1;min-height:450px;height:calc(100dvh - 135px);padding:0;overflow:hidden}
+button[aria-pressed=true]{background:#0b6275;border-color:#4fe3dc;color:white}main{position:relative;flex:1;min-height:450px;height:calc(100dvh - 135px);padding:0;overflow:hidden}
 iframe{display:block;border:0;width:100%;height:100%;position:absolute;inset:0;opacity:0;transition:opacity .25s}iframe.ready{opacity:1}
 #loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:12px;padding:28px}
 #loading img{max-width:min(90vw,500px);max-height:40vh;object-fit:contain;border-radius:12px;opacity:.7}
 #loading[hidden]{display:none}footer{padding:8px 16px;color:#89aebb;font-size:11px}
 @media(max-width:500px){header{padding-top:12px}h1{font-size:16px}main{min-height:430px;height:calc(100dvh - 170px)}nav{gap:5px;padding:7px 12px}nav a,nav button{font-size:11px;padding:7px 9px}}
 </style></head>
-<body><header><div><small>EMERGENCE · ENSAIO V18</small><h1>Convergências · Tocata e Fuga</h1><p>16 volumes de maior suporte entre 166 grupos · 7,2 milhões de incidências observáveis</p></div></header>
-<nav><button id="reset">Vista inicial</button><a href="https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.png" target="_blank" rel="noopener">Imagem</a><a href="https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/comparacao-notas.png" target="_blank" rel="noopener">Comparação</a><a href="https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/RESULTADOS-V18.md" target="_blank" rel="noopener">Método</a></nav>
-<main><div id="loading"><img src="https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.png" alt="Prévia das superfícies volumétricas"><div id="status">Carregando o mapa interativo…</div></div><iframe id="viewer" title="Espaço tridimensional dos volumes de convergência" sandbox="allow-scripts"></iframe></main>
+<body><header><div><small>EMERGENCE · ENSAIO V18</small><h1>Convergências · Tocata e Fuga</h1><p><span id="summary">16 volumes de maior suporte entre 339 grupos · 20,5 milhões de incidências-âncora</span></p></div></header>
+<nav><button id="binaural" aria-pressed="false">Binaural</button><button id="interorigens" aria-pressed="true">Interorigens</button><button id="reset">Vista inicial</button><a id="imageLink" href="https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/interorigens-3d.png" target="_blank" rel="noopener">Imagem</a><a id="comparisonLink" href="https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/comparacao-interorigens.png" target="_blank" rel="noopener">Comparação</a><a id="methodLink" href="https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/RESULTADOS-INTERORIGENS.md" target="_blank" rel="noopener">Método</a></nav>
+<main><div id="loading"><img id="preview" src="https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/interorigens-3d.png" alt="Prévia das superfícies volumétricas"><div id="status">Carregando o mapa interativo…</div></div><iframe id="viewer" title="Espaço tridimensional dos volumes de convergência" sandbox="allow-scripts"></iframe></main>
 <footer>Arraste para girar, use dois dedos para ampliar. Densidade observacional, não posições de Uints.</footer>
 <script>
-const URL_DATA="https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.html";
-let cached=null;
+const maps={
+ binaural:{data:"https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.html",image:"https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/convergencias-3d.png",compare:"https://raw.githubusercontent.com/paulosince/emergence/f34d8d36393fcb4e716053defb53e5ebb3f63bf2/oficial-rust/ensaios/bwv565-9-notas/analise-v4/comparacao-notas.png",method:"RESULTADOS-V18.md",summary:"16 volumes de maior suporte entre 166 grupos · 7,2 milhões de incidências observáveis"},
+ interorigens:{data:"https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/interorigens-3d.html",image:"https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/interorigens-3d.png",compare:"https://raw.githubusercontent.com/paulosince/emergence/9caa6d92e115fee8adfd3842e4c7c39d1296321a/oficial-rust/ensaios/bwv565-9-notas/analise-interorigens-v4/comparacao-interorigens.png",method:"RESULTADOS-INTERORIGENS.md",summary:"16 volumes de maior suporte entre 339 grupos · 20,5 milhões de incidências-âncora"}
+};
+let selected=new URLSearchParams(location.search).get('mapa')==='binaural'?'binaural':'interorigens',generation=0;
+const cached=new Map();
 const viewer=document.getElementById('viewer'),loader=document.getElementById('loading'),status=document.getElementById('status');
-async function show(){
- viewer.classList.remove('ready'); loader.hidden=false; status.textContent='Carregando o mapa interativo…';
+async function show(key){
+ const n=++generation; selected=key; const map=maps[key];
+ for(const id of Object.keys(maps))document.getElementById(id).setAttribute('aria-pressed',String(id===key));
+ document.getElementById('summary').textContent=map.summary;
+ document.getElementById('imageLink').href=map.image;document.getElementById('comparisonLink').href=map.compare;
+ document.getElementById('methodLink').href="https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/"+map.method;
+ document.getElementById('preview').src=map.image;
+ viewer.classList.remove('ready');loader.hidden=false;status.textContent='Carregando o mapa interativo…';
  try{
-  if(!cached){const response=await fetch(URL_DATA);if(!response.ok)throw Error('HTTP '+response.status);cached=await response.text()}
-  const html=cached.replace('<head>','<head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{height:100%;width:100%;margin:0;overflow:hidden;background:#091321}body>div{height:100%;width:100%}.plotly-graph-div{height:100%!important;width:100%!important}</style>');
-  viewer.onload=()=>{viewer.classList.add('ready'); loader.hidden=true};
+  if(!cached.has(key)){const response=await fetch(map.data);if(!response.ok)throw Error('HTTP '+response.status);cached.set(key,await response.text())}
+  if(n!==generation)return;
+  const html=cached.get(key).replace('<head>','<head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{height:100%;width:100%;margin:0;overflow:hidden;background:#091321}body>div{height:100%;width:100%}.plotly-graph-div{height:100%!important;width:100%!important}</style>');
+  viewer.onload=()=>{if(n===generation){viewer.classList.add('ready');loader.hidden=true}};
   viewer.srcdoc=html;
- }catch(e){status.textContent='O 3D não carregou. Toque em Imagem para abrir a prévia.'}
+ }catch(e){if(n===generation)status.textContent='O 3D não carregou. Toque em Imagem para abrir a prévia.'}
 }
-document.getElementById('reset').onclick=show;show();
+for(const id of Object.keys(maps))document.getElementById(id).onclick=()=>show(id);
+document.getElementById('reset').onclick=()=>show(selected);show(selected);
 </script></body></html>
