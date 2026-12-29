@@ -1,0 +1,3629 @@
+{
+  "status": "calibração observacional; nenhuma representação ou Uint constituída",
+  "protocolo": {
+    "n_casos": 54,
+    "tripletos": 20,
+    "resolucoes": [
+      16,
+      32,
+      64
+    ],
+    "ranking": "maximin, pior acurácia corrigida pela chance entre 5 contrastes × 3 resoluções; desempate pela média",
+    "avaliacao": "prototipo por semelhança de Hellinger; treino exclui cada valor das demais propriedades da condição de teste; frequência = subconjunto de senoides; F0 não equivale a percepção de altura já demonstrada",
+    "ustr": "Ustr sorteadas independentemente dos dados; uniforme contínua ou aleatória estratificada; cinco sementes; a ocupação por core é proxy geométrico, raios não físicos"
+  },
+  "total_incidencias": 49142479,
+  "total_ancoras": 38711941,
+  "total_relacoes": 62110828,
+  "ranking": [
+    {
+      "eixos": "RLP",
+      "pior_ajustado": 0.08333333333333333,
+      "media_ajustada": 0.567283950617284,
+      "acuracias_32": {
+        "f0": 0.5555555555555556,
+        "timbre": 0.6296296296296297,
+        "nivel_db": 0.4074074074074074,
+        "duracao_s": 0.9814814814814815,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.1111111111111111
+    },
+    {
+      "eixos": "RLM",
+      "pior_ajustado": 0.08333333333333333,
+      "media_ajustada": 0.5648148148148148,
+      "acuracias_32": {
+        "f0": 0.5555555555555556,
+        "timbre": 0.6296296296296297,
+        "nivel_db": 0.3888888888888889,
+        "duracao_s": 0.9814814814814815,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.08333333333333333
+    },
+    {
+      "eixos": "RMN",
+      "pior_ajustado": 0.08333333333333333,
+      "media_ajustada": 0.4679012345679012,
+      "acuracias_32": {
+        "f0": 0.3888888888888889,
+        "timbre": 0.5185185185185185,
+        "nivel_db": 0.5370370370370371,
+        "duracao_s": 0.9074074074074074,
+        "frequencia_seno": 0.8888888888888888
+      },
+      "pior_32": 0.08333333333333333
+    },
+    {
+      "eixos": "RIN",
+      "pior_ajustado": 0.07407407407407407,
+      "media_ajustada": 0.421604938271605,
+      "acuracias_32": {
+        "f0": 0.5740740740740741,
+        "timbre": 0.5925925925925926,
+        "nivel_db": 0.5740740740740741,
+        "duracao_s": 0.5555555555555556,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.1111111111111111
+    },
+    {
+      "eixos": "RNP",
+      "pior_ajustado": 0.05555555555555555,
+      "media_ajustada": 0.46728395061728395,
+      "acuracias_32": {
+        "f0": 0.37037037037037035,
+        "timbre": 0.48148148148148145,
+        "nivel_db": 0.5185185185185185,
+        "duracao_s": 0.9444444444444444,
+        "frequencia_seno": 0.8888888888888888
+      },
+      "pior_32": 0.05555555555555555
+    },
+    {
+      "eixos": "RLN",
+      "pior_ajustado": 0.037037037037037035,
+      "media_ajustada": 0.2987654320987654,
+      "acuracias_32": {
+        "f0": 0.4444444444444444,
+        "timbre": 0.6111111111111112,
+        "nivel_db": 0.42592592592592593,
+        "duracao_s": 0.5185185185185185,
+        "frequencia_seno": 0.8333333333333334
+      },
+      "pior_32": 0.037037037037037035
+    },
+    {
+      "eixos": "RIM",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.595679012345679,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.5555555555555556,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555
+    },
+    {
+      "eixos": "RIP",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.5901234567901235,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.5555555555555556,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555
+    },
+    {
+      "eixos": "RMP",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.5635802469135801,
+      "acuracias_32": {
+        "f0": 0.5555555555555556,
+        "timbre": 0.6481481481481481,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 0.9814814814814815,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555
+    },
+    {
+      "eixos": "ILN",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.4759259259259259,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.3888888888888889,
+        "nivel_db": 0.6851851851851852,
+        "duracao_s": 0.6481481481481481,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.08333333333333333
+    },
+    {
+      "eixos": "IMN",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.65,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.8148148148148148,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0
+    },
+    {
+      "eixos": "IMP",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5351851851851852,
+      "acuracias_32": {
+        "f0": 0.7962962962962963,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0
+    },
+    {
+      "eixos": "ILM",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5333333333333333,
+      "acuracias_32": {
+        "f0": 0.7777777777777778,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0
+    },
+    {
+      "eixos": "LMP",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5240740740740741,
+      "acuracias_32": {
+        "f0": 0.6481481481481481,
+        "timbre": 0.6296296296296297,
+        "nivel_db": 0.3333333333333333,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.7777777777777778
+      },
+      "pior_32": 0.0
+    },
+    {
+      "eixos": "ILP",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5203703703703704,
+      "acuracias_32": {
+        "f0": 0.7777777777777778,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.35185185185185186,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0
+    },
+    {
+      "eixos": "RIL",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.4981481481481481,
+      "acuracias_32": {
+        "f0": 0.6666666666666666,
+        "timbre": 0.6481481481481481,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 0.8148148148148148,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555
+    },
+    {
+      "eixos": "INP",
+      "pior_ajustado": -0.05555555555555555,
+      "media_ajustada": 0.6407407407407407,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.8333333333333334,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0
+    },
+    {
+      "eixos": "LNP",
+      "pior_ajustado": -0.16666666666666666,
+      "media_ajustada": 0.337037037037037,
+      "acuracias_32": {
+        "f0": 0.3148148148148148,
+        "timbre": 0.5370370370370371,
+        "nivel_db": 0.7222222222222222,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.2777777777777778
+      },
+      "pior_32": -0.08333333333333333
+    },
+    {
+      "eixos": "LMN",
+      "pior_ajustado": -0.16666666666666666,
+      "media_ajustada": 0.3333333333333333,
+      "acuracias_32": {
+        "f0": 0.2777777777777778,
+        "timbre": 0.42592592592592593,
+        "nivel_db": 0.7037037037037037,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.3888888888888889
+      },
+      "pior_32": -0.08333333333333333
+    },
+    {
+      "eixos": "MNP",
+      "pior_ajustado": -0.16666666666666666,
+      "media_ajustada": 0.31851851851851853,
+      "acuracias_32": {
+        "f0": 0.25925925925925924,
+        "timbre": 0.35185185185185186,
+        "nivel_db": 0.7592592592592593,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.2777777777777778
+      },
+      "pior_32": -0.1111111111111111
+    }
+  ],
+  "ranking_discriminantes": [
+    {
+      "eixos": "RIM",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.595679012345679,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.5555555555555556,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555,
+      "min_discriminantes": 0.3333333333333333,
+      "media_discriminantes": 0.6481481481481481,
+      "min_propriedades": 0.027777777777777776,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RIP",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.5901234567901235,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.5555555555555556,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555,
+      "min_discriminantes": 0.3333333333333333,
+      "media_discriminantes": 0.6388888888888888,
+      "min_propriedades": 0.027777777777777776,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RMP",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.5635802469135801,
+      "acuracias_32": {
+        "f0": 0.5555555555555556,
+        "timbre": 0.6481481481481481,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 0.9814814814814815,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555,
+      "min_discriminantes": 0.2777777777777778,
+      "media_discriminantes": 0.595679012345679,
+      "min_propriedades": 0.027777777777777776,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RLP",
+      "pior_ajustado": 0.08333333333333333,
+      "media_ajustada": 0.567283950617284,
+      "acuracias_32": {
+        "f0": 0.5555555555555556,
+        "timbre": 0.6296296296296297,
+        "nivel_db": 0.4074074074074074,
+        "duracao_s": 0.9814814814814815,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.1111111111111111,
+      "min_discriminantes": 0.2777777777777778,
+      "media_discriminantes": 0.5864197530864198,
+      "min_propriedades": 0.08333333333333333,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RLM",
+      "pior_ajustado": 0.08333333333333333,
+      "media_ajustada": 0.5648148148148148,
+      "acuracias_32": {
+        "f0": 0.5555555555555556,
+        "timbre": 0.6296296296296297,
+        "nivel_db": 0.3888888888888889,
+        "duracao_s": 0.9814814814814815,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.08333333333333333,
+      "min_discriminantes": 0.25,
+      "media_discriminantes": 0.5864197530864198,
+      "min_propriedades": 0.08333333333333333,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RIN",
+      "pior_ajustado": 0.07407407407407407,
+      "media_ajustada": 0.421604938271605,
+      "acuracias_32": {
+        "f0": 0.5740740740740741,
+        "timbre": 0.5925925925925926,
+        "nivel_db": 0.5740740740740741,
+        "duracao_s": 0.5555555555555556,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.1111111111111111,
+      "min_discriminantes": 0.19444444444444445,
+      "media_discriminantes": 0.5555555555555556,
+      "min_propriedades": 0.07407407407407407,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RLN",
+      "pior_ajustado": 0.037037037037037035,
+      "media_ajustada": 0.2987654320987654,
+      "acuracias_32": {
+        "f0": 0.4444444444444444,
+        "timbre": 0.6111111111111112,
+        "nivel_db": 0.42592592592592593,
+        "duracao_s": 0.5185185185185185,
+        "frequencia_seno": 0.8333333333333334
+      },
+      "pior_32": 0.037037037037037035,
+      "min_discriminantes": 0.16666666666666666,
+      "media_discriminantes": 0.4074074074074074,
+      "min_propriedades": 0.037037037037037035,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RMN",
+      "pior_ajustado": 0.08333333333333333,
+      "media_ajustada": 0.4679012345679012,
+      "acuracias_32": {
+        "f0": 0.3888888888888889,
+        "timbre": 0.5185185185185185,
+        "nivel_db": 0.5370370370370371,
+        "duracao_s": 0.9074074074074074,
+        "frequencia_seno": 0.8888888888888888
+      },
+      "pior_32": 0.08333333333333333,
+      "min_discriminantes": 0.08333333333333333,
+      "media_discriminantes": 0.4074074074074074,
+      "min_propriedades": 0.08333333333333333,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "RNP",
+      "pior_ajustado": 0.05555555555555555,
+      "media_ajustada": 0.46728395061728395,
+      "acuracias_32": {
+        "f0": 0.37037037037037035,
+        "timbre": 0.48148148148148145,
+        "nivel_db": 0.5185185185185185,
+        "duracao_s": 0.9444444444444444,
+        "frequencia_seno": 0.8888888888888888
+      },
+      "pior_32": 0.05555555555555555,
+      "min_discriminantes": 0.05555555555555555,
+      "media_discriminantes": 0.4012345679012346,
+      "min_propriedades": 0.08333333333333333,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "ILN",
+      "pior_ajustado": 0.027777777777777776,
+      "media_ajustada": 0.4759259259259259,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.3888888888888889,
+        "nivel_db": 0.6851851851851852,
+        "duracao_s": 0.6481481481481481,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.08333333333333333,
+      "min_discriminantes": 0.027777777777777776,
+      "media_discriminantes": 0.5308641975308642,
+      "min_propriedades": 0.07407407407407407,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "ILM",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5333333333333333,
+      "acuracias_32": {
+        "f0": 0.7777777777777778,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0,
+      "min_discriminantes": 0.0,
+      "media_discriminantes": 0.5339506172839507,
+      "min_propriedades": 0.027777777777777776,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "ILP",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5203703703703704,
+      "acuracias_32": {
+        "f0": 0.7777777777777778,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.35185185185185186,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0,
+      "min_discriminantes": 0.0,
+      "media_discriminantes": 0.5185185185185185,
+      "min_propriedades": 0.027777777777777776,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "IMN",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.65,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.8148148148148148,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0,
+      "min_discriminantes": 0.0,
+      "media_discriminantes": 0.5154320987654321,
+      "min_propriedades": 0.6944444444444444,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "INP",
+      "pior_ajustado": -0.05555555555555555,
+      "media_ajustada": 0.6407407407407407,
+      "acuracias_32": {
+        "f0": 0.7407407407407407,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.8333333333333334,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0,
+      "min_discriminantes": -0.05555555555555555,
+      "media_discriminantes": 0.5030864197530864,
+      "min_propriedades": 0.6111111111111112,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "LNP",
+      "pior_ajustado": -0.16666666666666666,
+      "media_ajustada": 0.337037037037037,
+      "acuracias_32": {
+        "f0": 0.3148148148148148,
+        "timbre": 0.5370370370370371,
+        "nivel_db": 0.7222222222222222,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.2777777777777778
+      },
+      "pior_32": -0.08333333333333333,
+      "min_discriminantes": -0.16666666666666666,
+      "media_discriminantes": 0.037037037037037035,
+      "min_propriedades": 0.5277777777777778,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "LMN",
+      "pior_ajustado": -0.16666666666666666,
+      "media_ajustada": 0.3333333333333333,
+      "acuracias_32": {
+        "f0": 0.2777777777777778,
+        "timbre": 0.42592592592592593,
+        "nivel_db": 0.7037037037037037,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.3888888888888889
+      },
+      "pior_32": -0.08333333333333333,
+      "min_discriminantes": -0.16666666666666666,
+      "media_discriminantes": 0.027777777777777776,
+      "min_propriedades": 0.5277777777777778,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "MNP",
+      "pior_ajustado": -0.16666666666666666,
+      "media_ajustada": 0.31851851851851853,
+      "acuracias_32": {
+        "f0": 0.25925925925925924,
+        "timbre": 0.35185185185185186,
+        "nivel_db": 0.7592592592592593,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.2777777777777778
+      },
+      "pior_32": -0.1111111111111111,
+      "min_discriminantes": -0.16666666666666666,
+      "media_discriminantes": -0.021604938271604937,
+      "min_propriedades": 0.6388888888888888,
+      "acima_acaso_propriedades": true
+    },
+    {
+      "eixos": "LMP",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5240740740740741,
+      "acuracias_32": {
+        "f0": 0.6481481481481481,
+        "timbre": 0.6296296296296297,
+        "nivel_db": 0.3333333333333333,
+        "duracao_s": 1.0,
+        "frequencia_seno": 0.7777777777777778
+      },
+      "pior_32": 0.0,
+      "min_discriminantes": 0.3611111111111111,
+      "media_discriminantes": 0.5154320987654321,
+      "min_propriedades": 0.0,
+      "acima_acaso_propriedades": false
+    },
+    {
+      "eixos": "RIL",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.4981481481481481,
+      "acuracias_32": {
+        "f0": 0.6666666666666666,
+        "timbre": 0.6481481481481481,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 0.8148148148148148,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.05555555555555555,
+      "min_discriminantes": 0.3333333333333333,
+      "media_discriminantes": 0.6574074074074074,
+      "min_propriedades": 0.0,
+      "acima_acaso_propriedades": false
+    },
+    {
+      "eixos": "IMP",
+      "pior_ajustado": 0.0,
+      "media_ajustada": 0.5351851851851852,
+      "acuracias_32": {
+        "f0": 0.7962962962962963,
+        "timbre": 0.3333333333333333,
+        "nivel_db": 0.37037037037037035,
+        "duracao_s": 1.0,
+        "frequencia_seno": 1.0
+      },
+      "pior_32": 0.0,
+      "min_discriminantes": 0.0,
+      "media_discriminantes": 0.5493827160493827,
+      "min_propriedades": 0.0,
+      "acima_acaso_propriedades": false
+    }
+  ],
+  "intensidade_resumo": {
+    "early_100ms": {
+      "M_media": {
+        "contextos": 18,
+        "crescente": 0,
+        "decrescente": 16,
+        "mediana_por_nivel": [
+          0.9225228428840637,
+          0.9194989204406738,
+          0.9195116758346558
+        ]
+      },
+      "M_mediana": {
+        "contextos": 18,
+        "crescente": 0,
+        "decrescente": 16,
+        "mediana_por_nivel": [
+          0.9222440123558044,
+          0.9206420183181763,
+          0.920669436454773
+        ]
+      },
+      "recrutamento": {
+        "contextos": 18,
+        "crescente": 18,
+        "decrescente": 0,
+        "mediana_por_nivel": [
+          10780.0,
+          16457.0,
+          20273.0
+        ]
+      },
+      "taxa_inc": {
+        "contextos": 18,
+        "crescente": 18,
+        "decrescente": 0,
+        "mediana_por_nivel": [
+          193496.0,
+          299519.0,
+          372767.0
+        ]
+      }
+    },
+    "late_100ms": {
+      "M_media": {
+        "contextos": 18,
+        "crescente": 0,
+        "decrescente": 10,
+        "mediana_por_nivel": [
+          0.8403717279434204,
+          0.8349893093109131,
+          0.835438072681427
+        ]
+      },
+      "M_mediana": {
+        "contextos": 18,
+        "crescente": 0,
+        "decrescente": 10,
+        "mediana_por_nivel": [
+          0.8386051654815674,
+          0.8335261344909668,
+          0.8336566686630249
+        ]
+      },
+      "recrutamento": {
+        "contextos": 18,
+        "crescente": 18,
+        "decrescente": 0,
+        "mediana_por_nivel": [
+          10706.0,
+          16389.0,
+          20276.0
+        ]
+      },
+      "taxa_inc": {
+        "contextos": 18,
+        "crescente": 18,
+        "decrescente": 0,
+        "mediana_por_nivel": [
+          177959.0,
+          278103.0,
+          342399.0
+        ]
+      }
+    }
+  },
+  "duracao_ordenada": 27,
+  "ustr_resumo": [
+    {
+      "N": 64,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.04642857142857142,
+          "max": 0.2857142857142857
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.027989765256643297,
+          "max": 0.2146289050579071
+        },
+        "cobertura_cubo_total": {
+          "min": 0.051116943359375,
+          "media": 0.052410888671875,
+          "max": 0.054168701171875
+        },
+        "maior_distancia_grid": {
+          "min": 0.3695592780561413,
+          "media": 0.4080612228055089,
+          "max": 0.44606563060785187
+        },
+        "novas_Ustr": {
+          "min": 3.0,
+          "media": 4.866666666666666,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.000640869140625,
+          "media": 0.000933837890625,
+          "max": 0.001068115234375
+        },
+        "ocupacao_030": {
+          "min": 0.006683349609375,
+          "media": 0.007012939453125,
+          "max": 0.0074462890625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.014285714285714285,
+          "max": 0.14285714285714285
+        }
+      }
+    },
+    {
+      "N": 64,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.05785714285714286,
+          "max": 0.2857142857142857
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.052747800449530285,
+          "max": 0.6828965544700623
+        },
+        "cobertura_cubo_total": {
+          "min": 0.078704833984375,
+          "media": 0.080950927734375,
+          "max": 0.08306884765625
+        },
+        "maior_distancia_grid": {
+          "min": 0.3695592780561413,
+          "media": 0.4080612228055089,
+          "max": 0.44606563060785187
+        },
+        "novas_Ustr": {
+          "min": 3.0,
+          "media": 4.8,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.000640869140625,
+          "media": 0.000933837890625,
+          "max": 0.001068115234375
+        },
+        "ocupacao_030": {
+          "min": 0.006683349609375,
+          "media": 0.007012939453125,
+          "max": 0.0074462890625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.014285714285714285,
+          "max": 0.14285714285714285
+        }
+      }
+    },
+    {
+      "N": 64,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.10761904761904763,
+          "max": 0.42857142857142855
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.09549622585376104,
+          "max": 0.6828965544700623
+        },
+        "cobertura_cubo_total": {
+          "min": 0.11236572265625,
+          "media": 0.11697998046875,
+          "max": 0.119873046875
+        },
+        "maior_distancia_grid": {
+          "min": 0.3695592780561413,
+          "media": 0.4080612228055089,
+          "max": 0.44606563060785187
+        },
+        "novas_Ustr": {
+          "min": 3.0,
+          "media": 4.566666666666666,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.000640869140625,
+          "media": 0.000933837890625,
+          "max": 0.001068115234375
+        },
+        "ocupacao_030": {
+          "min": 0.006683349609375,
+          "media": 0.007012939453125,
+          "max": 0.0074462890625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.014285714285714285,
+          "max": 0.14285714285714285
+        }
+      }
+    },
+    {
+      "N": 64,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.04261904761904762,
+          "max": 0.25
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.03841632654269536,
+          "max": 0.35435307025909424
+        },
+        "cobertura_cubo_total": {
+          "min": 0.052215576171875,
+          "media": 0.053387451171875,
+          "max": 0.054779052734375
+        },
+        "maior_distancia_grid": {
+          "min": 0.2913762569098625,
+          "media": 0.3080684582938404,
+          "max": 0.32420450414165614
+        },
+        "novas_Ustr": {
+          "min": 3.0,
+          "media": 4.933333333333334,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.000885009765625,
+          "media": 0.00096435546875,
+          "max": 0.001068115234375
+        },
+        "ocupacao_030": {
+          "min": 0.006866455078125,
+          "media": 0.0071533203125,
+          "max": 0.00762939453125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.0047619047619047615,
+          "max": 0.14285714285714285
+        }
+      }
+    },
+    {
+      "N": 64,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.06833333333333333,
+          "max": 0.2857142857142857
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.05758441711465518,
+          "max": 0.35435307025909424
+        },
+        "cobertura_cubo_total": {
+          "min": 0.08087158203125,
+          "media": 0.08343505859375,
+          "max": 0.085418701171875
+        },
+        "maior_distancia_grid": {
+          "min": 0.2913762569098625,
+          "media": 0.3080684582938404,
+          "max": 0.32420450414165614
+        },
+        "novas_Ustr": {
+          "min": 3.0,
+          "media": 4.766666666666667,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.000885009765625,
+          "media": 0.00096435546875,
+          "max": 0.001068115234375
+        },
+        "ocupacao_030": {
+          "min": 0.006866455078125,
+          "media": 0.0071533203125,
+          "max": 0.00762939453125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.0047619047619047615,
+          "max": 0.14285714285714285
+        }
+      }
+    },
+    {
+      "N": 64,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.09642857142857143,
+          "max": 0.5
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.09321917295455932,
+          "max": 0.5991570949554443
+        },
+        "cobertura_cubo_total": {
+          "min": 0.118072509765625,
+          "media": 0.121807861328125,
+          "max": 0.125640869140625
+        },
+        "maior_distancia_grid": {
+          "min": 0.2913762569098625,
+          "media": 0.3080684582938404,
+          "max": 0.32420450414165614
+        },
+        "novas_Ustr": {
+          "min": 2.0,
+          "media": 4.633333333333334,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.000885009765625,
+          "media": 0.00096435546875,
+          "max": 0.001068115234375
+        },
+        "ocupacao_030": {
+          "min": 0.006866455078125,
+          "media": 0.0071533203125,
+          "max": 0.00762939453125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.0047619047619047615,
+          "max": 0.14285714285714285
+        }
+      }
+    },
+    {
+      "N": 216,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.14801587301587302,
+          "max": 0.42857142857142855
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.16938183233141899,
+          "max": 0.6828965544700623
+        },
+        "cobertura_cubo_total": {
+          "min": 0.164154052734375,
+          "media": 0.165997314453125,
+          "max": 0.1683349609375
+        },
+        "maior_distancia_grid": {
+          "min": 0.27410481155867,
+          "media": 0.2895856631222793,
+          "max": 0.3044758746169363
+        },
+        "novas_Ustr": {
+          "min": 2.0,
+          "media": 4.366666666666666,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.002685546875,
+          "media": 0.002984619140625,
+          "max": 0.003326416015625
+        },
+        "ocupacao_030": {
+          "min": 0.023101806640625,
+          "media": 0.02353515625,
+          "max": 0.02398681640625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.025396825396825397,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 216,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.168968253968254,
+          "max": 0.5714285714285714
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.20119099790851275,
+          "max": 0.7097843289375305
+        },
+        "cobertura_cubo_total": {
+          "min": 0.244171142578125,
+          "media": 0.247967529296875,
+          "max": 0.253692626953125
+        },
+        "maior_distancia_grid": {
+          "min": 0.27410481155867,
+          "media": 0.2895856631222793,
+          "max": 0.3044758746169363
+        },
+        "novas_Ustr": {
+          "min": 2.0,
+          "media": 4.233333333333333,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.002685546875,
+          "media": 0.002984619140625,
+          "max": 0.003326416015625
+        },
+        "ocupacao_030": {
+          "min": 0.023101806640625,
+          "media": 0.02353515625,
+          "max": 0.02398681640625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.025396825396825397,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 216,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.23515873015873018,
+          "max": 0.5714285714285714
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.24061572005351384,
+          "max": 0.7097843289375305
+        },
+        "cobertura_cubo_total": {
+          "min": 0.33563232421875,
+          "media": 0.342315673828125,
+          "max": 0.350341796875
+        },
+        "maior_distancia_grid": {
+          "min": 0.27410481155867,
+          "media": 0.2895856631222793,
+          "max": 0.3044758746169363
+        },
+        "novas_Ustr": {
+          "min": 2.0,
+          "media": 3.9,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.002685546875,
+          "media": 0.002984619140625,
+          "max": 0.003326416015625
+        },
+        "ocupacao_030": {
+          "min": 0.023101806640625,
+          "media": 0.02353515625,
+          "max": 0.02398681640625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.025396825396825397,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 216,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.13182539682539682,
+          "max": 0.5
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.1476476175089677,
+          "max": 0.709326446056366
+        },
+        "cobertura_cubo_total": {
+          "min": 0.17559814453125,
+          "media": 0.177557373046875,
+          "max": 0.179351806640625
+        },
+        "maior_distancia_grid": {
+          "min": 0.1952235007174499,
+          "media": 0.20350112081941996,
+          "max": 0.21612932094557422
+        },
+        "novas_Ustr": {
+          "min": 2.0,
+          "media": 4.466666666666667,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.0029296875,
+          "media": 0.0030517578125,
+          "max": 0.0032958984375
+        },
+        "ocupacao_030": {
+          "min": 0.02288818359375,
+          "media": 0.023516845703125,
+          "max": 0.02386474609375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2857142857142857
+        }
+      }
+    },
+    {
+      "N": 216,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.19920634920634922,
+          "max": 0.5
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.21695668275157612,
+          "max": 0.7908106446266174
+        },
+        "cobertura_cubo_total": {
+          "min": 0.266754150390625,
+          "media": 0.270648193359375,
+          "max": 0.27374267578125
+        },
+        "maior_distancia_grid": {
+          "min": 0.1952235007174499,
+          "media": 0.20350112081941996,
+          "max": 0.21612932094557422
+        },
+        "novas_Ustr": {
+          "min": 2.0,
+          "media": 4.1,
+          "max": 7.0
+        },
+        "ocupacao_015": {
+          "min": 0.0029296875,
+          "media": 0.0030517578125,
+          "max": 0.0032958984375
+        },
+        "ocupacao_030": {
+          "min": 0.02288818359375,
+          "media": 0.023516845703125,
+          "max": 0.02386474609375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2857142857142857
+        }
+      }
+    },
+    {
+      "N": 216,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.2900793650793651,
+          "max": 0.75
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.3004431294898192,
+          "max": 0.7939245700836182
+        },
+        "cobertura_cubo_total": {
+          "min": 0.376495361328125,
+          "media": 0.38231201171875,
+          "max": 0.38690185546875
+        },
+        "maior_distancia_grid": {
+          "min": 0.1952235007174499,
+          "media": 0.20350112081941996,
+          "max": 0.21612932094557422
+        },
+        "novas_Ustr": {
+          "min": 1.0,
+          "media": 3.6,
+          "max": 6.0
+        },
+        "ocupacao_015": {
+          "min": 0.0029296875,
+          "media": 0.0030517578125,
+          "max": 0.0032958984375
+        },
+        "ocupacao_030": {
+          "min": 0.02288818359375,
+          "media": 0.023516845703125,
+          "max": 0.02386474609375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2857142857142857
+        }
+      }
+    },
+    {
+      "N": 512,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.30944444444444447,
+          "max": 0.6666666666666666
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.32866686806082723,
+          "max": 0.8819659948348999
+        },
+        "cobertura_cubo_total": {
+          "min": 0.342742919921875,
+          "media": 0.349273681640625,
+          "max": 0.354248046875
+        },
+        "maior_distancia_grid": {
+          "min": 0.19099168561339197,
+          "media": 0.2283253147718533,
+          "max": 0.24903434920568668
+        },
+        "novas_Ustr": {
+          "min": 1.0,
+          "media": 3.566666666666667,
+          "max": 6.0
+        },
+        "ocupacao_015": {
+          "min": 0.006683349609375,
+          "media": 0.0071044921875,
+          "max": 0.00732421875
+        },
+        "ocupacao_030": {
+          "min": 0.054534912109375,
+          "media": 0.0552001953125,
+          "max": 0.055694580078125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.058492063492063484,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 512,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.4304761904761905,
+          "max": 0.8
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.4570478970805804,
+          "max": 0.8823350071907043
+        },
+        "cobertura_cubo_total": {
+          "min": 0.477203369140625,
+          "media": 0.488909912109375,
+          "max": 0.498016357421875
+        },
+        "maior_distancia_grid": {
+          "min": 0.19099168561339197,
+          "media": 0.2283253147718533,
+          "max": 0.24903434920568668
+        },
+        "novas_Ustr": {
+          "min": 1.0,
+          "media": 2.9,
+          "max": 6.0
+        },
+        "ocupacao_015": {
+          "min": 0.006683349609375,
+          "media": 0.0071044921875,
+          "max": 0.00732421875
+        },
+        "ocupacao_030": {
+          "min": 0.054534912109375,
+          "media": 0.0552001953125,
+          "max": 0.055694580078125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.058492063492063484,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 512,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.5297619047619048,
+          "max": 0.8
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.5421880113581816,
+          "max": 0.916679322719574
+        },
+        "cobertura_cubo_total": {
+          "min": 0.613800048828125,
+          "media": 0.625927734375,
+          "max": 0.6387939453125
+        },
+        "maior_distancia_grid": {
+          "min": 0.19099168561339197,
+          "media": 0.2283253147718533,
+          "max": 0.24903434920568668
+        },
+        "novas_Ustr": {
+          "min": 1.0,
+          "media": 2.4,
+          "max": 5.0
+        },
+        "ocupacao_015": {
+          "min": 0.006683349609375,
+          "media": 0.0071044921875,
+          "max": 0.00732421875
+        },
+        "ocupacao_030": {
+          "min": 0.054534912109375,
+          "media": 0.0552001953125,
+          "max": 0.055694580078125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.058492063492063484,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 512,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.3420634920634921,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.3608702925344308,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.381072998046875,
+          "media": 0.38582763671875,
+          "max": 0.391326904296875
+        },
+        "maior_distancia_grid": {
+          "min": 0.1517550349116172,
+          "media": 0.1598036615850102,
+          "max": 0.16642230742851485
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 3.433333333333333,
+          "max": 6.0
+        },
+        "ocupacao_015": {
+          "min": 0.00714111328125,
+          "media": 0.007330322265625,
+          "max": 0.007659912109375
+        },
+        "ocupacao_030": {
+          "min": 0.05523681640625,
+          "media": 0.056005859375,
+          "max": 0.057342529296875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.015873015873015872,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.03841269841269841,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 512,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.4873015873015873,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.5310158799091975,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.544189453125,
+          "media": 0.550262451171875,
+          "max": 0.56036376953125
+        },
+        "maior_distancia_grid": {
+          "min": 0.1517550349116172,
+          "media": 0.1598036615850102,
+          "max": 0.16642230742851485
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 2.6666666666666665,
+          "max": 6.0
+        },
+        "ocupacao_015": {
+          "min": 0.00714111328125,
+          "media": 0.007330322265625,
+          "max": 0.007659912109375
+        },
+        "ocupacao_030": {
+          "min": 0.05523681640625,
+          "media": 0.056005859375,
+          "max": 0.057342529296875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.015873015873015872,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.03841269841269841,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 512,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.6232539682539683,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.6570874154567719,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.707550048828125,
+          "media": 0.712945556640625,
+          "max": 0.725677490234375
+        },
+        "maior_distancia_grid": {
+          "min": 0.1517550349116172,
+          "media": 0.1598036615850102,
+          "max": 0.16642230742851485
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.9333333333333333,
+          "max": 4.0
+        },
+        "ocupacao_015": {
+          "min": 0.00714111328125,
+          "media": 0.007330322265625,
+          "max": 0.007659912109375
+        },
+        "ocupacao_030": {
+          "min": 0.05523681640625,
+          "media": 0.056005859375,
+          "max": 0.057342529296875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.015873015873015872,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.03841269841269841,
+          "max": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.5282539682539683,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.5354735024273396,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.562744140625,
+          "media": 0.5665771484375,
+          "max": 0.5723876953125
+        },
+        "maior_distancia_grid": {
+          "min": 0.1490454704769916,
+          "media": 0.17264529615376065,
+          "max": 0.1919646131979351
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 2.4,
+          "max": 5.0
+        },
+        "ocupacao_015": {
+          "min": 0.01324462890625,
+          "media": 0.013836669921875,
+          "max": 0.0142822265625
+        },
+        "ocupacao_030": {
+          "min": 0.102996826171875,
+          "media": 0.104168701171875,
+          "max": 0.10498046875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.11753968253968254,
+          "max": 0.5
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.0,
+          "media": 0.6483333333333333,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.0,
+          "media": 0.6581634749968847,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.72357177734375,
+          "media": 0.729278564453125,
+          "max": 0.73431396484375
+        },
+        "maior_distancia_grid": {
+          "min": 0.1490454704769916,
+          "media": 0.17264529615376065,
+          "max": 0.1919646131979351
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.7666666666666666,
+          "max": 5.0
+        },
+        "ocupacao_015": {
+          "min": 0.01324462890625,
+          "media": 0.013836669921875,
+          "max": 0.0142822265625
+        },
+        "ocupacao_030": {
+          "min": 0.102996826171875,
+          "media": 0.104168701171875,
+          "max": 0.10498046875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.11753968253968254,
+          "max": 0.5
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.3333333333333333,
+          "media": 0.8055555555555556,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.1180340126156807,
+          "media": 0.8020121308664481,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.848297119140625,
+          "media": 0.852020263671875,
+          "max": 0.857666015625
+        },
+        "maior_distancia_grid": {
+          "min": 0.1490454704769916,
+          "media": 0.17264529615376065,
+          "max": 0.1919646131979351
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.0,
+          "max": 3.0
+        },
+        "ocupacao_015": {
+          "min": 0.01324462890625,
+          "media": 0.013836669921875,
+          "max": 0.0142822265625
+        },
+        "ocupacao_030": {
+          "min": 0.102996826171875,
+          "media": 0.104168701171875,
+          "max": 0.10498046875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.11753968253968254,
+          "max": 0.5
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.2,
+          "media": 0.5031746031746033,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.06637630611658096,
+          "media": 0.49722901235024136,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.6337890625,
+          "media": 0.637811279296875,
+          "max": 0.642303466796875
+        },
+        "maior_distancia_grid": {
+          "min": 0.11338713782302902,
+          "media": 0.11655687905173379,
+          "max": 0.11876297884135244
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 2.533333333333333,
+          "max": 4.0
+        },
+        "ocupacao_015": {
+          "min": 0.0135498046875,
+          "media": 0.0139404296875,
+          "max": 0.014495849609375
+        },
+        "ocupacao_030": {
+          "min": 0.107391357421875,
+          "media": 0.108135986328125,
+          "max": 0.109588623046875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.08357142857142857,
+          "max": 0.4
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.25,
+          "media": 0.699920634920635,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.12443896383047104,
+          "media": 0.7361328052977721,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.81292724609375,
+          "media": 0.816729736328125,
+          "max": 0.821197509765625
+        },
+        "maior_distancia_grid": {
+          "min": 0.11338713782302902,
+          "media": 0.11655687905173379,
+          "max": 0.11876297884135244
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.4666666666666666,
+          "max": 3.0
+        },
+        "ocupacao_015": {
+          "min": 0.0135498046875,
+          "media": 0.0139404296875,
+          "max": 0.014495849609375
+        },
+        "ocupacao_030": {
+          "min": 0.107391357421875,
+          "media": 0.108135986328125,
+          "max": 0.109588623046875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.08357142857142857,
+          "max": 0.4
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.3333333333333333,
+          "media": 0.8564285714285714,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.12443896383047104,
+          "media": 0.8723846860229969,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.929046630859375,
+          "media": 0.930975341796875,
+          "max": 0.931976318359375
+        },
+        "maior_distancia_grid": {
+          "min": 0.11338713782302902,
+          "media": 0.11655687905173379,
+          "max": 0.11876297884135244
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.6666666666666666,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.0135498046875,
+          "media": 0.0139404296875,
+          "max": 0.014495849609375
+        },
+        "ocupacao_030": {
+          "min": 0.107391357421875,
+          "media": 0.108135986328125,
+          "max": 0.109588623046875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.08357142857142857,
+          "max": 0.4
+        }
+      }
+    },
+    {
+      "N": 1728,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.2,
+          "media": 0.7424603174603175,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.12443896383047104,
+          "media": 0.7355526862045129,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.76202392578125,
+          "media": 0.766278076171875,
+          "max": 0.773223876953125
+        },
+        "maior_distancia_grid": {
+          "min": 0.12078017866838145,
+          "media": 0.13405684271724735,
+          "max": 0.14339442629097837
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.3,
+          "max": 4.0
+        },
+        "ocupacao_015": {
+          "min": 0.023193359375,
+          "media": 0.023919677734375,
+          "max": 0.02490234375
+        },
+        "ocupacao_030": {
+          "min": 0.172821044921875,
+          "media": 0.173565673828125,
+          "max": 0.174346923828125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.011428571428571429,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.17404761904761906,
+          "max": 0.5
+        }
+      }
+    },
+    {
+      "N": 1728,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.4,
+          "media": 0.8530952380952381,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.8549116402864456,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.890899658203125,
+          "media": 0.8953369140625,
+          "max": 0.904296875
+        },
+        "maior_distancia_grid": {
+          "min": 0.12078017866838145,
+          "media": 0.13405684271724735,
+          "max": 0.14339442629097837
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.7,
+          "max": 3.0
+        },
+        "ocupacao_015": {
+          "min": 0.023193359375,
+          "media": 0.023919677734375,
+          "max": 0.02490234375
+        },
+        "ocupacao_030": {
+          "min": 0.172821044921875,
+          "media": 0.173565673828125,
+          "max": 0.174346923828125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.011428571428571429,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.17404761904761906,
+          "max": 0.5
+        }
+      }
+    },
+    {
+      "N": 1728,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6666666666666666,
+          "media": 0.9446825396825399,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.92367808620135,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.9583740234375,
+          "media": 0.962152099609375,
+          "max": 0.9677734375
+        },
+        "maior_distancia_grid": {
+          "min": 0.12078017866838145,
+          "media": 0.13405684271724735,
+          "max": 0.14339442629097837
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.23333333333333334,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.023193359375,
+          "media": 0.023919677734375,
+          "max": 0.02490234375
+        },
+        "ocupacao_030": {
+          "min": 0.172821044921875,
+          "media": 0.173565673828125,
+          "max": 0.174346923828125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.011428571428571429,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.17404761904761906,
+          "max": 0.5
+        }
+      }
+    },
+    {
+      "N": 1728,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.5,
+          "media": 0.7930952380952382,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.20918947458267212,
+          "media": 0.7732343077659607,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.850616455078125,
+          "media": 0.853076171875,
+          "max": 0.8563232421875
+        },
+        "maior_distancia_grid": {
+          "min": 0.09411710062691135,
+          "media": 0.09879305219242512,
+          "max": 0.10756155352790893
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.0666666666666667,
+          "max": 3.0
+        },
+        "ocupacao_015": {
+          "min": 0.0233154296875,
+          "media": 0.024224853515625,
+          "max": 0.02484130859375
+        },
+        "ocupacao_030": {
+          "min": 0.181182861328125,
+          "media": 0.182574462890625,
+          "max": 0.184967041015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.03404761904761904,
+          "max": 0.2857142857142857
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.1319047619047619,
+          "max": 0.5714285714285714
+        }
+      }
+    },
+    {
+      "N": 1728,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6,
+          "media": 0.9276190476190477,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6445687413215637,
+          "media": 0.946021290620168,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.959564208984375,
+          "media": 0.96287841796875,
+          "max": 0.9644775390625
+        },
+        "maior_distancia_grid": {
+          "min": 0.09411710062691135,
+          "media": 0.09879305219242512,
+          "max": 0.10756155352790893
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.4,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.0233154296875,
+          "media": 0.024224853515625,
+          "max": 0.02484130859375
+        },
+        "ocupacao_030": {
+          "min": 0.181182861328125,
+          "media": 0.182574462890625,
+          "max": 0.184967041015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.03404761904761904,
+          "max": 0.2857142857142857
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.1319047619047619,
+          "max": 0.5714285714285714
+        }
+      }
+    },
+    {
+      "N": 1728,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.8,
+          "media": 0.98,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6445687413215637,
+          "media": 0.9827152113119761,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.994384765625,
+          "media": 0.99517822265625,
+          "max": 0.9964599609375
+        },
+        "maior_distancia_grid": {
+          "min": 0.09411710062691135,
+          "media": 0.09879305219242512,
+          "max": 0.10756155352790893
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.1,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.0233154296875,
+          "media": 0.024224853515625,
+          "max": 0.02484130859375
+        },
+        "ocupacao_030": {
+          "min": 0.181182861328125,
+          "media": 0.182574462890625,
+          "max": 0.184967041015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.03404761904761904,
+          "max": 0.2857142857142857
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.1319047619047619,
+          "max": 0.5714285714285714
+        }
+      }
+    },
+    {
+      "N": 2197,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.2,
+          "media": 0.7946031746031746,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.12443896383047104,
+          "media": 0.7863429563740889,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.835906982421875,
+          "media": 0.839263916015625,
+          "max": 0.84228515625
+        },
+        "maior_distancia_grid": {
+          "min": 0.11602495283395474,
+          "media": 0.12231106967555554,
+          "max": 0.12915392116024627
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 1.0,
+          "max": 4.0
+        },
+        "ocupacao_015": {
+          "min": 0.02978515625,
+          "media": 0.030206298828125,
+          "max": 0.03070068359375
+        },
+        "ocupacao_030": {
+          "min": 0.213897705078125,
+          "media": 0.215167236328125,
+          "max": 0.21624755859375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.011428571428571429,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.2138095238095238,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "N": 2197,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.4,
+          "media": 0.8842857142857146,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.8849731157223384,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.9371337890625,
+          "media": 0.940252685546875,
+          "max": 0.94512939453125
+        },
+        "maior_distancia_grid": {
+          "min": 0.11602495283395474,
+          "media": 0.12231106967555554,
+          "max": 0.12915392116024627
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.5333333333333333,
+          "max": 3.0
+        },
+        "ocupacao_015": {
+          "min": 0.02978515625,
+          "media": 0.030206298828125,
+          "max": 0.03070068359375
+        },
+        "ocupacao_030": {
+          "min": 0.213897705078125,
+          "media": 0.215167236328125,
+          "max": 0.21624755859375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.011428571428571429,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.2138095238095238,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "N": 2197,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6666666666666666,
+          "media": 0.9822222222222223,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.9725365589062372,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.97918701171875,
+          "media": 0.9819580078125,
+          "max": 0.9847412109375
+        },
+        "maior_distancia_grid": {
+          "min": 0.11602495283395474,
+          "media": 0.12231106967555554,
+          "max": 0.12915392116024627
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.06666666666666667,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.02978515625,
+          "media": 0.030206298828125,
+          "max": 0.03070068359375
+        },
+        "ocupacao_030": {
+          "min": 0.213897705078125,
+          "media": 0.215167236328125,
+          "max": 0.21624755859375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.011428571428571429,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.2138095238095238,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "N": 2197,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.5,
+          "media": 0.8753174603174603,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.885216623544693,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.91937255859375,
+          "media": 0.92208251953125,
+          "max": 0.92388916015625
+        },
+        "maior_distancia_grid": {
+          "min": 0.08514265589015164,
+          "media": 0.08951299540611007,
+          "max": 0.09592348518947907
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.6333333333333333,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.02996826171875,
+          "media": 0.03055419921875,
+          "max": 0.03155517578125
+        },
+        "ocupacao_030": {
+          "min": 0.2269287109375,
+          "media": 0.22821044921875,
+          "max": 0.229888916015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.029206349206349205,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.25563492063492066,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 2197,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6666666666666666,
+          "media": 0.9624603174603176,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.9555883397658665,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.987579345703125,
+          "media": 0.98826904296875,
+          "max": 0.989715576171875
+        },
+        "maior_distancia_grid": {
+          "min": 0.08514265589015164,
+          "media": 0.08951299540611007,
+          "max": 0.09592348518947907
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.16666666666666666,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.02996826171875,
+          "media": 0.03055419921875,
+          "max": 0.03155517578125
+        },
+        "ocupacao_030": {
+          "min": 0.2269287109375,
+          "media": 0.22821044921875,
+          "max": 0.229888916015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.029206349206349205,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.25563492063492066,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 2197,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.999237060546875,
+          "media": 0.9994384765625,
+          "max": 0.999603271484375
+        },
+        "maior_distancia_grid": {
+          "min": 0.08514265589015164,
+          "media": 0.08951299540611007,
+          "max": 0.09592348518947907
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.02996826171875,
+          "media": 0.03055419921875,
+          "max": 0.03155517578125
+        },
+        "ocupacao_030": {
+          "min": 0.2269287109375,
+          "media": 0.22821044921875,
+          "max": 0.229888916015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.029206349206349205,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.25563492063492066,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 2744,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.4,
+          "media": 0.8527777777777779,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.8240706980228424,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.895355224609375,
+          "media": 0.896771240234375,
+          "max": 0.898681640625
+        },
+        "maior_distancia_grid": {
+          "min": 0.10788694075806425,
+          "media": 0.11391923852062957,
+          "max": 0.12707357890473803
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.7333333333333333,
+          "max": 3.0
+        },
+        "ocupacao_015": {
+          "min": 0.037078857421875,
+          "media": 0.037591552734375,
+          "max": 0.038055419921875
+        },
+        "ocupacao_030": {
+          "min": 0.26055908203125,
+          "media": 0.261370849609375,
+          "max": 0.2618408203125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.01619047619047619,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.24785714285714283,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "N": 2744,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6,
+          "media": 0.921825396825397,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.9121903379758199,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.966400146484375,
+          "media": 0.96873779296875,
+          "max": 0.970458984375
+        },
+        "maior_distancia_grid": {
+          "min": 0.10788694075806425,
+          "media": 0.11391923852062957,
+          "max": 0.12707357890473803
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.36666666666666664,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.037078857421875,
+          "media": 0.037591552734375,
+          "max": 0.038055419921875
+        },
+        "ocupacao_030": {
+          "min": 0.26055908203125,
+          "media": 0.261370849609375,
+          "max": 0.2618408203125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.01619047619047619,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.24785714285714283,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "N": 2744,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6666666666666666,
+          "media": 0.9822222222222223,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.9725365589062372,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.99151611328125,
+          "media": 0.99263916015625,
+          "max": 0.99334716796875
+        },
+        "maior_distancia_grid": {
+          "min": 0.10788694075806425,
+          "media": 0.11391923852062957,
+          "max": 0.12707357890473803
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.06666666666666667,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.037078857421875,
+          "media": 0.037591552734375,
+          "max": 0.038055419921875
+        },
+        "ocupacao_030": {
+          "min": 0.26055908203125,
+          "media": 0.261370849609375,
+          "max": 0.2618408203125
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.01619047619047619,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.24785714285714283,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "N": 2744,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6,
+          "media": 0.9542857142857143,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6445687413215637,
+          "media": 0.9575022260348002,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.96331787109375,
+          "media": 0.964971923828125,
+          "max": 0.966217041015625
+        },
+        "maior_distancia_grid": {
+          "min": 0.07886566798708673,
+          "media": 0.08349265073889588,
+          "max": 0.08688432411594939
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.26666666666666666,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.0384521484375,
+          "media": 0.0390380859375,
+          "max": 0.03997802734375
+        },
+        "ocupacao_030": {
+          "min": 0.27764892578125,
+          "media": 0.27838134765625,
+          "max": 0.278961181640625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.022857142857142857,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.27325396825396825,
+          "max": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "N": 2744,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.997161865234375,
+          "media": 0.997344970703125,
+          "max": 0.99755859375
+        },
+        "maior_distancia_grid": {
+          "min": 0.07886566798708673,
+          "media": 0.08349265073889588,
+          "max": 0.08688432411594939
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.0384521484375,
+          "media": 0.0390380859375,
+          "max": 0.03997802734375
+        },
+        "ocupacao_030": {
+          "min": 0.27764892578125,
+          "media": 0.27838134765625,
+          "max": 0.278961181640625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.022857142857142857,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.27325396825396825,
+          "max": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "N": 2744,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.99993896484375,
+          "media": 0.999957275390625,
+          "max": 1.0
+        },
+        "maior_distancia_grid": {
+          "min": 0.07886566798708673,
+          "media": 0.08349265073889588,
+          "max": 0.08688432411594939
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.0384521484375,
+          "media": 0.0390380859375,
+          "max": 0.03997802734375
+        },
+        "ocupacao_030": {
+          "min": 0.27764892578125,
+          "media": 0.27838134765625,
+          "max": 0.278961181640625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.022857142857142857,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.27325396825396825,
+          "max": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "N": 3375,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.5,
+          "media": 0.9395238095238094,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.5991570949554443,
+          "media": 0.9437387406826019,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.935455322265625,
+          "media": 0.9372314453125,
+          "max": 0.940704345703125
+        },
+        "maior_distancia_grid": {
+          "min": 0.09728303683336348,
+          "media": 0.1032900840207971,
+          "max": 0.10963548764811976
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.3333333333333333,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.045318603515625,
+          "media": 0.04600830078125,
+          "max": 0.046600341796875
+        },
+        "ocupacao_030": {
+          "min": 0.31005859375,
+          "media": 0.311004638671875,
+          "max": 0.312255859375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.36412698412698413,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 3375,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.75,
+          "media": 0.9802380952380952,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6824778318405151,
+          "media": 0.985344401995341,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.9835205078125,
+          "media": 0.985003662109375,
+          "max": 0.98779296875
+        },
+        "maior_distancia_grid": {
+          "min": 0.09728303683336348,
+          "media": 0.1032900840207971,
+          "max": 0.10963548764811976
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.1,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.045318603515625,
+          "media": 0.04600830078125,
+          "max": 0.046600341796875
+        },
+        "ocupacao_030": {
+          "min": 0.31005859375,
+          "media": 0.311004638671875,
+          "max": 0.312255859375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.36412698412698413,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 3375,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.996856689453125,
+          "media": 0.997247314453125,
+          "max": 0.997833251953125
+        },
+        "maior_distancia_grid": {
+          "min": 0.09728303683336348,
+          "media": 0.1032900840207971,
+          "max": 0.10963548764811976
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.045318603515625,
+          "media": 0.04600830078125,
+          "max": 0.046600341796875
+        },
+        "ocupacao_030": {
+          "min": 0.31005859375,
+          "media": 0.311004638671875,
+          "max": 0.312255859375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.36412698412698413,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 3375,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6,
+          "media": 0.9641269841269843,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.9539310365915299,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.98614501953125,
+          "media": 0.986767578125,
+          "max": 0.98773193359375
+        },
+        "maior_distancia_grid": {
+          "min": 0.07222494505632969,
+          "media": 0.07583683119911792,
+          "max": 0.08162666643459492
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.16666666666666666,
+          "max": 2.0
+        },
+        "ocupacao_015": {
+          "min": 0.045928955078125,
+          "media": 0.047015380859375,
+          "max": 0.048919677734375
+        },
+        "ocupacao_030": {
+          "min": 0.33465576171875,
+          "media": 0.33653564453125,
+          "max": 0.3387451171875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.036190476190476197,
+          "max": 0.4
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3576190476190476,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 3375,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.9993896484375,
+          "media": 0.999578857421875,
+          "max": 0.99981689453125
+        },
+        "maior_distancia_grid": {
+          "min": 0.07222494505632969,
+          "media": 0.07583683119911792,
+          "max": 0.08162666643459492
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.045928955078125,
+          "media": 0.047015380859375,
+          "max": 0.048919677734375
+        },
+        "ocupacao_030": {
+          "min": 0.33465576171875,
+          "media": 0.33653564453125,
+          "max": 0.3387451171875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.036190476190476197,
+          "max": 0.4
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3576190476190476,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 3375,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.999969482421875,
+          "media": 0.999993896484375,
+          "max": 1.0
+        },
+        "maior_distancia_grid": {
+          "min": 0.07222494505632969,
+          "media": 0.07583683119911792,
+          "max": 0.08162666643459492
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.045928955078125,
+          "media": 0.047015380859375,
+          "max": 0.048919677734375
+        },
+        "ocupacao_030": {
+          "min": 0.33465576171875,
+          "media": 0.33653564453125,
+          "max": 0.3387451171875
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.036190476190476197,
+          "max": 0.4
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3576190476190476,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 4096,
+      "distribuicao": "uniforme",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.75,
+          "media": 0.9783333333333334,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6445687413215637,
+          "media": 0.9755955139795939,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.96160888671875,
+          "media": 0.963775634765625,
+          "max": 0.965606689453125
+        },
+        "maior_distancia_grid": {
+          "min": 0.09080839330450198,
+          "media": 0.09490330321611547,
+          "max": 0.09950346308564262
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.1,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.053985595703125,
+          "media": 0.055364990234375,
+          "max": 0.0562744140625
+        },
+        "ocupacao_030": {
+          "min": 0.36181640625,
+          "media": 0.363134765625,
+          "max": 0.363861083984375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3961904761904762,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 4096,
+      "distribuicao": "uniforme",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.75,
+          "media": 0.985,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6824778318405151,
+          "media": 0.9874432226022084,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.991943359375,
+          "media": 0.99315185546875,
+          "max": 0.99456787109375
+        },
+        "maior_distancia_grid": {
+          "min": 0.09080839330450198,
+          "media": 0.09490330321611547,
+          "max": 0.09950346308564262
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.06666666666666667,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.053985595703125,
+          "media": 0.055364990234375,
+          "max": 0.0562744140625
+        },
+        "ocupacao_030": {
+          "min": 0.36181640625,
+          "media": 0.363134765625,
+          "max": 0.363861083984375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3961904761904762,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 4096,
+      "distribuicao": "uniforme",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.9986572265625,
+          "media": 0.9990478515625,
+          "max": 0.999359130859375
+        },
+        "maior_distancia_grid": {
+          "min": 0.09080839330450198,
+          "media": 0.09490330321611547,
+          "max": 0.09950346308564262
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.053985595703125,
+          "media": 0.055364990234375,
+          "max": 0.0562744140625
+        },
+        "ocupacao_030": {
+          "min": 0.36181640625,
+          "media": 0.363134765625,
+          "max": 0.363861083984375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.02095238095238095,
+          "max": 0.2
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3961904761904762,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "N": 4096,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.06,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.6666666666666666,
+          "media": 0.9738888888888889,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.24247297644615173,
+          "media": 0.966664802034696,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.996856689453125,
+          "media": 0.997052001953125,
+          "max": 0.9974365234375
+        },
+        "maior_distancia_grid": {
+          "min": 0.06705156735208409,
+          "media": 0.06906236738241002,
+          "max": 0.071125877691184
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.1,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.05633544921875,
+          "media": 0.05762939453125,
+          "max": 0.058807373046875
+        },
+        "ocupacao_030": {
+          "min": 0.393890380859375,
+          "media": 0.39605712890625,
+          "max": 0.398040771484375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.059206349206349214,
+          "max": 0.5
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3137301587301588,
+          "max": 0.8571428571428571
+        }
+      }
+    },
+    {
+      "N": 4096,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.07,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.999969482421875,
+          "media": 0.999993896484375,
+          "max": 1.0
+        },
+        "maior_distancia_grid": {
+          "min": 0.06705156735208409,
+          "media": 0.06906236738241002,
+          "max": 0.071125877691184
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.05633544921875,
+          "media": 0.05762939453125,
+          "max": 0.058807373046875
+        },
+        "ocupacao_030": {
+          "min": 0.393890380859375,
+          "media": 0.39605712890625,
+          "max": 0.398040771484375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.059206349206349214,
+          "max": 0.5
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3137301587301588,
+          "max": 0.8571428571428571
+        }
+      }
+    },
+    {
+      "N": 4096,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "maior_distancia_grid": {
+          "min": 0.06705156735208409,
+          "media": 0.06906236738241002,
+          "max": 0.071125877691184
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.05633544921875,
+          "media": 0.05762939453125,
+          "max": 0.058807373046875
+        },
+        "ocupacao_030": {
+          "min": 0.393890380859375,
+          "media": 0.39605712890625,
+          "max": 0.398040771484375
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.059206349206349214,
+          "max": 0.5
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.3137301587301588,
+          "max": 0.8571428571428571
+        }
+      }
+    }
+  ],
+  "ustr_recomendacao_condicional": {
+    "ocupacao_015": {
+      "N": 2197,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 1.0,
+          "media": 1.0,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.999237060546875,
+          "media": 0.9994384765625,
+          "max": 0.999603271484375
+        },
+        "maior_distancia_grid": {
+          "min": 0.08514265589015164,
+          "media": 0.08951299540611007,
+          "max": 0.09592348518947907
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.0,
+          "max": 0.0
+        },
+        "ocupacao_015": {
+          "min": 0.02996826171875,
+          "media": 0.03055419921875,
+          "max": 0.03155517578125
+        },
+        "ocupacao_030": {
+          "min": 0.2269287109375,
+          "media": 0.22821044921875,
+          "max": 0.229888916015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.029206349206349205,
+          "max": 0.3333333333333333
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.25563492063492066,
+          "max": 1.0
+        }
+      }
+    },
+    "ocupacao_030": null
+  },
+  "ustr_recomendacao_cobertura_cubo": {
+    "ocupacao_015": {
+      "N": 1728,
+      "distribuicao": "estratificada_aleatoria",
+      "raio": 0.08,
+      "medidas": {
+        "cobertura_centros": {
+          "min": 0.8,
+          "media": 0.98,
+          "max": 1.0
+        },
+        "cobertura_ponderada": {
+          "min": 0.6445687413215637,
+          "media": 0.9827152113119761,
+          "max": 1.0
+        },
+        "cobertura_cubo_total": {
+          "min": 0.994384765625,
+          "media": 0.99517822265625,
+          "max": 0.9964599609375
+        },
+        "maior_distancia_grid": {
+          "min": 0.09411710062691135,
+          "media": 0.09879305219242512,
+          "max": 0.10756155352790893
+        },
+        "novas_Ustr": {
+          "min": 0.0,
+          "media": 0.1,
+          "max": 1.0
+        },
+        "ocupacao_015": {
+          "min": 0.0233154296875,
+          "media": 0.024224853515625,
+          "max": 0.02484130859375
+        },
+        "ocupacao_030": {
+          "min": 0.181182861328125,
+          "media": 0.182574462890625,
+          "max": 0.184967041015625
+        },
+        "picos_dentro_core_015": {
+          "min": 0.0,
+          "media": 0.03404761904761904,
+          "max": 0.2857142857142857
+        },
+        "picos_dentro_core_030": {
+          "min": 0.0,
+          "media": 0.1319047619047619,
+          "max": 0.5714285714285714
+        }
+      }
+    },
+    "ocupacao_030": null
+  }
+}
