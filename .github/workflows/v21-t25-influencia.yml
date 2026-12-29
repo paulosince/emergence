@@ -1,4 +1,4 @@
-name: V21 Ustr S84 ida e volta sem recirculacao
+name: V21 Ustr enlaces territoriais e regressões
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
