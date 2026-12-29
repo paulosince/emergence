@@ -1,0 +1,54 @@
+name: Cubo múltiplo — polivalência
+on:
+  push:
+    branches: [auditoria/cubo-multiplo-polivalencia]
+    paths: ['.github/workflows/cubo-multiplo-polivalencia.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sobreposicao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        obra: [bach, beethoven, vivaldi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cubo-musical-${{ matrix.obra }}
+          path: entrada/cubo-musical-${{ matrix.obra }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 52551534747
+      - run: |
+          python -m pip install numpy==1.26.4 scipy==1.12.0 scikit-image==0.22.0
+          OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python oficial-rust/ensaios/cubo-polivalencia/sobreposicao.py ${{ matrix.obra }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polivalencia-${{ matrix.obra }}
+          path: oficial-rust/ensaios/cubo-polivalencia/resultado-${{ matrix.obra }}.json
+          retention-days: 30
+  uint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test "$(git hash-object oficial-rust/backend/core/src/adam/sdom/integracao.rs)" = "e3ca7e5e4e11f679d7d0b741fd5a544c6264cfad"
+          rustup toolchain install stable --profile minimal
+          mkdir -p resultados-uint
+          rustc +stable --edition=2021 -O oficial-rust/ensaios/cubo-polivalencia/polivalencia.rs -o resultados-uint/ensaio
+          cd resultados-uint
+          ./ensaio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polivalencia-uint
+          path: |
+            resultados-uint/casos-uint.tsv
+            resultados-uint/sumario-uint.csv
+          retention-days: 30
