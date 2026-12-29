@@ -1,0 +1,52 @@
+name: Verificar mapa Ustr e Uint em tela inteira
+on:
+  push:
+    branches: [auditoria/bwv565-estimulo-9-notas]
+    paths:
+      - '.github/workflows/verificar-mapa-ustr.yml'
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Aguardar o GitHub Pages
+        run: |
+          URL=https://paulosince.github.io/emergence/ensaios/bwv565-ustr/
+          for i in $(seq 1 30); do
+            if curl -fsSL "$URL?ver=$i" -o /tmp/page.html && grep -q "Clusters translúcidos e unidades estruturais" /tmp/page.html; then echo "PAGES_OK"; break; fi
+            sleep 10
+          done
+          grep -q "Clusters translúcidos e unidades estruturais" /tmp/page.html
+      - name: Conferir mapa e CORS
+        run: |
+          RAW=https://raw.githubusercontent.com/paulosince/emergence/8318eb01411a02d8cfc74e5afc5d229e0e0f81bb/oficial-rust/ensaios/bwv565-9-notas/analise-ustr-v4/ustr-uint-3d.html
+          curl -fsSL -H 'Origin: https://paulosince.github.io' -D /tmp/headers.txt "$RAW" -o /tmp/data.html
+          grep -i 'access-control-allow-origin: \*' /tmp/headers.txt
+          grep -q 'Plotly.newPlot' /tmp/data.html
+          echo "PLOTLY_OK $(wc -c < /tmp/data.html) bytes"
+      - name: Carregar o mapa em viewport móvel
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+          p.on('pageerror',e=>console.log("pageerror",e.message));
+          await p.goto('https://paulosince.github.io/emergence/ensaios/bwv565-ustr/',{waitUntil:'domcontentloaded'});
+          await p.waitForSelector('#viewer.ready',{timeout:90000});
+          const frame=p.frameLocator('#viewer');
+          await frame.locator('.gl-container canvas').first().waitFor({state:'attached',timeout:90000});
+          const rect=await p.locator('#viewer').boundingBox();
+          if(rect.width<389||rect.height<843)throw Error('mapa não preenche a tela');
+          if(await frame.locator('.legend').count())throw Error('legenda presente');
+          await p.screenshot({path:'/tmp/ustr-mobile.png'});
+          console.log("MOBILE_FULL_MAP_OK",rect);
+          await b.close();
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ustr-mapa-mobile
+          path: /tmp/ustr-mobile.png
