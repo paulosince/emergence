@@ -37,3 +37,14 @@ pub const UINT_LIMIAR_INICIAL_DEN: u64 = 10;
 /// S-80: contribuição inicial de cada incidência por 1 ms; independente da defasagem constitutiva.
 /// Catálogo de calibração inspirado em NB, distinto da janela hebbiana e da refratariedade.
 pub const UINT_DURACAO_CONTRIBUICAO_INICIAL: Duracao = Duracao::de_femtossegundos(1_000_000_000_000);
+
+/// S-82: faixa inicial de protuberâncias da Ustr; geometria sorteada pelo backend e persistida.
+pub const USTR_PROTUBERANCIAS_MIN: u32 = 5;
+pub const USTR_PROTUBERANCIAS_MAX: u32 = 10;
+
+/// S-83: pontas radiais dentro do território, diâmetros do cone truncado em pm.
+pub const USTR_PONTA_DIST_MIN_PM: i64 = 10_000_000;
+pub const USTR_PONTA_DIST_MAX_PM: i64 = 25_000_000;
+pub const USTR_PROTUBERANCIA_BASE_DIAM_PM: i64 = 1_600_000;
+pub const USTR_PROTUBERANCIA_PONTA_DIAM_PM: i64 = 250_000;
+const _: () = assert!(USTR_PONTA_DIST_MAX_PM == USTR_CREATION_RADIUS_PM);
