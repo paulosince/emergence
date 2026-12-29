@@ -780,3 +780,6 @@ Na fala, 41 clusters no total (15 RIL/10 RIP/7 ILN/9 ILP), nenhum par exatamente
 
 
 **18h44 BRT — geometria Ustr e contrato backend/frontend verificados:** [relatório](RESULTADO-USTR-GEOMETRIA.md), runs 52620055548 e 52620255245; [artefato 18187107063](https://github.com/paulosince/emergence/actions/runs/52620255245/artifacts/18187107063). 1.024 geometrias instrumentais, 7.664 protuberâncias, contagens 5–10: 156/180/185/173/175/155. Zero divergências TSV/JSON pelo oráculo Python e JavaScript BigInt; reprodução sem sorteio, inclusive posições acima de 2^53; 44 funções Rust debug/release aprovadas, traços T25/T26 e geometrias idênticos. SHA registro 817a8afae94422b98990691aa1739a73c55ba082b0327bef285bdcc41571c7b5 e JSON 61dbb47581603aac635f7b1e2e27221274bbe9b8060ddeaefd4ea9b25b116639. Front leitor puro, não alteração da cena publicada. Falta integração do armazenamento, geometria física de contato, transporte e dispersão; sem fechar T25/T26 integrais.
+
+
+**18h44 BRT — questão de transporte Ustr:** ao retornar o mesmo sinal de plasticidade via outro caminho/ciclo a uma Ustr que já o retransmitiu, repetir encaminhamento ou não? Distinguir episódios distintos, chegada física e nova emissão; não introduzir guarda de deduplicação ou refratariedade sem decisão. Aguardando resposta.
