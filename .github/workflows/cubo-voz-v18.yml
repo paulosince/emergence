@@ -1,13 +1,17 @@
 name: Cubo magico V18 - voz NeuroMat
 on:
   push:
-    branches: [auditoria/cubo-magico-voz-neuromat]
-    paths: ['.github/workflows/cubo-voz-v18.yml','oficial-rust/ensaios/cubo-magico-musical/cubo_voz_v18.py']
+    branches:
+      - 'auditoria/cubo-magico-voz-neuromat'
   workflow_dispatch:
+concurrency:
+  group: cubo-voz-neuromat
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
   voz:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
