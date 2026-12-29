@@ -1,0 +1,27 @@
+name: Cubo musical — consolidação
+on:
+  push:
+    branches: [auditoria/cubo-magico-violino-piano]
+    paths: ['.github/workflows/cubo-musical-consolidar.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cubo-musical-*
+          path: artefatos
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 52551534747
+      - run: |
+          python oficial-rust/ensaios/cubo-magico-musical/consolidar_musical.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oficial-rust/ensaios/cubo-magico-musical/resultado-*.json
+          git commit -m 'ensaio: consolidar resultados musicais V18'
+          git push origin HEAD:refs/heads/auditoria/cubo-magico-violino-piano
