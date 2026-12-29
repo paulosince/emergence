@@ -1,4 +1,4 @@
-name: V21 T25 T26 R12 e geometria Ustr
+name: V21 geometria Ustr e contrato frontend
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
@@ -31,6 +31,7 @@ jobs:
           python3 oficial-rust/ensaios/t26/oraculo.py evidencias-t25/t26-debug.csv | tee evidencias-t25/t26-oraculo.log
           diff -r evidencias-t25/ustr-debug evidencias-t25/ustr-release
           python3 oficial-rust/ensaios/ustr-geometria/oraculo.py evidencias-t25/ustr-debug | tee evidencias-t25/ustr-oraculo.log
+          node oficial-rust/ensaios/ustr-geometria/observacao.test.mjs evidencias-t25/ustr-debug/observacao.jsonl | tee evidencias-t25/ustr-frontend.log
           sha256sum evidencias-t25/*.csv > evidencias-t25/SHA256SUMS
       - name: Preservar evidências
         if: always()
