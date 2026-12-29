@@ -36,6 +36,23 @@ O desenvolvimento do backend tem **26 frentes R01–R26**; o frontend tem **4 fr
 | R09 | Adam: modelo físico no backend | 🟡 | [Casca estática Rust](backend/core/src/adam/README.md): geometria neutra e metadados de articulação, sem física, movimento ou sensores. O visual do frontend é contabilizado separadamente em F01. |
 | R10 | Otimizações locais | ✅ | [Benchmark Uint](../auditoria/BENCHMARK-UINT-INCREMENTAL.md): até 40,24× contra vetor em perfil de 4.096 entradas ativas com poucas mudanças; vetor vence com oito entradas. Geometria certificada e AABB estudadas. Ganhos locais, não fator tempo real do motor. |
 
+## A.1. Marco intermediário obrigatório — auditoria da integridade das decisões do backend
+
+**Decisão de Paulo, 29/12/2026:** antes da prova científica da V21, garantir que um disparo ou não disparo de uma Uint seja determinado pela dinâmica e pelas regras do modelo, e não por erro computacional (float, overflow ou outros). Essa é a razão para a adoção dos quanta do universo e do Sdom. A escolha do espaço de 1 pm e tempo de 1 fs delimita a realidade discreta do modelo; **não demonstra, por si, correção das operações dentro dela nem suficiência física**. A auditoria não fixa arbitrariamente a escala de magnitude, que ainda requer contrato explícito.
+
+Esta etapa é uma condição de passagem, não um novo fenômeno a obter. Reutiliza T18–T24, T07–T17 e as evidências do novo core; fecha apenas as lacunas da integração. As tarefas IN abaixo não mudam o denominador T01–70 nem o de frentes R.
+
+| ID | Verificação | Estado em 29/12 | Critério de aceite |
+|---|---|---|---|
+| IN01 | Representação dos valores | 🟡 | Identificar a unidade, domínio, tipo, escala e limites de posições, instantes, durações, magnitude e limiar. Testar limites e conversões. Distinguir quantização de entrada e erro aritmético interno. |
+| IN02 | Aritmética exata/certificada da decisão | 🟡 | Comparar a integração, expiração, consumo e ultrapassagem estrita com oráculo independente de referência. Casos imediatamente abaixo, exatamente no limiar e acima, inclusive várias contribuições de origens autorizadas, diferentes ordens e altas magnitudes. Comparar identidades e instantes, não apenas o total. |
+| IN03 | Overflow, underflow e capacidade | 🟡 | Auditar faixa de intermediários e resultado; testar limites de coordenadas, tempo, magnitudes, somas, produtos, conversões e contadores. Nenhum estouro, wraparound, saturação ou arredondamento silencioso pode determinar disparo/ausência de disparo; falha/indeterminação deve ser assinalada antes da decisão e a execução não pode ser classificada como válida. |
+| IN04 | Float e conversões entre grandezas | ⬜ | Inventariar usos de float e pontos de conversão no backend. Se a regra ou cálculo puder alterar uma decisão constitutiva, exigir método exato ou filtro certificado com resolução exata no domínio definido; se dados de entrada não permitirem decidir, documentar a incerteza. Float de apresentação do frontend não participa do backend. |
+| IN05 | Causalidade e ordem | 🟡 | Repetir traços com chegadas/expirações próximas e simultâneas, sem acumular erro de arredondamento, perder prazos, inverter dependência ou usar uma ordem arbitrária de threads como causalidade. Generalizar o contrato local à agenda serial integrada. |
+| IN06 | Auditoria integrada e reprodução | ⏸ | Na revisão candidata, comparar casos de fronteira e cargas representativas no backend completo, com verificador independente e builds/substratos autorizados. Toda divergência atribuível a erro aritmético invalida o aceite do caso; diferenças científicas intencionais exigem decisão registrada. Guardar traços, hashes, domínio verificado e limites; não extrapolar para entradas não avaliadas. |
+
+**Saída exigida:** relatório de integridade numérica com escopo, operações e limites certificados, fronteiras de entrada, política de erros e evidência rastreável. Não significa que a V21 precise produzir representação para ser bem sucedida metodologicamente: significa que seus resultados positivos, negativos ou indeterminados não podem ser confundidos com artefatos numéricos conhecidos. Não trocar correção por tempo real.
+
 ## B. Backend — caminho crítico à primeira representação transdutiva
 
 | ID | Frente | Estado | Critério para avançar |
@@ -76,7 +93,7 @@ Começar instrumentação enquanto o motor cresce, sem antecipar resultado medid
 ## Ordem proposta de trabalho
 
 1. Fechar as decisões que bloqueiam R11, R15, R16 e R17; T25/T26 são o próximo bloco depois de T24. Em paralelo, projetar R12, a agenda causal, e reconciliar ambiente e transdução históricos para R13/R14.
-2. Integrar a cadeia local real, do som à constituição e acesso, com traços; reutilizar provas e módulos existentes, sem repetir bancadas que já foram aceitas no mesmo escopo. Só depois produzir uma primeira campanha integrada sob protocolo aprovado. Atender à proteção do programa antes de qualquer etapa que possa constituir um domínio representacional.
+2. Integrar a cadeia local real, do som à constituição e acesso, com traços; reutilizar provas e módulos existentes, sem repetir bancadas que já foram aceitas no mesmo escopo. Fechar a auditoria intermediária IN01–IN06 no escopo integrado antes da primeira campanha científica oficial, sob protocolo aprovado. Atender à proteção do programa antes de qualquer etapa que possa constituir um domínio representacional.
 3. Medir desde que exista uma carga representativa (R21). Otimizar pelo gargalo com equivalência demonstrada; voltar a testar T58a/b com o motor completo no escopo pertinente.
 4. Preservar o restante de T01–T70, E01–E14 e M01–M08 como programa de verificação/pesquisa, sem prometer que cumprir 70 critérios provará a CLEAR. Não deslocar a prioridade do backend para a estética do frontend ou novas modalidades antes destes dois marcos.
 
