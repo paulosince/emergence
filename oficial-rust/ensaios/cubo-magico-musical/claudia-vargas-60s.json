@@ -1,0 +1,20 @@
+{
+  "status": "candidato a aprovação auditiva; não houve transdução",
+  "palestrante": "Claudia D. Vargas",
+  "titulo": "Learning (and compressing) stochastic sequences of events by the brain",
+  "autor": "CEPID NeuroMat / RIDC NeuroMat",
+  "evento": "8th International Conference on Mathematical Neuroscience (ICMNS 2022)",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Learning_(and_compressing)_stochastic_sequences_of_events_by_the_brain.webm",
+  "source_media": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Learning_%28and_compressing%29_stochastic_sequences_of_events_by_the_brain.webm",
+  "source_date": "2022-07-12",
+  "licenca": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "alteracoes": "extracao de faixa de audio, recorte 120–180s, decodificacao PCM 16-bit sem ganho ou reverb",
+  "start_s": 120,
+  "end_s": 180,
+  "duration_s": 60.0,
+  "sample_rate": 44100,
+  "channels": 1,
+  "sha256": "8c5c4a1454bc638e10b67ba5c9573c23a0645f48856d264c7f99c8671f8f6650",
+  "sha256_fonte_original": "952d39f300e0a5198b3b4831cf79809f3e343a5d6dafacc2b1208881b4338ede"
+}
