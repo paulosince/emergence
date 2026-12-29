@@ -1,0 +1,46 @@
+name: Cubo múltiplo — consolidar
+on:
+  push:
+    branches: [auditoria/cubo-multiplo-polivalencia]
+    paths: ['.github/workflows/consolidar-polivalencia.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: polivalencia-*
+          path: entrada
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 52555967136
+      - run: |
+          cp entrada/polivalencia-bach/resultado-bach.json oficial-rust/ensaios/cubo-polivalencia/
+          cp entrada/polivalencia-beethoven/resultado-beethoven.json oficial-rust/ensaios/cubo-polivalencia/
+          cp entrada/polivalencia-vivaldi/resultado-vivaldi.json oficial-rust/ensaios/cubo-polivalencia/
+          cp entrada/polivalencia-uint/casos-uint.tsv oficial-rust/ensaios/cubo-polivalencia/
+          cp entrada/polivalencia-uint/sumario-uint.csv oficial-rust/ensaios/cubo-polivalencia/
+          python - <<'PY'
+          import json,pathlib,csv
+          H=pathlib.Path("oficial-rust/ensaios/cubo-polivalencia")
+          D={o:json.loads((H/f"resultado-{o}.json").read_text()) for o in ("bach","beethoven","vivaldi")}
+          rs=list(csv.DictReader((H/"sumario-uint.csv").open()))
+          keys=list(rs[0])[4:]
+          def sums(tipo):return {k:sum(int(r[k]) for r in rs if r["tipo"]==tipo) for k in keys}
+          result={"status":"observacional e componente instrumental; não é validação de Sdom integrado","aquisicao_run":52555967136,"obras":D,"uint":{"subconjuntos":sums("subconjuntos"),"sequencial":sums("sequencial")}}
+          (H/"resumo-polivalencia.json").write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n")
+          for name,d in D.items():
+              row=next(r for r in d["resultados"] if r["quantil"]==.75)
+              print("OBRA",name,"total",d["relacoes_janelas_ativas"],"clusters",row["clusters"],"cobertura",row["cobertura_por_numero_mapas"],"uniao",[(x["limiar_jaccard"],x["uniao_candidatas"]) for x in row["uniao"]])
+              for p in row["pares"]:
+                  print("PAR",name,p["mapas"],p["jaccard_cobertura"],p["melhores_pares"][:1])
+          print("UINT",result["uint"])
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oficial-rust/ensaios/cubo-polivalencia/resultado-*.json oficial-rust/ensaios/cubo-polivalencia/casos-uint.tsv oficial-rust/ensaios/cubo-polivalencia/sumario-uint.csv oficial-rust/ensaios/cubo-polivalencia/resumo-polivalencia.json
+          git commit -m 'ensaio: registrar sobreposição de cubos e rastros de polivalência'
+          git push origin HEAD:refs/heads/auditoria/cubo-multiplo-polivalencia
