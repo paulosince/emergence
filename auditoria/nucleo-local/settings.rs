@@ -228,3 +228,8 @@ pub const USTR_CREATION_RADIUS: SpaceUnit = USTR_TERRITORY_DIAMETER / 2;
 pub const USTR_MAX_UINTS: u32 = 8;
 pub const USTR_CAPACITY_TRIALS: [u32; 3] = [4, 8, 14];
 const _: () = assert!(USTR_CREATION_RADIUS == 250_000);
+
+/// [S-77] Refratariedade absoluta inicial do disparo da Uint: 0,7 ms, calibração NB.
+/// Catálogo legado de 1 ns/tick; não confundir com refratariedade do reforço.
+pub const UINT_ABSOLUTE_REFRACTORY_INITIAL: Tick = 700 * US;
+const _: () = assert!(UINT_ABSOLUTE_REFRACTORY_INITIAL == 700_000);
