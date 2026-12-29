@@ -1,0 +1,369 @@
+# Diário de pesquisa e decisões experimentais — EMERGENCE
+
+**Iniciado em 29/12/2026.** Registro cumulativo do programa CLEAR/EMERGENCE.
+Não é um documento de especificação do motor nem substitui o registro de testes
+e artefatos. O objetivo é recuperar, sem repetir trabalho, a cadeia
+**pergunta → hipótese → justificativa → protocolo → resultado → conclusão →
+decisão → questões em aberto**. Resultados nulos, alternativas abandonadas,
+mudanças de posição e limitações devem ser registrados com o mesmo cuidado
+que resultados positivos.
+
+## Convenções de leitura e manutenção
+- **Pergunta (P):** problema que motivou a investigação, com data e contexto.
+- **Hipótese (H):** proposição anterior ao teste ou identificada explicitamente
+  como hipótese posterior aos resultados; não apresentar hipótese como fato.
+- **Método (M):** entradas, versão, alterações permitidas, condições,
+  pressupostos, critérios de comparação e parâmetros do observador.
+- **Resultado (R):** observado e verificável; link para código, run, dados e
+  visualização. Resultados negativos não são apagados.
+- **Interpretação (I):** leitura fundamentada e alternativas concorrentes,
+  distinguindo correlação, possibilidade, equivalência e causalidade.
+- **Decisão (D):** adotada, rejeitada, adiada ou apenas proposta. Indicar
+  quais decisões são do responsável e quais são sugestões.
+- **Pendência (Q):** o que falta testar, medir ou esclarecer. Não converter
+  naturalmente uma hipótese arquitetural em regra oficial sem aprovação.
+- Entradas adicionais devem ser acrescentadas cronologicamente; correções
+  recebem nova entrada apontando a anterior. Links estáveis preferem commits
+  ou runs específicos. Os artefatos brutos de Actions têm retenção limitada
+  (30 dias nas rodadas abaixo); scripts, estímulos, parâmetros, métricas e
+  relatórios permanecem no repositório. Registrar a necessidade de retenção
+  durável dos brutos para evitar reexecuções. Não confundir uma visualização
+  observacional ou ensaio de referência com um experimento oficial do motor.
+
+## Documentos de contexto anteriores
+- [Registro dos testes V20](../REGISTRO-TESTES-V20.md): evidência e escopo da
+  auditoria, diferenças entre versões e ensaios.
+- [Checklist de continuidade Rust](https://github.com/paulosince/emergence/blob/auditoria/checklist-rust-20261229/oficial-rust/CHECKLIST-CONTINUIDADE.md):
+  separação entre backend e frontend, integridade numérica, etapas em aberto.
+- [Etapas experimentais propostas para V21](https://github.com/paulosince/emergence/blob/auditoria/checklist-rust-20261229/oficial-rust/V21-ETAPAS-EXPERIMENTAIS.md):
+  mesma obra, interpretação diferente, obra nova, reutilização, transposição,
+  memória episódica, preparação e acesso endógeno; backend congelado durante
+  as comparações.
+- Referencial metodológico: identificar propriedades constitutivamente
+  relevantes antes de alegar equivalência entre implementações. O
+  EMERGENCE não deve instalar rótulos, resultados ou representações para
+  satisfazer uma expectativa do pesquisador.
+
+---
+
+## 2026-12-29 — E01 · Por que retornar à formação de malha?
+
+**P.** Paulo desejava alcançar a representação transdutiva com utilização
+efetiva perante o referente e processamento próximo do tempo real. A
+migração Rust estava em andamento, com componentes e contratos auditados,
+mas sem experimento integrado oficial que demonstrasse esses objetivos.
+
+**D.** Antes da V21, avaliar integridade dos quanta, temporotopologia e
+aritmética de disparo; nenhum erro de float, overflow ou conversão pode
+decidir silenciosamente se uma Uint dispara. Separar frontend do
+backend. Planejar apresentações sucessivas sem mudanças de código entre
+elas, preservando resultados, inclusive negativos. Quanta no universo
+e Sdom foram propostos pelo responsável precisamente para esse propósito,
+sem presumir que sua mera existência valida precisão operacional.
+
+## E02 · Reconstruir independentemente o “cubo mágico”
+
+**P.** Paulo relatou uma análise prévia de três notas de BWV565 feita com
+Claudinha em 25/12: agrupamentos de propriedades convergentes e
+não convergentes, volumes e centros, buscando uma orientação para
+unidades integradoras. Agora solicitou reprodução independente de nove
+ataques, gerar primeiro o áudio e só após aprovação gerar as incidências
+conforme V18; depois, análise tridimensional de convergências.
+
+**H.** Relações que se repetem em conjuntos de incidências podem fornecer
+pistas para padrões reutilizáveis e hipóteses de organização espacial.
+Não se presume correspondência entre um cluster do observador e uma
+Uint que o sistema constituiu.
+
+**M.** Produzir nove ataques de BWV565 da edição pública de 1867, com
+órgão sintético próprio. V1 soou mecânica e abrupta; o responsável pediu
+rubato, sustain, timbre de órgão e estéreo. V2 ainda não correspondia à
+interpretação esperada; Paulo constatou que estava apegado a uma
+interpretação específica. V3 acelerou a descida; V4 inseriu pausa maior
+antes da quarta nota, Sol sustentado quase unido ao Fá, pausa antes do
+Ré final e sustain. V4 aprovada, 7,5 s, WAV estéreo 48 kHz. Não se
+aplica julgamento estético aos resultados científicos.
+
+**D.** Congelar exclusivamente a V4 aprovada como entrada desta análise;
+não alterar V18 nem a V21. O [estímulo](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/estimulo-v4.json)
+tem tempos e hash registrados, com [renderizador](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/render_v4.py).
+
+## E03 · Primeiro espaço: região, intervalo, atraso binaural
+
+**M.** Entrada estéreo adaptada a 44,1 kHz, pressuposta por V18; conversão
+V18 normal para 48 kHz, erro de ida/volta medido e registrado. Cena original:
+duas fontes a 0,6/1,4 m, pressão de pico RMS de 85 dB SPL pela regra
+V18, sem reflexões adicionais. O modelo preserva fase, reserva e
+refratariedade originais. Arquivar eventos com t, origem, magnitude e
+orelha; confirmar identidade dos blobs do motor.
+
+Eixos:
+1. Região coclear (faixa ERB).
+2. Intervalo entre incidências da mesma origem.
+3. Atraso D–E de pares mutuamente mais próximos da mesma faixa/índice,
+   até ±1 ms. Pareamento analítico, não conexão do Sdom.
+
+Voxel: 1 faixa × 0,1 ms × 0,025 ms; intervalo até 40 ms. Contar origens
+distintas por voxel e eventos separadamente; suavizar o suporte de
+origens e delimitar volumes por máximos locais/watershed no quantil 75
+dos voxels ocupados. Rótulos das notas são usados APENAS para avaliação.
+
+**R.** 20.744.175 incidências: 10.851.996 E, 9.892.179 D. 3.631.494
+pares mútuos ±1 ms. 7.216.490 incidências tinham os três eixos
+utilizáveis (34,79%); não inventamos atraso para as demais. 203.878
+voxels ocupados, 78.832 comuns a pelo menos duas janelas de nota, 451
+às nove. 166 volumes, 6.460.759 incidências dentro deles. Lâminas e
+formas irregulares emergiram no espaço analisado.
+
+**R.** Sobreposição normalizada do suporte de origens: 25,3% entre
+repetições de mesma altura, 17,3% entre alturas diferentes; diferença
++8,0 p.p. Região isolada: 74,9% vs 77,0%, portanto menos favorável
+isoladamente. Lá longo e Ré final atingiram 34,3%, mais que os pares
+de mesma altura. Região × atraso mostrou +8,6 p.p., superior à
+diferença do espaço 3D nessa amostra específica.
+
+**I.** Combinar características pode ajudar a distinguir padrões, mas
+não estabelece invariância da altura. Duração, contexto, ressonância e
+estado da reserva são confundidores. Pico em 5,35 ms próximo do
+intervalo correspondente à taxa sustentada calibrada da V18 (186 Hz,
+aprox. 5,38 ms): hipótese alternativa de efeito do aparato transdutivo,
+não prova causalidade.
+
+**Evidências:** [run V18](https://github.com/paulosince/emergence/actions/runs/52524436211),
+[run volumes](https://github.com/paulosince/emergence/actions/runs/52524765144),
+[run comparação](https://github.com/paulosince/emergence/actions/runs/52525110059),
+[relatório completo](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/RESULTADOS-V18.md).
+
+## E04 · Girar o cubo: trocar um eixo pela magnitude
+
+**P.** “Se fizermos outra seleção de três eixos… será que os discriminantes
+mudam? A organização pode ser mais ‘suitable’ para generalizar, abstrair
+e reutilizar?” Paulo reconheceu o procedimento como seu cubo mágico.
+
+**H.** Combinações diferentes das mesmas propriedades podem favorecer
+diferentes distinções. Uma propriedade que discrimina um evento pode
+precisar ser abstraída para reconhecer aspecto compartilhado.
+
+**M.** Mesmas 7.216.490 incidências, sem nova transdução. Substituir um
+dos eixos pela magnitude repassada (reserva de efeito V18, não
+intensidade acústica), em resoluções 0,01, 0,025 e 0,05. Controle
+reproduziu exatamente a matriz anterior.
+
+**R.** Passo M=0,025:
+| Eixos | Mesma altura | Alturas diferentes |
+|---|---:|---:|
+| Região · intervalo · atraso | 25,29% | 17,25% |
+| Região · intervalo · magnitude | 7,07% | 10,54% |
+| Região · atraso · magnitude | 9,94% | 17,07% |
+| Intervalo · atraso · magnitude | 8,98% | 14,10% |
+
+A tendência se inverteu nas três resoluções. Os dois Lás passaram de
+25,30% para 0,13% ao trocar atraso por magnitude no espaço
+região/intervalo. Magnitude não ficou demonstrada como inútil: pode
+distinguir propriedades do evento, em especial estado/história da
+transdução.
+
+**I.** A relevância de uma propriedade depende da distinção. Não exigir
+uma combinação única de todas as propriedades para representar tudo.
+Não se conclui que o motor deve eliminar magnitude.
+
+**Evidências:** [run](https://github.com/paulosince/emergence/actions/runs/52527460531),
+[relatório](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/CUBO-MAGICO.md).
+
+## E05 · Escolha de eixos e neurobiologia
+
+**P.** Sdom é tridimensional. Paulo sugeriu que precisamos fornecer
+previamente propriedades organizadoras, pois a biologia dispôs de
+longos processos evolutivos. Quais três propriedades para audição?
+
+**H proposta.** Origem tonotópica, intervalo intraorigem e defasagem
+interorigens (não exclusivamente binaural). Magnitude permanece
+integrativa. Propriedades orientam preferências de organização, não
+predefinem conteúdo/malha final.
+
+**Fundamentos NB.** [Leake et al. (2002)](https://pubmed.ncbi.nlm.nih.gov/12012373/)
+encontraram tonotopia antes da audição funcional em gatos, com
+refinamento posterior. [Baumann et al. (2015)](https://doi.org/10.7554/eLife.03256)
+encontraram preferência por modulação temporal aproximadamente
+perpendicular à tonotopia em A1 de macacos. [Oliver et al. (2003)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6740450/)
+não encontraram um mapa simples ponto a ponto de atraso da oliva para
+colículo inferior em gatos. Referências não demonstram equivalência
+entre emissão da V18 e periodicidade biológica.
+
+**D.** Testar terceiro eixo ampliado; não instalar a hipótese antes de
+examinar evidência. [Documento de hipótese e fundamentos](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/HIPOTESE-ORGANIZACAO-AUDITIVA.md).
+
+## E06 · Defasagem entre origens distintas
+
+**M.** Mesmas incidências V18; candidatos amostrados por faixas ±1,4,12,24,
+ambas orelhas, índice relativo de limiar; vizinhos de índice na mesma
+faixa e o par original binaural. Pares mútuos dentro de ±1 ms. A
+defasagem mista é destino menos âncora; o controle original D–E. Não
+é busca exaustiva, nem o pareamento é mecanismo do Sdom.
+
+**R.** 20.540.474 âncoras distintas (99,02% das incidências) e
+132.289.425 relações dirigidas. 339 volumes. Contagem de relações
+não é contagem de incidências independentes (uma âncora participa de
+várias relações). 22.449 voxels nas nove janelas.
+
+| Relação | Mesma altura | Diferentes | Diferença (p.p.) |
+|---|---:|---:|---:|
+| Binaural original | 25,29% | 17,25% | +8,04 |
+| Intra-aural mesma faixa | 39,02% | 38,62% | +0,40 |
+| Intra-aural faixas distintas | 42,52% | 34,64% | +7,89 |
+| Interaural faixas distintas | 42,69% | 33,51% | +9,17 |
+| Todos, misto | 45,09% | 38,07% | +7,02 |
+| Misto nas mesmas âncoras do controle | 38,60% | 30,19% | +8,41 |
+
+**I.** O novo eixo aumentou muito a cobertura de relações candidatas
+e, na mesma amostra, manteve diferença média de discriminação próxima
+com maior sobreposição. O agrupador não demonstrou representação
+autônoma ou reconhecimento. Rótulos de notas, história e duração
+permanecem confundidores.
+
+**Evidências:** [run](https://github.com/paulosince/emergence/actions/runs/52528743706),
+[relatório](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/RESULTADOS-INTERORIGENS.md),
+[comparador 3D](https://paulosince.github.io/emergence/ensaios/bwv565-v18/).
+
+## E07 · Qual a relação entre cluster e Uint?
+
+**P.** Paulo guiou a discussão: “O que é um cluster? Como você forma
+um? Agora… o que é uma Uint (conceitualmente)? Qual a relação entre
+a forma que você criou clusters e uma Uint? Mas as regras são as mesmas”.
+
+**I.** O cluster observacional é agrupamento de observações por
+propriedades próximas. A Uint integra incidências de acordo com suas
+relações físicas, temporais e efeitos; dispara quando a integração
+satisfaz a condição de disparo. O conteúdo de um acesso pode ser
+desvelado pelas aferências efetivamente participantes e pela Uint.
+A semelhança funcional é agrupar através de relações convergentes.
+A equivalência operacional ainda não foi demonstrada: o agrupador
+pode combinar eventos distantíssimos no tempo e usa suavização,
+quantil e watershed que não são regras da PCRT.
+
+**H.** A localização e existência de uma Uint dependem não só da
+convergência mas de uma condição estrutural local. Não converter
+automaticamente 339 volumes em 339 Uints constituídas; os centros
+são candidatos do observador.
+
+## E08 · Ustr precede a Uint: disponibilidade estrutural condiciona agrupamentos
+
+**P.** Paulo propôs semear Ustr aleatoriamente antes de agrupar,
+restringir a criação à proximidade de Ustr e, na ausência de suporte
+local, criar uma Ustr antes da Uint. Pergunta: muda, melhora, piora?
+Qual a relação adicional?
+
+**M.** Mesmo campo de densidade; 256/1.024/4.096 Ustr, raio 4%/6%/8%
+em cinco condições, três sementes. Distâncias no cubo normalizado,
+não coordenadas físicas. Teste da restrição de CENTRO e, separadamente,
+hipótese adicional de restrição de TODO TERRITÓRIO. Nascimento
+adaptativo em regiões sem Ustr, por densidade, não cronologia ainda.
+
+**R.** Raio 6%, média de três sementes:
+| Ustr iniciais | Centros inicialmente possíveis | Ustr novas | Centros após nascimento |
+|---:|---:|---:|---:|
+| 256 | 75,7 | 163 | 339 |
+| 1.024 | 204,7 | 97 | 339 |
+| 4.096 | 328,3 | 13,3 | 339 |
+
+Na regra de centro, os máximos voltam *por construção* com nascimento
+adaptativo ilimitado, sem custo/tempo. A regra de território reduziu
+cobertura: 1.024 Ustr, 66,5% inicial → 84,2% adaptativa. Ustr
+existente pode viabilizar múltiplos centros; não há bijeção imposta.
+
+**R adicional.** Agregar todo suporte em rótulos de cluster reduziu
+o contraste mesma/diferente altura de +7,02 p.p. no nível de voxel
+a +0,044 p.p. no nível de rótulo dos 339 volumes. Com 256 Ustr iniciais
+(centro), caiu a −2,97 p.p. Cobrir relações não equivale a preservar
+as distinções internas.
+
+**I.** A disponibilidade estrutural condiciona a granularidade e
+pode introduzir dependência histórica; não autoriza impor território
+máximo a todas as conexões. A importância da identidade das
+aferências efetivas não pode ser substituída por um rótulo de cluster.
+
+**Q.** Ordem temporal real, custo e duração de nascimento, ocupação
+anatômica, crescimento e integração não incluídos. Testar a
+cronologia de eventos sem fornecer agrupamentos de antemão.
+
+**Evidências:** [run](https://github.com/paulosince/emergence/actions/runs/52531311802),
+[relatório](https://github.com/paulosince/emergence/blob/auditoria/bwv565-estimulo-9-notas/oficial-rust/ensaios/bwv565-9-notas/RESULTADOS-USTR.md).
+
+## E09 · Visualização observacional Ustr/Uint
+
+**P.** Exibir clusters transparentes e Ustr/Uint neles, mapa interativo
+de tela inteira sem legendas sobrepostas.
+
+**R.** 339 volumes transparentes, 339 centros candidatos, 210 Ustr
+usadas (118 iniciais + 92 nascidas, configuração representativa
+1.024, semente 18, raio 6%). 906 Ustr iniciais não usadas não aparecem
+no mapa principal. Marcadores não são Uints/arquitetura oficial;
+anel laranja Ustr existente, roxo Ustr nova, losango branco centro
+candidato. Sem inferir integração real da aparência. [Mapa](https://paulosince.github.io/emergence/ensaios/bwv565-ustr/),
+[run](https://github.com/paulosince/emergence/actions/runs/52532687564).
+
+## E10 · Rotacionar sistematicamente o cubo e estimar a distribuição estrutural
+
+**P. (11h47 BRT)** Paulo solicitou testar combinações de três propriedades
+para a audição, distinguir tom, timbre e frequência, preservar magnitude
+e duração como propriedades do som e identificar os três conjuntos
+de eixos mais promissores. Investigar também quantas Ustr e qual
+distribuição permitem a constituição livre; poucas podem limitar e
+muitas podem eventualmente interferir. Confirmou a interpretação.
+
+**H.** A melhor organização para altura isolada pode não ser a melhor
+para todas as propriedades auditivas; distintas tripletas podem
+preservar diferentes relações. Magnitude repassada na V18 reflete
+reserva e deve ser testada contra nível acústico físico, não
+presumida equivalente. A melhor distribuição inicial de Ustr pode
+ser um compromisso entre disponibilidade local, custo e ocupação,
+porém a ocupação geométrica real não está implementada neste exercício.
+
+**M. congelado antes da análise.** [Aquisição](https://github.com/paulosince/emergence/blob/935ee89b9866f294839de0e05afec1074ade7131/oficial-rust/ensaios/cubo-magico-auditivo/01_aquisicao.py):
+54 sons sintéticos controlados, 3 F0 (220, 330, 440 Hz), 3 espectros
+(seno, harmônicos com fundamental, sem fundamental), 3 níveis
+físicos (65,75,85 dB SPL), duração 0,25/0,55 s. Mesma cena, uma
+fonte próxima, por condição estado inicial V18 novo e ganho físico
+para nível prescrito. Não impor amplitude equivalente a magnitude.
+
+Seis propriedades disponíveis nas incidências: região, intervalo,
+defasagem interorigens, magnitude repassada, recrutamento na janela
+causal de 10 ms, persistência local desde lacuna >25 ms.
+Todas as 20 tripletas, com 16/32/64 bins. Todas as tripletas usam a
+mesma amostra relacional em cada condição. A avaliação do observador
+exclui do treinamento os valores de todas as demais propriedades
+da condição sob teste, para medir discriminação em contexto novo.
+Ranking maximin por acurácia ajustada à chance nas cinco avaliações
+(F0, frequência de senoide, timbre, nível, duração) e três resoluções;
+desempate pela média. Não utilizar conhecimento de rótulos na
+transdução ou feature construction.
+
+A distribuição estrutural será comparada sem rótulos nos três espaços
+mais promissores: sorteio uniforme versus estratificado aleatório,
+seis densidades, cinco sementes, raios de proximidade 6%/8%, e
+ocupação geométrica hipotética de dois raios de corpo. Critério
+condicional explícito: menor N com cobertura mínima ≥95% e
+ocupação máxima ≤5%. Não se trata de dimensão anatômica, não
+determina ótimo físico sem ocupação e crescimento reais.
+
+**Status às 11h54:** aquisição e análise em execução na nuvem.
+[Run aquisição](https://github.com/paulosince/emergence/actions/runs/52545490774);
+[análise pré-especificada](https://github.com/paulosince/emergence/blob/2838de4e022ea87baa55e43628432e74b5ab41eb/oficial-rust/ensaios/cubo-magico-auditivo/02_analise.py).
+Resultados e decisões serão acrescentados após conclusão, sem
+alterar retrospectivamente o protocolo.
+
+## E11 · Registro como contribuição científica
+
+**D (11h52).** Paulo solicitou um diário amplo e permanente de todas as
+perguntas, hipóteses, raciocínios científicos, testes, resultados e
+decisões, para recuperar por que escolhas foram feitas e permitir
+construção do artigo sem reconstruir o caminho. Observou que as
+decisões do cubo mágico podem sustentar novas pesquisas por outros
+autores, ampliando o alcance do programa.
+
+**I.** O protocolo, os resultados nulos e os critérios de comparação
+podem constituir uma contribuição metodológica independente da
+escolha final de eixos. A organização auditiva específica não precisa
+ser generalizada a outras modalidades sem experimentação. Preservar
+a separação explícita entre dados, hipóteses, decisão de engenharia e
+constituição autônoma do Sdom.
