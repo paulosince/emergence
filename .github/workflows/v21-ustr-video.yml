@@ -1,0 +1,28 @@
+name: V21 video deformacao direcional Ustr
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-video.yml']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install Pillow
+      - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/video.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: USTR-deformacao-direcional-video
+          path: ustr-video/
+      - name: Preservar vídeo na branch de auditoria
+        run: |
+          mkdir -p oficial-rust/ensaios/ustr-rosa-ventos/midia
+          cp ustr-video/USTR-deformacao-direcional.mp4 ustr-video/geometria.json ustr-video/quadro-235.png oficial-rust/ensaios/ustr-rosa-ventos/midia/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add oficial-rust/ensaios/ustr-rosa-ventos/midia/
+          git commit -m "visual: salvar animação geométrica Ustr"
+          git push origin HEAD:auditoria/v21-t25-influencia
