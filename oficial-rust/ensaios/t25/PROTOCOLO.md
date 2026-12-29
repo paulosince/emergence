@@ -1,0 +1,13 @@
+# T25 · Primeiro recorte — envelope de influência causal
+**Protocolo prévio à execução, 29/12/2026.** Branch isolada. T25 não é um ensaio científico da V21.
+
+## Contrato
+Uma caixa de influência é envelope conservador de busca, não presença, contato, conexão, nem entrega. Origem efetiva no instante de emissão; antes desse instante a emissão não existe. Após ele, uma velocidade superior comprovada permite expandir a caixa pelo alcance inteiro. Um candidato pode estar dentro da caixa sem estar fisicamente atingido: a entrega exige o mecanismo e trajeto local apropriados. Nem a sobreposição nem o registro de ligação Ustr–Ustr apagam o atraso. Para trajetos compostos, as dependências e atrasos de cada trecho pertencem ao transportador e à agenda causal (R12). Ausência de limite comprovado implica não excluir por um raio inventado; o tempo de vida de uma marca é distinto do horizonte de propagação. Não adotamos um limite espacial para dispersão de partículas enquanto seu alcance não estiver definido.
+
+No universo oficial, S-36 = 60 µm/s = 3/50.000.000 pm/fs; S-74 = 0,37 m/s = 37/100.000 pm/fs. Para distância axial mínima entre AABBs d, o atraso mínimo de busca é ceil(d/v); para horizonte dt, o alcance em pontos inteiros é floor(v*dt). L-infinito é limite inferior, não distância física de trajeto. A comparação opera sobre coordenadas discretas já aceitas, não certifica quantização de entrada; região de incerteza deve ser representada conservadoramente. Se o envelope não for representável, emitir erro; não cortar ou saturar silenciosamente. Limite desconhecido não significa velocidade infinita.
+
+## Casos de aceite do recorte
+- Reuso da grade 1 pm/1 fs. Fronteira antes/igual/depois para S-36 e S-74; nenhuma chegada atribuída pelo envelope; expansão tridimensional, separação, diagonal conservadora, não excluir alcance desconhecido, nunca antes da emissão.
+- Capacidade: entradas inválidas e overflow explícitos, sem mutação, sem wraparound. Operar com extremos i64 e decompor produtos evitando overflow intermediário.
+- 4096 casos de caixas, duas taxas e horizontes de fronteira, dados brutos CSV; oráculo independente Python Fraction compara distância axial e chegada esférica possível por distância euclidiana exata ao quadrado. Nenhum falso negativo; medir extra conservador sem rejeitá-lo. Debug/release com overflow checks e igualdade de traços.
+- Não executar Adam nem constituir domínio; não rodar V21. O recorte não fecha o T25 completo até a integração com agenda de sinais, mecanismos de dispersão e verificação de dependências locais. T26 índice espacial e T30 localidade também não são aprovados por esta bancada.
