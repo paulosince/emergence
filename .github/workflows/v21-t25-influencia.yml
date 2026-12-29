@@ -1,4 +1,4 @@
-name: V21 T25 e T26 integridade espacial
+name: V21 T25 T26 e agenda causal R12
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
