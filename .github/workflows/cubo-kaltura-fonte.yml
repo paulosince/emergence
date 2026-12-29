@@ -1,0 +1,32 @@
+name: Cubo — fonte SDG Academy Library
+on:
+  push:
+    branches: [auditoria/cubo-magico-fala-seth]
+    paths: ['.github/workflows/cubo-kaltura-fonte.yml']
+permissions:
+  contents: read
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import requests,re,json
+          base="https://cdnapisec.kaltura.com/p/2491112/sp/249111200/playManifest/entryId/1_63c0n504"
+          for u in (base+"/format/download/protocol/https/flavorParamIds/0",base+"/format/applehttp/protocol/https"):
+              r=requests.head(u,allow_redirects=True,timeout=25)
+              print("MEDIA_HEAD",r.status_code,r.headers.get("content-type"),r.headers.get("content-length"),r.url.split("?")[0][:240])
+          api="https://www.kaltura.com/api_v3/service/caption_captionasset/action/list"
+          p=requests.get(api,params={"filter:entryIdEqual":"1_63c0n504","format":"1"},timeout=20)
+          print("CAPTIONS",p.status_code)
+          try:
+              d=p.json()
+              print({k:v for k,v in d.items() if k!="objects"})
+              print([(x.get("id"),x.get("language"),x.get("label"),x.get("format")) for x in d.get("objects",[])])
+          except Exception:print(p.text[:300])
+          u="https://sdgacademylibrary.mediaspace.kaltura.com/media/Conversation%2Bwith%2BAnil%2BSeth%2C%2BBeing%2BYou/1_63c0n504/123653171"
+          r=requests.get(u,timeout=25)
+          print("DOWNLOAD_TAB",len(re.findall(r'download',r.text,re.I)))
+          for patt in [r'captionAssetId.{0,30}',r'caption_asset.{0,60}',r'captionAsset.{0,100}',r'\b1_[a-z0-9]{8}\b']:
+              print("METADATA",patt,re.findall(patt,r.text,re.I)[:20])
+          PY
