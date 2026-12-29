@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m pip install Pillow
+      - run: python3 -m pip install Pillow imageio-ffmpeg
       - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/video.py
       - uses: actions/upload-artifact@v4
         with:
