@@ -1,0 +1,44 @@
+name: Cubo mágico auditivo — ranking e distribuição estrutural
+on:
+  push:
+    branches: [auditoria/cubo-magico-calibracao-auditiva]
+    paths:
+      - '.github/workflows/cubo-auditivo-analise.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.12.0 scikit-image==0.23.2 matplotlib==3.9.2
+      - name: Aguardar a aquisição independente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch 52545490774 --exit-status --interval 15
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cubo-auditivo-shard-*
+          run-id: 52545490774
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: oficial-rust/ensaios/cubo-magico-auditivo/aquisicao
+      - run: python oficial-rust/ensaios/cubo-magico-auditivo/02_analise.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cubo-auditivo-resultados-54
+          path: oficial-rust/ensaios/cubo-magico-auditivo/resultado/
+          retention-days: 30
+      - name: Publicar resultados e gráficos no branch de auditoria
+        run: |
+          DIR=oficial-rust/ensaios/cubo-magico-auditivo/resultado
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$DIR/"*.json "$DIR/"*.png
+          git commit -m 'ensaio: ranking de eixos e cobertura versus ocupacao Ustr'
+          git push origin HEAD:refs/heads/auditoria/cubo-magico-calibracao-auditiva
