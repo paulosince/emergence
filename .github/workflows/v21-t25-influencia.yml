@@ -1,4 +1,4 @@
-name: V21 Ustr enlaces territoriais e regressões
+name: V21 S85 território somente filtro de candidatos
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
