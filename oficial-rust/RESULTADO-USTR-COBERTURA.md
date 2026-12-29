@@ -56,3 +56,36 @@ Caixa periódica de 150 µm de lado, instrumental (não núcleo coclear). 16.000
 ## Resultado
 
 Nenhuma combinação testada atingiu cobertura amostral completa e grau máximo ≤12 simultaneamente. Melhor cobertura média com grau máximo ≤12: distância mínima 40 µm, diâmetro 60 µm, 89,0%, pior 86,933%, grau máximo 12. Fixando 40 µm e aumentando diâmetro para 70/80 µm: 98,852%/99,995%, grau máximo 18/24, respectivamente. Diâmetro maior corrobora hipótese de fechamento de lacunas para centros fixos, mas não a suficiência dessa medida para capacidade de conexão. Cobertura amostral 100% não garante cobertura contínua; limites conservadores explicitados. Não concluir impossibilidade universal, nem escolher parâmetros oficiais por esta bancada. O próximo ensaio compara partição observacional dos mesmos centros, com testemunhos de face racionais e sem afirmar ausência de faces estreitas.
+
+## Comparação: territórios poligonais tipo espuma (Voronoi)
+
+[Run 52627691763](https://github.com/paulosince/emergence/actions/runs/52627691763), revisão 9bb2b0e8a6b7dce70875ee613a2fed4e21bdc616. Reexecução sem NumPy reproduziu os 168 resultados agregados exatamente (42 resumos idênticos); adicionalmente, para os mesmos 24 conjuntos de centros, atribuiu pontos amostrais ao centro mais próximo por comparação inteira. Faces candidatas nas arestas entre amostras de rótulos distintos: interseção racional da aresta com a bissetriz de dois centros e confirmação de que ambos estão empatados e estritamente mais próximos que qualquer terceiro centro, com periodicidade exata. Certifica adjacência de células por uma região relativa aberta da face; não prova inexistência das faces não observadas. Grau contado por vizinhos distintos, limite inferior. Não há modelo de tensão superficial, Laguerre ponderado, fronteiras biológicas ou rede física constituída.
+
+| Distância mínima µm | Semente | Ustrs | Faces certificadas (pares) | Grau máx. inferior | Ustrs >12 comprovadas |
+|---:|---:|---:|---:|---:|---:|
+| 35 | 1701 | 51 | 360 | 18 | 43 |
+| 35 | 1702 | 52 | 366 | 18 | 43 |
+| 35 | 1703 | 53 | 369 | 19 | 41 |
+| 35 | 1704 | 53 | 375 | 19 | 43 |
+| 40 | 1701 | 37 | 260 | 17 | 28 |
+| 40 | 1702 | 34 | 242 | 17 | 29 |
+| 40 | 1703 | 35 | 245 | 17 | 30 |
+| 40 | 1704 | 33 | 228 | 20 | 24 |
+| 45 | 1701 | 25 | 172 | 16 | 20 |
+| 45 | 1702 | 26 | 180 | 19 | 20 |
+| 45 | 1703 | 25 | 178 | 17 | 25 |
+| 45 | 1704 | 24 | 168 | 17 | 20 |
+| 50 | 1701 | 20 | 133 | 15 | 17 |
+| 50 | 1702 | 17 | 104 | 14 | 6 |
+| 50 | 1703 | 20 | 134 | 15 | 17 |
+| 50 | 1704 | 19 | 126 | 16 | 13 |
+| 55 | 1701 | 11 | 51 | 10 | 0 |
+| 55 | 1702 | 13 | 71 | 12 | 0 |
+| 55 | 1703 | 13 | 70 | 12 | 0 |
+| 55 | 1704 | 13 | 70 | 12 | 0 |
+| 60 | 1701 | 9 | 36 | 8 | 0 |
+| 60 | 1702 | 11 | 53 | 10 | 0 |
+| 60 | 1703 | 9 | 36 | 8 | 0 |
+| 60 | 1704 | 11 | 53 | 10 | 0 |
+
+Para separações 35–50 µm, 419 de 524 Ustrs tinham comprovadamente mais de 12 vizinhas por faces (79,96%); uma atingiu pelo menos 20. As separações 55–60 µm têm apenas 9–13 centros na caixa periódica, o que limita artificialmente o número de vizinhos distintos; ausência de saturação nessas amostras não é demonstração de capacidade numa malha extensa. Geometria de Voronoi preenche o espaço por definição, mas não encurta a distância para um centro de Ustr ou prova alcance de sinal, capacidade de suporte ou possibilidade geométrica de conectar todas as faces. Esta comparação não é uma espuma física relaxada, apenas aproximação poligonal. Recomendação: distinguir cobertura e conectividade material, ou reconsiderar a cardinalidade/ramificação das protuberâncias antes de congelar V21. Nenhuma decisão oficial tomada.
