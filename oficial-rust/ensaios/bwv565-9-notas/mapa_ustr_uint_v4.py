@@ -79,12 +79,11 @@ fig.add_trace(go.Scatter3d(x=xx,y=yy,z=zz,mode="lines",line=dict(color="#d6e5e9"
 custom=np.column_stack([np.arange(1,340),assignment+1,dist,[r["densidade_max"] for r in rows]])
 fig.add_trace(go.Scatter3d(x=P[:,0],y=P[:,1],z=P[:,2],mode="markers",marker=dict(size=3.7,color="#E5FFFC",symbol="diamond",opacity=1),
  name="Uint candidatas (339)",customdata=custom,hovertemplate="Centro %{customdata[0]:.0f}<br>Ustr mais próxima %{customdata[1]:.0f}<br>Distância normalizada %{customdata[2]:.4f}<br>Densidade %{customdata[3]:.1f}<extra></extra>"))
-fig.update_layout(title="Clusters transparentes · Ustr e Uint candidatas",template="plotly_dark",paper_bgcolor="#091321",
- legend=dict(orientation="h",x=0,y=-.06,font=dict(size=11)),margin=dict(l=0,r=0,b=60,t=45),
- scene=dict(xaxis_title="Região coclear (faixa ERB)",yaxis_title="Intervalo intraorigem (ms)",zaxis_title="Defasagem interorigens (ms)",
+fig.update_layout(template="plotly_dark",paper_bgcolor="#091321",showlegend=False,hovermode=False,margin=dict(l=0,r=0,b=0,t=0),
+ scene=dict(xaxis=dict(title="",showticklabels=False,gridcolor="#243949"),yaxis=dict(title="",showticklabels=False,gridcolor="#243949"),zaxis=dict(title="",showticklabels=False,gridcolor="#243949"),
  aspectmode="manual",aspectratio=dict(x=1.1,y=1.15,z=.9),camera=dict(eye=dict(x=1.5,y=-1.7,z=1.25)),
  xaxis_range=[1,64],yaxis_range=[0,max(12,float(P[:,1].max()+1))],zaxis_range=[-1,1]))
-fig.write_html(out/"ustr-uint-3d.html",include_plotlyjs=True,config={"responsive":True,"displaylogo":False})
+fig.write_html(out/"ustr-uint-3d.html",include_plotlyjs=True,config={"responsive":True,"displaylogo":False,"displayModeBar":False})
 # Prévia estática com todos os centros e Ustr usadas, as 16 maiores superfícies.
 fig2=plt.figure(figsize=(15,10),facecolor="#091321")
 ax=fig2.add_subplot(111,projection="3d",facecolor="#091321")
