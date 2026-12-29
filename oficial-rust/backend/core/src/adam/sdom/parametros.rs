@@ -16,3 +16,11 @@ pub const UPRO_DIAMETRO_INICIAL_PM: i64 = 800_000;
 pub const UPRO_DIAMETRO_MINIMO_PM: i64 = 200_000;
 pub const USTR_DIAMETRO_PM: i64 = 8_000_000;
 pub const USTR_TERRITORIO_DIAMETRO_PM: i64 = 50_000_000;
+
+/// S-75: raio de criação derivado de S-62; 25 µm = 25.000.000 pm.
+pub const USTR_CREATION_RADIUS_PM: i64 = USTR_TERRITORIO_DIAMETRO_PM / 2;
+/// S-76: parâmetro de calibração NB, não teto biológico universal.
+pub const USTR_MAX_UINTS: u32 = 8;
+/// Alternativas para teste de impacto; não alteram o valor padrão.
+pub const USTR_CAPACITY_TRIALS: [u32; 3] = [4, 8, 14];
+const _: () = assert!(USTR_CREATION_RADIUS_PM == 25_000_000);
