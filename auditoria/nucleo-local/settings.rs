@@ -242,3 +242,7 @@ pub const UINT_INITIAL_THRESHOLD_DEN: u64 = 10;
 /// Independente da defasagem constitutiva, na grade LEGADA de 1 ns/tick.
 pub const UINT_INITIAL_CONTRIBUTION_DURATION: Tick = MS;
 const _: () = assert!(UINT_INITIAL_CONTRIBUTION_DURATION == 1_000_000);
+
+/// [S-82] Número inicial de protuberâncias, sorteado e registrado pelo backend.
+pub const USTR_PROTRUSIONS_MIN: u32 = 5;
+pub const USTR_PROTRUSIONS_MAX: u32 = 10;
