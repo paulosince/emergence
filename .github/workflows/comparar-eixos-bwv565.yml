@@ -1,0 +1,34 @@
+name: BWV565 — cubo mágico, quatro combinações de eixos
+on:
+  push:
+    branches: [auditoria/bwv565-estimulo-9-notas]
+    paths:
+      - '.github/workflows/comparar-eixos-bwv565.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 matplotlib==3.9.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: bwv565-v4-v18-incidencias
+          run-id: 52524436211
+          github-token: ${{ github.token }}
+          path: oficial-rust/ensaios/bwv565-9-notas/resultado-v4
+      - run: python oficial-rust/ensaios/bwv565-9-notas/comparar_eixos_v4.py
+      - name: Publicar comparação no branch isolado
+        run: |
+          DIR=oficial-rust/ensaios/bwv565-9-notas/analise-v4
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$DIR/comparacao-eixos.json" "$DIR/comparacao-eixos.png"
+          git commit -m 'ensaio: comparar eixos do cubo magico com magnitude'
+          git push origin HEAD:refs/heads/auditoria/bwv565-estimulo-9-notas
