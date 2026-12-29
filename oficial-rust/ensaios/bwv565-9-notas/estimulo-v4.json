@@ -1,0 +1,92 @@
+{
+  "status": "candidato v4 para aprovação auditiva; nenhuma incidência gerada",
+  "fonte": "J. S. Bach, BWV 565, Bach-Gesellschaft-Ausgabe XV, Wilhelm Rust, 1867, p. 267",
+  "partitura": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1780",
+  "render": "órgão aditivo de seis registros; rubato e envelopes cúbicos; cauda estéreo sintética; original seco separado",
+  "sample_rate_hz": 48000,
+  "canais": 2,
+  "pcm_bits": 16,
+  "duration_s": 7.5,
+  "referencia_hz": 440,
+  "eventos": [
+    {
+      "ordem": 1,
+      "nota": "A",
+      "midi_superior": 81,
+      "midi_inferior": 69,
+      "inicio_s": 0.0,
+      "duracao_s": 0.145
+    },
+    {
+      "ordem": 2,
+      "nota": "G",
+      "midi_superior": 79,
+      "midi_inferior": 67,
+      "inicio_s": 0.152,
+      "duracao_s": 0.097
+    },
+    {
+      "ordem": 3,
+      "nota": "A",
+      "midi_superior": 81,
+      "midi_inferior": 69,
+      "inicio_s": 0.252,
+      "duracao_s": 1.46
+    },
+    {
+      "ordem": 4,
+      "nota": "G",
+      "midi_superior": 79,
+      "midi_inferior": 67,
+      "inicio_s": 2.79,
+      "duracao_s": 0.286
+    },
+    {
+      "ordem": 5,
+      "nota": "F",
+      "midi_superior": 77,
+      "midi_inferior": 65,
+      "inicio_s": 3.08,
+      "duracao_s": 0.084
+    },
+    {
+      "ordem": 6,
+      "nota": "E",
+      "midi_superior": 76,
+      "midi_inferior": 64,
+      "inicio_s": 3.167,
+      "duracao_s": 0.068
+    },
+    {
+      "ordem": 7,
+      "nota": "D",
+      "midi_superior": 74,
+      "midi_inferior": 62,
+      "inicio_s": 3.238,
+      "duracao_s": 0.072
+    },
+    {
+      "ordem": 8,
+      "nota": "C#",
+      "midi_superior": 73,
+      "midi_inferior": 61,
+      "inicio_s": 3.313,
+      "duracao_s": 0.106
+    },
+    {
+      "ordem": 9,
+      "nota": "D",
+      "midi_superior": 74,
+      "midi_inferior": 62,
+      "inicio_s": 3.65,
+      "duracao_s": 1.15
+    }
+  ],
+  "sha256": {
+    "estereo": "980d3470f1126276b9612c0383db948fbdc2a601a4ad97fd020d28ca34f9f65a",
+    "seco": "7bf61d0f2f08508d6bd8ee7342e5e89d44140eb5faf18a1b84f7f3c8c02d8685"
+  },
+  "reverb_rt60_nominal_s": 2.25,
+  "normalizacao_compartilhada": 0.3247337951869286,
+  "rms_diferenca_estereo": 0.08581413706368045
+}
