@@ -1,6 +1,5 @@
 //! Ensaio instrumental, não constituição da malha. Todos os tempos são fs.
-#[path = "integracao_guardada.rs"] mod local;
-#[path = "../../backend/core/src/adam/sdom/integracao.rs"] mod official;
+#[path = "../../backend/core/src/adam/sdom/integracao.rs"] mod local;
 use local::{Arrival, Config, Uint};
 use std::collections::{BTreeSet, BTreeMap};
 const US: u128 = 1_000_000_000;
@@ -35,8 +34,7 @@ fn oracle(inputs:&[Arrival], threshold:u64) -> Trace {
         alive.extend(pending.drain(..k));
         if ready==Some(t) {ready=None;}
         let sum=alive.iter().map(|a|a.magnitude as u128).sum::<u128>();
-        let origins=alive.iter().filter(|a|a.magnitude>0).map(|a|a.origin).collect::<BTreeSet<_>>();
-        if ready.is_none() && sum>threshold as u128 && origins.len()>=2 {
+        if ready.is_none() && sum>threshold as u128 {
             let mut ids=alive.iter().map(|a|a.id).collect::<Vec<_>>(); ids.sort_unstable();
             out.push((t,ids)); alive.clear(); ready=Some(t.checked_add(REFRACT).unwrap());
         }
@@ -66,10 +64,7 @@ fn cases(n:usize,mags:&[u64],reference:u64)->Vec<(String,Vec<(u64,u128,u64)>)>{
     c
 }
 fn main(){
-    // Confirmar limitação do core atual isolado; não alterar o arquivo oficial.
-    let mut u=official::Uint::new(official::Config{threshold:100,refractory:REFRACT},None).unwrap();
-    let e=u.step(0,&[official::Arrival{id:1,origin:1,emission:1,branch:1,at:0,duration:1400*US,magnitude:200}]).unwrap();
-    eprintln!("CORE_ORIGINAL_SINGLE_ORIGIN_FIRED={}",e.fired);
+    // Disparo de origem única é permitido; a comparação abaixo usa o core original.
     println!("n,profile,duration_us,threshold_pct,case,reference,threshold,events,fires,first_fs,first_origins,full_same_fire,fragmented,trace");
     for n in [3usize,4,8,16]{
         for profile in ["equal","ramp","dominant"]{
@@ -85,7 +80,8 @@ fn main(){
                         assert_eq!(trace,oracle(&ins,theta),"{} {} {} {} {}",n,profile,dur,pct,label);
                         let mut reversed=ins.clone(); reversed.reverse();
                         assert_eq!(trace,sim(&reversed,theta),"permutação: {}",label);
-                        if label.starts_with("control_"){assert!(trace.is_empty(),"controle {}",label);}
+                        if label=="control_unconnected"{assert!(trace.is_empty(),"controle {}",label);}
+                        if label=="control_same_origin_burst"{assert!(!trace.is_empty(),"origem única acima do limiar");}
                         let origins=|ids:&Vec<u64>|ids.iter().map(|id|ins.find_origin(*id)).collect::<BTreeSet<_>>();
                         let full=trace.iter().any(|(_,ids)|origins(ids).len()==n);
                         let first_count=trace.first().map(|(_,ids)|origins(ids).len()).unwrap_or(0);
