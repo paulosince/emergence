@@ -1,0 +1,16 @@
+name: V21 bancada geometrica insercao Ustr
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-insercao.yml']
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/insercao.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-insercao
+          path: evidencias-insercao/
