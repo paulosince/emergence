@@ -3,7 +3,7 @@ on:
   push:
     branches: [auditoria/bwv565-estimulo-9-notas]
     paths:
-      - 'oficial-rust/ensaios/bwv565-9-notas/render_v2.py'
+      - 'oficial-rust/ensaios/bwv565-9-notas/render_v3.py'
       - '.github/workflows/render-bwv565-9-notas.yml'
   workflow_dispatch:
 permissions:
@@ -15,22 +15,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Renderizar órgão estéreo com rubato e ressonância
-        run: python3 oficial-rust/ensaios/bwv565-9-notas/render_v2.py
+        run: python3 oficial-rust/ensaios/bwv565-9-notas/render_v3.py
       - name: Conferir formato e canais
         run: |
-          python3 -c 'import wave; w=wave.open("oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas-v2-estereo.wav"); print(w.getparams()); assert w.getframerate()==48000 and w.getnchannels()==2 and abs(w.getnframes()/48000-6.35)<1e-6'
+          python3 -c 'import wave; w=wave.open("oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas-v3-estereo.wav"); print(w.getparams()); assert w.getframerate()==48000 and w.getnchannels()==2 and abs(w.getnframes()/48000-6.35)<1e-6'
       - name: Publicar somente os arquivos do estímulo no branch isolado
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas-v2-*.wav oficial-rust/ensaios/bwv565-9-notas/estimulo-v2.json
+          git add oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas-v3-*.wav oficial-rust/ensaios/bwv565-9-notas/estimulo-v3.json
           if ! git diff --cached --quiet; then
-            git commit -m 'ensaio: candidato BWV565 v2 estereo; sem transducao'
+            git commit -m 'ensaio: candidato BWV565 v3 estereo; sem transducao'
             git push origin HEAD:refs/heads/auditoria/bwv565-estimulo-9-notas
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: bwv565-9-notas-candidato-v2
+          name: bwv565-9-notas-candidato-v3
           path: |
-            oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas-v2-*.wav
-            oficial-rust/ensaios/bwv565-9-notas/estimulo-v2.json
+            oficial-rust/ensaios/bwv565-9-notas/bwv565-9-notas-v3-*.wav
+            oficial-rust/ensaios/bwv565-9-notas/estimulo-v3.json
