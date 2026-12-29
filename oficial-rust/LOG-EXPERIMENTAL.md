@@ -637,3 +637,18 @@ Na fala, 41 clusters no total (15 RIL/10 RIP/7 ILN/9 ILP), nenhum par exatamente
 **R — Ustr.** 1.728 Ustr estratificadas com cinco sementes, raio normalizado de suporte 0,08: cobertura de 100% dos máximos nos quatro mapas, nenhum nascimento adicional no proxy; domínio 99,44–99,65%, ocupação proxy 2,33–2,48%. Com 2.197, domínio 99,92–99,96%, ocupação 3,00–3,16%; também 100% dos máximos. Não são números anatômicos nem demonstram ausência de interferência física ou dinâmica de constituição.
 
 **C.** A fala apoia complementaridade dos espaços e a oportunidade de reaproveitamento de origens, e apresenta o maior ganho de cobertura analítica entre os quatro estímulos (inclusive comparado ao melhor mapa isolado). Contudo a união de conjuntos aumenta cobertura mecanicamente; ganhos em discriminação, invariância e custo precisam de testes comparativos com orçamento equiparado e dados fora da amostra. O RIL é candidato de referência, não vencedor absoluto de todas as propriedades. A voz é um único trecho mono replicado em ambas as fontes da cena; variedade de locutores, fonemas, ruído, controle de fonte e repetição requerem estudo posterior. Próxima hipótese: RIL sozinho versus RIL+ILP e quatro mapas; medir discriminação, retenção de relações nas variações, interferências e carga estrutural, sem instalar rótulos no motor. Nenhuma conclusão de reconhecimento de fala, constituição de entidade ou V21 oficial.
+
+
+### E23 — 29/12/2026, 13h30 BRT | Da discriminação acústica à linguagem
+
+**Hipótese prospectiva de Paulo (formulação original, antes de eventual busca bibliográfica):**
+
+> Se a organização das representações consegue identificar as notas e consegue identificar os timbres e deixa a duração e a intensidade como propriedades, ele vai conseguir posteriormente identificar (É uma hipótese minha) os fonemas.
+>
+> E somando previsão do campo representacional, deve “prever” (como GPTs fazem, **em certa medida**) uma palavra. A próxima, e por aí vai.
+>
+> Ao relacionar palavras a outras representações “grounded”, a expectativa é de aprendizado de linguagem
+
+**Encadeamento proposto, ainda não demonstrado:** diferenciação de propriedades acústicas e constituição de relações auditivas → generalização fonêmica entre realizações → constituição de relações temporais de sequências fonêmicas e palavras → preparação de campos representacionais e eventual acesso endógeno antecipatório → relação das estruturas sonoras com representações ancoradas em outros referentes e aprendizado de linguagem. A analogia com GPT é limitada à antecipação contextual de continuidades; não pressupõe equivalência entre previsão estatística de tokens e acesso efetivo ou grounding na CLEAR. O EMERGENCE não deve instalar rótulos fonêmicos, léxico, palavras ou um preditor externo no Sdom para obter o resultado. O observador pode usar anotações independentes como teste, não como alvo de constituição. A V21 é uma etapa de verificação de constituição e reutilização perante o referente, não demonstração de linguagem.
+
+**Cuidado metodológico:** testar quais propriedades podem variar sem mudança de identidade e quais tornam-se discriminantes em outros contextos; não fixar universalmente uma propriedade como não discriminante. Contrastar falantes, velocidades, intensidade, contexto, coarticulação, sequências novas e recorrentes. Distinguir preparação sub-limiar, acesso endógeno antes de evidência transdutiva, reconhecimento efetivo diante de referente e ancoragem relacional ulterior. Não interpretar cobertura observacional de mapas como reconhecimento fonêmico. Resultados prévios E16–E22 apoiam complementaridade de medidas, não esta cadeia completa.
