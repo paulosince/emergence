@@ -79,7 +79,8 @@ for a_um,j_um,s in [(F("50.890706"),0,1701),(F(42),F("0.5"),1701),(F(40),1,1701)
                 cnt["contact_axes"]+=1
                 dl=[dot(sub(x,y),sub(x,y)) for x,y in [(pa,(0,0,0)),(pa,c),(pb,c),(pb,d)]]
                 lengths=[ceil_sqrt_frac(x) for x in dl];min_len=min(min_len,*lengths);max_len=max(max_len,*lengths)
-                sm=min(dot(sub(c,tuple(sites[k][l]+sh[l]*L-sites[i][l] for l in range(3))),sub(c,tuple(sites[k][l]+sh[l]*L-sites[i][l] for l in range(3)))) for k in range(len(sites)) for sh in product((-1,0,1),repeat=3))
+                cg=tuple((sites[i][k]+int(c[k]))%L for k in range(3))
+                sm=min(sum(min(abs(x-y),L-abs(x-y))**2 for x,y in zip(cg,p)) for p in sites)
                 min_soma=min(min_soma,ceil_sqrt_frac(sm))
                 if sm>=(8*UM)**2:cnt["soma_clear"]+=1
                 if all((10*UM)**2<=x<=(25*UM)**2 for x in dl):cnt["length10_25"]+=1
