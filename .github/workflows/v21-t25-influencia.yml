@@ -1,0 +1,36 @@
+name: V21 T25 envelope causal
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-t25-influencia.yml','oficial-rust/backend/core/**','oficial-rust/ensaios/t25/**']
+permissions:
+  contents: read
+jobs:
+  t25:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar rastreabilidade
+        run: |
+          mkdir -p evidencias-t25
+          git rev-parse HEAD > evidencias-t25/revisao.txt
+          rustc -Vv >> evidencias-t25/revisao.txt
+          uname -a >> evidencias-t25/revisao.txt
+      - name: Testes em debug e release
+        shell: bash
+        run: |
+          set -euo pipefail
+          T25_TRACE="$PWD/evidencias-t25/debug.csv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-t25/debug.log
+          T25_TRACE="$PWD/evidencias-t25/release.csv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-t25/release.log
+          cmp evidencias-t25/debug.csv evidencias-t25/release.csv
+          python3 oficial-rust/ensaios/t25/oraculo.py evidencias-t25/debug.csv | tee evidencias-t25/oraculo.log
+          sha256sum evidencias-t25/*.csv > evidencias-t25/SHA256SUMS
+      - name: Preservar evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t25-influencia
+          path: evidencias-t25
