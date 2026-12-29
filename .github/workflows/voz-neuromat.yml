@@ -20,3 +20,5 @@ jobs:
           git add oficial-rust/ensaios/cubo-magico-musical/claudia-vargas-neuromat-60s.wav oficial-rust/ensaios/cubo-magico-musical/claudia-vargas-60s.json
           git commit -m 'ensaio: publicar fala NeuroMat licenciada para aprovação'
           git push origin HEAD:refs/heads/auditoria/cubo-magico-voz-neuromat
+
+# Nova tentativa única após o limite de requisições do primeiro job.
