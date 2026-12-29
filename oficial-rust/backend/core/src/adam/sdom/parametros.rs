@@ -33,3 +33,7 @@ pub const UINT_REFRATARIEDADE_ABSOLUTA_INICIAL: Duracao = Duracao::de_femtossegu
 /// Calibração; não cria o valor local nem arredonda uma razão para decidir disparo.
 pub const UINT_LIMIAR_INICIAL_NUM: u64 = 3;
 pub const UINT_LIMIAR_INICIAL_DEN: u64 = 10;
+
+/// S-80: contribuição inicial de cada incidência por 1 ms; independente da defasagem constitutiva.
+/// Catálogo de calibração inspirado em NB, distinto da janela hebbiana e da refratariedade.
+pub const UINT_DURACAO_CONTRIBUICAO_INICIAL: Duracao = Duracao::de_femtossegundos(1_000_000_000_000);
