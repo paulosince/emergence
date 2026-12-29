@@ -1,0 +1,3665 @@
+{
+  "status": "diagnóstico observacional; não é constituição de Uints",
+  "eixos": [
+    "faixa ERB 1–64",
+    "intervalo entre incidências do mesmo ponto (ms)",
+    "atraso dir-esq (ms)"
+  ],
+  "bins": {
+    "regiao": 1,
+    "intervalo_ms": 0.1,
+    "atraso_ms": 0.025,
+    "intervalo_max_ms": 40.0,
+    "atraso_max_ms": 1.0
+  },
+  "eventos_v18_orelhas": [
+    10851996,
+    9892179
+  ],
+  "pares_mutuos_janela_ms": {
+    "0.25": 528863,
+    "0.5": 2271047,
+    "1.0": 3631494,
+    "2.0": 6879673
+  },
+  "incidencias_pareadas": [
+    3631494,
+    3631494
+  ],
+  "incidencias_no_volume": 7216490,
+  "sem_intervalo_anterior": 17522,
+  "intervalo_fora_do_volume": 28976,
+  "incidencias_por_janela_nominal": [
+    864673,
+    530123,
+    7245320,
+    1561916,
+    449627,
+    355880,
+    380277,
+    561592,
+    5720520,
+    3074247
+  ],
+  "volume_por_janela_nominal": [
+    319274,
+    186904,
+    2317497,
+    555345,
+    164995,
+    132861,
+    141778,
+    203800,
+    2188168,
+    1005868
+  ],
+  "observacao_janelas": "início/fim do ataque no arquivo fonte; caudas, pausas e fronteiras não demonstram qual nota causou um evento; a décima janela é o restante",
+  "voxeis_ocupados": 203878,
+  "voxeis_com_2_ou_mais_notas": 78832,
+  "voxeis_com_9_notas": 451,
+  "cluster_metodo": "suporte de origens distintas por voxel; gaussiana apenas do observador (sigma .65,1,1 voxel); quantil 75 dos voxels ocupados; máximos locais e watershed; nenhum k predefinido",
+  "quantil_sensibilidade": [
+    {
+      "q": 0.6,
+      "limiar": 7.331235122680664,
+      "componentes_conexos": 119
+    },
+    {
+      "q": 0.75,
+      "limiar": 15.525014162063599,
+      "componentes_conexos": 71
+    },
+    {
+      "q": 0.9,
+      "limiar": 41.95525817871096,
+      "componentes_conexos": 47
+    }
+  ],
+  "limiar": 15.525014162063599,
+  "cluster_count": 166,
+  "incidencias_dentro_clusters": 6460759,
+  "clusters": [
+    {
+      "id": 23,
+      "voxels": 3757,
+      "incidencias": 371430,
+      "origens_voxel_soma": 205048,
+      "pico_densidade": 139.07861328125,
+      "pico": [
+        38.0,
+        5.3500000000000005,
+        -0.2875
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 12,
+      "voxels": 2436,
+      "incidencias": 486975,
+      "origens_voxel_soma": 138901,
+      "pico_densidade": 193.6460418701172,
+      "pico": [
+        16.0,
+        6.75,
+        0.2625000000000002
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 1,
+      "voxels": 1718,
+      "incidencias": 351810,
+      "origens_voxel_soma": 121032,
+      "pico_densidade": 256.4025573730469,
+      "pico": [
+        34.0,
+        5.25,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 5,
+      "voxels": 1593,
+      "incidencias": 413814,
+      "origens_voxel_soma": 114820,
+      "pico_densidade": 223.15115356445312,
+      "pico": [
+        25.0,
+        5.15,
+        0.5125000000000002
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 21,
+      "voxels": 1728,
+      "incidencias": 175480,
+      "origens_voxel_soma": 93434,
+      "pico_densidade": 140.7498321533203,
+      "pico": [
+        42.0,
+        5.45,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 24,
+      "voxels": 1719,
+      "incidencias": 185848,
+      "origens_voxel_soma": 89806,
+      "pico_densidade": 138.14874267578125,
+      "pico": [
+        42.0,
+        5.3500000000000005,
+        0.8875000000000002
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 2,
+      "voxels": 1270,
+      "incidencias": 500678,
+      "origens_voxel_soma": 86217,
+      "pico_densidade": 255.10179138183594,
+      "pico": [
+        26.0,
+        5.65,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 3,
+      "voxels": 1126,
+      "incidencias": 425452,
+      "origens_voxel_soma": 72298,
+      "pico_densidade": 227.84994506835938,
+      "pico": [
+        19.0,
+        4.55,
+        0.2625000000000002
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 4,
+      "voxels": 1027,
+      "incidencias": 227889,
+      "origens_voxel_soma": 71118,
+      "pico_densidade": 227.69276428222656,
+      "pico": [
+        26.0,
+        4.65,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 35,
+      "voxels": 1471,
+      "incidencias": 141151,
+      "origens_voxel_soma": 64705,
+      "pico_densidade": 104.75703430175781,
+      "pico": [
+        53.0,
+        5.3500000000000005,
+        -0.9375
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 39,
+      "voxels": 1436,
+      "incidencias": 124851,
+      "origens_voxel_soma": 61898,
+      "pico_densidade": 101.88391876220703,
+      "pico": [
+        53.0,
+        5.3500000000000005,
+        0.7625000000000002
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 11,
+      "voxels": 807,
+      "incidencias": 191104,
+      "origens_voxel_soma": 51991,
+      "pico_densidade": 197.04978942871094,
+      "pico": [
+        16.0,
+        5.15,
+        0.2875000000000001
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 29,
+      "voxels": 1094,
+      "incidencias": 94758,
+      "origens_voxel_soma": 51414,
+      "pico_densidade": 122.42205810546875,
+      "pico": [
+        14.0,
+        5.65,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 15,
+      "voxels": 909,
+      "incidencias": 118021,
+      "origens_voxel_soma": 49979,
+      "pico_densidade": 162.5526123046875,
+      "pico": [
+        37.0,
+        5.3500000000000005,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 38,
+      "voxels": 1126,
+      "incidencias": 95928,
+      "origens_voxel_soma": 48693,
+      "pico_densidade": 102.88935089111328,
+      "pico": [
+        53.0,
+        5.3500000000000005,
+        0.03750000000000009
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 42,
+      "voxels": 1163,
+      "incidencias": 88743,
+      "origens_voxel_soma": 44833,
+      "pico_densidade": 99.24300384521484,
+      "pico": [
+        52.0,
+        5.3500000000000005,
+        -0.36249999999999993
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 22,
+      "voxels": 731,
+      "incidencias": 65178,
+      "origens_voxel_soma": 40534,
+      "pico_densidade": 139.6569061279297,
+      "pico": [
+        38.0,
+        5.3500000000000005,
+        -0.8375
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 10,
+      "voxels": 714,
+      "incidencias": 168659,
+      "origens_voxel_soma": 40305,
+      "pico_densidade": 203.8820037841797,
+      "pico": [
+        33.0,
+        5.25,
+        -0.3374999999999999
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 7,
+      "voxels": 576,
+      "incidencias": 115592,
+      "origens_voxel_soma": 39117,
+      "pico_densidade": 214.14828491210938,
+      "pico": [
+        25.0,
+        6.75,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 47,
+      "voxels": 1037,
+      "incidencias": 74290,
+      "origens_voxel_soma": 38968,
+      "pico_densidade": 87.32006072998047,
+      "pico": [
+        14.0,
+        3.5500000000000003,
+        0.46250000000000013
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 40,
+      "voxels": 939,
+      "incidencias": 76238,
+      "origens_voxel_soma": 38330,
+      "pico_densidade": 101.52986145019531,
+      "pico": [
+        53.0,
+        5.3500000000000005,
+        0.2875000000000001
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 18,
+      "voxels": 810,
+      "incidencias": 94219,
+      "origens_voxel_soma": 37866,
+      "pico_densidade": 145.8784637451172,
+      "pico": [
+        24.0,
+        5.15,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 8,
+      "voxels": 649,
+      "incidencias": 136891,
+      "origens_voxel_soma": 36856,
+      "pico_densidade": 211.59568786621094,
+      "pico": [
+        27.0,
+        5.65,
+        -0.7124999999999999
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 9,
+      "voxels": 494,
+      "incidencias": 99716,
+      "origens_voxel_soma": 32284,
+      "pico_densidade": 206.81564331054688,
+      "pico": [
+        32.0,
+        5.95,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 6,
+      "voxels": 441,
+      "incidencias": 131286,
+      "origens_voxel_soma": 31042,
+      "pico_densidade": 214.3699188232422,
+      "pico": [
+        29.0,
+        6.75,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 43,
+      "voxels": 718,
+      "incidencias": 64268,
+      "origens_voxel_soma": 30303,
+      "pico_densidade": 97.84969329833984,
+      "pico": [
+        53.0,
+        5.3500000000000005,
+        -0.5125
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 13,
+      "voxels": 598,
+      "incidencias": 84862,
+      "origens_voxel_soma": 29994,
+      "pico_densidade": 188.31932067871094,
+      "pico": [
+        33.0,
+        6.050000000000001,
+        -0.36249999999999993
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 36,
+      "voxels": 721,
+      "incidencias": 45697,
+      "origens_voxel_soma": 29795,
+      "pico_densidade": 104.10398864746094,
+      "pico": [
+        13.0,
+        6.75,
+        -0.3125
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 25,
+      "voxels": 532,
+      "incidencias": 46094,
+      "origens_voxel_soma": 29095,
+      "pico_densidade": 134.02650451660156,
+      "pico": [
+        38.0,
+        5.3500000000000005,
+        -0.6125
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 49,
+      "voxels": 741,
+      "incidencias": 44849,
+      "origens_voxel_soma": 27847,
+      "pico_densidade": 87.11756896972656,
+      "pico": [
+        13.0,
+        4.15,
+        -0.3125
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 44,
+      "voxels": 583,
+      "incidencias": 55298,
+      "origens_voxel_soma": 27416,
+      "pico_densidade": 95.39501953125,
+      "pico": [
+        47.0,
+        5.3500000000000005,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 19,
+      "voxels": 416,
+      "incidencias": 41520,
+      "origens_voxel_soma": 25583,
+      "pico_densidade": 143.68374633789062,
+      "pico": [
+        25.0,
+        6.25,
+        0.46250000000000013
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 30,
+      "voxels": 609,
+      "incidencias": 45297,
+      "origens_voxel_soma": 25019,
+      "pico_densidade": 118.69152069091797,
+      "pico": [
+        28.0,
+        3.5500000000000003,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 26,
+      "voxels": 571,
+      "incidencias": 36817,
+      "origens_voxel_soma": 23362,
+      "pico_densidade": 131.86387634277344,
+      "pico": [
+        40.0,
+        6.75,
+        0.3875000000000002
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 46,
+      "voxels": 546,
+      "incidencias": 26692,
+      "origens_voxel_soma": 22104,
+      "pico_densidade": 88.04542541503906,
+      "pico": [
+        26.0,
+        1.25,
+        0.46250000000000013
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 16,
+      "voxels": 386,
+      "incidencias": 105334,
+      "origens_voxel_soma": 21760,
+      "pico_densidade": 160.66726684570312,
+      "pico": [
+        18.0,
+        6.15,
+        0.2625000000000002
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 32,
+      "voxels": 471,
+      "incidencias": 48833,
+      "origens_voxel_soma": 19800,
+      "pico_densidade": 114.38739776611328,
+      "pico": [
+        18.0,
+        5.15,
+        0.7875000000000001
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 41,
+      "voxels": 443,
+      "incidencias": 41472,
+      "origens_voxel_soma": 19602,
+      "pico_densidade": 99.97099304199219,
+      "pico": [
+        52.0,
+        5.3500000000000005,
+        -0.1875
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 14,
+      "voxels": 320,
+      "incidencias": 57658,
+      "origens_voxel_soma": 19520,
+      "pico_densidade": 183.64549255371094,
+      "pico": [
+        35.0,
+        6.75,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 9,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 50,
+      "voxels": 529,
+      "incidencias": 25157,
+      "origens_voxel_soma": 19030,
+      "pico_densidade": 87.03958129882812,
+      "pico": [
+        40.0,
+        6.75,
+        -0.13749999999999996
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 20,
+      "voxels": 400,
+      "incidencias": 32747,
+      "origens_voxel_soma": 18676,
+      "pico_densidade": 142.9878692626953,
+      "pico": [
+        35.0,
+        4.55,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 17,
+      "voxels": 374,
+      "incidencias": 37479,
+      "origens_voxel_soma": 17954,
+      "pico_densidade": 154.29965209960938,
+      "pico": [
+        26.0,
+        6.75,
+        -0.7124999999999999
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 27,
+      "voxels": 392,
+      "incidencias": 37625,
+      "origens_voxel_soma": 17480,
+      "pico_densidade": 125.31697845458984,
+      "pico": [
+        27.0,
+        4.65,
+        -0.7375
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 37,
+      "voxels": 506,
+      "incidencias": 22977,
+      "origens_voxel_soma": 17457,
+      "pico_densidade": 103.10626983642578,
+      "pico": [
+        39.0,
+        6.25,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 59,
+      "voxels": 573,
+      "incidencias": 21690,
+      "origens_voxel_soma": 16808,
+      "pico_densidade": 68.8602294921875,
+      "pico": [
+        14.0,
+        2.35,
+        0.2875000000000001
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 73,
+      "voxels": 471,
+      "incidencias": 19565,
+      "origens_voxel_soma": 15861,
+      "pico_densidade": 57.041282653808594,
+      "pico": [
+        41.0,
+        6.75,
+        -0.7375
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 28,
+      "voxels": 305,
+      "incidencias": 27648,
+      "origens_voxel_soma": 14778,
+      "pico_densidade": 125.09463500976562,
+      "pico": [
+        34.0,
+        6.75,
+        -0.38749999999999996
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 31,
+      "voxels": 309,
+      "incidencias": 21932,
+      "origens_voxel_soma": 13675,
+      "pico_densidade": 115.35216522216797,
+      "pico": [
+        24.0,
+        9.05,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 70,
+      "voxels": 450,
+      "incidencias": 19363,
+      "origens_voxel_soma": 13320,
+      "pico_densidade": 58.11317443847656,
+      "pico": [
+        40.0,
+        4.65,
+        0.3125
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 33,
+      "voxels": 290,
+      "incidencias": 33723,
+      "origens_voxel_soma": 13274,
+      "pico_densidade": 111.43276977539062,
+      "pico": [
+        17.0,
+        4.65,
+        0.8375000000000001
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 53,
+      "voxels": 379,
+      "incidencias": 16477,
+      "origens_voxel_soma": 12571,
+      "pico_densidade": 76.11367797851562,
+      "pico": [
+        24.0,
+        2.45,
+        0.46250000000000013
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 60,
+      "voxels": 312,
+      "incidencias": 16816,
+      "origens_voxel_soma": 12307,
+      "pico_densidade": 68.66462707519531,
+      "pico": [
+        31.0,
+        9.05,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 54,
+      "voxels": 341,
+      "incidencias": 15117,
+      "origens_voxel_soma": 12265,
+      "pico_densidade": 76.03451538085938,
+      "pico": [
+        36.0,
+        6.8500000000000005,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 68,
+      "voxels": 364,
+      "incidencias": 16082,
+      "origens_voxel_soma": 12011,
+      "pico_densidade": 60.617862701416016,
+      "pico": [
+        34.0,
+        4.55,
+        -0.3374999999999999
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 63,
+      "voxels": 376,
+      "incidencias": 13776,
+      "origens_voxel_soma": 11696,
+      "pico_densidade": 65.88953399658203,
+      "pico": [
+        39.0,
+        6.25,
+        -0.16249999999999998
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 65,
+      "voxels": 311,
+      "incidencias": 26606,
+      "origens_voxel_soma": 10496,
+      "pico_densidade": 65.0868911743164,
+      "pico": [
+        17.0,
+        5.15,
+        -0.2875
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 57,
+      "voxels": 284,
+      "incidencias": 14727,
+      "origens_voxel_soma": 10235,
+      "pico_densidade": 70.83390808105469,
+      "pico": [
+        23.0,
+        5.95,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 55,
+      "voxels": 299,
+      "incidencias": 14072,
+      "origens_voxel_soma": 10106,
+      "pico_densidade": 75.99800109863281,
+      "pico": [
+        33.0,
+        7.550000000000001,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 8,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 80,
+      "voxels": 372,
+      "incidencias": 11491,
+      "origens_voxel_soma": 10053,
+      "pico_densidade": 47.86066818237305,
+      "pico": [
+        39.0,
+        6.25,
+        -0.8375
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 45,
+      "voxels": 233,
+      "incidencias": 21112,
+      "origens_voxel_soma": 10048,
+      "pico_densidade": 94.99768829345703,
+      "pico": [
+        18.0,
+        3.5500000000000003,
+        0.6375000000000002
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 67,
+      "voxels": 252,
+      "incidencias": 12222,
+      "origens_voxel_soma": 9194,
+      "pico_densidade": 62.7822265625,
+      "pico": [
+        13.0,
+        3.5500000000000003,
+        -0.16249999999999998
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 82,
+      "voxels": 305,
+      "incidencias": 11530,
+      "origens_voxel_soma": 9159,
+      "pico_densidade": 46.608402252197266,
+      "pico": [
+        22.0,
+        7.550000000000001,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 56,
+      "voxels": 270,
+      "incidencias": 11020,
+      "origens_voxel_soma": 9118,
+      "pico_densidade": 74.85405731201172,
+      "pico": [
+        36.0,
+        6.15,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 86,
+      "voxels": 293,
+      "incidencias": 10130,
+      "origens_voxel_soma": 8437,
+      "pico_densidade": 44.3949089050293,
+      "pico": [
+        41.0,
+        4.65,
+        -0.11249999999999993
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 74,
+      "voxels": 218,
+      "incidencias": 10653,
+      "origens_voxel_soma": 7623,
+      "pico_densidade": 53.42967987060547,
+      "pico": [
+        25.0,
+        6.25,
+        -0.7625
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 58,
+      "voxels": 208,
+      "incidencias": 10414,
+      "origens_voxel_soma": 7265,
+      "pico_densidade": 69.44471740722656,
+      "pico": [
+        22.0,
+        2.35,
+        0.3125
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 99,
+      "voxels": 238,
+      "incidencias": 8541,
+      "origens_voxel_soma": 7021,
+      "pico_densidade": 33.264854431152344,
+      "pico": [
+        45.0,
+        6.75,
+        0.6625000000000001
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 87,
+      "voxels": 192,
+      "incidencias": 9259,
+      "origens_voxel_soma": 6188,
+      "pico_densidade": 43.21723937988281,
+      "pico": [
+        13.0,
+        6.15,
+        -0.26249999999999996
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 34,
+      "voxels": 143,
+      "incidencias": 12314,
+      "origens_voxel_soma": 6168,
+      "pico_densidade": 106.47972869873047,
+      "pico": [
+        24.0,
+        6.75,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 48,
+      "voxels": 121,
+      "incidencias": 14710,
+      "origens_voxel_soma": 5645,
+      "pico_densidade": 87.17921447753906,
+      "pico": [
+        19.0,
+        6.75,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 76,
+      "voxels": 166,
+      "incidencias": 7841,
+      "origens_voxel_soma": 5581,
+      "pico_densidade": 52.5457878112793,
+      "pico": [
+        17.0,
+        10.15,
+        0.5625
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 62,
+      "voxels": 156,
+      "incidencias": 7372,
+      "origens_voxel_soma": 5522,
+      "pico_densidade": 67.50837707519531,
+      "pico": [
+        26.0,
+        3.5500000000000003,
+        -0.8125
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 52,
+      "voxels": 190,
+      "incidencias": 8917,
+      "origens_voxel_soma": 5430,
+      "pico_densidade": 80.3052978515625,
+      "pico": [
+        36.0,
+        4.65,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 61,
+      "voxels": 160,
+      "incidencias": 9029,
+      "origens_voxel_soma": 5363,
+      "pico_densidade": 68.5591049194336,
+      "pico": [
+        17.0,
+        6.75,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 84,
+      "voxels": 130,
+      "incidencias": 5017,
+      "origens_voxel_soma": 4729,
+      "pico_densidade": 44.9736442565918,
+      "pico": [
+        37.0,
+        0.65,
+        -0.26249999999999996
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 78,
+      "voxels": 146,
+      "incidencias": 5343,
+      "origens_voxel_soma": 4270,
+      "pico_densidade": 49.283164978027344,
+      "pico": [
+        34.0,
+        3.75,
+        0.3875000000000002
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 66,
+      "voxels": 117,
+      "incidencias": 6448,
+      "origens_voxel_soma": 3943,
+      "pico_densidade": 63.991939544677734,
+      "pico": [
+        13.0,
+        4.05,
+        0.9625000000000001
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 77,
+      "voxels": 99,
+      "incidencias": 4992,
+      "origens_voxel_soma": 3675,
+      "pico_densidade": 51.78322219848633,
+      "pico": [
+        13.0,
+        3.5500000000000003,
+        -0.36249999999999993
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 90,
+      "voxels": 103,
+      "incidencias": 4273,
+      "origens_voxel_soma": 3330,
+      "pico_densidade": 39.96166229248047,
+      "pico": [
+        13.0,
+        3.5500000000000003,
+        -0.6125
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        8,
+        9
+      ]
+    },
+    {
+      "id": 89,
+      "voxels": 100,
+      "incidencias": 3885,
+      "origens_voxel_soma": 3275,
+      "pico_densidade": 39.96770477294922,
+      "pico": [
+        35.0,
+        8.35,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 85,
+      "voxels": 96,
+      "incidencias": 11808,
+      "origens_voxel_soma": 3144,
+      "pico_densidade": 44.52941131591797,
+      "pico": [
+        16.0,
+        4.65,
+        -0.2875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 97,
+      "voxels": 112,
+      "incidencias": 3689,
+      "origens_voxel_soma": 3124,
+      "pico_densidade": 35.261539459228516,
+      "pico": [
+        40.0,
+        4.65,
+        -0.8125
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 83,
+      "voxels": 83,
+      "incidencias": 5022,
+      "origens_voxel_soma": 2932,
+      "pico_densidade": 45.570091247558594,
+      "pico": [
+        24.0,
+        11.350000000000001,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 72,
+      "voxels": 79,
+      "incidencias": 3033,
+      "origens_voxel_soma": 2873,
+      "pico_densidade": 57.69252014160156,
+      "pico": [
+        36.0,
+        0.75,
+        0.2625000000000002
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        4,
+        5,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 51,
+      "voxels": 72,
+      "incidencias": 8407,
+      "origens_voxel_soma": 2849,
+      "pico_densidade": 81.14100646972656,
+      "pico": [
+        33.0,
+        5.3500000000000005,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 75,
+      "voxels": 75,
+      "incidencias": 7165,
+      "origens_voxel_soma": 2797,
+      "pico_densidade": 52.8913459777832,
+      "pico": [
+        29.0,
+        10.15,
+        0.46250000000000013
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 79,
+      "voxels": 72,
+      "incidencias": 4505,
+      "origens_voxel_soma": 2702,
+      "pico_densidade": 48.99399185180664,
+      "pico": [
+        25.0,
+        10.15,
+        0.5125000000000002
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 96,
+      "voxels": 93,
+      "incidencias": 3062,
+      "origens_voxel_soma": 2600,
+      "pico_densidade": 35.77603530883789,
+      "pico": [
+        40.0,
+        4.65,
+        -0.9375
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 69,
+      "voxels": 73,
+      "incidencias": 4271,
+      "origens_voxel_soma": 2593,
+      "pico_densidade": 58.348609924316406,
+      "pico": [
+        34.0,
+        4.15,
+        -0.36249999999999993
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 94,
+      "voxels": 89,
+      "incidencias": 4120,
+      "origens_voxel_soma": 2560,
+      "pico_densidade": 36.31159591674805,
+      "pico": [
+        13.0,
+        6.15,
+        0.9625000000000001
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 91,
+      "voxels": 81,
+      "incidencias": 2882,
+      "origens_voxel_soma": 2516,
+      "pico_densidade": 39.58435821533203,
+      "pico": [
+        37.0,
+        6.25,
+        -0.6625
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 64,
+      "voxels": 68,
+      "incidencias": 4274,
+      "origens_voxel_soma": 2497,
+      "pico_densidade": 65.25402069091797,
+      "pico": [
+        31.0,
+        4.65,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 95,
+      "voxels": 57,
+      "incidencias": 2872,
+      "origens_voxel_soma": 2033,
+      "pico_densidade": 36.098045349121094,
+      "pico": [
+        33.0,
+        7.550000000000001,
+        -0.36249999999999993
+      ],
+      "max_notas_mesmo_voxel": 7,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 88,
+      "voxels": 62,
+      "incidencias": 4725,
+      "origens_voxel_soma": 2017,
+      "pico_densidade": 40.93387985229492,
+      "pico": [
+        21.0,
+        5.15,
+        -0.5125
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 71,
+      "voxels": 46,
+      "incidencias": 3856,
+      "origens_voxel_soma": 1826,
+      "pico_densidade": 57.8425178527832,
+      "pico": [
+        31.0,
+        5.95,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 93,
+      "voxels": 50,
+      "incidencias": 2405,
+      "origens_voxel_soma": 1639,
+      "pico_densidade": 36.428619384765625,
+      "pico": [
+        13.0,
+        6.75,
+        -0.9375
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    },
+    {
+      "id": 92,
+      "voxels": 47,
+      "incidencias": 2662,
+      "origens_voxel_soma": 1585,
+      "pico_densidade": 38.09024429321289,
+      "pico": [
+        34.0,
+        10.15,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 106,
+      "voxels": 51,
+      "incidencias": 2103,
+      "origens_voxel_soma": 1557,
+      "pico_densidade": 27.825923919677734,
+      "pico": [
+        53.0,
+        6.75,
+        0.7875000000000001
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 103,
+      "voxels": 36,
+      "incidencias": 3258,
+      "origens_voxel_soma": 1354,
+      "pico_densidade": 28.618959426879883,
+      "pico": [
+        29.0,
+        13.55,
+        0.46250000000000013
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 121,
+      "voxels": 43,
+      "incidencias": 1487,
+      "origens_voxel_soma": 1243,
+      "pico_densidade": 21.41999053955078,
+      "pico": [
+        27.0,
+        7.95,
+        -0.7124999999999999
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 102,
+      "voxels": 32,
+      "incidencias": 2002,
+      "origens_voxel_soma": 1198,
+      "pico_densidade": 29.008798599243164,
+      "pico": [
+        13.0,
+        4.65,
+        -0.9375
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        8,
+        9
+      ]
+    },
+    {
+      "id": 110,
+      "voxels": 31,
+      "incidencias": 1454,
+      "origens_voxel_soma": 1127,
+      "pico_densidade": 26.50436019897461,
+      "pico": [
+        51.0,
+        6.15,
+        0.7125000000000001
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 107,
+      "voxels": 25,
+      "incidencias": 1089,
+      "origens_voxel_soma": 1024,
+      "pico_densidade": 26.95201301574707,
+      "pico": [
+        15.0,
+        0.45,
+        -0.0625
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        2,
+        4,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 109,
+      "voxels": 31,
+      "incidencias": 1369,
+      "origens_voxel_soma": 1016,
+      "pico_densidade": 26.642539978027344,
+      "pico": [
+        53.0,
+        6.75,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 100,
+      "voxels": 24,
+      "incidencias": 1890,
+      "origens_voxel_soma": 997,
+      "pico_densidade": 31.68563461303711,
+      "pico": [
+        34.0,
+        13.65,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 101,
+      "voxels": 27,
+      "incidencias": 1279,
+      "origens_voxel_soma": 989,
+      "pico_densidade": 30.701309204101562,
+      "pico": [
+        35.0,
+        11.350000000000001,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 113,
+      "voxels": 28,
+      "incidencias": 1151,
+      "origens_voxel_soma": 890,
+      "pico_densidade": 25.723407745361328,
+      "pico": [
+        51.0,
+        6.15,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 104,
+      "voxels": 28,
+      "incidencias": 949,
+      "origens_voxel_soma": 854,
+      "pico_densidade": 28.197952270507812,
+      "pico": [
+        38.0,
+        6.25,
+        0.0625
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 120,
+      "voxels": 30,
+      "incidencias": 1026,
+      "origens_voxel_soma": 849,
+      "pico_densidade": 21.44525909423828,
+      "pico": [
+        25.0,
+        8.950000000000001,
+        -0.7625
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        2,
+        3,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 116,
+      "voxels": 28,
+      "incidencias": 968,
+      "origens_voxel_soma": 840,
+      "pico_densidade": 23.606975555419922,
+      "pico": [
+        45.0,
+        6.15,
+        0.6875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 105,
+      "voxels": 23,
+      "incidencias": 870,
+      "origens_voxel_soma": 695,
+      "pico_densidade": 28.189685821533203,
+      "pico": [
+        18.0,
+        4.65,
+        -0.11249999999999993
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": 112,
+      "voxels": 22,
+      "incidencias": 795,
+      "origens_voxel_soma": 683,
+      "pico_densidade": 25.738393783569336,
+      "pico": [
+        39.0,
+        4.15,
+        -0.3125
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 117,
+      "voxels": 18,
+      "incidencias": 772,
+      "origens_voxel_soma": 668,
+      "pico_densidade": 22.36492347717285,
+      "pico": [
+        40.0,
+        4.15,
+        -0.8375
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 111,
+      "voxels": 23,
+      "incidencias": 837,
+      "origens_voxel_soma": 666,
+      "pico_densidade": 25.7896785736084,
+      "pico": [
+        40.0,
+        4.15,
+        -0.4125
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 153,
+      "voxels": 22,
+      "incidencias": 724,
+      "origens_voxel_soma": 665,
+      "pico_densidade": 21.361173629760742,
+      "pico": [
+        34.0,
+        3.75,
+        -0.36249999999999993
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 98,
+      "voxels": 16,
+      "incidencias": 1251,
+      "origens_voxel_soma": 658,
+      "pico_densidade": 35.23081588745117,
+      "pico": [
+        18.0,
+        3.5500000000000003,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        7,
+        9
+      ]
+    },
+    {
+      "id": 114,
+      "voxels": 18,
+      "incidencias": 1247,
+      "origens_voxel_soma": 606,
+      "pico_densidade": 24.354537963867188,
+      "pico": [
+        47.0,
+        4.65,
+        0.3875000000000002
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 165,
+      "voxels": 17,
+      "incidencias": 807,
+      "origens_voxel_soma": 596,
+      "pico_densidade": 19.568151473999023,
+      "pico": [
+        58.0,
+        4.65,
+        -0.8625
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        9
+      ]
+    },
+    {
+      "id": 81,
+      "voxels": 15,
+      "incidencias": 1231,
+      "origens_voxel_soma": 583,
+      "pico_densidade": 46.6395149230957,
+      "pico": [
+        31.0,
+        6.75,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 119,
+      "voxels": 15,
+      "incidencias": 801,
+      "origens_voxel_soma": 559,
+      "pico_densidade": 22.179420471191406,
+      "pico": [
+        39.0,
+        10.15,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 166,
+      "voxels": 14,
+      "incidencias": 647,
+      "origens_voxel_soma": 482,
+      "pico_densidade": 18.25183868408203,
+      "pico": [
+        58.0,
+        4.65,
+        0.3125
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 115,
+      "voxels": 7,
+      "incidencias": 1309,
+      "origens_voxel_soma": 447,
+      "pico_densidade": 23.746597290039062,
+      "pico": [
+        21.0,
+        5.65,
+        -0.4625
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        5,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 151,
+      "voxels": 10,
+      "incidencias": 702,
+      "origens_voxel_soma": 432,
+      "pico_densidade": 22.857065200805664,
+      "pico": [
+        31.0,
+        11.350000000000001,
+        0.4125000000000001
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": 128,
+      "voxels": 11,
+      "incidencias": 582,
+      "origens_voxel_soma": 431,
+      "pico_densidade": 19.001928329467773,
+      "pico": [
+        24.0,
+        10.15,
+        -0.9625
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        3,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 123,
+      "voxels": 11,
+      "incidencias": 480,
+      "origens_voxel_soma": 393,
+      "pico_densidade": 20.297800064086914,
+      "pico": [
+        25.0,
+        10.15,
+        -0.7875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        7,
+        9
+      ]
+    },
+    {
+      "id": 124,
+      "voxels": 9,
+      "incidencias": 409,
+      "origens_voxel_soma": 374,
+      "pico_densidade": 20.086219787597656,
+      "pico": [
+        23.0,
+        7.550000000000001,
+        -0.9375
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": 129,
+      "voxels": 10,
+      "incidencias": 342,
+      "origens_voxel_soma": 337,
+      "pico_densidade": 18.668930053710938,
+      "pico": [
+        26.0,
+        2.6500000000000004,
+        -0.9125
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        1,
+        3,
+        4,
+        8
+      ]
+    },
+    {
+      "id": 164,
+      "voxels": 8,
+      "incidencias": 424,
+      "origens_voxel_soma": 325,
+      "pico_densidade": 20.036157608032227,
+      "pico": [
+        51.0,
+        6.65,
+        0.6125
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        3,
+        7,
+        9
+      ]
+    },
+    {
+      "id": 125,
+      "voxels": 7,
+      "incidencias": 351,
+      "origens_voxel_soma": 298,
+      "pico_densidade": 19.674598693847656,
+      "pico": [
+        33.0,
+        9.05,
+        -0.38749999999999996
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        3,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 132,
+      "voxels": 7,
+      "incidencias": 272,
+      "origens_voxel_soma": 272,
+      "pico_densidade": 18.16558074951172,
+      "pico": [
+        26.0,
+        1.35,
+        -0.9125
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        1,
+        4,
+        9
+      ]
+    },
+    {
+      "id": 156,
+      "voxels": 7,
+      "incidencias": 308,
+      "origens_voxel_soma": 271,
+      "pico_densidade": 17.432697296142578,
+      "pico": [
+        36.0,
+        10.25,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        8,
+        9
+      ]
+    },
+    {
+      "id": 133,
+      "voxels": 8,
+      "incidencias": 347,
+      "origens_voxel_soma": 270,
+      "pico_densidade": 18.09994125366211,
+      "pico": [
+        53.0,
+        6.75,
+        0.13749999999999996
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 108,
+      "voxels": 6,
+      "incidencias": 300,
+      "origens_voxel_soma": 267,
+      "pico_densidade": 26.765100479125977,
+      "pico": [
+        36.0,
+        9.05,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        9
+      ]
+    },
+    {
+      "id": 130,
+      "voxels": 7,
+      "incidencias": 430,
+      "origens_voxel_soma": 256,
+      "pico_densidade": 18.496912002563477,
+      "pico": [
+        13.0,
+        7.550000000000001,
+        0.2625000000000002
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": 159,
+      "voxels": 5,
+      "incidencias": 358,
+      "origens_voxel_soma": 233,
+      "pico_densidade": 19.719100952148438,
+      "pico": [
+        40.0,
+        7.65,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 6,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 126,
+      "voxels": 4,
+      "incidencias": 657,
+      "origens_voxel_soma": 201,
+      "pico_densidade": 19.609594345092773,
+      "pico": [
+        40.0,
+        7.65,
+        -0.8625
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        4,
+        5
+      ]
+    },
+    {
+      "id": 127,
+      "voxels": 5,
+      "incidencias": 255,
+      "origens_voxel_soma": 197,
+      "pico_densidade": 19.04555892944336,
+      "pico": [
+        35.0,
+        10.65,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "id": 122,
+      "voxels": 6,
+      "incidencias": 244,
+      "origens_voxel_soma": 184,
+      "pico_densidade": 20.848493576049805,
+      "pico": [
+        54.0,
+        6.75,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        2,
+        3,
+        9
+      ]
+    },
+    {
+      "id": 163,
+      "voxels": 4,
+      "incidencias": 209,
+      "origens_voxel_soma": 169,
+      "pico_densidade": 16.880090713500977,
+      "pico": [
+        48.0,
+        6.15,
+        0.7375
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        3,
+        6,
+        9
+      ]
+    },
+    {
+      "id": 138,
+      "voxels": 4,
+      "incidencias": 196,
+      "origens_voxel_soma": 149,
+      "pico_densidade": 17.022401809692383,
+      "pico": [
+        53.0,
+        6.75,
+        -0.03749999999999998
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        1,
+        3,
+        6,
+        9
+      ]
+    },
+    {
+      "id": 144,
+      "voxels": 3,
+      "incidencias": 170,
+      "origens_voxel_soma": 148,
+      "pico_densidade": 17.766193389892578,
+      "pico": [
+        15.0,
+        5.65,
+        -0.26249999999999996
+      ],
+      "max_notas_mesmo_voxel": 5,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 139,
+      "voxels": 4,
+      "incidencias": 167,
+      "origens_voxel_soma": 145,
+      "pico_densidade": 16.792314529418945,
+      "pico": [
+        28.0,
+        7.65,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": 118,
+      "voxels": 2,
+      "incidencias": 198,
+      "origens_voxel_soma": 136,
+      "pico_densidade": 22.209001541137695,
+      "pico": [
+        36.0,
+        10.25,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    },
+    {
+      "id": 131,
+      "voxels": 3,
+      "incidencias": 158,
+      "origens_voxel_soma": 127,
+      "pico_densidade": 18.18886375427246,
+      "pico": [
+        13.0,
+        6.15,
+        -0.9125
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    },
+    {
+      "id": 135,
+      "voxels": 3,
+      "incidencias": 128,
+      "origens_voxel_soma": 123,
+      "pico_densidade": 17.162294387817383,
+      "pico": [
+        40.0,
+        3.5500000000000003,
+        0.21250000000000013
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        7,
+        9
+      ]
+    },
+    {
+      "id": 137,
+      "voxels": 4,
+      "incidencias": 668,
+      "origens_voxel_soma": 120,
+      "pico_densidade": 17.049442291259766,
+      "pico": [
+        17.0,
+        11.350000000000001,
+        0.23750000000000004
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 154,
+      "voxels": 2,
+      "incidencias": 145,
+      "origens_voxel_soma": 115,
+      "pico_densidade": 16.237342834472656,
+      "pico": [
+        34.0,
+        6.3500000000000005,
+        -0.8375
+      ],
+      "max_notas_mesmo_voxel": 4,
+      "notas_com_suporte": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": 145,
+      "voxels": 2,
+      "incidencias": 302,
+      "origens_voxel_soma": 104,
+      "pico_densidade": 17.069913864135742,
+      "pico": [
+        17.0,
+        5.65,
+        -0.2875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": 140,
+      "voxels": 1,
+      "incidencias": 90,
+      "origens_voxel_soma": 77,
+      "pico_densidade": 16.64874839782715,
+      "pico": [
+        35.0,
+        4.15,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    },
+    {
+      "id": 148,
+      "voxels": 2,
+      "incidencias": 73,
+      "origens_voxel_soma": 72,
+      "pico_densidade": 16.188798904418945,
+      "pico": [
+        26.0,
+        7.550000000000001,
+        -0.8875
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": 158,
+      "voxels": 2,
+      "incidencias": 79,
+      "origens_voxel_soma": 68,
+      "pico_densidade": 16.153099060058594,
+      "pico": [
+        40.0,
+        4.05,
+        -0.1875
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        1,
+        9
+      ]
+    },
+    {
+      "id": 143,
+      "voxels": 1,
+      "incidencias": 69,
+      "origens_voxel_soma": 64,
+      "pico_densidade": 16.39041519165039,
+      "pico": [
+        15.0,
+        3.95,
+        0.7375
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 136,
+      "voxels": 1,
+      "incidencias": 66,
+      "origens_voxel_soma": 63,
+      "pico_densidade": 17.15234375,
+      "pico": [
+        38.0,
+        9.05,
+        -0.2124999999999999
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": 134,
+      "voxels": 1,
+      "incidencias": 69,
+      "origens_voxel_soma": 58,
+      "pico_densidade": 17.194961547851562,
+      "pico": [
+        21.0,
+        6.75,
+        -0.5125
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    },
+    {
+      "id": 161,
+      "voxels": 1,
+      "incidencias": 65,
+      "origens_voxel_soma": 52,
+      "pico_densidade": 17.42473030090332,
+      "pico": [
+        44.0,
+        6.15,
+        0.9875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        4,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 149,
+      "voxels": 1,
+      "incidencias": 51,
+      "origens_voxel_soma": 51,
+      "pico_densidade": 15.706975936889648,
+      "pico": [
+        28.0,
+        2.6500000000000004,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        4
+      ]
+    },
+    {
+      "id": 155,
+      "voxels": 2,
+      "incidencias": 52,
+      "origens_voxel_soma": 51,
+      "pico_densidade": 16.696645736694336,
+      "pico": [
+        36.0,
+        3.0500000000000003,
+        0.36250000000000004
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 146,
+      "voxels": 1,
+      "incidencias": 135,
+      "origens_voxel_soma": 50,
+      "pico_densidade": 15.699234962463379,
+      "pico": [
+        21.0,
+        5.65,
+        0.11250000000000004
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    },
+    {
+      "id": 150,
+      "voxels": 1,
+      "incidencias": 52,
+      "origens_voxel_soma": 50,
+      "pico_densidade": 16.564741134643555,
+      "pico": [
+        29.0,
+        6.45,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        4
+      ]
+    },
+    {
+      "id": 142,
+      "voxels": 1,
+      "incidencias": 43,
+      "origens_voxel_soma": 43,
+      "pico_densidade": 15.572273254394531,
+      "pico": [
+        13.0,
+        7.550000000000001,
+        0.1625000000000001
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": 160,
+      "voxels": 1,
+      "incidencias": 50,
+      "origens_voxel_soma": 43,
+      "pico_densidade": 16.949796676635742,
+      "pico": [
+        44.0,
+        6.15,
+        -0.9875
+      ],
+      "max_notas_mesmo_voxel": 3,
+      "notas_com_suporte": [
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 162,
+      "voxels": 1,
+      "incidencias": 47,
+      "origens_voxel_soma": 41,
+      "pico_densidade": 15.58775520324707,
+      "pico": [
+        47.0,
+        6.15,
+        -0.9625
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        3,
+        9
+      ]
+    },
+    {
+      "id": 152,
+      "voxels": 1,
+      "incidencias": 40,
+      "origens_voxel_soma": 40,
+      "pico_densidade": 15.686976432800293,
+      "pico": [
+        32.0,
+        9.950000000000001,
+        0.4375
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        8
+      ]
+    },
+    {
+      "id": 157,
+      "voxels": 1,
+      "incidencias": 55,
+      "origens_voxel_soma": 38,
+      "pico_densidade": 15.983034133911133,
+      "pico": [
+        39.0,
+        9.05,
+        -0.13749999999999996
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        3,
+        7
+      ]
+    },
+    {
+      "id": 141,
+      "voxels": 1,
+      "incidencias": 35,
+      "origens_voxel_soma": 34,
+      "pico_densidade": 15.624686241149902,
+      "pico": [
+        34.0,
+        8.35,
+        -0.38749999999999996
+      ],
+      "max_notas_mesmo_voxel": 2,
+      "notas_com_suporte": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": 147,
+      "voxels": 1,
+      "incidencias": 28,
+      "origens_voxel_soma": 26,
+      "pico_densidade": 15.635504722595215,
+      "pico": [
+        23.0,
+        3.25,
+        0.5625
+      ],
+      "max_notas_mesmo_voxel": 1,
+      "notas_com_suporte": [
+        9
+      ]
+    }
+  ]
+}
