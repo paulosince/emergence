@@ -24,3 +24,7 @@ pub const USTR_MAX_UINTS: u32 = 8;
 /// Alternativas para teste de impacto; não alteram o valor padrão.
 pub const USTR_CAPACITY_TRIALS: [u32; 3] = [4, 8, 14];
 const _: () = assert!(USTR_CREATION_RADIUS_PM == 25_000_000);
+
+/// S-77: refratariedade absoluta inicial da Uint (0,7 ms, calibração NB).
+/// Distinta da refratariedade de reforço das ligações. Catálogo, não regra operacional.
+pub const UINT_REFRATARIEDADE_ABSOLUTA_INICIAL: Duracao = Duracao::de_femtossegundos(700_000_000_000);
