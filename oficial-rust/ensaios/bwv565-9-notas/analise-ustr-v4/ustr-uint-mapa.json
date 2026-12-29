@@ -1,0 +1,12 @@
+{
+  "configuracao": "1024 Ustr iniciais, semente 18, raio 0,06 no cubo observacional normalizado, crescimento adaptativo, restrição de centros apenas",
+  "clusters_exibidos": 339,
+  "uint_candidatas": 339,
+  "ustr_existentes_usadas": 118,
+  "ustr_novas_usadas": 92,
+  "ustr_nao_usadas": 906,
+  "vertices": 114680,
+  "triangulos": 227806,
+  "arquivo_html_bytes": 11099947,
+  "notas": "Cada marcador Uint é centro candidato de densidade, não unidade constituída; arestas opcionais significam proximidade, não Upros. Todas as coordenadas no espaço observacional."
+}
