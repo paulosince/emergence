@@ -29,4 +29,13 @@ jobs:
           print("DOWNLOAD_TAB",len(re.findall(r'download',r.text,re.I)))
           for patt in [r'captionAssetId.{0,30}',r'caption_asset.{0,60}',r'captionAsset.{0,100}',r'\b1_[a-z0-9]{8}\b']:
               print("METADATA",patt,re.findall(patt,r.text,re.I)[:20])
+          # Official podcast page links, no media content downloaded:
+          podcast="https://bookclubwithjeffreysachs.buzzsprout.com/1648477/episodes/10543716-season-2-episode-5-anil-seth-being-you-a-new-science-of-consciousness"
+          page=requests.get(podcast,timeout=20)
+          print("PODCAST_PAGE",page.status_code)
+          links=list(dict.fromkeys(re.findall(r'https?[^" <>]+?\.mp3(?:\?[^" <>]+)?',page.text)))
+          for u in links[:5]:
+              print("OFFICIAL_LINK",u[:350])
+              p=requests.head(u,allow_redirects=True,timeout=15)
+              print("PODCAST_HEAD",p.status_code,p.url.split("?")[0],p.headers.get("content-type"),p.headers.get("accept-ranges"),p.headers.get("content-length"))
           PY
