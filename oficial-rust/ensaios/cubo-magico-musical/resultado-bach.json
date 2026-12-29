@@ -1,0 +1,3288 @@
+{
+  "status": "observacional V18, sem Uints pré-instaladas; não é V21",
+  "obra": "bach",
+  "hash_stim": "980d3470f1126276b9612c0383db948fbdc2a601a4ad97fd020d28ca34f9f65a",
+  "fs_original": 48000,
+  "canais_original": 2,
+  "duracao_s": 7.5,
+  "v18_blobs": {
+    "cena.py": "e33e8bfe2cf1837e72f14627bb9edd90e44838c1",
+    "coclea.py": "b58ccbd0583f898b7627946aa76071d03a365f4d",
+    "pontos.py": "240de93d748508f2cf4041927a6a2613267cfe4a",
+    "motor.py": "275bf73841ff82f41c0f160437dd1e08230a8bfd",
+    "calibracao.json": "2c661ee2e376f1da84f7576451fa9167c38c9e0f"
+  },
+  "roundtrip_rms": [
+    0.00013871771815317786,
+    0.0001333219306666555
+  ],
+  "roundtrip_max": [
+    0.0009928634837939043,
+    0.000981941919996121
+  ],
+  "amostras_referencia": 360000,
+  "amostras_adaptadas": 360000,
+  "calibracao_pico_db_spl": 85,
+  "orelhas": {
+    "esq": {
+      "incidencias": 10851996,
+      "contadores": [
+        10876844,
+        10851996,
+        24848,
+        23628520
+      ]
+    },
+    "dir": {
+      "incidencias": 9892179,
+      "contadores": [
+        9914302,
+        9892179,
+        22123,
+        17527640
+      ]
+    }
+  },
+  "ancoras": 14144470,
+  "relacoes_janelas_completas": 20003103,
+  "janelas": 30,
+  "janelas_ativas": 23,
+  "rows": [
+    {
+      "eixos": "RIL",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": 0.26870850289141146,
+        "chroma": 0.08558188438248408,
+        "nivel": 0.74042913608131,
+        "variacao_envelope": 0.1471640802975136,
+        "ocupacao_temporal": 0.060713075834823924
+      },
+      "integral": {
+        "espectro": 0.26870850289141146,
+        "chroma": 0.08558188438248408,
+        "nivel": 0.74042913608131,
+        "variacao_envelope": 0.1471640802975136,
+        "ocupacao_temporal": 0.060713075834823924
+      }
+    },
+    {
+      "eixos": "RIL",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": 0.33745886796861313,
+        "chroma": 0.1721402285870052,
+        "nivel": 0.7352479604353668,
+        "variacao_envelope": 0.10977043945559688,
+        "ocupacao_temporal": 0.023777364300330284
+      },
+      "integral": {
+        "espectro": 0.33745886796861313,
+        "chroma": 0.1721402285870052,
+        "nivel": 0.7352479604353668,
+        "variacao_envelope": 0.10977043945559688,
+        "ocupacao_temporal": 0.023777364300330284
+      }
+    },
+    {
+      "eixos": "RIL",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.3389814832843318,
+        "chroma": 0.2633345664829923,
+        "nivel": 0.7038162736813411,
+        "variacao_envelope": 0.11533421600887869,
+        "ocupacao_temporal": 0.06994700371844734
+      },
+      "integral": {
+        "espectro": 0.3389814832843318,
+        "chroma": 0.2633345664829923,
+        "nivel": 0.7038162736813411,
+        "variacao_envelope": 0.11533421600887869,
+        "ocupacao_temporal": 0.06994700371844734
+      }
+    },
+    {
+      "eixos": "RIM",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.009249368182503862,
+        "chroma": -0.10594004580807194,
+        "nivel": 0.20226879587098992,
+        "variacao_envelope": -0.09703653034357829,
+        "ocupacao_temporal": -0.06814875055554327
+      },
+      "integral": {
+        "espectro": -0.009249368182503862,
+        "chroma": -0.10594004580807194,
+        "nivel": 0.20226879587098992,
+        "variacao_envelope": -0.09703653034357829,
+        "ocupacao_temporal": -0.06814875055554327
+      }
+    },
+    {
+      "eixos": "RIM",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.012254157775400006,
+        "chroma": -0.1304869667956768,
+        "nivel": 0.23771681819207713,
+        "variacao_envelope": -0.10860875487464726,
+        "ocupacao_temporal": -0.08506517030392255
+      },
+      "integral": {
+        "espectro": -0.012254157775400006,
+        "chroma": -0.1304869667956768,
+        "nivel": 0.23771681819207713,
+        "variacao_envelope": -0.10860875487464726,
+        "ocupacao_temporal": -0.08506517030392255
+      }
+    },
+    {
+      "eixos": "RIM",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.005309872866036149,
+        "chroma": -0.11075212009865977,
+        "nivel": 0.25031923479179835,
+        "variacao_envelope": -0.09929281867148929,
+        "ocupacao_temporal": -0.08254440065058564
+      },
+      "integral": {
+        "espectro": 0.005309872866036149,
+        "chroma": -0.11075212009865977,
+        "nivel": 0.25031923479179835,
+        "variacao_envelope": -0.09929281867148929,
+        "ocupacao_temporal": -0.08254440065058564
+      }
+    },
+    {
+      "eixos": "RIN",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": 0.1283309643879359,
+        "chroma": -0.07605775034560641,
+        "nivel": 0.8662649194883079,
+        "variacao_envelope": 0.15722268735761988,
+        "ocupacao_temporal": -0.109652893618028
+      },
+      "integral": {
+        "espectro": 0.1283309643879359,
+        "chroma": -0.07605775034560641,
+        "nivel": 0.8662649194883079,
+        "variacao_envelope": 0.15722268735761988,
+        "ocupacao_temporal": -0.109652893618028
+      }
+    },
+    {
+      "eixos": "RIN",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": 0.09295071207192426,
+        "chroma": -0.08275234282278937,
+        "nivel": 0.8484011208463614,
+        "variacao_envelope": 0.13120701004571966,
+        "ocupacao_temporal": -0.08888131512675976
+      },
+      "integral": {
+        "espectro": 0.09295071207192426,
+        "chroma": -0.08275234282278937,
+        "nivel": 0.8484011208463614,
+        "variacao_envelope": 0.13120701004571966,
+        "ocupacao_temporal": -0.08888131512675976
+      }
+    },
+    {
+      "eixos": "RIN",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.05237555674670362,
+        "chroma": -0.09665257383687478,
+        "nivel": 0.8229593003343848,
+        "variacao_envelope": 0.11773614872210653,
+        "ocupacao_temporal": -0.06374979857459989
+      },
+      "integral": {
+        "espectro": 0.05237555674670362,
+        "chroma": -0.09665257383687478,
+        "nivel": 0.8229593003343848,
+        "variacao_envelope": 0.11773614872210653,
+        "ocupacao_temporal": -0.06374979857459989
+      }
+    },
+    {
+      "eixos": "RIP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.018383340797133902,
+        "chroma": 0.15910064448295333,
+        "nivel": 0.3224264491131058,
+        "variacao_envelope": 0.045866352538016714,
+        "ocupacao_temporal": 0.1814466829132
+      },
+      "integral": {
+        "espectro": -0.018383340797133902,
+        "chroma": 0.15910064448295333,
+        "nivel": 0.3224264491131058,
+        "variacao_envelope": 0.045866352538016714,
+        "ocupacao_temporal": 0.1814466829132
+      }
+    },
+    {
+      "eixos": "RIP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": 0.013219688856870266,
+        "chroma": 0.22737592242839622,
+        "nivel": 0.3098210634942269,
+        "variacao_envelope": 0.018195447730680117,
+        "ocupacao_temporal": 0.20268471704553387
+      },
+      "integral": {
+        "espectro": 0.013219688856870266,
+        "chroma": 0.22737592242839622,
+        "nivel": 0.3098210634942269,
+        "variacao_envelope": 0.018195447730680117,
+        "ocupacao_temporal": 0.20268471704553387
+      }
+    },
+    {
+      "eixos": "RIP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.050997877684534364,
+        "chroma": 0.28283942444362237,
+        "nivel": 0.28876243696333653,
+        "variacao_envelope": 0.02078214139683405,
+        "ocupacao_temporal": 0.22392275117786772
+      },
+      "integral": {
+        "espectro": 0.050997877684534364,
+        "chroma": 0.28283942444362237,
+        "nivel": 0.28876243696333653,
+        "variacao_envelope": 0.02078214139683405,
+        "ocupacao_temporal": 0.22392275117786772
+      }
+    },
+    {
+      "eixos": "RLM",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.0022012832451998917,
+        "chroma": -0.11710242452982396,
+        "nivel": 0.20315311903443883,
+        "variacao_envelope": -0.11134597144171274,
+        "ocupacao_temporal": -0.09977558378902912
+      },
+      "integral": {
+        "espectro": -0.0022012832451998917,
+        "chroma": -0.11710242452982396,
+        "nivel": 0.20315311903443883,
+        "variacao_envelope": -0.11134597144171274,
+        "ocupacao_temporal": -0.09977558378902912
+      }
+    },
+    {
+      "eixos": "RLM",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": 0.0026119186957333953,
+        "chroma": -0.14652123465977904,
+        "nivel": 0.24836414355069064,
+        "variacao_envelope": -0.1190926785390487,
+        "ocupacao_temporal": -0.1346804121148533
+      },
+      "integral": {
+        "espectro": 0.0026119186957333953,
+        "chroma": -0.14652123465977904,
+        "nivel": 0.24836414355069064,
+        "variacao_envelope": -0.1190926785390487,
+        "ocupacao_temporal": -0.1346804121148533
+      }
+    },
+    {
+      "eixos": "RLM",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.000550539478613561,
+        "chroma": -0.17122264987960162,
+        "nivel": 0.2797047489296293,
+        "variacao_envelope": -0.10531674064953896,
+        "ocupacao_temporal": -0.15110916632912705
+      },
+      "integral": {
+        "espectro": 0.000550539478613561,
+        "chroma": -0.17122264987960162,
+        "nivel": 0.2797047489296293,
+        "variacao_envelope": -0.10531674064953896,
+        "ocupacao_temporal": -0.15110916632912705
+      }
+    },
+    {
+      "eixos": "RLN",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": 0.12507739636675172,
+        "chroma": -0.08938063435814561,
+        "nivel": 0.8743121945520747,
+        "variacao_envelope": 0.13725539827488853,
+        "ocupacao_temporal": -0.20060708327171858
+      },
+      "integral": {
+        "espectro": 0.12507739636675172,
+        "chroma": -0.08938063435814561,
+        "nivel": 0.8743121945520747,
+        "variacao_envelope": 0.13725539827488853,
+        "ocupacao_temporal": -0.20060708327171858
+      }
+    },
+    {
+      "eixos": "RLN",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": 0.0895073816211677,
+        "chroma": -0.11439350340424057,
+        "nivel": 0.8579098984539418,
+        "variacao_envelope": 0.10632399964276337,
+        "ocupacao_temporal": -0.18445511706349602
+      },
+      "integral": {
+        "espectro": 0.0895073816211677,
+        "chroma": -0.11439350340424057,
+        "nivel": 0.8579098984539418,
+        "variacao_envelope": 0.10632399964276337,
+        "ocupacao_temporal": -0.18445511706349602
+      }
+    },
+    {
+      "eixos": "RLN",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.058953349261696014,
+        "chroma": -0.1437346406775918,
+        "nivel": 0.8418292461123745,
+        "variacao_envelope": 0.09160154326000826,
+        "ocupacao_temporal": -0.16881331729279606
+      },
+      "integral": {
+        "espectro": 0.058953349261696014,
+        "chroma": -0.1437346406775918,
+        "nivel": 0.8418292461123745,
+        "variacao_envelope": 0.09160154326000826,
+        "ocupacao_temporal": -0.16881331729279606
+      }
+    },
+    {
+      "eixos": "RLP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.09771997118323957,
+        "chroma": 0.13895714480422128,
+        "nivel": 0.240812710527853,
+        "variacao_envelope": -0.01579080589575342,
+        "ocupacao_temporal": 0.1860636468550117
+      },
+      "integral": {
+        "espectro": -0.09771997118323957,
+        "chroma": 0.13895714480422128,
+        "nivel": 0.240812710527853,
+        "variacao_envelope": -0.01579080589575342,
+        "ocupacao_temporal": 0.1860636468550117
+      }
+    },
+    {
+      "eixos": "RLP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.09445472069160225,
+        "chroma": 0.13562958780350085,
+        "nivel": 0.2485747386047236,
+        "variacao_envelope": -0.02076169707354115,
+        "ocupacao_temporal": 0.16782663928485547
+      },
+      "integral": {
+        "espectro": -0.09445472069160225,
+        "chroma": 0.13562958780350085,
+        "nivel": 0.2485747386047236,
+        "variacao_envelope": -0.02076169707354115,
+        "ocupacao_temporal": 0.16782663928485547
+      }
+    },
+    {
+      "eixos": "RLP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.0969722930742421,
+        "chroma": 0.12649389590918828,
+        "nivel": 0.24063844701026113,
+        "variacao_envelope": -0.021046944060437316,
+        "ocupacao_temporal": 0.17752226356266007
+      },
+      "integral": {
+        "espectro": -0.0969722930742421,
+        "chroma": 0.12649389590918828,
+        "nivel": 0.24063844701026113,
+        "variacao_envelope": -0.021046944060437316,
+        "ocupacao_temporal": 0.17752226356266007
+      }
+    },
+    {
+      "eixos": "RMN",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.07600492576067877,
+        "chroma": -0.25681918871734266,
+        "nivel": 0.5250697748455463,
+        "variacao_envelope": -0.031141577281256983,
+        "ocupacao_temporal": -0.18816045822661126
+      },
+      "integral": {
+        "espectro": -0.07600492576067877,
+        "chroma": -0.25681918871734266,
+        "nivel": 0.5250697748455463,
+        "variacao_envelope": -0.031141577281256983,
+        "ocupacao_temporal": -0.18816045822661126
+      }
+    },
+    {
+      "eixos": "RMN",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.04301813828486,
+        "chroma": -0.2775587978973402,
+        "nivel": 0.5957447249060016,
+        "variacao_envelope": 0.002426666715861251,
+        "ocupacao_temporal": -0.21103279974574496
+      },
+      "integral": {
+        "espectro": -0.04301813828486,
+        "chroma": -0.2775587978973402,
+        "nivel": 0.5957447249060016,
+        "variacao_envelope": 0.002426666715861251,
+        "ocupacao_temporal": -0.21103279974574496
+      }
+    },
+    {
+      "eixos": "RMN",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.012749564373519054,
+        "chroma": -0.26288076987371384,
+        "nivel": 0.6083544973731205,
+        "variacao_envelope": 0.004459528457663116,
+        "ocupacao_temporal": -0.20995647648737434
+      },
+      "integral": {
+        "espectro": -0.012749564373519054,
+        "chroma": -0.26288076987371384,
+        "nivel": 0.6083544973731205,
+        "variacao_envelope": 0.004459528457663116,
+        "ocupacao_temporal": -0.20995647648737434
+      }
+    },
+    {
+      "eixos": "RMP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.06624571414335421,
+        "chroma": -0.046714732474587316,
+        "nivel": 0.3008338337519552,
+        "variacao_envelope": -0.043537853907569056,
+        "ocupacao_temporal": -0.07556206344606936
+      },
+      "integral": {
+        "espectro": -0.06624571414335421,
+        "chroma": -0.046714732474587316,
+        "nivel": 0.3008338337519552,
+        "variacao_envelope": -0.043537853907569056,
+        "ocupacao_temporal": -0.07556206344606936
+      }
+    },
+    {
+      "eixos": "RMP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.07010632074082804,
+        "chroma": -0.09995116637011559,
+        "nivel": 0.34998538782230476,
+        "variacao_envelope": -0.04061358927822371,
+        "ocupacao_temporal": -0.12489443803953189
+      },
+      "integral": {
+        "espectro": -0.07010632074082804,
+        "chroma": -0.09995116637011559,
+        "nivel": 0.34998538782230476,
+        "variacao_envelope": -0.04061358927822371,
+        "ocupacao_temporal": -0.12489443803953189
+      }
+    },
+    {
+      "eixos": "RMP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.05388001182765523,
+        "chroma": -0.09748625533109352,
+        "nivel": 0.3449642528333283,
+        "variacao_envelope": -0.04756032302535794,
+        "ocupacao_temporal": -0.14478100970481955
+      },
+      "integral": {
+        "espectro": -0.05388001182765523,
+        "chroma": -0.09748625533109352,
+        "nivel": 0.3449642528333283,
+        "variacao_envelope": -0.04756032302535794,
+        "ocupacao_temporal": -0.14478100970481955
+      }
+    },
+    {
+      "eixos": "RNP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.13108121264043304,
+        "chroma": -0.05341030783309644,
+        "nivel": 0.6737329387254425,
+        "variacao_envelope": 0.07240795186822173,
+        "ocupacao_temporal": 0.08056602078461425
+      },
+      "integral": {
+        "espectro": -0.13108121264043304,
+        "chroma": -0.05341030783309644,
+        "nivel": 0.6737329387254425,
+        "variacao_envelope": 0.07240795186822173,
+        "ocupacao_temporal": 0.08056602078461425
+      }
+    },
+    {
+      "eixos": "RNP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.17045652317293017,
+        "chroma": -0.0931003723470809,
+        "nivel": 0.6669249899805801,
+        "variacao_envelope": 0.05272948766043143,
+        "ocupacao_temporal": 0.06464009108608121
+      },
+      "integral": {
+        "espectro": -0.17045652317293017,
+        "chroma": -0.0931003723470809,
+        "nivel": 0.6669249899805801,
+        "variacao_envelope": 0.05272948766043143,
+        "ocupacao_temporal": 0.06464009108608121
+      }
+    },
+    {
+      "eixos": "RNP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.2107777908165269,
+        "chroma": -0.12451870003656833,
+        "nivel": 0.6298596845186493,
+        "variacao_envelope": 0.032138948451723846,
+        "ocupacao_temporal": 0.08038018081145205
+      },
+      "integral": {
+        "espectro": -0.2107777908165269,
+        "chroma": -0.12451870003656833,
+        "nivel": 0.6298596845186493,
+        "variacao_envelope": 0.032138948451723846,
+        "ocupacao_temporal": 0.08038018081145205
+      }
+    },
+    {
+      "eixos": "ILM",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.03658763690984084,
+        "chroma": -0.09013192166458263,
+        "nivel": 0.1049430583267648,
+        "variacao_envelope": -0.11657342353059039,
+        "ocupacao_temporal": -0.06766388777946547
+      },
+      "integral": {
+        "espectro": -0.03658763690984084,
+        "chroma": -0.09013192166458263,
+        "nivel": 0.1049430583267648,
+        "variacao_envelope": -0.11657342353059039,
+        "ocupacao_temporal": -0.06766388777946547
+      }
+    },
+    {
+      "eixos": "ILM",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.01831133001363068,
+        "chroma": -0.11097064388875963,
+        "nivel": 0.194453106416259,
+        "variacao_envelope": -0.13325818738302123,
+        "ocupacao_temporal": -0.11110019244341506
+      },
+      "integral": {
+        "espectro": -0.01831133001363068,
+        "chroma": -0.11097064388875963,
+        "nivel": 0.194453106416259,
+        "variacao_envelope": -0.13325818738302123,
+        "ocupacao_temporal": -0.11110019244341506
+      }
+    },
+    {
+      "eixos": "ILM",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.010724844073845984,
+        "chroma": -0.12045465628490296,
+        "nivel": 0.24098091869592916,
+        "variacao_envelope": -0.13259603515307808,
+        "ocupacao_temporal": -0.13190825954988206
+      },
+      "integral": {
+        "espectro": -0.010724844073845984,
+        "chroma": -0.12045465628490296,
+        "nivel": 0.24098091869592916,
+        "variacao_envelope": -0.13259603515307808,
+        "ocupacao_temporal": -0.13190825954988206
+      }
+    },
+    {
+      "eixos": "ILN",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": 0.09412274382289376,
+        "chroma": -0.07963550692186375,
+        "nivel": 0.8890856519792052,
+        "variacao_envelope": 0.2377908448373216,
+        "ocupacao_temporal": -0.005309508533083461
+      },
+      "integral": {
+        "espectro": 0.09412274382289376,
+        "chroma": -0.07963550692186375,
+        "nivel": 0.8890856519792052,
+        "variacao_envelope": 0.2377908448373216,
+        "ocupacao_temporal": -0.005309508533083461
+      }
+    },
+    {
+      "eixos": "ILN",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": 0.10495726162892581,
+        "chroma": -0.060328277419731687,
+        "nivel": 0.8848478358223486,
+        "variacao_envelope": 0.2051071866664071,
+        "ocupacao_temporal": -0.017313614781793895
+      },
+      "integral": {
+        "espectro": 0.10495726162892581,
+        "chroma": -0.060328277419731687,
+        "nivel": 0.8848478358223486,
+        "variacao_envelope": 0.2051071866664071,
+        "ocupacao_temporal": -0.017313614781793895
+      }
+    },
+    {
+      "eixos": "ILN",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": 0.1265698319671333,
+        "chroma": -0.035477715687610746,
+        "nivel": 0.8765776202807688,
+        "variacao_envelope": 0.2193490916879223,
+        "ocupacao_temporal": -0.014312588219616286
+      },
+      "integral": {
+        "espectro": 0.1265698319671333,
+        "chroma": -0.035477715687610746,
+        "nivel": 0.8765776202807688,
+        "variacao_envelope": 0.2193490916879223,
+        "ocupacao_temporal": -0.014312588219616286
+      }
+    },
+    {
+      "eixos": "ILP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.10711949220195098,
+        "chroma": 0.16119959500769096,
+        "nivel": 0.09886680036605075,
+        "variacao_envelope": -0.041663583792519325,
+        "ocupacao_temporal": 0.2507011420403756
+      },
+      "integral": {
+        "espectro": -0.10711949220195098,
+        "chroma": 0.16119959500769096,
+        "nivel": 0.09886680036605075,
+        "variacao_envelope": -0.041663583792519325,
+        "ocupacao_temporal": 0.2507011420403756
+      }
+    },
+    {
+      "eixos": "ILP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.10173971455830527,
+        "chroma": 0.16607410580424073,
+        "nivel": 0.1594608539885901,
+        "variacao_envelope": -0.04923966588134505,
+        "ocupacao_temporal": 0.2363885538207593
+      },
+      "integral": {
+        "espectro": -0.10173971455830527,
+        "chroma": 0.16607410580424073,
+        "nivel": 0.1594608539885901,
+        "variacao_envelope": -0.04923966588134505,
+        "ocupacao_temporal": 0.2363885538207593
+      }
+    },
+    {
+      "eixos": "ILP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.07178878093420822,
+        "chroma": 0.18017776825872778,
+        "nivel": 0.18329893494811036,
+        "variacao_envelope": -0.04780272201561557,
+        "ocupacao_temporal": 0.22600038495168298
+      },
+      "integral": {
+        "espectro": -0.07178878093420822,
+        "chroma": 0.18017776825872778,
+        "nivel": 0.18329893494811036,
+        "variacao_envelope": -0.04780272201561557,
+        "ocupacao_temporal": 0.22600038495168298
+      }
+    },
+    {
+      "eixos": "IMN",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.11744924148010626,
+        "chroma": -0.22716378672866447,
+        "nivel": 0.41255885026422257,
+        "variacao_envelope": -0.056140463744982314,
+        "ocupacao_temporal": -0.12332610651226784
+      },
+      "integral": {
+        "espectro": -0.11744924148010626,
+        "chroma": -0.22716378672866447,
+        "nivel": 0.41255885026422257,
+        "variacao_envelope": -0.056140463744982314,
+        "ocupacao_temporal": -0.12332610651226784
+      }
+    },
+    {
+      "eixos": "IMN",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.090484813361554,
+        "chroma": -0.2294537937396004,
+        "nivel": 0.4769503827962401,
+        "variacao_envelope": -0.062475127251265694,
+        "ocupacao_temporal": -0.1552405436383901
+      },
+      "integral": {
+        "espectro": -0.090484813361554,
+        "chroma": -0.2294537937396004,
+        "nivel": 0.4769503827962401,
+        "variacao_envelope": -0.062475127251265694,
+        "ocupacao_temporal": -0.1552405436383901
+      }
+    },
+    {
+      "eixos": "IMN",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.08002907931265066,
+        "chroma": -0.22036817726199656,
+        "nivel": 0.4989287789502188,
+        "variacao_envelope": -0.060111220100599626,
+        "ocupacao_temporal": -0.16221580593009383
+      },
+      "integral": {
+        "espectro": -0.08002907931265066,
+        "chroma": -0.22036817726199656,
+        "nivel": 0.4989287789502188,
+        "variacao_envelope": -0.060111220100599626,
+        "ocupacao_temporal": -0.16221580593009383
+      }
+    },
+    {
+      "eixos": "IMP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.13278478225034446,
+        "chroma": -0.05113359883690342,
+        "nivel": 0.18862174874800886,
+        "variacao_envelope": -0.06940693954976375,
+        "ocupacao_temporal": 0.01732331483005432
+      },
+      "integral": {
+        "espectro": -0.13278478225034446,
+        "chroma": -0.05113359883690342,
+        "nivel": 0.18862174874800886,
+        "variacao_envelope": -0.06940693954976375,
+        "ocupacao_temporal": 0.01732331483005432
+      }
+    },
+    {
+      "eixos": "IMP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.1348251695001474,
+        "chroma": -0.07066003686927606,
+        "nivel": 0.24935248434719903,
+        "variacao_envelope": -0.0762833348003891,
+        "ocupacao_temporal": -0.008086881990090897
+      },
+      "integral": {
+        "espectro": -0.1348251695001474,
+        "chroma": -0.07066003686927606,
+        "nivel": 0.24935248434719903,
+        "variacao_envelope": -0.0762833348003891,
+        "ocupacao_temporal": -0.008086881990090897
+      }
+    },
+    {
+      "eixos": "IMP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.12074399134543821,
+        "chroma": -0.06554774072457965,
+        "nivel": 0.2623508164178111,
+        "variacao_envelope": -0.07515649679261002,
+        "ocupacao_temporal": -0.028428667745796075
+      },
+      "integral": {
+        "espectro": -0.12074399134543821,
+        "chroma": -0.06554774072457965,
+        "nivel": 0.2623508164178111,
+        "variacao_envelope": -0.07515649679261002,
+        "ocupacao_temporal": -0.028428667745796075
+      }
+    },
+    {
+      "eixos": "INP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.10454058684943243,
+        "chroma": 0.030086255573511946,
+        "nivel": 0.46217508129052354,
+        "variacao_envelope": 0.051191611986214684,
+        "ocupacao_temporal": 0.20268471704553387
+      },
+      "integral": {
+        "espectro": -0.10454058684943243,
+        "chroma": 0.030086255573511946,
+        "nivel": 0.46217508129052354,
+        "variacao_envelope": 0.051191611986214684,
+        "ocupacao_temporal": 0.20268471704553387
+      }
+    },
+    {
+      "eixos": "INP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.10535641270273956,
+        "chroma": 0.043024591600303745,
+        "nivel": 0.4770254483148037,
+        "variacao_envelope": 0.03905352518545922,
+        "ocupacao_temporal": 0.20060708327171858
+      },
+      "integral": {
+        "espectro": -0.10535641270273956,
+        "chroma": 0.043024591600303745,
+        "nivel": 0.4770254483148037,
+        "variacao_envelope": 0.03905352518545922,
+        "ocupacao_temporal": 0.20060708327171858
+      }
+    },
+    {
+      "eixos": "INP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.07095835199283475,
+        "chroma": 0.07921007028953056,
+        "nivel": 0.46752078506201444,
+        "variacao_envelope": 0.03310714772483889,
+        "ocupacao_temporal": 0.19599011932990687
+      },
+      "integral": {
+        "espectro": -0.07095835199283475,
+        "chroma": 0.07921007028953056,
+        "nivel": 0.46752078506201444,
+        "variacao_envelope": 0.03310714772483889,
+        "ocupacao_temporal": 0.19599011932990687
+      }
+    },
+    {
+      "eixos": "LMN",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.10607339913489675,
+        "chroma": -0.2414011209240645,
+        "nivel": 0.460915919822412,
+        "variacao_envelope": -0.06825748896901924,
+        "ocupacao_temporal": -0.1709013461031427
+      },
+      "integral": {
+        "espectro": -0.10607339913489675,
+        "chroma": -0.2414011209240645,
+        "nivel": 0.460915919822412,
+        "variacao_envelope": -0.06825748896901924,
+        "ocupacao_temporal": -0.1709013461031427
+      }
+    },
+    {
+      "eixos": "LMN",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.08034201366381634,
+        "chroma": -0.24218130536872204,
+        "nivel": 0.5053994295601892,
+        "variacao_envelope": -0.07061090815879358,
+        "ocupacao_temporal": -0.18247224954323885
+      },
+      "integral": {
+        "espectro": -0.08034201366381634,
+        "chroma": -0.24218130536872204,
+        "nivel": 0.5053994295601892,
+        "variacao_envelope": -0.07061090815879358,
+        "ocupacao_temporal": -0.18247224954323885
+      }
+    },
+    {
+      "eixos": "LMN",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.08653683087856122,
+        "chroma": -0.25073447055340653,
+        "nivel": 0.5343102228112385,
+        "variacao_envelope": -0.0629710409659336,
+        "ocupacao_temporal": -0.18482598351357343
+      },
+      "integral": {
+        "espectro": -0.08653683087856122,
+        "chroma": -0.25073447055340653,
+        "nivel": 0.5343102228112385,
+        "variacao_envelope": -0.0629710409659336,
+        "ocupacao_temporal": -0.18482598351357343
+      }
+    },
+    {
+      "eixos": "LMP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.13397413958984722,
+        "chroma": -0.01351152797399107,
+        "nivel": 0.10954068764437791,
+        "variacao_envelope": -0.09172808896393758,
+        "ocupacao_temporal": 0.015013539519380411
+      },
+      "integral": {
+        "espectro": -0.13397413958984722,
+        "chroma": -0.01351152797399107,
+        "nivel": 0.10954068764437791,
+        "variacao_envelope": -0.09172808896393758,
+        "ocupacao_temporal": 0.015013539519380411
+      }
+    },
+    {
+      "eixos": "LMP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.1297032035367276,
+        "chroma": -0.04578637090366835,
+        "nivel": 0.15586162402012643,
+        "variacao_envelope": -0.09520727677234302,
+        "ocupacao_temporal": -0.02980593647776359
+      },
+      "integral": {
+        "espectro": -0.1297032035367276,
+        "chroma": -0.04578637090366835,
+        "nivel": 0.15586162402012643,
+        "variacao_envelope": -0.09520727677234302,
+        "ocupacao_temporal": -0.02980593647776359
+      }
+    },
+    {
+      "eixos": "LMP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.15069416287362075,
+        "chroma": -0.06211772101148632,
+        "nivel": 0.18365573976037716,
+        "variacao_envelope": -0.08535571067685979,
+        "ocupacao_temporal": -0.03512365028685792
+      },
+      "integral": {
+        "espectro": -0.15069416287362075,
+        "chroma": -0.06211772101148632,
+        "nivel": 0.18365573976037716,
+        "variacao_envelope": -0.08535571067685979,
+        "ocupacao_temporal": -0.03512365028685792
+      }
+    },
+    {
+      "eixos": "LNP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.15271714791954671,
+        "chroma": -0.021489904398450128,
+        "nivel": 0.5230397788118928,
+        "variacao_envelope": 0.041110613524406626,
+        "ocupacao_temporal": 0.15143641729142393
+      },
+      "integral": {
+        "espectro": -0.15271714791954671,
+        "chroma": -0.021489904398450128,
+        "nivel": 0.5230397788118928,
+        "variacao_envelope": 0.041110613524406626,
+        "ocupacao_temporal": 0.15143641729142393
+      }
+    },
+    {
+      "eixos": "LNP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.15596779532311766,
+        "chroma": -0.030493194960961076,
+        "nivel": 0.5212007632547363,
+        "variacao_envelope": 0.034883856772912246,
+        "ocupacao_temporal": 0.14428012318161582
+      },
+      "integral": {
+        "espectro": -0.15596779532311766,
+        "chroma": -0.030493194960961076,
+        "nivel": 0.5212007632547363,
+        "variacao_envelope": 0.034883856772912246,
+        "ocupacao_temporal": 0.14428012318161582
+      }
+    },
+    {
+      "eixos": "LNP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.1610311727253257,
+        "chroma": -0.03662065071360424,
+        "nivel": 0.5009521213419263,
+        "variacao_envelope": 0.02952549699176386,
+        "ocupacao_temporal": 0.14497266777288753
+      },
+      "integral": {
+        "espectro": -0.1610311727253257,
+        "chroma": -0.03662065071360424,
+        "nivel": 0.5009521213419263,
+        "variacao_envelope": 0.02952549699176386,
+        "ocupacao_temporal": 0.14497266777288753
+      }
+    },
+    {
+      "eixos": "MNP",
+      "resolucao": 16,
+      "comum_7s": {
+        "espectro": -0.18714219249258227,
+        "chroma": -0.0978256118281642,
+        "nivel": 0.35244882401574373,
+        "variacao_envelope": -0.024781968852929576,
+        "ocupacao_temporal": 0.020324655957024453
+      },
+      "integral": {
+        "espectro": -0.18714219249258227,
+        "chroma": -0.0978256118281642,
+        "nivel": 0.35244882401574373,
+        "variacao_envelope": -0.024781968852929576,
+        "ocupacao_temporal": 0.020324655957024453
+      }
+    },
+    {
+      "eixos": "MNP",
+      "resolucao": 32,
+      "comum_7s": {
+        "espectro": -0.16404324903997378,
+        "chroma": -0.09996046660498706,
+        "nivel": 0.38869919577504186,
+        "variacao_envelope": -0.03217661780298979,
+        "ocupacao_temporal": -0.002542112799673442
+      },
+      "integral": {
+        "espectro": -0.16404324903997378,
+        "chroma": -0.09996046660498706,
+        "nivel": 0.38869919577504186,
+        "variacao_envelope": -0.03217661780298979,
+        "ocupacao_temporal": -0.002542112799673442
+      }
+    },
+    {
+      "eixos": "MNP",
+      "resolucao": 64,
+      "comum_7s": {
+        "espectro": -0.17351713889415596,
+        "chroma": -0.09732845681983311,
+        "nivel": 0.390206288314564,
+        "variacao_envelope": -0.02889165912799154,
+        "ocupacao_temporal": -0.0039296410194746825
+      },
+      "integral": {
+        "espectro": -0.17351713889415596,
+        "chroma": -0.09732845681983311,
+        "nivel": 0.390206288314564,
+        "variacao_envelope": -0.02889165912799154,
+        "ocupacao_temporal": -0.0039296410194746825
+      }
+    }
+  ],
+  "ustr": [
+    {
+      "eixos": "RIL",
+      "N": 1728,
+      "seed": 18,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 1728,
+      "seed": 29,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 1728,
+      "seed": 43,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 1728,
+      "seed": 71,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 1728,
+      "seed": 101,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 2197,
+      "seed": 18,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 2197,
+      "seed": 29,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 2197,
+      "seed": 43,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 2197,
+      "seed": 71,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIL",
+      "N": 2197,
+      "seed": 101,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 1728,
+      "seed": 18,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 1728,
+      "seed": 29,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 1728,
+      "seed": 43,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 1728,
+      "seed": 71,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 1728,
+      "seed": 101,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 2197,
+      "seed": 18,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 2197,
+      "seed": 29,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 2197,
+      "seed": 43,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 2197,
+      "seed": 71,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIM",
+      "N": 2197,
+      "seed": 101,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 1728,
+      "seed": 18,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 1728,
+      "seed": 29,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 1728,
+      "seed": 43,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 1728,
+      "seed": 71,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 1728,
+      "seed": 101,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 2197,
+      "seed": 18,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 2197,
+      "seed": 29,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 2197,
+      "seed": 43,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 2197,
+      "seed": 71,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIN",
+      "N": 2197,
+      "seed": 101,
+      "picos": 5,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RIP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 1728,
+      "seed": 18,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 1728,
+      "seed": 29,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 1728,
+      "seed": 43,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 1728,
+      "seed": 71,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 1728,
+      "seed": 101,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 2197,
+      "seed": 18,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 2197,
+      "seed": 29,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 2197,
+      "seed": 43,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 2197,
+      "seed": 71,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLM",
+      "N": 2197,
+      "seed": 101,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 1728,
+      "seed": 18,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 1728,
+      "seed": 29,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 1728,
+      "seed": 43,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 1728,
+      "seed": 71,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 1728,
+      "seed": 101,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 2197,
+      "seed": 18,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 2197,
+      "seed": 29,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 2197,
+      "seed": 43,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 2197,
+      "seed": 71,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLN",
+      "N": 2197,
+      "seed": 101,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RLP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 24,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 1728,
+      "seed": 18,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 1728,
+      "seed": 29,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 1728,
+      "seed": 43,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 1728,
+      "seed": 71,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 1728,
+      "seed": 101,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 2197,
+      "seed": 18,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 2197,
+      "seed": 29,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 2197,
+      "seed": 43,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 2197,
+      "seed": 71,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMN",
+      "N": 2197,
+      "seed": 101,
+      "picos": 7,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RMP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 26,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "RNP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 9,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 1728,
+      "seed": 18,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 1728,
+      "seed": 29,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 1728,
+      "seed": 43,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 1728,
+      "seed": 71,
+      "picos": 12,
+      "cobertura": 0.9166666666666666,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 1
+    },
+    {
+      "eixos": "ILM",
+      "N": 1728,
+      "seed": 101,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 2197,
+      "seed": 18,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 2197,
+      "seed": 29,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 2197,
+      "seed": 43,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 2197,
+      "seed": 71,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILM",
+      "N": 2197,
+      "seed": 101,
+      "picos": 12,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 1728,
+      "seed": 18,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 1728,
+      "seed": 29,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 1728,
+      "seed": 43,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 1728,
+      "seed": 71,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 1728,
+      "seed": 101,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 2197,
+      "seed": 18,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 2197,
+      "seed": 29,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 2197,
+      "seed": 43,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 2197,
+      "seed": 71,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILN",
+      "N": 2197,
+      "seed": 101,
+      "picos": 6,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 14,
+      "cobertura": 0.9285714285714286,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 1
+    },
+    {
+      "eixos": "ILP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "ILP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 1728,
+      "seed": 18,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 1728,
+      "seed": 29,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 1728,
+      "seed": 43,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 1728,
+      "seed": 71,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 1728,
+      "seed": 101,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 2197,
+      "seed": 18,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 2197,
+      "seed": 29,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 2197,
+      "seed": 43,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 2197,
+      "seed": 71,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMN",
+      "N": 2197,
+      "seed": 101,
+      "picos": 8,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 16,
+      "cobertura": 0.9375,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 1
+    },
+    {
+      "eixos": "IMP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "IMP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 14,
+      "cobertura": 0.9285714285714286,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 1
+    },
+    {
+      "eixos": "INP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "INP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 14,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 1728,
+      "seed": 18,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 1728,
+      "seed": 29,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 1728,
+      "seed": 43,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 1728,
+      "seed": 71,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 1728,
+      "seed": 101,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 2197,
+      "seed": 18,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 2197,
+      "seed": 29,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 2197,
+      "seed": 43,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 2197,
+      "seed": 71,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMN",
+      "N": 2197,
+      "seed": 101,
+      "picos": 10,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "LMP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 29,
+      "cobertura": 0.9310344827586207,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 2
+    },
+    {
+      "eixos": "LMP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 29,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 29,
+      "cobertura": 0.9655172413793104,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 1
+    },
+    {
+      "eixos": "LMP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 29,
+      "cobertura": 0.9655172413793104,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 1
+    },
+    {
+      "eixos": "LMP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 29,
+      "cobertura": 0.9655172413793104,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 1
+    },
+    {
+      "eixos": "LMP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 29,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "LMP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 29,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "LMP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 29,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 29,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LMP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 29,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 18,
+      "cobertura": 0.9444444444444444,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 1
+    },
+    {
+      "eixos": "LNP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "LNP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 18,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 1728,
+      "seed": 18,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994384765625,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 1728,
+      "seed": 29,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.995330810546875,
+      "ocupacao_proxy": 0.024261474609375,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 1728,
+      "seed": 43,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994842529296875,
+      "ocupacao_proxy": 0.02484130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 1728,
+      "seed": 71,
+      "picos": 16,
+      "cobertura": 0.9375,
+      "dominio": 0.9964599609375,
+      "ocupacao_proxy": 0.02435302734375,
+      "novas": 1
+    },
+    {
+      "eixos": "MNP",
+      "N": 1728,
+      "seed": 101,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.994873046875,
+      "ocupacao_proxy": 0.0233154296875,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 2197,
+      "seed": 18,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999603271484375,
+      "ocupacao_proxy": 0.02996826171875,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 2197,
+      "seed": 29,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.99945068359375,
+      "ocupacao_proxy": 0.03155517578125,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 2197,
+      "seed": 43,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999481201171875,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 2197,
+      "seed": 71,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999420166015625,
+      "ocupacao_proxy": 0.030609130859375,
+      "novas": 0
+    },
+    {
+      "eixos": "MNP",
+      "N": 2197,
+      "seed": 101,
+      "picos": 16,
+      "cobertura": 1.0,
+      "dominio": 0.999237060546875,
+      "ocupacao_proxy": 0.030029296875,
+      "novas": 0
+    }
+  ],
+  "acustica": [
+    [
+      -11.524895842166183,
+      0.12584620425080628,
+      1.0
+    ],
+    [
+      -11.386591002763065,
+      0.0473986584200417,
+      1.0
+    ],
+    [
+      -12.292439855711194,
+      0.04530690119283788,
+      1.0
+    ],
+    [
+      -12.927381862096967,
+      0.02598230679382553,
+      1.0
+    ],
+    [
+      -13.753983155991449,
+      0.019157587416449653,
+      1.0
+    ],
+    [
+      -14.430090353340645,
+      0.02291072339214449,
+      1.0
+    ],
+    [
+      -15.011454558198892,
+      0.04731780203061941,
+      1.0
+    ],
+    [
+      -25.964120505825274,
+      0.4498893841298976,
+      1.0
+    ],
+    [
+      -35.56877417726213,
+      0.17350445059384142,
+      1.0
+    ],
+    [
+      -39.65087065767385,
+      0.2627633873217087,
+      1.0
+    ],
+    [
+      -47.60628337736818,
+      0.09740596283132955,
+      1.0
+    ],
+    [
+      -12.680309047501485,
+      0.4368878525083169,
+      0.8947368421052632
+    ],
+    [
+      -11.684738961568026,
+      0.08106084260851655,
+      1.0
+    ],
+    [
+      -12.147541823942955,
+      0.28255652455156127,
+      1.0
+    ],
+    [
+      -15.577073019713005,
+      0.6839293981428556,
+      1.0
+    ],
+    [
+      -11.30208023208933,
+      0.04487505851881513,
+      1.0
+    ],
+    [
+      -12.619102375782118,
+      0.039025161040886824,
+      1.0
+    ],
+    [
+      -13.28089926956504,
+      0.027559944154951884,
+      1.0
+    ],
+    [
+      -14.033173374031051,
+      0.02576625560712183,
+      1.0
+    ],
+    [
+      -18.737363080550175,
+      0.5981141602661363,
+      1.0
+    ],
+    [
+      -31.806796820358116,
+      0.2811163759282098,
+      1.0
+    ],
+    [
+      -41.420556043651445,
+      0.34702127228854907,
+      1.0
+    ],
+    [
+      -52.46698338577757,
+      0.3536935568235099,
+      1.0
+    ],
+    [
+      -61.40721968547358,
+      0.11192893197202175,
+      1.0
+    ],
+    [
+      -64.34819809328276,
+      0.12417399006466667,
+      1.0
+    ],
+    [
+      -69.61511582845952,
+      0.2479978998299374,
+      1.0
+    ],
+    [
+      -78.93066767973878,
+      0.3234784944840308,
+      1.0
+    ],
+    [
+      -89.85270784966794,
+      0.3072642580878357,
+      1.0
+    ],
+    [
+      -93.2307177784406,
+      0.09611267622559382,
+      1.0
+    ],
+    [
+      -101.41926476477572,
+      1.2714218295333521,
+      0.42105263157894735
+    ]
+  ],
+  "window_s": 0.25,
+  "note": "rank de correlação observacional não comparável numericamente à acurácia da matriz factorial; propriedade, história, instrumento e obra variam juntos."
+}
