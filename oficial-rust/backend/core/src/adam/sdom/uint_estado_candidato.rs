@@ -84,7 +84,9 @@ impl<'a> EstadoUintsCandidato<'a>{
             let u=self.integradores.get(id).ok_or(ErroEstado::Ausente)?;
             if t<u.registro.desde{return Err(ErroEstado::AntesDaConstituicao);}
             let mut local=u.integracao.clone();
-            let e=local.step(t.femtossegundos(),entradas).map_err(ErroEstado::Integracao)?;
+            // Ordem canônica do registro, não sequência causal de incidências simultâneas.
+            let mut canon=entradas.clone();canon.sort_by_key(|a|a.id);
+            let e=local.step(t.femtossegundos(),&canon).map_err(ErroEstado::Integracao)?;
             estados.insert(*id,local);efeitos.push((*id,e));
         }
         Ok(LoteUintsPreparado{geracao:self.geracao,estados,efeitos})
