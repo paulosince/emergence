@@ -25,14 +25,16 @@ pub enum ResultadoEstado{
     Recusado(ResultadoProposta),
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroEstado{Proposta(ErroProposta),Integracao(Fault),Identidade,Inconsistente,Ausente,AntesDaConstituicao,Bloqueado}
+pub enum ErroEstado{Proposta(ErroProposta),Integracao(Fault),Identidade,Inconsistente,Ausente,AntesDaConstituicao,Bloqueado,Capacidade,PreparacaoObsoleta,LoteDuplicado}
 struct Local{registro:RegistroConstitutivo,integracao:Uint}
 pub struct EstadoUintsCandidato<'a>{
-    constituicao:ConstituirUintCandidata<'a>,integradores:BTreeMap<u64,Local>,bloqueado:bool,
+    constituicao:ConstituirUintCandidata<'a>,integradores:BTreeMap<u64,Local>,bloqueado:bool,geracao:u64,
 }
+pub struct LoteUintsPreparado{geracao:u64,estados:BTreeMap<u64,Uint>,efeitos:Vec<(u64,Effect)>}
+impl LoteUintsPreparado{pub fn efeitos(&self)->&[(u64,Effect)]{&self.efeitos}}
 impl<'a> EstadoUintsCandidato<'a>{
     pub fn novo(mapa:&'a MapaFormasCandidato,t:&'a TerritorioInicialCandidato,regra:RegraOwnership,lado:i64,limite:u64)->Result<Self,ErroEstado>{
-        Ok(Self{constituicao:ConstituirUintCandidata::nova(mapa,t,regra,lado,limite).map_err(ErroEstado::Proposta)?,integradores:BTreeMap::new(),bloqueado:false})
+        Ok(Self{constituicao:ConstituirUintCandidata::nova(mapa,t,regra,lado,limite).map_err(ErroEstado::Proposta)?,integradores:BTreeMap::new(),bloqueado:false,geracao:0})
     }
     pub fn quantidade(&self)->usize{self.integradores.len()}
     pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{self.constituicao.soma(id)}
@@ -48,12 +50,13 @@ impl<'a> EstadoUintsCandidato<'a>{
             if self.soma(p.uint).is_none()||self.owner(p.uint).is_none(){self.bloqueado=true;return Err(ErroEstado::Inconsistente);}
             return Ok(ResultadoEstado::JaCandidato(u.registro));
         }
+        let proxima_geracao=self.geracao.checked_add(1).ok_or(ErroEstado::Capacidade)?;
         let integracao=Uint::nova_inicial_constitutiva(p.magnitude_referencia).map_err(ErroEstado::Integracao)?;
         let r=self.constituicao.registrar_proposta(p.uint,p.centro,agora).map_err(ErroEstado::Proposta)?;
         match r{
             ResultadoProposta::Candidata{..}=>{
                 let registro=RegistroConstitutivo{proposta:p,desde:agora};
-                self.integradores.insert(p.uint,Local{registro,integracao});
+                self.integradores.insert(p.uint,Local{registro,integracao});self.geracao=proxima_geracao;
                 Ok(ResultadoEstado::Candidato(registro))
             },
             ResultadoProposta::JaCandidata{..}=>{self.bloqueado=true;Err(ErroEstado::Inconsistente)},
@@ -61,17 +64,41 @@ impl<'a> EstadoUintsCandidato<'a>{
         }
     }
     pub fn proximo_prazo(&self)->Option<Instante>{
-        self.integradores.values().filter_map(|u|u.integracao.next_wake().map(Instante::de_femtossegundos)).min()
+        self.integradores.values().filter_map(|u| u.integracao.next_wake().map(Instante::de_femtossegundos)).min()
     }
-    /// Entrada de bancada. O coordenador externo deve fornecer o lote
-    /// completo no instante global; não há seleção por campo de influência.
-    /// Não autoriza uso direto de dados de transdução como chegada a uma
-    /// Uint sem percorrer Upro/contato realmente constituídos.
-    pub fn integrar_lote(&mut self,id:u64,t:Instante,entradas:&[Arrival])->Result<Effect,ErroEstado>{
+    pub fn prazo_de(&self,id:u64)->Result<Option<Instante>,ErroEstado>{
+        Ok(self.integradores.get(&id).ok_or(ErroEstado::Ausente)?.integracao.next_wake().map(Instante::de_femtossegundos))
+    }
+    /// S130: prepara somente os integradores envolvidos no lote global.
+    /// Expiração, refratariedade e chegadas são avaliadas juntas por Uint.
+    /// A ausência de prazo em uma Uint não autoriza saltar um prazo de outra.
+    pub fn preparar_lotes(&self,t:Instante,lotes:&[(u64,Vec<Arrival>)])->Result<LoteUintsPreparado,ErroEstado>{
         if self.bloqueado{return Err(ErroEstado::Bloqueado);}
-        let u=self.integradores.get_mut(&id).ok_or(ErroEstado::Ausente)?;
-        if t<u.registro.desde{return Err(ErroEstado::AntesDaConstituicao);}
-        u.integracao.step(t.femtossegundos(),entradas).map_err(ErroEstado::Integracao)
+        self.geracao.checked_add(1).ok_or(ErroEstado::Capacidade)?;
+        let mut estados=BTreeMap::new();let mut efeitos=Vec::new();
+        for (id,entradas) in lotes{
+            if estados.contains_key(id){return Err(ErroEstado::LoteDuplicado);}
+            let u=self.integradores.get(id).ok_or(ErroEstado::Ausente)?;
+            if t<u.registro.desde{return Err(ErroEstado::AntesDaConstituicao);}
+            let mut local=u.integracao.clone();
+            let e=local.step(t.femtossegundos(),entradas).map_err(ErroEstado::Integracao)?;
+            estados.insert(*id,local);efeitos.push((*id,e));
+        }
+        Ok(LoteUintsPreparado{geracao:self.geracao,estados,efeitos})
+    }
+    pub fn confirmar_lotes(&mut self,p:LoteUintsPreparado)->Result<Vec<(u64,Effect)>,ErroEstado>{
+        if p.geracao!=self.geracao{return Err(ErroEstado::PreparacaoObsoleta);}
+        if p.estados.keys().any(|id|!self.integradores.contains_key(id)){return Err(ErroEstado::Inconsistente);}
+        self.geracao=self.geracao.checked_add(1).ok_or(ErroEstado::Capacidade)?;
+        for(id,u)in p.estados{self.integradores.get_mut(&id).expect("validado").integracao=u;}
+        Ok(p.efeitos)
+    }
+    /// Wrapper instrumental, sem relógio próprio. O motor integrado
+    /// prepara lotes de todos os mecanismos antes de confirmar.
+    pub fn integrar_lote(&mut self,id:u64,t:Instante,entradas:&[Arrival])->Result<Effect,ErroEstado>{
+        let p=self.preparar_lotes(t,&[(id,entradas.to_vec())])?;
+        let mut e=self.confirmar_lotes(p)?;
+        Ok(e.pop().expect("lote unitário").1)
     }
 }
 #[cfg(test)]
