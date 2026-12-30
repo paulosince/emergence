@@ -1,0 +1,26 @@
+name: V21 S178 prefixo físico temporal Cpro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s178-prefixo-fisico.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s178:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir todas as raízes e saídas, sem ocupar matéria antes do nascimento
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s178
+          V21_CPRO_PREFIXO_TRACE="$PWD/evidencias-s178/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s178 -- --nocapture | tee evidencias-s178/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s178
+          path: evidencias-s178
