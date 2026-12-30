@@ -81,7 +81,21 @@ impl NucleoCoclearCandidato{
         }}}Ok(true)
     }
 }
+// Valores congelados da referência V20 no run 52782067684.
+// Semieixo superior derivado da geometria visual original (volume 15,4857
+// mm³); unidade inteira pm. Não recalcular pi ou floats na execução.
+pub const NUCLEOS_CENTROS_V20_PM:[Voxel;2]=[
+    Voxel::novo(-5_720_000_000,5_450_000_000,460_000_000),
+    Voxel::novo(-5_720_000_000,-6_850_000_000,460_000_000),
+];
+pub const NUCLEOS_SEMIEIXOS_V20_PM:[i64;3]=[1_640_000_000,1_120_000_000,2_012_710_376];
 impl NucleosCoclearesCandidatos{
+    pub fn referencia_v20()->Result<Self,ErroNucleo>{
+        Ok(Self{nucleos:[
+            NucleoCoclearCandidato::novo(UtrdAuditiva::Esquerda,NUCLEOS_CENTROS_V20_PM[0],NUCLEOS_SEMIEIXOS_V20_PM)?,
+            NucleoCoclearCandidato::novo(UtrdAuditiva::Direita,NUCLEOS_CENTROS_V20_PM[1],NUCLEOS_SEMIEIXOS_V20_PM)?,
+        ]})
+    }
     /// Dados offline do atlas histórico, coordenadas inteiras no quadro
     /// local da cabeça; não se recalcula pi/escala em tempo de execução.
     pub fn ler(bytes:&[u8])->Result<Self,ErroNucleo>{
@@ -103,6 +117,7 @@ mod tests{
     fn s144_volume_exato_e_r_bilateral(){
         let Ok(path)=std::env::var("V21_NUCLEOS_BIN")else{return;};
         let n=NucleosCoclearesCandidatos::ler(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(n,NucleosCoclearesCandidatos::referencia_v20().unwrap());
         let es=n.lado(UtrdAuditiva::Esquerda);let di=n.lado(UtrdAuditiva::Direita);
         assert_eq!(es.eixos(),di.eixos());let [a,b,c]=es.eixos();
         for v in [es,di]{
