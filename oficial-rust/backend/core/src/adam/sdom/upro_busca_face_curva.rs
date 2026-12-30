@@ -10,7 +10,14 @@ fn xyz(p:Voxel)->[i64;3]{[p.x,p.y,p.z]}
 fn v(p:[i64;3])->Voxel{Voxel::novo(p[0],p[1],p[2])}
 pub fn face_mais_proxima_curva<F>(p:&PrefixoPeca,alvo:Voxel,max:u64,mut exp:F)->Result<BuscaFace,ErroPeca>
 where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
-    let (l,h)=p.limites();let alvo=xyz(alvo);
+    let (l,h)=p.limites();
+    // Um centro do corpo pode pertencer à peça anterior e ficar
+    // até um pm atrás do plano do cap. Aresta que cruza o disco
+    // garante distância <=1 até o disco; ampliar a caixa, nunca
+    // reduzir o conjunto com um arredondamento de pose.
+    let l=l.deslocar(-1,-1,-1).ok_or(ErroPeca::Capacidade)?;
+    let h=h.deslocar(1,1,1).ok_or(ErroPeca::Capacidade)?;
+    let alvo=xyz(alvo);
     let mut fila=BinaryHeap::new();let mut melhor=None::<FaceMinima>;let mut pendente=None::<u128>;let mut caixas=0;
     let chave=|f:usize,l:[i64;3],h:[i64;3]|->Result<Option<(u128,[i64;3])>,ErroPeca>{
         if (0..3).any(|i|l[i]>h[i]){return Ok(None);}
