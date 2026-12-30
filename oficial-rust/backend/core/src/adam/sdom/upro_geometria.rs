@@ -1,0 +1,142 @@
+//! S125: geometria material candidata da Upro S69/S70.
+//! Segmentos cilíndricos de seção constante, raio² exato (não arredondar
+//! a raiz ao bifurcar). A trajetória é explícita, provém do mecanismo
+//! de crescimento ainda pendente; não escolhe caminho, destino ou conexão.
+use crate::{Voxel,medidas::{DistanciaEntreVoxels,raiz_inteira_teto}};
+use super::parametros::{UPRO_DIAMETRO_INICIAL_PM,UPRO_DIAMETRO_MINIMO_PM};
+const R0:i128=(UPRO_DIAMETRO_INICIAL_PM/2) as i128;
+const RMIN:i128=(UPRO_DIAMETRO_MINIMO_PM/2) as i128;
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct Espessura{raio2_pm2:u128}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroUproGeom{Capacidade,Espessura,SegmentoNulo,TrajetoriaVazia}
+impl Espessura{
+    pub fn inicial()->Self{Self{raio2_pm2:(R0*R0) as u128}}
+    pub fn raio2_pm2(self)->u128{self.raio2_pm2}
+    /// Conservação S70 de área proporcional a raio², filhos iguais.
+    /// Abaixo do piso, raio² permanece no mínimo e deixa de conservar área.
+    /// Na sequência aprovada, a divisão é exata até atingir o piso.
+    pub fn bifurcar(self)->Result<(Self,Self),ErroUproGeom>{
+        let piso=(RMIN*RMIN) as u128;
+        if self.raio2_pm2<piso{return Err(ErroUproGeom::Espessura);}
+        let q=if self.raio2_pm2<=2*piso{piso}else{
+            if self.raio2_pm2%2!=0{return Err(ErroUproGeom::Espessura);}
+            self.raio2_pm2/2
+        };
+        let e=Self{raio2_pm2:q};Ok((e,e))
+    }
+}
+fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
+fn dot(a:[i128;3],b:[i128;3])->Result<i128,ErroUproGeom>{
+    a.into_iter().zip(b).try_fold(0i128,|s,(x,y)|s.checked_add(x.checked_mul(y).ok_or(ErroUproGeom::Capacidade)?).ok_or(ErroUproGeom::Capacidade))
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct TrechoUpro{inicio:Voxel,fim:Voxel,espessura:Espessura,distancia:DistanciaEntreVoxels}
+impl TrechoUpro{
+    pub fn novo(inicio:Voxel,fim:Voxel,espessura:Espessura)->Result<Self,ErroUproGeom>{
+        if inicio==fim{return Err(ErroUproGeom::SegmentoNulo);}
+        let d=DistanciaEntreVoxels::medir(inicio,fim).ok_or(ErroUproGeom::Capacidade)?;
+        Ok(Self{inicio,fim,espessura,distancia:d})
+    }
+    pub fn inicio(self)->Voxel{self.inicio}
+    pub fn fim(self)->Voxel{self.fim}
+    pub fn distancia(self)->DistanciaEntreVoxels{self.distancia}
+    pub fn espessura(self)->Espessura{self.espessura}
+    /// Pertença do CENTRO de voxel ao cilindro fechado. Projeção axial
+    /// 0<=h<=N e distância perpendicular ao quadrado <= raio².
+    /// Não enumerar matéria; a célula inteira terá propriedade exclusiva
+    /// somente após verificação conjunta de ocupação do Sdom.
+    /// Se intermediários excedem capacidade, não classificar como livre.
+    pub fn contem(self,p:Voxel)->Result<bool,ErroUproGeom>{
+        let r=i128::try_from(raiz_inteira_teto(self.espessura.raio2_pm2)).map_err(|_|ErroUproGeom::Capacidade)?;
+        for (a,b,v) in [(self.inicio.x,self.fim.x,p.x),(self.inicio.y,self.fim.y,p.y),(self.inicio.z,self.fim.z,p.z)]{
+            let v=i128::from(v);
+            if v<i128::from(a.min(b))-r||v>i128::from(a.max(b))+r{return Ok(false);}
+        }
+        let n=delta(self.inicio,self.fim);let w=delta(self.inicio,p);
+        let nn=dot(n,n)?;let h=dot(w,n)?;
+        if h<0||h>nn{return Ok(false);}
+        let ww=dot(w,w)?;
+        let p2=nn.checked_mul(ww).and_then(|x|h.checked_mul(h).and_then(|y|x.checked_sub(y))).ok_or(ErroUproGeom::Capacidade)?;
+        let limite=i128::try_from(self.espessura.raio2_pm2).map_err(|_|ErroUproGeom::Capacidade)?.checked_mul(nn).ok_or(ErroUproGeom::Capacidade)?;
+        Ok(p2<=limite)
+    }
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct RamoGeometricoCandidato{origem:u64,ramo:u64,espessura:Espessura,pontos:Vec<Voxel>,trechos:Vec<TrechoUpro>}
+impl RamoGeometricoCandidato{
+    pub fn nova(origem:u64,ramo:u64,espessura:Espessura,pontos:Vec<Voxel>)->Result<Self,ErroUproGeom>{
+        if pontos.len()<2{return Err(ErroUproGeom::TrajetoriaVazia);}
+        let mut trechos=Vec::new();
+        for x in pontos.windows(2){trechos.push(TrechoUpro::novo(x[0],x[1],espessura)?);}
+        Ok(Self{origem,ramo,espessura,pontos,trechos})
+    }
+    /// Proposta de geometria, SEM ocupar material no universo.
+    /// Cada trecho permanece com a espessura do ramo; a bifurcação
+    /// produz novos ramos com identidades e espessuras próprias.
+    pub fn estender_candidato(&self,fim:Voxel)->Result<Self,ErroUproGeom>{
+        let mut pontos=self.pontos.clone();pontos.push(fim);Self::nova(self.origem,self.ramo,self.espessura,pontos)
+    }
+    pub fn origem(&self)->u64{self.origem}
+    pub fn ramo(&self)->u64{self.ramo}
+    pub fn pontos(&self)->&[Voxel]{&self.pontos}
+    pub fn trechos(&self)->&[TrechoUpro]{&self.trechos}
+    pub fn espessura(&self)->Espessura{self.espessura}
+    pub fn partes_em(&self,p:Voxel)->Result<Vec<usize>,ErroUproGeom>{
+        let mut r=vec![];for (i,t) in self.trechos.iter().enumerate(){if t.contem(p)?{r.push(i);}}Ok(r)
+    }
+    pub fn registro(&self)->String{
+        use std::fmt::Write;
+        let mut s=format!("UPRO_RAMO_CANDIDATO/1\t{}\t{}\t{}\n",self.origem,self.ramo,self.espessura.raio2_pm2);
+        for p in &self.pontos{writeln!(s,"{}\t{}\t{}",p.x,p.y,p.z).unwrap();}s
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use std::fmt::Write;
+    #[test]
+    fn area_conservada_ate_piso_sem_raiz_arredondada(){
+        let mut e=Espessura::inicial();
+        for esperado in [160_000_000_000,80_000_000_000,40_000_000_000,20_000_000_000,10_000_000_000,10_000_000_000]{
+            assert_eq!(e.raio2_pm2(),esperado);
+            let (a,b)=e.bifurcar().unwrap();assert_eq!(a,b);
+            if e.raio2_pm2()>10_000_000_000{assert_eq!(2*a.raio2_pm2(),e.raio2_pm2());}
+            e=a;
+        }
+    }
+    #[test]
+    fn trajeto_explicito_e_continuidade_em_voxel_do_no(){
+        let a=Voxel::novo(0,0,0);let b=Voxel::novo(3_000_000,0,0);let c=Voxel::novo(3_000_000,4_000_000,0);
+        let r=RamoGeometricoCandidato::nova(7,8,Espessura::inicial(),vec![a,b]).unwrap();
+        let s=r.estender_candidato(c).unwrap();
+        assert_eq!(s.partes_em(b).unwrap(),vec![0,1]); // mesmo ramo, não duas origens.
+        assert_eq!(r.pontos(),&[a,b]);assert_eq!(s.pontos(),&[a,b,c]);
+        assert_eq!(s.origem(),7);assert_eq!(s.ramo(),8);assert_eq!(s.trechos()[0].distancia().quadrado_pm2(),9_000_000_000_000);
+        assert_eq!(s.trechos()[1].distancia().quadrado_pm2(),16_000_000_000_000);
+        assert_eq!(s.estender_candidato(c),Err(ErroUproGeom::SegmentoNulo));
+    }
+    #[test]
+    fn cilindros_em_orientacoes_e_raios2(){
+        let a=Voxel::novo(-1,2,3);
+        let mut trace=String::from("UPRO_GEOMETRIA_REF/1\n");let mut total=0;
+        let mut e=Espessura::inicial();
+        for _ in 0..6{
+            for n in [[3_000_000,0,0],[3_000_001,2_000_001,4_000_007],[-4_000_000,3_000_000,1_000_000]]{
+                let b=a.deslocar(n[0],n[1],n[2]).unwrap();let t=TrechoUpro::novo(a,b,e).unwrap();
+                for k in -1..=11{
+                    let q=a.deslocar(n[0]*k/10,n[1]*k/10,n[2]*k/10).unwrap();
+                    for offset in [0,99_999,100_000,100_001,199_999,200_000,200_001,282_842,282_843,399_999,400_000,400_001,500_000]{
+                        let p=q.deslocar(offset,0,0).unwrap();
+                        let sim=t.contem(p).unwrap();
+                        writeln!(trace,"{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",a.x,a.y,a.z,b.x,b.y,b.z,p.x,p.y,p.z,e.raio2_pm2(),u8::from(sim)).unwrap();total+=1;
+                    }
+                }
+            }
+            e=e.bifurcar().unwrap().0;
+        }
+        assert_eq!(total,3042);
+        if let Ok(path)=std::env::var("UPRO_GEOMETRIA_TRACE"){std::fs::write(path,trace).unwrap();}
+        println!("S125 consultas_cilindro={}",total);
+    }
+}
