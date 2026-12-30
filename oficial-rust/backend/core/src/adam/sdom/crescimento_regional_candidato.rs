@@ -20,7 +20,7 @@ pub enum PendentePrimario{DirecaoIndeterminada,SemPassoLocal,VolumeIndeterminado
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct NascimentoPrimario{pub upro:u64,pub origem:OrigemTransdutiva,pub saida:Voxel,pub sg:i8,pub instante:Instante}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub struct IncidenciaNaPontaRegional{pub upro:u64,pub plano:Option<u64>,pub incidencia:IncidenciaCpro,pub instante:Instante,pub voxel:Voxel,pub direcao_material:DirecaoLocal}
+pub struct IncidenciaNaPontaRegional{pub upro:u64,pub plano:Option<u64>,pub incidencia:IncidenciaCpro,pub instante:Instante,pub voxel:Voxel,pub direcao_material:DirecaoLocal,pub disco_regional:bool}
 struct RamoPrimario{
     origem:OrigemTransdutiva,ponta:Voxel,preferencia:[i64;3],atual:Option<DirecaoLocal>,impedida:Option<DirecaoLocal>,
     epoca:Instante,cre:[u64;3],con:[u64;3],cpro:LimitesComprimento,chave:ChaveEmpate,
@@ -150,7 +150,7 @@ impl CrescimentoRegionalCandidato{
                 let a=self.mapa.ativo(pid).ok_or(ErroPrimario::Identidade)?;
                 match a.avanco.encontro(e.fonte).map_err(ErroPrimario::Avanco)?{
                     ResultadoEncontro::Ponta{instante,voxel,passo}=>Some(IncidenciaNaPontaRegional{upro,plano:Some(pid),incidencia:e,instante,voxel,
-                        direcao_material:if passo==0{r.direcao_material}else{a.avanco.direcao()}}),
+                        direcao_material:if passo==0{r.direcao_material}else{a.avanco.direcao()},disco_regional:passo>0||r.con.iter().any(|&x|x>0)}),
                     ResultadoEncontro::ReavaliarNaFronteira{..}=>None,
                 }
             }else{
@@ -158,7 +158,7 @@ impl CrescimentoRegionalCandidato{
                 // não presumir que permanecerá parada na pendência.
                 let d=r.cpro.atraso_com(&qs(r.con),crate::espaco::influencia::VelocidadeLimite::CONDUCAO_UPRO).map_err(|e|ErroPrimario::Avanco(ErroAvanco::Tempo(e)))?.duracao;
                 let chegou=e.fonte.somar(d).ok_or(ErroPrimario::Capacidade)?;
-                if chegou==agora{Some(IncidenciaNaPontaRegional{upro,plano:None,incidencia:e,instante:agora,voxel:r.ponta,direcao_material:r.direcao_material})}else{None}
+                if chegou==agora{Some(IncidenciaNaPontaRegional{upro,plano:None,incidencia:e,instante:agora,voxel:r.ponta,direcao_material:r.direcao_material,disco_regional:r.con.iter().any(|&x|x>0)})}else{None}
             };
             if let Some(x)=ev{
                 if x.instante<agora{return Err(ErroPrimario::Causalidade);}
