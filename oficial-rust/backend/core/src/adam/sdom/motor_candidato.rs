@@ -423,13 +423,27 @@ mod tests{
         assert_eq!(motor.dispersoes_pendentes(), &[v]);
         assert!(motor.uints.quantidade()==0&&motor.ustrs.quantidade_estados_ativos()==0);
         let disco=v.disco.expect("disco regional comprovado");
+        let mut opcoes=vec![];
+        if std::env::var_os("V21_CAPTACOES_REAIS").is_some(){
+            let malha=motor.ustrs.malha_regional().unwrap();
+            let mapa=motor.regional.as_ref().unwrap().1.mapa();
+            let r=super::super::captacao_disco_ril::captacoes_emissao_real(malha,mapa,disco,v.encontro.upro,5000,100000).unwrap();
+            assert!(!r.is_empty());
+            for x in r{
+                println!("S246 captação da emissão realmente pendente Ustr={} inferior={} superior={:?} estático_provado={} caixa_pendente={:?}",x.ustr,x.inferior.femtossegundos(),x.busca.melhor.map(|x|x.soma_em.femtossegundos()),x.busca.provada,x.busca.menor_pendente);
+                if let Some(w)=x.busca.melhor{
+                    assert!(w.soma_em>=x.inferior);
+                    opcoes.push((w.recepcao.quantum_caracteristico,x.ustr,w.caminho.parte,w.recepcao.pacote,w.recepcao.receptor,w.fonte_minima_provada));
+                }
+            }
+            assert_eq!(motor.dispersoes_pendentes(), &[v]);
+        }
         let lado=v.encontro.incidencia.origem.utrd;let p=disco.disco.centro;let n=disco.disco.normal.componentes();
         let mut d=[0i64;3];let j=(0..3).find(|&i|n[i]!=0).unwrap();d[j]=i64::from(n[j]);
         // Centro só para sementes de testagem de receptores.
         // Emissão é o disco inteiro e a busca de face é separada.
         let face=FaceMaterial::nova(p,p.deslocar(d[0],d[1],d[2]).unwrap()).unwrap();
         let semente=disco.testemunho_de_face(face).unwrap();
-        let mut opcoes=vec![];
         {
             let malha=motor.ustrs.malha_regional().unwrap();
             let mapa=motor.regional.as_ref().unwrap().1.mapa();
@@ -460,13 +474,19 @@ mod tests{
             while motor.proximo_instante().is_some_and(|a|a<=t){
                 let pend=std::mem::take(&mut motor.dispersoes_pendentes);
                 let l=motor.proximo().unwrap().unwrap();
-                assert!(motor.dispersoes_pendentes.is_empty(),"controle temporal não pode suprimir um novo SPP");
-                motor.dispersoes_pendentes=pend;
+                // Também pode nascer outro SPP durante a janela.
+                // Não o suprimir: somente esta sonda, sem Uint e
+                // sem atividade prévia, observa matéria antes de
+                // qualquer chegada possível ao soma.
+                let novas=std::mem::take(&mut motor.dispersoes_pendentes);
+                motor.dispersoes_pendentes=pend;motor.dispersoes_pendentes.extend(novas);
                 assert!(l.ustr.is_empty()&&l.uints.is_empty());
                 assert!(l.pendencias_regionais.is_empty());
             }
             if motor.instante()<t{motor.agenda.avancar_sem_eventos(t).unwrap();}
-            assert_eq!(motor.dispersoes_pendentes(), &[v]);
+            assert_eq!(motor.dispersoes_pendentes().first(), Some(&v));
+            let ids=motor.dispersoes_pendentes().iter().map(|p|p.sinal).collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(ids.len(),motor.dispersoes_pendentes().len());
             verificadas+=1;if prova{fontes_exatas+=1;}
             let malha=motor.ustrs.malha_regional().unwrap();let mapa=motor.regional.as_ref().unwrap().1.mapa();
             let r=certificar_temporal(malha,mapa,pacote,receptor,motor.instante(),100000).unwrap();
@@ -474,6 +494,7 @@ mod tests{
                 cert+=1;println!("S236 testemunho temporal: origem={:?} ustr={} parte={:?} face_emissora={:?} face_receptora={:?} chegada_fs={} caixas={} mínimo_da_fonte_provado={}",v.sinal,ustr,parte,pacote.face,receptor,chegada.femtossegundos(),caixas,prova);
             }
         }
+        println!("S246 todos os SPPs preservados na janela de observação: {}",motor.dispersoes_pendentes().len());
         println!("S236 receptores_amostrados={} mínimos_de_fonte_provados={} caminhos_temporais={} (testemunhos; não primeiro receptor global)",verificadas,fontes_exatas,cert);
     }
     #[test]

@@ -284,6 +284,50 @@ pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,i
     Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|x|melhor.is_some_and(|m|m.soma_em<=x)),caixas,menor_pendente:pendente})
 }
 
+/// S246: resultado para CADA Ustr possivelmente alcançável no raio
+/// (não escolher uma única mediadora). A matéria de Upro deriva do
+/// prefixo efetivo no quantum de liberação; nenhuma geometria de
+/// futuro é instalada como obstáculo. O:Sdom ainda não contém Uint.
+/// O limite inferior estático permanece otimista se surgirem novos
+/// obstáculos. O melhor testemunho só é efetivo após S235 no tempo.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct CaptacaoRegionalPendente{
+    pub ustr:u64,pub inferior:Instante,pub busca:BuscaReceptor
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroCaptacaoRegional{Busca(ErroBuscaReceptor),Ativos(super::upro_avancos_ativos::ErroAtivos),Capacidade}
+impl From<ErroBuscaReceptor> for ErroCaptacaoRegional{
+    fn from(e:ErroBuscaReceptor)->Self{Self::Busca(e)}
+}
+pub fn captacoes_emissao_real(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
+    emissao:PacoteDiscoUpro,upro:u64,max_caixas:u64,max_fonte:u64)->Result<Vec<CaptacaoRegionalPendente>,ErroCaptacaoRegional>{
+    let cx=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?
+        .expandir(RAIO_OPERACIONAL_PM+2).map_err(|_|ErroCaptacaoRegional::Capacidade)?;
+    let mat=mapa.segmentos_historicos_em_caixa(cx,emissao.liberado).map_err(ErroCaptacaoRegional::Ativos)?;
+    let trechos=mat.iter().map(|s|s.trecho).collect::<Vec<_>>();
+    let r=raiz_inteira_teto(emissao.disco.raio2_pm2).checked_add(RAIO_OPERACIONAL_PM+2).ok_or(ErroCaptacaoRegional::Capacidade)?;
+    let mut out=vec![];
+    for (id,centro) in m.centros_para_esfera(emissao.disco.centro,i64::try_from(r).map_err(|_|ErroCaptacaoRegional::Capacidade)?).map_err(ErroBuscaReceptor::Indice)?{
+        let f=m.snapshot().forma(id).map_err(|_|ErroCaptacaoRegional::Capacidade)?;
+        let seed=sementes_radiais(m,emissao,&f,&trechos,max_fonte)?;
+        let mut busca=buscar_soma(m,emissao,id,&trechos,max_caixas,max_fonte,&seed)?;
+        let inferior=limite_global_soma(emissao,centro)?;
+        if let Some(x)=busca.melhor{
+            // Exposição e corpo emissor da própria Upro são condições
+            // materiais, não basta coordenada no disco geométrico.
+            let face=x.recepcao.pacote.face;
+            let a=mapa.material_historico(face.corpo,emissao.liberado).map_err(ErroCaptacaoRegional::Ativos)?;
+            let b=mapa.material_historico(face.exterior,emissao.liberado).map_err(ErroCaptacaoRegional::Ativos)?;
+            if !a.iter().any(|s|s.upro==upro)||!b.is_empty(){
+                busca.melhor=None;busca.provada=false;busca.menor_pendente=Some(inferior);
+            }
+        }
+        out.push(CaptacaoRegionalPendente{ustr:id,inferior,busca});
+    }
+    Ok(out)
+}
+
+
 #[cfg(test)]
 mod tests{
     use super::*;
