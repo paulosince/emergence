@@ -1,0 +1,38 @@
+name: V21 S304 colisão de corpo curvo com matéria própria e Ustr real
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s304-colisao-curva-real.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s304:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Referência independente de raio por comprimento exato sem alterar runtime
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s304
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s304 -- --nocapture | tee evidencias-s304/auditoria.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s304
+          path: evidencias-s304
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.

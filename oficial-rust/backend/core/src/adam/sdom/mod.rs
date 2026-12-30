@@ -229,3 +229,6 @@ pub mod upro_setor_curvo;
 
 /// S301: referência de arcos de comprimento exato, somente certificação.
 #[cfg(feature="certificacao-numerica")] pub mod upro_arco_certificado;
+
+/// S304: guarda material do arco, referência certificada.
+#[cfg(feature="certificacao-numerica")] pub mod upro_guarda_curva;
