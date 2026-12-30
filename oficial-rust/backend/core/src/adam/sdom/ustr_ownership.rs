@@ -4,7 +4,7 @@
 //! Critério de pertença é explícito enquanto comparação S116 está aberta.
 use std::collections::{BTreeMap,BTreeSet};
 use crate::{Instante,Voxel};
-use super::{parametros::USTR_MAX_UINTS,ustr_territorio_inicial::{TerritorioInicialCandidato,ConsultaTerritorio}};
+use super::ustr_territorio_inicial::{TerritorioInicialCandidato,ConsultaTerritorio};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum RegraOwnership{Centro,SomaIntegral}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -12,7 +12,7 @@ pub struct Ownership{pub uint:u64,pub centro:Voxel,pub ustr:u64,pub desde:Instan
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum AtribuicaoOwnership{
     Atribuido(Ownership),JaAtribuido(Ownership),SemTerritorio,
-    Fronteira(Vec<u64>),SomaCruzaFronteira,CapacidadeEsgotada{ustr:u64},
+    Fronteira(Vec<u64>),SomaCruzaFronteira,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum PropostaOwnership{Nova(Ownership),Existente(Ownership),Recusada(AtribuicaoOwnership)}
@@ -44,7 +44,6 @@ impl<'a> RegistroOwnershipCandidato<'a>{
             ConsultaTerritorio::Fronteira{ustrs}=>PropostaOwnership::Recusada(Fronteira(ustrs)),
             ConsultaTerritorio::CobertoUnico{ustr,soma_uint_integral}=>{
                 if self.regra==RegraOwnership::SomaIntegral&&!soma_uint_integral{PropostaOwnership::Recusada(SomaCruzaFronteira)}
-                else if self.quantidade(ustr)>=USTR_MAX_UINTS as usize{PropostaOwnership::Recusada(CapacidadeEsgotada{ustr})}
                 else{PropostaOwnership::Nova(Ownership{uint,centro,ustr,desde:agora})}
             },
         };
@@ -91,7 +90,7 @@ mod tests{
         assert_eq!(b.quantidade(1),0);assert_eq!(b.quantidade(2),0);
     }
     #[test]
-    fn limite_de_capacidade_nao_constitui_materia_nem_ustr(){
+    fn s215_densidade_nao_e_limite_ownership(){
         let t=t();let mut a=RegistroOwnershipCandidato::novo(&t,RegraOwnership::Centro);
         // Fixtures de contabilidade, não somas Uint ocupando estes pontos.
         for id in 0..8{
@@ -100,15 +99,15 @@ mod tests{
             assert_eq!(a.atribuir(id,p,Instante::ZERO),Ok(AtribuicaoOwnership::JaAtribuido(w)));
         }
         assert_eq!(a.quantidade(1),8);
-        assert_eq!(a.atribuir(8,Voxel::novo(10_000_000,8,0),Instante::ZERO),Ok(AtribuicaoOwnership::CapacidadeEsgotada{ustr:1}));
-        assert_eq!(a.owner(8),None);
+        assert!(matches!(a.atribuir(8,Voxel::novo(10_000_000,8,0),Instante::ZERO),Ok(AtribuicaoOwnership::Atribuido(_))));
+        assert_eq!(a.quantidade(1),9);
         let later=Instante::de_femtossegundos(1);
         assert_eq!(a.liberar(3,later).unwrap().ustr,1);
-        assert_eq!(a.quantidade(1),7);
-        assert_eq!(a.atribuir(8,Voxel::novo(10_000_000,8,0),Instante::ZERO),Err(ErroOwnership::ForaDeOrdem));
-        assert!(matches!(a.atribuir(8,Voxel::novo(10_000_000,8,0),later),Ok(AtribuicaoOwnership::Atribuido(_))));
         assert_eq!(a.quantidade(1),8);
+        assert_eq!(a.atribuir(9,Voxel::novo(10_000_000,9,0),Instante::ZERO),Err(ErroOwnership::ForaDeOrdem));
+        assert!(matches!(a.atribuir(9,Voxel::novo(10_000_000,9,0),later),Ok(AtribuicaoOwnership::Atribuido(_))));
+        assert_eq!(a.quantidade(1),9);
         assert_eq!(a.atribuir(8,Voxel::novo(10_000_001,8,0),later),Err(ErroOwnership::IdentidadeOuPosicaoIncompativel));
-        println!("S118 capacidade=8 sem_nascimento_automatico");
+        println!("S215 referência densidade=8, ownership registra 9 sem veto artificial; material e PCRT continuam exigidos");
     }
 }
