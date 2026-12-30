@@ -674,6 +674,7 @@ mod tests{
             }
             motor.confirmar_captacoes_iniciais(certificados).unwrap();
             println!("S257 captações iniciais integralmente certificadas e admitidas: {}",motor.captacoes_iniciais.len());
+            for x in &motor.captacoes_iniciais{println!("S266 certificado integral {:?}",x);}
             // Mesma agenda do crescimento, sem avanço fora de ordem.
             // Parar na primeira estação efetiva, ou em outro SPP ainda
             // não certificado. Não pressupor reemissão/constituição.
@@ -681,10 +682,13 @@ mod tests{
                 let l=motor.proximo().unwrap().unwrap();
                 assert!(l.uints.is_empty());
                 if !l.ustr.is_empty(){
-                    println!("S257 PRIMEIRA estação na agenda comum: {:?}",l.ustr);
+                    println!("S257 PRIMEIRA estação na agenda comum: {:?}; marcas={:?}",l.ustr,l.marcas_estacoes);
                     break;
                 }
-                if !motor.dispersoes_pendentes().is_empty()||!l.pendencias_regionais.is_empty(){println!("S257 novo evento físico exige resolução antes de avançar");break;}
+                if !motor.dispersoes_pendentes().is_empty()||!l.pendencias_regionais.is_empty(){
+                    println!("S266 antes da estação: quantum={} próximo={:?} dispersões={:?} crescimento={:?}",l.instante.femtossegundos(),motor.proximo_instante(),motor.dispersoes_pendentes(),l.detalhes_pendencias_regionais);
+                    println!("S257 novo evento físico exige resolução antes de avançar");break;
+                }
             }
         }
 
