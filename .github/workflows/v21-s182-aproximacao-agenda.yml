@@ -1,0 +1,27 @@
+name: V21 S182 aproximação basal integra agenda
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s182-aproximacao-agenda.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s176:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir transição da mesma incidência até ponta da aproximação e marcos simulados sem glia
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s182
+          V21_INCLUI_APROXIMACAO=1 V21_APROX_EVENTOS_TRACE="$PWD/evidencias-s182/aproximacao.tsv" V21_CPRO_EVENTOS_TRACE="$PWD/evidencias-s182/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s176 -- --nocapture | tee evidencias-s182/release.log
+          sha256sum evidencias-s182/release.tsv oficial-rust/ensaios/transducao-v18-rust/hardware/{pressao-fixture,hardware-borda,hardware-coclea,relogios-s172,comprimentos-s172}.bin | tee evidencias-s182/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s182
+          path: evidencias-s182
