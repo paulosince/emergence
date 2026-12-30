@@ -1,0 +1,229 @@
+//! S117: transporte candidato no relógio/agenda comuns.
+//! S114/117: centro do soma é estação, trilhos materiais e junções
+//! explícitas. Área de influência NÃO aparece nesta API.
+//! Só plano completo, trilhos materialmente certificados e pontas
+//! exclusivas. Não representa dispersão química ou o motor integrado.
+use std::collections::BTreeMap;
+use crate::{Instante,Duracao,Voxel,tempo::agenda::{Agenda,ErroAgenda}};
+use super::{ustr_trilhos::{RedeTrilhosCandidata,NoTrilho,PontaRef,Trecho,ErroTrilho},
+    ustr_mapa_formas::{MapaFormasCandidato,ErroMapaFormas},
+    ustr_enlaces_candidatos::EnlacesCandidatos,ustr_morfologia::Extremidade,
+    ustr_trilho_material::{certificar,ErroCertificado},
+    ustr_tempo::{medir_segmento,MedidaSegmento,ErroAtraso},
+    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,ErroRecepcao}};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum RegraTempo{TetoGeometricoDiretoFs,TetoPorPmS37}
+fn duracao(m:MedidaSegmento,r:RegraTempo)->Duracao{
+    match r{RegraTempo::TetoGeometricoDiretoFs=>m.atraso_geometrico_direto,RegraTempo::TetoPorPmS37=>m.atraso_geometrico_teto_pm}
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroTransporte{
+    Trilho(ErroTrilho),Mapa(ErroMapaFormas),Certificado(ErroCertificado),
+    Atraso(ErroAtraso),Agenda(ErroAgenda),Recepcao(ErroRecepcao),
+    TerminalIndeterminado,MaterialNaoExclusivo,Capacidade,NoAusente,Bloqueado,
+}
+#[derive(Clone,Copy,Debug)]
+pub struct TrilhoMedido{pub ponta:PontaRef,pub terminal:Voxel,pub duracao:Duracao,pub juncao:Option<(PontaRef,Duracao)>}
+pub struct PlanoCandidato{
+    trilhos:BTreeMap<PontaRef,TrilhoMedido>,estacoes:BTreeMap<u64,Vec<PontaRef>>,
+}
+impl PlanoCandidato{
+    pub fn novo(mapa:&MapaFormasCandidato,enlaces:&EnlacesCandidatos<'_>,regra:RegraTempo)->Result<Self,ErroTransporte>{
+        let topo=RedeTrilhosCandidata::nova(mapa,enlaces).map_err(ErroTransporte::Trilho)?;
+        let mut trilhos=BTreeMap::new();let mut estacoes=BTreeMap::new();
+        for id in mapa.ids(){
+            let f=mapa.forma(id).ok_or(ErroTransporte::NoAusente)?;
+            let qc=mapa.consultar(f.centro()).map_err(ErroTransporte::Mapa)?;
+            if !qc.unico().is_some_and(|r|r.unidade==id&&r.soma){return Err(ErroTransporte::MaterialNaoExclusivo);}
+            let mut ps=Vec::new();
+            for p in f.prolongamentos(){
+                let pr=PontaRef{ustr:id,prolongamento:p.id};
+                let pass=topo.passagens(NoTrilho::Ponta(pr)).map_err(ErroTransporte::Trilho)?;
+                let mut j=None;let mut terminal=None;
+                for e in pass{
+                    if let Trecho::Juncao{enlace}=e.trecho{
+                        let w=enlace.contato;
+                        let NoTrilho::Ponta(q)=e.destino else{return Err(ErroTransporte::NoAusente);};
+                        let (x,y)=if id==w.menor{(w.voxel_menor,w.voxel_maior)}else{(w.voxel_maior,w.voxel_menor)};
+                        let medida=medir_segmento(x,y).map_err(ErroTransporte::Atraso)?;
+                        terminal=Some(x);j=Some((q,duracao(medida,regra)));
+                    }
+                }
+                let t=match (terminal,p.extremidade){
+                    (Some(x),Extremidade::ContatoCandidato{..})=>x,
+                    (None,Extremidade::Livre{ponta})=>ponta,
+                    // Contato apenas geométrico não recebe nem terminal
+                    // de transporte fictício, nem autorização para saltar.
+                    _=>return Err(ErroTransporte::TerminalIndeterminado)
+                };
+                let qt=mapa.consultar(t).map_err(ErroTransporte::Mapa)?;
+                if !qt.unico().is_some_and(|r|r.unidade==id&&r.prolongamentos.contains(&p.id)){return Err(ErroTransporte::MaterialNaoExclusivo);}
+                let _cert=certificar(f,p.id,t).map_err(ErroTransporte::Certificado)?;
+                let m=medir_segmento(f.centro(),t).map_err(ErroTransporte::Atraso)?;
+                trilhos.insert(pr,TrilhoMedido{ponta:pr,terminal:t,duracao:duracao(m,regra),juncao:j});ps.push(pr);
+            }
+            estacoes.insert(id,ps);
+        }
+        Ok(Self{trilhos,estacoes})
+    }
+    pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.trilhos.get(&p)}
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
+pub enum Evento{
+    EntradaPonta{p:PontaRef,s:Sinal},
+    ChegadaEstacao{ustr:u64,s:Sinal},
+    SaidaPonta{p:PontaRef,s:Sinal},
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct RegistroEvento{
+    pub tempo:Instante,pub evento:Evento,
+    /// Só ChegadaEstacao distingue primeiro encaminhamento de supressão.
+    /// SaidaPonta é testemunho de terminal alcançado, não partícula dispersa.
+    pub encaminhar:Option<Recepcao>,
+}
+pub struct TransporteCandidato{
+    plano:PlanoCandidato,agenda:Agenda<Evento>,esta: BTreeMap<u64,Encaminhamentos>,bloqueado:bool,
+}
+impl TransporteCandidato{
+    pub fn novo(plano:PlanoCandidato)->Self{
+        let esta=plano.estacoes.keys().map(|&id|(id,Encaminhamentos::default())).collect();
+        Self{plano,agenda:Agenda::nova(),esta,bloqueado:false}
+    }
+    /// Instrumental: entrada externa já localizada no terminal material.
+    /// Não simula dispersão/recepção química nem constitui Upro/Uint.
+    pub fn entrada(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroTransporte>{
+        if self.bloqueado{return Err(ErroTransporte::Bloqueado);}
+        if self.plano.trilho(p).is_none(){return Err(ErroTransporte::NoAusente);}
+        self.agenda.agendar(t,Evento::EntradaPonta{p,s}).map_err(ErroTransporte::Agenda)
+    }
+    pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.plano.trilho(p)}
+    /// Processar lote simultâneo. A ordenação é apenas canônica para
+    /// observação; nenhuma taxa/estado depende da ordem de chegada
+    /// em um mesmo instante. Estágios locais e agenda futura são
+    /// preparados antes de publicar qualquer consequência. Em falha,
+    /// congelar a bancada explicitamente: nenhuma emissão parcial é
+    /// entregue ao chamador, não avançar novamente.
+    pub fn proximo(&mut self)->Result<Option<Vec<RegistroEvento>>,ErroTransporte>{
+        if self.bloqueado{return Err(ErroTransporte::Bloqueado);}
+        let Some(mut lote)=self.agenda.abrir_proximo().map_err(ErroTransporte::Agenda)? else{return Ok(None);};
+        lote.eventos.sort();
+        let agora=lote.instante;
+        let preparado=(||->Result<_,ErroTransporte>{
+            let mut estados=self.esta.clone();
+            let mut futuros=Vec::new();let mut trace=Vec::new();
+            let prazo=|d:Duracao|agora.somar(d).ok_or(ErroTransporte::Capacidade);
+            for evento in lote.eventos{
+                let mut encaminhar=None;
+                match evento{
+                    Evento::EntradaPonta{p,s}=>{
+                        let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                        futuros.push((prazo(r.duracao)?,Evento::ChegadaEstacao{ustr:p.ustr,s}));
+                    },
+                    Evento::ChegadaEstacao{ustr,s}=>{
+                        let u=estados.get_mut(&ustr).ok_or(ErroTransporte::NoAusente)?;
+                        let d=u.receber(s,agora).map_err(ErroTransporte::Recepcao)?;encaminhar=Some(d);
+                        if d==Recepcao::Encaminhar{
+                            for &p in self.plano.estacoes.get(&ustr).ok_or(ErroTransporte::NoAusente)?{
+                                let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                                futuros.push((prazo(r.duracao)?,Evento::SaidaPonta{p,s}));
+                            }
+                        }
+                    },
+                    Evento::SaidaPonta{p,s}=>{
+                        let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                        if let Some((q,d))=r.juncao{futuros.push((prazo(d)?,Evento::EntradaPonta{p:q,s}));}
+                    },
+                }
+                trace.push(RegistroEvento{tempo:agora,evento,encaminhar});
+            }
+            Ok((estados,futuros,trace))
+        })();
+        let (estados,futuros,trace)=match preparado{Ok(x)=>x,Err(e)=>{self.bloqueado=true;return Err(e);}};
+        for (t,e) in futuros{if let Err(e)=self.agenda.agendar(t,e){self.bloqueado=true;return Err(ErroTransporte::Agenda(e));}}
+        if let Err(e)=self.agenda.fechar(){self.bloqueado=true;return Err(ErroTransporte::Agenda(e));}
+        self.esta=estados;
+        Ok(Some(trace))
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use super::super::{ustr_morfologia::{FormaUstr,Prolongamento},ustr_material_rede::RedeMaterialCandidata,ustr_enlaces_candidatos::Constituicao,ustr_encaminhamento::Ida};
+    use std::fmt::Write;
+    fn forma(c:Voxel,a_para_b:bool)->FormaUstr{
+        let mut d=vec![[21_000_000,0,0],[-21_000_000,0,0],[0,21_000_000,0],[0,-21_000_000,0],[0,0,21_000_000],[0,0,-21_000_000]];
+        for x in [-10_500_000,10_500_000]{for y in [-10_500_000,10_500_000]{for z in [-10_500_000,10_500_000]{d.push([x,y,z]);}}}
+        FormaUstr::nova(c,d.into_iter().enumerate().map(|(i,v)|{
+            let ext=if (a_para_b&&i==0)||(!a_para_b&&i==1){
+                Extremidade::ContatoCandidato{vizinho:c.deslocar(2*v[0],2*v[1],2*v[2]).unwrap()}
+            }else{Extremidade::Livre{ponta:c.deslocar(v[0],v[1],v[2]).unwrap()}};
+            Prolongamento{id:i as u8,extremidade:ext}
+        }).collect()).unwrap()
+    }
+    #[test]
+    fn primeiro_revezamento_material_com_estacoes(){
+        let a=Voxel::novo(0,0,0);let b=Voxel::novo(42_000_000,0,0);
+        let mut refs=Vec::new();
+        for x in -2..3{for y in -2..3{for z in -2..3{for k in [0,21_000_000]{
+            refs.push(Voxel::novo(x*42_000_000+k,y*42_000_000+k,z*42_000_000+k));
+        }}}}
+        let material=RedeMaterialCandidata::nova_inicial(&refs,&[(7,a),(9,b)],25_000_000,1000).unwrap();
+        let mut enlaces=EnlacesCandidatos::novo(&material);
+        // S104 IDs sorted lexicographically differ from this fixture's
+        // explicit morphology indices. Rebuild the general forms with
+        // initial recorded identities (no renumbering during geometry).
+        // Fixture below uses S104 order to preserve actual prolongamento IDs.
+        let fix=|c:Voxel,is_a:bool|{
+            let base=super::super::ustr_prolongamentos::certificar_interior(c,&refs).unwrap();
+            let wanted=if is_a{b}else{a};
+            let ps=base.into_iter().enumerate().map(|(i,t)|{
+                let ext=if t.vizinho==wanted{Extremidade::ContatoCandidato{vizinho:wanted}}
+                else{Extremidade::Livre{ponta:Voxel::novo(
+                    i64::try_from(t.centro_disco_duplo[0]/2).unwrap(),
+                    i64::try_from(t.centro_disco_duplo[1]/2).unwrap(),
+                    i64::try_from(t.centro_disco_duplo[2]/2).unwrap())}};
+                Prolongamento{id:i as u8,extremidade:ext}
+            }).collect();
+            FormaUstr::nova(c,ps).unwrap()
+        };
+        let fa=fix(a,true);let fb=fix(b,false);
+        let entra=fa.prolongamentos().iter().find(|p|matches!(p.extremidade,Extremidade::Livre{..})).unwrap().id;
+        let mapa=MapaFormasCandidato::novo(vec![(7,fa),(9,fb)],25_000_000,1000).unwrap();
+        assert!(matches!(PlanoCandidato::novo(&mapa,&enlaces,RegraTempo::TetoGeometricoDiretoFs),Err(ErroTransporte::TerminalIndeterminado)));
+        let Constituicao::Criado(e)=enlaces.constituir(7,9,Instante::ZERO).unwrap()else{panic!("sem enlace");};
+        let (pa,pb)=(PontaRef{ustr:7,prolongamento:e.contato.prolong_menor},PontaRef{ustr:9,prolongamento:e.contato.prolong_maior});
+        let mut trace=String::from("USTR_TRANSPORTE_REF/1\n");
+        for regra in [RegraTempo::TetoGeometricoDiretoFs,RegraTempo::TetoPorPmS37]{
+            let plano=PlanoCandidato::novo(&mapa,&enlaces,regra).unwrap();
+            let inlet=PontaRef{ustr:7,prolongamento:entra};
+            let t0=Instante::ZERO;let da=plano.trilho(inlet).unwrap().duracao.femtossegundos();
+            let dt=plano.trilho(pa).unwrap().duracao.femtossegundos()+plano.trilho(pa).unwrap().juncao.unwrap().1.femtossegundos()+plano.trilho(pb).unwrap().duracao.femtossegundos();
+            let mut m=TransporteCandidato::novo(plano);let ida=Ida{upro:1,ramo:2,emissao:3};let s=Sinal::Ida(ida);
+            m.entrada(inlet,s,t0).unwrap();
+            let mut recebidas=Vec::new();let(mut em,mut suprimidas,mut lotes)=(0,0,0);
+            while let Some(l)=m.proximo().unwrap(){
+                lotes+=1;assert!(lotes<100);
+                for e in l{
+                    match e.evento{
+                        Evento::ChegadaEstacao{ustr,..}=>{
+                            if e.encaminhar==Some(Recepcao::Encaminhar){recebidas.push((ustr,e.tempo.femtossegundos()));}
+                            else{suprimidas+=1;}
+                        },
+                        Evento::SaidaPonta{..}=>em+=1,
+                        _=>{},
+                    }
+                }
+            }
+            assert_eq!(recebidas,vec![(7,da),(9,da+dt)]);
+            assert_eq!(em,28);assert_eq!(suprimidas,1);
+            writeln!(trace,"{:?}\t{}\t{}\t{}\t{}\t{}",regra,da,dt,da+dt,em,suprimidas).unwrap();
+            // overflow antes da chegada não produz emissão e bloqueia.
+            let mut falha=TransporteCandidato::novo(PlanoCandidato::novo(&mapa,&enlaces,regra).unwrap());
+            falha.entrada(inlet,s,Instante::de_femtossegundos(u128::MAX)).unwrap();
+            assert_eq!(falha.proximo().unwrap_err(),ErroTransporte::Capacidade);
+            assert_eq!(falha.proximo().unwrap_err(),ErroTransporte::Bloqueado);
+        }
+        if let Ok(path)=std::env::var("USTR_TRANSPORTE_TRACE"){std::fs::write(path,trace).unwrap();}
+        println!("S117 duas estacoes, 28 pontas atingidas por modalidade, sem segundo encaminhamento");
+    }
+}
