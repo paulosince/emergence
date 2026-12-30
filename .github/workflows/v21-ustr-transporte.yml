@@ -1,0 +1,64 @@
+name: V21 S117 transporte candidato
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-transporte.yml','oficial-rust/backend/core/src/adam/sdom/ustr_transporte_candidato.rs']
+permissions:
+  contents: read
+jobs:
+  s117:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s117
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s117/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s117/debug.log
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s117/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s117/release.log
+          cmp evidencias-s117/debug.tsv evidencias-s117/release.tsv
+      - name: Oraculo de tempos e eventos pelas posicoes medidas
+        run: |
+          python3 - <<'PY'
+          from math import isqrt
+          from collections import Counter
+          def ceilroot(q):
+              r=isqrt(q);return r+(r*r!=q)
+          def atraso(a,b,modo):
+              q=sum((x-y)**2 for x,y in zip(a,b))
+              if modo=='TetoPorPmS37':return ceilroot(q)*16666667
+              return (ceilroot(q*50000000**2)+2)//3
+          count=0
+          for l in open('evidencias-s117/debug.tsv'):
+              f=l.rstrip().split('\t')
+              if f[0]=='USTR_TRANSPORTE_REF/1':continue
+              if f[0]=='R':
+                  modo=f[1];c=list(map(int,f[2:]));pts=[tuple(c[k:k+3]) for k in range(0,len(c),3)]
+                  assert len(pts)==5
+                  d=[atraso(a,b,modo) for a,b in zip(pts,pts[1:])]
+                  assert sum(abs(x-y) for x,y in zip(pts[2],pts[3]))==1
+                  events=[];continue
+              if f[0]=='E':events.append((int(f[1]),f[2],int(f[3]),int(f[4]),f[5]));continue
+              assert f[0]=='RES' and f[1]==modo
+              a=d[0];ab=sum(d[1:]);b=a+ab
+              assert list(map(int,f[2:]))==[a,ab,b,28,1]
+              assert [t for t,*_ in events]==sorted(t for t,*_ in events)
+              stations=[(t,id,flag) for t,k,id,p,flag in events if k=='S']
+              assert stations==[(a,7,'E'),(b,9,'E'),(b+ab,7,'X')]
+              output=[(t,id,p) for t,k,id,p,flag in events if k=='O']
+              assert Counter(id for _,id,_ in output)=={7:14,9:14}
+              assert len(set((id,p) for t,id,p in output))==28
+              assert all(t>(a if id==7 else b) for t,id,p in output)
+              assert Counter(id for t,k,id,p,flag in events if k=='I')=={7:2,9:1}
+              print('ORACLE_S117',modo,'A_fs=',a,'B_fs=',b,'retorno_suprimido_fs=',b+ab)
+              count+=1
+          assert count==2
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s117
+          path: evidencias-s117
