@@ -140,7 +140,7 @@ mod detorno{
     }
     #[test]
     fn s169_detornos_locais_no_fan_candidato(){
-        use super::super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
+        use super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
         let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
         let c=carregar_fixture();let bytes=std::fs::read(path).unwrap();
         let g=GuiasDistaisCandidatas::novo_com_associacao(&c,&bytes,AssociacaoSaidas::CustoQuadratico).unwrap();
