@@ -56,10 +56,19 @@ impl TrechoUpro{
         let n=delta(self.inicio,self.fim);let w=delta(self.inicio,p);
         let nn=dot(n,n)?;let h=dot(w,n)?;
         if h<0||h>nn{return Ok(false);}
-        let ww=dot(w,w)?;
-        let p2=nn.checked_mul(ww).and_then(|x|h.checked_mul(h).and_then(|y|x.checked_sub(y))).ok_or(ErroUproGeom::Capacidade)?;
-        let limite=i128::try_from(self.espessura.raio2_pm2).map_err(|_|ErroUproGeom::Capacidade)?.checked_mul(nn).ok_or(ErroUproGeom::Capacidade)?;
-        Ok(p2<=limite)
+        let limite=self.espessura.raio2_pm2.checked_mul(u128::try_from(nn).map_err(|_|ErroUproGeom::Capacidade)?).ok_or(ErroUproGeom::Capacidade)?;
+        // Identidade exata |n×w|² = |n|²|w|²−(n·w)². Calcular o
+        // produto vetorial evita overflow por CANCELAMENTO quando
+        // se consulta perto do eixo de uma Cpro de dezenas de mm.
+        let mut p2=0u128;
+        for (a,b) in [(1,2),(2,0),(0,1)]{
+            let q=n[a].checked_mul(w[b]).and_then(|x|n[b].checked_mul(w[a]).and_then(|y|x.checked_sub(y))).ok_or(ErroUproGeom::Capacidade)?.unsigned_abs();
+            let Some(q2)=q.checked_mul(q)else{return Ok(false);}; // excede u128 e portanto limite finito
+            if q2>limite{return Ok(false);}
+            let Some(s)=p2.checked_add(q2)else{return Ok(false);};
+            if s>limite{return Ok(false);}p2=s;
+        }
+        Ok(true)
     }
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
