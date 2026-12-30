@@ -80,6 +80,13 @@ impl<'a> MotorCandidato<'a>{
         if self.ustrs.trilho(p).is_none(){return Err(ErroMotor::Ustr(ErroTransporte::NoAusente));}
         self.agenda.agendar(t,EventoMotor::Ustr(EventoUstr::EntradaPonta{p,s})).map_err(ErroMotor::Agenda)
     }
+    /// Entrada de superfície instrumental S194. O chamador deve ter
+    /// um testemunho de recepção extracelular; esta função NÃO
+    /// seleciona um receptor e NÃO comprova um pacote efetivo.
+    pub fn entrada_superficie_instrumental(&mut self,ustr:u64,p:crate::Voxel,parte:super::ustr_captacao_material::SuperficieUstr,s:Sinal,t:Instante)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        self.agenda.agendar(t,EventoMotor::Ustr(EventoUstr::EntradaSuperficie{ustr,x:p.x,y:p.y,z:p.z,parte,s})).map_err(ErroMotor::Agenda)
+    }
     /// Sessão transdutiva OFFLINE já certificada, a partir do repouso.
     /// Uma única admissão; o relógio do Sdom passa a ordenar seus eventos.
     /// Não é chegada Uint, nem repasse Upro; faltam ligação e material.
