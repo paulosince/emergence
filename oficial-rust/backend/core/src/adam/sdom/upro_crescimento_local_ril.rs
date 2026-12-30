@@ -108,10 +108,114 @@ pub fn guardar_passo_refinado(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxe
     Ok((match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr},caixas))
 }
 
+/// S260: para um passo primitivo (componentes -1..1), a projeção
+/// axial de todo centro permitido está entre 0 e |n|². A camada
+/// é descrita por duas coordenadas inteiras; a terceira tem
+/// no máximo QUATRO valores. Não reduzir o raio ou mover vértice.
+fn caixa_primitiva_2d(n:[i128;3],lim_l:[i128;3],lim_h:[i128;3],l:[i128;2],h:[i128;2])->Option<([i128;3],[i128;3])>{
+    let k=(0..3).find(|&k|n[k]!=0)?;let u=[(k+1)%3,(k+2)%3];let sg=n[k];
+    let nn=n.into_iter().map(|x|x*x).sum::<i128>();let(mut r0,mut r1)=(0,0);
+    for j in 0..2{let a=n[u[j]]*l[j];let b=n[u[j]]*h[j];r0+=a.min(b);r1+=a.max(b);}
+    let z0=(-r1).max((sg*lim_l[k]).min(sg*lim_h[k]));let z1=(nn-r0).min((sg*lim_l[k]).max(sg*lim_h[k]));
+    if z0>z1{return None;}
+    let mut lo=[0;3];let mut hi=[0;3];
+    for j in 0..2{lo[u[j]]=l[j];hi[u[j]]=h[j];}
+    lo[k]=(sg*z0).min(sg*z1);hi[k]=(sg*z0).max(sg*z1);
+    Some((lo,hi))
+}
+/// Prova independente de permissão no próximo centro, restrita a
+/// passo primitivo. Mesmo cilindro e mesma geometria de Ustr.
+/// Orçamento é só de pesquisa; indeterminação nunca concede passo.
+/// O testemunho de colisão pode diferir do da busca 3D: ainda NÃO
+/// usar esta rotina para escolher o tamanho de um bloco de contorno.
+pub fn guardar_passo_primitivo_2d(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel,max_caixas:u64)->Result<(GuardaTrecho,u64),ErroGuarda>{
+    let n=delta(a,b);if n==[0;3]||n.iter().any(|x|x.abs()>1){return Err(ErroGuarda::Passo);}
+    let inicial=guardar_passo(m,lado,a,b)?;
+    if !matches!(inicial,GuardaTrecho::Indeterminado{..}){return Ok((inicial,0));}
+    let ru=UPRO_DIAMETRO_INICIAL_PM/2;
+    let cs=m.formas_relevantes(lado,a,ru+1_000_003).map_err(ErroGuarda::Material)?;
+    let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
+    let cx=tubo.caixa_material().map_err(ErroGuarda::Geometria)?;
+    let (ll,hh)=(delta(a,cx.min()),delta(a,cx.max()));
+    let k=(0..3).find(|&k|n[k]!=0).unwrap();let u=[(k+1)%3,(k+2)%3];
+    let ponto=|v:[i128;3]|->Result<Voxel,ErroGuarda>{
+        a.deslocar(i64::try_from(v[0]).map_err(|_|ErroGuarda::Capacidade)?,i64::try_from(v[1]).map_err(|_|ErroGuarda::Capacidade)?,
+            i64::try_from(v[2]).map_err(|_|ErroGuarda::Capacidade)?).ok_or(ErroGuarda::Capacidade)
+    };
+    let(mut caixas,mut pendente)=(0,None);
+    for (id,f) in cs{
+        let c=f.centro();let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
+            Extremidade::Livre{ponta}=>delta(c,ponta).map(|v|2*v),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)
+        }).collect::<Vec<_>>();
+        let mut pilha=vec![([ll[u[0]],ll[u[1]]],[hh[u[0]],hh[u[1]]])];
+        while let Some((l,h))=pilha.pop(){
+            if caixas>=max_caixas{return Ok((GuardaTrecho::Indeterminado{ustr:id},caixas));}caixas+=1;
+            let Some((lo,hi))=caixa_primitiva_2d(n,ll,hh,l,h)else{continue;};
+            let (p,q)=(ponto(lo)?,ponto(hi)?);
+            if tubo.caixa_fora(p,q){continue;}
+            if (caixa_fora_soma(c,p,q)||tubo.plano_sem_esfera(c,USTR_DIAMETRO_PM/2,p,q))&&ns.iter().all(|&n|caixa_fora_frusto(c,n,p,q)){continue;}
+            let w=[l[0]+(h[0]-l[0])/2,l[1]+(h[1]-l[1])/2];
+            if let Some((lo,hi))=caixa_primitiva_2d(n,ll,hh,w,w){
+                if hi[k]-lo[k]>3{return Err(ErroGuarda::Capacidade);}
+                for z in lo[k]..=hi[k]{let mut w=lo;w[k]=z;let p=ponto(w)?;
+                    if tubo.contem(p).map_err(ErroGuarda::Geometria)?{
+                        let(soma,ps)=f.material(p,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
+                        if soma==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro){
+                            return Ok((GuardaTrecho::ColisaoCertificada{ustr:id,voxel:p},caixas));
+                        }
+                        if l==h&&(soma==OcupacaoCandidata::Indeterminado||ps.iter().any(|x|x.1==OcupacaoCandidata::Indeterminado)){pendente=Some(id);}
+                    }
+                }
+            }
+            if l==h{continue;}
+            let j=usize::from(h[1]-l[1]>h[0]-l[0]);let mid=w[j];
+            let(mut h1,mut l2)=(h,l);h1[j]=mid;l2[j]=mid+1;pilha.push((l2,h));pilha.push((l,h1));
+        }
+    }
+    Ok((match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr},caixas))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
     use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas};
+    #[test]
+    fn s260_primitivos_2d_guardam_as_mesmas_materias(){
+        use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+        let mut count=0;for x in -1i128..=1{for y in -1i128..=1{for z in -1i128..=1{
+            let n=[x,y,z];if n==[0;3]{continue;}
+            let k=(0..3).find(|&i|n[i]!=0).unwrap();let u=[(k+1)%3,(k+2)%3];let nn=n.into_iter().map(|x|x*x).sum::<i128>();
+            for v in -4..=4{for w in -4..=4{
+                let mut oracle=vec![];for t in -4..=4{let mut p=[0;3];p[k]=t;p[u[0]]=v;p[u[1]]=w;let h=dot(p,n);if h>=0&&h<=nn{oracle.push(p);}}
+                let mut got=vec![];if let Some((l,h))=caixa_primitiva_2d(n,[-4;3],[4;3],[v,w],[v,w]){for t in l[k]..=h[k]{let mut p=l;p[k]=t;got.push(p);}}
+                assert_eq!(oracle,got);count+=1;
+            }}
+        }}}
+        println!("S260 {} folhas da camada primitiva equivalentes a enumeração",count);
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let lado=UtrdAuditiva::Esquerda;let(mut bx3,mut bx2,mut concordantes,mut extras,mut pendentes)=(0,0,0,0,0);
+        for p in [Voxel::novo(-6034761054,6479171387,25553485),Voxel::novo(-5432161835,6464511500,33028050)]{
+            for dx in -1..=1{for dy in -1..=1{for dz in -1..=1{if [dx,dy,dz]==[0;3]{continue;}
+                let q=p.deslocar(dx,dy,dz).unwrap();let(a,n3)=guardar_passo_refinado(&ix,lado,p,q,1_000_000).unwrap();
+                let(b,n2)=guardar_passo_primitivo_2d(&ix,lado,p,q,1_000_000).unwrap();
+                bx3+=n3;bx2+=n2;
+                if let GuardaTrecho::ColisaoCertificada{ustr,voxel}=b{
+                    assert!(TrechoUpro::novo(p,q,Espessura::inicial()).unwrap().contem(voxel).unwrap());
+                    let f=ix.snapshot().forma(ustr).unwrap();let(s,ps)=f.material(voxel,USTR_FRONTEIRA_INICIAL).unwrap();
+                    assert!(s==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro));
+                }
+                match(a,b){
+                    (GuardaTrecho::LivreQuantoUstr,GuardaTrecho::LivreQuantoUstr)|(GuardaTrecho::ColisaoCertificada{..},GuardaTrecho::ColisaoCertificada{..})=>concordantes+=1,
+                    (GuardaTrecho::Indeterminado{..},GuardaTrecho::LivreQuantoUstr|GuardaTrecho::ColisaoCertificada{..})=>extras+=1,
+                    (_,GuardaTrecho::Indeterminado{..})=>pendentes+=1,
+                    _=>panic!("classificação divergente {a:?} {b:?}"),
+                }
+            }}}
+        }
+        assert_eq!(concordantes+extras+pendentes,52);
+        println!("S260 52 passos de dois centros difíceis, concordantes={} extras={} pendentes={} caixas 3D={} 2D={}",concordantes,extras,pendentes,bx3,bx2);
+    }
     #[test]
     fn s195_refina_intersecao_sem_enumerar_volume(){
         let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
