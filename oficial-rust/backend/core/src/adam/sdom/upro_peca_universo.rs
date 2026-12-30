@@ -146,6 +146,40 @@ mod tests{
     use super::super::{upro_geometria::Espessura,upro_tateamento::EscalaAngular,upro_pose_curva::QuadroCurvo,
         malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
     #[test]
+    fn s321_tateamento_retorna_direcao_com_corpo_real(){
+        use super::super::{upro_tateamento::{Tateador,ResultadoSonda},upro_direcao_local::Permissao,upro_arco_certificado::teto_curvatura};
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,-1,0],[0,0,1]]).unwrap();
+        let t=Instante::de_femtossegundos(100);let mut traj=TrajetoAnalitico::novo(v(0,0,0),esc,e);
+        // Controle adversarial de tangência: DOIS tubos da seção
+        // física 0,8 µm, não um raio ou obstáculo reduzido. O segundo
+        // começa no próximo pm e sua borda toca o tubo axial.
+        let ob=TrechoUpro::novo(v(1,800000,0),v(1000,800000,0),e).unwrap();
+        let contato=v(1,400000,0);assert!(ob.contem(contato).unwrap());
+        // Lado escolhido antes de qualquer sonda (afastar-se do
+        // obstáculo paralelo), sem trocar o plano após resultado.
+        let mut tat=Tateador::novo(esc);let mut pecas=vec![];
+        for passo in 0..3{
+            let k0=tat.estado().grau;let teto=teto_curvatura(esc,k0,e).unwrap();let mut escolhida=None;
+            let res=tat.propor_ate(teto,||7,|s|{
+                let a=PecaUniverso::nova(1+passo,1,0,t,traj.clone(),PassoPose{quadro:q.clone(),k0,k1:s.grau,pm:1}).unwrap();
+                let f=a.fim().unwrap();let p=a.certificar(f,192).unwrap().unwrap();
+                let(g,n)=contra_cilindro(&p,ob,100000).unwrap();println!("S321 passo={} sonda={:?} guarda obstáculo={:?} caixas={}",passo,s,g,n);
+                if passo==0&&s.grau==0{assert!(matches!(g,GuardaCurva::Colisao{..}));}
+                if g==GuardaCurva::Livre{
+                    for b in &pecas{assert_eq!(contra_peca(&a,b,f,192,1000).unwrap().0,GuardaCurva::Livre);}
+                    escolhida=Some(a);Permissao::Livre
+                }else if g==GuardaCurva::Indeterminada{Permissao::Indeterminada}else{Permissao::Impedida}
+            }).unwrap();
+            let ResultadoSonda::Proposta(s)=res else{panic!("S321 sem prova para {res:?}")};
+            assert_eq!(s.grau,if passo==0{1}else{0});if passo==0{assert_eq!(s.lado,Some(7));}
+            let a=escolhida.unwrap();traj=a.trajeto_ao_fim().unwrap();
+            tat.confirmar_avanco(s).unwrap();pecas.push(a);
+        }
+        assert_eq!(tat.estado().grau,0);assert_eq!(traj.comprimento_pm(),3);
+        println!("S321 desvio, recuperação da direção original, reta subsequente, matéria do obstáculo e do próprio tubo preservadas");
+    }
+    #[test]
     fn s317_face_terminal_nao_arredonda_pose(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
         let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();let t=Instante::de_femtossegundos(1);
