@@ -30,7 +30,7 @@ pub struct ReferenciaMaterialUpro{pub id:u64,pub upro:u64,pub ramo:u64}
 pub struct ConsultaMaterialUpro{pub certos:Vec<ReferenciaMaterialUpro>,pub refinar:Vec<ReferenciaMaterialUpro>}
 #[cfg(feature="certificacao-numerica")]
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub struct IncidenciaNaPontaCurva{pub upro:u64,pub peca:u64,pub incidencia:IncidenciaCpro,pub instante:Instante,pub elapsed:u128}
+pub struct IncidenciaNaPontaCurva{pub upro:u64,pub peca:u64,pub incidencia:IncidenciaCpro,pub instante:Instante,pub pose_em:Instante,pub elapsed:u128}
 struct RamoPrimario{
     origem:OrigemTransdutiva,ponta:Voxel,preferencia:[i64;3],atual:Option<DirecaoLocal>,impedida:Option<DirecaoLocal>,
     epoca:Instante,cre:[u64;3],con:[u64;3],cpro:LimitesComprimento,chave:ChaveEmpate,
@@ -42,6 +42,27 @@ fn passos(a:Voxel,b:Voxel,d:DirecaoLocal)->Result<u64,ErroPrimario>{
     let delta=[a.x.abs_diff(b.x),a.y.abs_diff(b.y),a.z.abs_diff(b.z)];let k=*delta.iter().max().unwrap();
     if d.ponto(a,k).map_err(ErroPrimario::Avanco)?!=b{return Err(ErroPrimario::Identidade);}Ok(k)
 }
+#[cfg(feature="certificacao-numerica")]
+fn guarda_curvas_no_cilindro<'a>(s:TrechoUpro,t:Instante,max:u64,historicas:impl Iterator<Item=&'a super::upro_peca_universo::PecaUniverso>,ativas:impl Iterator<Item=&'a super::upro_peca_universo::PecaUniverso>)->Result<Permissao,ErroPrimario>{
+    use super::{upro_peca_universo::contra_cilindro,upro_guarda_curva::GuardaCurva};
+    let mut inc=false;
+    for a in historicas.chain(ativas){
+        if let Some(p)=a.certificar(t,128).map_err(|_|ErroPrimario::Capacidade)?{
+            match contra_cilindro(&p,s,max).map_err(|_|ErroPrimario::Capacidade)?.0{
+                GuardaCurva::Colisao{..}=>return Ok(Permissao::Impedida),
+                GuardaCurva::Indeterminada=>inc=true,_=>{}
+            }
+        }
+        let fim=a.fim().map_err(|_|ErroPrimario::Causalidade)?;
+        if fim>t{
+            let p=a.certificar(fim,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+            // Conflito com matéria futura NÃO é colisão atual.
+            // Sem resolução temporal mista, não autorizar passagem.
+            if contra_cilindro(&p,s,max).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{inc=true;}
+        }
+    }
+    Ok(if inc{Permissao::Indeterminada}else{Permissao::Livre})
+}
 pub struct CrescimentoRegionalCandidato{mapa:MapaAvancosCandidato,ramos:BTreeMap<u64,RamoPrimario>,proximo_id:u64,semente:u64,
     #[cfg(feature="certificacao-numerica")] modo_curva:bool,
     #[cfg(feature="certificacao-numerica")] curva_ativa:BTreeMap<u64,super::upro_peca_universo::PecaUniverso>,
@@ -49,6 +70,8 @@ pub struct CrescimentoRegionalCandidato{mapa:MapaAvancosCandidato,ramos:BTreeMap
     #[cfg(feature="certificacao-numerica")] tateador:BTreeMap<u64,super::upro_tateamento::Tateador>,
     #[cfg(feature="certificacao-numerica")] sonda_ativa:BTreeMap<u64,super::upro_tateamento::Sonda>,
     #[cfg(feature="certificacao-numerica")] previsoes_curvas:BTreeMap<(u64,u64),IncidenciaNaPontaCurva>,
+    #[cfg(feature="certificacao-numerica")] imoveis_curvos:BTreeMap<u64,(u64,Instante)>,
+    #[cfg(feature="certificacao-numerica")] imobilidade_curva_ativa:bool,
 }
 impl CrescimentoRegionalCandidato{
     pub fn novo(semente:u64)->Result<Self,ErroPrimario>{Ok(Self{mapa:MapaAvancosCandidato::novo(25_000_000,10000).map_err(ErroPrimario::Ativos)?,ramos:BTreeMap::new(),proximo_id:1,semente,
@@ -57,7 +80,9 @@ impl CrescimentoRegionalCandidato{
         #[cfg(feature="certificacao-numerica")] curvas:vec![],
         #[cfg(feature="certificacao-numerica")] tateador:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] sonda_ativa:BTreeMap::new(),
-        #[cfg(feature="certificacao-numerica")] previsoes_curvas:BTreeMap::new(),})}
+        #[cfg(feature="certificacao-numerica")] previsoes_curvas:BTreeMap::new(),
+        #[cfg(feature="certificacao-numerica")] imoveis_curvos:BTreeMap::new(),
+        #[cfg(feature="certificacao-numerica")] imobilidade_curva_ativa:false,})}
     pub fn mapa(&self)->&MapaAvancosCandidato{&self.mapa}
     /// S316: leitura única de material histórico/ativo, sejam
     /// cilindros inteiros antigos ou prefixos analíticos. Não usa
@@ -126,8 +151,12 @@ impl CrescimentoRegionalCandidato{
                 let st=SegmentoMaterial{id:u64::MAX,upro:id,ramo:0,trecho:t0};
                 let u=if k==1{guardar_passo_primitivo_2d(malha,lado,p,q,max)}else{guardar_passo_refinado(malha,lado,p,q,max)}.map_err(ErroPrimario::Guarda)?.0;
                 let g=self.mapa.guardar_em(st,t,max).map_err(ErroPrimario::Ativos)?;
-                if matches!(u,GuardaTrecho::ColisaoCertificada{..})||matches!(g,GuardaUpro::Colisao{..}){Ok(Permissao::Impedida)}
-                else if u==GuardaTrecho::LivreQuantoUstr&&g==GuardaUpro::LivreQuantoUpros{Ok(Permissao::Livre)}else{Ok(Permissao::Indeterminada)}
+                #[cfg(feature="certificacao-numerica")]
+                let c=guarda_curvas_no_cilindro(t0,t,max,self.curvas.iter(),self.curva_ativa.values())?;
+                #[cfg(not(feature="certificacao-numerica"))]
+                let c=Permissao::Livre;
+                if matches!(u,GuardaTrecho::ColisaoCertificada{..})||matches!(g,GuardaUpro::Colisao{..})||c==Permissao::Impedida{Ok(Permissao::Impedida)}
+                else if u==GuardaTrecho::LivreQuantoUstr&&g==GuardaUpro::LivreQuantoUpros&&c==Permissao::Livre{Ok(Permissao::Livre)}else{Ok(Permissao::Indeterminada)}
             };
             let mut falha=None;
             let (escolha,max)=escolher_refinando(r.preferencia,r.chave,r.atual,&[100_000,1_000_000,5_000_000],|d,max|{
@@ -169,7 +198,11 @@ impl CrescimentoRegionalCandidato{
                 let mid=lo+(hi-lo)/2+(hi-lo)%2;
                 let q=d.ponto(p,mid).map_err(ErroPrimario::Avanco)?;
                 let seg=SegmentoMaterial{id:u64::MAX,upro:id,ramo:0,trecho:TrechoUpro::novo(p,q,Espessura::inicial()).map_err(ErroPrimario::Geometria)?};
-                if self.mapa.guardar_em(seg,t,max).map_err(ErroPrimario::Ativos)?==GuardaUpro::LivreQuantoUpros{lo=mid;}else{hi=mid-1;}
+                #[cfg(feature="certificacao-numerica")]
+                let c=guarda_curvas_no_cilindro(seg.trecho,t,max,self.curvas.iter(),self.curva_ativa.values())?;
+                #[cfg(not(feature="certificacao-numerica"))]
+                let c=Permissao::Livre;
+                if self.mapa.guardar_em(seg,t,max).map_err(ErroPrimario::Ativos)?==GuardaUpro::LivreQuantoUpros&&c==Permissao::Livre{lo=mid;}else{hi=mid-1;}
             }
             if lo==0{r.pendente=Some(PendentePrimario::VolumeUproIndeterminado);continue;}
             let mut av=AvancoLocalGuardado::novo(p,d,lo,r.epoca,LimitesComprimento::novo(&qs(r.cre)),r.cpro.com_prefixo(&qs(r.con)),FS_PM_BASAL).map_err(ErroPrimario::Avanco)?;
@@ -264,7 +297,7 @@ impl CrescimentoRegionalCandidato{
             match encontro_curvo(&con,t,i.fonte,1,FS_PM_BASAL).map_err(|_|ErroPrimario::Causalidade)?{
                 EncontroCurvo::Disco{instante,elapsed}=>{
                     if instante<=t{return Err(ErroPrimario::Causalidade);}
-                    ret.push(IncidenciaNaPontaCurva{upro,peca:id,incidencia:i,instante,elapsed});
+                    ret.push(IncidenciaNaPontaCurva{upro,peca:id,incidencia:i,instante,pose_em:instante,elapsed});
                 },
                 EncontroCurvo::Reavaliar{..}=>{}
             }
@@ -277,8 +310,9 @@ impl CrescimentoRegionalCandidato{
         let k=(e.upro,e.incidencia.ordinal);
         if self.previsoes_curvas.get(&k)!=Some(&e){return Ok(false);}
         let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
-        if t.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||t>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
-        if a.certificar(t,128).map_err(|_|ErroPrimario::Capacidade)?.is_none(){return Err(ErroPrimario::Causalidade);}
+        if e.pose_em>t||e.pose_em.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||e.pose_em>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
+        if e.pose_em<t&&self.imoveis_curvos.get(&e.upro)!=Some(&(e.peca,e.pose_em)){return Err(ErroPrimario::Causalidade);}
+        if a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.is_none(){return Err(ErroPrimario::Causalidade);}
         let r=self.ramos.get_mut(&e.upro).ok_or(ErroPrimario::Identidade)?;
         if r.em_voo.get(&e.incidencia.ordinal)!=Some(&e.incidencia){return Err(ErroPrimario::Identidade);}
         self.previsoes_curvas.remove(&k);r.em_voo.remove(&e.incidencia.ordinal);Ok(true)
@@ -286,7 +320,7 @@ impl CrescimentoRegionalCandidato{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn caixa_face_curva(&self,e:IncidenciaNaPontaCurva)->Result<crate::espaco::influencia::Caixa,ErroPrimario>{
         let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
-        let p=a.certificar(e.instante,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+        let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
         let(l,h)=p.limites();
         // A face pode partir do centro a 1pm do disco contínuo
         // e o exterior estar a mais 1pm; não reduzir antes da busca.
@@ -295,7 +329,7 @@ impl CrescimentoRegionalCandidato{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn buscar_face_curva(&self,malha:&MalhaRegionalIndexada,e:IncidenciaNaPontaCurva,alvo:Voxel,max:u64)->Result<crate::adam::pcrt::disco_terminal::BuscaFace,ErroPrimario>{
         let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
-        let p=a.certificar(e.instante,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+        let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
         super::upro_busca_face_curva::face_mais_proxima_curva(&p,alvo,max,|f|self.face_exposta_curva(malha,e,f).map_err(|_|super::upro_peca_universo::ErroPeca::Material)).map_err(|_|ErroPrimario::Capacidade)
     }
     /// S319: exposição de uma face candidata no quantum efetivo.
@@ -307,9 +341,9 @@ impl CrescimentoRegionalCandidato{
         use crate::adam::pcrt::disco_terminal::Exposicao;
         use super::upro_arco_certificado::MateriaArco;
         let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
-        if e.instante.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||e.instante>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
+        if e.pose_em>e.instante||e.pose_em.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||e.pose_em>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
         for bits in [96,192,384]{
-            let p=a.certificar(e.instante,bits).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+            let p=a.certificar(e.pose_em,bits).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
             match p.face_terminal(face.corpo,face.exterior).map_err(|_|ErroPrimario::Capacidade)?{
                 MateriaArco::Fora=>return Ok(Exposicao::Impedida),
                 MateriaArco::Refinar=>continue,
@@ -380,6 +414,12 @@ impl CrescimentoRegionalCandidato{
         let arco=ArcoUniverso::novo(id,upro,0,t,traj,PassoPose{quadro,k0:0,k1:sonda.grau,pm:1}).map_err(|_|ErroPrimario::Capacidade)?;
         if arco.fim().map_err(|_|ErroPrimario::Capacidade)?!=fim{return Err(ErroPrimario::Causalidade);}
         let a=super::upro_peca_universo::PecaUniverso::Arco(arco);
+        let peca=a.certificar(fim,192).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+        // Prova negativa contra cilindros planejados completos.
+        // Não tratar reserva futura como obstáculo físico atual.
+        for b in self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?{
+            if super::upro_peca_universo::contra_cilindro(&peca,b.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Err(ErroPrimario::Causalidade);}
+        }
         // Qualquer peça de outra origem (histórica ou em voo)
         // continua matéria real. A futura simultaneidade só é
         // admitida pelo lote conjunto, não por inserção sequencial.
@@ -396,6 +436,29 @@ impl CrescimentoRegionalCandidato{
         self.tateador.insert(upro,tat);self.sonda_ativa.insert(upro,sonda);
         for e in &encontros{self.previsoes_curvas.insert((e.upro,e.incidencia.ordinal),*e);}
         self.curva_ativa.insert(upro,a);Ok((fim,encontros))
+    }
+    /// SemPasso por Ustr estática é não crescimento LOCAL, não
+    /// desligamento do universo. Até mudança material, preserva o
+    /// último disco, o comprimento e todas as incidências em voo.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn habilitar_imobilidade_curva(&mut self){self.imobilidade_curva_ativa=true;}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn imovel_curvo(&self,u:u64)->bool{self.imoveis_curvos.contains_key(&u)}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn prever_encontros_imoveis(&mut self,u:u64,t:Instante)->Result<Vec<IncidenciaNaPontaCurva>,ErroPrimario>{
+        let Some(&(id,pose_em))=self.imoveis_curvos.get(&u)else{return Ok(vec![]);};
+        let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+        let a=self.curvas.iter().find(|a|a.identidade().0==id&&a.identidade().1==u).ok_or(ErroPrimario::Identidade)?;
+        let elapsed=pose_em.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos()).ok_or(ErroPrimario::Causalidade)?;
+        let d=r.cpro.atraso_com(&qs(r.con),crate::espaco::influencia::VelocidadeLimite::CONDUCAO_UPRO).map_err(|_|ErroPrimario::Capacidade)?.duracao;
+        let mut ret=vec![];
+        for &i in r.em_voo.values(){
+            let instante=i.fonte.somar(d).ok_or(ErroPrimario::Capacidade)?;
+            if instante<t{return Err(ErroPrimario::Causalidade);}
+            let e=IncidenciaNaPontaCurva{upro:u,peca:id,incidencia:i,instante,pose_em,elapsed};
+            if self.previsoes_curvas.get(&(u,i.ordinal))!=Some(&e){self.previsoes_curvas.insert((u,i.ordinal),e);ret.push(e);}
+        }
+        ret.sort_by_key(|x|(x.instante,x.incidencia.ordinal));Ok(ret)
     }
     /// S314: próxima sonda na MESMA pose e mesmo plano. Não usar
     /// r.ponta (âncora inicial) como ponta após desvio. Por enquanto
@@ -424,9 +487,10 @@ impl CrescimentoRegionalCandidato{
         let Some(lado)=atual.lado else{return Ok(None);};
         if ultimo.k1!=atual.grau||id_anterior>=self.proximo_id{return Err(ErroPrimario::Causalidade);}
         let teto=teto_curvatura(traj.escala(),atual.grau,traj.espessura()).map_err(|_|ErroPrimario::Capacidade)?;
-        let id=self.proximo_id;let mut escolhida=None;let mut erro=None;
+        let id=self.proximo_id;let mut escolhida=None;let mut erro=None;let mut todas_ustr=true;
         let res=tat.propor_ate(teto,||lado,|s:Sonda|{
-            let consultar=||->Result<(Permissao,Option<PecaUniverso>),ErroPrimario>{
+            let mut ustr_colidiu=false;
+            let mut consultar=||->Result<(Permissao,Option<PecaUniverso>),ErroPrimario>{
                 let a=match PecaUniverso::nova(id,u,ramo,epoca,traj.clone(),PassoPose{quadro:ultimo.quadro.clone(),k0:atual.grau,k1:s.grau,pm:1}){
                     Ok(a)=>a,Err(_)=>return Ok((Permissao::Impedida,None))};
                 if a.inicio().map_err(|_|ErroPrimario::Causalidade)?!=t||a.fim().map_err(|_|ErroPrimario::Causalidade)?!=fim{return Err(ErroPrimario::Causalidade);}
@@ -436,7 +500,7 @@ impl CrescimentoRegionalCandidato{
                     let(g,n,_)=contra_ustr(&p,malha,r.origem.utrd,100_000).map_err(|_|ErroPrimario::Capacidade)?;
                     #[cfg(test)] println!("S314 segundo passo sonda={:?} prova Ustr={:?} caixas={} bits={}",s,g,n,bits);
                     if g==GuardaCurva::Indeterminada&&bits<192{continue;}
-                    if g!=GuardaCurva::Livre{return Ok((cls(g),None));}
+                    if g!=GuardaCurva::Livre{ustr_colidiu=matches!(g,GuardaCurva::Colisao{..});return Ok((cls(g),None));}
                     let(l,h)=p.limites();
                     let mut ind=false;
                     if l.x<=h.x&&l.y<=h.y&&l.z<=h.z{
@@ -446,6 +510,9 @@ impl CrescimentoRegionalCandidato{
                             #[cfg(test)] println!("S314 sonda={:?} cilindro Upro={} id={} prova={:?} caixas={}",s,b.upro,b.id,g,n);
                             if matches!(g,GuardaCurva::Colisao{..}){return Ok((Permissao::Impedida,None));}
                             ind|=g==GuardaCurva::Indeterminada;
+                        }
+                        for b in self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?{
+                            if contra_cilindro(&p,b.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{ind=true;}
                         }
                     }
                     for b in self.curvas.iter().chain(self.curva_ativa.values()){
@@ -463,11 +530,21 @@ impl CrescimentoRegionalCandidato{
                 }
                 Ok((Permissao::Indeterminada,None))
             };
-            match consultar(){Ok((p,a))=>{escolhida=a;p},Err(e)=>{erro=Some(e);Permissao::Indeterminada}}
+            let res=consultar();todas_ustr&=ustr_colidiu;
+            match res{Ok((p,a))=>{escolhida=a;p},Err(e)=>{erro=Some(e);Permissao::Indeterminada}}
         }).map_err(|_|ErroPrimario::Causalidade)?;
         if let Some(e)=erro{return Err(e);}
         let ResultadoSonda::Proposta(s)=res else{
             #[cfg(test)] println!("S314 tateador mantém pendência: {:?}",res);
+            if self.imobilidade_curva_ativa&&todas_ustr&&res==ResultadoSonda::SemPasso{
+                // Todas as sondas admitidas pela curvatura/ângulo
+                // colidiram com matéria Ustr estática, não reserva
+                // futura de outra Upro. Nenhuma matéria removida.
+                self.tateador.insert(u,tat);
+                self.imoveis_curvos.insert(u,(id_anterior,t));
+                self.ramos.get_mut(&u).ok_or(ErroPrimario::Identidade)?.pendente=None;
+                #[cfg(test)] println!("S329 Upro {} imobilizada em {:?} por prova local Ustr; universo não é imóvel",u,t);
+            }
             return Ok(None);
         };
         let a=escolhida.ok_or(ErroPrimario::Identidade)?;

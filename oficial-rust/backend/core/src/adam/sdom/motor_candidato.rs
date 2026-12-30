@@ -176,7 +176,14 @@ impl<'a> MotorCandidato<'a>{
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let pd=reg.pendentes_detalhe();
         if pd.len()!=1||pd[0].4!=super::crescimento_regional_candidato::PendentePrimario::CurvaNecessaria{return Ok(None);}
-        let Some((f,es))=reg.admitir_passo_seguinte(malha,t,pd[0].0).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        let u=pd[0].0;
+        let Some((f,es))=reg.admitir_passo_seguinte(malha,t,u).map_err(ErroMotor::Crescimento)?else{
+            for x in reg.prever_encontros_imoveis(u,t).map_err(ErroMotor::Crescimento)?{
+                if x.instante<=t{return Err(ErroMotor::CrescimentoPendente);}
+                self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;
+            }
+            return Ok(None);
+        };
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
@@ -719,6 +726,15 @@ impl<'a> MotorCandidato<'a>{
                 }
             }
             for u in afetados{
+                #[cfg(feature="certificacao-numerica")]
+                for e in reg.prever_encontros_imoveis(u,t).map_err(ErroMotor::Crescimento)?{
+                    if e.instante==t{
+                        if reg.confirmar_encontro_curvo(e,t).map_err(ErroMotor::Crescimento)?{
+                            let sinal=self.sinais.registrar_incidencia(e.upro,0,e.incidencia,RegiaoFuncional(1)).map_err(ErroMotor::Sinal)?;
+                            let pacote=SppCurvoPendente{encontro:e,sinal};spp_curvos.push(pacote);self.spp_curvos_pendentes.push(pacote);
+                        }
+                    }else{self.agenda.agendar(e.instante,EventoMotor::EncontroPontaCurva(e)).map_err(ErroMotor::Agenda)?;}
+                }
                 for e in reg.prever_encontros(u,t).map_err(ErroMotor::Crescimento)?{
                     if e.instante==t{
                         if let Some(x)=reg.confirmar_encontro(e,t).map_err(ErroMotor::Crescimento)?{encontros_regionais.push(x);}
@@ -927,7 +943,7 @@ mod tests{
         #[cfg(feature="certificacao-numerica")]
         if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();}
         #[cfg(feature="certificacao-numerica")]
-        if std::env::var_os("V21_CURVA_AUTOMATICA").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();motor.tateamento_automatico=true;}
+        if std::env::var_os("V21_CURVA_AUTOMATICA").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();motor.tateamento_automatico=true;if std::env::var_os("V21_CURVA_IMOVEL").is_some(){motor.regional.as_mut().unwrap().1.habilitar_imobilidade_curva();}}
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
         let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
@@ -954,7 +970,16 @@ mod tests{
                 let n=motor.regional.as_ref().unwrap().1.curvas_confirmadas().len();
                 println!("S325 fronteira automática agora={:?} peças confirmadas={}",motor.instante(),n);
                 if n>=3{
-                    assert!(matches!(motor.proximo(),Err(ErroMotor::CrescimentoPendente)));
+                    if std::env::var_os("V21_CURVA_IMOVEL").is_some(){
+                        let t=motor.instante();
+                        let l2=motor.proximo().unwrap().unwrap();assert!(l2.instante>t);
+                        let reg=&motor.regional.as_ref().unwrap().1;assert!(reg.imovel_curvo(1495));assert_eq!(reg.curvas_confirmadas().len(),3);
+                        assert!(l2.uints.is_empty());
+                        // Incidências em voo podem chegar ao disco
+                        // estacionário; o crescimento alheio não é
+                        // obrigado a parar pelo bloqueio local.
+                        println!("S329 relógio continuou de {:?} para {:?}; Upro1495 imóvel e três peças preservadas; lote spp_curvos={:?}",t,l2.instante,l2.spp_curvos);
+                    }else{assert!(matches!(motor.proximo(),Err(ErroMotor::CrescimentoPendente)));}
                     println!("S325 três avanços autônomos, quarto sem passo físico, nenhum estímulo/Uint inventado");return;
                 }
                 continue;

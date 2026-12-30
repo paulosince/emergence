@@ -49,6 +49,16 @@ impl MapaAvancosCandidato{
         let a=self.ativos.values().filter_map(|a|a.avanco.fim().ok()).min();let b=self.conflitos.values().map(|x|x.instante).min();
         match(a,b){(Some(a),Some(b))=>Some(a.min(b)),(a,None)|(None,a)=>a}
     }
+    /// Consulta de propostas completas NÃO significa matéria atual.
+    /// Usada exclusivamente para provar ausência de interferência
+    /// futura enquanto a agenda mista ainda não resolve todos pares.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn prospectivos_em_caixa(&self,c:Caixa)->Result<Vec<SegmentoMaterial>,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        self.prospectivo.consultar(c).map_err(ErroAtivos::Indice)?.into_iter().map(|id|{
+            self.ativos.get(&id).ok_or(ErroAtivos::Identidade)?.planejado()
+        }).collect()
+    }
     pub fn conflitos(&self)->impl Iterator<Item=&ConflitoPrevisto>{self.conflitos.values()}
     /// Inserir somente propostas já guardadas quanto a Ustr/Uint.
     /// O índice provisório pode ser alterado na preparação interna,
