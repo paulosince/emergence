@@ -68,6 +68,7 @@ impl<'a> MotorCandidato<'a>{
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
+    pub fn proximo_instante(&self)->Option<Instante>{self.agenda.proximo()}
     /// Carregar apenas perfis estáticos de hardware, ainda sem Upros.
     /// Não instalar depois de iniciar sessão, nem admitir Utrd sem raiz.
     pub fn instalar_cpro_candidata(&mut self,cpro:EstadoCproCandidato)->Result<(),ErroMotor>{
@@ -307,6 +308,49 @@ mod tests{
         ustr_territorio_inicial::TerritorioInicialCandidato,ustr_lacuna::UstrPresente,
         ustr_ownership::RegraOwnership,uint_estado_candidato::{PropostaConstitutiva,ResultadoEstado},
         ustr_encaminhamento::Ida,integracao::Uint,parametros::*};
+    #[test]
+    fn s229_motor_regional_real_cpro_crescimento_incidencia_mesma_agenda(){
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ril_configuracao::carregar_fixture,
+            cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::{hardware_v18::{HardwareAuditivoV18,HardwareBordaV18,Leitor},transdutor_candidato::{TransdutorAuditivoCandidato,UtrdAuditiva,OrigemTransdutiva}};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let pp=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&pp);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let mut tr=TransdutorAuditivoCandidato::novo_relogio_amostral(hw,b).unwrap();
+        let a=tr.processar(&p,&p,500000).unwrap();
+        let b=tr.silencio_com_salto_exato(8*3600*48000,4096,30*48000,500000).unwrap();assert!(b.saltadas>0);
+        let c1=tr.processar(&p,&p,500000).unwrap();
+        let orgs=[9,11].map(|faixa|OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0});
+        let mut lotes=vec![a,b.lote,c1];
+        for l in &mut lotes{l.emissoes.retain(|e|orgs.contains(&e.origem));}
+        let total=lotes.iter().map(|l|l.emissoes.len()).sum::<usize>();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let mut motor=MotorCandidato::novo(ustr,EstadoUintsCandidato::novo_regional()).unwrap();
+        motor.instalar_cpro_candidata(EstadoCproCandidato::novo(tempos).unwrap()).unwrap();
+        motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
+        motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
+        let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
+        let(mut brutas,mut nascimentos,mut dentro,mut saidas,mut pontas,mut fronteiras,mut pendentes)=(0,0,0,0,0,0,vec![]);
+        let mut ids=std::collections::BTreeSet::new();
+        while motor.proximo_instante().is_some_and(|t|t<=limite){
+            let l=motor.proximo().unwrap().unwrap();brutas+=l.utrd_execucao.len();nascimentos+=l.nascimentos_regionais.len();fronteiras+=l.fronteiras_regionais.len();
+            for e in l.cpro_encontros{match e.lugar{LugarPonta::DentroCpro=>dentro+=1,LugarPonta::NaSaidaCpro=>saidas+=1};}
+            for e in l.encontros_regionais{assert_eq!(e.instante,l.instante);assert!(ids.insert((e.upro,e.incidencia.ordinal)));pontas+=1;}
+            assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
+            if !l.pendencias_regionais.is_empty(){pendentes=l.pendencias_regionais;break;}
+        }
+        assert_eq!(nascimentos,2);assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);
+        println!("S229 coorte=2 entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão, sem Uint)",brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
+    }
     #[test]
     fn uniao_de_mecanismos_preserva_tracos_locais_e_simultaneidade(){
         let a=Voxel::novo(0,0,0);let b=Voxel::novo(42_000_000,0,0);let mut refs=Vec::new();
