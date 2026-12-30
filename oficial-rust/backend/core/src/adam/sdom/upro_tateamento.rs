@@ -52,14 +52,21 @@ impl Tateador{
     /// colisão. Ao sair de um avanço, tenta reduzir o ângulo primeiro.
     /// Uma sonda Livre ainda não constitui material; confirmar só
     /// APÓS avançar fisicamente o quantum.
-    pub fn propor<F>(&mut self,escolher_lado:impl FnOnce()->u64,mut consultar:F)->Result<ResultadoSonda,ErroTateamento>
+    pub fn propor<F>(&mut self,escolher_lado:impl FnOnce()->u64,consultar:F)->Result<ResultadoSonda,ErroTateamento>
     where F:FnMut(Sonda)->Permissao{
-        if self.pendente.is_some(){return Err(ErroTateamento::Estado);}
+        self.propor_ate(self.escala.max(),escolher_lado,consultar)
+    }
+    /// Limite físico de curvatura do PRÓXIMO quantum, fornecido por
+    /// prova independente. Não testar graus acima dele, que não
+    /// alcançam uma curva de raio corporal admissível em um pm.
+    pub fn propor_ate<F>(&mut self,maximo:u64,escolher_lado:impl FnOnce()->u64,mut consultar:F)->Result<ResultadoSonda,ErroTateamento>
+    where F:FnMut(Sonda)->Permissao{
+        if self.pendente.is_some()||maximo>self.escala.max()||maximo<self.grau{return Err(ErroTateamento::Estado);}
         let inicio=self.grau.saturating_sub(1);
         let mut candidato=inicio;
         let mut escolher_lado=Some(escolher_lado);
         loop{
-            if candidato>self.escala.max(){return Ok(ResultadoSonda::SemPasso);}
+            if candidato>maximo{return Ok(ResultadoSonda::SemPasso);}
             if candidato>0&&self.lado.is_none(){self.lado=Some(escolher_lado.take().ok_or(ErroTateamento::Estado)?());}
             let s=Sonda{lado:if candidato==0{None}else{self.lado},grau:candidato};
             match consultar(s){
@@ -67,7 +74,7 @@ impl Tateador{
                 Permissao::Indeterminada=>return Ok(ResultadoSonda::Refinar(s)),
                 Permissao::Impedida=>{}
             }
-            if candidato==self.escala.max(){return Ok(ResultadoSonda::SemPasso);}
+            if candidato==maximo{return Ok(ResultadoSonda::SemPasso);}
             candidato+=1;
         }
     }

@@ -788,6 +788,13 @@ mod tests{
             assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
             if spp_pendentes>0{break;}
             if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
+            #[cfg(feature="certificacao-numerica")]
+            if std::env::var_os("V21_TATEAMENTO_PONTO_REAL").is_some(){
+                let alvo=Voxel::novo(-5576482585,6483410815,-68535427);
+                if l.fronteiras_regionais.iter().any(|x|x.upro==1495&&x.ponto==alvo){
+                    observar_tateamento_real(&motor,alvo,l.instante);return;
+                }
+            }
             if let Some(max)=limite_observacao{
                 if !l.fronteiras_regionais.is_empty(){println!("S283 fronteiras observadas={} quantum={} detalhe={:?}",fronteiras,l.instante.femtossegundos(),l.fronteiras_regionais);}
                 if fronteiras>=max{println!("S283 limite de observação atingido, motor não considerado imóvel ou encerrado");break;}
@@ -912,6 +919,66 @@ mod tests{
     /// simbólica. Admitir somente bases já testemunhadas, reter
     /// todas outras. Observar grupos de uma única origem e parar
     /// em terminal material ou antes de efeito ambíguo.
+    /// S308: observa a decisão angular em estado físico REAIS do
+    /// mesmo Motor, incluindo prefixos materiais de ambas Upros.
+    /// O novo arco é apenas proposta até acoplar seu estado à agenda.
+    #[cfg(feature="certificacao-numerica")]
+    fn observar_tateamento_real(motor:&MotorCandidato<'_>,p:Voxel,t:Instante){
+        use super::super::{upro_tateamento::{EscalaAngular,Tateador,ResultadoSonda},
+            upro_arco_certificado::{teto_curvatura,ArcoMaterialCert},upro_guarda_curva::{curva_contra_ustr,curva_contra_cilindro,GuardaCurva,PlanoEixos},
+            upro_crescimento_local_ril::{guardar_passo_primitivo_2d,GuardaTrecho},upro_direcao_local::Permissao,
+            upro_crescimento_tempo::FS_PM_BASAL,upro_geometria::Espessura};
+        use crate::{espaco::influencia::Caixa,adam::transducao::transdutor_candidato::UtrdAuditiva};
+        let lado=UtrdAuditiva::Esquerda;let malha=motor.ustrs.malha_regional().unwrap();
+        let mapa=motor.regional.as_ref().unwrap().1.mapa();let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let teto=teto_curvatura(esc,0,e).unwrap();assert_eq!(teto,1);
+        let q=p.deslocar(0,-1,0).unwrap();
+        let mut g=GuardaTrecho::Indeterminado{ustr:0};
+        for max in [100_000,1_000_000,5_000_000]{
+            g=guardar_passo_primitivo_2d(malha,lado,p,q,max).unwrap().0;
+            if !matches!(g,GuardaTrecho::Indeterminado{..}){break;}
+        }
+        let GuardaTrecho::ColisaoCertificada{ustr,voxel}=g else{println!("S308 primeira direção não certificou obstáculo {:?}",g);return;};
+        // Escolha inicial pela posição do contato já testemunhado,
+        // não por qual arco posteriormente passa. No controle de
+        // planos axiais usar maior componente transversal oposta.
+        // Empate é reproduzível pela identidade da fonte + instante.
+        let dx=i128::from(voxel.x)-i128::from(p.x);let dz=i128::from(voxel.z)-i128::from(p.z);
+        let s=if dx.abs()>dz.abs(){if dx>0{1}else{0}}
+            else if dz.abs()>dx.abs(){if dz>0{3}else{2}}
+            else if (t.femtossegundos()^1495)&1==0{if dx>0{1}else{0}}else{if dz>0{3}else{2}};
+        let planos=[[(1,-1),(0,1),(2,1)],[(1,-1),(0,-1),(2,1)],[(1,-1),(2,1),(0,1)],[(1,-1),(2,-1),(0,1)]];
+        let r=i64::try_from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())).unwrap()+1;
+        let cx=Caixa::nova(p.deslocar(-r,-r,-r).unwrap(),p.deslocar(r,r,r).unwrap()).unwrap();
+        let material=mapa.segmentos_historicos_em_caixa(cx,t).unwrap();
+        assert!(material.iter().any(|x|x.upro==1495));
+        println!("S308 fronteira real {:?} {:?}, colisão reta Ustr={} voxel={:?}, azimute inicial determinado antes da prova={}, segmentos materiais locais={:?}",p,t,ustr,voxel,s,material.iter().map(|x|(x.upro,x.id)).collect::<Vec<_>>());
+        let mut tat=Tateador::novo(esc);
+        let res=tat.propor_ate(teto,||s as u64,|sonda|{
+            if sonda.grau==0{return Permissao::Impedida;}
+            let arco=ArcoMaterialCert::novo(esc,0,sonda.grau,e,FS_PM_BASAL,FS_PM_BASAL,128).unwrap();
+            let plano=PlanoEixos::novo(p,planos[sonda.lado.unwrap() as usize]).unwrap();
+            let mut gp=GuardaCurva::Indeterminada;
+            for max in [5_000,100_000,1_000_000]{
+                let(g,n,id)=curva_contra_ustr(&arco,&plano,e,malha,lado,max).unwrap();
+                println!("S308 guarda Ustr proposta={:?} {:?} caixas={} id={:?}",sonda,g,n,id);
+                gp=g;if g!=GuardaCurva::Indeterminada{break;}
+            }
+            if gp!=GuardaCurva::Livre{return if gp==GuardaCurva::Indeterminada{Permissao::Indeterminada}else{Permissao::Impedida};}
+            for b in &material{
+                let mut gb=GuardaCurva::Indeterminada;
+                for max in [5_000,100_000,1_000_000]{
+                    let(g,n)=curva_contra_cilindro(&arco,&plano,e,b.trecho,max).unwrap();
+                    println!("S308 guarda Upro={} segmento={} {:?} caixas={}",b.upro,b.id,g,n);gb=g;
+                    if g!=GuardaCurva::Indeterminada{break;}
+                }
+                if gb!=GuardaCurva::Livre{return if gb==GuardaCurva::Indeterminada{Permissao::Indeterminada}else{Permissao::Impedida};}
+            }
+            Permissao::Livre
+        }).unwrap();
+        println!("S308 resultado de tateamento real {:?}; relógio inalterado, proposta ainda não publicada",res);
+        if let ResultadoSonda::Proposta(proposta)=res{assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));}
+    }
     fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>,primeira_ja_observada:bool,uma_origem:bool){
         use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
         use crate::adam::pcrt::{intervalo_causal::{GruposCorrelacionados,ProximoDependente},grupos_locais::BordaJanelaFonte};

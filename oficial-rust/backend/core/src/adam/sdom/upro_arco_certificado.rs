@@ -45,6 +45,19 @@ pub fn certificar_arco(escala:EscalaAngular,k0:u64,k1:u64,e:Espessura,bits:u32)-
         longitudinal:(Rational::from(&rlo*&x),Rational::from(&rhi*&x)),
         lateral:(Rational::from(&rlo*&y),Rational::from(&rhi*&y))})
 }
+/// Maior ângulo de destino possível em um pm, só pelo raio físico.
+/// Em k>=k0, Δθ cresce estritamente; a validade de raio é aninhada.
+/// Não usar o limite como prova de volume livre.
+pub fn teto_curvatura(esc:EscalaAngular,k0:u64,e:Espessura)->Result<u64,ErroArcoCert>{
+    if k0>esc.max(){return Err(ErroArcoCert::Angulo);}
+    let(mut lo,mut hi)=(k0,esc.max());
+    while lo<hi{
+        let mid=lo+(hi-lo)/2+(hi-lo)%2;
+        let mut r=ValidadeRaio::Refinar;
+        for bits in [96,192,384]{r=certificar_arco(esc,k0,mid,e,bits)?.raiz;if r!=ValidadeRaio::Refinar{break;}}
+        match r{ValidadeRaio::Livre=>lo=mid,ValidadeRaio::Impedida=>hi=mid-1,ValidadeRaio::Refinar=>return Err(ErroArcoCert::Precisao)}
+    }Ok(lo)
+}
 /// S302: pertença material de um centro inteiro da grade ao
 /// prefixo temporal do arco. Intervalos racionais fechados e
 /// arredondamento dirigido apenas no seno/cosseno do prefixo.
