@@ -1,0 +1,28 @@
+name: V21 S214 busca constitutiva causal
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s214-busca-constitutiva.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s214:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sem resposta exige busca concluída
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s214
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s214 -- --nocapture | tee evidencias-s214/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s214 -- --nocapture | tee evidencias-s214/debug.log
+          diff <(grep '^S214' evidencias-s214/release.log) <(grep '^S214' evidencias-s214/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s214
+          path: evidencias-s214
