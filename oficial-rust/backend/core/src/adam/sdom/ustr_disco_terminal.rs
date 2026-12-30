@@ -1,0 +1,139 @@
+//! S232: disco terminal de um frusto Ustr em voxels exclusivos.
+//! A planeza geométrica pode passar entre centros inteiros. A face
+//! material terminal é a face de voxel do prolongamento cujo vizinho
+//! alcança/ultrapassa o plano do disco, ou face exposta de voxel cujo
+//! centro pertence ao próprio disco. A propriedade não é dividida.
+//! Procurar faces implicitamente; exposição EXTERIOR deve ainda
+//! considerar TODA a matéria no instante da liberação.
+use std::{cmp::Reverse,collections::BinaryHeap};
+use crate::{Voxel,adam::pcrt::{disco_terminal::{Exposicao,BuscaFace,FaceMinima},dispersao::{FaceMaterial,ErroDispersao}}};
+use super::{ustr_morfologia::{FormaUstr,Extremidade,ErroForma},ustr_ocupacao::{OcupacaoCandidata,caixa_fora_frusto},
+    ustr_material_rede::USTR_FRONTEIRA_INICIAL,parametros::USTR_PROTUBERANCIA_BASE_DIAM_PM};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroDiscoUstr{Forma(ErroForma),Identidade,Capacidade,Face(ErroDispersao)}
+fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
+fn dot(a:[i128;3],b:[i128;3])->Option<i128>{a.into_iter().zip(b).try_fold(0i128,|s,(a,b)|s.checked_add(a.checked_mul(b)?))}
+fn norm(a:[i128;3])->Option<u128>{u128::try_from(dot(a,a)?).ok()}
+fn p(c:Voxel,w:[i128;3])->Result<Voxel,ErroDiscoUstr>{c.deslocar(i64::try_from(w[0]).map_err(|_|ErroDiscoUstr::Capacidade)?,i64::try_from(w[1]).map_err(|_|ErroDiscoUstr::Capacidade)?,i64::try_from(w[2]).map_err(|_|ErroDiscoUstr::Capacidade)?).ok_or(ErroDiscoUstr::Capacidade)}
+const FACES:[[i128;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+pub struct DiscoUstr<'a>{f:&'a FormaUstr,id:u8,n:[i128;3],nn:i128}
+impl<'a> DiscoUstr<'a>{
+    pub fn novo(f:&'a FormaUstr,id:u8)->Result<Self,ErroDiscoUstr>{
+        let e=f.prolongamentos().iter().find(|q|q.id==id).ok_or(ErroDiscoUstr::Identidade)?.extremidade;
+        let c=f.centro();let n=match e{Extremidade::Livre{ponta}=>delta(c,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)};
+        let nn=dot(n,n).ok_or(ErroDiscoUstr::Capacidade)?;if nn==0{return Err(ErroDiscoUstr::Identidade);}Ok(Self{f,id,n,nn})
+    }
+    /// Classifica face de terminal material quanto ao prolongamento
+    /// receptor/emissor. Não confere ausência de A ou B no exterior.
+    pub fn e_terminal(&self,face:FaceMaterial)->Result<Exposicao,ErroDiscoUstr>{
+        FaceMaterial::nova(face.corpo,face.exterior).map_err(ErroDiscoUstr::Face)?;
+        let h=2*dot(self.n,delta(self.f.centro(),face.corpo)).ok_or(ErroDiscoUstr::Capacidade)?;
+        let he=2*dot(self.n,delta(self.f.centro(),face.exterior)).ok_or(ErroDiscoUstr::Capacidade)?;
+        if h>self.nn||(h<self.nn&&he<self.nn){return Ok(Exposicao::Impedida);}
+        let(_,ps)=self.f.material(face.corpo,USTR_FRONTEIRA_INICIAL).map_err(ErroDiscoUstr::Forma)?;
+        Ok(match ps.iter().find(|x|x.0==self.id).map(|x|x.1){
+            Some(OcupacaoCandidata::Dentro)=>Exposicao::Livre,
+            Some(OcupacaoCandidata::Indeterminado)=>Exposicao::Indeterminada,_=>Exposicao::Impedida,
+        })
+    }
+    fn limites(&self)->([i128;3],[i128;3]){
+        let r=i128::from(USTR_PROTUBERANCIA_BASE_DIAM_PM/2+2);
+        (self.n.map(|x|x.div_euclid(2)-r),self.n.map(|x|x.div_euclid(2)+1+r))
+    }
+    /// Menor distância² a um ponto receptor fixo, se provada, por
+    /// busca em caixas. Lower bound do plano terminal mais caixa;
+    /// nenhum ponto a priori privilegiado.
+    pub fn face_mais_proxima<F>(&self,alvo:Voxel,max:u64,mut exposicao:F)->Result<BuscaFace,ErroDiscoUstr>
+    where F:FnMut(FaceMaterial)->Result<Exposicao,ErroDiscoUstr>{
+        let a=delta(self.f.centro(),alvo);if a.iter().any(|x|x.unsigned_abs()>100_000_000_000){return Err(ErroDiscoUstr::Capacidade);}
+        let(l,h)=self.limites();let mut fila=BinaryHeap::new();
+        let mut melhor=None::<FaceMinima>;let mut pendente=None::<u128>;let mut caixas=0;
+        let chave=|f:usize,l:[i128;3],h:[i128;3]|->Result<Option<(u128,[i128;3])>,ErroDiscoUstr>{
+            let mut hm=0;let mut hx=0;for k in 0..3{let a=2*self.n[k]*l[k];let b=2*self.n[k]*h[k];hm+=a.min(b);hx+=a.max(b);}
+            let dh=2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?;
+            let min=self.nn-dh.max(0);if hm>self.nn||hx<min{return Ok(None);}
+            if caixa_fora_frusto(self.f.centro(),self.n,p(self.f.centro(),l)?,p(self.f.centro(),h)?){return Ok(None);}
+            let alvo=std::array::from_fn(|i|a[i]-FACES[f][i]);
+            let q=std::array::from_fn(|i|alvo[i].clamp(l[i],h[i]));
+            let d1=norm(std::array::from_fn(|i|q[i]-alvo[i])).ok_or(ErroDiscoUstr::Capacidade)?;
+            let hp=2*dot(self.n,alvo).ok_or(ErroDiscoUstr::Capacidade)?;
+            let delta=(min-hp).max((hp-self.nn).max(0)).max(0);
+            let num=delta.unsigned_abs().checked_pow(2).ok_or(ErroDiscoUstr::Capacidade)?;
+            let den=4*self.nn as u128;let d2=num/den+u128::from(num%den!=0);
+            Ok(Some((d1.max(d2),q)))
+        };
+        for f in 0..6{if let Some((d,q))=chave(f,l,h)?{fila.push(Reverse((d,f,l,h,q)));}}
+        while let Some(Reverse((d,f,l,h,q)))=fila.pop(){
+            if melhor.is_some_and(|m|m.distancia2_pm<=d){break;}
+            if caixas>=max{pendente=Some(pendente.map_or(d,|x|x.min(d)));break;}caixas+=1;
+            // Ponto da caixa e projeção racional no plano como
+            // propostas; toda aceitação reclassifica voxel e face.
+            let h0=2*dot(self.n,q).ok_or(ErroDiscoUstr::Capacidade)?;
+            let projetado=std::array::from_fn(|i|(q[i]+(self.n[i]*(self.nn-h0)).div_euclid(2*self.nn)).clamp(l[i],h[i]));
+            let mut candidatos=vec![q,projetado];
+            for x in -1..=1{for y in -1..=1{for z in -1..=1{
+                let w=[projetado[0]+x,projetado[1]+y,projetado[2]+z];
+                if (0..3).all(|i|(l[i]..=h[i]).contains(&w[i])){candidatos.push(w);}
+            }}}
+            let mut exata=false;let mut inc=false;
+            for w in candidatos{
+                let corpo=p(self.f.centro(),w)?;let ext=p(self.f.centro(),std::array::from_fn(|i|w[i]+FACES[f][i]))?;
+                let face=FaceMaterial::nova(corpo,ext).map_err(ErroDiscoUstr::Face)?;
+                let x=self.e_terminal(face)?;
+                if x==Exposicao::Impedida{continue;}
+                if x==Exposicao::Indeterminada{inc=true;continue;}
+                match exposicao(face)?{
+                    Exposicao::Livre=>{
+                        let d0=norm(delta(alvo,ext)).ok_or(ErroDiscoUstr::Capacidade)?;
+                        if melhor.is_none_or(|m|d0<m.distancia2_pm){melhor=Some(FaceMinima{face,distancia2_pm:d0});}
+                        if d0==d{exata=true;break;}
+                    },Exposicao::Indeterminada=>inc=true,_=>{},
+                }
+            }
+            if exata{continue;}
+            if l==h{if inc{pendente=Some(pendente.map_or(d,|x|x.min(d)));}continue;}
+            let k=(0..3).max_by_key(|&i|h[i]-l[i]).unwrap();let mid=l[k]+(h[k]-l[k])/2;
+            let(mut he,mut ld)=(h,l);he[k]=mid;ld[k]=mid+1;
+            for(l,h)in [(l,he),(ld,h)]{if let Some((d,q))=chave(f,l,h)?{
+                if melhor.is_none_or(|m|d<m.distancia2_pm){fila.push(Reverse((d,f,l,h,q)));}
+            }}
+        }
+        Ok(BuscaFace{melhor,provada:pendente.is_none_or(|x|melhor.is_some_and(|m|x>=m.distancia2_pm)),caixas,menor_pendente:pendente})
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,
+        ustr_transporte_candidato::RegraTempo,ustr_trilhos::PontaRef};
+    #[test]
+    fn s232_superficie_terminal_ustr_sem_emitir_pelo_corpo(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let plano=PlanoRegionalCandidato::novo(ix.snapshot().clone(),RegraTempo::TetoGeometricoDiretoFs);
+        let(mut livres,mut contato,mut provas,mut pendentes)=(0,0,0,0);
+        for (id,_) in ix.snapshot().centros().step_by(8192).take(8){
+            let f=ix.snapshot().forma(id).unwrap();
+            for pr in f.prolongamentos(){
+                if livres>=4&&contato>=4{break;}
+                let livre=matches!(pr.extremidade,Extremidade::Livre{..});
+                if (livre&&livres>=4)||(!livre&&contato>=4){continue;}
+                let t=plano.trilho(PontaRef{ustr:id,prolongamento:pr.id}).unwrap();
+                let disco=DiscoUstr::novo(&f,pr.id).unwrap();
+                let alvo=t.terminal.deslocar(1_000_000,0,0).unwrap();
+                let x=disco.face_mais_proxima(alvo,10000,|face|{
+                    let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                    let b=ix.material_local(face.exterior).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                    if !a.unico().is_some_and(|v|v.unidade==id&&v.prolongamentos.contains(&pr.id)){return Ok(Exposicao::Impedida);}
+                    if !b.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                    Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+                }).unwrap();
+                if let Some(v)=x.melhor{assert_eq!(disco.e_terminal(v.face).unwrap(),Exposicao::Livre);assert!(ix.material_local(v.face.exterior).unwrap().certos.is_empty());}
+                if x.provada{provas+=1;}else{pendentes+=1;}
+                if livre{livres+=1;}else{contato+=1;}
+            }
+        }
+        assert!(livres+contato>0);
+        println!("S232 discos livres={} contatos={} busca provada={} pendente={} (exposição quanto à Ustr estática)",livres,contato,provas,pendentes);
+    }
+}
