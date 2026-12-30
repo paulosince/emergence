@@ -15,3 +15,6 @@ pub mod hardware_v18;
 mod auditoria_v18;
 
 pub mod transdutor_candidato;
+
+#[cfg(feature = "certificacao-numerica")]
+pub mod numerica_certificada;
