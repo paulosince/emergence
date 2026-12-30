@@ -236,7 +236,7 @@ mod tests{
         let plano=PlanoCandidato::novo(&formas,&enlaces,RegraTempo::TetoGeometricoDiretoFs).unwrap();
         let mut motor=MotorCandidato::novo(ProcessadorUstrCandidato::novo(plano),uints).unwrap();
         let ref_aprox=if std::env::var_os("V21_INCLUI_APROXIMACAO").is_some(){
-            use super::super::aproximacao_agenda_candidata::PlanoAproximacaoVaziaCandidato;
+            use super::super::{aproximacao_agenda_candidata::PlanoAproximacaoVaziaCandidato,saidas_upro_cpro::SaidasUprosCandidatas};
             let s=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
             let b=std::fs::read(h.join("comprimentos-s172.bin")).unwrap();
             let a=PlanoAproximacaoVaziaCandidato::novo(&c,&s,perfis.clone(),ComprimentosCproFixos::ler(&c,&b,&perfis).unwrap()).unwrap();
