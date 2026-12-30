@@ -106,8 +106,15 @@ impl<'a> DiscoUstr<'a>{
     /// largura de no máximo um passo do eixo dominante. Portanto
     /// cada folha 2D tem no máximo dois voxels, sem aproximar a
     /// geometria nem exigir que os centros estejam no plano.
-    pub fn face_mais_proxima_2d<F>(&self,alvo:Voxel,max:u64,mut exposicao:F)->Result<BuscaFace,ErroDiscoUstr>
+    pub fn face_mais_proxima_2d<F>(&self,alvo:Voxel,max:u64,exposicao:F)->Result<BuscaFace,ErroDiscoUstr>
     where F:FnMut(FaceMaterial)->Result<Exposicao,ErroDiscoUstr>{
+        self.face_mais_proxima_2d_com_exclusao(alvo,max,exposicao,|_,_|Ok(false))
+    }
+    /// Excluir uma caixa de faces apenas se TODA a caixa exterior
+    /// for comprovadamente material. Nunca usar um teste amostral
+    /// de centro ou proximidade da área de influência.
+    pub fn face_mais_proxima_2d_com_exclusao<F,G>(&self,alvo:Voxel,max:u64,mut exposicao:F,exterior_ocupado:G)->Result<BuscaFace,ErroDiscoUstr>
+    where F:FnMut(FaceMaterial)->Result<Exposicao,ErroDiscoUstr>,G:Fn(Voxel,Voxel)->Result<bool,ErroDiscoUstr>{
         let a=delta(self.f.centro(),alvo);if a.iter().any(|x|x.unsigned_abs()>100_000_000_000){return Err(ErroDiscoUstr::Capacidade);}
         let (ini,fim)=self.limites();let k=(0..3).max_by_key(|&k|self.n[k].unsigned_abs()).unwrap();
         let u=[(k+1)%3,(k+2)%3];let sg=self.n[k].signum();let coef=2*self.n[k].abs();
@@ -127,6 +134,9 @@ impl<'a> DiscoUstr<'a>{
         };
         let chave=|f:usize,l:[i128;2],h:[i128;2]|->Result<Option<u128>,ErroDiscoUstr>{
             let Some((lo,hi))=caixa(f,l,h)?else{return Ok(None);};
+            let ext_l=p(self.f.centro(),std::array::from_fn(|i|lo[i]+FACES[f][i]))?;
+            let ext_h=p(self.f.centro(),std::array::from_fn(|i|hi[i]+FACES[f][i]))?;
+            if exterior_ocupado(ext_l,ext_h)?{return Ok(None);}
             let alvo=std::array::from_fn::<_,3,_>(|i|a[i]-FACES[f][i]);
             let q:[i128;3]=std::array::from_fn(|i|alvo[i].clamp(lo[i],hi[i]));
             let d1=norm(std::array::from_fn(|i|q[i]-alvo[i])).ok_or(ErroDiscoUstr::Capacidade)?;
@@ -176,6 +186,24 @@ impl<'a> DiscoUstr<'a>{
     }
 
 }
+/// S253: todo o casco dos centros de canto de uma caixa está dentro
+/// de uma mesma parte convexa (soma ou frusto). Isso comprova cada
+/// voxel exterior intermediário ocupado, sem inferir nada quando
+/// os cantos pertencem a partes distintas ou indeterminadas.
+pub fn caixa_exterior_ocupada(formas:&[FormaUstr],lo:Voxel,hi:Voxel)->Result<bool,ErroDiscoUstr>{
+    for f in formas{
+        let(mut soma,mut ps)=(true,[true;14]);
+        for x in [lo.x,hi.x]{for y in [lo.y,hi.y]{for z in [lo.z,hi.z]{
+            let (a,b)=f.material(Voxel::novo(x,y,z),USTR_FRONTEIRA_INICIAL).map_err(ErroDiscoUstr::Forma)?;
+            soma&=a==OcupacaoCandidata::Dentro;let mut tem=[false;14];
+            for (i,x) in b{if x==OcupacaoCandidata::Dentro{tem[i as usize]=true;}}
+            for i in 0..14{ps[i]&=tem[i];}
+        }}}
+        if soma||ps.into_iter().any(|x|x){return Ok(true);}
+    }
+    Ok(false)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -205,7 +233,10 @@ mod tests{
                 };
                 let x=if std::env::var_os("V21_DISCO_USTR_2D").is_some(){
                     let a=disco.face_mais_proxima(alvo,10000,&mut exterior).unwrap();
-                    let b=disco.face_mais_proxima_2d(alvo,100000,&mut exterior).unwrap();
+                    let b=if std::env::var_os("V21_PROVAR_CAIXA_EXTERIOR").is_some(){
+                        let fs=ix.formas_para_esfera(t.terminal,USTR_PROTUBERANCIA_BASE_DIAM_PM/2+4).unwrap().into_iter().map(|x|x.1).collect::<Vec<_>>();
+                        disco.face_mais_proxima_2d_com_exclusao(alvo,100000,&mut exterior,|lo,hi|caixa_exterior_ocupada(&fs,lo,hi)).unwrap()
+                    }else{disco.face_mais_proxima_2d(alvo,100000,&mut exterior).unwrap()};
                     if a.provada&&b.provada{assert_eq!(a.melhor.map(|x|x.distancia2_pm),b.melhor.map(|x|x.distancia2_pm));}
                     if b.provada{if let Some(x)=a.melhor{assert!(b.melhor.is_some_and(|b|b.distancia2_pm<=x.distancia2_pm));}}
                     println!("S250 Ustr={} prolongamento={} 3D={:?} 2D={:?}",id,pr.id,a,b);
