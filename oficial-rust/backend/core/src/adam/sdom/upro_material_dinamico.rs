@@ -63,6 +63,47 @@ pub fn primeiro_centro_comum(a:Voxel,b:Voxel,c:Voxel,d:Voxel)->Result<Option<u64
     let l=k+s[i]*t[i]*m;let lo=k.min(l).max(1);let hi=k.max(l).min(n);
     if lo<=hi{Ok(Some(u64::try_from(lo).map_err(|_|ErroMapaUpro::Capacidade)?))}else{Ok(None)}
 }
+/// S297: primeiro centro de uma proposta que penetra o VOLUME
+/// do cilindro material anterior, e não só a linha do eixo.
+/// A busca radial usa uma função quadrática convexa discreta, e
+/// a faixa axial inteira é cortada antes. Sem discretizar a corda
+/// em uma lista de pontos; overflow jamais significa livre.
+pub fn primeiro_centro_no_corpo(a:Voxel,b:Voxel,t:TrechoUpro)->Result<Option<u64>,ErroMapaUpro>{
+    let delta=|a:Voxel,b:Voxel|[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)];
+    let normal=|v:[i128;3]|->Result<([i128;3],i128),ErroMapaUpro>{
+        let k=v.into_iter().map(i128::abs).max().unwrap();
+        if k==0||v.iter().any(|x|*x!=0&&x.abs()!=k){return Err(ErroMapaUpro::Capacidade);}
+        Ok((v.map(|x|x/k),k))
+    };
+    let (s,n)=normal(delta(a,b))?;let (e,m)=normal(delta(t.inicio(),t.fim()))?;
+    let w=delta(t.inicio(),a);let nn=e.into_iter().map(|x|x*x).sum::<i128>();
+    let h=e.into_iter().zip(w).map(|(a,b)|a*b).sum::<i128>();
+    let v=e.into_iter().zip(s).map(|(a,b)|a*b).sum::<i128>();
+    let end=m*nn;let(mut l,mut r)=(1,n);
+    let ceil=|a:i128,b:i128|-(-a).div_euclid(b);
+    if v==0{if h<0||h>end{return Ok(None);}}
+    else if v>0{l=l.max(ceil(-h,v));r=r.min((end-h).div_euclid(v));}
+    else{l=l.max(ceil(h-end,-v));r=r.min(h.div_euclid(-v));}
+    if l>r{return Ok(None);}
+    let norm2=|k:i128|->Result<u128,ErroMapaUpro>{
+        let p=std::array::from_fn::<_,3,_>(|i|w[i]+s[i]*k);
+        let mut out=0u128;
+        for(i,j)in [(1,2),(2,0),(0,1)]{
+            let z=(e[i]*p[j]-e[j]*p[i]).unsigned_abs();
+            out=out.checked_add(z.checked_mul(z).ok_or(ErroMapaUpro::Capacidade)?).ok_or(ErroMapaUpro::Capacidade)?;
+        }Ok(out)
+    };
+    let limite=t.espessura().raio2_pm2().checked_mul(nn as u128).ok_or(ErroMapaUpro::Capacidade)?;
+    let(mut lo,mut hi)=(l,r);
+    while lo<hi{let k=lo+(hi-lo)/2;if norm2(k)?<=norm2(k+1)?{hi=k;}else{lo=k+1;}}
+    if norm2(lo)?>limite{return Ok(None);}
+    let mut hi=lo;let mut lo=l;
+    while lo<hi{let k=lo+(hi-lo)/2;if norm2(k)?<=limite{hi=k;}else{lo=k+1;}}
+    let k=u64::try_from(lo).map_err(|_|ErroMapaUpro::Capacidade)?;
+    let p=a.deslocar(i64::try_from(s[0]*lo).map_err(|_|ErroMapaUpro::Capacidade)?,i64::try_from(s[1]*lo).map_err(|_|ErroMapaUpro::Capacidade)?,i64::try_from(s[2]*lo).map_err(|_|ErroMapaUpro::Capacidade)?).ok_or(ErroMapaUpro::Capacidade)?;
+    if !t.contem(p).map_err(ErroMapaUpro::Geometria)?{return Err(ErroMapaUpro::Capacidade);}
+    Ok(Some(k))
+}
 pub struct MaterialUprosCandidato{indice:IndiceEspacial,segmentos:BTreeMap<u64,SegmentoMaterial>}
 impl MaterialUprosCandidato{
     pub fn novo(lado:i64,limite:u64)->Result<Self,ErroMapaUpro>{Ok(Self{indice:IndiceEspacial::novo(lado,limite).map_err(ErroMapaUpro::Indice)?,segmentos:BTreeMap::new()})}
@@ -83,6 +124,16 @@ impl MaterialUprosCandidato{
             }
         }
         Ok(primeiro)
+    }
+    /// Consulta diagnóstica contra volume próprio já confirmado.
+    /// O centro inicial k=0 é a junção permitida; k>=1 é avanço.
+    pub fn primeiro_centro_no_proprio_corpo(&self,p:SegmentoMaterial)->Result<Option<(u64,u64)>,ErroMapaUpro>{
+        let mut primeiro=None;
+        for q in self.candidatos(caixa(p.trecho)?)?{if p.upro!=q.upro{continue;}
+            if let Some(k)=primeiro_centro_no_corpo(p.trecho.inicio(),p.trecho.fim(),q.trecho)?{
+                let v=(k,q.id);if primeiro.is_none_or(|x|v<x){primeiro=Some(v);}
+            }
+        }Ok(primeiro)
     }
     pub fn guardar(&self,p:SegmentoMaterial,max_caixas:u64)->Result<GuardaUpro,ErroMapaUpro>{
         let mut pendente=None;
@@ -168,6 +219,31 @@ mod tests{
         assert_eq!(m.primeiro_centro_proprio(s(7,1,v(0,2_000_000,0),v(10,2_000_000,0))).unwrap(),None);
         assert_eq!(m.quantidade(),3);
         println!("S296 centro próprio detectado pelo índice material; junção inicial livre; outro proprietário excluído da consulta de centros");
+    }
+    #[test]
+    fn s297_corpo_nao_e_linha_de_centros(){
+        let v=Voxel::novo;
+        let velho=s(1,1,v(0,0,0),v(1_000_000,0,0));
+        let entra=s(2,1,v(500_000,400_005,0),v(500_000,399_995,0));
+        assert_eq!(primeiro_centro_comum(entra.trecho.inicio(),entra.trecho.fim(),velho.trecho.inicio(),velho.trecho.fim()).unwrap(),None);
+        assert_eq!(primeiro_centro_no_corpo(entra.trecho.inicio(),entra.trecho.fim(),velho.trecho).unwrap(),Some(5));
+        let (a,b)=(v(-5576541872,6483309390,-68577565),v(-5576541872,6483309391,-68577564));
+        let anterior=s(3,1495,v(-5576541872,6483351528,-68535427),a);
+        assert_eq!(primeiro_centro_no_corpo(a,b,anterior.trecho).unwrap(),Some(1));
+        let p=Voxel::novo(0,0,0);let mut ds=vec![];
+        for x in -1..=1{for y in -1..=1{for z in -1..=1{if [x,y,z]!=[0;3]{ds.push([x,y,z]);}}}}
+        let passo=|a:Voxel,w:[i64;3],k:i64|a.deslocar(w[0]*k,w[1]*k,w[2]*k).unwrap();
+        let mut n=0;
+        for &d in &ds{for &e in &ds{
+            let t=s(1,1,p,passo(p,e,5)).trecho;
+            for x in [-400_002,-400_000,-1,0,1,400_000,400_002]{for y in [-400_002,-1,0,1,400_002]{for z in [-1,0,1]{
+                let a=v(x,y,z);let b=passo(a,d,9);let r=(1..=9).find(|&k|t.contem(passo(a,d,k)).unwrap()).map(|k|k as u64);
+                assert_eq!(primeiro_centro_no_corpo(a,b,t).unwrap(),r);n+=1;
+            }}}
+        }}
+        let mut m=MaterialUprosCandidato::novo(25_000_000,1000).unwrap();
+        m.inserir_confirmado(velho,10000).unwrap();assert_eq!(m.primeiro_centro_no_proprio_corpo(entra).unwrap(),Some((5,1)));
+        println!("S297 {} raios de avanço contra volume da corda por enumeração, ingresso fora da linha e retorno real detectados",n);
     }
     #[test]
     fn s200_materia_efetiva_sem_ordem_causal_por_id(){
