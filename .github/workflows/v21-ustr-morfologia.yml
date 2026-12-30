@@ -1,0 +1,29 @@
+name: V21 S112 morfologia livre
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-morfologia.yml','oficial-rust/backend/core/src/adam/sdom/ustr_morfologia.rs']
+permissions:
+  contents: read
+jobs:
+  s112:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s112
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s112/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s112/release.log
+          grep '^S112 ' evidencias-s112/debug.log > evidencias-s112/debug.tsv
+          grep '^S112 ' evidencias-s112/release.log > evidencias-s112/release.tsv
+          cmp evidencias-s112/debug.tsv evidencias-s112/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s112
+          path: evidencias-s112
