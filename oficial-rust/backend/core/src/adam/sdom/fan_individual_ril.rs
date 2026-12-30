@@ -91,14 +91,17 @@ mod detorno{
         }
         i64::try_from((i128::from(s.seg.inicio.y)+i128::from(s.seg.fim.y))/2).unwrap()
     }
-    fn candidatos(p:&GuiaFan,q:&GuiaFan)->Vec<Vec<GuiaFan>>{
+    fn candidatos(p:&GuiaFan,q:&GuiaFan,amplo:bool)->Vec<Vec<GuiaFan>>{
         let mut out=vec![];let d=UPRO_DIAMETRO_INICIAL_PM;let yc=centro_conflito(p,q);
         let start=p.seg.inicio;let end=p.seg.fim;let sg=if end.y>start.y{1}else{-1};
-        for w in [4*d,8*d,16*d,32*d]{
-            let lo=yc-w;let hi=yc+w;
-            if lo<=start.y.min(end.y)||hi>=start.y.max(end.y){continue;}
+        let ws=if amplo{vec![d,2*d,4*d,8*d,16*d,32*d,64*d,128*d]}else{vec![4*d,8*d,16*d,32*d]};
+        let ks=if amplo{vec![1,2,3,4,6,8,12,16,24,32,48,64]}else{vec![1,2,3,4,6,8,12,16]};
+        for w in ws{
+            let lo=if amplo{(yc-w).max(start.y.min(end.y)+1)}else{yc-w};
+            let hi=if amplo{(yc+w).min(start.y.max(end.y)-1)}else{yc+w};
+            if lo<=start.y.min(end.y)||hi>=start.y.max(end.y)||lo>=yc||hi<=yc{continue;}
             let a=alinhar(p,if sg>0{lo}else{hi});let z=alinhar(p,if sg>0{hi}else{lo});let m=alinhar(p,yc);
-            for k in [1,2,3,4,6,8,12,16]{
+            for &k in &ks{
                 for (x,zoff) in [(1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,1),(1,-1),(-1,-1)]{
                     let b=m.deslocar(x*k*d,0,zoff*k*d).unwrap();
                     let ps=[start,a,b,z,end];out.push(ps.windows(2).map(|v|guia(p.origem,v[0],v[1])).collect());
@@ -109,18 +112,19 @@ mod detorno{
     fn conflitos(c:&[GuiaFan],outros:&[&GuiaFan])->BTreeSet<OrigemTransdutiva>{
         let mut ret=BTreeSet::new();for p in c{for &q in outros{if proximo(p,q){ret.insert(q.origem);}}}ret
     }
-    fn tentar(c:&Caminhos,dst:&[GuiaFan],o:OrigemTransdutiva,alvo:OrigemTransdutiva)->Option<Vec<GuiaFan>>{
+    fn tentar(c:&Caminhos,dst:&[GuiaFan],o:OrigemTransdutiva,alvo:OrigemTransdutiva,amplo:bool)->Option<Vec<GuiaFan>>{
         let atual=&c[&o];let obst=&c[&alvo];
         let (i,p,q)=atual.iter().enumerate().find_map(|(i,p)|obst.iter().find(|q|proximo(p,q)).map(|q|(i,p,q)))?;
         // Selecionar todas as linhas que podem interceptar qualquer
         // proposta. O desvio máximo por eixo é 16 diâmetros; a linha
         // entre pontos permanece dentro da caixa expandida.
         let mut envelope=*p;
-        for k in [0,2]{envelope.lo[k]-=16*UPRO_DIAMETRO_INICIAL_PM+2;envelope.hi[k]+=16*UPRO_DIAMETRO_INICIAL_PM+2;}
+        let raio=if amplo{64}else{16};
+        for k in [0,2]{envelope.lo[k]-=raio*UPRO_DIAMETRO_INICIAL_PM+2;envelope.hi[k]+=raio*UPRO_DIAMETRO_INICIAL_PM+2;}
         let outros=c.iter().filter(|(&k,_)|k!=o).flat_map(|(_,v)|v).filter(|q|!caixas(&envelope,q)).collect::<Vec<_>>();
         let distais=dst.iter().filter(|q|q.origem!=o&&!caixas(&envelope,q)).collect::<Vec<_>>();
         let antes=conflitos(&[*p],&outros);
-        for prop in candidatos(p,q){
+        for prop in candidatos(p,q,amplo){
             let depois=conflitos(&prop,&outros);
             if depois.contains(&alvo)||!depois.is_subset(&antes)||!conflitos(&prop,&distais).is_empty(){continue;}
             let mut ret=atual[..i].to_vec();ret.extend(prop);ret.extend_from_slice(&atual[i+1..]);
@@ -138,6 +142,29 @@ mod detorno{
             for q in &rest[..n]{if p.origem==q.origem{mesmo+=1;}else{r.comparar(p,q);}}
         }assert_eq!(r.total()+mesmo,(v.len() as u64)*(v.len() as u64-1)/2);(r,mesmo)
     }
+    fn ler_fan_trace(path:&str,c:&ConfiguracaoRilCandidata,g:&GuiasDistaisCandidatas)->Caminhos{
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        fn voxel(s:&str)->Voxel{
+            let s=s.strip_prefix("Voxel { x: ").unwrap().strip_suffix(" }").unwrap();
+            let(a,s)=s.split_once(", y: ").unwrap();let(b,z)=s.split_once(", z: ").unwrap();
+            Voxel::novo(a.parse().unwrap(),b.parse().unwrap(),z.parse().unwrap())
+        }
+        let mut caminhos=Caminhos::new();
+        for l in std::fs::read_to_string(path).unwrap().lines(){
+            let f=l.split('\t').collect::<Vec<_>>();assert_eq!(f.len(),5);
+            let o=OrigemTransdutiva{utrd:match f[0]{"Esquerda"=>UtrdAuditiva::Esquerda,"Direita"=>UtrdAuditiva::Direita,_=>panic!("lado")},faixa:f[1].parse().unwrap(),ponto:f[2].parse().unwrap()};
+            let a=voxel(f[3]);let b=voxel(f[4]);let v=caminhos.entry(o).or_default();
+            if let Some(p)=v.last(){assert_eq!(p.seg.fim,a);}
+            v.push(guia(o,a,b));
+        }
+        assert_eq!(caminhos.len(),c.raizes().len());
+        for (o,v) in &caminhos{
+            assert_eq!(v[0].seg.inicio,c.raizes().consultar(*o).unwrap().local_cabeca);
+            assert_eq!(v.last().unwrap().seg.fim,g.ponto(*o,0).unwrap());
+            let sentido=(i128::from(g.ponto(*o,1).unwrap().y)-i128::from(g.ponto(*o,0).unwrap().y)).signum();
+            assert!(v.iter().all(|s|(i128::from(s.seg.fim.y)-i128::from(s.seg.inicio.y)).signum()==sentido));
+        }caminhos
+    }
     #[test]
     fn s169_detornos_locais_no_fan_candidato(){
         use super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
@@ -145,9 +172,11 @@ mod detorno{
         let c=carregar_fixture();let bytes=std::fs::read(path).unwrap();
         let g=GuiasDistaisCandidatas::novo_com_associacao(&c,&bytes,AssociacaoSaidas::CustoQuadratico).unwrap();
         let v=fan(&c,&g).unwrap();
-        let (inicio,_)=pares(&v);assert_eq!(inicio.proximos,167);
+        let prev=std::env::var("V21_FAN_PREV").ok();let amplo=prev.is_some();
+        let mut atual=if let Some(p)=prev.as_deref(){ler_fan_trace(p,&c,&g)}else{v.iter().map(|&p|(p.origem,vec![p])).collect::<Caminhos>()};
+        let mut iniciais=atual.values().flatten().copied().collect::<Vec<_>>();iniciais.sort_unstable_by_key(|p|(p.lo[0],p.origem));
+        let (inicio,_)=pares(&iniciais);assert_eq!(inicio.proximos,if amplo{32}else{167});
         let mut pares_ini=inicio.conflitos.iter().map(|&(a,b)|(a.min(b),a.max(b))).collect::<Vec<_>>();pares_ini.sort_unstable();pares_ini.dedup();
-        let mut atual=v.iter().map(|&p|(p.origem,vec![p])).collect::<Caminhos>();
         let mut dst=v.iter().map(|p|guia(p.origem,p.seg.fim,g.ponto(p.origem,1).unwrap())).collect::<Vec<_>>();
         dst.sort_unstable_by_key(|p|(p.lo[0],p.origem));
         let mut alterados=BTreeSet::new();let mut aceitos=0;let mut sem=0;
@@ -155,9 +184,9 @@ mod detorno{
             if !atual[&a].iter().any(|x|atual[&b].iter().any(|y|proximo(x,y))){continue;}
             // Ordem fixa SOMENTE na construção de guia de hardware.
             // Não é prioridade causal de crescimento simultâneo.
-            if let Some(x)=tentar(&atual,&dst,b,a){atual.insert(b,x);alterados.insert(b);aceitos+=1;}
-            else if let Some(x)=tentar(&atual,&dst,a,b){atual.insert(a,x);alterados.insert(a);aceitos+=1;}
-            else{sem+=1;}
+            if let Some(x)=tentar(&atual,&dst,b,a,amplo){atual.insert(b,x);alterados.insert(b);aceitos+=1;}
+            else if let Some(x)=tentar(&atual,&dst,a,b,amplo){atual.insert(a,x);alterados.insert(a);aceitos+=1;}
+            else{sem+=1;println!("S172 residual sem detorno par {:?} {:?}",a,b);}
         }
         let mut linhas=atual.values().flatten().copied().collect::<Vec<_>>();
         linhas.sort_unstable_by_key(|p|(p.lo[0],p.origem));let (fim,mesmo)=pares(&linhas);
