@@ -32,3 +32,5 @@ jobs:
         with:
           name: evidencias-s192
           path: evidencias-s192
+
+# Reexecução após corrigir lifetime no leitor estático.
