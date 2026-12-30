@@ -1,0 +1,65 @@
+//! S132: processamento causal da cóclea V18 em Rust, com hardware
+//! congelado a partir dos coeficientes da referência original.
+//! Convolução direta candidata: não presumir equivalência numérica à
+//! oaconvolve (FFT/overlap-add) histórica. Coeficientes são dados físicos
+//! explicitamente registrados, não extraídos de respostas desejadas.
+#[derive(Clone,Debug)]
+pub struct FaixaHardware{pub centro_hz:f64,pub fir:Vec<f64>,pub kappa:f64}
+#[derive(Clone,Debug)]
+pub struct HardwareCoclea{pub faixas:Vec<FaixaHardware>,pub sos:Vec<[f64;6]>}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroCoclea{DadosInvalidos,Capacidade,Bloqueada}
+pub struct CocleaContinua{
+    hw:HardwareCoclea,hist:Vec<f64>,zi:Vec<Vec<[f64;2]>>,bloqueada:bool,
+}
+impl CocleaContinua{
+    pub fn nova(hw:HardwareCoclea)->Result<Self,ErroCoclea>{
+        if hw.faixas.len()!=64||hw.sos.is_empty()
+            ||hw.faixas.iter().any(|f|!f.centro_hz.is_finite()||f.centro_hz<=0.0||!f.kappa.is_finite()||f.kappa<=0.0||f.fir.is_empty()||f.fir.iter().any(|x|!x.is_finite()))
+            ||hw.sos.iter().any(|s|s[3]!=1.0||s.iter().any(|x|!x.is_finite())){
+            return Err(ErroCoclea::DadosInvalidos);
+        }
+        let h=hw.faixas.iter().map(|f|f.fir.len()).max().unwrap();
+        let zi=vec![vec![[0.0;2];hw.sos.len()];hw.faixas.len()];
+        Ok(Self{hw,hist:vec![0.0;h],zi,bloqueada:false})
+    }
+    fn executar(&mut self,pressao:&[f64],atenuacao:&[Vec<f64>])->Result<Vec<Vec<f64>>,ErroCoclea>{
+        let n=pressao.len();
+        if atenuacao.len()!=64||atenuacao.iter().any(|a|a.len()!=n||a.iter().any(|x|!x.is_finite()))||pressao.iter().any(|x|!x.is_finite()){
+            return Err(ErroCoclea::DadosInvalidos);}
+        let h=self.hist.len();
+        let mut xx=self.hist.clone();
+        xx.try_reserve_exact(n).map_err(|_|ErroCoclea::Capacidade)?;xx.extend_from_slice(pressao);
+        let mut out=Vec::with_capacity(64);
+        for (b,f) in self.hw.faixas.iter().enumerate(){
+            let mut d=Vec::with_capacity(n);
+            for i in 0..n{
+                // Ordem de soma explícita da FIR causal. V18 SciPy usa
+                // sobreposição FFT; esta porta precisa de prova diferencial.
+                let mut y=0.0;
+                for (j,k) in f.fir.iter().enumerate(){y+=xx[h+i-j]*k;}
+                y*=10.0f64.powf(-atenuacao[b][i]/20.0);
+                y=y.max(0.0);
+                // scipy.signal.sosfilt: forma direta II transposta, a0=1.
+                for (sec,z) in self.hw.sos.iter().zip(self.zi[b].iter_mut()){
+                    let v=sec[0]*y+z[0];
+                    let z0=sec[1]*y-sec[4]*v+z[1];
+                    let z1=sec[2]*y-sec[5]*v;
+                    *z=[z0,z1];y=v;
+                }
+                let y=y/f.kappa;
+                if !y.is_finite(){return Err(ErroCoclea::DadosInvalidos);}
+                d.push(y);
+            }
+            out.push(d);
+        }
+        self.hist.clear();self.hist.extend_from_slice(&xx[xx.len()-h..]);
+        Ok(out)
+    }
+    /// Recebe pressão efetiva no microfone e atenuação bilateral calculada
+    /// pelo hardware de reflexo. Não alterar relógio ou pré-codificar posição.
+    pub fn processar(&mut self,pressao:&[f64],atenuacao:&[Vec<f64>])->Result<Vec<Vec<f64>>,ErroCoclea>{
+        if self.bloqueada{return Err(ErroCoclea::Bloqueada);}
+        match self.executar(pressao,atenuacao){Ok(r)=>Ok(r),Err(e)=>{self.bloqueada=true;Err(e)}}
+    }
+}
