@@ -40,6 +40,7 @@ impl CrescimentoRegionalCandidato{
     pub fn quantidade(&self)->usize{self.ramos.len()}
     pub fn pendentes(&self)->Vec<(u64,PendentePrimario)>{self.ramos.iter().filter_map(|(&id,r)|r.pendente.map(|p|(id,p))).collect()}
     pub fn ponta_confirmada(&self,id:u64)->Option<Voxel>{self.ramos.get(&id).map(|r|r.ponta)}
+    pub fn pendentes_detalhe(&self)->Vec<(u64,Voxel,[i64;3],Option<DirecaoLocal>,PendentePrimario)>{self.ramos.iter().filter_map(|(&id,r)|r.pendente.map(|p|(id,r.ponta,r.preferencia,r.atual,p))).collect()}
     /// Entrada causal na saída do feixe, depois de nascer e percorrer
     /// a própria Cpro. Comprimento físico Cpro certificado, não horário
     /// arredondado. A guia inteira continua dado de hardware.
@@ -70,7 +71,7 @@ impl CrescimentoRegionalCandidato{
                 else if u==GuardaTrecho::LivreQuantoUstr&&g==GuardaUpro::LivreQuantoUpros{Ok(Permissao::Livre)}else{Ok(Permissao::Indeterminada)}
             };
             let mut falha=None;let mut escolha=EscolhaDirecao::Indeterminada;let mut max=100_000;
-            for capacidade in [100_000,1_000_000]{
+            for capacidade in [100_000,1_000_000,5_000_000]{
                 max=capacidade;
                 escolha=escolher_ou_manter(r.preferencia,r.chave,r.atual,|d|{
                     if r.impedida==Some(d){return Ok(Permissao::Impedida);}
@@ -298,6 +299,6 @@ mod tests{
             if !motor.pendentes().is_empty()||fronteiras>=80||(desviadas.len()==2&&voltas>=8){break;}
         }
         assert_eq!(motor.quantidade(),2);assert!(fronteiras>0);
-        println!("S227 nascimentos={} eventos_agenda={} fronteiras={} desvios_observados={} Upros_com_desvio={} impedimentos_simultaneos_ou_preexistentes={} t_fs={} segmentos_confirmados={} pendentes={:?} (bancada regional sem guiamento ou demais Upros)",motor.quantidade(),eventos,fronteiras,voltas,desviadas.len(),impedimentos,ultimo_instante.femtossegundos(),motor.mapa().efetivo().quantidade(),motor.pendentes());
+        println!("S227 nascimentos={} eventos_agenda={} fronteiras={} desvios_observados={} Upros_com_desvio={} impedimentos_simultaneos_ou_preexistentes={} t_fs={} segmentos_confirmados={} pendentes={:?} (bancada regional sem guiamento ou demais Upros)",motor.quantidade(),eventos,fronteiras,voltas,desviadas.len(),impedimentos,ultimo_instante.femtossegundos(),motor.mapa().efetivo().quantidade(),motor.pendentes_detalhe());
     }
 }
