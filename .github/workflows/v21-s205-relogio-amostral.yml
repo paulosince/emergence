@@ -1,0 +1,28 @@
+name: V21 S205 relógio amostral inteiro após horas
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s205-relogio-amostral.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s205:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relógio inteiro versus observador absoluto
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s205
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s205 -- --nocapture | tee evidencias-s205/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s205 -- --nocapture | tee evidencias-s205/debug.log
+          diff <(grep '^S205' evidencias-s205/release.log | sort) <(grep '^S205' evidencias-s205/debug.log | sort)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s205
+          path: evidencias-s205
