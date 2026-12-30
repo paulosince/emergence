@@ -98,6 +98,8 @@ impl OndaDependenteCandidata{
     }
     pub fn refinar(&mut self,base:BaseTemporal,i:IntervaloInstante)->Result<(),ErroOndaDependente>{self.agenda.refinar(base,i).map_err(ErroOndaDependente::Agenda)}
     pub fn limites(&self,t:TempoDependente)->Result<IntervaloInstante,ErroOndaDependente>{self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)}
+    pub(super) fn ordem_tempos(&self,a:TempoDependente,b:TempoDependente)->Result<crate::adam::pcrt::intervalo_causal::OrdemProvada,ErroIntervalo>{self.agenda.ordem(a,b)}
+    pub(super) fn limites_tempos(&self,t:TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{self.agenda.limites(t)}
     pub fn limite_minimo(&self)->Result<Option<Instante>,ErroOndaDependente>{self.agenda.limite_minimo().map_err(ErroOndaDependente::Agenda)}
     pub fn proximo(&self)->Result<ProximoDependente<EfeitoDependente>,ErroOndaDependente>{self.agenda.proximo().map_err(ErroOndaDependente::Agenda)}
     /// O lote tem ordem/simultaneidade provadas. A única mudança de

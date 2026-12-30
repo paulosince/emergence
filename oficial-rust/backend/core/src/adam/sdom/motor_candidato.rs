@@ -103,7 +103,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente)}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo)}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -120,6 +120,7 @@ pub struct MotorCandidato<'a>{
     bases_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,Sinal,PacoteDiscoUpro,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     terminais_intervalares:Vec<TerminalIntervalarPendente>,
     ultimo_intervalar:Option<Instante>,
+    registros_intervalares_estacao:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -128,7 +129,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,registros_intervalares_estacao:BTreeMap::new(),
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -181,6 +182,14 @@ impl<'a> MotorCandidato<'a>{
         if let Some(o)=&self.onda_intervalar{if o.limite_minimo().map_err(ErroMotor::OndaIntervalar)?.is_some_and(|a|t>=a){return Err(ErroMotor::EventoIntervalarPendente);}}
         let p=self.provar_horizonte_causal(t)?;
         self.agenda.avancar_sem_eventos(t).map_err(ErroMotor::Agenda)?;Ok(p)
+    }
+    /// S277: a marca chegou à estação por lote causal provado.
+    /// Consultar presença/vigência pela correlação temporal real.
+    /// A compatibilidade ou a criação ainda exige sua própria regra.
+    pub fn grupos_intervalares_estacao(&self,ustr:u64,agora:crate::adam::pcrt::intervalo_causal::TempoDependente,borda:crate::adam::pcrt::grupos_locais::BordaJanelaFonte)->Result<crate::adam::pcrt::intervalo_causal::GruposCorrelacionados,ErroMotor>{
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let ms=self.registros_intervalares_estacao.get(&ustr).map(|v|v.iter().map(|m|(m.marca,m.tempo)).collect::<Vec<_>>()).unwrap_or_default();
+        crate::adam::pcrt::intervalo_causal::provar_grupos_correlacionados(&ms,agora,borda,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)
     }
     /// S276: admitir apenas base de captação comprovada em toda
     /// região de receptores, não transformar o testemunho superior
@@ -239,6 +248,11 @@ impl<'a> MotorCandidato<'a>{
                 },
                 EfeitoOnda::Ponta(fonte)=>terminais.push(TerminalIntervalarPendente{fonte,sinal,tempo:e.tempo,limites}),
             }
+        }
+        for &m in &marcas{
+            let r=self.registros_intervalares_estacao.entry(m.ustr).or_default();
+            if r.iter().any(|x|x.marca.id==m.marca.id){return Err(ErroMotor::Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo::Identidade));}
+            r.push(m);
         }
         self.terminais_intervalares.extend_from_slice(&terminais);
         self.ultimo_intervalar=Some(self.ultimo_intervalar.map_or(max,|a|a.max(max)));
@@ -717,6 +731,9 @@ mod tests{
                     assert_eq!(motor.instante(),antes);assert_eq!(l.marcas.len(),1);assert!(l.terminais.is_empty());
                     let m=l.marcas[0];assert_eq!((m.ustr,m.sinal,m.marca.chegou),(234232,v.sinal,limite));
                     let ex=Instante::de_femtossegundos(28800337577346961791);assert!(limite.minimo<=ex&&ex<=limite.maximo);
+                    let g=motor.grupos_intervalares_estacao(m.ustr,m.tempo,crate::adam::pcrt::grupos_locais::BordaJanelaFonte::AteLimite).unwrap();
+                    assert_eq!(g,crate::adam::pcrt::intervalo_causal::GruposCorrelacionados::Provados(vec![vec![m.marca.id]]));
+                    println!("S277 grupo local real de uma única marca efetiva; sem compatibilidade interorigem ou nascimento");
                     println!("S276 PRIMEIRA ESTAÇÃO INTERVALAR NO MOTOR {:?}, relógio exato não alterado {:?}, eventos exatos antes={}, SPPs pendentes={}",m,antes,exatos,motor.dispersoes_pendentes().len());
                     break;
                 },

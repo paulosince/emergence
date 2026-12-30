@@ -42,6 +42,9 @@ pub fn provar_grupos(marcas:&[MarcaIntervalar],agora:IntervaloInstante,borda:Bor
         if m.chegou.maximo<=agora.minimo&&fim>agora.maximo{v.push(m);}else{inc.push(m.id);}
     }
     if !inc.is_empty(){inc.sort_unstable();return Ok(GruposInvariantes::Refinar(inc));}
+    Ok(GruposInvariantes::Provados(agrupar_ativos(v,borda)))
+}
+fn agrupar_ativos(mut v:Vec<MarcaIntervalar>,borda:BordaJanelaFonte)->Vec<Vec<IdentidadeMarca>>{
     v.sort_by_key(|m|(m.fonte,m.id));let mut out=vec![];let mut fim=0;
     for i in 0..v.len(){
         let antigo=fim;fim=fim.max(i+1);
@@ -51,7 +54,7 @@ pub fn provar_grupos(marcas:&[MarcaIntervalar],agora:IntervaloInstante,borda:Bor
         }
         if i>0&&fim==antigo{continue;}out.push(v[i..fim].iter().map(|m|m.id).collect());
     }
-    Ok(GruposInvariantes::Provados(out))
+    out
 }
 
 /// S248: prova APENAS da compatibilidade regional RIL, com presença
@@ -194,10 +197,68 @@ impl<E:Copy+Eq> AgendaDependente<E>{
 }
 
 
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub enum GruposCorrelacionados{
+    Provados(Vec<Vec<IdentidadeMarca>>),
+    Refinar{bases:Vec<BaseTemporal>,marcas:Vec<IdentidadeMarca>},
+}
+/// S277: quando a marca e a observação dependem da MESMA base,
+/// o instante de chegada pode estar dentro do intervalo de
+/// observação sem pôr sua presença em dúvida. Usar ordem de
+/// dependências, nunca tomar extremos como escolhas de tempo.
+/// A vida deriva da fonte exata; fronteira incerta exige refino.
+/// Nenhuma Uint é constituída nesta prova de grupo local.
+pub fn provar_grupos_correlacionados<F,G>(marcas:&[(MarcaIntervalar,TempoDependente)],agora:TempoDependente,borda:BordaJanelaFonte,
+    ordem:F,limites:G)->Result<GruposCorrelacionados,ErroIntervalo>
+where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,G:Fn(TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+    let ag=limites(agora)?;
+    let mut ids=std::collections::BTreeSet::new();let mut bases=std::collections::BTreeSet::new();let mut inc=vec![];let mut ativas=vec![];
+    for &(mut m,t) in marcas{
+        if !ids.insert(m.id){return Err(ErroIntervalo::Identidade);}
+        if m.magnitude==0||m.fonte>m.chegou.minimo{return Err(ErroIntervalo::Causalidade);}
+        let lt=limites(t)?;
+        if lt.minimo<m.chegou.minimo||lt.maximo>m.chegou.maximo{return Err(ErroIntervalo::Causalidade);}
+        m.chegou=lt;
+        let fim=m.fonte.somar(VIDA_MARCA).ok_or(ErroIntervalo::Capacidade)?;
+        if fim<=ag.minimo{continue;}
+        let o=ordem(t,agora)?;
+        if o==OrdemProvada::Depois{continue;}
+        if fim>ag.maximo&&matches!(o,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){ativas.push(m);}
+        else{bases.insert(t.base);bases.insert(agora.base);inc.push(m.id);}
+    }
+    if !inc.is_empty(){inc.sort_unstable();return Ok(GruposCorrelacionados::Refinar{bases:bases.into_iter().collect(),marcas:inc});}
+    Ok(GruposCorrelacionados::Provados(agrupar_ativos(ativas,borda)))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s277_presenca_correlacionada_sem_hora_inventada(){
+        let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
+        let mut a=AgendaDependente::<u8>::nova();
+        let b=BaseTemporal(1);let c=BaseTemporal(2);
+        a.base(b,IntervaloInstante::novo(t(100),t(105)).unwrap()).unwrap();
+        a.base(c,IntervaloInstante::novo(t(102),t(108)).unwrap()).unwrap();
+        let tempo=|base,atraso|TempoDependente{base,atraso:d(atraso)};
+        let marca=|n,x|MarcaIntervalar{id:IdentidadeMarca{origem:OrigemPcrt::Uint(n),ramo:0,emissao:0},fonte:t(n),magnitude:1,chegou:a.limites(x).unwrap()};
+        let x=tempo(b,0);let y=tempo(b,1);let z=tempo(c,0);
+        let xs=[(marca(1,x),x),(marca(2,y),y)];
+        let r=provar_grupos_correlacionados(&xs,y,BordaJanelaFonte::AteLimite,|x,y|a.ordem(x,y),|x|a.limites(x)).unwrap();
+        assert_eq!(r,GruposCorrelacionados::Provados(vec![vec![xs[0].0.id,xs[1].0.id]]));
+        let ys=[xs[0],(marca(3,z),z)];
+        assert!(matches!(provar_grupos_correlacionados(&ys,y,BordaJanelaFonte::AteLimite,|x,y|a.ordem(x,y),|x|a.limites(x)).unwrap(),GruposCorrelacionados::Refinar{..}));
+        let loc=Localidade::SomaUstr{id:5,voxel:Voxel::novo(0,0,0)};
+        for base in 100..=105{
+            let mut r=RegistroPcrtLocal::novo(loc);let a=MarcaLocal{id:xs[0].0.id,fonte:xs[0].0.fonte,magnitude:1,chegou:t(base)};
+            let b=MarcaLocal{id:xs[1].0.id,fonte:xs[1].0.fonte,magnitude:1,chegou:t(base+1)};
+            r.receber_lote(loc,t(base),&[a]).unwrap();r.receber_lote(loc,t(base+1),&[b]).unwrap();
+            let g=r.grupos(t(base+1),BordaJanelaFonte::AteLimite).unwrap();
+            assert_eq!(g[0].marcas.iter().map(|m|m.id).collect::<Vec<_>>(),vec![a.id,b.id]);
+        }
+        println!("S277 presença por correlação provada nas 6 realizações; chegada de outra base indeterminada exige refino");
+    }
     #[test]
     fn s271_agenda_conserva_correlacao_e_exige_refino(){
         let t=Instante::de_femtossegundos;
