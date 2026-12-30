@@ -71,6 +71,19 @@ impl MaterialUprosCandidato{
     pub fn candidatos(&self,caixa:Caixa)->Result<Vec<SegmentoMaterial>,ErroMapaUpro>{
         self.indice.consultar(caixa).map_err(ErroMapaUpro::Indice)?.into_iter().map(|id|self.segmentos.get(&id).copied().ok_or(ErroMapaUpro::Identidade)).collect()
     }
+    /// Diagnóstico S296: consulta somente a trajetória efetivamente
+    /// confirmada do proprietário. Não é guarda de colisão material,
+    /// nem considera prefixo prospectivo como ocupado.
+    pub fn primeiro_centro_proprio(&self,p:SegmentoMaterial)->Result<Option<(u64,u64)>,ErroMapaUpro>{
+        let mut primeiro=None;
+        for q in self.candidatos(caixa(p.trecho)?)?{
+            if p.upro!=q.upro{continue;}
+            if let Some(k)=primeiro_centro_comum(p.trecho.inicio(),p.trecho.fim(),q.trecho.inicio(),q.trecho.fim())?{
+                let v=(k,q.id);if primeiro.is_none_or(|x|v<x){primeiro=Some(v);}
+            }
+        }
+        Ok(primeiro)
+    }
     pub fn guardar(&self,p:SegmentoMaterial,max_caixas:u64)->Result<GuardaUpro,ErroMapaUpro>{
         let mut pendente=None;
         for q in self.candidatos(caixa(p.trecho)?)?{
@@ -137,6 +150,24 @@ mod tests{
         let novo=a.deslocar(1,0,0).unwrap();
         assert_eq!(primeiro_centro_comum(a,novo,b,a).unwrap(),None);
         println!("S295 {} cruzamentos de centros íntegros contra enumeração, ida/volta real detectada, junção nova não bloqueada",n);
+    }
+    #[test]
+    fn s296_indice_centros_proprios_preserva_juncoes(){
+        let v=Voxel::novo;let a=s(1,1,v(0,0,0),v(10,0,0));
+        let b=s(2,1,v(10,0,0),v(10,10,0));
+        let outro=s(3,2,v(0,2_000_000,0),v(10,2_000_000,0));
+        let mut m=MaterialUprosCandidato::novo(25_000_000,1000).unwrap();
+        for x in [a,b,outro]{assert_eq!(m.inserir_confirmado(x,10000).unwrap(),GuardaUpro::LivreQuantoUpros);}
+        let volta=s(4,1,v(10,10,0),v(10,0,0));
+        assert_eq!(m.primeiro_centro_proprio(volta).unwrap(),Some((1,2)));
+        assert_eq!(m.guardar(volta,10000).unwrap(),GuardaUpro::LivreQuantoUpros);
+        let sai=s(5,1,v(10,10,0),v(10,11,0));
+        assert_eq!(m.primeiro_centro_proprio(sai).unwrap(),None);
+        let cruza=s(6,1,v(5,5,0),v(5,-5,0));
+        assert_eq!(m.primeiro_centro_proprio(cruza).unwrap(),Some((5,1)));
+        assert_eq!(m.primeiro_centro_proprio(s(7,1,v(0,2_000_000,0),v(10,2_000_000,0))).unwrap(),None);
+        assert_eq!(m.quantidade(),3);
+        println!("S296 centro próprio detectado pelo índice material; junção inicial livre; outro proprietário excluído da consulta de centros");
     }
     #[test]
     fn s200_materia_efetiva_sem_ordem_causal_por_id(){
