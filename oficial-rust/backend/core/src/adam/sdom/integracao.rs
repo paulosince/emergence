@@ -30,6 +30,8 @@ pub struct Config {
 pub enum Fault {
     ZeroRefractory,
     ZeroDuration,
+    ReferenciaConstitutivaZero,
+    DuracaoInicialIncompativel,
     WrongTimestamp,
     LateOrRepeatedBatch,
     SkippedDeadline(Tick),
@@ -50,9 +52,13 @@ pub struct Effect {
     pub next_wake: Option<Tick>,
 }
 
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum LimiarLocal { Instrumental(Magnitude), ConstitutivoInicial { referencia:Magnitude } }
+
 #[derive(Debug)]
 pub struct Uint {
     cfg: Config,
+    limiar:LimiarLocal,
     last: Option<Tick>,
     refractory_until: Option<Tick>,
     expiry: BTreeMap<Tick, Vec<Arrival>>,
@@ -68,9 +74,33 @@ impl Uint {
             return Err(Fault::ZeroRefractory);
         }
         Ok(Self {
-            cfg, last: None, refractory_until: initial_refractory_until,
+            cfg, limiar:LimiarLocal::Instrumental(cfg.threshold), last: None, refractory_until: initial_refractory_until,
             expiry: BTreeMap::new(), live_ids: HashSet::new(), sum: 0,
         })
+    }
+
+
+    /// S77/S79/S80: calibração inicial em Uint constituída. A referência
+    /// de magnitude precisa chegar do processo de convergência efetivo;
+    /// este método NÃO constitui a representação, não escolhe referência
+    /// por classe de estímulo nem cria a Uint autonomamente.
+    /// S78: uma única origem pode produzir disparo (não nascimento).
+    pub fn nova_inicial_constitutiva(referencia:Magnitude)->Result<Self,Fault>{
+        use super::parametros::*;
+        if referencia==0{return Err(Fault::ReferenciaConstitutivaZero);}
+        let cfg=Config{threshold:0,refractory:UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos()};
+        let mut u=Self::new(cfg,None)?;
+        u.limiar=LimiarLocal::ConstitutivoInicial{referencia};
+        Ok(u)
+    }
+    fn supera_limiar(&self,m:Magnitude)->bool{
+        use super::parametros::{UINT_LIMIAR_INICIAL_NUM,UINT_LIMIAR_INICIAL_DEN};
+        match self.limiar{
+            LimiarLocal::Instrumental(t)=>m>t,
+            LimiarLocal::ConstitutivoInicial{referencia}=>{
+                u128::from(UINT_LIMIAR_INICIAL_DEN)*u128::from(m)>u128::from(UINT_LIMIAR_INICIAL_NUM)*u128::from(referencia)
+            }
+        }
     }
 
     pub fn remaining(&self) -> Magnitude { self.sum }
@@ -103,6 +133,7 @@ impl Uint {
         for a in arrivals {
             if a.at != t { return Err(Fault::WrongTimestamp); }
             if a.duration == 0 { return Err(Fault::ZeroDuration); }
+            if matches!(self.limiar,LimiarLocal::ConstitutivoInicial{..}) && a.duration!=super::parametros::UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(){return Err(Fault::DuracaoInicialIncompativel);}
             if self.live_ids.contains(&a.id) || !batch.insert(a.id) {
                 return Err(Fault::DuplicateIncidence(a.id));
             }
@@ -111,7 +142,7 @@ impl Uint {
         }
         let released = self.refractory_until == Some(t);
         let current_ref = if released { None } else { self.refractory_until };
-        let fired = current_ref.is_none() && integrated > self.cfg.threshold;
+        let fired = current_ref.is_none() && self.supera_limiar(integrated);
         let future_ref = if fired {
             Some(t.checked_add(self.cfg.refractory).ok_or(Fault::Overflow)?)
         } else { current_ref };
@@ -145,3 +176,44 @@ impl Uint {
     }
 }
 
+
+#[cfg(test)]
+mod calibracao_constitutiva{
+    use super::*;
+    use super::super::parametros::*;
+    fn entrada(id:u64,origem:u64,at:u128,m:u64)->Arrival{
+        Arrival{id,origin:origem,emission:id,branch:1,at,duration:UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(),magnitude:m}
+    }
+    #[test]
+    fn s79_comparacao_exata_s78_origem_unica(){
+        use std::fmt::Write;
+        let mut tr=String::from("UINT_LIMIAR_CONSTITUTIVO/1\n");let mut n=0;
+        for r in (1u64..=1000).chain([u64::MAX-1,u64::MAX]){
+            let t=(u128::from(r)*3/10) as u64;
+            for m in [t,t.saturating_add(1)]{
+                let mut u=Uint::nova_inicial_constitutiva(r).unwrap();
+                let e=u.step(0,&[entrada(1,42,0,m)]).unwrap();
+                let esperado=u128::from(m)*10>u128::from(r)*3;
+                assert_eq!(e.fired,esperado);
+                writeln!(tr,"{}\t{}\t{}",r,m,u8::from(e.fired)).unwrap();n+=1;
+            }
+        }
+        assert!(matches!(Uint::nova_inicial_constitutiva(0),Err(Fault::ReferenciaConstitutivaZero)));
+        if let Ok(p)=std::env::var("UINT_LIMIAR_TRACE"){std::fs::write(p,tr).unwrap();}
+        println!("S123 limiar_casos={}",n);
+    }
+    #[test]
+    fn s77_s80_refratariedade_e_contribuicao_separadas(){
+        let mut u=Uint::nova_inicial_constitutiva(100).unwrap();
+        assert!(!u.step(0,&[entrada(1,1,0,30)]).unwrap().fired);
+        assert!(u.step(1,&[entrada(2,1,1,1)]).unwrap().fired); // mesma origem pode disparar.
+        let fim=1+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
+        assert!(!u.step(2,&[entrada(3,1,2,100)]).unwrap().fired);
+        assert!(u.step(fim,&[]).unwrap().fired);
+        let mut outra=Uint::nova_inicial_constitutiva(100).unwrap();
+        let mut a=entrada(1,1,0,31);a.duration-=1;
+        assert!(matches!(outra.step(0,&[a]),Err(Fault::DuracaoInicialIncompativel)));
+        assert_eq!(outra.remaining(),0);
+        assert!(outra.step(0,&[entrada(1,1,0,31)]).unwrap().fired);
+    }
+}
