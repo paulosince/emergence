@@ -61,6 +61,10 @@ mod tests{
         let ids=c.raizes().iter().enumerate().map(|(i,r)|(r.origem,i as u64)).collect::<BTreeMap<_,_>>();
         let (mut pontas,mut barreiras,mut indeterminadas,mut sem_saida,mut caixas,mut pacotes,mut cap,mut acessos)=(0,0,0,0,0,0,0,0);
         let mut catalogo=CatalogoSinais::novo();
+        // S213: recorte diagnóstico pré-declarado dos primeiros casos
+        // impedidos em ordem de origem; orçamento não é regra física.
+        let contornos_limite=std::env::var("V21_CONTORNOS_DIAGNOSTICO").ok().and_then(|x|x.parse::<usize>().ok()).unwrap_or(0);
+        let mut contornos=0;
         for (o,e) in &primeiras{
             if e.lugar!=LugarPonta::NaSaidaCpro{sem_saida+=1;continue;}
             let u=estado.estado(*o).unwrap();
@@ -75,7 +79,23 @@ mod tests{
             let ResultadoEncontro::Ponta{instante,voxel,passo}=av.encontro(e.incidencia.fonte).unwrap()else{panic!("horizonte insuficiente");};
             let (bar,n)=primeira_barreira_blocos(&ix,a.saida,voxel,100_000).unwrap();caixas+=n;
             match bar{
-                BarreiraAxial::Primeira{..}=>{barreiras+=1;continue;},
+                BarreiraAxial::Primeira{pm,..}=>{
+                    barreiras+=1;
+                    if pm>1&&contornos<contornos_limite{
+                        use super::super::{upro_bloco_contorno::{observar_contorno,ContornoObservado},upro_direcao_local::ChaveEmpate};
+                        let chave=ChaveEmpate{semente:0x53444f4d,upro:ids[o],ramo:0,decisao:0};
+                        let x=observar_contorno(&ix,o.utrd,a.saida,sg,pm-1,u.prazo_saida,e.incidencia.fonte,LimitesComprimento::novo(&qs),chave,2048);
+                        match x{
+                            Ok(ContornoObservado::Encontro{instante,voxel,passos,blocos,mudancas,pontos})=>{
+                                assert!(mudancas>0);println!("S213 origem={:?} primeira_barreira={} encontro_fs={} voxel={:?} passos_locais={} blocos={} mudanças={} vertices={} (controle Ustr estática)",o,pm,instante.femtossegundos(),voxel,passos,blocos,mudancas,pontos.len());
+                            },
+                            Ok(ContornoObservado::Pendente{passos,blocos,mudancas,voxel})=>println!("S213 origem={:?} primeira_barreira={} pendente voxel={:?} passos_locais={} blocos={} mudanças={} (sem presumir ponta futura)",o,pm,voxel,passos,blocos,mudancas),
+                            Err(err)=>println!("S213 origem={:?} falha_fechada={:?} (não liberar ponta)",o,err),
+                        }
+                        contornos+=1;
+                    }
+                    continue;
+                },
                 BarreiraAxial::Indeterminada{..}=>{indeterminadas+=1;continue;},
                 BarreiraAxial::LivreAte{pm}=>assert_eq!(pm,passo),
             }
