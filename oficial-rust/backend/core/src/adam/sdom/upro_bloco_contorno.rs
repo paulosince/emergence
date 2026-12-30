@@ -36,7 +36,7 @@ fn persistencia(f:&FormaUstr,w:Voxel,d:DirecaoLocal,max:u64)->Result<u64,ErroBlo
 /// no próximo quantum. Retorna número de passos seguros (>=1)
 /// ou zero se nem o primeiro cilindro está certificado.
 pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64)->Result<u64,ErroBlocoLocal>{
-    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,false,false)
+    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,true,true)
 }
 fn bloco_com_testemunha(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64,usar_2d:bool,usar_ortogonal:bool)->Result<u64,ErroBlocoLocal>{
     if max==0||max>1_000_000{return Err(ErroBlocoLocal::Limite);}
