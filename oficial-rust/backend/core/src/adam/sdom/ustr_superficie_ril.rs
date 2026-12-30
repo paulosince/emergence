@@ -122,6 +122,41 @@ mod tests{
     use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas,upro_crescimento_local_ril::{guardar_passo,GuardaTrecho}};
     use crate::{Instante,adam::{transducao::transdutor_candidato::OrigemTransdutiva,pcrt::dispersao::SinalPlasticidade,sdom::ustr_encaminhamento::Ida}};
     #[test]
+    fn s197_mesmas_consultas_sem_resemear_no_motor(){
+        use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata,
+            acesso_extracelular_ril::certificar_direto,upro_geometria::{TrechoUpro,Espessura},upro_crescimento_local_ril::guardar_passo_refinado};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let (mut superf,mut acessos,mut passos)=(0,0,0);
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{for faixa in 0..64{
+            let o=OrigemTransdutiva{utrd:lado,faixa,ponto:0};let a=aproximacao(&c,&sa,o).unwrap();let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};let mut p=a.primeiro_centro_no_nucleo;
+            for _ in 0..100{
+                let f=FaceMaterial::nova(p,p.deslocar(0,sg,0).unwrap()).unwrap();
+                let pacote=PacotePlasticidade::novo(SinalPlasticidade::Propagacao(Ida{upro:faixa as u64,ramo:0,emissao:0}),Instante::ZERO,Instante::ZERO,1,f).unwrap();
+                let (a,b)=(testemunhos_superficies(&m,lado,pacote),testemunhos_superficies(&ix,lado,pacote));superf+=1;
+                match(a,b){
+                    (Ok(a),Ok(b))=>{
+                        assert_eq!(a.testemunhos,b.testemunhos);assert_eq!(a.partes_pendentes,b.partes_pendentes);assert_eq!(a.centros_consultados,b.centros_consultados);
+                        for t in a.testemunhos{
+                            let tubo=TrechoUpro::novo(p.deslocar(0,-sg*3_000_000,0).unwrap(),p,Espessura::inicial()).unwrap();
+                            assert_eq!(certificar_direto(&m,lado,pacote.face,t.recepcao.receptor,&[tubo]).unwrap(),certificar_direto(&ix,lado,pacote.face,t.recepcao.receptor,&[tubo]).unwrap());acessos+=1;
+                        }
+                    },
+                    (Err(ErroSuperficieToda::EmissorOcupado),Err(ErroSuperficieToda::EmissorOcupado))=>break,
+                    (a,b)=>panic!("divergência de erro: {a:?} {b:?}"),
+                }
+                let q=p.deslocar(0,sg*1_000_000,0).unwrap();
+                let (a,b)=(guardar_passo_refinado(&m,lado,p,q,100_000).unwrap(),guardar_passo_refinado(&ix,lado,p,q,100_000).unwrap());
+                assert_eq!(a,b);passos+=1;
+                if !matches!(a.0,GuardaTrecho::LivreQuantoUstr){break;}p=q;
+            }
+        }}
+        println!("S197 consultas_superficie={} acessos={} passos_refinados={} mesmos voxels/identidades/tempos (sem entrega efetiva)",superf,acessos,passos);
+    }
+    #[test]
     fn s190_captacao_toda_superficie_no_avanco_cego_candidato(){
         let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
         let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
