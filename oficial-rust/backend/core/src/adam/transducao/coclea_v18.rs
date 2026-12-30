@@ -23,6 +23,11 @@ impl CocleaContinua{
         let zi=vec![vec![[0.0;2];hw.sos.len()];hw.faixas.len()];
         Ok(Self{hw,hist:vec![0.0;h],zi,bloqueada:false})
     }
+    /// S193: estado completo relevante ao próximo bloco. Igualdade
+    /// BIT A BIT, não tolerância, para demonstrar ciclo de repouso.
+    pub(crate) fn estado_bits(&self)->Vec<u64>{
+        self.hist.iter().map(|x|x.to_bits()).chain(self.zi.iter().flatten().flatten().map(|x|x.to_bits())).collect()
+    }
     fn executar(&mut self,pressao:&[f64],atenuacao:&[Vec<f64>])->Result<Vec<Vec<f64>>,ErroCoclea>{
         let n=pressao.len();
         if atenuacao.len()!=64||atenuacao.iter().any(|a|a.len()!=n||a.iter().any(|x|!x.is_finite()))||pressao.iter().any(|x|!x.is_finite()){
