@@ -238,3 +238,6 @@ pub mod upro_setor_curvo;
 
 /// S307: arcos candidatos no relógio comum e prefixos de matéria.
 #[cfg(feature="certificacao-numerica")] pub mod upro_arco_universo;
+
+/// S309: reta na tangente curva e prefixo material temporal.
+#[cfg(feature="certificacao-numerica")] pub mod upro_reta_pose;
