@@ -165,6 +165,14 @@ impl<'a> MotorCandidato<'a>{
         let Some(f)=reg.admitir_passo_seguinte(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
+    /// Leitura material única com horizonte causal. Nenhuma consulta
+    /// futura atravessa evento comum ainda não processado.
+    pub fn material_upro_em(&self,p:crate::Voxel,t:Instante)->Result<super::crescimento_regional_candidato::ConsultaMaterialUpro,ErroMotor>{
+        if self.bloqueado||t>self.instante()&&self.proximo_instante().is_some_and(|d|t>=d){return Err(ErroMotor::CrescimentoPendente);}
+        let (_,reg)=self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?;
+        if t>self.instante()&&!reg.pendentes().is_empty(){return Err(ErroMotor::CrescimentoPendente);}
+        reg.material_historico_misto(p,t).map_err(ErroMotor::Crescimento)
+    }
     pub fn instante(&self)->Instante{self.agenda.instante()}
     pub fn proximo_instante(&self)->Option<Instante>{self.agenda.proximo()}
     /// S244: preservar cada pacote de dispersão ainda não resolvido.
@@ -1018,10 +1026,18 @@ mod tests{
             if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){
                 let fim=motor.admitir_primeira_curva_real(1495,proposta,tat,planos[s]).unwrap();assert_eq!(motor.proximo_instante(),Some(fim));
                 assert_eq!(motor.instante(),t);
+                let w=p.deslocar(0,-1,100000).unwrap();let antes=t.somar(crate::Duracao::de_femtossegundos(60_000_029_999)).unwrap();let depois=t.somar(crate::Duracao::de_femtossegundos(60_000_030_000)).unwrap();
+                let mais=depois.somar(crate::Duracao::de_femtossegundos(1)).unwrap();
+                let alvo=[antes,depois,mais];
+                let ativo=alvo.map(|d|motor.material_upro_em(w,d).unwrap());
+                assert!(ativo[0].certos.is_empty()&&ativo[0].refinar.is_empty());
+                assert!(ativo[1].refinar.is_empty()&&ativo[1].certos.len()==1&&ativo[1].certos[0].upro==1495);
+                assert_eq!(ativo[1],ativo[2]);assert!(matches!(motor.material_upro_em(w,fim),Err(ErroMotor::CrescimentoPendente)));
                 let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert!(l.uints.is_empty()&&l.spp_regionais.is_empty());
+                let confirmado=alvo.map(|d|motor.material_upro_em(w,d).unwrap());assert_eq!(confirmado,ativo);
+                println!("S316 matéria única no Motor: quantum anterior ausente, primeiro e seguinte presentes, mesmo histórico após confirmar; fronteira futura vedada");
                 let reg=&motor.regional.as_ref().unwrap().1;let curvas=reg.curvas_confirmadas();assert_eq!(curvas.len(),1);
                 let a=&curvas[0];assert_eq!(a.identidade().1,1495);assert_eq!(a.inicio().unwrap(),t);assert_eq!(a.fim().unwrap(),fim);
-                let w=p.deslocar(0,-1,100000).unwrap();let antes=t.somar(crate::Duracao::de_femtossegundos(60_000_029_999)).unwrap();let depois=t.somar(crate::Duracao::de_femtossegundos(60_000_030_000)).unwrap();
                 use super::super::upro_arco_certificado::MateriaArco;
                 assert_eq!(a.certificar(antes,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Fora);
                 assert_eq!(a.certificar(depois,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Dentro);

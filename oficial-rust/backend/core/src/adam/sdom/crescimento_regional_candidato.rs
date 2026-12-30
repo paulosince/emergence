@@ -21,6 +21,13 @@ pub enum PendentePrimario{DirecaoIndeterminada,SemPassoLocal,VolumeIndeterminado
 pub struct NascimentoPrimario{pub upro:u64,pub origem:OrigemTransdutiva,pub saida:Voxel,pub sg:i8,pub instante:Instante}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct IncidenciaNaPontaRegional{pub upro:u64,pub plano:Option<u64>,pub incidencia:IncidenciaCpro,pub instante:Instante,pub voxel:Voxel,pub direcao_material:DirecaoLocal,pub disco_regional:bool}
+/// Identidade material; cada referência é uma peça realmente
+/// existente, e não seu envelope. Um mesmo Upro pode ter referências
+/// na junção reta histórica. Propriedade física nunca é duplicada.
+#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
+pub struct ReferenciaMaterialUpro{pub id:u64,pub upro:u64,pub ramo:u64}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct ConsultaMaterialUpro{pub certos:Vec<ReferenciaMaterialUpro>,pub refinar:Vec<ReferenciaMaterialUpro>}
 struct RamoPrimario{
     origem:OrigemTransdutiva,ponta:Voxel,preferencia:[i64;3],atual:Option<DirecaoLocal>,impedida:Option<DirecaoLocal>,
     epoca:Instante,cre:[u64;3],con:[u64;3],cpro:LimitesComprimento,chave:ChaveEmpate,
@@ -47,6 +54,36 @@ impl CrescimentoRegionalCandidato{
         #[cfg(feature="certificacao-numerica")] tateador:None,
         #[cfg(feature="certificacao-numerica")] sonda_ativa:None,})}
     pub fn mapa(&self)->&MapaAvancosCandidato{&self.mapa}
+    /// S316: leitura única de material histórico/ativo, sejam
+    /// cilindros inteiros antigos ou prefixos analíticos. Não usa
+    /// matéria futura inteira. Para t futuro o chamador Motor deve
+    /// primeiro verificar o horizonte da agenda.
+    pub fn material_historico_misto(&self,p:Voxel,t:Instante)->Result<ConsultaMaterialUpro,ErroPrimario>{
+        let mut certos=self.mapa.material_historico(p,t).map_err(ErroPrimario::Ativos)?.into_iter()
+            .map(|s|ReferenciaMaterialUpro{id:s.id,upro:s.upro,ramo:s.ramo}).collect::<Vec<_>>();
+        #[allow(unused_mut)] let mut refinar=vec![];
+        #[cfg(feature="certificacao-numerica")]
+        {
+            use super::upro_arco_certificado::MateriaArco;
+            for a in self.curvas.iter().chain(self.curva_ativa.iter()){
+                let(id,upro,ramo,_)=a.identidade();let v=ReferenciaMaterialUpro{id,upro,ramo};
+                for bits in [96,192,384]{
+                    let Some(x)=a.certificar(t,bits).map_err(|_|ErroPrimario::Capacidade)?else{break;};
+                    let(l,h)=x.limites();
+                    if p.x<l.x||p.y<l.y||p.z<l.z||p.x>h.x||p.y>h.y||p.z>h.z{break;}
+                    match x.material_novo(p).map_err(|_|ErroPrimario::Capacidade)?{
+                        MateriaArco::Dentro=>{certos.push(v);break;},
+                        MateriaArco::Fora=>break,
+                        MateriaArco::Refinar if bits==384=>refinar.push(v),
+                        MateriaArco::Refinar=>{}
+                    }
+                }
+            }
+        }
+        certos.sort_unstable();certos.dedup();refinar.sort_unstable();refinar.dedup();
+        if certos.iter().map(|s|s.upro).collect::<std::collections::BTreeSet<_>>().len()>1{return Err(ErroPrimario::Causalidade);}
+        Ok(ConsultaMaterialUpro{certos,refinar})
+    }
     pub fn proxima_fronteira(&self)->Option<Instante>{
         let t=self.mapa.proxima_fronteira();
         #[cfg(feature="certificacao-numerica")] if let Some(a)=&self.curva_ativa{let f=a.fim().expect("arco já certificado");return Some(t.map_or(f,|t|t.min(f)));}
