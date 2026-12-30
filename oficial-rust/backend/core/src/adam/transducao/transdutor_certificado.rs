@@ -64,6 +64,59 @@ mod tests{
     use super::*;
     use crate::adam::transducao::{hardware_v18::Leitor,transdutor_candidato::TransdutorAuditivoCandidato};
     #[test]
+    fn s164_certificar_trilha_de_execucao_congelada_offline(){
+        let Ok(trace)=std::env::var("V21_EXECUCAO_UTRD_TRACE")else{return;};
+        use crate::adam::transducao::origens_fisicas::CatalogoRaizesCandidato;
+        let raiz=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let h=raiz.join("oficial-rust/ensaios/transducao-v18-rust/hardware");
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let catalogo=CatalogoRaizesCandidato::ler_referencia_v20(&std::fs::read(raiz.join("bancada-v20/v19-origens.bin")).unwrap(),&b).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);
+        let n=l.u32().unwrap() as usize;let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];assert!(l.fim());
+        // A trilha de execução é evidência independente. Validar
+        // schema, identidade, magnitude, posição e timestamp de borda
+        // antes da comparação. Nunca reescrever o trace bruto.
+        let mut old=BTreeMap::<OrigemTransdutiva,Vec<Instante>>::new();
+        let dados=std::fs::read_to_string(trace).unwrap();let mut linhas=dados.lines();
+        assert_eq!(linhas.next(),Some("V21_UTRD_EXECUCAO/1\t0\t1920\t3840\t7680"));assert_eq!(n,7680);
+        for line in linhas{
+            let f=line.split('\t').collect::<Vec<_>>();assert_eq!(f.len(),10);
+            let utrd=match f[0]{"Esquerda"=>UtrdAuditiva::Esquerda,"Direita"=>UtrdAuditiva::Direita,_=>panic!("lado")};
+            let origem=OrigemTransdutiva{utrd,faixa:f[1].parse().unwrap(),ponto:f[2].parse().unwrap()};
+            let t=Instante::de_femtossegundos(f[3].parse().unwrap());
+            let bits=u64::from_str_radix(f[4],16).unwrap();let q=crate::adam::transducao::quanta::teto_fs(bits).unwrap();
+            assert_eq!(t,q.instante);assert_eq!(f[5].parse::<u8>().unwrap(),u8::from(q.arredondado));assert_eq!(f[6],"1");
+            let v=catalogo.consultar(origem).unwrap().local_cabeca;
+            assert_eq!([v.x,v.y,v.z],[f[7].parse().unwrap(),f[8].parse().unwrap(),f[9].parse().unwrap()]);
+            old.entry(origem).or_default().push(t);
+        }
+        let r=TransdutorCertificado::novo(hw,b).unwrap().certificar(&p,&p,96,4096,500000).unwrap();
+        let mut new=BTreeMap::<OrigemTransdutiva,Vec<Instante>>::new();
+        for e in r.emissoes(){assert_eq!(e.magnitude_bruta(),1);new.entry(e.origem()).or_default().push(e.instante());}
+        let mut origens=std::collections::BTreeSet::new();origens.extend(old.keys().copied());origens.extend(new.keys().copied());
+        let mut diferencas=String::from("lado\tfaixa\tponto\tordinal\texecucao_fs\tcertificado_fs\n");
+        use std::fmt::Write;
+        let(mut faltam,mut sobram,mut diferentes,mut max_delta)=(0usize,0usize,0usize,0u128);
+        for o in origens{
+            let v=old.entry(o).or_default();let w=new.entry(o).or_default();v.sort_unstable();w.sort_unstable();
+            faltam+=w.len().saturating_sub(v.len());sobram+=v.len().saturating_sub(w.len());
+            for i in 0..v.len().max(w.len()){
+                if v.get(i)!=w.get(i){
+                    if let (Some(a),Some(b))=(v.get(i),w.get(i)){diferentes+=1;max_delta=max_delta.max(a.femtossegundos().abs_diff(b.femtossegundos()));}
+                    let tr=|x:Option<&Instante>|x.map_or("-".into(),|t|t.femtossegundos().to_string());
+                    writeln!(diferencas,"{:?}\t{}\t{}\t{}\t{}\t{}",o.utrd,o.faixa,o.ponto,i,tr(v.get(i)),tr(w.get(i))).unwrap();
+                }
+            }
+        }
+        let igual=faltam==0&&sobram==0&&diferentes==0;
+        println!("S164 offline certificados={} execução={} faltam={} sobram={} instantes_diferentes={} delta_max_fs={} igualdade_exata={} (divergência exige investigação causal antes de validar rodada)",r.emissoes().len(),old.values().map(Vec::len).sum::<usize>(),faltam,sobram,diferentes,max_delta,igual);
+        if let Ok(path)=std::env::var("V21_AUDITORIA_DIFF"){std::fs::write(path,diferencas).unwrap();}
+        // Não assertar igualdade como se a execução já fosse certificada:
+        // a saída é relatório de divergências, a rodada NÃO é validada.
+    }
+    #[test]
     fn s140_pressao_ate_quantum_certificado(){
         let (Ok(fp),Ok(bp))=(std::env::var("V18_FILTRO_REFERENCIA"),std::env::var("V18_HARDWARE_BORDA"))else{return;};
         let dados=std::fs::read(fp).unwrap();let mut l=Leitor::novo(&dados);
