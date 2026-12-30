@@ -39,6 +39,29 @@ pub(crate) fn atraso_por_quadrados(qs:&[u128],velocidade:VelocidadeLimite)->Resu
     }
     Err(if algum{ErroTempoUpro::Indeterminado}else{ErroTempoUpro::Capacidade})
 }
+/// S166: mesmas desigualdades do certificador de atraso, acumuladas
+/// de uma só vez por precisão. Saída inclui prefixo vazio no índice 0.
+/// Não soma tempos arredondados, e cada prefixo retém a primeira
+/// precisão que o certificou. Falha fechada em capacidade/indeterminação.
+pub(crate) fn atrasos_prefixos(qs:&[u128],velocidade:VelocidadeLimite)->Result<Vec<AtrasoCertificado>,ErroTempoUpro>{
+    let (num,den)=velocidade.razao_pm_fs();let mut out=vec![None;qs.len()+1];
+    out[0]=Some(AtrasoCertificado{duracao:Duracao::de_femtossegundos(0),precisao_bits:0});
+    for b in [0,8,16,24,32,48,64]{
+        let Some(div)=u128::from(num).checked_mul(1u128<<b)else{continue;};
+        let(mut lo,mut hi)=(0u128,0u128);
+        for (i,q) in qs.iter().enumerate(){
+            let Some((a,z))=raiz_limites_escalada(*q,b)else{break;};
+            let Some(l)=lo.checked_add(a)else{break;};lo=l;
+            let Some(h)=hi.checked_add(z)else{break;};hi=h;
+            if out[i+1].is_some(){continue;}
+            let Some(a)=lo.checked_mul(u128::from(den)).and_then(|v|teto_div(v,div))else{continue;};
+            let Some(z)=hi.checked_mul(u128::from(den)).and_then(|v|teto_div(v,div))else{continue;};
+            if a==z{out[i+1]=Some(AtrasoCertificado{duracao:Duracao::de_femtossegundos(a),precisao_bits:b});}
+        }
+        if out.iter().all(Option::is_some){return Ok(out.into_iter().map(Option::unwrap).collect());}
+    }
+    Err(ErroTempoUpro::Indeterminado)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
