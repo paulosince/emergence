@@ -6,7 +6,7 @@ Determinar arestas de I em fs pelo menor inteiro que não é anterior à
 aresta matemática; nenhuma aproximação float e nenhum estímulo/resultado
 entra no cálculo. Não são Uints ou caixas de destino.
 """
-import json,pathlib,sys
+import json,pathlib,sys,struct,hashlib
 MIN=200_000_000_000;MAX=40_000_000_000_000
 def ceil_root_ratio(k):
     # x^64 >= MIN^64*200^k, exatamente em inteiros grandes.
@@ -26,6 +26,9 @@ d=pathlib.Path(sys.argv[1]);d.mkdir(parents=True,exist_ok=True)
 m={"schema":"V21_RIL_CHART/1","I_fs":I,"L_fs":L,"R_faixas":64,
    "fonte":"auditoria/cubo-polivalencia-voz, sobreposicao.py; escalas analíticas, não limiares constitutivos",
    "status":"calibração candidata de regiões; fora da faixa não autoriza descartar incidência ou invocar destino"}
+blob=b"V21RIL01"+struct.pack("<65Q65q",*I,*L)
+m["sha256_binario"]=hashlib.sha256(blob).hexdigest()
+(d/"ril-escalas.bin").write_bytes(blob)
 (d/"ril-escalas.json").write_text(json.dumps(m,indent=2)+"\n")
 print("S148_I_FS",json.dumps(I))
 print("S148_L_FS",json.dumps(L))
