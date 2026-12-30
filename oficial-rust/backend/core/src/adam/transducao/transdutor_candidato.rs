@@ -24,6 +24,11 @@ pub struct LoteUtrdCandidato{
     pub inicio_amostras:u64,pub fim_amostras:u64,
     pub emissoes:Vec<EmissaoUtrdCandidata>,
 }
+/// S193: prova exata de ciclo de silêncio. Se a busca não encontrar
+/// ciclo, retorna progresso parcial; não inventa repouso ou apaga estado.
+pub struct SilencioProcessado{
+    pub lote:LoteUtrdCandidato,pub processadas:u64,pub saltadas:u64,pub periodo_comprovado:Option<u64>,
+}
 pub struct TransdutorAuditivoCandidato{
     reflexo:ReflexoV18,cocleas:[CocleaContinua;2],bordas:[BordaV18;2],
     proxima_amostra:u64,bloqueado:bool,
@@ -67,6 +72,40 @@ impl TransdutorAuditivoCandidato{
         // como ordem causal; a agenda comum agrupa instantes.
         self.proxima_amostra=fim;
         Ok(LoteUtrdCandidato{inicio_amostras:ini,fim_amostras:fim,emissoes})
+    }
+    fn estado_acustico_bits(&self)->Vec<u64>{
+        let mut v=self.reflexo.estado_bits();for c in &self.cocleas{v.extend(c.estado_bits());}v
+    }
+    /// Repetir somente um bloco de zeros cujo estado acústico final
+    /// coincide BIT A BIT com o inicial e em que a borda NÃO ativou
+    /// nenhum ponto. Por indução, blocos idênticos não alteram estado
+    /// nem produzem incidência. O cursor absoluto avança; a próxima
+    /// ativação consulta o gap real desde seu último índice. Não
+    /// substituir pressão desconhecida por silêncio e não saltar efeitos
+    /// de outros mecanismos do Sdom.
+    pub fn silencio_com_salto_exato(&mut self,n:u64,passo:usize,max_busca:u64,cap:usize)->Result<SilencioProcessado,ErroTransdutor>{
+        if self.bloqueado{return Err(ErroTransdutor::Bloqueado);}
+        if n==0||passo==0||max_busca==0||cap==0{return Err(ErroTransdutor::Dados);}
+        let inicio=self.proxima_amostra;let fim=inicio.checked_add(n).filter(|&v|v<=1u64<<53).ok_or(ErroTransdutor::Capacidade)?;
+        let(mut processadas,mut saltadas)=(0u64,0u64);let mut periodo=None;let mut emissoes=vec![];
+        while self.proxima_amostra<fim&&processadas<max_busca{
+            let q=(fim-self.proxima_amostra).min(passo as u64).min(max_busca-processadas);
+            let zeros=[vec![0.;q as usize],vec![0.;q as usize]];
+            let antes=self.estado_acustico_bits();let lote=self.processar(&zeros,&zeros,cap)?;
+            processadas+=q;let sem=lote.emissoes.is_empty()&&self.bordas.iter().all(|b|b.ultima_sem_ativacao());
+            emissoes.extend(lote.emissoes);
+            if q==passo as u64&&sem&&self.estado_acustico_bits()==antes{
+                periodo=Some(q);let salto=(fim-self.proxima_amostra)/q*q;
+                if salto>0{
+                    for b in &mut self.bordas{if let Err(e)=b.avancar_cursor_sem_ativacao(salto){self.bloqueado=true;return Err(ErroTransdutor::Borda(e));}}
+                    self.proxima_amostra+=salto;saltadas+=salto;
+                }
+                let resto=fim-self.proxima_amostra;
+                if resto>0{let zeros=[vec![0.;resto as usize],vec![0.;resto as usize]];let lote=self.processar(&zeros,&zeros,cap)?;processadas+=resto;emissoes.extend(lote.emissoes);}
+                break;
+            }
+        }
+        Ok(SilencioProcessado{lote:LoteUtrdCandidato{inicio_amostras:inicio,fim_amostras:self.proxima_amostra,emissoes},processadas,saltadas,periodo_comprovado:periodo})
     }
     pub fn processar(&mut self,pre_microfone:&[Vec<f64>;2],microfone:&[Vec<f64>;2],cap_faixa:usize)->Result<LoteUtrdCandidato,ErroTransdutor>{
         if self.bloqueado{return Err(ErroTransdutor::Bloqueado);}
