@@ -89,7 +89,7 @@ mod tests{
                             Ok(ContornoObservado::Encontro{instante,voxel,passos,blocos,mudancas,pontos})=>{
                                 assert!(mudancas>0);println!("S213 origem={:?} primeira_barreira={} encontro_fs={} voxel={:?} passos_locais={} blocos={} mudanças={} vertices={} (controle Ustr estática)",o,pm,instante.femtossegundos(),voxel,passos,blocos,mudancas,pontos.len());
                             },
-                            Ok(ContornoObservado::Pendente{passos,blocos,mudancas,voxel})=>println!("S213 origem={:?} primeira_barreira={} pendente voxel={:?} passos_locais={} blocos={} mudanças={} (sem presumir ponta futura)",o,pm,voxel,passos,blocos,mudancas),
+                            Ok(ContornoObservado::Pendente{passos,blocos,mudancas,voxel,motivo})=>println!("S213 origem={:?} primeira_barreira={} pendente voxel={:?} passos_locais={} blocos={} mudanças={} motivo={:?} (sem presumir ponta futura)",o,pm,voxel,passos,blocos,mudancas,motivo),
                             Err(err)=>println!("S213 origem={:?} falha_fechada={:?} (não liberar ponta)",o,err),
                         }
                         contornos+=1;
