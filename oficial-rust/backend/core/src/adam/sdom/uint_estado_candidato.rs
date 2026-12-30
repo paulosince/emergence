@@ -66,6 +66,9 @@ impl<'a> EstadoUintsCandidato<'a>{
     pub fn proximo_prazo(&self)->Option<Instante>{
         self.integradores.values().filter_map(|u| u.integracao.next_wake().map(Instante::de_femtossegundos)).min()
     }
+    pub fn prazos_no(&self,t:Instante)->Vec<u64>{
+        self.integradores.iter().filter_map(|(&id,u)|(u.integracao.next_wake()==Some(t.femtossegundos())).then_some(id)).collect()
+    }
     pub fn prazo_de(&self,id:u64)->Result<Option<Instante>,ErroEstado>{
         Ok(self.integradores.get(&id).ok_or(ErroEstado::Ausente)?.integracao.next_wake().map(Instante::de_femtossegundos))
     }
