@@ -196,3 +196,6 @@ pub mod ustr_onda_trilhos;
 
 /// S210: owner do centro e volume material de proposta Uint.
 pub mod uint_volume_regional;
+
+/// S212: batching do contorno por testemunhas materiais persistentes.
+pub mod upro_bloco_contorno;
