@@ -942,6 +942,7 @@ mod tests{
         let mut lotes=vec![a,b.lote,c1];
         for l in &mut lotes{l.emissoes.retain(|e|orgs.contains(&e.origem));}
         let total=lotes.iter().map(|l|l.emissoes.len()).sum::<usize>();
+        #[cfg(feature="certificacao-numerica")] let fontes_brutas=lotes.iter().flat_map(|l|l.emissoes.iter().map(|e|(e.origem,e.instante_candidato,u64::from(e.magnitude_bruta)))).collect::<std::collections::BTreeSet<_>>();
         let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
         let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
         let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
@@ -1003,6 +1004,36 @@ mod tests{
                         // estacionário; o crescimento alheio não é
                         // obrigado a parar pelo bloqueio local.
                         println!("S329 relógio continuou de {:?} para {:?}; Upro1495 imóvel e três peças preservadas; lote spp_curvos={:?}",t,l2.instante,l2.spp_curvos);
+                        if std::env::var_os("V21_CURVA_INCIDENCIA_REAL").is_some(){
+                            motor.habilitar_horizonte_causal_inicial().unwrap();
+                            let mut lote=l2;
+                            for _ in 0..10000{
+                                for x in &lote.spp_curvos{
+                                    let inc=x.encontro.incidencia;
+                                    assert!(fontes_brutas.contains(&(inc.origem,inc.fonte,inc.magnitude)));
+                                    assert_ne!(inc.ordinal,1_000_000_000);
+                                    if x.encontro.upro==1495{
+                                        assert!(x.encontro.pose_em<x.encontro.instante);
+                                        assert_eq!(x.encontro.pose_em,t);
+                                        assert_eq!(x.encontro.instante,lote.instante);
+                                        let malha=motor.ustrs.malha_regional().unwrap();let reg=&motor.regional.as_ref().unwrap().1;
+                                        let alvo=Voxel::novo(-5576482585,6483410805,-68535427);
+                                        let b=reg.buscar_face_curva(malha,x.encontro,alvo,100000).unwrap();
+                                        assert!(b.provada);let face=b.melhor.expect("fonte do SPP real").face;
+                                        assert!(motor.testemunho_curvo(*x,face).unwrap().is_some());
+                                        println!("S331 SPP CURVO DE TRANSDUÇÃO REAL: {:?}, face {:?}, matéria estacionária consultada no instante da passagem",x,face);
+                                        return;
+                                    }
+                                }
+                                if motor.proximo_instante().is_none_or(|t|t>limite){break;}
+                                match motor.proximo(){
+                                    Ok(Some(l))=>{assert!(l.uints.is_empty());lote=l;},
+                                    Ok(None)=>break,
+                                    Err(e)=>{println!("S331 controle real interrompido legitimamente por {:?} em {:?}",e,motor.instante());break;}
+                                }
+                            }
+                            panic!("S331 não alcançou incidência curva real antes de outra pendência");
+                        }
                     }else{assert!(matches!(motor.proximo(),Err(ErroMotor::CrescimentoPendente)));}
                     println!("S325 três avanços autônomos, quarto sem passo físico, nenhum estímulo/Uint inventado");return;
                 }
