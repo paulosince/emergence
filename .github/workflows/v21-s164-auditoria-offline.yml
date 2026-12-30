@@ -44,3 +44,5 @@ jobs:
         with:
           name: evidencias-s164
           path: evidencias-s164
+
+# Reexecução com tipos inteiros explícitos do leitor da trilha.
