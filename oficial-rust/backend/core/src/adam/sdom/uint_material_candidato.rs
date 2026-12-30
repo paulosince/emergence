@@ -72,6 +72,7 @@ impl<'a> MapaSomasCandidato<'a>{
         self.indice.remover(id).map_err(ErroSoma::Indice)?;
         Ok(self.somas.remove(&id).expect("invariante"))
     }
+    pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{self.somas.get(&id)}
     pub fn quantidade(&self)->usize{self.somas.len()}
 }
 #[cfg(test)]
