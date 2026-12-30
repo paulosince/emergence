@@ -5,11 +5,11 @@
 //! distintos. Empacotar por esse limite, não apenas pelos centros das
 //! saídas. Não cria Upro, não resolve o fan individual raiz-tronco.
 use std::collections::BTreeMap;
-use crate::{Voxel,Duracao,medidas::{DistanciaEntreVoxels,raiz_inteira_teto},espaco::influencia::VelocidadeLimite as V};
+use crate::{Voxel,Duracao,Instante,medidas::{DistanciaEntreVoxels,raiz_inteira_teto},espaco::influencia::VelocidadeLimite as V};
 use crate::adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva};
 use super::{corredores_ril::{CorredoresRilCandidatos,CorredorCandidato,ErroCorredor,ProximidadesCorredores},
     saidas_upro_cpro::{SaidasUprosCandidatas,ErroSaidaUpro},ril_configuracao::ConfiguracaoRilCandidata,
-    upro_tempo::{atraso_por_quadrados,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM,
+    upro_tempo::{atraso_por_quadrados,atrasos_prefixos,AtrasoCertificado,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM,
     separacao_upro::{separar,EnvelopeSegmento,SeparacaoMaterial}};
 const TRONCO:usize=14;
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -40,6 +40,23 @@ fn limite(g:&CorredorCandidato)->Result<LimiteDistal,ErroDistal>{
         crescimento:atraso_por_quadrados(&q,V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?.duracao,
         conducao:atraso_por_quadrados(&q,V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?.duracao})
 }
+/// Uma régua temporal estática por faixa, compartilhável apenas
+/// PORQUE as linhas individuais são translações inteiras demonstradas.
+/// Identidade, chegada, ponta e eventos continuam próprios de cada Upro.
+pub struct PerfilTemporalDistal{
+    pub lado:UtrdAuditiva,pub faixa:u8,
+    crescimento:Vec<AtrasoCertificado>,conducao:Vec<AtrasoCertificado>,
+}
+impl PerfilTemporalDistal{
+    pub fn vertices(&self)->usize{self.crescimento.len()}
+    pub fn tempo_crescimento(&self,i:usize)->Option<Duracao>{self.crescimento.get(i).map(|a|a.duracao)}
+    pub fn tempo_conducao(&self,i:usize)->Option<Duracao>{self.conducao.get(i).map(|a|a.duracao)}
+    pub fn vertice_alcancado(&self,entrada:Instante,agora:Instante)->Option<usize>{
+        let d=agora.femtossegundos().checked_sub(entrada.femtossegundos())?;
+        Some(self.crescimento.partition_point(|a|a.duracao.femtossegundos()<=d)-1)
+    }
+    pub fn prazo(&self,entrada:Instante,i:usize)->Option<Instante>{entrada.somar(self.tempo_crescimento(i)?)}
+}
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct AuditoriaRefinadaDistal{
     pub pares_de_envelopes_distais:u64,pub pares_de_envelopes_com_fan:u64,
@@ -63,6 +80,17 @@ impl GuiasDistaisCandidatas{
         // prova S159 anterior não pode ser reaproveitada sem teste.
         let guias=CorredoresRilCandidatos::ler(bytes,c,&saidas).map_err(ErroDistal::Corredor)?;
         Ok(Self{guias,saidas,limites})
+    }
+    /// Gerar tabelas offline (ou uma vez para bancada candidata),
+    /// guardar separadamente do relógio de cada unidade.
+    pub fn perfis_temporais(&self)->Result<BTreeMap<(UtrdAuditiva,u8),PerfilTemporalDistal>,ErroDistal>{
+        let mut ret=BTreeMap::new();
+        for g in self.guias.iter(){
+            let q=g.pontos[TRONCO..].windows(2).map(|p|DistanciaEntreVoxels::medir(p[0],p[1]).map(|d|d.quadrado_pm2()).ok_or(ErroDistal::Capacidade)).collect::<Result<Vec<_>,_>>()?;
+            let crescimento=atrasos_prefixos(&q,V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?;
+            let conducao=atrasos_prefixos(&q,V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?;
+            ret.insert((g.lado,g.faixa),PerfilTemporalDistal{lado:g.lado,faixa:g.faixa,crescimento,conducao});
+        }Ok(ret)
     }
     pub fn limite(&self,o:OrigemTransdutiva)->Option<LimiteDistal>{self.limites.get(&(o.utrd,o.faixa)).copied()}
     pub fn centro_guia(&self,o:OrigemTransdutiva,i:usize)->Option<Voxel>{
@@ -116,6 +144,39 @@ impl GuiasDistaisCandidatas{
 mod tests{
     use super::*;
     use super::super::ril_configuracao::carregar_fixture;
+    #[test]
+    fn s166_perfis_cumulativos_equivalentes_e_identidade_preservada(){
+        let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
+        let c=carregar_fixture();let g=GuiasDistaisCandidatas::novo(&c,&std::fs::read(path).unwrap()).unwrap();
+        let perfis=g.perfis_temporais().unwrap();assert_eq!(perfis.len(),128);
+        let mut comparados=0u64;let mut tr=String::new();use std::fmt::Write;
+        for guia in g.guias.iter(){
+            let k=(guia.lado,guia.faixa);let p=&perfis[&k];let mut q=vec![];
+            for (i,x) in guia.pontos[TRONCO..].windows(2).enumerate(){
+                q.push(DistanciaEntreVoxels::medir(x[0],x[1]).unwrap().quadrado_pm2());
+                let a=atraso_por_quadrados(&q,V::CRESCIMENTO_GUIADO_CPRO).unwrap();
+                let b=atraso_por_quadrados(&q,V::CONDUCAO_UPRO).unwrap();
+                assert_eq!(p.crescimento[i+1],a);assert_eq!(p.conducao[i+1],b);comparados+=2;
+                writeln!(tr,"{:?}\t{}\t{}\t{}\t{}\t{}\t{}",guia.lado,guia.faixa,i+1,a.duracao.femtossegundos(),b.duracao.femtossegundos(),a.precisao_bits,b.precisao_bits).unwrap();
+            }
+        }
+        let mut n=0;
+        for r in g.saidas.iter(){
+            let o=r.origem;let k=(o.utrd,o.faixa);let p=&perfis[&k];let l=g.limite(o).unwrap();
+            assert_eq!(p.tempo_crescimento(p.vertices()-1),Some(l.crescimento));
+            assert_eq!(p.tempo_conducao(p.vertices()-1),Some(l.conducao));
+            // Entradas distintas no tempo: nunca substituir pelo
+            // instante comum da faixa. São testes, não Upros nascidas.
+            let a=Instante::de_femtossegundos(n+1);let z=p.prazo(a,p.vertices()-1).unwrap();
+            assert_eq!(p.vertice_alcancado(a,Instante::ZERO),None);
+            assert_eq!(p.vertice_alcancado(a,Instante::de_femtossegundos(z.femtossegundos()-1)),Some(p.vertices()-2));
+            assert_eq!(p.vertice_alcancado(a,z),Some(p.vertices()-1));
+            n+=1;
+        }
+        assert_eq!(n,43462);
+        println!("S166 perfis=128 tempos_prefixo_comparados={} identidades_individuais={} (sem criar matéria)",comparados,n);
+        if let Ok(t)=std::env::var("V21_GUIAS_RIL_TRACE"){std::fs::write(t,tr).unwrap();}
+    }
     #[test]
     fn s161_refinar_envelopes_dos_trajetos_individuais(){
         let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
