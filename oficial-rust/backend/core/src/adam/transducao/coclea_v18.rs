@@ -29,12 +29,20 @@ impl CocleaContinua{
         self.hist.iter().map(|x|x.to_bits()).chain(self.zi.iter().flatten().flatten().map(|x|x.to_bits())).collect()
     }
     fn executar(&mut self,pressao:&[f64],atenuacao:&[Vec<f64>])->Result<Vec<Vec<f64>>,ErroCoclea>{
+        self.executar_impl(pressao,atenuacao,true)
+    }
+    fn executar_impl(&mut self,pressao:&[f64],atenuacao:&[Vec<f64>],otimizar_zero:bool)->Result<Vec<Vec<f64>>,ErroCoclea>{
         let n=pressao.len();
         if atenuacao.len()!=64||atenuacao.iter().any(|a|a.len()!=n||a.iter().any(|x|!x.is_finite()))||pressao.iter().any(|x|!x.is_finite()){
             return Err(ErroCoclea::DadosInvalidos);}
         let h=self.hist.len();
         let mut xx=self.hist.clone();
         xx.try_reserve_exact(n).map_err(|_|ErroCoclea::Capacidade)?;xx.extend_from_slice(pressao);
+        // Com entrada/histórico inteiramente zero e coeficientes finitos,
+        // todos os produtos da FIR são zeros assinados e a soma parte
+        // de +0. Em IEEE round-to-nearest, resultado é +0. Não pular
+        // SOS, reflexo nem reserva por mera ausência de som.
+        let fir_zero=otimizar_zero&&xx.iter().all(|x|*x==0.0);
         let mut out=Vec::with_capacity(64);
         for (b,f) in self.hw.faixas.iter().enumerate(){
             let mut d=Vec::with_capacity(n);
@@ -42,7 +50,7 @@ impl CocleaContinua{
                 // Ordem de soma explícita da FIR causal. V18 SciPy usa
                 // sobreposição FFT; esta porta precisa de prova diferencial.
                 let mut y=0.0;
-                for (j,k) in f.fir.iter().enumerate(){y+=xx[h+i-j]*k;}
+                if !fir_zero{for (j,k) in f.fir.iter().enumerate(){y+=xx[h+i-j]*k;}}
                 y*=10.0f64.powf(-atenuacao[b][i]/20.0);
                 y=y.max(0.0);
                 // scipy.signal.sosfilt: forma direta II transposta, a0=1.
