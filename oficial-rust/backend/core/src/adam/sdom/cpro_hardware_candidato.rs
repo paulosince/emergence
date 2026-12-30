@@ -235,19 +235,50 @@ mod tests{
         let uints=EstadoUintsCandidato::novo(&formas,&territorio,RegraOwnership::Centro,25_000_000,1000).unwrap();
         let plano=PlanoCandidato::novo(&formas,&enlaces,RegraTempo::TetoGeometricoDiretoFs).unwrap();
         let mut motor=MotorCandidato::novo(ProcessadorUstrCandidato::novo(plano),uints).unwrap();
-        motor.instalar_cpro_candidata(EstadoCproCandidato::novo(perfis).unwrap()).unwrap();
+        let ref_aprox=if std::env::var_os("V21_INCLUI_APROXIMACAO").is_some(){
+            use super::super::aproximacao_agenda_candidata::PlanoAproximacaoVaziaCandidato;
+            let s=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let b=std::fs::read(h.join("comprimentos-s172.bin")).unwrap();
+            let a=PlanoAproximacaoVaziaCandidato::novo(&c,&s,perfis.clone(),ComprimentosCproFixos::ler(&c,&b,&perfis).unwrap()).unwrap();
+            let r=PlanoAproximacaoVaziaCandidato::novo(&c,&s,perfis.clone(),ComprimentosCproFixos::ler(&c,&b,&perfis).unwrap()).unwrap();
+            motor.instalar_cpro_candidata(EstadoCproCandidato::novo(perfis).unwrap()).unwrap();
+            motor.instalar_aproximacao_vazia(a).unwrap();Some(r)
+        }else{motor.instalar_cpro_candidata(EstadoCproCandidato::novo(perfis).unwrap()).unwrap();None};
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
-        let mut nascimentos=BTreeMap::new();let mut obtido=Vec::new();
+        let mut nascimentos=BTreeMap::new();let mut obtido=Vec::new();let mut marcos=vec![];let mut encontros_aprox=vec![];
         while let Some(l)=motor.proximo().unwrap(){
             assert!(l.ustr.is_empty()&&l.uints.is_empty());
             for i in l.cpro_inicios{assert_eq!(i.instante,l.instante);assert!(nascimentos.insert(i.origem,i.instante).is_none());}
             for e in l.cpro_encontros{assert_eq!(e.instante,l.instante);obtido.push(e);}
+            for m in l.aproximacao_marcos{assert_eq!(m.instante,l.instante);marcos.push(m);}
+            for e in l.aproximacao_encontros{assert_eq!(e.encontro.instante,l.instante);encontros_aprox.push(e);}
         }
         assert_eq!(nascimentos.len(),mapa.len());
         for (o,(t,_)) in mapa{assert_eq!(nascimentos[&o],t);}
         let chave=|e:&EncontroPonta|(e.incidencia.origem,e.incidencia.ordinal);
         esperado.sort_by_key(chave);obtido.sort_by_key(chave);assert_eq!(esperado,obtido);
         let dentro=obtido.iter().filter(|e|e.lugar==LugarPonta::DentroCpro).count();let saida=obtido.len()-dentro;
+        if let Some(r)=ref_aprox{
+            use super::super::{aproximacao_agenda_candidata::TipoMarcoAproximacao,aproximacao_tempo::LugarAproximacao};
+            let mut m=nascimentos.iter().flat_map(|(&o,&t)|r.marcos(o,t).unwrap()).collect::<Vec<_>>();
+            let k=|m:&super::super::aproximacao_agenda_candidata::MarcoAproximacao|(m.origem,m.instante);
+            m.sort_by_key(k);marcos.sort_by_key(k);assert_eq!(m,marcos);assert_eq!(m.len(),2*nascimentos.len());
+            let mut a=obtido.iter().filter(|e|e.lugar==LugarPonta::NaSaidaCpro).map(|&e|r.encontro(e,nascimentos[&e.incidencia.origem]).unwrap()).collect::<Vec<_>>();
+            let k=|e:&super::super::aproximacao_agenda_candidata::RegistroAproximacao|(e.incidencia.origem,e.incidencia.ordinal);
+            a.sort_by_key(k);encontros_aprox.sort_by_key(k);assert_eq!(a,encontros_aprox);assert_eq!(a.len(),saida);
+            let fronteiras=marcos.iter().filter(|m|m.tipo==TipoMarcoAproximacao::Fronteira).count();
+            let ult=marcos.iter().map(|m|m.instante.femtossegundos()).max().unwrap();
+            let dentro_approx=a.iter().filter(|e|e.encontro.lugar==LugarAproximacao::DentroAproximacao).count();
+            println!("S182 marcos={} fronteiras={} ultimo_fs={} mesma_incidencia_em_aproximacao={} dentro={} (sem matéria glial, sem Uints)",marcos.len(),fronteiras,ult,a.len(),dentro_approx);
+            if let Ok(p)=std::env::var("V21_APROX_EVENTOS_TRACE"){
+                use std::io::Write;
+                let mut tr=std::io::BufWriter::new(std::fs::File::create(p).unwrap());
+                for m in marcos{writeln!(tr,"M\t{:?}\t{}\t{}\t{}\t{:?}",m.origem.utrd,m.origem.faixa,m.origem.ponto,m.instante.femtossegundos(),m.tipo).unwrap();}
+                for e in encontros_aprox{let i=e.incidencia;let x=e.encontro;writeln!(tr,"E\t{:?}\t{}\t{}\t{}\t{}\t{}\t{}\t{:?}\t{:?}",i.origem.utrd,i.origem.faixa,i.origem.ponto,i.ordinal,i.fonte.femtossegundos(),x.instante.femtossegundos(),x.distancia_pm,x.voxel,x.lugar).unwrap();}
+                tr.flush().unwrap();
+            }
+        }else{assert!(marcos.is_empty()&&encontros_aprox.is_empty());}
+
         assert!(dentro>0&&saida>0);
         use std::io::Write;
         let mut tr=std::io::BufWriter::new(std::fs::File::create(out).unwrap());
