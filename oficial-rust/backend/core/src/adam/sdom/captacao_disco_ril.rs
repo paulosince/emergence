@@ -377,6 +377,45 @@ pub fn captacoes_emissao_real_completa(m:&MalhaRegionalIndexada,mapa:&super::upr
 }
 
 
+/// S257: prova da emissão completa somente no contrato de malha
+/// inicial fixa, sem Uint. A pesquisa mantém as suas evidências
+/// privadas; o chamador não cria um certificado por coordenadas.
+pub(super) struct PesquisaCaptacaoInicial{emissao:PacoteDiscoUpro,upro:u64,buscas:Vec<CaptacaoRegionalPendente>}
+pub(super) struct CaptacaoInicialCertificada{emissao:PacoteDiscoUpro,upro:u64,recepcoes:Vec<ReceptorPotencial>}
+impl CaptacaoInicialCertificada{
+    pub(super) fn emissao(&self)->PacoteDiscoUpro{self.emissao}
+    pub(super) fn upro(&self)->u64{self.upro}
+    pub(super) fn recepcoes(&self)->&[ReceptorPotencial]{&self.recepcoes}
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroCertificarCaptacao{Busca(ErroCaptacaoRegional),Acesso(super::acesso_extracelular_temporal::ErroAcessoTemporal),Inconsistente}
+impl PesquisaCaptacaoInicial{
+    pub(super) fn pesquisar(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
+        emissao:PacoteDiscoUpro,upro:u64,refino:(u64,u64))->Result<Self,ErroCertificarCaptacao>{
+        let buscas=captacoes_emissao_real_completa(m,mapa,emissao,upro,5000,100000,Some(refino)).map_err(ErroCertificarCaptacao::Busca)?;
+        Ok(Self{emissao,upro,buscas})
+    }
+    pub(super) fn buscas(&self)->&[CaptacaoRegionalPendente]{&self.buscas}
+    /// A mesma malha material fixa e o mesmo histórico monotônico.
+    /// Se alguma possibilidade anterior não foi excluída ou a
+    /// trajetória real ainda não foi certificada, não há certificado.
+    pub(super) fn confirmar(&self,m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,agora:Instante)
+        ->Result<Option<CaptacaoInicialCertificada>,ErroCertificarCaptacao>{
+        use super::acesso_extracelular_temporal::{certificar_temporal,AcessoTemporal};
+        let mut recepcoes=vec![];
+        for c in &self.buscas{
+            if !c.busca.provada{return Ok(None);}
+            let Some(x)=c.busca.melhor else{continue;};
+            if x.recepcao.quantum_caracteristico>agora{return Ok(None);}
+            let r=certificar_temporal(m,mapa,x.recepcao.pacote,x.recepcao.receptor,agora,100000).map_err(ErroCertificarCaptacao::Acesso)?;
+            let AcessoTemporal::DiretoCertificado{chegada,..}=r else{return Ok(None);};
+            if chegada!=x.recepcao.quantum_caracteristico||chegada.somar(x.caminho.atraso)!=Some(x.soma_em){return Err(ErroCertificarCaptacao::Inconsistente);}
+            recepcoes.push(x);
+        }
+        Ok(Some(CaptacaoInicialCertificada{emissao:self.emissao,upro:self.upro,recepcoes}))
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;

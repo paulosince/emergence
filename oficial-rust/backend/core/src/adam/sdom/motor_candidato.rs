@@ -62,7 +62,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco)}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -70,6 +70,7 @@ pub struct MotorCandidato<'a>{
     aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
     sinais:CatalogoSinais,dispersoes_pendentes:Vec<SppRegionalObservado>,
+    captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -78,7 +79,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -86,6 +87,31 @@ impl<'a> MotorCandidato<'a>{
     /// S244: preservar cada pacote de dispersão ainda não resolvido.
     /// Não há API de descarte nem autorização implícita de entrega.
     pub fn dispersoes_pendentes(&self)->&[SppRegionalObservado]{&self.dispersoes_pendentes}
+    /// S257: admissão somente da captação inicial integralmente
+    /// certificada, sem Uint/estação antes desse primeiro lote.
+    /// EntradaSuperficie possui efeito único: futuro ChegadaEstacao.
+    /// Conservar o evento de superfície no registro com o quantum
+    /// real; agendar o efeito causante futuro, jamais retroagir o
+    /// relógio. Todos os pacotes pendentes são resolvidos juntos.
+    pub(super) fn confirmar_captacoes_iniciais(&mut self,certificados:Vec<super::captacao_disco_ril::CaptacaoInicialCertificada>)->Result<(),ErroMotor>{
+        if self.bloqueado||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||certificados.len()!=self.dispersoes_pendentes.len()||certificados.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let mut futuros=vec![];let mut registros=vec![];let mut vistos=std::collections::BTreeSet::new();
+        for c in certificados{
+            let p=self.dispersoes_pendentes.iter().find(|p|p.encontro.upro==c.upro()&&p.disco==Some(c.emissao())).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            if !vistos.insert(p.sinal){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+            for &w in c.recepcoes(){
+                let t=w.recepcao.quantum_caracteristico;let q=w.recepcao.receptor.corpo;
+                if t>self.instante()||w.soma_em<=self.instante(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                let e=EventoUstr::EntradaSuperficie{ustr:w.ustr,x:q.x,y:q.y,z:q.z,parte:w.caminho.parte,s:p.sinal};
+                let prep=self.ustrs.preparar(t,vec![e]).map_err(ErroMotor::Ustr)?;
+                let esperado=EventoUstr::ChegadaEstacao{ustr:w.ustr,s:p.sinal};
+                if prep.futuros()!= &[(w.soma_em,esperado)]{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                futuros.push((w.soma_em,EventoMotor::Ustr(esperado)));registros.push((p.sinal,w));
+            }
+        }
+        self.agenda.agendar_lote(futuros).map_err(ErroMotor::Agenda)?;
+        self.captacoes_iniciais.extend(registros);self.dispersoes_pendentes.clear();Ok(())
+    }
     /// Carregar apenas perfis estáticos de hardware, ainda sem Upros.
     /// Não instalar depois de iniciar sessão, nem admitir Utrd sem raiz.
     pub fn instalar_cpro_candidata(&mut self,cpro:EstadoCproCandidato)->Result<(),ErroMotor>{
@@ -514,11 +540,14 @@ mod tests{
         assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.ustrs.quantidade_estados_ativos(),0);
         let raio=(super::super::parametros::USTR_DIAMETRO_PM/2-1) as u128;
         let limite=primeiro.disco.unwrap().liberado.somar(atraso_geometrico_quadrado(raio*raio).unwrap()).unwrap();
-        let mut x=0;let mut resultados=vec![];let mut pendentes=0;
+        let mut x=0;let mut resultados=vec![];let mut pendentes=0;let mut pesquisas=vec![];let exato=std::env::var_os("V21_CAPTACAO_EXATA_TODAS").is_some();
         while x<motor.dispersoes_pendentes().len(){
             let pkt=motor.dispersoes_pendentes()[x];x+=1;
             let Some(disco)=pkt.disco else{pendentes+=1;continue;};
-            let candidatos=captacoes_emissao_real(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro,5000,100000).unwrap();
+            let candidatos=if exato{
+                let p=super::super::captacao_disco_ril::PesquisaCaptacaoInicial::pesquisar(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro,(5_000_000,5_000_000)).unwrap();
+                let ret=p.buscas().to_vec();pesquisas.push(p);ret
+            }else{captacoes_emissao_real(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro,5000,100000).unwrap()};
             if candidatos.is_empty(){continue;}
             for c in candidatos{
                 let Some(w)=c.busca.melhor else{pendentes+=1;continue;};
@@ -594,6 +623,31 @@ mod tests{
         let ids=motor.dispersoes_pendentes().iter().map(|x|x.sinal).collect::<std::collections::BTreeSet<_>>();
         assert_eq!(ids.len(),motor.dispersoes_pendentes().len());
         println!("S251 SPPs preservados={} chegadas com limites={} pares de ordem provada={} pares indeterminados={} buscas pendentes={} (sem antecipar revezamento, sem Uint)",ids.len(),resultados.len(),ordem,indeterminadas,pendentes);
+        if exato{
+            let mut certificados=vec![];
+            for p in pesquisas{
+                if let Some(c)=p.confirmar(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),motor.instante()).unwrap(){certificados.push(c);}
+            }
+            if certificados.len()!=motor.dispersoes_pendentes().len(){
+                println!("S257 ainda pendente: {} provas integrais em {} SPPs",certificados.len(),motor.dispersoes_pendentes().len());
+                return;
+            }
+            motor.confirmar_captacoes_iniciais(certificados).unwrap();
+            println!("S257 captações iniciais integralmente certificadas e admitidas: {}",motor.captacoes_iniciais.len());
+            // Mesma agenda do crescimento, sem avanço fora de ordem.
+            // Parar na primeira estação efetiva, ou em outro SPP ainda
+            // não certificado. Não pressupor reemissão/constituição.
+            while motor.proximo_instante().is_some(){
+                let l=motor.proximo().unwrap().unwrap();
+                assert!(l.uints.is_empty());
+                if !l.ustr.is_empty(){
+                    println!("S257 PRIMEIRA estação na agenda comum: {:?}",l.ustr);
+                    break;
+                }
+                if !motor.dispersoes_pendentes().is_empty()||!l.pendencias_regionais.is_empty(){println!("S257 novo evento físico exige resolução antes de avançar");break;}
+            }
+        }
+
     }
     #[test]
     fn uniao_de_mecanismos_preserva_tracos_locais_e_simultaneidade(){
