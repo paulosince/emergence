@@ -235,3 +235,6 @@ pub mod upro_setor_curvo;
 
 /// S305: pose analítica refinável por trajetória, referência certificada.
 #[cfg(feature="certificacao-numerica")] pub mod upro_pose_curva;
+
+/// S307: arcos candidatos no relógio comum e prefixos de matéria.
+#[cfg(feature="certificacao-numerica")] pub mod upro_arco_universo;

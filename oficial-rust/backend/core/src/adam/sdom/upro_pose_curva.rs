@@ -56,7 +56,7 @@ impl PosicaoCertificada{
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct PassoPose{pub quadro:QuadroCurvo,pub k0:u64,pub k1:u64,pub pm:u64}
-#[derive(Clone,Debug)]
+#[derive(Clone,Debug,PartialEq,Eq)]
 pub struct TrajetoAnalitico{origem:Voxel,esc:EscalaAngular,esp:Espessura,passos:Vec<PassoPose>,total:u128}
 impl TrajetoAnalitico{
     pub fn novo(origem:Voxel,esc:EscalaAngular,esp:Espessura)->Self{Self{origem,esc,esp,passos:vec![],total:0}}
@@ -72,6 +72,9 @@ impl TrajetoAnalitico{
         self.passos.push(p);Ok(())
     }
     pub fn comprimento_pm(&self)->u128{self.total}
+    pub fn escala(&self)->EscalaAngular{self.esc}
+    pub fn espessura(&self)->Espessura{self.esp}
+    pub fn passos(&self)->&[PassoPose]{&self.passos}
     pub fn crescimento_fs(&self)->Result<u128,ErroPose>{self.total.checked_mul(FS_PM_BASAL).ok_or(ErroPose::Capacidade)}
     pub fn certificar(&self,bits:u32)->Result<PosicaoCertificada,ErroPose>{
         let mut pos=PosicaoCertificada::de_voxel(self.origem);
