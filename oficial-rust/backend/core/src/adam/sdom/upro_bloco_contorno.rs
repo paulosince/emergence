@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva};
 use super::{malha_snapshot_indice::MalhaRegionalIndexada,ustr_morfologia::{FormaUstr,ErroForma},ustr_material_rede::USTR_FRONTEIRA_INICIAL,
     ustr_ocupacao::OcupacaoCandidata,upro_avanco_tempo::{DirecaoLocal,ErroAvanco},
-    upro_direcao_local::{angular,ErroDirecao},upro_crescimento_local_ril::{guardar_passo_refinado,GuardaTrecho,ErroGuarda}};
+    upro_direcao_local::{angular,ErroDirecao},upro_crescimento_local_ril::{guardar_passo_refinado,guardar_passo_primitivo_2d,GuardaTrecho,ErroGuarda}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroBlocoLocal{Forma(ErroForma),Avanco(ErroAvanco),Direcao(ErroDirecao),Guarda(ErroGuarda),Ausente,Limite}
 fn partes(f:&FormaUstr,w:Voxel)->Result<Vec<Option<u8>>,ErroBlocoLocal>{
@@ -60,7 +60,9 @@ pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,pr
     while lo<hi{
         let mid=lo+(hi-lo)/2+(hi-lo)%2;
         let q=atual.ponto(p,mid).map_err(ErroBlocoLocal::Avanco)?;
-        let (g,_)=guardar_passo_refinado(m,lado,p,q,max_caixas).map_err(ErroBlocoLocal::Guarda)?;
+        // S264: a escolha angular já usa a camada primitiva 2D.
+        // Não negar esse mesmo passo por esgotamento da busca 3D.
+        let (g,_)=if mid==1{guardar_passo_primitivo_2d(m,lado,p,q,max_caixas)}else{guardar_passo_refinado(m,lado,p,q,max_caixas)}.map_err(ErroBlocoLocal::Guarda)?;
         if g==GuardaTrecho::LivreQuantoUstr{lo=mid;}else{hi=mid-1;}
     }Ok(lo)
 }
@@ -126,6 +128,19 @@ mod tests{
         saidas_upro_cpro::SaidasUprosCandidatas,upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial},
         upro_direcao_local::{escolher_material_ou_manter,ChaveEmpate,EscolhaDirecao},upro_material_dinamico::MaterialUprosCandidato};
     use crate::adam::transducao::transdutor_candidato::OrigemTransdutiva;
+    #[test]
+    fn s264_primeiro_passo_do_bloco_usa_a_mesma_prova(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        // Ponto exato da pendência de volume da coorte dupla S262.
+        let p=Voxel::novo(-6034760966,6479171475,25553485);
+        let d=DirecaoLocal::nova([-1,-1,0]).unwrap();let q=d.ponto(p,1).unwrap();
+        let(a,n3)=guardar_passo_refinado(&ix,UtrdAuditiva::Esquerda,p,q,100_000).unwrap();
+        let(b,n2)=guardar_passo_primitivo_2d(&ix,UtrdAuditiva::Esquerda,p,q,100_000).unwrap();
+        let k=bloco_ustr_estatico(&ix,UtrdAuditiva::Esquerda,p,[0,-1,0],d,1_000_000,100_000).unwrap();
+        assert_eq!(b,GuardaTrecho::LivreQuantoUstr);assert!(k>=1);
+        println!("S264 ponto real S262 guarda 3D={:?} caixas={} 2D={:?} caixas={} prefixo={}",a,n3,b,n2,k);
+    }
     #[test]
     fn s216_refina_pendencia_real_de_direcao(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};

@@ -16,7 +16,7 @@ use super::{malha_snapshot_indice::MalhaRegionalIndexada,upro_avanco_tempo::{Ava
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroPrimario{Ativos(ErroAtivos),Avanco(ErroAvanco),Geometria(ErroUproGeom),Guarda(ErroGuarda),Direcao(ErroDirecao),Barreira(ErroBarreira),Bloco(ErroBlocoLocal),Capacidade,Causalidade,Identidade}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum PendentePrimario{DirecaoIndeterminada,SemPassoLocal,VolumeIndeterminado}
+pub enum PendentePrimario{DirecaoIndeterminada,SemPassoLocal,VolumeIndeterminado,VolumeUstrIndeterminado,VolumeUproIndeterminado}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct NascimentoPrimario{pub upro:u64,pub origem:OrigemTransdutiva,pub saida:Voxel,pub sg:i8,pub instante:Instante}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -95,7 +95,7 @@ impl CrescimentoRegionalCandidato{
                     BarreiraAxial::Indeterminada{a_partir_pm}=>a_partir_pm.saturating_sub(1).max(1),
                 }
             }else{bloco_ustr_estatico(malha,lado,p,r.preferencia,d,1_000_000,max).map_err(ErroPrimario::Bloco)?};
-            if k==0{r.pendente=Some(PendentePrimario::VolumeIndeterminado);continue;}
+            if k==0{r.pendente=Some(PendentePrimario::VolumeUstrIndeterminado);continue;}
             // Ustr verificada pelo horizonte acima. A prova de matéria
             // Upro atualmente existente pode limitar antes. Prefixos
             // do cilindro retilíneo são aninhados.
@@ -106,7 +106,7 @@ impl CrescimentoRegionalCandidato{
                 let seg=SegmentoMaterial{id:u64::MAX,upro:id,ramo:0,trecho:TrechoUpro::novo(p,q,Espessura::inicial()).map_err(ErroPrimario::Geometria)?};
                 if self.mapa.guardar_em(seg,t,max).map_err(ErroPrimario::Ativos)?==GuardaUpro::LivreQuantoUpros{lo=mid;}else{hi=mid-1;}
             }
-            if lo==0{r.pendente=Some(PendentePrimario::VolumeIndeterminado);continue;}
+            if lo==0{r.pendente=Some(PendentePrimario::VolumeUproIndeterminado);continue;}
             let mut av=AvancoLocalGuardado::novo(p,d,lo,r.epoca,LimitesComprimento::novo(&qs(r.cre)),r.cpro.com_prefixo(&qs(r.con)),FS_PM_BASAL).map_err(ErroPrimario::Avanco)?;
             if mudou&&av.inicio().map_err(ErroPrimario::Avanco)?<t{
                 // Direção alterada por evento físico antes do próximo
