@@ -360,7 +360,9 @@ mod tests{
         let a=tr.processar(&p,&p,500000).unwrap();
         let b=tr.silencio_com_salto_exato(8*3600*48000,4096,30*48000,500000).unwrap();assert!(b.saltadas>0);
         let c1=tr.processar(&p,&p,500000).unwrap();
-        let orgs=[9,11].map(|faixa|OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0});
+        // Controle S234 reproduz a origem do testemunho S221; não
+        // seleciona uma população oficial pelo sucesso da captação.
+        let orgs=if std::env::var_os("V21_ORIGEM_EVIDENCIA").is_some(){vec![c.raizes().iter().nth(1494).unwrap().origem]}else{[9,11].into_iter().map(|faixa|OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0}).collect::<Vec<_>>()};
         let mut lotes=vec![a,b.lote,c1];
         for l in &mut lotes{l.emissoes.retain(|e|orgs.contains(&e.origem));}
         let total=lotes.iter().map(|l|l.emissoes.len()).sum::<usize>();
@@ -374,17 +376,20 @@ mod tests{
         motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
-        let(mut brutas,mut nascimentos,mut dentro,mut saidas,mut pontas,mut fronteiras,mut pendentes)=(0,0,0,0,0,0,vec![]);
+        let(mut brutas,mut nascimentos,mut dentro,mut saidas,mut pontas,mut fronteiras,mut pendentes)=(0,0,0,0,0,0,vec![]);let(mut spp,mut spp_pendentes)=(0,0);
         let mut ids=std::collections::BTreeSet::new();
         while motor.proximo_instante().is_some_and(|t|t<=limite){
             let l=motor.proximo().unwrap().unwrap();brutas+=l.utrd_execucao.len();nascimentos+=l.nascimentos_regionais.len();fronteiras+=l.fronteiras_regionais.len();
             for e in l.cpro_encontros{match e.lugar{LugarPonta::DentroCpro=>dentro+=1,LugarPonta::NaSaidaCpro=>saidas+=1};}
             for e in l.encontros_regionais{assert_eq!(e.instante,l.instante);assert!(ids.insert((e.upro,e.incidencia.ordinal)));pontas+=1;}
+            spp+=l.spp_regionais.len();for v in l.spp_regionais{if !v.sem_receptor_potencial{spp_pendentes+=1;println!("S234 SPP real de controle: {:?}",v);}}
             assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
+            if spp_pendentes>0{break;}
             if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
         }
-        assert_eq!(nascimentos,2);assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);
-        println!("S229 coorte=2 entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão, sem Uint)",brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
+        assert_eq!(nascimentos,orgs.len());assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);assert_eq!(spp,pontas);
+        println!("S229 coorte={} entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão efetiva, sem Uint)",orgs.len(),brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
+        println!("S234 spp={} receptores_potenciais_pendentes={} (mesmo sinal por disco)",spp,spp_pendentes);
     }
     #[test]
     fn uniao_de_mecanismos_preserva_tracos_locais_e_simultaneidade(){
