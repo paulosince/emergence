@@ -193,3 +193,6 @@ pub mod upro_conflito_tempo;
 
 /// S208: onda candidata por trilhos estáticos, efeitos preservados.
 pub mod ustr_onda_trilhos;
+
+/// S210: owner do centro e volume material de proposta Uint.
+pub mod uint_volume_regional;
