@@ -1,0 +1,66 @@
+name: V21 S99 semeadura inicial
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-semeadura.yml','oficial-rust/backend/core/src/adam/sdom/ustr_semeadura.rs']
+permissions:
+  contents: read
+jobs:
+  s99:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testes debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s99
+          USTR_SEMENTES_TRACE="$PWD/evidencias-s99/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s99/debug.log
+          USTR_SEMENTES_TRACE="$PWD/evidencias-s99/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s99/release.log
+          cmp evidencias-s99/debug.tsv evidencias-s99/release.tsv
+      - name: Referência independente de posições
+        run: |
+          python3 - <<'PY'
+          from itertools import combinations
+          M=(1<<64)-1
+          G=0x9e3779b97f4a7c15
+          def mix(z):
+              z=((z^(z>>30))*0xbf58476d1ce4e5b9)&M
+              z=((z^(z>>27))*0x94d049bb133111eb)&M
+              return z^(z>>31)
+          def seq(seed,key):
+              h=seed
+              for k in key:
+                  h=mix(h^mix((k+G)&M))
+              while True:
+                  h=(h+G)&M
+                  y=mix(h)
+                  if y<2**64-(2**64%1000001):
+                      yield y%1000001-500000
+          sets={}
+          for l in open('evidencias-s99/debug.tsv'):
+              l=l.strip()
+              if l.startswith('seed='):
+                  seed=int(l[5:]); sets[seed]=[]
+              elif l=='USTR_SEMENTES/1': continue
+              else:
+                  x,y,z,b,nx,ny,nz,cx,cy,cz,*extra=map(int,l.split('\t'))
+                  assert not extra
+                  nom=tuple(k*42000000+b*21000000+o for k,o in zip([x,y,z],[-1000,2000,3000]))
+                  s=seq(seed,[x,y,z,b])
+                  actual=tuple(a+next(s) for a in nom)
+                  assert nom==(nx,ny,nz) and actual==(cx,cy,cz)
+                  sets[seed].append(actual)
+          assert len(sets)==5 and all(len(v)==250 for v in sets.values())
+          print('ORACLE_S99 exact_positions=1250 seeds=5')
+          minimum=min(sum((a-b)**2 for a,b in zip(x,y)) for pts in sets.values() for x,y in combinations(pts,2))
+          assert minimum>=8000000**2
+          print('ORACLE_S99 min_distance_squared_pm2=',minimum,'pairs=',sum(len(v)*(len(v)-1)//2 for v in sets.values()))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s99
+          path: evidencias-s99
