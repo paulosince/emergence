@@ -128,7 +128,7 @@ impl<'a> DiscoUstr<'a>{
         let chave=|f:usize,l:[i128;2],h:[i128;2]|->Result<Option<u128>,ErroDiscoUstr>{
             let Some((lo,hi))=caixa(f,l,h)?else{return Ok(None);};
             let alvo=std::array::from_fn::<_,3,_>(|i|a[i]-FACES[f][i]);
-            let q=std::array::from_fn(|i|alvo[i].clamp(lo[i],hi[i]));
+            let q:[i128;3]=std::array::from_fn(|i|alvo[i].clamp(lo[i],hi[i]));
             let d1=norm(std::array::from_fn(|i|q[i]-alvo[i])).ok_or(ErroDiscoUstr::Capacidade)?;
             let dh=2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?;
             let hp=2*dot(self.n,alvo).ok_or(ErroDiscoUstr::Capacidade)?;

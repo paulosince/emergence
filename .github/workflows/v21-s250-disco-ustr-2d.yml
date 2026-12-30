@@ -34,3 +34,5 @@ jobs:
           path: evidencias-s250
 
 # Reexecução após corrigir lifetime no leitor estático.
+
+# Tipar explicitamente o vetor 3D do limite S250.
