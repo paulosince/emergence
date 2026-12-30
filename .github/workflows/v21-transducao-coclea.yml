@@ -34,6 +34,17 @@ jobs:
           c=$?
           echo "debug=$d release=$r traces=$c"
           test "$d" -eq 0 && test "$r" -eq 0 && test "$c" -eq 0
+      - name: S134 compara referência em bloco e contínua
+        if: always()
+        run: |
+          set -uo pipefail
+          export V18_FILTRO_REFERENCIA="$PWD/evidencias-s132/filtro.bin" V18_FILTRO_CONTINUO="$PWD/evidencias-s132/filtro-continuo.bin" V18_HARDWARE_BORDA="$PWD/evidencias-s132/hardware-borda.bin"
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml v18_particionamento_referencia -- --nocapture 2>&1 | tee evidencias-s132/particao.log
+          p=${PIPESTATUS[0]}
+          V18_FILTRO_REFERENCIA="$V18_FILTRO_CONTINUO" V18_CADEIA_TRACE="$PWD/evidencias-s132/continuo.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml reflexo_coclea_e_eventos_v18 -- --nocapture 2>&1 | tee evidencias-s132/continuo.log
+          c=${PIPESTATUS[0]}
+          echo "particao=$p continuo=$c"
+          test "$p" -eq 0 && test "$c" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
