@@ -108,8 +108,14 @@ pub(crate) fn caixa_fora_frusto(centro:Voxel,n:[i128;3],a:Voxel,b:Voxel)->bool{
     let intervalo=|coef:[i128;3]|->(i128,i128){
         let(mut l,mut h)=(0,0);for i in 0..3{let a=lo[i]*coef[i];let b=hi[i]*coef[i];l+=a.min(b);h+=a.max(b);} (l,h)
     };
+    fora_frusto_por_projecoes(n,intervalo)
+}
+/// S288: as mesmas desigualdades de frusto aplicadas a limites
+/// conservadores de produto linear sobre uma caixa de coordenadas
+/// inteiras ortogonais. O chamador prova a cobertura dos centros.
+pub(crate) fn fora_frusto_por_projecoes(n:[i128;3],intervalo:impl Fn([i128;3])->(i128,i128))->bool{
     let minimo_abs=|l:i128,h:i128|if l<=0&&h>=0{0}else{l.abs().min(h.abs())};
-    let mv=lo.into_iter().zip(hi).map(|(l,h)|minimo_abs(l,h).pow(2)).sum::<i128>();
+    let mv=[[1,0,0],[0,1,0],[0,0,1]].into_iter().map(|e|{let(l,h)=intervalo(e);minimo_abs(l,h).pow(2)}).sum::<i128>();
     if mv>ALC*ALC{return true;}
     let nn=dot(n,n);let(hlo,hhi)=intervalo(n);
     if hhi<=0||2*hlo>nn||hhi*hhi<nn*K{return true;}

@@ -269,10 +269,142 @@ pub fn testemunha_persistente_2d(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:V
     Ok(None)
 }
 
+/// S288: coordenadas inteiras ortogonais do cilindro, sem girar
+/// voxels ou aproximar ângulos. h = n·w; a = u·w; b = v·w,
+/// com vetores inteiros ortogonais (n é direção primitiva).
+/// A inversa racional só admite centros cuja coordenada cartesiana
+/// é exatamente inteira; a matéria original não muda.
+#[derive(Clone,Copy)]
+struct BaseCilindro{e:[[i128;3];3],norma:[i128;3],den:i128,k:i128}
+impl BaseCilindro{
+    fn nova(a:Voxel,b:Voxel)->Option<Self>{
+        let d=delta(a,b);let k=d.iter().map(|x|x.abs()).max()?;
+        if k==0||d.iter().any(|x|*x!=0&&x.abs()!=k){return None;}
+        let n=d.map(|x|x/k);
+        let ativos=(0..3).filter(|&i|n[i]!=0).collect::<Vec<_>>();
+        let mut u=[0;3];
+        if ativos.len()==1{u[(ativos[0]+1)%3]=1;}else{u[ativos[0]]=n[ativos[1]];u[ativos[1]]=-n[ativos[0]];}
+        let mut v=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+        if v.iter().all(|x|x%2==0){v=v.map(|x|x/2);}
+        let e=[n,u,v];let norma=e.map(|x|dot(x,x));
+        if norma.contains(&0){return None;}
+        let den=norma.into_iter().product();Some(Self{e,norma,den,k})
+    }
+    fn coord(self,w:[i128;3])->[i128;3]{self.e.map(|e|dot(e,w))}
+    fn inversa(self,q:[i128;3])->Option<[i128;3]>{
+        let mut w=[0;3];
+        for j in 0..3{
+            let num=(0..3).map(|i|q[i]*self.e[i][j]*(self.den/self.norma[i])).sum::<i128>();
+            if num%self.den!=0{return None;}w[j]=num/self.den;
+        }Some(w)
+    }
+    fn projecao(self,coef:[i128;3],off:[i128;3],l:[i128;3],h:[i128;3])->(i128,i128){
+        let(mut lo,mut hi)=(0,0);
+        for i in 0..3{
+            let k=dot(coef,self.e[i])*(self.den/self.norma[i]);
+            let (a,b)=(k*l[i],k*h[i]);lo+=a.min(b);hi+=a.max(b);
+        }
+        let o=dot(coef,off);
+        (o+lo.div_euclid(self.den),o+hi.div_euclid(self.den)+i128::from(hi.rem_euclid(self.den)!=0))
+    }
+    fn perto(lo:i128,hi:i128,c:i128)->i128{if c<lo{lo-c}else if c>hi{c-hi}else{0}}
+    fn fora_cilindro(self,l:[i128;3],h:[i128;3],r:i128)->bool{
+        let a=Self::perto(l[1],h[1],0);let b=Self::perto(l[2],h[2],0);
+        a*a*self.norma[2]+b*b*self.norma[1]>r*r*self.norma[1]*self.norma[2]
+    }
+    fn fora_soma(self,c:[i128;3],l:[i128;3],h:[i128;3],r:i128)->bool{
+        let q=self.coord(c);
+        (0..3).map(|i|Self::perto(l[i],h[i],q[i]).pow(2)*(self.den/self.norma[i])).sum::<i128>()>r*r*self.den
+    }
+}
+/// Prova de volume do cilindro COLINEAR em base ortogonal.
+/// O frusto recebe seus limites de produto linear diretamente
+/// das caixas transformadas, preservando correlação de coordenadas.
+/// Não se converte a grade para outra resolução; folha só avalia
+/// o centro no universo original. Orçamento esgotado é pendência.
+pub fn guardar_colinear_ortogonal(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel,max_caixas:u64)->Result<(GuardaTrecho,u64),ErroGuarda>{
+    use super::ustr_ocupacao::fora_frusto_por_projecoes;
+    let Some(base)=BaseCilindro::nova(a,b)else{return Err(ErroGuarda::Passo);};
+    let inicial=guardar_passo(m,lado,a,b)?;
+    if !matches!(inicial,GuardaTrecho::Indeterminado{..}){return Ok((inicial,0));}
+    let ru=UPRO_DIAMETRO_INICIAL_PM/2;let r=i128::from(ru);
+    let meio=|a:i64,b:i64|((i128::from(a)+i128::from(b))/2) as i64;
+    let medio=Voxel::novo(meio(a.x,b.x),meio(a.y,b.y),meio(a.z,b.z));
+    let cs=m.formas_relevantes(lado,medio,ru+1_000_002).map_err(ErroGuarda::Material)?;
+    let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
+    let ra=crate::medidas::raiz_inteira_teto((r*r*base.norma[1]) as u128) as i128;
+    let rb=crate::medidas::raiz_inteira_teto((r*r*base.norma[2]) as u128) as i128;
+    let lo=[0,-ra,-rb];let hi=[base.k*base.norma[0],ra,rb];
+    let converter=|q:[i128;3]|->Result<Option<Voxel>,ErroGuarda>{
+        let Some(w)=base.inversa(q)else{return Ok(None);};
+        Ok(Some(a.deslocar(i64::try_from(w[0]).map_err(|_|ErroGuarda::Capacidade)?,i64::try_from(w[1]).map_err(|_|ErroGuarda::Capacidade)?,i64::try_from(w[2]).map_err(|_|ErroGuarda::Capacidade)?).ok_or(ErroGuarda::Capacidade)?))
+    };
+    let(mut caixas,mut pendente)=(0,None);
+    for (id,f) in cs{
+        let c=f.centro();let off=delta(c,a);
+        let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
+            Extremidade::Livre{ponta}=>delta(c,ponta).map(|v|2*v),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)
+        }).collect::<Vec<_>>();
+        let mut pilha=vec![(lo,hi)];
+        while let Some((l,h))=pilha.pop(){
+            if caixas>=max_caixas{return Ok((GuardaTrecho::Indeterminado{ustr:id},caixas));}caixas+=1;
+            if base.fora_cilindro(l,h,r){continue;}
+            if base.fora_soma(delta(a,c),l,h,i128::from(USTR_DIAMETRO_PM/2))&&ns.iter().all(|&n|fora_frusto_por_projecoes(n,|coef|base.projecao(coef,off,l,h))){continue;}
+            let mid=std::array::from_fn::<_,3,_>(|i|l[i]+(h[i]-l[i])/2);
+            if let Some(p)=converter(mid)?{
+                if tubo.contem(p).map_err(ErroGuarda::Geometria)?{
+                    let(s,ps)=f.material(p,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
+                    if s==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro){return Ok((GuardaTrecho::ColisaoCertificada{ustr:id,voxel:p},caixas));}
+                    if l==h&&(s==OcupacaoCandidata::Indeterminado||ps.iter().any(|x|x.1==OcupacaoCandidata::Indeterminado)){pendente=Some(id);}
+                }
+            }
+            if l==h{continue;}
+            let k=(0..3).max_by(|&i,&j|((h[i]-l[i]).pow(2)*base.norma[j]).cmp(&((h[j]-l[j]).pow(2)*base.norma[i]))).unwrap();
+            let(mut he,mut ld)=(h,l);he[k]=mid[k];ld[k]=mid[k]+1;pilha.push((ld,h));pilha.push((l,he));
+        }
+    }
+    Ok((match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr},caixas))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
     use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas};
+    #[test]
+    fn s288_base_inteira_e_contorno_colinear(){
+        use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+        let a=Voxel::novo(0,0,0);let mut folhas=0;
+        for dx in -1..=1{for dy in -1..=1{for dz in -1..=1{if [dx,dy,dz]==[0;3]{continue;}
+            for k in [1,3,7]{
+                let b=a.deslocar(dx*k,dy*k,dz*k).unwrap();let base=BaseCilindro::nova(a,b).unwrap();
+                let n=base.e[0];let nn=base.norma[0];let r=3i128;
+                for x in -5i128..=5{for y in -5i128..=5{for z in -5i128..=5{
+                    let w=[x,y,z];let q=base.coord(w);assert_eq!(base.inversa(q),Some(w));
+                    let h=dot(w,n);let pp=nn*dot(w,w)-h*h;
+                    let dentro=h>=0&&h<=k as i128*nn&&pp<=r*r*nn;
+                    let trans=q[0]>=0&&q[0]<=k as i128*nn&&!base.fora_cilindro(q,q,r);
+                    assert_eq!(dentro,trans);folhas+=1;
+                }}}
+            }
+        }}}
+        println!("S288 {} centros em bases inteiras, equivalente à equação original",folhas);
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let p=Voxel::novo(-6034760966,6479171475,25553485);
+        for k in [1,10,100,1000,10000,100000,1000000]{
+            let q=p.deslocar(-k,-k,0).unwrap();let(a,n3)=guardar_passo_refinado(&ix,UtrdAuditiva::Esquerda,p,q,100_000).unwrap();
+            let(b,n2)=guardar_colinear_ortogonal(&ix,UtrdAuditiva::Esquerda,p,q,100_000).unwrap();
+            match(a,b){
+                (GuardaTrecho::LivreQuantoUstr,GuardaTrecho::ColisaoCertificada{..})|(GuardaTrecho::ColisaoCertificada{..},GuardaTrecho::LivreQuantoUstr)=>panic!("divergência"),
+                _=>{}
+            }
+            if let GuardaTrecho::ColisaoCertificada{ustr,voxel}=b{
+                assert!(TrechoUpro::novo(p,q,Espessura::inicial()).unwrap().contem(voxel).unwrap());
+                let f=ix.snapshot().forma(ustr).unwrap();let(s,ps)=f.material(voxel,USTR_FRONTEIRA_INICIAL).unwrap();assert!(s==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro));
+            }
+            println!("S288 k={} referência={:?} caixas={} base={:?} caixas={}",k,a,n3,b,n2);
+        }
+    }
     #[test]
     fn s272_subenvelopes_contra_guarda_de_materia(){
         use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};

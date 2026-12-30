@@ -1,0 +1,38 @@
+name: V21 S288 prova de cilindro colinear em base inteira ortogonal
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s288-base-ortogonal-colinear.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s288:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir hash e carregar snapshot da malha
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s288
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import os,hashlib,json,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          m=json.loads((h/'malha-regional-manifesto.json').read_text())
+          assert hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()==m['sha256']
+          PY
+          V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s288 -- --nocapture | tee evidencias-s288/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s288
+          path: evidencias-s288
+
+# Reexecução após corrigir lifetime no leitor estático.
+
+# Tipar explicitamente o vetor 3D do limite S250.
