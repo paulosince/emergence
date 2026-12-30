@@ -13,3 +13,5 @@ pub mod hardware_v18;
 
 #[cfg(test)]
 mod auditoria_v18;
+
+pub mod transdutor_candidato;
