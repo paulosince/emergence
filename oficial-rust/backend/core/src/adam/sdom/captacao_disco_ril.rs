@@ -89,12 +89,40 @@ fn limite_disco(em:PacoteDiscoUpro,c:Caixa)->Result<u128,ErroBuscaReceptor>{
     }Ok(melhor)
 }
 
+/// S243: limite inferior conjunto (não soma dois mínimos
+/// incompatíveis). Todo receptor de superfície tem raio r>=R-1pm
+/// pois seu exterior adjacente já não pertence ao soma. Se a
+/// distância fonte–centro é >= d0, então d_extracelular >= d0-r-1.
+/// Para d_extracelular<=2µm, a derivada do atraso difusivo em r
+/// tem módulo <=2*RAIO*25/48, menor que 50e6/3 fs/pm.
+/// Logo o limite contínuo é crescente em r após o menor raio
+/// admissível. Subtrair 1fs da soma dos tetos conserva o limite.
+fn limite_triangulo(d0:u128,rmin:u128)->Result<crate::Duracao,ErroBuscaReceptor>{
+    use crate::adam::pcrt::dispersao::{D_NUM_PM2_FS,D_DEN_PM2_FS};
+    let (vn,vd)=crate::espaco::influencia::VelocidadeLimite::SINAL_USTR.razao_pm_fs();
+    let (vn,vd)=(u128::from(vn),u128::from(vd));
+    if vd*6*D_NUM_PM2_FS<=vn*2*RAIO_OPERACIONAL_PM*D_DEN_PM2_FS{return Err(ErroBuscaReceptor::Capacidade);}
+    let r=rmin.max(d0.saturating_sub(1+RAIO_OPERACIONAL_PM));
+    let d=d0.saturating_sub(r).saturating_sub(1);
+    let tg=atraso_geometrico_quadrado(r.checked_mul(r).ok_or(ErroBuscaReceptor::Capacidade)?).map_err(ErroBuscaReceptor::Atraso)?;
+    let td=atraso_caracteristico(d*d).map_err(ErroBuscaReceptor::Dispersao)?.ok_or(ErroBuscaReceptor::Capacidade)?;
+    Ok(crate::Duracao::de_femtossegundos(tg.femtossegundos().checked_add(td.femtossegundos()).ok_or(ErroBuscaReceptor::Capacidade)?.saturating_sub(1)))
+}
+pub fn limite_global_soma(em:PacoteDiscoUpro,soma:Voxel)->Result<Instante,ErroBuscaReceptor>{
+    let c=Caixa::nova(soma,soma).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    let d2=limite_disco(em,c)?;
+    let teto=raiz_inteira_teto(d2);let d0=teto-u128::from(teto*teto>d2);
+    let rmin=(super::parametros::USTR_DIAMETRO_PM/2-1) as u128;
+    em.liberado.somar(limite_triangulo(d0,rmin)?).ok_or(ErroBuscaReceptor::Capacidade)
+}
+
 /// Ater-se a um receptor Ustr fisicamente localizado. Não eleger
 /// "o mais próximo" pela ordem de iteração nem por testemunhos
 /// esparsos. Se o orçamento não resolve o limite inferior, manter
 /// a pendência no relógio, não afirmar que o receptor não recebe.
 pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial])->Result<BuscaReceptor,ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
+    let limite_global=limite_global_soma(emissao,soma)?;
     let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
     let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
     let (l,h)=(xyz(busca.min()),xyz(busca.max()));let s=xyz(soma);
@@ -116,7 +144,7 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
         let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower);
         let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
         let t=emissao.liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
-        Ok(Some((t,q)))
+        Ok(Some((t.max(limite_global),q)))
     };
     let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(None::<ReceptorPotencial>,None::<Instante>,0);
     for &q in sementes{
@@ -152,6 +180,7 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
 /// Isso pesquisa TODA superfície do soma em 2D, sem varrer o volume.
 pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,semente:Option<FaceMaterial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
+    let limite_global=limite_global_soma(emissao,soma)?;
     let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
     let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
     let r=i128::from(super::parametros::USTR_DIAMETRO_PM/2);let r2=(r*r) as u128;
@@ -190,7 +219,7 @@ pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,i
         let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
         let t=emissao.liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
         let q=std::array::from_fn(|i|0i128.clamp(l[i],h[i]));
-        Ok(Some((t,q)))
+        Ok(Some((t.max(limite_global),q)))
     };
     for face in 0..6{
         let u=uv(face);let l=[lo[u[0]].max(-r),lo[u[1]].max(-r)];let h=[hi[u[0]].min(r),hi[u[1]].min(r)];
@@ -224,6 +253,25 @@ mod tests{
     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas,
         upro_avanco_tempo::DirecaoLocal,upro_geometria::Espessura,ustr_superficie_ril::testemunhos_superficies};
     #[test]
+    fn s243_bound_monotono_conservador(){
+        let mut casos=0;
+        for r0 in [3_999_999u128,4_000_000,7_000_000]{
+            for i in 0..257u128{
+                let r=r0+i*17_123;
+                for j in 0..29u128{
+                    let d=j*71_123;
+                    if d>RAIO_OPERACIONAL_PM{continue;}
+                    let a=atraso_geometrico_quadrado(r*r).unwrap().femtossegundos()+atraso_caracteristico(d*d).unwrap().unwrap().femtossegundos();
+                    for d0 in [r+d+1,(r+d+1).saturating_sub(779)]{
+                        assert!(limite_triangulo(d0,r0).unwrap().femtossegundos()<=a);
+                        casos+=1;
+                    }
+                }
+            }
+        }
+        println!("S243 {casos} atrasos compatíveis confrontados com limite conjunto, sem eleger receptor");
+    }
+    #[test]
     fn s237_receptor_real_observado_do_disco_s234(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
         let m=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
@@ -256,6 +304,9 @@ mod tests{
                 if let Some(x)=s.melhor{seed.push(x.recepcao.receptor);}
             }
             let r=buscar_soma(&m,disco,id,&[tubo],5000,100000,&seed).unwrap();ns+=1;
+            let limite=limite_global_soma(disco,m.snapshot().forma(id).unwrap().centro()).unwrap();
+            println!("S243 Ustr={} limite_global_fs={}",id,limite.femtossegundos());
+            if let Some(x)=r.melhor{assert!(limite<=x.soma_em);}
             if let Some(x)=r.melhor{candidatos+=1;println!("S237 Ustr={} soma_potencial_fs={} receptor={:?} fonte_minima={} mínimo_global_provado={} caixas={} limite_pendente={:?}",id,x.soma_em.femtossegundos(),x.recepcao.receptor,x.fonte_minima_provada,r.provada,r.caixas,r.menor_pendente);}
             if r.provada{provadas+=1;}else{pendentes+=1;}
         }
