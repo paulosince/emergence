@@ -48,6 +48,15 @@ impl RegistroPcrtLocal{
         }
         self.marcas.extend(delta);self.ultimo=Some(agora);Ok(out)
     }
+    /// Consulta somente a marca de identidade exata já presente
+    /// neste receptor físico e ainda vigente. Não consultar histórico
+    /// global para inventar intervalo anterior faltante.
+    pub fn marca_vigente(&self,id:IdentidadeMarca,agora:Instante)->Result<Option<MarcaLocal>,ErroGrupoLocal>{
+        if self.ultimo.is_some_and(|t|t>agora){return Err(ErroGrupoLocal::Causalidade);}
+        let Some(&m)=self.marcas.get(&id)else{return Ok(None);};
+        let fim=m.fonte.somar(VIDA_MARCA).ok_or(ErroGrupoLocal::Capacidade)?;
+        Ok((m.chegou<=agora&&agora<fim).then_some(m))
+    }
     /// Janelas maximais por fonte, APENAS nas marcas já recebidas nesta
     /// localidade e ainda válidas. Grupos podem se sobrepor; toda marca
     /// permanece com identidade, magnitude, fonte e chegada próprias.
