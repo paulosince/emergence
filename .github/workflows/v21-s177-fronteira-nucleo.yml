@@ -1,0 +1,28 @@
+name: V21 S177 fronteira pós-Cpro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s177-fronteira-nucleo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s177:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir primeira entrada geométrica de cada trajetória
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s177
+          V21_APROXIMACAO_TRACE="$PWD/evidencias-s177/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s177 -- --nocapture | tee evidencias-s177/debug.log
+          V21_APROXIMACAO_TRACE="$PWD/evidencias-s177/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s177 -- --nocapture | tee evidencias-s177/release.log
+          cmp evidencias-s177/debug.tsv evidencias-s177/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s177
+          path: evidencias-s177
