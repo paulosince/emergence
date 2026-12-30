@@ -36,6 +36,9 @@ fn persistencia(f:&FormaUstr,w:Voxel,d:DirecaoLocal,max:u64)->Result<u64,ErroBlo
 /// no próximo quantum. Retorna número de passos seguros (>=1)
 /// ou zero se nem o primeiro cilindro está certificado.
 pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64)->Result<u64,ErroBlocoLocal>{
+    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,false)
+}
+fn bloco_com_testemunha(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64,usar_2d:bool)->Result<u64,ErroBlocoLocal>{
     if max==0||max>1_000_000{return Err(ErroBlocoLocal::Limite);}
     let mut limite=max;
     for x in -1..=1{for y in -1..=1{for z in -1..=1{if [x,y,z]!=[0;3]{
@@ -44,7 +47,11 @@ pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,pr
         // enquanto a atual permanece permissiva (empate persistente).
         if angular(preferencia,d,atual).map_err(ErroBlocoLocal::Direcao)?!=Ordering::Greater{continue;}
         let q=d.ponto(p,1).map_err(ErroBlocoLocal::Avanco)?;
-        let (g,_)=guardar_passo_refinado(m,lado,p,q,max_caixas).map_err(ErroBlocoLocal::Guarda)?;
+        let (mut g,_)=guardar_passo_refinado(m,lado,p,q,max_caixas).map_err(ErroBlocoLocal::Guarda)?;
+        // S281: um testemunho material 2D pode provar o mesmo
+        // impedimento quando a busca 3D ainda não concluiu. Sua
+        // persistência convexa é verificada pela função normal.
+        if usar_2d&&matches!(g,GuardaTrecho::Indeterminado{..}){g=guardar_passo_primitivo_2d(m,lado,p,q,max_caixas).map_err(ErroBlocoLocal::Guarda)?.0;}
         let GuardaTrecho::ColisaoCertificada{ustr,voxel}=g else{
             // Pode ter sido bloqueada por material Upro numa guarda
             // mais ampla, mas este bloco NÃO prova isso. Só um passo.
@@ -128,6 +135,26 @@ mod tests{
         saidas_upro_cpro::SaidasUprosCandidatas,upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial},
         upro_direcao_local::{escolher_material_ou_manter,ChaveEmpate,EscolhaDirecao},upro_material_dinamico::MaterialUprosCandidato};
     use crate::adam::transducao::transdutor_candidato::OrigemTransdutiva;
+    #[test]
+    fn s281_testemunhas_de_contorno_2d(){
+        use super::super::upro_direcao_local::{escolher_ou_manter,Permissao};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let p=Voxel::novo(-6034760966,6479171475,25553485);
+        let d=DirecaoLocal::nova([-1,-1,0]).unwrap();let lado=UtrdAuditiva::Esquerda;
+        let a=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,false).unwrap();
+        let b=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,true).unwrap();
+        let ch=ChaveEmpate{semente:0x53444f4d,upro:1976,ramo:0,decisao:1};
+        let mut total=0;
+        for i in 0..b.min(32){let q=d.ponto(p,i).unwrap();
+            let x=escolher_ou_manter([0,-1,0],ch,Some(d),|c|{
+                let v=c.ponto(q,1).map_err(ErroDirecao::Avanco)?;
+                let g=guardar_passo_primitivo_2d(&ix,lado,q,v,100_000).map_err(ErroDirecao::Ustr)?.0;
+                Ok(match g{GuardaTrecho::LivreQuantoUstr=>Permissao::Livre,GuardaTrecho::ColisaoCertificada{..}=>Permissao::Impedida,_=>Permissao::Indeterminada})
+            }).unwrap();assert!(matches!(x,EscolhaDirecao::Escolhida{direcao,..} if direcao==d));total+=1;
+        }
+        println!("S281 prefixos do mesmo ponto real: testemunha original={} alternativa={} passos unitários conferidos={}",a,b,total);
+    }
     #[test]
     fn s264_primeiro_passo_do_bloco_usa_a_mesma_prova(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
