@@ -199,3 +199,6 @@ pub mod uint_volume_regional;
 
 /// S212: batching do contorno por testemunhas materiais persistentes.
 pub mod upro_bloco_contorno;
+
+/// S218: busca comprovada de volume livre perto da mediadora.
+pub mod uint_posicao_local;
