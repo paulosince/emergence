@@ -109,7 +109,7 @@ with (out/"referencia.bin").open("wb") as f:
 fc=coclea.centros();kernels=coclea.filtros();kappa=coclea._kappa()
 sos=coclea._SOS_FASE
 lf=np.log2(fc);rf=np.log2([500.,2000.,4000.])
-amax=np.interp(lf,rf,[20.,10.,0.]);atraso=np.interp(lf,rf,[0.,10.,0.]);incl=np.interp(lf,rf,[.7,.5,0.])
+amax=np.interp(lf,rf,[20.,10.,0.]);atraso=np.interp(lf,rf,[0.,10.,10.]);incl=np.interp(lf,rf,[.7,.5,0.])
 au,ad=np.exp(-1/(cena.REFL_SUBIDA*fs)),np.exp(-1/(cena.REFL_DESCIDA*fs))
 def hardware(f):
     f.write(b"V18FIL01")
