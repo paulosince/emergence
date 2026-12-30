@@ -18,3 +18,6 @@ pub mod busca_constitutiva;
 
 /// S222: aceite temporal e estabilidade segundo calibrações aprovadas.
 pub mod estabilidade;
+
+/// S223: feedback vinculado às incidências realmente consumidas.
+pub mod feedback_descarga;
