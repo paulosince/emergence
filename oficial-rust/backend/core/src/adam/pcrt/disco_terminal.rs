@@ -68,6 +68,9 @@ const FACES:[[i128;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 pub fn face_mais_proxima<F>(disco:DiscoTerminal,alvo:Voxel,max:u64,mut exposicao:F)->Result<BuscaFace,ErroDisco>
 where F:FnMut(FaceMaterial)->Result<Exposicao,ErroDisco>{
     let (l,h)=disco.limites()?;let n=disco.normal.componentes();let a=delta(disco.centro,alvo);
+    // Domínio explicitamente representável; cálculo que excederia
+    // capacidade não pode virar ausência de uma face.
+    if disco.raio2_pm2>400_000u128.pow(2)||a.iter().any(|x|x.unsigned_abs()>1_000_000_000_000_000_000){return Err(ErroDisco::Capacidade);}
     let mut fila=BinaryHeap::new();let mut caixas=0;let mut melhor=None::<FaceMinima>;let mut pendente=None::<u128>;
     let chave=|f:usize,l:[i128;3],h:[i128;3]|{
         let x=std::array::from_fn(|i|a[i]-FACES[f][i]);let p=proximo_plano(n,l,h,x)?;
