@@ -89,7 +89,7 @@ impl SnapshotMalhaCandidata{
         Ok(Self{centros,vizinhos,livres,pares,sem_testemunho:0})
     }
     pub fn quantidade(&self)->usize{self.centros.len()}
-    pub fn centros(&self)->impl Iterator<Item=(u64,Voxel)>+\'_ {self.centros.iter().enumerate().map(|(i,&p)|(i as u64,p))}
+    pub fn centros(&self)->impl Iterator<Item=(u64,Voxel)>+'_ {self.centros.iter().enumerate().map(|(i,&p)|(i as u64,p))}
     pub fn centro(&self,id:u64)->Option<Voxel>{self.centros.get(usize::try_from(id).ok()?).copied()}
     pub fn forma(&self,id:u64)->Result<FormaUstr,ErroSnapshot>{
         let c=self.centro(id).ok_or(ErroSnapshot::Identidade)?;let v=&self.vizinhos[id as usize];let mut ps=vec![];
