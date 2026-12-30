@@ -12,3 +12,6 @@ pub mod catalogo_sinais;
 
 /// S211: carta relacional RIL sobre marcas locais ainda vigentes.
 pub mod ril_marcas_locais;
+
+/// S214: busca constitutiva com prova de ausência e prazo separado.
+pub mod busca_constitutiva;
