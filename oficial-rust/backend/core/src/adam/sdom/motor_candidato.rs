@@ -6,21 +6,30 @@
 //! ponto de entrada. Dispersão não é convertida em chegada de Uint.
 use std::collections::BTreeMap;
 use crate::{Instante,tempo::agenda::{Agenda,ErroAgenda}};
+#[cfg(feature="certificacao-numerica")]
+use crate::adam::transducao::transdutor_certificado::{EmissaoUtrdCertificada,LoteUtrdCertificado};
 use super::{ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento as EventoUstr,RegistroEvento,ErroTransporte},
     uint_estado_candidato::{EstadoUintsCandidato,ErroEstado},integracao::{Arrival,Effect},
     ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum EventoMotor{
     Ustr(EventoUstr),
+    #[cfg(feature="certificacao-numerica")]
+    Utrd(EmissaoUtrdCertificada),
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
 #[derive(Debug)]
-pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>}
+pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
+    #[cfg(feature="certificacao-numerica")]
+    pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
+}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
+    #[cfg(feature="certificacao-numerica")]
+    utrd_instalada:bool,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -28,13 +37,26 @@ impl<'a> MotorCandidato<'a>{
     /// instalação explícita (não saltá-lo silenciosamente).
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
-        Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false})
+        Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
+            #[cfg(feature="certificacao-numerica")]
+            utrd_instalada:false,
+        })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
     pub fn entrada_ustr_candidata(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.ustrs.trilho(p).is_none(){return Err(ErroMotor::Ustr(ErroTransporte::NoAusente));}
         self.agenda.agendar(t,EventoMotor::Ustr(EventoUstr::EntradaPonta{p,s})).map_err(ErroMotor::Agenda)
+    }
+    /// Sessão transdutiva OFFLINE já certificada, a partir do repouso.
+    /// Uma única admissão; o relógio do Sdom passa a ordenar seus eventos.
+    /// Não é chegada Uint, nem repasse Upro; faltam ligação e material.
+    #[cfg(feature="certificacao-numerica")]
+    pub fn entrada_utrd_certificada(&mut self,lote:LoteUtrdCertificado)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
+        self.agenda.agendar_lote(lote.tomar_emissoes().into_iter().map(|e|(e.instante(),EventoMotor::Utrd(e))).collect()).map_err(ErroMotor::Agenda)?;
+        self.utrd_instalada=true;Ok(())
     }
     /// APENAS bancada: a origem/destino de incidência não é deduzida
     /// da agenda nem do território. A versão oficial deve entregar
@@ -51,12 +73,16 @@ impl<'a> MotorCandidato<'a>{
         let Some(lote)=self.agenda.abrir_proximo().map_err(ErroMotor::Agenda)?else{return Ok(None);};
         let t=lote.instante;
         let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
+        #[cfg(feature="certificacao-numerica")]
+        let mut utrd_na_fronteira=Vec::new();
         // Localidades com expiração/refratariedade neste instante entram
         // no mesmo lote das chegadas; wakes obsoletos não forçam integração.
         for id in self.uints.prazos_no(t){entradas.entry(id).or_default();}
         for e in lote.eventos{
             match e{
                 EventoMotor::Ustr(e)=>ue.push(e),
+                #[cfg(feature="certificacao-numerica")]
+                EventoMotor::Utrd(e)=>utrd_na_fronteira.push(e),
                 EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
                 EventoMotor::PrazoUint{uint}=>{
                     if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
@@ -74,7 +100,10 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
         let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
         let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
-        Ok(Some(LoteMotor{instante:t,ustr,uints}))
+        Ok(Some(LoteMotor{instante:t,ustr,uints,
+            #[cfg(feature="certificacao-numerica")]
+            utrd_na_fronteira,
+        }))
     }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
