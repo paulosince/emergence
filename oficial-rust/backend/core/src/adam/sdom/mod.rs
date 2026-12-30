@@ -71,3 +71,6 @@ pub mod uint_constituicao_candidata;
 
 /// S124: estado local de integração vinculado à constituição candidata, sem relógio próprio.
 pub mod uint_estado_candidato;
+
+/// S125: geometria candidata de Upro e espessura em raio² exato.
+pub mod upro_geometria;
