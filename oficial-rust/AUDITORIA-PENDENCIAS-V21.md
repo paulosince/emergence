@@ -113,3 +113,5 @@ S-96: uma ligação Ustr–Ustr funcional não é gatilho para nascimento interm
 **08h07 BRT — S-98:** os campos antigos, estendidos ao máximo antes do nascimento necessário em lacuna, acomodam-se depois em relação a C; somas fixos. Validar sequência causal, não apenas geometria final. A expansão que basta por si só deve terminar sem nascimento.
 
 **08h19 BRT:** bancada geométrica local S97/S98 concluída [2.034 casos](RESULTADO-USTR-LACUNA-RESIDUAL.md), com distinção entre cobertura inicial, expansão suficiente e lacuna residual. Não fechar integração. Questão 3/3: escala e densidade iniciais; candidata BCC passo42µm com jitter±0,5µm/eixo, ~27 mil/mm³ nos volumes inicializados, ainda não fixada. [Justificativa geométrica e NB](../docs/literatura-densidade-ustr-2026-12-30.md).
+
+**08h21 BRT — S-99:** referência BCC42µm, jitter±0,5µm/eixo aprovada como ponto de partida para comparar densidades. 3/3 decisões operacionais Ustr discutidas. Não confundir com 26 verificações integradas; implementar e validar geometrias, conexões, expansão, suporte e fronteiras numéricas em branch de auditoria; V21 oficial não iniciada.
