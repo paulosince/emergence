@@ -1,5 +1,8 @@
 # S94 — Subdivisão direcional: uma Ustr intermediária
 
+> **Correção de 30/12 — S-96:** Paulo identificou um cenário causal inválido: a existência de uma ligação A–B não justifica o nascimento de C entre elas. A interposição imposta nesta bancada (e ilustrada no vídeo) é apenas uma construção geométrica condicional, não uma regra de expansão da rede. Os resultados numéricos são preservados para auditoria; não validam nascimento, substituição de contatos ou necessidade operacional dos comprimentos. Uma expansão legítima deve decorrer de necessidade funcional independente (S-59), não do contato existente. Ver [log experimental](LOG-EXPERIMENTAL.md).
+
+
 [Run 52635189571](https://github.com/paulosince/emergence/actions/runs/52635189571), revisão 78f816035ca3134f3e1baa020e2b89b805b195da; ensaio em branch de auditoria. 13.638 candidatos independentes, não uma expansão cumulativa.
 
 ## Método
