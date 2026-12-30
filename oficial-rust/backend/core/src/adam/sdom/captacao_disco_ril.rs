@@ -389,11 +389,50 @@ impl CaptacaoInicialCertificada{
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroCertificarCaptacao{Busca(ErroCaptacaoRegional),Acesso(super::acesso_extracelular_temporal::ErroAcessoTemporal),Inconsistente}
+/// S273: o primeiro instante físico da estação existe exatamente,
+/// mas sua determinação pode permanecer em intervalo comprovado.
+/// O limite superior é um caminho TEMPORAL real, não um candidato
+/// geométrico. O limite inferior inclui toda superfície candidata.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(super) struct RecepcaoInicialComLimite{
+    pub ustr:u64,pub soma:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
+    pub testemunho:ReceptorPotencial,
+}
+pub(super) struct CaptacaoInicialComLimites{
+    pub emissao:PacoteDiscoUpro,pub upro:u64,pub recepcoes:Vec<RecepcaoInicialComLimite>
+}
 impl PesquisaCaptacaoInicial{
     pub(super) fn pesquisar(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
         emissao:PacoteDiscoUpro,upro:u64,refino:(u64,u64))->Result<Self,ErroCertificarCaptacao>{
         let buscas=captacoes_emissao_real_completa(m,mapa,emissao,upro,5000,100000,Some(refino)).map_err(ErroCertificarCaptacao::Busca)?;
         Ok(Self{emissao,upro,buscas})
+    }
+    /// Pesquisa curta com prova de cobertura de candidatos. Nenhum
+    /// candidato incerto fica omitido; confirmar_limites poderá
+    /// exigir refino antes de produzir o conjunto de estações.
+    pub(super) fn pesquisar_limites(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
+        emissao:PacoteDiscoUpro,upro:u64)->Result<Self,ErroCertificarCaptacao>{
+        let buscas=captacoes_emissao_real(m,mapa,emissao,upro,5000,100000).map_err(ErroCertificarCaptacao::Busca)?;
+        Ok(Self{emissao,upro,buscas})
+    }
+    pub(super) fn confirmar_limites(&self,m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,agora:Instante)
+        ->Result<Option<CaptacaoInicialComLimites>,ErroCertificarCaptacao>{
+        use super::acesso_extracelular_temporal::{certificar_temporal,AcessoTemporal};
+        use crate::adam::pcrt::intervalo_causal::IntervaloInstante;
+        let mut recepcoes=vec![];
+        for c in &self.buscas{
+            let Some(w)=c.busca.melhor else{
+                if c.busca.provada{continue;}else{return Ok(None);}
+            };
+            if w.recepcao.quantum_caracteristico>agora{return Ok(None);}
+            let r=certificar_temporal(m,mapa,w.recepcao.pacote,w.recepcao.receptor,agora,100000).map_err(ErroCertificarCaptacao::Acesso)?;
+            let AcessoTemporal::DiretoCertificado{chegada,..}=r else{return Ok(None);};
+            if chegada!=w.recepcao.quantum_caracteristico||chegada.somar(w.caminho.atraso)!=Some(w.soma_em){return Err(ErroCertificarCaptacao::Inconsistente);}
+            let lower=if c.busca.provada{w.soma_em}else{c.inferior};
+            let soma=IntervaloInstante::novo(lower,w.soma_em).map_err(|_|ErroCertificarCaptacao::Inconsistente)?;
+            recepcoes.push(RecepcaoInicialComLimite{ustr:c.ustr,soma,testemunho:w});
+        }
+        Ok(Some(CaptacaoInicialComLimites{emissao:self.emissao,upro:self.upro,recepcoes}))
     }
     pub(super) fn buscas(&self)->&[CaptacaoRegionalPendente]{&self.buscas}
     /// A mesma malha material fixa e o mesmo histórico monotônico.

@@ -517,6 +517,9 @@ mod tests{
             for _ in 0..2{assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),t);assert_eq!(motor.dispersoes_pendentes(),pend);assert!(!motor.bloqueado);}
             println!("S244 pacote real preservado, espera repetida não altera relógio nem bloqueia permanentemente");
         }
+        if std::env::var_os("V21_BASES_CAUSAIS_REAIS").is_some(){
+            let v=testemunho_spp.expect("precisa do SPP real");observar_bases_causais_reais(&mut motor,v);
+        }
         if std::env::var_os("V21_HORIZONTE_CAUSAL_REAL").is_some(){
             let v=testemunho_spp.expect("precisa do SPP real");
             observar_primeira_estacao_com_horizonte(&mut motor,v);
@@ -569,6 +572,48 @@ mod tests{
                 Ok(None)=>break,
             }
         }
+    }
+
+    /// S273: três SPPs reais, prova breve de TODOS receptores
+    /// possíveis e limites superiores testemunhados no histórico.
+    /// Admitir só a base simbólica (não o evento do Motor exato)
+    /// após comprovar qual estação existe; ordem invariável.
+    fn observar_bases_causais_reais(motor:&mut MotorCandidato<'_>,v:SppRegionalObservado){
+        use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
+        use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,EventoDependente,ProximoDependente};
+        motor.habilitar_horizonte_causal_inicial().unwrap();
+        let mut bases=AgendaDependente::nova();let mut index=0;let mut n=0u64;
+        while index<motor.dispersoes_pendentes().len(){
+            let pkt=motor.dispersoes_pendentes()[index];index+=1;
+            let Some(disco)=pkt.disco else{println!("S273 disco pendente");return;};
+            let p=PesquisaCaptacaoInicial::pesquisar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro).unwrap();
+            if p.buscas().iter().any(|c|c.busca.melhor.is_none()&&!c.busca.provada){println!("S273 receptor não resolvido");return;}
+            let t=p.buscas().iter().filter_map(|c|c.busca.melhor.map(|x|x.recepcao.quantum_caracteristico)).max();
+            if let Some(t)=t{
+                while motor.proximo_instante().is_some_and(|a|a<=t){
+                    let l=match motor.proximo(){Ok(Some(l))=>l,Err(ErroMotor::DispersaoPendente)=>{println!("S273 precisa refinar horizonte");return;},x=>panic!("{x:?}")};
+                    assert!(l.ustr.is_empty()&&l.uints.is_empty()&&l.pendencias_regionais.is_empty());
+                    assert!(l.horizonte_causal.is_some());
+                }
+                if motor.instante()<t{if motor.avancar_inativo_com_prova(t).is_err(){println!("S273 horizonte sem prova");return;}}
+            }
+            let Some(c)=p.confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),motor.instante()).unwrap()else{println!("S273 acesso temporal pendente");return;};
+            assert_eq!((c.emissao,c.upro),(disco,pkt.encontro.upro));
+            for w in c.recepcoes{
+                let id=BaseTemporal(n);bases.base(id,w.soma).unwrap();
+                let e=EventoDependente{id:n,tempo:TempoDependente{base:id,atraso:crate::Duracao::de_femtossegundos(0)},efeito:(pkt.sinal,w.ustr)};
+                bases.agendar(e).unwrap();n+=1;
+                println!("S273 emissão {:?}, Ustr {}, base certificada {:?}",pkt.sinal,w.ustr,w.soma);
+            }
+        }
+        assert_eq!(motor.dispersoes_pendentes().first(),Some(&v));
+        let mut ordem=vec![];
+        loop{match bases.proximo().unwrap(){
+            ProximoDependente::LoteProvado(v)=>{for x in &v{ordem.push(x.efeito);}bases.remover_lote_provado(&v).unwrap();},
+            ProximoDependente::Vazia=>break,
+            ProximoDependente::Refinar(ids)=>{println!("S273 refino requerido para {:?}",ids);break;}
+        }}
+        println!("S273 estações em ordem causal provada={:?}; bases={} sem timestamp escolhido no Motor",ordem,n);
     }
 
     /// S236: controle da primeira dispersão. Sem Uint e sem estação
