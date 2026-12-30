@@ -12,7 +12,8 @@ use crate::adam::transducao::{transdutor_candidato::LoteUtrdCandidato,origens_fi
 use super::{ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento as EventoUstr,RegistroEvento,ErroTransporte},
     uint_estado_candidato::{EstadoUintsCandidato,ErroEstado},integracao::{Arrival,Effect},
     ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal,
-    cpro_estado_candidato::{EstadoCproCandidato,ErroCpro,InicioCproCandidato,EncontroPonta}};
+    cpro_estado_candidato::{EstadoCproCandidato,ErroCpro,InicioCproCandidato,EncontroPonta,LugarPonta},
+    aproximacao_agenda_candidata::{PlanoAproximacaoVaziaCandidato,ErroPlanoAproximacao,MarcoAproximacao,RegistroAproximacao}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum EventoMotor{
     Ustr(EventoUstr),
@@ -22,6 +23,8 @@ pub enum EventoMotor{
     UtrdNaRaiz(EmissaoNaRaizCandidata),
     UtrdExecucao(EmissaoNaRaizExecucao),
     EncontroCpro(EncontroPonta),
+    MarcoAproximacao(MarcoAproximacao),
+    EncontroAproximacao(RegistroAproximacao),
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
@@ -32,17 +35,20 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     /// Eventos efetivos no quantum atual. Dentro da Cpro não gera
     /// entrega futura; chegada à saída não equivale a chegada Uint.
     pub cpro_encontros:Vec<EncontroPonta>,
+    pub aproximacao_marcos:Vec<MarcoAproximacao>,
+    pub aproximacao_encontros:Vec<RegistroAproximacao>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
     cpro:Option<EstadoCproCandidato>,
+    aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -51,7 +57,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,
+            utrd_instalada:false,cpro:None,aproximacao:None,
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -61,6 +67,13 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.cpro.is_some()||self.utrd_instalada||self.agenda.proximo().is_some()||self.instante()!=Instante::ZERO||cpro.quantidade()!=0{return Err(ErroMotor::CproJaInstalada);}
         self.cpro=Some(cpro);Ok(())
+    }
+    /// Controle S182: somente Sdom sem Ustr/Uint. A versão com
+    /// matéria glial exige detecção causal de obstáculos/destino.
+    pub fn instalar_aproximacao_vazia(&mut self,p:PlanoAproximacaoVaziaCandidato)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.aproximacao.is_some()||self.cpro.is_none()||self.utrd_instalada||self.agenda.proximo().is_some()||self.ustrs.quantidade_estacoes()!=0||self.uints.quantidade()!=0{return Err(ErroMotor::AproximacaoNaoVazia);}
+        self.aproximacao=Some(p);Ok(())
     }
     pub fn entrada_ustr_candidata(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
@@ -133,7 +146,7 @@ impl<'a> MotorCandidato<'a>{
         let Some(lote)=self.agenda.abrir_proximo().map_err(ErroMotor::Agenda)?else{return Ok(None);};
         let t=lote.instante;
         let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
-        let mut utrd_execucao=Vec::new();let mut cpro_encontros=Vec::new();
+        let mut utrd_execucao=Vec::new();let mut cpro_encontros=Vec::new();let mut aproximacao_marcos=vec![];let mut aproximacao_encontros=vec![];
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
         #[cfg(feature="certificacao-numerica")]
@@ -150,6 +163,8 @@ impl<'a> MotorCandidato<'a>{
                 EventoMotor::UtrdNaRaiz(e)=>utrd_nas_raizes.push(e),
                 EventoMotor::UtrdExecucao(e)=>utrd_execucao.push(e),
                 EventoMotor::EncontroCpro(e)=>{if e.instante!=t{return Err(ErroMotor::Cpro(ErroCpro::ForaDeOrdem));}cpro_encontros.push(e);},
+                EventoMotor::MarcoAproximacao(m)=>{if m.instante!=t{return Err(ErroMotor::AproximacaoNaoVazia);}aproximacao_marcos.push(m);},
+                EventoMotor::EncontroAproximacao(e)=>{if e.encontro.instante!=t{return Err(ErroMotor::AproximacaoNaoVazia);}aproximacao_encontros.push(e);},
                 EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
                 EventoMotor::PrazoUint{uint}=>{
                     if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
@@ -169,6 +184,21 @@ impl<'a> MotorCandidato<'a>{
             if e.instante<t{return Err(ErroMotor::Cpro(ErroCpro::ForaDeOrdem));}
             if e.instante>t{self.agenda.agendar(e.instante,EventoMotor::EncontroCpro(e)).map_err(ErroMotor::Agenda)?;}
         }}
+        if let Some(p)=self.aproximacao.as_ref(){
+            if self.ustrs.quantidade_estacoes()!=0||self.uints.quantidade()!=0{return Err(ErroMotor::AproximacaoNaoVazia);}
+            if let Some(c)=pc.as_ref(){for n in &c.inicios{
+                for m in p.marcos(n.origem,n.instante).map_err(ErroMotor::Aproximacao)?{
+                    self.agenda.agendar(m.instante,EventoMotor::MarcoAproximacao(m)).map_err(ErroMotor::Agenda)?;
+                }
+            }}
+            for &e in &cpro_encontros{
+                if e.lugar==LugarPonta::DentroCpro{continue;}
+                let u=self.cpro.as_ref().and_then(|c|c.estado(e.incidencia.origem)).ok_or(ErroMotor::Cpro(ErroCpro::Ausente))?;
+                let a=p.encontro(e,u.nascimento).map_err(ErroMotor::Aproximacao)?;
+                if a.encontro.instante==t{aproximacao_encontros.push(a);}
+                else{self.agenda.agendar(a.encontro.instante,EventoMotor::EncontroAproximacao(a)).map_err(ErroMotor::Agenda)?;}
+            }
+        }
         let pu=if ue.is_empty(){None}else{Some(self.ustrs.preparar(t,ue).map_err(ErroMotor::Ustr)?)};
         let lu:Vec<_>=entradas.into_iter().collect();
         let pi=if lu.is_empty(){None}else{Some(self.uints.preparar_lotes(t,&lu).map_err(ErroMotor::Uint)?)};
@@ -181,7 +211,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
