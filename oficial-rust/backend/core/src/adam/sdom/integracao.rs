@@ -57,7 +57,7 @@ enum LimiarLocal { Instrumental(Magnitude), ConstitutivoInicial { referencia:Mag
 
 #[derive(Debug)]
 pub struct Uint {
-    cfg: Config,
+    refractory:Tick,
     limiar:LimiarLocal,
     last: Option<Tick>,
     refractory_until: Option<Tick>,
@@ -70,11 +70,12 @@ impl Uint {
     /// initial_refractory_until é estado inicial explícito de ensaio/restauração,
     /// não inferência de nascimento nem autorização de restauração de indivíduo.
     pub fn new(cfg: Config, initial_refractory_until: Option<Tick>) -> Result<Self, Fault> {
-        if cfg.refractory == 0 {
-            return Err(Fault::ZeroRefractory);
-        }
+        Self::com_limiar(cfg.refractory,initial_refractory_until,LimiarLocal::Instrumental(cfg.threshold))
+    }
+    fn com_limiar(refractory:Tick,initial_refractory_until:Option<Tick>,limiar:LimiarLocal)->Result<Self,Fault>{
+        if refractory==0{return Err(Fault::ZeroRefractory);}
         Ok(Self {
-            cfg, limiar:LimiarLocal::Instrumental(cfg.threshold), last: None, refractory_until: initial_refractory_until,
+            refractory, limiar, last: None, refractory_until: initial_refractory_until,
             expiry: BTreeMap::new(), live_ids: HashSet::new(), sum: 0,
         })
     }
@@ -88,10 +89,7 @@ impl Uint {
     pub fn nova_inicial_constitutiva(referencia:Magnitude)->Result<Self,Fault>{
         use super::parametros::*;
         if referencia==0{return Err(Fault::ReferenciaConstitutivaZero);}
-        let cfg=Config{threshold:0,refractory:UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos()};
-        let mut u=Self::new(cfg,None)?;
-        u.limiar=LimiarLocal::ConstitutivoInicial{referencia};
-        Ok(u)
+        Self::com_limiar(UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos(),None,LimiarLocal::ConstitutivoInicial{referencia})
     }
     fn supera_limiar(&self,m:Magnitude)->bool{
         use super::parametros::{UINT_LIMIAR_INICIAL_NUM,UINT_LIMIAR_INICIAL_DEN};
@@ -144,7 +142,7 @@ impl Uint {
         let current_ref = if released { None } else { self.refractory_until };
         let fired = current_ref.is_none() && self.supera_limiar(integrated);
         let future_ref = if fired {
-            Some(t.checked_add(self.cfg.refractory).ok_or(Fault::Overflow)?)
+            Some(t.checked_add(self.refractory).ok_or(Fault::Overflow)?)
         } else { current_ref };
 
         // Aritmética e entradas já verificadas; nenhuma varredura das vivas.
