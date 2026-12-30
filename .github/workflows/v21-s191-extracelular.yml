@@ -1,0 +1,34 @@
+name: V21 S191 caminho extracelular direto
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s191-extracelular.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s191:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Certificar caminhos extracelulares dos testemunhos
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s191
+          V21_CERTIFICAR_ACESSO=1 V21_GUARDA_LOCAL_TRACE="$PWD/evidencias-s191/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s190 -- --nocapture | tee evidencias-s191/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s191
+          path: evidencias-s191
