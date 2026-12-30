@@ -80,3 +80,6 @@ pub mod upro_tempo;
 
 /// S127: consulta material candidata da Upro, com origem/ramo/trecho separados.
 pub mod upro_mapa_candidato;
+
+/// S128: consulta unificada das formas materiais candidatas, com domínio físico.
+pub mod ocupacao_candidata;
