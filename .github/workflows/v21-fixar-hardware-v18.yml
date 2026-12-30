@@ -1,0 +1,59 @@
+name: V21 preserva dados canonicos da referencia V18
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-fixar-hardware-v18.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  preservar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/v21-t25-influencia
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s132
+          run-id: 52762757794
+          github-token: ${{ github.token }}
+          path: ref-v18-canonica
+      - name: Verifica hashes e preserva exclusivamente dados de hardware
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,hashlib,json,shutil,struct
+          p=pathlib.Path("ref-v18-canonica")
+          d=pathlib.Path("oficial-rust/ensaios/transducao-v18-rust/hardware")
+          m=json.loads((p/"meta.json").read_text())
+          d.mkdir(parents=True,exist_ok=True)
+          for f,k in [("hardware-borda.bin","hardware_borda_sha256"),("hardware-coclea.bin","hardware_coclea_sha256")]:
+              b=(p/f).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==m[k]
+              if (d/f).exists(): assert (d/f).read_bytes()==b
+              else: (d/f).write_bytes(b)
+          # Prefixo do fixture é exatamente o hardware, seguido dos dados
+          # de pressão originais. Extrair somente estímulo (não comandos,
+          # emissões ou resposta esperada) e preservar o binário exato.
+          raw=(p/"filtro.bin").read_bytes()
+          h=(d/"hardware-coclea.bin").read_bytes()
+          assert raw.startswith(h)
+          offset=len(h)
+          ears,n=struct.unpack_from("<II",raw,offset)
+          assert (ears,n)==(2,7680)
+          stim=b"V18PRS01"+raw[offset:offset+8+8*ears*n]
+          if (d/"pressao-fixture.bin").exists():assert (d/"pressao-fixture.bin").read_bytes()==stim
+          else:(d/"pressao-fixture.bin").write_bytes(stim)
+          manifest={"origem_run":52762757794,"origem_artefato":18246420858,"origem_commit":"83619bd7ecbec50161229c44ae77ef37a4845ff2","criterio":"primeiro run com exportação corrigida; não selecionado por resultado de equivalência","hardware":{f:k for f,k in [(x,hashlib.sha256((d/x).read_bytes()).hexdigest()) for x in ["hardware-borda.bin","hardware-coclea.bin","pressao-fixture.bin"]]},"referencia":m["source"],"versoes_exportador":m["versions"],"escopo":"dados fixos candidatos para repetibilidade, não conclusão V21"}
+          (d/"manifesto.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          print(json.dumps(manifest,indent=2))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- oficial-rust/ensaios/transducao-v18-rust/hardware/
+          if ! git diff --cached --quiet; then
+            git commit -m "S140: preserva hardware e estímulo binários da primeira referência corrigida"
+            git push origin HEAD:refs/heads/auditoria/v21-t25-influencia
+          fi
