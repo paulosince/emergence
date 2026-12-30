@@ -1,0 +1,27 @@
+name: V21 S171 encontro com ponta móvel
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s171-ponta.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s171:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir encontro físico e independência de relógios
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s171
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s171 -- --nocapture | tee evidencias-s171/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s171 -- --nocapture | tee evidencias-s171/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s171
+          path: evidencias-s171
