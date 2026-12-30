@@ -4,19 +4,19 @@
 //! leitura não cria enlace nem altera dinâmica, e não re-sorteia.
 use std::{cell::RefCell,collections::BTreeMap};
 use crate::{Voxel,Duracao};
-use super::{malha_snapshot_ril::{SnapshotMalhaCandidata,ErroSnapshot},ustr_morfologia::{FormaUstr,Extremidade},
+use super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::{SnapshotMalhaCandidata,ErroSnapshot},ustr_morfologia::{FormaUstr,Extremidade},
     ustr_trilhos::PontaRef,ustr_transporte_candidato::{TrilhoMedido,RegraTempo},
     ustr_trilho_material::{certificar,ErroCertificado},ustr_tempo::{medir_segmento,MedidaSegmento,ErroAtraso},
     ustr_captacao_material::{certificar as certificar_captacao,ChegadaAoSomaCertificada,SuperficieUstr,ErroCaptacao}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroPlanoRegional{Snapshot(ErroSnapshot),Ausente,Incompativel,Trilho(ErroCertificado),Atraso(ErroAtraso),Captacao(ErroCaptacao)}
 fn tempo(m:MedidaSegmento,r:RegraTempo)->Duracao{match r{RegraTempo::TetoGeometricoDiretoFs=>m.atraso_geometrico_direto,RegraTempo::TetoPorPmS37=>m.atraso_geometrico_teto_pm}}
-pub struct PlanoRegionalCandidato{malha:SnapshotMalhaCandidata,regra:RegraTempo,cache:RefCell<BTreeMap<PontaRef,TrilhoMedido>>}
+pub struct PlanoRegionalCandidato{malha:MalhaRegionalIndexada,regra:RegraTempo,cache:RefCell<BTreeMap<PontaRef,TrilhoMedido>>}
 impl PlanoRegionalCandidato{
-    pub fn novo(malha:SnapshotMalhaCandidata,regra:RegraTempo)->Self{Self{malha,regra,cache:RefCell::new(BTreeMap::new())}}
-    pub fn quantidade(&self)->usize{self.malha.quantidade()}
-    pub fn existe(&self,id:u64)->bool{self.malha.centro(id).is_some()}
-    pub fn forma(&self,id:u64)->Result<FormaUstr,ErroPlanoRegional>{self.malha.forma(id).map_err(ErroPlanoRegional::Snapshot)}
+    pub fn novo(malha:SnapshotMalhaCandidata,regra:RegraTempo)->Self{Self{malha:MalhaRegionalIndexada::nova(malha),regra,cache:RefCell::new(BTreeMap::new())}}
+    pub fn quantidade(&self)->usize{self.malha.snapshot().quantidade()}
+    pub fn existe(&self,id:u64)->bool{self.malha.snapshot().centro(id).is_some()}
+    pub fn forma(&self,id:u64)->Result<FormaUstr,ErroPlanoRegional>{self.malha.snapshot().forma(id).map_err(ErroPlanoRegional::Snapshot)}
     pub fn pontas(&self,id:u64)->Result<Vec<PontaRef>,ErroPlanoRegional>{
         if !self.existe(id){return Err(ErroPlanoRegional::Ausente);}
         Ok((0..14).map(|p|PontaRef{ustr:id,prolongamento:p}).collect())
@@ -25,11 +25,11 @@ impl PlanoRegionalCandidato{
         if let Some(&t)=self.cache.borrow().get(&p){return Ok(t);}
         let f=self.forma(p.ustr)?;
         let ext=f.prolongamentos().iter().find(|x|x.id==p.prolongamento).ok_or(ErroPlanoRegional::Ausente)?.extremidade;
-        let j=self.malha.ligacao(p.ustr,p.prolongamento).map_err(ErroPlanoRegional::Snapshot)?;
+        let j=self.malha.snapshot().ligacao(p.ustr,p.prolongamento).map_err(ErroPlanoRegional::Snapshot)?;
         let (terminal,juncao)=match(ext,j){
             (Extremidade::Livre{ponta},None)=>(ponta,None),
             (Extremidade::ContatoCandidato{vizinho},Some(l))=>{
-                if self.malha.centro(l.b)!=Some(vizinho){return Err(ErroPlanoRegional::Incompativel);}
+                if self.malha.snapshot().centro(l.b)!=Some(vizinho){return Err(ErroPlanoRegional::Incompativel);}
                 let t=tempo(medir_segmento(l.va,l.vb).map_err(ErroPlanoRegional::Atraso)?,self.regra);
                 (l.va,Some((PontaRef{ustr:l.b,prolongamento:l.pb},t)))
             },
@@ -46,6 +46,7 @@ impl PlanoRegionalCandidato{
         let f=self.forma(id)?;let mut c=certificar_captacao(&f,p,parte).map_err(ErroPlanoRegional::Captacao)?;
         c.atraso=tempo(medir_segmento(c.receptor,c.soma).map_err(ErroPlanoRegional::Atraso)?,self.regra);Ok(c)
     }
+    pub fn material(&self)->&MalhaRegionalIndexada{&self.malha}
     pub fn cache_len(&self)->usize{self.cache.borrow().len()}
 }
 
@@ -63,7 +64,7 @@ mod tests{
     fn s194_superficie_e_revezamento_no_snapshot_real(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
         let snapshot=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
-        let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let c=carregar_fixture();
         let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
         let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
         let plano=PlanoRegionalCandidato::novo(snapshot,RegraTempo::TetoGeometricoDiretoFs);
@@ -75,19 +76,19 @@ mod tests{
             for _ in 0..100{
                 let f=FaceMaterial::nova(p,p.deslocar(0,sg,0).unwrap()).unwrap();
                 let pacote=PacotePlasticidade::novo(SinalPlasticidade::Propagacao(Ida{upro:faixa as u64,ramo:0,emissao:0}),Instante::ZERO,Instante::ZERO,1,f).unwrap();
-                let Ok(r)=testemunhos_superficies(&m,lado,pacote)else{break;};
+                let Ok(r)=testemunhos_superficies(plano.material(),lado,pacote)else{break;};
                 if !r.testemunhos.is_empty(){
                     for t in r.testemunhos{
                         let soma=matches!(t.parte,SuperficieUstr::Soma);
                         if testemunhos.iter().any(|(a,_)|*a==soma){continue;}
                         let tubo=TrechoUpro::novo(p.deslocar(0,-sg*3_000_000,0).unwrap(),p,Espessura::inicial()).unwrap();
-                        if matches!(certificar_direto(&m,lado,pacote.face,t.recepcao.receptor,&[tubo]).unwrap(),AcessoExtracelular::DiretoCertificado{..}){
+                        if matches!(certificar_direto(plano.material(),lado,pacote.face,t.recepcao.receptor,&[tubo]).unwrap(),AcessoExtracelular::DiretoCertificado{..}){
                             testemunhos.push((soma,t));
                         }
                     }if testemunhos.len()==2{break;}
                 }
                 let q=p.deslocar(0,sg*1_000_000,0).unwrap();
-                if !matches!(guardar_passo(&m,lado,p,q).unwrap(),GuardaTrecho::LivreQuantoUstr){break;}p=q;
+                if !matches!(guardar_passo(plano.material(),lado,p,q).unwrap(),GuardaTrecho::LivreQuantoUstr){break;}p=q;
             }
         }}
         println!("S194 tipos com acesso demonstrado: {:?}",testemunhos.iter().map(|(_,t)|t.parte).collect::<Vec<_>>());
