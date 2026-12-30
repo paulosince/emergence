@@ -143,6 +143,57 @@ pub fn primeiro_quantum_material(esc:EscalaAngular,k0:u64,k1:u64,e:Espessura,p:[
     }}
     Ok(Some(lo))
 }
+/// S303: cache de geometria intervalar de um prefixo e classificação
+/// de CAIXAS de centros. Se uma caixa cruza fronteira, subdividir.
+/// ApenasNovo exclui o disco inicial da NOVA matéria, sem abrir
+/// semi-espaço físico: disco compartilhado permanece ocupado.
+pub struct ArcoMaterialCert{c0:I,s0:I,ce:I,se:I,sg:I,r:I,raio2:I,dx:I,dy:I,vazio:bool}
+impl ArcoMaterialCert{
+    pub fn novo(esc:EscalaAngular,k0:u64,k1:u64,e:Espessura,elapsed:u128,total:u128,bits:u32)->Result<Self,ErroArcoCert>{
+        if total==0||elapsed>total{return Err(ErroArcoCert::Capacidade);}
+        let a=esc.tangente(k0).map_err(|_|ErroArcoCert::Angulo)?;let b=esc.tangente(k1).map_err(|_|ErroArcoCert::Angulo)?;
+        let arco=certificar_arco(esc,k0,k1,e,bits)?;
+        if arco.raiz!=ValidadeRaio::Livre{return Err(ErroArcoCert::Angulo);}
+        let c0=I::ex(rat(a.longitudinal,a.den));let s0=I::ex(rat(a.lateral,a.den));
+        let sg=I::ini(if k1>k0{1}else{-1});let r=I::limites(arco.raio);
+        let (ce,se)=if elapsed==0{(c0.clone(),s0.clone())}
+        else if elapsed==total{(I::ex(rat(b.longitudinal,b.den)),I::ex(rat(b.lateral,b.den)))}
+        else{let ang=I::limites(arco.delta_theta).mul(&I::ex(rat(elapsed,total)));let (sen,cos)=trig_prefixo(&ang,bits)?;
+            (c0.mul(&cos).sub(&sg.mul(&s0).mul(&sen)),s0.mul(&cos).soma(&sg.mul(&c0).mul(&sen)))};
+        let dx=sg.mul(&r).mul(&se.sub(&s0));let dy=sg.mul(&r).mul(&c0.sub(&ce));
+        Ok(Self{c0,s0,ce,se,sg,r,raio2:I::ex(Rational::from(rug::Integer::from(e.raio2_pm2()))),dx,dy,vazio:elapsed==0})
+    }
+    pub fn caixa_local(&self,lo:[i64;3],hi:[i64;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
+        if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroArcoCert::Capacidade);}
+        self.caixa_racional(lo.map(Rational::from),hi.map(Rational::from),apenas_novo)
+    }
+    /// Coordenadas locais exatas ou limites conservadores após
+    /// projeção de uma caixa 3D em plano oblíquo. Sem arredondar voxel.
+    pub fn caixa_racional(&self,lo:[Rational;3],hi:[Rational;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
+        if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroArcoCert::Capacidade);}
+        let u=I::limites((lo[0].clone(),hi[0].clone()));let v=I::limites((lo[1].clone(),hi[1].clone()));let w=I::limites((lo[2].clone(),hi[2].clone()));
+        let inicio=self.c0.mul(&u).soma(&self.s0.mul(&v));
+        if inicio.hi<0||apenas_novo&&inicio.hi<=0{return Ok(MateriaArco::Fora);}
+        if inicio.lo==0&&inicio.hi==0{
+            if apenas_novo{return Ok(MateriaArco::Fora);}
+            let norma=u.quadrado().soma(&v.quadrado()).soma(&w.quadrado());
+            return Ok(if norma.hi<=self.raio2.lo{MateriaArco::Dentro}else if norma.lo>self.raio2.hi{MateriaArco::Fora}else{MateriaArco::Refinar});
+        }
+        if self.vazio{return Ok(if inicio.lo>0||apenas_novo{MateriaArco::Fora}else{MateriaArco::Refinar});}
+        let fim=self.ce.mul(&u.sub(&self.dx)).soma(&self.se.mul(&v.sub(&self.dy)));
+        if fim.lo>0{return Ok(MateriaArco::Fora);}
+        let x=u.soma(&self.sg.mul(&self.r).mul(&self.s0));let y=v.sub(&self.sg.mul(&self.r).mul(&self.c0));
+        let s=x.quadrado().soma(&y.quadrado());let r2=self.r.quadrado();
+        let l=s.soma(&r2).soma(&w.quadrado()).sub(&self.raio2);
+        let dentro=if l.hi<=0{true}else{
+            let a=l.quadrado().sub(&I::ini(4).mul(&r2).mul(&s));
+            if l.lo>=0&&a.lo>0{return Ok(MateriaArco::Fora);}
+            a.hi<=0
+        };
+        let inicio_certo=if apenas_novo{inicio.lo>0}else{inicio.lo>=0};
+        if dentro&&inicio_certo&&fim.hi<=0{Ok(MateriaArco::Dentro)}else{Ok(MateriaArco::Refinar)}
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -172,6 +223,32 @@ mod tests{
             }
         }}}
         println!("S302 {} consultas de prefixos materiais aninhados; voxel {:?} nasce em {} fs, anterior fora e quantum dentro a 96/192 bits",ns,p,a);
+    }
+    #[test]
+    fn s303_caixas_de_materia_curva_nao_concedem_colisao(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let total=super::super::upro_crescimento_tempo::FS_PM_BASAL;
+        use MateriaArco::*;
+        let(mut n,mut fora,mut dentro,mut inconc)=(0,0,0,0);
+        for t in [0,total/2,total]{let a=ArcoMaterialCert::novo(esc,0,1,e,t,total,128).unwrap();
+            for x in [-2,-1,0,1,2]{for y in [-400001,-400000,-100000,0,100000,400000,400001]{for z in [-1,0,1]{
+                let l=[x,y,z];let h=[x+1,y+1,z+1];
+                for apenas in [false,true]{
+                    let cls=a.caixa_local(l,h,apenas).unwrap();
+                    match cls{Dentro=>dentro+=1,Fora=>fora+=1,Refinar=>inconc+=1}
+                    for i in l[0]..=h[0]{for j in l[1]..=h[1]{for k in l[2]..=h[2]{
+                        let mut ex=materia_prefixo(esc,0,1,e,[i,j,k],t,total,192).unwrap();
+                        if apenas&&i==0{ex=Fora;}
+                        if cls!=Refinar&&ex!=Refinar{assert_eq!(cls,ex);}
+                        let ponto=a.caixa_local([i,j,k],[i,j,k],apenas).unwrap();
+                        if ponto!=Refinar&&ex!=Refinar{assert_eq!(ponto,ex);}
+                        n+=1;
+                    }}}
+                }
+            }}}
+        }
+        assert!(fora>0&&inconc>0);
+        println!("S303 {} centros contra prova de caixas: {} fora, {} dentro, {} refinar; disco inicial não é nova matéria",n,fora,dentro,inconc);
     }
     #[test]
     fn s301_um_pm_e_raio_sem_inventar_posicao(){

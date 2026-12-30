@@ -1,0 +1,36 @@
+name: V21 S303 prova de caixas de centros da matéria curva
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s303-caixas-curvas.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s303:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Referência independente de raio por comprimento exato sem alterar runtime
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s303
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s303 -- --nocapture | tee evidencias-s303/auditoria.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s303
+          path: evidencias-s303
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.
