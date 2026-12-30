@@ -1,0 +1,55 @@
+name: V21 S157 permutação estática RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths:
+      - '.github/workflows/v21-s157-permutacao.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  s157:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Exportar referência e permutação estática
+        run: |
+          node oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs evidencias-s157
+          python3 oficial-rust/ensaios/transducao-v18-rust/exportar_corredores_ril.py evidencias-s157
+          python3 oficial-rust/ensaios/transducao-v18-rust/exportar_permutacao_ril.py evidencias-s157
+      - name: Provar que o índice não mudou a auditoria anterior
+        run: |
+          set -o pipefail
+          export V21_GUIAS_RIL_BIN="$PWD/evidencias-s157/corredores-candidatos.bin"
+          export V21_GUIAS_RIL_LEGADO=1
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s157/legado.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s155 -- --nocapture | tee evidencias-s157/legado.log
+      - name: Auditar a permutação integral em dois perfis
+        run: |
+          set -o pipefail
+          export V21_GUIAS_RIL_BIN="$PWD/evidencias-s157/corredores-permutados.bin"
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s157/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s155 -- --nocapture | tee evidencias-s157/debug.log
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s157/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s155 -- --nocapture | tee evidencias-s157/release.log
+          cmp evidencias-s157/debug.tsv evidencias-s157/release.tsv
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          for name in ('legado','release'):
+              rows=[l.split('\t') for l in Path('evidencias-s157/'+name+'.tsv').read_text().splitlines() if l.startswith('X\t')]
+              print(name,Counter(('fan' if int(r[3])<14 else 'distal','fan' if int(r[6])<14 else 'distal') for r in rows))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s157
+          path: evidencias-s157
