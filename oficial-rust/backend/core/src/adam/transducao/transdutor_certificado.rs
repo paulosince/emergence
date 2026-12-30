@@ -64,6 +64,38 @@ mod tests{
     use super::*;
     use crate::adam::transducao::{hardware_v18::Leitor,transdutor_candidato::TransdutorAuditivoCandidato};
     #[test]
+    fn s209_auditoria_independente_do_novo_relogio_amostral(){
+        let Ok(path)=std::env::var("V21_S209_AUDITORIA")else{return;};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let mut a=TransdutorAuditivoCandidato::novo_relogio_amostral(hw.clone(),b.clone()).unwrap();
+        let lote=a.processar(&p,&p,500000).unwrap();
+        let mut m=BTreeMap::<OrigemTransdutiva,Vec<Instante>>::new();
+        for e in lote.emissoes{m.entry(e.origem).or_default().push(e.instante_candidato);}
+        let r=TransdutorCertificado::novo(hw,b).unwrap().certificar(&p,&p,96,4096,500000).unwrap();
+        let mut cert=BTreeMap::<OrigemTransdutiva,Vec<Instante>>::new();for e in r.emissoes(){cert.entry(e.origem()).or_default().push(e.instante());}
+        let mut ids=std::collections::BTreeSet::new();ids.extend(m.keys().copied());ids.extend(cert.keys().copied());
+        let(mut faltam,mut sobram,mut dif,mut max)=(0usize,0usize,0usize,0u128);
+        let mut tab=String::from("lado\tfaixa\tponto\tordinal\texecucao_fs\tcertificado_fs\n");use std::fmt::Write;
+        for o in ids{
+            let a=m.entry(o).or_default();let b=cert.entry(o).or_default();a.sort_unstable();b.sort_unstable();
+            faltam+=b.len().saturating_sub(a.len());sobram+=a.len().saturating_sub(b.len());
+            for i in 0..a.len().max(b.len()){
+                if a.get(i)!=b.get(i){
+                    if let (Some(a),Some(b))=(a.get(i),b.get(i)){dif+=1;max=max.max(a.femtossegundos().abs_diff(b.femtossegundos()));}
+                    let fs=|x:Option<&Instante>|x.map_or("-".into(),|t|t.femtossegundos().to_string());
+                    writeln!(tab,"{:?}\t{}\t{}\t{}\t{}\t{}",o.utrd,o.faixa,o.ponto,i,fs(a.get(i)),fs(b.get(i))).unwrap();
+                }
+            }
+        }
+        std::fs::write(path,tab).unwrap();
+        println!("S209 execução_amostral={} certificado={} faltam={} sobram={} diferencas_fs={} max_fs={} (auditoria, não valida rodada)",m.values().map(Vec::len).sum::<usize>(),r.emissoes().len(),faltam,sobram,dif,max);
+    }
+    #[test]
     fn s164_certificar_trilha_de_execucao_congelada_offline(){
         let Ok(trace)=std::env::var("V21_EXECUCAO_UTRD_TRACE")else{return;};
         use crate::adam::transducao::origens_fisicas::CatalogoRaizesCandidato;
