@@ -110,6 +110,20 @@ pub(crate) fn raiz_inteira_teto(x:u128)->u128{
     let r=raiz_inteira(x);
     r+u128::from(r*r!=x)
 }
+
+/// Régua refinada por resto inteiro. Retorna [floor,ceil] de raiz(x)*2^b
+/// sem construir x*2^(2b). Falha de capacidade não vira medida.
+pub(crate) fn raiz_limites_escalada(x:u128,bits:u32)->Option<(u128,u128)>{
+    let mut r=raiz_inteira(x);let mut rem=x-r*r;
+    for _ in 0..bits{
+        rem=rem.checked_mul(4)?;r=r.checked_mul(2)?;
+        let candidato=r.checked_mul(2)?.checked_add(1)?;
+        if rem>=candidato{r=r.checked_add(1)?;rem-=candidato;}
+    }
+    let hi=r.checked_add(u128::from(rem>0))?;
+    Some((r,hi))
+}
+
 impl DistanciaEntreVoxels{
     pub fn medir(a:crate::Voxel,b:crate::Voxel)->Option<Self>{
         let d=[i128::from(a.x)-i128::from(b.x),i128::from(a.y)-i128::from(b.y),i128::from(a.z)-i128::from(b.z)].map(|v|v.unsigned_abs());
