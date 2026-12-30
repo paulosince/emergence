@@ -118,6 +118,29 @@ mod testes{
     use super::*;
     use crate::adam::transducao::hardware_v18::Leitor;
     #[test]
+    fn s193_silencio_exato_vs_bloco_literal_e_salto_de_horas(){
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let mut a=TransdutorAuditivoCandidato::novo(hw.clone(),b.clone()).unwrap();let mut refe=TransdutorAuditivoCandidato::novo(hw,b).unwrap();
+        assert_eq!(a.processar(&p,&p,500000).unwrap().emissoes,refe.processar(&p,&p,500000).unwrap().emissoes);
+        let curto=4*48000u64;let passo=4096usize;
+        let x=a.silencio_com_salto_exato(curto,passo,curto,500000).unwrap();
+        assert_eq!(x.lote.fim_amostras-x.lote.inicio_amostras,curto);
+        let mut es=vec![];let mut rest=curto;
+        while rest>0{let n=rest.min(passo as u64);let z=[vec![0.;n as usize],vec![0.;n as usize]];es.extend(refe.processar(&z,&z,500000).unwrap().emissoes);rest-=n;}
+        assert_eq!(es,x.lote.emissoes);assert_eq!(refe.proxima_amostra,a.proxima_amostra);assert_eq!(refe.estado_acustico_bits(),a.estado_acustico_bits());
+        assert_eq!(a.processar(&p,&p,500000).unwrap().emissoes,refe.processar(&p,&p,500000).unwrap().emissoes);
+        let longo=8*3600*48000u64;let y=a.silencio_com_salto_exato(longo,passo,30*48000,500000).unwrap();
+        println!("S193 curto={} saltadas={} período={:?} eventos={} longo_processadas={} saltadas={} período={:?} eventos={} fim_amostras={}",curto,x.saltadas,x.periodo_comprovado,x.lote.emissoes.len(),y.processadas,y.saltadas,y.periodo_comprovado,y.lote.emissoes.len(),y.lote.fim_amostras);
+        if y.saltadas>0{assert_eq!(y.lote.fim_amostras-y.lote.inicio_amostras,longo);let e=a.processar(&p,&p,500000).unwrap();
+            println!("S193 estímulo após 8h sem reset, emissões={} início_amostras={}",e.emissoes.len(),e.inicio_amostras);assert!(!e.emissoes.is_empty());}
+        // Se a busca não demonstrar ciclo, o gap não é saltado.
+    }
+    #[test]
     fn lote_bruto_com_origem_fisica_tipificada(){
         let (Ok(fp),Ok(bp))=(std::env::var("V18_FILTRO_REFERENCIA"),std::env::var("V18_HARDWARE_BORDA"))else{return;};
         let dados=std::fs::read(fp).unwrap();let mut l=Leitor::novo(&dados);
