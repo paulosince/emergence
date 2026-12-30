@@ -1,0 +1,29 @@
+name: V21 S187 snapshot material de toda a malha regional
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s187-malha-snapshot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s187:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Certificar reciprocidade, material, face e trilho de todos os pares
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s187
+          V21_MALHA_SNAPSHOT="$PWD/evidencias-s187/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s187 -- --nocapture | tee evidencias-s187/release.log
+          sha256sum evidencias-s187/malha-regional.bin > evidencias-s187/sha256.txt
+          gzip -n evidencias-s187/malha-regional.bin
+          sha256sum evidencias-s187/malha-regional.bin.gz >> evidencias-s187/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s187
+          path: evidencias-s187
