@@ -26,3 +26,6 @@ pub mod utrd_certificada;
 pub mod fir_certificada;
 #[cfg(feature = "certificacao-numerica")]
 pub mod coclea_certificada;
+
+#[cfg(feature = "certificacao-numerica")]
+pub mod transdutor_certificado;
