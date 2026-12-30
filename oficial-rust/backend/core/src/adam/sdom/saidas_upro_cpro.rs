@@ -14,6 +14,47 @@ pub enum ErroSaidaUpro{Capacidade,Configuracao(ErroConfiguracaoRil),Duplicada,Au
 pub struct SaidaUproPotencial{
     pub origem:OrigemTransdutiva,pub porta:PortaCandidata,pub saida_local_cabeca:Voxel,
 }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum AssociacaoSaidas{Lexicografica,CustoQuadratico}
+/// S167: associação geométrica ótima raiz→offset de seção. A
+/// translação comum da seção não altera o ótimo. Potenciais duais
+/// inteiros e complementaridade certificam o mínimo global, não a
+/// ausência de colisão no fan. Empates são determinísticos.
+fn associar_custo_quadratico(raizes:&[(i64,i64)],slots:&[(i64,i64)])->Result<Vec<usize>,ErroSaidaUpro>{
+    let n=raizes.len();if n==0||n!=slots.len(){return Err(ErroSaidaUpro::Capacidade);}
+    let base=raizes[0];let mut c=vec![vec![0i128;n];n];
+    for (i,&(x,z)) in raizes.iter().enumerate(){for (j,&(a,b)) in slots.iter().enumerate(){
+        let dx=i128::from(x)-i128::from(base.0)-i128::from(a);
+        let dz=i128::from(z)-i128::from(base.1)-i128::from(b);
+        c[i][j]=dx.checked_mul(dx).and_then(|v|v.checked_add(dz.checked_mul(dz)?)).ok_or(ErroSaidaUpro::Capacidade)?;
+    }}
+    let(mut u,mut v)=(vec![0i128;n+1],vec![0i128;n+1]);
+    let(mut p,mut way)=(vec![0usize;n+1],vec![0usize;n+1]);
+    for i in 1..=n{
+        p[0]=i;let mut j0=0;let mut min=vec![i128::MAX;n+1];let mut used=vec![false;n+1];
+        loop{
+            used[j0]=true;let i0=p[j0];let mut delta=i128::MAX;let mut j1=0;
+            for j in 1..=n{if !used[j]{
+                let cur=c[i0-1][j-1].checked_sub(u[i0]).and_then(|x|x.checked_sub(v[j])).ok_or(ErroSaidaUpro::Capacidade)?;
+                if cur<min[j]{min[j]=cur;way[j]=j0;}
+                if min[j]<delta{delta=min[j];j1=j;}
+            }}
+            if j1==0||delta<0{return Err(ErroSaidaUpro::Capacidade);}
+            for j in 0..=n{
+                if used[j]{u[p[j]]=u[p[j]].checked_add(delta).ok_or(ErroSaidaUpro::Capacidade)?;v[j]=v[j].checked_sub(delta).ok_or(ErroSaidaUpro::Capacidade)?;}
+                else{min[j]=min[j].checked_sub(delta).ok_or(ErroSaidaUpro::Capacidade)?;}
+            }
+            j0=j1;if p[j0]==0{break;}
+        }
+        loop{let j1=way[j0];p[j0]=p[j1];j0=j1;if j0==0{break;}}
+    }
+    let mut a=vec![usize::MAX;n];for j in 1..=n{if p[j]==0||a[p[j]-1]!=usize::MAX{return Err(ErroSaidaUpro::Capacidade);}a[p[j]-1]=j-1;}
+    // Certificado primal-dual em TODOS os pares de custos.
+    for i in 0..n{for j in 0..n{
+        let d=u[i+1].checked_add(v[j+1]).ok_or(ErroSaidaUpro::Capacidade)?;
+        if d>c[i][j]||j==a[i]&&d!=c[i][j]{return Err(ErroSaidaUpro::Capacidade);}
+    }}Ok(a)
+}
 #[derive(Clone,Debug)]
 pub struct SaidasUprosCandidatas{por_origem:BTreeMap<OrigemTransdutiva,SaidaUproPotencial>}
 /// Lattice triangular para empacotamento geométrico de seção, com
@@ -57,6 +98,9 @@ impl SaidasUprosCandidatas{
     /// Passo geométrico candidato por faixa, derivado da separação ao
     /// longo da trajetória, não de intensidade ou reconhecimento.
     pub fn novo_com_passos(c:&ConfiguracaoRilCandidata,passos:&BTreeMap<(UtrdAuditiva,u8),i64>)->Result<Self,ErroSaidaUpro>{
+        Self::novo_com_associacao(c,passos,AssociacaoSaidas::Lexicografica)
+    }
+    pub fn novo_com_associacao(c:&ConfiguracaoRilCandidata,passos:&BTreeMap<(UtrdAuditiva,u8),i64>,associacao:AssociacaoSaidas)->Result<Self,ErroSaidaUpro>{
         let mut grupos:BTreeMap<(UtrdAuditiva,u8),Vec<_>>=BTreeMap::new();
         for r in c.raizes().iter(){grupos.entry((r.origem.utrd,r.origem.faixa)).or_default().push(r);}
         let mut por_origem=BTreeMap::new();let mut centros=BTreeSet::new();
@@ -66,6 +110,13 @@ impl SaidasUprosCandidatas{
             // espacial, com o restante da posição desempata.
             rs.sort_by_key(|r|(r.local_cabeca.x,r.local_cabeca.z,r.local_cabeca.y));
             let n=rs.len();let s=slots(n,passos.get(&(lado,faixa)).copied().unwrap_or(UPRO_DIAMETRO_INICIAL_PM+1))?;
+            let s=match associacao{
+                AssociacaoSaidas::Lexicografica=>s,
+                AssociacaoSaidas::CustoQuadratico=>{
+                    let p=rs.iter().map(|r|(r.local_cabeca.x,r.local_cabeca.z)).collect::<Vec<_>>();
+                    associar_custo_quadratico(&p,&s)?.into_iter().map(|j|s[j]).collect()
+                }
+            };
             for (r,(x,z))in rs.into_iter().zip(s){
                 let e=c.extremos_potenciais(r.origem).map_err(ErroSaidaUpro::Configuracao)?;
                 if e.porta.utrd!=lado||e.porta.faixa!=faixa{return Err(ErroSaidaUpro::Ausente);}
