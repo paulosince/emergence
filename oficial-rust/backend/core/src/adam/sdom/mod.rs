@@ -121,3 +121,6 @@ pub mod corredores_ril;
 
 /// S156: geometria inicial candidata Ustr consultável em vizinhança local.
 pub mod malha_inicial_ril;
+
+/// S158: testemunhos de trilhos em vizinhanças reais do catálogo RIL.
+pub mod malha_contatos_ril;
