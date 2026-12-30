@@ -211,3 +211,6 @@ pub mod upro_avancos_ativos;
 
 /// S227: crescimento primário regional por agenda e prefixos causais.
 pub mod crescimento_regional_candidato;
+
+/// S232: disco terminal Ustr em voxels materiais e faces expostas.
+pub mod ustr_disco_terminal;
