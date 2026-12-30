@@ -77,3 +77,6 @@ pub mod upro_geometria;
 
 /// S126: atraso candidato da trajetória geométrica Upro, sem float.
 pub mod upro_tempo;
+
+/// S127: consulta material candidata da Upro, com origem/ramo/trecho separados.
+pub mod upro_mapa_candidato;
