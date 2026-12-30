@@ -115,24 +115,32 @@ impl MalhaInicialCandidata{
     /// reivindicar p (raio máximo 25µm). Não inferir ocupação da área
     /// territorial. Consultar forma e material efetivo em seguida.
     pub fn centros_locais(&self,lado:UtrdAuditiva,p:Voxel)->Result<Vec<CentroInicial>,ErroMalha>{
-        self.centros_locais_impl(lado,p,false)
+        self.centros_locais_impl(lado,p,USTR_CREATION_RADIUS_PM,false)
     }
     /// Consulta para decisão material: uma fronteira pendente dentro do
     /// envelope físico impede declarar exclusividade ou espaço livre.
     pub fn centros_locais_para_material(&self,lado:UtrdAuditiva,p:Voxel)->Result<Vec<CentroInicial>,ErroMalha>{
-        self.centros_locais_impl(lado,p,true)
+        self.centros_locais_impl(lado,p,USTR_CREATION_RADIUS_PM,true)
     }
-    fn centros_locais_impl(&self,lado:UtrdAuditiva,p:Voxel,verificar_pendentes:bool)->Result<Vec<CentroInicial>,ErroMalha>{
+    /// Busca conservadora de centros cujas formas podem tocar uma
+    /// esfera material de raio dado. O alcance não é ownership.
+    pub fn centros_locais_para_esfera(&self,lado:UtrdAuditiva,p:Voxel,raio:i64)->Result<Vec<CentroInicial>,ErroMalha>{
+        let r=USTR_CREATION_RADIUS_PM.checked_add(raio).ok_or(ErroMalha::Capacidade)?;
+        if raio<0||r>USTR_INITIAL_BCC_STEP_PM{return Err(ErroMalha::Capacidade);}
+        self.centros_locais_impl(lado,p,r,true)
+    }
+    fn centros_locais_impl(&self,lado:UtrdAuditiva,p:Voxel,raio:i64,verificar_pendentes:bool)->Result<Vec<CentroInicial>,ErroMalha>{
         let o=self.origens[Self::ear(lado)];let a=i128::from(USTR_INITIAL_BCC_STEP_PM);
         let base=[(i128::from(p.x)-i128::from(o.x)).div_euclid(a),(i128::from(p.y)-i128::from(o.y)).div_euclid(a),(i128::from(p.z)-i128::from(o.z)).div_euclid(a)];
         let ix=|v:i128|i64::try_from(v).map_err(|_|ErroMalha::Capacidade);
-        let mut out=Vec::new();
+        let mut out=Vec::new();let r2=i128::from(raio)*i128::from(raio);
+        let dentro=|v:Voxel|{let d=[i128::from(v.x)-i128::from(p.x),i128::from(v.y)-i128::from(p.y),i128::from(v.z)-i128::from(p.z)];d.iter().all(|x|x.abs()<=i128::from(raio))&&d.iter().map(|x|x*x).sum::<i128>()<=r2};
         for x in -2..=2{for y in -2..=2{for z in -2..=2{for corpo in [false,true]{
             let k=ChaveUstrInicial{lado,sitio:SitioBcc{x:ix(base[0]+x)?,y:ix(base[1]+y)?,z:ix(base[2]+z)?,corpo}};
-            if let Some(u)=self.centros.get(&k){if dentro_alcance_maximo(u.centro,p){out.push(*u);}}
+            if let Some(u)=self.centros.get(&k){if dentro(u.centro){out.push(*u);}}
             if verificar_pendentes&&self.pendentes_chaves.contains(&k){
                 let u=amostrar(o,k.sitio,self.seeds[Self::ear(lado)]).map_err(ErroMalha::Referencia)?;
-                if dentro_alcance_maximo(u.centro,p){return Err(ErroMalha::FronteiraPendente);}
+                if dentro(u.centro){return Err(ErroMalha::FronteiraPendente);}
             }
         }}}}
         out.sort_by_key(|u|u.id);Ok(out)
