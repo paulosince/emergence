@@ -53,3 +53,6 @@ pub mod ustr_territorio_inicial;
 
 /// S117: percurso candidato de sinal no relógio comum, estações e trilhos.
 pub mod ustr_transporte_candidato;
+
+/// S118: ownership candidato de Uints, separado de ocupação e nascimento.
+pub mod ustr_ownership;
