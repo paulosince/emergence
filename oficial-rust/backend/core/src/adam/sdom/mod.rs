@@ -217,3 +217,6 @@ pub mod ustr_disco_terminal;
 
 /// S235: testemunho de acesso extracelular no tempo de crescimento.
 pub mod acesso_extracelular_temporal;
+
+/// S237: busca inteira de receptores a partir do disco emissor.
+pub mod captacao_disco_ril;
