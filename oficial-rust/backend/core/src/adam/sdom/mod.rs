@@ -175,3 +175,6 @@ pub mod malha_snapshot_indice;
 
 /// S200: consulta material dos segmentos de Upro efetivos.
 pub mod upro_material_dinamico;
+
+/// S201: relógio cumulativo de avanço local efetivamente guardado.
+pub mod upro_avanco_tempo;
