@@ -26,3 +26,6 @@ pub mod ustr_ocupacao;
 
 /// S104: rede material candidata e consulta de testemunhos, sem registrar enlace.
 pub mod ustr_material_rede;
+
+/// S106: registro explícito de enlaces no modelo candidato estático.
+pub mod ustr_enlaces_candidatos;
