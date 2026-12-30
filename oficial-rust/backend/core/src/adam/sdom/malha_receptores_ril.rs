@@ -81,7 +81,7 @@ mod tests{
     use crate::{Instante,adam::{transducao::transdutor_candidato::OrigemTransdutiva,pcrt::dispersao::SinalPlasticidade,sdom::ustr_encaminhamento::Ida}};
     #[test]
     fn s185_superficies_receptoras_reais_na_fronteira_potencial(){
-        let c=carregar_fixture();let m=MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let c=carregar_fixture();let m=if std::env::var_os("V21_MALHA_REGIONAL").is_some(){MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap()}else{MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap()};
         let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
         let s=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
         let mut total=0;let(mut faces,mut discos,mut com_receptor,mut fronteiras,mut conflito_fonte)=(0,0,0,0,0);
