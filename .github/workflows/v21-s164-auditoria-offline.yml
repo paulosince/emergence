@@ -1,0 +1,46 @@
+name: V21 S164 auditoria offline da execução
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s164-auditoria-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s164:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s163
+          path: entrada-s164
+          run-id: 52792452786
+          github-token: ${{ github.token }}
+      - name: Verificar trilha original e parâmetros congelados
+        run: |
+          sha256sum -c entrada-s164/sha256.txt --ignore-missing
+          echo '050e12d15e38dec3cbfc7aea9bfddb9bde8cb7023442d374d40bbbf413a887df  entrada-s164/release.tsv' | sha256sum -c -
+      - name: Referência independente com precisão certificada sob demanda
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s164
+          V21_EXECUCAO_UTRD_TRACE="$PWD/entrada-s164/release.tsv" V21_AUDITORIA_DIFF="$PWD/evidencias-s164/divergencias.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s164 -- --nocapture | tee evidencias-s164/certificacao.log
+          sha256sum entrada-s164/release.tsv evidencias-s164/divergencias.tsv | tee evidencias-s164/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s164
+          path: evidencias-s164
