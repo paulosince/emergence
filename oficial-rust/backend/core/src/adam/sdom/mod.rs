@@ -109,3 +109,6 @@ pub mod sementes_ril;
 
 /// S152: saídas potenciais individuais no corredor Cpro.
 pub mod saidas_upro_cpro;
+
+/// S153: relógios separados de crescimento Cpro e condução Upro.
+pub mod crescimento_guiado_cpro;
