@@ -1,0 +1,27 @@
+name: V21 S183 grupos hebbianos locais PCRT
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s183-grupos-pcrt.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s183:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir multi-origens, janela, marcas e ordem de recepção
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s183
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s183 -- --nocapture | tee evidencias-s183/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s183 -- --nocapture | tee evidencias-s183/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s183
+          path: evidencias-s183
