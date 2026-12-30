@@ -33,6 +33,13 @@ impl AvancoLocalGuardado{
         let v=VelocidadeLimite::nova(1,u64::try_from(fs_pm).map_err(|_|ErroAvanco::Capacidade)?).map_err(|_|ErroAvanco::Capacidade)?;
         let a=Self{origem,direcao,passos,epoca,crescimento,conducao,v};a.nascimento(passos)?;a.direcao.ponto(origem,passos)?;Ok(a)
     }
+    pub fn inicio(&self)->Result<Instante,ErroAvanco>{self.nascimento(0)}
+    pub fn fim(&self)->Result<Instante,ErroAvanco>{self.nascimento(self.passos)}
+    pub fn origem(&self)->Voxel{self.origem}
+    pub fn posicao(&self,k:u64)->Result<Voxel,ErroAvanco>{
+        if k>self.passos{return Err(ErroAvanco::Direcao);}
+        self.direcao.ponto(self.origem,k)
+    }
     pub fn nascimento(&self,k:u64)->Result<Instante,ErroAvanco>{
         if k>self.passos{return Err(ErroAvanco::Direcao);}
         let d=self.crescimento.atraso_com(&[self.direcao.quadrado(k)?],self.v).map_err(ErroAvanco::Tempo)?.duracao;
