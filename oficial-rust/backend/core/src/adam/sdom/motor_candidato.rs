@@ -133,13 +133,13 @@ mod tests{
             rastros.extend(l.ustr);efeitos.extend(l.uints.into_iter().map(|(_,e)|e));
         }
         assert!(simultaneo);assert_eq!(rastros,expectativa);
-        // Isolar referência de integração local, mantendo a MESMA ordem
-        // canônica de entrada para comparações de registros (simultaneidade
-        // não depende dessa ordem). O motor recebe lote completo [y,x].
+        // Referência isolada em ordem canônica de identidade; o motor
+        // recebeu o lote [y,x] e canonizou somente o registro, sem
+        // tratar a ordem das incidências simultâneas como sequência causal.
         let mut iso=Uint::nova_inicial_constitutiva(100).unwrap();
         let fim=t+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
         let fim2=fim+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
-        let e=vec![iso.step(t,&[y,x]).unwrap(),iso.step(t+100,&[z]).unwrap(),iso.step(fim,&[]).unwrap(),iso.step(fim2,&[]).unwrap()];
+        let e=vec![iso.step(t,&[x,y]).unwrap(),iso.step(t+100,&[z]).unwrap(),iso.step(fim,&[]).unwrap(),iso.step(fim2,&[]).unwrap()];
         assert_eq!(efeitos,e);assert!(efeitos[0].fired&&!efeitos[1].fired&&efeitos[2].fired&&!efeitos[3].fired);
         println!("S130 agenda unica: traço Ustr={} eventos, Uint={} lotes; simultaneidade e efeitos integrais preservados",rastros.len(),efeitos.len());
     }
