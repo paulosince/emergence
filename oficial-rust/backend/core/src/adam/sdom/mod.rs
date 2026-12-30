@@ -205,3 +205,6 @@ pub mod uint_posicao_local;
 
 /// S220: constituição Uint regional condicionada a demanda e volume.
 pub mod uint_constituicao_regional;
+
+/// S225: índice prospectivo e matéria causal dos prefixos em crescimento.
+pub mod upro_avancos_ativos;
