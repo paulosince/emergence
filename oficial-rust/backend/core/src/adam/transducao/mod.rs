@@ -10,3 +10,6 @@ pub mod quanta;
 pub mod reflexo_v18;
 
 pub mod hardware_v18;
+
+#[cfg(test)]
+mod auditoria_v18;
