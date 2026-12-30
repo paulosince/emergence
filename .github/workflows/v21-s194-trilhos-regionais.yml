@@ -14,6 +14,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
       - name: Conferir hash e carregar snapshot da malha
         run: |
           set -o pipefail
@@ -28,7 +36,7 @@ jobs:
           PY
           V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s194 -- --nocapture | tee evidencias-s194/release.log
           V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s194 -- --nocapture | tee evidencias-s194/debug.log
-          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib | tee evidencias-s194/regressao.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib | tee evidencias-s194/regressao.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
