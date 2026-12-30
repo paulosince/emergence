@@ -152,14 +152,14 @@ mod testes{
         assert_eq!(t.femtossegundos(),62_500_000_000);
         let t=quantum_fracao(1,&Rational::from((1,2)),&Rational::from((1,2))).unwrap();
         assert_eq!(t.femtossegundos(),10_416_666_667);
-        let f=Rational::from((3,125_000_000_000u64));
+        let f=Rational::from((6,125_000_000_000u64));
         let mut hi=f.clone();hi+=Rational::from((1,1_000_000_000_000_000u64));
         assert_eq!(quantum_fracao(1,&f,&hi),Err(ErroNumerico::Indeterminado));
         assert_eq!(quantum_fracao(0,&Rational::from((1,2)),&Rational::from((1,2))),Err(ErroNumerico::AnteriorAoUniverso));
     }
     #[test]
     fn s136_refina_expressao_real_em_vez_de_rearredondar(){
-        let mut alvo=Rational::from((3,125_000_000_000u64));alvo+=Rational::from((1,1u128<<100));
+        let mut alvo=Rational::from((6,125_000_000_000u64));alvo+=Rational::from((1,1u128<<100));
         let mut tentativas=vec![];
         let (t,p)=refinar(16,256,|p|{
             tentativas.push(p);
@@ -167,8 +167,8 @@ mod testes{
             let(lo,hi)=x.extremos_racionais();
             quantum_fracao(1,&lo,&hi)
         }).unwrap();
-        assert_eq!(t.femtossegundos(),1); // f está logo após meio femtossegundo, ainda no primeiro quantum
-        assert!(p>=16);assert!(!tentativas.is_empty());
+        assert_eq!(t.femtossegundos(),2); // f está logo após exatamente 1 fs
+        assert!(p>16);assert!(tentativas.len()>1);
         assert_eq!(refinar::<(),_>(16,64,|_|Err(ErroNumerico::Indeterminado)),Err(ErroNumerico::Precisao));
     }
     #[test]
