@@ -7,13 +7,13 @@
 use std::collections::BTreeSet;
 use crate::{Voxel,medidas::{DistanciaEntreVoxels,raiz_inteira_teto},adam::transducao::transdutor_candidato::UtrdAuditiva};
 use crate::adam::pcrt::dispersao::{PacotePlasticidade,FaceMaterial,RecepcaoPossivel,RAIO_OPERACIONAL_PM};
-use super::{malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},
+use super::{malha_snapshot_indice::{FonteMaterialUstr,ErroFonteMaterial},malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},
     malha_receptores_ril::{material_local,ErroReceptor},
     ustr_morfologia::{FormaUstr,Extremidade,ErroForma},ustr_captacao_material::{SuperficieUstr,ChegadaAoSomaCertificada,certificar},
     ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::OcupacaoCandidata,
     ustr_contato_voxel::testemunhar,parametros::{USTR_DIAMETRO_PM,USTR_PROTUBERANCIA_BASE_DIAM_PM}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroSuperficieToda{Malha(ErroMalha),Receptor(ErroReceptor),Forma(ErroForma),Capacidade,EmissorOcupado}
+pub enum ErroSuperficieToda{Material(ErroFonteMaterial),Malha(ErroMalha),Receptor(ErroReceptor),Forma(ErroForma),Capacidade,EmissorOcupado}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct CaptacaoPossivel{pub ustr:u64,pub parte:SuperficieUstr,pub recepcao:RecepcaoPossivel,pub caminho:ChegadaAoSomaCertificada}
 #[derive(Clone,Debug)]
@@ -65,17 +65,16 @@ fn sementes_prolongamento(f:&FormaUstr,p:super::ustr_morfologia::Prolongamento,b
     };
     Ok(Some(vec![proj,base,ponta]))
 }
-pub fn testemunhos_superficies(m:&MalhaInicialCandidata,lado:UtrdAuditiva,pacote:PacotePlasticidade)->Result<SuperficiesPossiveis,ErroSuperficieToda>{
+pub fn testemunhos_superficies(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,pacote:PacotePlasticidade)->Result<SuperficiesPossiveis,ErroSuperficieToda>{
     let b=pacote.face.exterior;
-    let cs=m.centros_locais_para_esfera(lado,b,RAIO_OPERACIONAL_PM as i64+4).map_err(ErroSuperficieToda::Malha)?;
+    let cs=m.formas_relevantes(lado,b,RAIO_OPERACIONAL_PM as i64+4).map_err(ErroSuperficieToda::Material)?;
     let mut ret=SuperficiesPossiveis{testemunhos:vec![],partes_pendentes:0,centros_consultados:cs.len()};
-    for u in cs{
-        let f=m.forma(u.id).map_err(ErroSuperficieToda::Malha)?;
+    for (id,f) in cs{
         if ocupa_alguma(&f,b)?{return Err(ErroSuperficieToda::EmissorOcupado);}
         let mut partes=vec![];
         let r=i128::from(USTR_DIAMETRO_PM/2)+RAIO_OPERACIONAL_PM as i128+4;
-        if DistanciaEntreVoxels::medir(u.centro,b).ok_or(ErroSuperficieToda::Capacidade)?.quadrado_pm2()<= (r*r) as u128{
-            partes.push((SuperficieUstr::Soma,vec![u.centro]));
+        if DistanciaEntreVoxels::medir(f.centro(),b).ok_or(ErroSuperficieToda::Capacidade)?.quadrado_pm2()<= (r*r) as u128{
+            partes.push((SuperficieUstr::Soma,vec![f.centro()]));
         }
         for p in f.prolongamentos(){
             if let Some(v)=sementes_prolongamento(&f,*p,b)?{partes.push((SuperficieUstr::Prolongamento(p.id),v));}
@@ -104,12 +103,12 @@ pub fn testemunhos_superficies(m:&MalhaInicialCandidata,lado:UtrdAuditiva,pacote
             // uma amostra é a primeira ou a única.
             for r in propostas{
                 let q=r.receptor.corpo;let ext=r.receptor.exterior;
-                let a=material_local(m,lado,q).map_err(ErroSuperficieToda::Receptor)?;
-                let e=material_local(m,lado,ext).map_err(ErroSuperficieToda::Receptor)?;
+                let a=m.material_em(lado,q).map_err(ErroSuperficieToda::Material)?;
+                let e=m.material_em(lado,ext).map_err(ErroSuperficieToda::Material)?;
                 let Some(x)=a.unico()else{continue;};
-                if x.unidade!=u.id||!e.certos.is_empty()||!e.indeterminados.is_empty(){continue;}
+                if x.unidade!=id||!e.certos.is_empty()||!e.indeterminados.is_empty(){continue;}
                 if let Ok(c)=certificar(&f,q,parte){
-                    ret.testemunhos.push(CaptacaoPossivel{ustr:u.id,parte,recepcao:r,caminho:c});
+                    ret.testemunhos.push(CaptacaoPossivel{ustr:id,parte,recepcao:r,caminho:c});
                     break; // testemunho de existência por parte, NÃO eleição de receptor
                 }
             }
