@@ -77,7 +77,10 @@ mod tests{
             if passos==0{sem_saida+=1;continue;}
             let av=AvancoLocalGuardado::novo(a.saida,DirecaoLocal::nova([0,sg,0]).unwrap(),passos,u.prazo_saida,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&qs),FS_PM_BASAL).unwrap();
             let ResultadoEncontro::Ponta{instante,voxel,passo}=av.encontro(e.incidencia.fonte).unwrap()else{panic!("horizonte insuficiente");};
-            let (bar,n)=primeira_barreira_blocos(&ix,a.saida,voxel,100_000).unwrap();caixas+=n;
+            let (mut bar,n)=primeira_barreira_blocos(&ix,a.saida,voxel,100_000).unwrap();caixas+=n;
+            if std::env::var_os("V21_REFINAR_BARREIRA").is_some()&&matches!(bar,BarreiraAxial::Indeterminada{..}){
+                let (b,n)=primeira_barreira_blocos(&ix,a.saida,voxel,1_000_000).unwrap();bar=b;caixas+=n;
+            }
             match bar{
                 BarreiraAxial::Primeira{pm,..}=>{
                     barreiras+=1;
