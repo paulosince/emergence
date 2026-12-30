@@ -69,11 +69,144 @@ impl OndaTrilhosCandidata{
     }
     pub fn quantidade_estacoes(&self)->usize{self.efetivas.len()}
 }
+
+/// S274: trilhos estáticos, identidade feedforward e atrasos exatos
+/// aplicados a uma base temporal incerta. Nenhuma chegada ou saída
+/// recebe timestamp escolhido. Saídas são solicitações de terminal,
+/// não emissão extracelular; qualquer efeito que dependa de matéria
+/// móvel ou outro mecanismo deve ser provado antes da admissão real.
+use crate::{Duracao,adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,EventoDependente,TempoDependente,IntervaloInstante,ProximoDependente,ErroIntervalo}};
+use super::ustr_encaminhamento::Sinal;
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct EfeitoDependente{pub sinal:Sinal,pub efeito:EfeitoOnda}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroOndaDependente{Agenda(ErroIntervalo),Plano(ErroPlanoRegional),Capacidade}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub enum PassoDependente{Vazio,Refinar(Vec<BaseTemporal>),Efeitos(Vec<EventoDependente<EfeitoDependente>>)}
+pub struct OndaDependenteCandidata{
+    agenda:AgendaDependente<EfeitoDependente>,
+    vistos:BTreeMap<(Sinal,u64),TempoDependente>,
+    proximo_id:u64,
+}
+impl OndaDependenteCandidata{
+    pub fn nova()->Self{Self{agenda:AgendaDependente::nova(),vistos:BTreeMap::new(),proximo_id:0}}
+    pub fn entrada(&mut self,base:BaseTemporal,intervalo:IntervaloInstante,ustr:u64,sinal:Sinal)->Result<(),ErroOndaDependente>{
+        self.agenda.base(base,intervalo).map_err(ErroOndaDependente::Agenda)?;
+        let tempo=TempoDependente{base,atraso:Duracao::de_femtossegundos(0)};
+        let id=self.proximo_id;self.proximo_id=id.checked_add(1).ok_or(ErroOndaDependente::Capacidade)?;
+        self.agenda.agendar(EventoDependente{id,tempo,efeito:EfeitoDependente{sinal,efeito:EfeitoOnda::Soma(ustr)}}).map_err(ErroOndaDependente::Agenda)
+    }
+    pub fn refinar(&mut self,base:BaseTemporal,i:IntervaloInstante)->Result<(),ErroOndaDependente>{self.agenda.refinar(base,i).map_err(ErroOndaDependente::Agenda)}
+    pub fn limites(&self,t:TempoDependente)->Result<IntervaloInstante,ErroOndaDependente>{self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)}
+    pub fn proximo(&self)->Result<ProximoDependente<EfeitoDependente>,ErroOndaDependente>{self.agenda.proximo().map_err(ErroOndaDependente::Agenda)}
+    /// O lote tem ordem/simultaneidade provadas. A única mudança de
+    /// estado dos trilhos é primeira passagem por (sinal,Ustr).
+    /// O primeiro tempo continua dependente da base correspondente.
+    /// Não publicar antes de qualquer consumidor causal real.
+    pub fn passo(&mut self,p:&PlanoRegionalCandidato)->Result<PassoDependente,ErroOndaDependente>{
+        let lote=match self.proximo()?{
+            ProximoDependente::Vazia=>return Ok(PassoDependente::Vazio),
+            ProximoDependente::Refinar(ids)=>return Ok(PassoDependente::Refinar(ids)),
+            ProximoDependente::LoteProvado(l)=>l
+        };
+        let mut delta=BTreeMap::new();let mut efeitos=vec![];let mut futuros=vec![];let mut id=self.proximo_id;
+        let mut agendar=|tempo:TempoDependente,efeito:EfeitoDependente|->Result<(),ErroOndaDependente>{
+            self.agenda.limites(tempo).map_err(ErroOndaDependente::Agenda)?;
+            let n=id;id=id.checked_add(1).ok_or(ErroOndaDependente::Capacidade)?;
+            futuros.push(EventoDependente{id:n,tempo,efeito});Ok(())
+        };
+        for &e in &lote{
+            let sinal=e.efeito.sinal;
+            match e.efeito.efeito{
+                EfeitoOnda::Soma(ustr)=>{
+                    if self.vistos.contains_key(&(sinal,ustr))||delta.contains_key(&(sinal,ustr)){continue;}
+                    delta.insert((sinal,ustr),e.tempo);efeitos.push(e);
+                    for pr in p.pontas(ustr).map_err(ErroOndaDependente::Plano)?{
+                        let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                        let saida=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                        agendar(saida,EfeitoDependente{sinal,efeito:EfeitoOnda::Ponta(pr)})?;
+                        if let Some((q,j))=r.juncao{
+                            let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                            let chegou=saida.somar(j).and_then(|s|s.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                            agendar(chegou,EfeitoDependente{sinal,efeito:EfeitoOnda::Soma(q.ustr)})?;
+                        }
+                    }
+                },
+                EfeitoOnda::Ponta(_)=>efeitos.push(e),
+            }
+        }
+        // Sem mutar estado antes de validar todos os futuros.
+        self.agenda.remover_lote_provado(&lote).map_err(ErroOndaDependente::Agenda)?;
+        for f in futuros{self.agenda.agendar(f).map_err(ErroOndaDependente::Agenda)?;}
+        self.vistos.extend(delta);self.proximo_id=id;
+        Ok(PassoDependente::Efeitos(efeitos))
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
-    use crate::{Duracao,tempo::agenda::Agenda};
+    use crate::tempo::agenda::Agenda;
     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento,RegraTempo},ustr_encaminhamento::{Recepcao,Sinal,Ida}};
+    #[test]
+    fn s274_onda_dependente_contra_trilhos_exatos_dos_tres_spps(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);
+        let dados=[(28800337577344783724u128,28800337577347697973u128,28800337577346961791u128),
+            (28800337812894612424,28800337812897311393,28800337812896569967),
+            (28800338129436477671,28800338129439449677,28800338129438697719)];
+        let mut sim=OndaDependenteCandidata::nova();let mut esperado=vec![];
+        let fim=Instante::de_femtossegundos(dados[0].2+3_000_000_000_000_000);
+        let sinal=|i:usize|Sinal::Ida(Ida{upro:1494,ramo:0,emissao:12+i as u64});
+        for (i,(lo,hi,ex)) in dados.into_iter().enumerate(){
+            let i0=IntervaloInstante::novo(Instante::de_femtossegundos(lo),Instante::de_femtossegundos(hi)).unwrap();
+            sim.entrada(BaseTemporal(i as u64),i0,234232,sinal(i)).unwrap();
+            let mut refx=OndaTrilhosCandidata::nova();refx.entrada(234232,Instante::de_femtossegundos(ex)).unwrap();
+            while refx.proximo().is_some_and(|t|t<=fim){
+                let(t,es)=refx.passo(&p).unwrap().unwrap();
+                esperado.extend(es.into_iter().map(|e|(t,sinal(i),e)));
+            }
+        }
+        esperado.sort_unstable();
+        let mut observado=vec![];let(mut refinadas,mut lotes_simbolicos)=(std::collections::BTreeSet::new(),0u64);
+        loop{
+            match sim.proximo().unwrap(){
+                ProximoDependente::Vazia=>break,
+                ProximoDependente::Refinar(ids)=>{
+                    for id in ids{
+                        let t=Instante::de_femtossegundos(dados[id.0 as usize].2);
+                        sim.refinar(id,IntervaloInstante::novo(t,t).unwrap()).unwrap();refinadas.insert(id);
+                    }
+                },
+                ProximoDependente::LoteProvado(v)=>{
+                    let mut refinar=vec![];let mut terminou=true;
+                    for x in &v{
+                        let t=sim.limites(x.tempo).unwrap();
+                        if t.minimo<=fim{terminou=false;if t.maximo>fim{refinar.push(x.tempo.base);}}
+                    }
+                    if terminou{break;}
+                    if !refinar.is_empty(){
+                        for id in refinar{
+                            let t=Instante::de_femtossegundos(dados[id.0 as usize].2);
+                            sim.refinar(id,IntervaloInstante::novo(t,t).unwrap()).unwrap();refinadas.insert(id);
+                        }
+                        continue;
+                    }
+                    let PassoDependente::Efeitos(es)=sim.passo(&p).unwrap()else{panic!()};
+                    if es.iter().any(|e|{let t=sim.limites(e.tempo).unwrap();t.minimo<t.maximo}){lotes_simbolicos+=1;}
+                    for e in es{
+                        // Somente oráculo offline: não injetar esse
+                        // timestamp na agenda simbólica.
+                        let ex=Instante::de_femtossegundos(dados[e.tempo.base.0 as usize].2).somar(e.tempo.atraso).unwrap();
+                        let i=sim.limites(e.tempo).unwrap();assert!(i.minimo<=ex&&ex<=i.maximo);
+                        observado.push((ex,e.efeito.sinal,e.efeito.efeito));
+                    }
+                }
+            }
+        }
+        observado.sort_unstable();assert_eq!(observado,esperado);
+        println!("S274 {} efeitos trilhos iguais ao oráculo, bases refinadas={} lotes ainda simbólicos={} (somente trilhos estáticos, sem emissão exterior)",observado.len(),refinadas.len(),lotes_simbolicos);
+    }
     #[test]
     fn s208_onda_equivalente_a_eventos_materiais_ate_horizonte(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
