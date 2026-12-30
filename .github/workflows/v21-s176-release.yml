@@ -1,0 +1,27 @@
+name: V21 S176B sessão Cpro release independente
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s176-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s176:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir cada encontro físico na agenda comum, sem Uints pré-criadas
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s176b
+          V21_CPRO_EVENTOS_TRACE="$PWD/evidencias-s176b/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s176 -- --nocapture | tee evidencias-s176b/release.log
+          sha256sum evidencias-s176b/release.tsv oficial-rust/ensaios/transducao-v18-rust/hardware/{pressao-fixture,hardware-borda,hardware-coclea,relogios-s172}.bin | tee evidencias-s176b/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s176b
+          path: evidencias-s176b
