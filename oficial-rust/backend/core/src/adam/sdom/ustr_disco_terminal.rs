@@ -16,6 +16,9 @@ fn dot(a:[i128;3],b:[i128;3])->Option<i128>{a.into_iter().zip(b).try_fold(0i128,
 fn norm(a:[i128;3])->Option<u128>{u128::try_from(dot(a,a)?).ok()}
 fn p(c:Voxel,w:[i128;3])->Result<Voxel,ErroDiscoUstr>{c.deslocar(i64::try_from(w[0]).map_err(|_|ErroDiscoUstr::Capacidade)?,i64::try_from(w[1]).map_err(|_|ErroDiscoUstr::Capacidade)?,i64::try_from(w[2]).map_err(|_|ErroDiscoUstr::Capacidade)?).ok_or(ErroDiscoUstr::Capacidade)}
 const FACES:[[i128;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum DiscoExposto{Existe(FaceMaterial),Ausente,Indeterminado}
+
 pub struct DiscoUstr<'a>{f:&'a FormaUstr,id:u8,n:[i128;3],nn:i128}
 impl<'a> DiscoUstr<'a>{
     pub fn novo(f:&'a FormaUstr,id:u8)->Result<Self,ErroDiscoUstr>{
@@ -99,6 +102,38 @@ impl<'a> DiscoUstr<'a>{
             }}
         }
         Ok(BuscaFace{melhor,provada:pendente.is_none_or(|x|melhor.is_some_and(|m|x>=m.distancia2_pm)),caixas,menor_pendente:pendente})
+    }
+    /// S263: para criar um único pacote do disco, basta PROVAR que
+    /// alguma face terminal está exposta. O testemunho não é a
+    /// fonte pontual do pacote: todo disco permanece sua geometria.
+    /// Amostras só podem provar existência. Ausência exige busca
+    /// completa. Útil antes de pesquisar receptores concretos.
+    pub fn testar_exposicao<F,G>(&self,max:u64,mut exposicao:F,exterior_ocupado:G)->Result<DiscoExposto,ErroDiscoUstr>
+    where F:FnMut(FaceMaterial)->Result<Exposicao,ErroDiscoUstr>,G:Fn(Voxel,Voxel)->Result<bool,ErroDiscoUstr>{
+        let k=(0..3).max_by_key(|&k|self.n[k].unsigned_abs()).unwrap();
+        let u=[(k+1)%3,(k+2)%3];let sg=self.n[k].signum();let coef=2*self.n[k].abs();
+        let ceil=|n:i128|n.div_euclid(coef)+i128::from(n.rem_euclid(coef)!=0);
+        let (lo,hi)=self.limites();
+        let (zk0,zk1)=((sg*lo[k]).min(sg*hi[k]),(sg*lo[k]).max(sg*hi[k]));
+        let c=self.f.centro();let centro=self.n.map(|x|x.div_euclid(2));
+        // Malha de propostas sobre o disco terminal de raio 125k pm.
+        // Exatamente a mesma verificação de e_terminal valida cada.
+        let r=i128::from(super::parametros::USTR_PROTUBERANCIA_PONTA_DIAM_PM/2);
+        for f in 0..6{
+            let min=self.nn-(2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?).max(0);
+            for a in -4i128..=4{for b in -4i128..=4{
+                let mut q=centro;q[u[0]]+=a*r/4;q[u[1]]+=b*r/4;
+                let resto=2*self.n[u[0]]*q[u[0]]+2*self.n[u[1]]*q[u[1]];
+                let z0=ceil(min-resto).max(zk0);let z1=(self.nn-resto).div_euclid(coef).min(zk1);
+                for z in z0..=z1{
+                    q[k]=sg*z;let corpo=p(c,q)?;let ext=p(c,std::array::from_fn(|j|q[j]+FACES[f][j]))?;
+                    let face=FaceMaterial::nova(corpo,ext).map_err(ErroDiscoUstr::Face)?;
+                    if self.e_terminal(face)?==Exposicao::Livre&&exposicao(face)?==Exposicao::Livre{return Ok(DiscoExposto::Existe(face));}
+                }
+            }}
+        }
+        let ret=self.face_mais_proxima_2d_com_exclusao(p(c,centro)?,max,&mut exposicao,exterior_ocupado)?;
+        Ok(if let Some(w)=ret.melhor{DiscoExposto::Existe(w.face)}else if ret.provada{DiscoExposto::Ausente}else{DiscoExposto::Indeterminado})
     }
     /// S250: o plano terminal oblíquo restringe uma coordenada
     /// inteira às outras duas. Para cada orientação de face, a
@@ -209,6 +244,32 @@ mod tests{
     use super::*;
     use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,
         ustr_transporte_candidato::RegraTempo,ustr_trilhos::PontaRef};
+    #[test]
+    fn s263_testemunhos_de_exposicao_nas_pontas_da_primeira_ustr(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let plano=PlanoRegionalCandidato::novo(ix.snapshot().clone(),RegraTempo::TetoGeometricoDiretoFs);
+        let id=234232;let f=ix.snapshot().forma(id).unwrap();let(mut sim,mut nao,mut inc)=(0,0,0);
+        for pr in f.prolongamentos(){
+            let d=DiscoUstr::novo(&f,pr.id).unwrap();let t=plano.trilho(PontaRef{ustr:id,prolongamento:pr.id}).unwrap();
+            let fs=ix.formas_para_esfera(t.terminal,USTR_PROTUBERANCIA_BASE_DIAM_PM/2+4).unwrap().into_iter().map(|x|x.1).collect::<Vec<_>>();
+            let exterior=|face:FaceMaterial|{
+                let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                let b=ix.material_local(face.exterior).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                if !a.unico().is_some_and(|v|v.unidade==id&&v.prolongamentos.contains(&pr.id)){return Ok(Exposicao::Impedida);}
+                if !b.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+            };
+            let x=d.testar_exposicao(100000,exterior,|lo,hi|caixa_exterior_ocupada(&fs,lo,hi)).unwrap();
+            match x{
+                DiscoExposto::Existe(face)=>{assert_eq!(d.e_terminal(face).unwrap(),Exposicao::Livre);sim+=1;},
+                DiscoExposto::Ausente=>nao+=1,DiscoExposto::Indeterminado=>inc+=1,
+            }
+            println!("S263 Ustr={} prolongamento={} exposição estática {:?}",id,pr.id,x);
+        }
+        assert_eq!(sim+nao+inc,14);
+        println!("S263 Ustr={} discos expostos={} ausência comprovada={} pendentes={} (somente Ustr estática, não emissão)",id,sim,nao,inc);
+    }
     #[test]
     fn s232_superficie_terminal_ustr_sem_emitir_pelo_corpo(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
