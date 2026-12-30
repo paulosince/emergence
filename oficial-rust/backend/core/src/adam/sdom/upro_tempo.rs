@@ -55,6 +55,22 @@ impl LimitesComprimento{
             if let Some((l,h))=soma{escalas.push((b,l,h));}
         }Self{escalas}
     }
+    /// S180: materializar limites estáticos da soma inteira de normas,
+    /// sem arredondar a duração. Reutilizáveis numa condução ulterior.
+    pub(crate) fn com_prefixo(&self,qs:&[u128])->Self{
+        let mut escalas=vec![];
+        for &(b,l,h) in &self.escalas{
+            let soma=qs.iter().try_fold((l,h),|(l,h),&q|{
+                let(a,z)=raiz_limites_escalada(q,b)?;Some((l.checked_add(a)?,h.checked_add(z)?))
+            });
+            if let Some((l,h))=soma{escalas.push((b,l,h));}
+        }Self{escalas}
+    }
+    pub(crate) fn intervalos(&self)->&[(u32,u128,u128)]{&self.escalas}
+    pub(crate) fn de_intervalos(escalas:Vec<(u32,u128,u128)>)->Result<Self,ErroTempoUpro>{
+        if escalas.is_empty()||escalas.iter().any(|&(b,l,h)|![0,8,16,24,32,48,64].contains(&b)||l>h)||escalas.windows(2).any(|x|x[0].0>=x[1].0){return Err(ErroTempoUpro::Indeterminado);}
+        Ok(Self{escalas})
+    }
     pub(crate) fn atraso_com(&self,qs:&[u128],v:VelocidadeLimite)->Result<AtrasoCertificado,ErroTempoUpro>{
         let (num,den)=v.razao_pm_fs();let mut algum=false;
         for &(b,l,h) in &self.escalas{
