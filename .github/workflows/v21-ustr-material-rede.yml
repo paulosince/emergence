@@ -1,0 +1,90 @@
+name: V21 S104 rede material candidata
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-material-rede.yml','oficial-rust/backend/core/src/adam/sdom/ustr_material_rede.rs']
+permissions:
+  contents: read
+jobs:
+  s104:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s104
+          USTR_REDE_MATERIAL_TRACE="$PWD/evidencias-s104/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s104/debug.log
+          USTR_REDE_MATERIAL_TRACE="$PWD/evidencias-s104/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s104/release.log
+          cmp evidencias-s104/debug.tsv evidencias-s104/release.tsv
+      - name: Oraculo exaustivo de identidade e testemunhos
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee evidencias-s104/oracle.log
+          from itertools import product,combinations
+          from collections import defaultdict
+          MASK=(1<<64)-1;G=0x9e3779b97f4a7c15
+          def mix(z):
+              z=((z^(z>>30))*0xbf58476d1ce4e5b9)&MASK
+              z=((z^(z>>27))*0x94d049bb133111eb)&MASK
+              return z^(z>>31)
+          def points(seed):
+              out=[];interiores=[]
+              for x,y,z,b in product(range(-2,3),range(-2,3),range(-2,3),range(2)):
+                  h=seed
+                  for k in [x,y,z,b]: h=mix(h^mix((k+G)&MASK))
+                  xyz=[]
+                  for i in [x,y,z]:
+                      while True:
+                          h=(h+G)&MASK;v=mix(h)
+                          if v<2**64-(2**64%1000001):break
+                      xyz.append(i*42000000+b*21000000+v%1000001-500000)
+                  if all(-1<=i<2 for i in [x,y,z]):interiores.append(len(out))
+                  out.append(tuple(xyz))
+              return out,set(interiores)
+          def sub(a,b):return tuple(x-y for x,y in zip(a,b))
+          def dot(a,b):return sum(x*y for x,y in zip(a,b))
+          def norm(a):return dot(a,a)
+          seen={};esperados={};count=checks=0
+          for line in open('evidencias-s104/debug.tsv'):
+              f=line.rstrip().split('\t')
+              if f[0]=='USTR_REDE_MATERIAL_REF/1':continue
+              if f[0]=='seed':
+                  key=(int(f[1]),f[2]);cs,inter=points(key[0])
+                  nbr={a:sorted((cs[b],b) for b in range(len(cs)) if a!=b and norm(sub(cs[b],cs[a]))<=50_000_000**2) for a in inter}
+                  expected={tuple(sorted((a,b))) for a in inter for _,b in nbr[a] if b in inter}
+                  seen[key]=set();esperados[key]=expected
+                  continue
+              if f[0]=='RES':
+                  c,k,non,inc=map(int,f[1:])
+                  assert k==count and c==15*54+2*k
+                  assert k+non+inc==15*54*53//2
+                  assert non==15*54*53//2-sum(map(len,esperados.values()))
+                  assert inc==sum(map(len,esperados.values()))-k
+                  continue
+              a,b,ia,ib,*w=map(int,f[1:])
+              x,y=tuple(w[:3]),tuple(w[3:])
+              pair=tuple(sorted((a,b)));assert pair in expected and pair not in seen[key];seen[key].add(pair)
+              assert a in inter and b in inter and cs[a]<cs[b]
+              assert nbr[a][ia][1]==b and nbr[b][ib][1]==a
+              assert sum(abs(z) for z in sub(x,y))==1
+              for p,owner,other in [(x,a,b),(y,b,a)]:
+                  d=sub(cs[other],cs[owner]);v=sub(p,cs[owner]);dd=norm(d);h=dot(v,d)
+                  assert 0<h and 2*h<=dd and h*h>=4_000_000**2*dd
+                  assert norm(v)*dd-h*h<=125_000**2*dd
+                  if 2*h==dd:
+                      assert (key[1]=='Menor' and cs[owner]<cs[other]) or (key[1]=='Maior' and cs[owner]>cs[other])
+                  for i,z in enumerate(cs):
+                      if i not in (owner,other):assert norm(sub(p,cs[owner]))<norm(sub(p,z));checks+=1
+              count+=1
+          assert len(seen)==15
+          print('ORACLE_S104',dict(confirmed=count,expected=sum(map(len,esperados.values())),third_checks=checks,missing=sum(map(len,esperados.values()))-count))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s104
+          path: evidencias-s104
