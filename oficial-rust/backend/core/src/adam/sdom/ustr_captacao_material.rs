@@ -6,7 +6,7 @@
 use crate::{Voxel,Duracao,medidas::DistanciaEntreVoxels};
 use super::{ustr_morfologia::{FormaUstr,ErroForma},ustr_material_rede::USTR_FRONTEIRA_INICIAL,
     ustr_ocupacao::OcupacaoCandidata,ustr_tempo::{medir_segmento,ErroAtraso}};
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub enum SuperficieUstr{Soma,Prolongamento(u8)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroCaptacao{Forma(ErroForma),Atraso(ErroAtraso),Material,Continuidade,Capacidade}
