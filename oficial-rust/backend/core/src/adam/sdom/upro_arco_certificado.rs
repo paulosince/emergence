@@ -4,7 +4,7 @@
 //! MPFR só certifica limites; não publica coordenada arredondada.
 //! A posição analítica é auxiliar geométrica, matéria são voxels
 //! inteiros. Ainda não é guarda volumétrica nem deslocamento real.
-use rug::{Float,Rational,float::Round};
+use rug::{Assign,Float,Rational,float::Round};
 use super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura};
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum ErroArcoCert{Angulo,Precisao,Capacidade}
@@ -45,9 +45,134 @@ pub fn certificar_arco(escala:EscalaAngular,k0:u64,k1:u64,e:Espessura,bits:u32)-
         longitudinal:(Rational::from(&rlo*&x),Rational::from(&rhi*&x)),
         lateral:(Rational::from(&rlo*&y),Rational::from(&rhi*&y))})
 }
+/// S302: pertença material de um centro inteiro da grade ao
+/// prefixo temporal do arco. Intervalos racionais fechados e
+/// arredondamento dirigido apenas no seno/cosseno do prefixo.
+/// O relógio do crescimento é distinto do de condução.
+/// Uma incerteza NA fronteira exige refino, nunca concede ocupação.
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum MateriaArco{Dentro,Fora,Refinar}
+#[derive(Clone)]
+struct I{lo:Rational,hi:Rational}
+impl I{
+    fn ex(x:Rational)->Self{Self{lo:x.clone(),hi:x}}
+    fn ini(x:i64)->Self{Self::ex(Rational::from(x))}
+    fn limites(r:(Rational,Rational))->Self{Self{lo:r.0,hi:r.1}}
+    fn soma(&self,b:&Self)->Self{Self{lo:Rational::from(&self.lo+&b.lo),hi:Rational::from(&self.hi+&b.hi)}}
+    fn sub(&self,b:&Self)->Self{Self{lo:Rational::from(&self.lo-&b.hi),hi:Rational::from(&self.hi-&b.lo)}}
+    fn mul(&self,b:&Self)->Self{
+        let xs=[Rational::from(&self.lo*&b.lo),Rational::from(&self.lo*&b.hi),Rational::from(&self.hi*&b.lo),Rational::from(&self.hi*&b.hi)];
+        Self{lo:xs.iter().min().unwrap().clone(),hi:xs.iter().max().unwrap().clone()}
+    }
+    fn quadrado(&self)->Self{
+        if self.lo>=0{Self{lo:Rational::from(&self.lo*&self.lo),hi:Rational::from(&self.hi*&self.hi)}}
+        else if self.hi<=0{Self{lo:Rational::from(&self.hi*&self.hi),hi:Rational::from(&self.lo*&self.lo)}}
+        else{Self{lo:0.into(),hi:Rational::from(&self.lo*&self.lo).max(Rational::from(&self.hi*&self.hi))}}
+    }
+}
+fn trig_prefixo(angulo:&I,bits:u32)->Result<(I,I),ErroArcoCert>{
+    let l=Float::with_val_round(bits,&angulo.lo,Round::Down).0;
+    let h=Float::with_val_round(bits,&angulo.hi,Round::Up).0;
+    // Nosso intervalo está em [0,90°]; seno crescente, cosseno decrescente.
+    // Se limite superior pode passar pi/2 (extremo exato), usar
+    // 1 e 0 respectivamente como limites conservadores.
+    let mut pi2=Float::with_val_round(bits,rug::float::Constant::Pi,Round::Down).0;pi2/=2;
+    let (mut sl,mut sh,mut cl,mut ch)=(l.clone(),h.clone(),h.clone(),l.clone());
+    sl.sin_round(Round::Down);ch.cos_round(Round::Up);
+    if h<=pi2{sh.sin_round(Round::Up);cl.cos_round(Round::Down);}
+    else{sh.assign(1);cl.assign(0);}
+    Ok((I::limites((sl.to_rational().ok_or(ErroArcoCert::Precisao)?,sh.to_rational().ok_or(ErroArcoCert::Precisao)?)),
+        I::limites((cl.to_rational().ok_or(ErroArcoCert::Precisao)?,ch.to_rational().ok_or(ErroArcoCert::Precisao)?))))
+}
+/// Entrada [u,v,w] são coordenadas inteiras no plano local ortogonal
+/// do começo do arco, neste controle. Para plano 3D oblíquo há
+/// transformação racional S300; não arredondar a posição de voxel.
+/// Certificar a seção e setor efetivo até elapsed/total do quantum.
+pub fn materia_prefixo(esc:EscalaAngular,k0:u64,k1:u64,e:Espessura,local:[i64;3],elapsed:u128,total:u128,bits:u32)->Result<MateriaArco,ErroArcoCert>{
+    if total==0||elapsed>total{return Err(ErroArcoCert::Capacidade);}
+    let a=esc.tangente(k0).map_err(|_|ErroArcoCert::Angulo)?;
+    let b=esc.tangente(k1).map_err(|_|ErroArcoCert::Angulo)?;
+    let arco=certificar_arco(esc,k0,k1,e,bits)?;
+    if arco.raiz!=ValidadeRaio::Livre{return Ok(MateriaArco::Refinar);}
+    let c0=I::ex(rat(a.longitudinal,a.den));let s0=I::ex(rat(a.lateral,a.den));
+    let (u,v,w)=(I::ini(local[0]),I::ini(local[1]),I::ini(local[2]));
+    let raio2=I::ex(Rational::from(rug::Integer::from(e.raio2_pm2())));
+    let inicio=c0.mul(&u).soma(&s0.mul(&v));
+    if inicio.hi<0{return Ok(MateriaArco::Fora);}
+    if inicio.lo==0&&inicio.hi==0{
+        // Disco inicial compartilhado: identidade exata, não uma
+        // sobreposição volumétrica de dois trechos.
+        let norma=u.quadrado().soma(&v.quadrado()).soma(&w.quadrado());
+        return Ok(if norma.hi<=raio2.lo{MateriaArco::Dentro}else{MateriaArco::Fora});
+    }
+    if elapsed==0{return Ok(MateriaArco::Fora);}
+    if inicio.lo<0{return Ok(MateriaArco::Refinar);}
+    let r=I::limites(arco.raio);let sg=I::ini(if k1>k0{1}else{-1});
+    let (ce,se)=if elapsed==total{(I::ex(rat(b.longitudinal,b.den)),I::ex(rat(b.lateral,b.den)))}
+    else{
+        let ang=I::limites(arco.delta_theta).mul(&I::ex(rat(elapsed,total)));
+        let (sen,cos)=trig_prefixo(&ang,bits)?;
+        (c0.mul(&cos).sub(&sg.mul(&s0).mul(&sen)),s0.mul(&cos).soma(&sg.mul(&c0).mul(&sen)))
+    };
+    // Plano terminal: produto da tangente final pela diferença
+    // voxel - centro analítico do disco final. O setor não inclui
+    // material ainda prospectivo além deste plano.
+    let dx=sg.mul(&r).mul(&se.sub(&s0));
+    let dy=sg.mul(&r).mul(&c0.sub(&ce));
+    let fim=ce.mul(&u.sub(&dx)).soma(&se.mul(&v.sub(&dy)));
+    if fim.lo>0{return Ok(MateriaArco::Fora);}
+    if fim.hi>0{return Ok(MateriaArco::Refinar);}
+    // Coordenadas radiais relativas ao centro analítico do arco.
+    let x=u.soma(&sg.mul(&r).mul(&s0));let y=v.sub(&sg.mul(&r).mul(&c0));
+    let s=x.quadrado().soma(&y.quadrado());let r2=r.quadrado();
+    let l=s.soma(&r2).soma(&w.quadrado()).sub(&raio2);
+    if l.hi<=0{return Ok(MateriaArco::Dentro);}
+    if l.lo<0{return Ok(MateriaArco::Refinar);}
+    let a=l.quadrado().sub(&I::ini(4).mul(&r2).mul(&s));
+    if a.hi<=0{Ok(MateriaArco::Dentro)}else if a.lo>0{Ok(MateriaArco::Fora)}else{Ok(MateriaArco::Refinar)}
+}
+/// Primeiro quantum não anterior à inclusão material, por
+/// prefixos aninhados do mesmo arco físico; não força decisão
+/// numa fronteira intervalar. Referência, não agenda real.
+pub fn primeiro_quantum_material(esc:EscalaAngular,k0:u64,k1:u64,e:Espessura,p:[i64;3],total:u128,bits:u32)->Result<Option<u128>,ErroArcoCert>{
+    let class=|t|materia_prefixo(esc,k0,k1,e,p,t,total,bits);
+    match class(total)?{MateriaArco::Fora=>return Ok(None),MateriaArco::Refinar=>return Err(ErroArcoCert::Precisao),_=>{}}
+    let(mut lo,mut hi)=(0,total);
+    while lo<hi{let t=lo+(hi-lo)/2;match class(t)?{
+        MateriaArco::Dentro=>hi=t,MateriaArco::Fora=>lo=t+1,MateriaArco::Refinar=>return Err(ErroArcoCert::Precisao)
+    }}
+    Ok(Some(lo))
+}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn s302_prefixos_material_primeiro_fs(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let total=super::super::upro_crescimento_tempo::FS_PM_BASAL;
+        use MateriaArco::*;
+        for p in [[0,0,0],[0,-400000,0],[0,400000,0],[0,400001,0],[-1,0,0]]{
+            let a=materia_prefixo(esc,0,1,e,p,0,total,96).unwrap();
+            let b=materia_prefixo(esc,0,1,e,p,total,192).unwrap();
+            assert_eq!(a,b);assert_eq!(a,if p[0]==0&&p[1].abs()<=400000{Dentro}else{Fora});
+        }
+        let p=[1,-100000,0];
+        assert_eq!(materia_prefixo(esc,0,1,e,p,total/2,total,96).unwrap(),Fora);
+        assert_eq!(materia_prefixo(esc,0,1,e,p,total,total,96).unwrap(),Dentro);
+        let a=primeiro_quantum_material(esc,0,1,e,p,total,96).unwrap().unwrap();let b=primeiro_quantum_material(esc,0,1,e,p,total,192).unwrap().unwrap();
+        assert_eq!(a,b);assert!(a>0&&a<=total);
+        assert_eq!(materia_prefixo(esc,0,1,e,p,a-1,total,192).unwrap(),Fora);
+        assert_eq!(materia_prefixo(esc,0,1,e,p,a,total,192).unwrap(),Dentro);
+        let mut ns=0;
+        for x in [-1,0,1,2]{for y in [-400001,-400000,-100000,0,100000,400000,400001]{for z in [-1,0,1]{
+            let p=[x,y,z];let mut anterior=Fora;
+            for f in 0..=8{let t=total*f/8;let a=materia_prefixo(esc,0,1,e,p,t,total,96).unwrap();let b=materia_prefixo(esc,0,1,e,p,t,total,192).unwrap();
+                if a!=Refinar{assert_eq!(a,b);}
+                if anterior==Dentro{assert!(b!=Fora);}if b!=Refinar{anterior=b;}ns+=1;
+            }
+        }}}
+        println!("S302 {} consultas de prefixos materiais aninhados; voxel {:?} nasce em {} fs, anterior fora e quantum dentro a 96/192 bits",ns,p,a);
+    }
     #[test]
     fn s301_um_pm_e_raio_sem_inventar_posicao(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let d=esc.max();
