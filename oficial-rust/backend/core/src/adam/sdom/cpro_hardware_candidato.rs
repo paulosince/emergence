@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use crate::{Voxel,Duracao,Instante,adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
 use super::{ril_configuracao::ConfiguracaoRilCandidata,upro_distal_ril::{GuiasDistaisCandidatas,ErroDistal,TemposCproCompleta},
-    upro_tempo::AtrasoCertificado,upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},
+    upro_tempo::{AtrasoCertificado,LimitesComprimento},upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},
     crescimento_guiado_cpro::{tempo_prefixo,ErroGuiado},cpro_estado_candidato::EstadoCproCandidato};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroHardwareCpro{Formato,Capacidade,Raiz,Distal(ErroDistal),Trajeto,Identidade,Geometria(ErroUproGeom),Tempo(ErroGuiado)}
@@ -77,6 +77,46 @@ impl GeometriaCproCandidata{
         self.distal.tempos_cpro_completa(c,&self.fan).map_err(ErroHardwareCpro::Distal)
     }
 }
+/// S180: limites estáticos das normas geométricas, necessários
+/// quando uma nova distância deve ser somada sem arredondar os
+/// relógios de Cpro e da aproximação separadamente.
+pub struct ComprimentosCproFixos{m:BTreeMap<OrigemTransdutiva,LimitesComprimento>}
+impl ComprimentosCproFixos{
+    pub fn preparar_offline(c:&ConfiguracaoRilCandidata,g:&GeometriaCproCandidata)->Result<Self,ErroHardwareCpro>{
+        Ok(Self{m:g.distal.comprimentos_cpro_completa(c,&g.fan).map_err(ErroHardwareCpro::Distal)?})
+    }
+    pub fn serializar(&self)->Result<Vec<u8>,ErroHardwareCpro>{
+        let mut b=b"V21LEN01".to_vec();b.extend(u32::try_from(self.m.len()).map_err(|_|ErroHardwareCpro::Capacidade)?.to_le_bytes());
+        for (&o,l) in &self.m{
+            b.push(if o.utrd==UtrdAuditiva::Esquerda{0}else{1});b.push(o.faixa);b.extend(o.ponto.to_le_bytes());
+            b.push(u8::try_from(l.intervalos().len()).map_err(|_|ErroHardwareCpro::Capacidade)?);
+            for &(p,a,z) in l.intervalos(){b.push(u8::try_from(p).map_err(|_|ErroHardwareCpro::Capacidade)?);b.extend(a.to_le_bytes());b.extend(z.to_le_bytes());}
+        }Ok(b)
+    }
+    pub fn ler(c:&ConfiguracaoRilCandidata,b:&[u8],tempos:&BTreeMap<OrigemTransdutiva,TemposCproCompleta>)->Result<Self,ErroHardwareCpro>{
+        if b.len()<12||&b[..8]!=b"V21LEN01"||n32(&b[8..12]) as usize!=c.raizes().len(){return Err(ErroHardwareCpro::Formato);}
+        let mut pos=12;let mut m=BTreeMap::new();
+        while pos<b.len(){
+            let h=b.get(pos..pos+7).ok_or(ErroHardwareCpro::Formato)?;pos+=7;let o=o(h)?;
+            c.raizes().consultar(o).map_err(|_|ErroHardwareCpro::Raiz)?;
+            let fim=pos+(h[6] as usize)*33;
+            let es=b.get(pos..fim).ok_or(ErroHardwareCpro::Formato)?.chunks_exact(33).map(|r|(u32::from(r[0]),n128(&r[1..17]),n128(&r[17..33]))).collect();pos=fim;
+            let l=LimitesComprimento::de_intervalos(es).map_err(|_|ErroHardwareCpro::Formato)?;
+            use crate::espaco::influencia::VelocidadeLimite as V;
+            let a=l.atraso_com(&[],V::CRESCIMENTO_GUIADO_CPRO).map_err(|_|ErroHardwareCpro::Trajeto)?;
+            let d=l.atraso_com(&[],V::CONDUCAO_UPRO).map_err(|_|ErroHardwareCpro::Trajeto)?;
+            if tempos.get(&o)!=Some(&TemposCproCompleta{crescimento:a,conducao:d})||m.insert(o,l).is_some(){return Err(ErroHardwareCpro::Identidade);}
+        }
+        if m.len()!=c.raizes().len(){return Err(ErroHardwareCpro::Identidade);}Ok(Self{m})
+    }
+    /// Tempo da MESMA condução com extensão adicional reta de k pm,
+    /// antes de arredondar. Não saltar o trajeto nem assumir que foi
+    /// constituído; o mecanismo de crescimento valida k.
+    pub fn conducao_com_distancia(&self,o:OrigemTransdutiva,k:u64)->Result<Duracao,ErroHardwareCpro>{
+        use crate::espaco::influencia::VelocidadeLimite as V;
+        self.m.get(&o).ok_or(ErroHardwareCpro::Raiz)?.atraso_com(&[u128::from(k).pow(2)],V::CONDUCAO_UPRO).map(|a|a.duracao).map_err(|_|ErroHardwareCpro::Trajeto)
+    }
+}
 pub fn serializar_tempos(m:&BTreeMap<OrigemTransdutiva,TemposCproCompleta>)->Result<Vec<u8>,ErroHardwareCpro>{
     let mut b=b"V21CLK01".to_vec();b.extend(u32::try_from(m.len()).map_err(|_|ErroHardwareCpro::Capacidade)?.to_le_bytes());
     for (&o,t) in m{
@@ -102,6 +142,32 @@ pub fn ler_tempos(c:&ConfiguracaoRilCandidata,b:&[u8])->Result<BTreeMap<OrigemTr
 mod tests{
     use super::*;use super::super::{ril_configuracao::carregar_fixture,upro_tempo::atraso_por_quadrados,saidas_upro_cpro::AssociacaoSaidas};
     use crate::{medidas::DistanciaEntreVoxels,espaco::influencia::VelocidadeLimite as V};
+    #[test]
+    fn s180_intervalos_reutilizaveis_dos_trajetos_finais(){
+        let Ok(out)=std::env::var("V21_CPRO_COMPRIMENTOS_BIN")else{return;};
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let g=GeometriaCproCandidata::ler(&c,&std::fs::read(h.join("guias-distais-s159.bin")).unwrap(),&std::fs::read(h.join("saidas-s172.bin")).unwrap(),&std::fs::read(h.join("fan-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let a=ComprimentosCproFixos::preparar_offline(&c,&g).unwrap();let b=a.serializar().unwrap();
+        let l=ComprimentosCproFixos::ler(&c,&b,&tempos).unwrap();assert_eq!(l.serializar().unwrap(),b);
+        let mut n=0;let mut pendentes=0;
+        for o in c.raizes().iter().map(|r|r.origem){
+            let d=super::super::aproximacao_nucleo_ril::aproximacao(&c,g.distal().saidas(),o).unwrap().distancia_pm;
+            for k in [0,d/3,2*d/3,d]{
+                let t=l.conducao_com_distancia(o,k);
+                // Não forçar resolução quando os intervalos fixos
+                // não bastam: registrar necessidade de referência.
+                match t{
+                    Ok(t)=>{
+                        if k==0{assert_eq!(t,tempos[&o].conducao.duracao);}
+                        assert!(t>=tempos[&o].conducao.duracao);n+=1;
+                    },Err(ErroHardwareCpro::Trajeto)=>pendentes+=1,Err(e)=>panic!("{e:?}")
+                }
+            }
+        }
+        assert_eq!(n+pendentes,43462*4);std::fs::write(out,&b).unwrap();
+        println!("S180 origens=43462 consultas_com_extensao={} refino_adicional={} bytes_intervalos={} (manifesto geométrico obrigatório)",n,pendentes,b.len());
+    }
     #[test]
     fn s178_prefixo_fisico_todas_as_raizes_sem_ocupar_futuro(){
         let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
