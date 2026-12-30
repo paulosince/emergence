@@ -32,3 +32,56 @@ m["sha256_binario"]=hashlib.sha256(blob).hexdigest()
 (d/"ril-escalas.json").write_text(json.dumps(m,indent=2)+"\n")
 print("S148_I_FS",json.dumps(I))
 print("S148_L_FS",json.dumps(L))
+
+# S149: dois encaixes candidatos de uma MESMA carta RIL no volume
+# elipsoidal histórico. Eixos ortogonais em coordenadas normalizadas:
+# R=(z/c-side*y/b)/sqrt(2), I=x/a, L=(z/c+side*y/b)/sqrt(2).
+# O cubo inscrito preserva todas as combinações; recorte do cubo
+# envolvente pode ter células vazias. Nenhum voxel fora da carta é
+# removido do volume físico ou declarado incapaz de constituir.
+import math,itertools
+a,b,c=1_640_000_000,1_120_000_000,2_012_710_376
+den=b*c
+def fronteira(q,scale,num,denom):
+    # ceil(q*scale/32 * sqrt(num/denom)), piso exato do módulo.
+    n=(abs(q)*scale)**2*num
+    div=32**2*denom
+    fl=math.isqrt(n//div)
+    exact=fl*fl*div==n
+    return (fl if exact else fl+1) if q>=0 else -fl
+def edges(scale,num,denom):
+    e=[fronteira(q,scale,num,denom) for q in range(-32,33)]
+    # max admissível é floor da fronteira positiva; não aceitar
+    # centro um pm além da face por conta de ceil.
+    maximo=-e[0]
+    assert all(x<y for x,y in zip(e,e[1:]))
+    return e,maximo
+modes=[]
+for nome,fator in [("envolvente_recortada",1),("inscrita",3)]:
+    i,imax=edges(a,1,fator)
+    rl,rlmax=edges(den,2,fator)
+    modes.append({"nome":nome,"limiar_i_pm":i,"limiar_rl_numerador":rl,"max_i_pm":imax,"max_rl_numerador":rlmax})
+blob2=bytearray(b"V21RFG01")
+for m2 in modes:
+    blob2.extend(struct.pack("<65q65q2q",*m2["limiar_i_pm"],*m2["limiar_rl_numerador"],m2["max_i_pm"],m2["max_rl_numerador"]))
+(d/"ril-campo.bin").write_bytes(blob2)
+def near(k):
+    x=k-32;y=x+1
+    return min(abs(x),abs(y))
+def far(k):
+    x=k-32;y=x+1
+    return max(abs(x),abs(y))
+inter=full=touch=0
+for ijk in itertools.product(range(64),repeat=3):
+    mn=sum(near(k)**2 for k in ijk);mx=sum(far(k)**2 for k in ijk)
+    inter+=mn<32**2
+    touch+=mn==32**2
+    full+=mx<=32**2
+m3={"schema":"V21_RIL_CAMPO/1","sha256_binario":hashlib.sha256(blob2).hexdigest(),
+    "orientacao":"R=(z/c-side*y/b)/sqrt(2); I=x/a; L=(z/c+side*y/b)/sqrt(2), eixos normalizados. I curto no posterior, longo no anterior; L orientação candidata, não dado NB",
+    "modos":modes,"total_celulas":64**3,
+    "envolvente_com_volume":inter,"envolvente_apenas_tangente":touch,"envolvente_inteiramente_contida":full,
+    "inscrita_com_volume":64**3,"inscrita_fracao_volume":2/(math.pi*math.sqrt(3)),
+    "status":"dois modos de encaixe candidatos, não regiões ocupadas, não seleção de Uint"}
+(d/"ril-campo.json").write_text(json.dumps(m3,indent=2)+"\\n")
+print("S149_COMBINACOES",json.dumps({k:v for k,v in m3.items() if k not in ("modos",)}))
