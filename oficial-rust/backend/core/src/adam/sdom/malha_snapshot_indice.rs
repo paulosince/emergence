@@ -40,6 +40,30 @@ impl MalhaRegionalIndexada{
         }}}
         ret.sort_unstable_by_key(|v|v.0);Ok(ret)
     }
+    /// Busca conservadora de centros cujas formas podem ocupar uma
+    /// caixa física fornecida. Intervalos longos são para observar
+    /// aproximação axial, não o tamanho de um voxel/território.
+    pub fn formas_para_caixa(&self,l:Voxel,h:Voxel,max_celulas:u64)->Result<Vec<(u64,FormaUstr)>,ErroIndiceMaterial>{
+        if l.x>h.x||l.y>h.y||l.z>h.z{return Err(ErroIndiceMaterial::Capacidade);}
+        let r=USTR_CREATION_RADIUS_PM;
+        let a=l.deslocar(-r,-r,-r).ok_or(ErroIndiceMaterial::Capacidade)?;
+        let b=h.deslocar(r,r,r).ok_or(ErroIndiceMaterial::Capacidade)?;
+        let (a0,b0)=(chave(a),chave(b));
+        let mut total=1u128;for k in 0..3{total=total.checked_mul(u128::from(a0[k].abs_diff(b0[k]))+1).ok_or(ErroIndiceMaterial::Capacidade)?;}
+        if total>u128::from(max_celulas){return Err(ErroIndiceMaterial::Capacidade);}
+        let mut ret=vec![];
+        for x in a0[0]..=b0[0]{for y in a0[1]..=b0[1]{for z in a0[2]..=b0[2]{
+            let k=[x,y,z];let i=self.celulas.partition_point(|v|v.0<k);
+            for &(l,id) in &self.celulas[i..]{
+                if l!=k{break;}
+                let c=self.snapshot.centro(id).ok_or(ErroIndiceMaterial::Capacidade)?;
+                if (a.x..=b.x).contains(&c.x)&&(a.y..=b.y).contains(&c.y)&&(a.z..=b.z).contains(&c.z){
+                    ret.push((id,self.snapshot.forma(id).map_err(ErroIndiceMaterial::Snapshot)?));
+                }
+            }
+        }}}
+        ret.sort_unstable_by_key(|v|v.0);Ok(ret)
+    }
     pub fn formas_para_esfera(&self,p:Voxel,r:i64)->Result<Vec<(u64,FormaUstr)>,ErroIndiceMaterial>{
         self.centros_para_esfera(p,r)?.into_iter().map(|(id,_)|Ok((id,self.snapshot.forma(id).map_err(ErroIndiceMaterial::Snapshot)?))).collect()
     }
