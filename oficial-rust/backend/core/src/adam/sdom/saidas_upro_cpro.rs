@@ -128,6 +128,22 @@ impl SaidasUprosCandidatas{
         if por_origem.len()!=c.raizes().len(){return Err(ErroSaidaUpro::Ausente);}
         Ok(Self{por_origem})
     }
+    /// S175: carregar as associações estáticas arquivadas, em vez
+    /// de sortear/calcular o emparelhamento durante uma rodada.
+    /// O manifesto externo identifica a geometria auditada.
+    pub fn ler_fixas(c:&ConfiguracaoRilCandidata,b:&[u8])->Result<Self,ErroSaidaUpro>{
+        if b.len()<12||&b[..8]!=b"V21LAN01"{return Err(ErroSaidaUpro::Ausente);}
+        let n=u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize;
+        if n!=c.raizes().len()||n.checked_mul(30).and_then(|x|x.checked_add(12))!=Some(b.len()){return Err(ErroSaidaUpro::Capacidade);}
+        let mut por_origem=BTreeMap::new();let mut centros=BTreeSet::new();
+        for r in b[12..].chunks_exact(30){
+            let utrd=match r[0]{0=>UtrdAuditiva::Esquerda,1=>UtrdAuditiva::Direita,_=>return Err(ErroSaidaUpro::Ausente)};
+            let o=OrigemTransdutiva{utrd,faixa:r[1],ponto:u32::from_le_bytes(r[2..6].try_into().unwrap())};
+            let e=c.extremos_potenciais(o).map_err(ErroSaidaUpro::Configuracao)?;
+            let p=Voxel::novo(i64::from_le_bytes(r[6..14].try_into().unwrap()),i64::from_le_bytes(r[14..22].try_into().unwrap()),i64::from_le_bytes(r[22..30].try_into().unwrap()));
+            if p.y!=e.porta.local_cabeca.y||!centros.insert((p.x,p.y,p.z))||por_origem.insert(o,SaidaUproPotencial{origem:o,porta:e.porta,saida_local_cabeca:p}).is_some(){return Err(ErroSaidaUpro::Duplicada);}
+        }Ok(Self{por_origem})
+    }
     pub fn consultar(&self,origem:OrigemTransdutiva)->Option<SaidaUproPotencial>{self.por_origem.get(&origem).copied()}
     pub fn iter(&self)->impl Iterator<Item=SaidaUproPotencial>+'_ {self.por_origem.values().copied()}
     /// Checa centros de todas saídas, inclusive entre bandas. Não
