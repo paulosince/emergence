@@ -220,3 +220,6 @@ pub mod acesso_extracelular_temporal;
 
 /// S237: busca inteira de receptores a partir do disco emissor.
 pub mod captacao_disco_ril;
+
+/// S299: tateamento angular candidato, depende de prova de corpo inteiro.
+pub mod upro_tateamento;
