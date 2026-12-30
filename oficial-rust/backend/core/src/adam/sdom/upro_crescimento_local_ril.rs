@@ -84,7 +84,7 @@ pub fn guardar_passo_refinado(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxe
         while let Some((l,h))=pilha.pop(){
             if caixas>=max_caixas{return Ok((GuardaTrecho::Indeterminado{ustr:id},caixas));}caixas+=1;
             if tubo.caixa_fora(l,h){continue;}
-            if caixa_fora_soma(c,l,h)&&ns.iter().all(|&n|caixa_fora_frusto(c,n,l,h)){continue;}
+            if (caixa_fora_soma(c,l,h)||tubo.plano_sem_esfera(c,USTR_DIAMETRO_PM/2,l,h))&&ns.iter().all(|&n|caixa_fora_frusto(c,n,l,h)){continue;}
             let l0=[l.x,l.y,l.z];let h0=[h.x,h.y,h.z];
             let d=std::array::from_fn::<_,3,_>(|i|h0[i].abs_diff(l0[i]));
             let p0=std::array::from_fn::<_,3,_>(|i|i64::try_from(i128::from(l0[i])+i128::from(d[i]/2)).unwrap());
