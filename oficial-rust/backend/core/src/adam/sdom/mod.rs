@@ -62,3 +62,6 @@ pub mod ustr_dispersao;
 
 /// S120: volume de Uint candidato contra matéria Ustr, sem ownership implícito.
 pub mod ustr_volume_uint;
+
+/// S121: registro material candidato de somas Uint sem PCRT implícito.
+pub mod uint_material_candidato;
