@@ -66,9 +66,16 @@ impl NucleoCoclearCandidato{
     /// Não subdivide o núcleo em faixas rígidas nem devolve destino.
     pub fn gradiente_r(self,p:Voxel)->Result<GradienteRegional,ErroNucleo>{
         if !self.contem(p)?{return Err(ErroNucleo::Exterior);}
+        self.projecao_r(p)
+    }
+    /// Projeção do eixo também fora do domínio (e.g. saídas potenciais
+    /// das Cpros). NÃO confere pertença ao núcleo, nem território.
+    pub fn projecao_r(self,p:Voxel)->Result<GradienteRegional,ErroNucleo>{
         let d=self.delta(p);let a=i128::from(self.eixos[1]);let b=i128::from(self.eixos[2]);
         let face=if self.lado==UtrdAuditiva::Esquerda{1i128}else{-1i128};
-        Ok(GradienteRegional{numerador:d[2]*a-face*d[1]*b,denominador:(a*b) as u128})
+        let z=d[2].checked_mul(a).ok_or(ErroNucleo::Capacidade)?;
+        let y=d[1].checked_mul(b).and_then(|v|v.checked_mul(face)).ok_or(ErroNucleo::Capacidade)?;
+        Ok(GradienteRegional{numerador:z.checked_sub(y).ok_or(ErroNucleo::Capacidade)?,denominador:(a*b) as u128})
     }
     /// Condição SUFICIENTE: caixa que circunscreve o soma toda contida.
     /// False não comprova impossibilidade da esfera; testar geometria
