@@ -128,3 +128,15 @@ with (out/"filtro.bin").open("wb") as f:
     for d in comandos:bytes64(f,d)
 meta["hardware_coclea_sha256"]=sha(out/"hardware-coclea.bin")
 (out/"meta.json").write_text(json.dumps(meta,indent=2))
+
+with (out/"hardware-borda.bin").open("wb") as f:
+    f.write(b"V18HWB01")
+    for k in cal_keys:dbl(f,par[k])
+    u32(f,len(P))
+    for p in P:
+        th=coclea.limiar_pa(p["limiar_db"]).astype(np.float64)
+        u32(f,len(th))
+        for x,area,refr in zip(th,p["area"],p["refr"]):
+            dbl(f,x);f.write(struct.pack("<B",int(area)));dbl(f,refr)
+meta["hardware_borda_sha256"]=sha(out/"hardware-borda.bin")
+(out/"meta.json").write_text(json.dumps(meta,indent=2))
