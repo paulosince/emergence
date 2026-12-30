@@ -76,7 +76,7 @@ mod tests{
             let epoca=Instante::de_femtossegundos(1_000_000_000);
             let a=AvancoLocalGuardado::novo(o,dir,100,epoca,cr.clone(),cp.clone(),FS_PM_BASAL).unwrap();
             let b=AvancoLocalGuardado::novo(dir.ponto(o,37).unwrap(),dir,63,epoca,cr.com_prefixo(&[dir.quadrado(37).unwrap()]),cp.com_prefixo(&[dir.quadrado(37).unwrap()]),FS_PM_BASAL).unwrap();
-            for k in 0..=63{assert_eq!(a.nascimento(37+k).unwrap(),b.nascimento(k).unwrap());assert_eq!(a.chegada(Instant0(),37+k).unwrap(),b.chegada(Instant0(),k).unwrap());}
+            for k in 0..=63{assert_eq!(a.nascimento(37+k).unwrap(),b.nascimento(k).unwrap());assert_eq!(a.chegada(Instante::ZERO,37+k).unwrap(),b.chegada(Instante::ZERO,k).unwrap());}
             let atraso=a.chegada(Instante::ZERO,0).unwrap().femtossegundos();
             for k in 0..=100{
                 let fonte=Instante::de_femtossegundos(a.nascimento(k).unwrap().femtossegundos()-atraso);
@@ -90,5 +90,4 @@ mod tests{
         }
         println!("S201 encontros={} geometria axial/diagonal e partição não alteram tempo; fronteira exige novo trecho",n);
     }
-    fn Instant0()->Instante{Instante::ZERO}
 }
