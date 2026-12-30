@@ -84,6 +84,11 @@ impl Intervalo{
         let mut l=self.lo.clone();let mut h=self.hi.clone();
         l.exp_round(Round::Down);h.exp_round(Round::Up);Self::valid(l,h)
     }
+    pub fn ln(&self)->Result<Self,ErroNumerico>{
+        if self.lo<=0{return Err(ErroNumerico::Indeterminado);}
+        let mut l=self.lo.clone();let mut h=self.hi.clone();
+        l.ln_round(Round::Down);h.ln_round(Round::Up);Self::valid(l,h)
+    }
     pub fn log10(&self)->Result<Self,ErroNumerico>{
         if self.lo<=0{return Err(ErroNumerico::Indeterminado);}
         let mut l=self.lo.clone();let mut h=self.hi.clone();
