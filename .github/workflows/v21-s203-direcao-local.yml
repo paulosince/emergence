@@ -1,0 +1,28 @@
+name: V21 S203 menor desvio local permissivo
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s203-direcao-local.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s203:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prova angular e desempate
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s203
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s203 -- --nocapture | tee evidencias-s203/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s203 -- --nocapture | tee evidencias-s203/debug.log
+          diff <(grep '^S203' evidencias-s203/release.log) <(grep '^S203' evidencias-s203/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s203
+          path: evidencias-s203
