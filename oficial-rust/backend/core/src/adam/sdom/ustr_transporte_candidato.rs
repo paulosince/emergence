@@ -188,12 +188,18 @@ mod tests{
             let inlet=PontaRef{ustr:7,prolongamento:entra};
             let t0=Instante::ZERO;let da=plano.trilho(inlet).unwrap().duracao.femtossegundos();
             let dt=plano.trilho(pa).unwrap().duracao.femtossegundos()+plano.trilho(pa).unwrap().juncao.unwrap().1.femtossegundos()+plano.trilho(pb).unwrap().duracao.femtossegundos();
+            let seq=[plano.trilho(inlet).unwrap().terminal,a,plano.trilho(pa).unwrap().terminal,plano.trilho(pb).unwrap().terminal,b];
+            write!(trace,"R\t{:?}",regra).unwrap();
+            for v in seq{write!(trace,"\t{}\t{}\t{}",v.x,v.y,v.z).unwrap();}trace.push('\n');
             let mut m=TransporteCandidato::novo(plano);let ida=Ida{upro:1,ramo:2,emissao:3};let s=Sinal::Ida(ida);
             m.entrada(inlet,s,t0).unwrap();
             let mut recebidas=Vec::new();let(mut em,mut suprimidas,mut lotes)=(0,0,0);
             while let Some(l)=m.proximo().unwrap(){
                 lotes+=1;assert!(lotes<100);
                 for e in l{
+                    let (tag,u,p)=match e.evento{Evento::EntradaPonta{p,..}=>("I",p.ustr,p.prolongamento),Evento::ChegadaEstacao{ustr,..}=>("S",ustr,255),Evento::SaidaPonta{p,..}=>("O",p.ustr,p.prolongamento)};
+                    let f=match e.encaminhar{Some(Recepcao::Encaminhar)=>"E",Some(Recepcao::JaEncaminhado{..})=>"X",None=>"-"};
+                    writeln!(trace,"E\t{}\t{}\t{}\t{}\t{}",e.tempo.femtossegundos(),tag,u,p,f).unwrap();
                     match e.evento{
                         Evento::ChegadaEstacao{ustr,..}=>{
                             if e.encaminhar==Some(Recepcao::Encaminhar){recebidas.push((ustr,e.tempo.femtossegundos()));}
@@ -206,7 +212,7 @@ mod tests{
             }
             assert_eq!(recebidas,vec![(7,da),(9,da+dt)]);
             assert_eq!(em,28);assert_eq!(suprimidas,1);
-            writeln!(trace,"{:?}\t{}\t{}\t{}\t{}\t{}",regra,da,dt,da+dt,em,suprimidas).unwrap();
+            writeln!(trace,"RES\t{:?}\t{}\t{}\t{}\t{}\t{}",regra,da,dt,da+dt,em,suprimidas).unwrap();
             // overflow antes da chegada não produz emissão e bloqueia.
             let mut falha=TransporteCandidato::novo(PlanoCandidato::novo(&mapa,&enlaces,regra).unwrap());
             falha.entrada(inlet,s,Instante::de_femtossegundos(u128::MAX)).unwrap();
