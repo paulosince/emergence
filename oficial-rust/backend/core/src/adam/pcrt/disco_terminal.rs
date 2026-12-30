@@ -5,9 +5,9 @@
 //! Mínimo abaixo é relativo a UM ponto receptor exterior fornecido,
 //! não afirma que toda a superfície receptora foi analisada.
 use std::{cmp::Reverse,collections::BinaryHeap};
-use crate::{Voxel,medidas::{raiz_inteira_teto,proximo_plano_primitivo}};
+use crate::{Instante,Voxel,medidas::{raiz_inteira_teto,proximo_plano_primitivo}};
 use crate::adam::sdom::upro_avanco_tempo::DirecaoLocal;
-use super::dispersao::{FaceMaterial,ErroDispersao};
+use super::dispersao::{FaceMaterial,ErroDispersao,PacotePlasticidade,SinalPlasticidade};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroDisco{Capacidade,Direcao,Face(ErroDispersao)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -36,6 +36,28 @@ impl DiscoTerminal{
             let ceil=v/nn+u128::from(v%nn!=0);e[i]=i128::try_from(raiz_inteira_teto(ceil)).map_err(|_|ErroDisco::Capacidade)?;
         }
         Ok((e.map(|x|-x),e))
+    }
+}
+/// Uma emissão física de disco terminal. Não há um pacote por face:
+/// faces são testemunhos de acesso à mesma identidade causal.
+/// A concentração não é multiplicada pelo número de voxels.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct PacoteDiscoUpro{
+    pub sinal:SinalPlasticidade,pub marca_fonte:Instante,pub liberado:Instante,pub magnitude:u64,pub disco:DiscoTerminal,
+}
+impl PacoteDiscoUpro{
+    pub fn novo(sinal:SinalPlasticidade,marca_fonte:Instante,liberado:Instante,magnitude:u64,disco:DiscoTerminal)->Result<Self,ErroDisco>{
+        use crate::adam::sdom::parametros::VIDA_MARCA;
+        if magnitude==0{return Err(ErroDisco::Face(ErroDispersao::Magnitude));}
+        if liberado<marca_fonte{return Err(ErroDisco::Face(ErroDispersao::Causalidade));}
+        if liberado>=marca_fonte.somar(VIDA_MARCA).ok_or(ErroDisco::Capacidade)?{return Err(ErroDisco::Face(ErroDispersao::MarcaExpirada));}
+        Ok(Self{sinal,marca_fonte,liberado,magnitude,disco})
+    }
+    /// Face escolhida apenas para testemunhar trajetória/recepção
+    /// do MESMO disco. Exposição e caminho devem vir da guarda real.
+    pub fn testemunho_de_face(&self,face:FaceMaterial)->Result<PacotePlasticidade,ErroDisco>{
+        if !self.disco.contem(face.corpo){return Err(ErroDisco::Face(ErroDispersao::Face));}
+        PacotePlasticidade::novo(self.sinal,self.marca_fonte,self.liberado,self.magnitude,face).map_err(ErroDisco::Face)
     }
 }
 const FACES:[[i128;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
