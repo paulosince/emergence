@@ -145,3 +145,6 @@ pub mod aproximacao_nucleo_ril;
 
 /// S179: relógio da aproximação pós-Cpro e encontro com ponta discreta.
 pub mod aproximacao_tempo;
+
+/// S182: marcos e incidências da aproximação na bancada vazia.
+pub mod aproximacao_agenda_candidata;
