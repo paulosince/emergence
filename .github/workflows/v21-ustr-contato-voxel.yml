@@ -1,0 +1,82 @@
+name: V21 S102 testemunhos voxels
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-contato-voxel.yml','oficial-rust/backend/core/src/adam/sdom/ustr_contato_voxel.rs']
+permissions:
+  contents: read
+jobs:
+  s102:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s102
+          USTR_CONTATO_TRACE="$PWD/evidencias-s102/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s102/debug.log
+          USTR_CONTATO_TRACE="$PWD/evidencias-s102/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s102/release.log
+          cmp evidencias-s102/debug.tsv evidencias-s102/release.tsv
+      - name: Oráculo independente das faces de voxels
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee evidencias-s102/oracle.log
+          from itertools import product,combinations
+          from collections import Counter
+          offsets=list(product(range(-1,3),repeat=3))
+          def unit_dist(a,b): return sum(abs(x-y) for x,y in zip(a,b))
+          edges=sorted([(i,j) for (i,a),(j,b) in combinations(enumerate(offsets),2) if unit_dist(a,b)==1],key=lambda e:(e[0],-e[1]))
+          assert len(edges)==144
+          def sub(a,b): return tuple(x-y for x,y in zip(a,b))
+          def dot(a,b): return sum(x*y for x,y in zip(a,b))
+          def norm(a): return dot(a,a)
+          def cross(a,b): return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+          agg=Counter()
+          for line in open('evidencias-s102/debug.tsv'):
+              fields=line.rstrip().split('\t')
+              if fields[0] in ('USTR_CONTATO_VOXEL_REF/1','seed'): continue
+              if fields[0]=='RES':
+                  assert list(map(int,fields[1:]))==[agg[k] for k in ['pares','vazia','menor','maior','distintos','empate']]
+                  continue
+              assert fields[0]=='P' and len(fields)==37
+              a,b=sorted([tuple(map(int,fields[1:4])),tuple(map(int,fields[4:7]))])
+              d=sub(b,a);dd=norm(d)
+              mid=tuple((x+y)//2 for x,y in zip(a,b))
+              points=[tuple(x+y for x,y in zip(mid,p)) for p in offsets]
+              signed=[]
+              for p in points:
+                  ap=sub(p,a);bp=sub(p,b)
+                  # A diferença das distâncias quadradas classifica o lado.
+                  diff=norm(ap)-norm(bp)
+                  assert norm(cross(ap,d))<=125000**2*dd
+                  apn=dot(ap,d);bpn=-dot(bp,d)
+                  assert min(apn,bpn)>0 and min(apn,bpn)**2>=4000000**2*dd
+                  signed.append((diff>0)-(diff<0))
+              ties=signed.count(0)
+              witnesses=[]
+              for k,owner in enumerate([0,-1,1]):
+                  sides=[owner if s==0 else s for s in signed]
+                  face=[(i,j) for i,j in edges if sides[i]*sides[j]==-1]
+                  row=[len(face),sides.count(-1),sides.count(1),ties]
+                  assert row==list(map(int,fields[7+k*10:11+k*10]))
+                  first=fields[11+k*10:17+k*10]
+                  if face:
+                      i,j=face[0];v=points[i]+points[j] if sides[i]==-1 else points[j]+points[i]
+                      assert tuple(map(int,first))==v
+                      agg[['vazia','menor','maior'][k]]+=1;witnesses.append(v)
+                  else:
+                      assert first==['-']*6;witnesses.append(None)
+              agg['pares']+=1
+              agg['distintos']+=witnesses[1]!=witnesses[2]
+              agg['empate']+=ties>0
+          assert agg['pares']==3780
+          print('ORACLE_S102',dict(agg))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s102
+          path: evidencias-s102
