@@ -9,3 +9,6 @@ pub mod dispersao;
 
 /// S198: identidade regional e fonte original das marcas de plasticidade.
 pub mod catalogo_sinais;
+
+/// S211: carta relacional RIL sobre marcas locais ainda vigentes.
+pub mod ril_marcas_locais;
