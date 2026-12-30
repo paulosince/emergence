@@ -1,0 +1,27 @@
+name: V21 S136 contrato numerico Utrd
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-numerica-certificada.yml','oficial-rust/backend/core/src/adam/transducao/numerica_certificada.rs','oficial-rust/backend/core/src/adam/transducao/utrd_certificada.rs','oficial-rust/backend/core/src/adam/transducao/mod.rs','oficial-rust/backend/core/Cargo.toml']
+permissions:
+  contents: read
+jobs:
+  certificacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Contrato de certificação e motor
+        run: |
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s136 -- --nocapture
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s136 -- --nocapture
