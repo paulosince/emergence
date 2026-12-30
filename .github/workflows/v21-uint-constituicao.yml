@@ -1,0 +1,29 @@
+name: V21 S122 constituicao Uint candidata
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-uint-constituicao.yml','oficial-rust/backend/core/src/adam/sdom/uint_constituicao_candidata.rs']
+permissions:
+  contents: read
+jobs:
+  s122:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s122
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s122/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s122/release.log
+          grep '^S122 ' evidencias-s122/debug.log > evidencias-s122/debug.tsv
+          grep '^S122 ' evidencias-s122/release.log > evidencias-s122/release.tsv
+          cmp evidencias-s122/debug.tsv evidencias-s122/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s122
+          path: evidencias-s122
