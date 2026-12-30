@@ -89,3 +89,6 @@ pub mod upro_crescimento_tempo;
 
 /// S130: motor candidato com agenda comum para Ustrs e dinâmica das Uints.
 pub mod motor_candidato;
+
+/// S144: volume auditivo candidato e orientação R, sem criar unidades.
+pub mod nucleo_coclear;
