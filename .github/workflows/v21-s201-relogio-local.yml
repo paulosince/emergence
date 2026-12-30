@@ -1,0 +1,28 @@
+name: V21 S201 relógio do avanço local
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s201-relogio-local.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s201:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prova da soma geométrica sem antecipação
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s201
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s201 -- --nocapture | tee evidencias-s201/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s201 -- --nocapture | tee evidencias-s201/debug.log
+          diff <(grep '^S201' evidencias-s201/release.log) <(grep '^S201' evidencias-s201/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s201
+          path: evidencias-s201
