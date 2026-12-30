@@ -1,0 +1,85 @@
+name: V21 S101 prolongamentos candidatos
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-prolongamentos.yml','oficial-rust/backend/core/src/adam/sdom/ustr_prolongamentos.rs']
+permissions:
+  contents: read
+jobs:
+  s101:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s101
+          USTR_PROP_TRACE="$PWD/evidencias-s101/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s101/debug.log
+          USTR_PROP_TRACE="$PWD/evidencias-s101/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s101/release.log
+          cmp evidencias-s101/debug.tsv evidencias-s101/release.tsv
+      - name: Oráculo independente inteiro de face e eixos
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee evidencias-s101/oracle.log
+          from collections import defaultdict
+          from itertools import combinations
+          def sub(a,b): return tuple(x-y for x,y in zip(a,b))
+          def dot(a,b): return sum(x*y for x,y in zip(a,b))
+          def norm(a): return dot(a,a)
+          def cross(a,b): return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+          seeds={}
+          for line in open('evidencias-s101/debug.tsv'):
+              f=line.rstrip().split('\t')
+              if f[0]=='USTR_PROLONGAMENTOS_REF/1': continue
+              if f[0]=='seed':
+                  seed=int(f[1]);seeds[seed]=([],defaultdict(list));continue
+              cs,ps=seeds[seed]
+              a=tuple(map(int,f[1:4]))
+              if f[0]=='C': cs.append(a)
+              elif f[0]=='P': ps[a].append((tuple(map(int,f[4:7])),tuple(map(int,f[7:10]))))
+              else: raise ValueError(f)
+          count=faces=odd=recip=angles=0
+          for seed,(cs,ps) in seeds.items():
+              assert len(cs)==len(set(cs))==250 and len(ps)==54
+              for a,links in ps.items():
+                  expected={c for c in cs if c!=a and norm(sub(c,a))<=50_000_000**2}
+                  assert len(links)==14 and {b for b,q in links}==expected
+                  for b,q in links:
+                      n=sub(b,a); nn=norm(n)
+                      assert q==tuple(a[i]+b[i] for i in range(3))
+                      assert 4*4_500_000**2<=nn and nn+4*125_000**2<=4*25_000_000**2
+                      if any(x%2 for x in q): odd+=1
+                      for c in cs:
+                          if c==a or c==b: continue
+                          v=sub(c,a)
+                          vn=dot(v,n);vv=norm(v)
+                          assert vv>=8_000_000**2
+                          # Projeção EXATA do disco no plano perpendicular ao eixo.
+                          # Python inteiro arbitrário, não o limite conservador do Rust.
+                          m=vv-vn
+                          assert m>=0 and m*m*nn>=4*125_000**2*(vv*nn-vn*vn)
+                          faces+=1
+                      if b in ps:
+                          assert (a,q) in ps[b];recip+=1
+                      count+=1
+                  for (b,_),(c,_) in combinations(links,2):
+                      u=sub(b,a);v=sub(c,a)
+                      if dot(u,v)>0:
+                          assert 625*norm(cross(u,v))>96*norm(u)*norm(v)
+                      angles+=1
+              # Controle pareado de lacuna radial: omitido o sítio nominal corpo (21,21,21 µm).
+              q=(21_000_000,)*3
+              near=[c for c in cs if norm(sub(c,q))<=3*500_000**2]
+              assert len(near)==1 and norm(sub(near[0],q))<=25_000_000**2
+              assert all(norm(sub(c,q))>25_000_000**2 for c in cs if c!=near[0])
+          assert len(seeds)==5 and count==3780 and faces==3780*248 and angles==270*91
+          print(f'ORACLE_S101 seeds=5 prolongamentos={count} faces_terceiros={faces} pares_angulares={angles} reciprocos_direcionados={recip} meios_pm={odd} lacunas_pareadas=5')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s101
+          path: evidencias-s101
