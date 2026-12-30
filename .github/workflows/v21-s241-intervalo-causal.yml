@@ -1,0 +1,36 @@
+name: V21 S241 prova isolada de invariância causal
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s241-intervalo-causal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s241:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Comparar casos extremos ao registro local
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s241
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s241 -- --nocapture | tee evidencias-s241/certificado.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s241 -- --nocapture | tee evidencias-s241/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s241 -- --nocapture | tee evidencias-s241/debug.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s241
+          path: evidencias-s241

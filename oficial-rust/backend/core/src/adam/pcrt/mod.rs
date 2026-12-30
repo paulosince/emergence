@@ -24,3 +24,6 @@ pub mod feedback_descarga;
 
 /// S230: disco terminal inteiro e busca de face emissora.
 pub mod disco_terminal;
+
+/// S241: prova isolada de propriedades invariantes de intervalos; não ligada à agenda.
+pub mod intervalo_causal;
