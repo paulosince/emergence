@@ -23,19 +23,25 @@ pub struct SementeNoNucleo{pub lado:UtrdAuditiva,pub semente:SementeUstr,pub enc
 #[derive(Clone,Debug)]
 pub struct CandidatosUstrRil{
     pub sementes:Vec<SementeNoNucleo>,pub contidas:usize,pub fronteira:usize,
-    pub centros_na_carta:usize,pub centros_fora_carta:usize,pub rejeitadas_fora_nucleo:usize,
+    pub centros_na_carta:usize,pub centros_fora_carta:usize,pub rejeitadas_fora_nucleo:usize,pub rejeitadas_padding:usize,
 }
 /// Não altere parâmetros de unidade para preencher a carta. A semeadura
 /// candidata usa o mesmo esquema físico em todo o núcleo. Qualquer
 /// mudança de densidade exige comparação explícita em configuração.
 pub fn semear_nucleo(c:&ConfiguracaoRilCandidata,lado:UtrdAuditiva,seed:u64,cap:usize)->Result<CandidatosUstrRil,ErroSementesRil>{
+    semear_nucleo_regional(c,lado,seed,cap,None)
+}
+/// S186: padding apenas para distribuição inicial; não transforma a
+/// região em parede nem limita futuras expansões justificadas.
+pub fn semear_nucleo_regional(c:&ConfiguracaoRilCandidata,lado:UtrdAuditiva,seed:u64,cap:usize,padding:Option<i64>)->Result<CandidatosUstrRil,ErroSementesRil>{
     let n=c.nucleo(lado);let o=n.centro();
+    let distrib=if let Some(r)=padding{n.com_padding_distribuicao(r).map_err(ErroSementesRil::Geometria)?}else{n};
     let e=n.eixos();let mut lim=[0;3];
     for i in 0..3{
         lim[i]=e[i].checked_add(USTR_INITIAL_JITTER_MAX_PM).ok_or(ErroSementesRil::Capacidade)?
             .checked_div(USTR_INITIAL_BCC_STEP_PM).ok_or(ErroSementesRil::Capacidade)?.checked_add(2).ok_or(ErroSementesRil::Capacidade)?;
     }
-    let mut out=CandidatosUstrRil{sementes:Vec::new(),contidas:0,fronteira:0,centros_na_carta:0,centros_fora_carta:0,rejeitadas_fora_nucleo:0};
+    let mut out=CandidatosUstrRil{sementes:Vec::new(),contidas:0,fronteira:0,centros_na_carta:0,centros_fora_carta:0,rejeitadas_fora_nucleo:0,rejeitadas_padding:0};
     for x in -lim[0]..=lim[0]{for y in -lim[1]..=lim[1]{for z in -lim[2]..=lim[2]{
         for corpo in [false,true]{
             let s=amostrar(o,SitioBcc{x,y,z,corpo},seed).map_err(ErroSementesRil::Semente)?;
@@ -43,6 +49,7 @@ pub fn semear_nucleo(c:&ConfiguracaoRilCandidata,lado:UtrdAuditiva,seed:u64,cap:
                 out.rejeitadas_fora_nucleo=out.rejeitadas_fora_nucleo.checked_add(1).ok_or(ErroSementesRil::Capacidade)?;
                 continue;
             }
+            if padding.is_some()&&!distrib.contem(s.centro).map_err(ErroSementesRil::Geometria)?{out.rejeitadas_padding+=1;continue;}
             if out.sementes.len()>=cap{return Err(ErroSementesRil::Capacidade);}
             let encaixe=if n.caixa_soma_contida(s.centro,USTR_DIAMETRO_PM/2).map_err(ErroSementesRil::Geometria)?{
                 out.contidas+=1;EncaixeSoma::ContencaoCertificada
