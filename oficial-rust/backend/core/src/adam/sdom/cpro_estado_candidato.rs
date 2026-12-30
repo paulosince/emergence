@@ -23,7 +23,11 @@ impl EstadoCproCandidato{
     /// Perfis são contratos geométricos candidatos; seu conteúdo deve
     /// ser certificado separadamente. Não instala corpos ao carregar.
     pub fn novo(perfis:BTreeMap<OrigemTransdutiva,TemposCproCompleta>)->Result<Self,ErroCpro>{
-        for t in perfis.values(){if t.crescimento.duracao.femtossegundos()==0||t.conducao.duracao.femtossegundos()==0{return Err(ErroCpro::Tempo);}}
+        for t in perfis.values(){
+            let a=t.crescimento.duracao.femtossegundos();let b=t.conducao.duracao.femtossegundos();
+            let max=b.checked_mul(10).ok_or(ErroCpro::Capacidade)?;
+            if a==0||b==0||a>max||max-a>9{return Err(ErroCpro::Tempo);}
+        }
         Ok(Self{perfis,ativas:BTreeMap::new()})
     }
     pub fn estado(&self,o:OrigemTransdutiva)->Option<EstadoUproGuiada>{self.ativas.get(&o).copied()}
