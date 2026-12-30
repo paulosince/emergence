@@ -93,7 +93,7 @@ fn limite_disco(em:PacoteDiscoUpro,c:Caixa)->Result<u128,ErroBuscaReceptor>{
 /// "o mais próximo" pela ordem de iteração nem por testemunhos
 /// esparsos. Se o orçamento não resolve o limite inferior, manter
 /// a pendência no relógio, não afirmar que o receptor não recebe.
-pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,semente:Option<FaceMaterial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
+pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial])->Result<BuscaReceptor,ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
     let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
     let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
@@ -119,8 +119,9 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
         Ok(Some((t,q)))
     };
     let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(None::<ReceptorPotencial>,None::<Instante>,0);
-    if let Some(q)=semente{
-        let (x,_)=avaliar_face(m,emissao,&f,id,q.corpo,q,upros,max_fonte)?;melhor=x;
+    for &q in sementes{
+        let (x,_)=avaliar_face(m,emissao,&f,id,q.corpo,q,upros,max_fonte)?;
+        if let Some(x)=x{if melhor.is_none_or(|m|x.soma_em<m.soma_em){melhor=Some(x);}}
     }
     for face in 0..6{if let Some((t,q))=chave(face,l,h)?{fila.push(Reverse((t,face,l,h,q)));}}
     while let Some(Reverse((t,dir,l,h,q)))=fila.pop(){
@@ -166,8 +167,18 @@ mod tests{
         let f=FaceMaterial::nova(p,p.deslocar(0,-1,0).unwrap()).unwrap();let seed=disco.testemunho_de_face(f).unwrap();
         let antigos=testemunhos_superficies(&m,lado,seed).unwrap();let mut ns=0;let(mut candidatos,mut provadas,mut pendentes)=(0,0,0);
         for (id,_) in m.centros_para_esfera(p,RAIO_OPERACIONAL_PM as i64+400_002).unwrap(){
-            let seed=antigos.testemunhos.iter().find(|x|x.ustr==id).map(|x|x.recepcao.receptor);
-            let r=buscar_soma(&m,disco,id,&[tubo],1000,10000,seed).unwrap();ns+=1;
+            let mut seed=antigos.testemunhos.iter().filter(|x|x.ustr==id).map(|x|x.recepcao.receptor).collect::<Vec<_>>();
+            // S236 já guardou estes três testemunhos da mesma
+            // emissão real; usar todos como limites superiores,
+            // não como eleição do primeiro receptor.
+            if id==234232{
+                for (corpo,exterior) in [
+                    (Voxel::novo(-5576429116,6436117711,-66929425),Voxel::novo(-5576429117,6436117711,-66929425)),
+                    (Voxel::novo(-5577187765,6436405574,-65985893),Voxel::novo(-5577187765,6436405574,-65985894)),
+                    (Voxel::novo(-5575782334,6434855117,-67509483),Voxel::novo(-5575782335,6434855117,-67509483)),
+                ]{let f=FaceMaterial::nova(corpo,exterior).unwrap();if !seed.contains(&f){seed.push(f);}}
+            }
+            let r=buscar_soma(&m,disco,id,&[tubo],5000,100000,&seed).unwrap();ns+=1;
             if let Some(x)=r.melhor{candidatos+=1;println!("S237 Ustr={} soma_potencial_fs={} receptor={:?} fonte_minima={} mínimo_global_provado={} caixas={} limite_pendente={:?}",id,x.soma_em.femtossegundos(),x.recepcao.receptor,x.fonte_minima_provada,r.provada,r.caixas,r.menor_pendente);}
             if r.provada{provadas+=1;}else{pendentes+=1;}
         }
