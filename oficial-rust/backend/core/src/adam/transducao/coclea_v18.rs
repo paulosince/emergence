@@ -76,3 +76,23 @@ impl CocleaContinua{
         match self.executar(pressao,atenuacao){Ok(r)=>Ok(r),Err(e)=>{self.bloqueada=true;Err(e)}}
     }
 }
+
+#[cfg(test)]
+mod tests_s193{
+    use super::*;use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,Leitor};
+    #[test]
+    fn s193_fir_zero_igual_soma_literal(){
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap().coclea;
+        let mut a=CocleaContinua::nova(hw.clone()).unwrap();let mut b=CocleaContinua::nova(hw).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let x=l.f64s(n).unwrap();let mut cont=0;
+        for p in [&x[..256],&vec![0.0;16384][..],&vec![-0.0;512][..],&x[256..512]]{
+            let at=vec![vec![0.0;p.len()];64];
+            let aa=a.executar_impl(p,&at,true).unwrap();let bb=b.executar_impl(p,&at,false).unwrap();
+            assert_eq!(a.estado_bits(),b.estado_bits());
+            for (a,b) in aa.iter().flatten().zip(bb.iter().flatten()){assert_eq!(a.to_bits(),b.to_bits());cont+=1;}
+        }
+        println!("S193 FIR zero comparações={} e estados idênticos",cont);
+    }
+}
