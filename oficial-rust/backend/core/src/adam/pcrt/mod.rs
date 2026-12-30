@@ -3,3 +3,6 @@
 //! mecanismo físico. Não usa o observador, o corpus ou o cubo como
 //! classificador, não instala representações.
 pub mod grupos_locais;
+
+/// S184: dispersão candidata dos sinais de plasticidade, distinta de trilhos e marca.
+pub mod dispersao;
