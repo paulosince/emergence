@@ -16,10 +16,11 @@ const rawAtlas=fs.readFileSync(path.join(base,'mapa-sdom.json'));
 const ref=parseCochlearReference(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));
 const atlas=JSON.parse(rawAtlas);
 const eixos=eixosNucleo(atlas.cn_reference_mm3);
-const saidas=[];
+const saidas=[];const vias=[];
 for(let ear=0;ear<2;ear++){
   const n=atlas.nuclei_mm[ear], g=feixeCoclear(ref,atlas.cochleae_mm[ear],n,ear,eixos[0]);
   if(g.length!==64)throw Error('capacidade inesperada');
+  vias.push(g.map(({band,points})=>({band,points})));
   const linhas=g.map(({band,points})=>{
     const root=points[0], end=points.at(-1);
     const L=points.slice(1).reduce((sum,q,i)=>sum+Math.hypot(...q.map((x,k)=>x-points[i][k])),0);
@@ -44,4 +45,5 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const out={status:'auditoria somente da geometria histórica de observador, não constitui nem transporta Upros',fonte:{cochlea:hash(raw),atlas:hash(rawAtlas)},eixos_ras_mm:eixos,saidas};
 fs.mkdirSync(process.argv[2],{recursive:true});
 fs.writeFileSync(path.join(process.argv[2],'guias-ril.json'),JSON.stringify(out,null,2)+'\n');
+fs.writeFileSync(path.join(process.argv[2],'vias-visuais.json'),JSON.stringify({status:"linhas centrais visuais de referência, não rotas de Upro",vias})+'\n');
 for(const a of saidas)console.log('S145',JSON.stringify({ear:a.ear,pares_monotonicos:a.pares_monotonicos,inversoes:a.inversoes,empates:a.empates,distancias_mm:a.distancias_mm}));
