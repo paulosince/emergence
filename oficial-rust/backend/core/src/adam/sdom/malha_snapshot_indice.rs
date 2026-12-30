@@ -2,7 +2,8 @@
 //! semeadura ou proxy de região é consultado para ocupação. Os dois
 //! hemisférios auditivos constam do mesmo índice físico; a região
 //! limita revezamento, não colisão.
-use crate::Voxel;
+use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva};
+use super::malha_inicial_ril::{MalhaInicialCandidata,ErroMalha};
 use super::{malha_snapshot_ril::{SnapshotMalhaCandidata,ErroSnapshot},ustr_material_rede::{Atribuicao,ConsultaMaterial,USTR_FRONTEIRA_INICIAL},
     ustr_morfologia::{FormaUstr,ErroForma},ustr_ocupacao::OcupacaoCandidata,
     parametros::{USTR_CREATION_RADIUS_PM,USTR_INITIAL_BCC_STEP_PM}};
@@ -55,6 +56,39 @@ impl MalhaRegionalIndexada{
         }Ok(ret)
     }
 }
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroFonteMaterial{Referencia(ErroMalha),Persistida(ErroIndiceMaterial),Forma(ErroForma)}
+/// O lado é dado de origem usado pela antiga referência de semeadura.
+/// A malha persistida consulta todo o espaço material, sem muro regional.
+pub trait FonteMaterialUstr{
+    fn formas_relevantes(&self,lado:UtrdAuditiva,p:Voxel,r:i64)->Result<Vec<(u64,FormaUstr)>,ErroFonteMaterial>;
+    fn material_em(&self,lado:UtrdAuditiva,p:Voxel)->Result<ConsultaMaterial,ErroFonteMaterial>{
+        use OcupacaoCandidata::*;
+        let mut ret=ConsultaMaterial{certos:vec![],indeterminados:vec![]};
+        for (id,f) in self.formas_relevantes(lado,p,0)?{
+            let(soma,ps)=f.material(p,USTR_FRONTEIRA_INICIAL).map_err(ErroFonteMaterial::Forma)?;
+            let mut a=Atribuicao{unidade:id,soma:soma==Dentro,prolongamentos:vec![]};
+            let mut b=Atribuicao{unidade:id,soma:soma==Indeterminado,prolongamentos:vec![]};
+            for (id,r) in ps{match r{Dentro=>a.prolongamentos.push(id),Indeterminado=>b.prolongamentos.push(id),Fora=>{}}}
+            if a.soma||!a.prolongamentos.is_empty(){ret.certos.push(a);}
+            if b.soma||!b.prolongamentos.is_empty(){ret.indeterminados.push(b);}
+        }
+        ret.certos.sort_by_key(|a|a.unidade);ret.indeterminados.sort_by_key(|a|a.unidade);Ok(ret)
+    }
+}
+impl FonteMaterialUstr for MalhaInicialCandidata{
+    fn formas_relevantes(&self,lado:UtrdAuditiva,p:Voxel,r:i64)->Result<Vec<(u64,FormaUstr)>,ErroFonteMaterial>{
+        self.centros_locais_para_esfera(lado,p,r).map_err(ErroFonteMaterial::Referencia)?.into_iter()
+            .map(|c|Ok((c.id,self.forma(c.id).map_err(ErroFonteMaterial::Referencia)?))).collect()
+    }
+}
+impl FonteMaterialUstr for MalhaRegionalIndexada{
+    fn formas_relevantes(&self,_lado:UtrdAuditiva,p:Voxel,r:i64)->Result<Vec<(u64,FormaUstr)>,ErroFonteMaterial>{
+        self.formas_para_esfera(p,r).map_err(ErroFonteMaterial::Persistida)
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
