@@ -185,11 +185,20 @@ mod referencia{
         use std::fmt::Write;
         for ear in 0..sessoes{
             let mut borda=BordaV18::nova(tab.clone(),par).unwrap();
+            let mut bruta=BordaV18::nova_utrd(tab.clone(),par).unwrap();
             let trechos=l.u32();
             for j in 0..trechos{
                 let t0=l.f64();let n=l.u32();
                 let d:Vec<Vec<f64>>=(0..bandas).map(|_|(0..n).map(|_|l.f64()).collect()).collect();
                 let rust=borda.rodar(&d,t0,500000).unwrap();
+                let raw=bruta.rodar(&d,t0,500000).unwrap();
+                for (a,b) in rust.iter().zip(&raw){
+                    assert_eq!(a.eventos.len(),b.eventos.len());
+                    assert_eq!((a.contagem[0],a.contagem[3]),(b.contagem[0],b.contagem[3]));
+                    assert_eq!((b.contagem[1],b.contagem[2]),(0,0));
+                    assert_eq!(b.modo,ModoBorda::SomenteUtrd);
+                    for(x,y)in a.eventos.iter().zip(&b.eventos){assert_eq!((x.ponto,x.instante_bits),(y.ponto,y.instante_bits));assert!(y.repasse_virtual_bits.is_none());}
+                }
                 for (b,faixa) in rust.into_iter().enumerate(){
                     let n=l.u32() as usize;let mut python=Vec::with_capacity(n);
                     for _ in 0..n{
@@ -222,6 +231,7 @@ mod referencia{
         assert_eq!(l.i,l.dados.len());
         if let Ok(p)=std::env::var("V18_BORDA_TRACE"){std::fs::write(p,trace).unwrap();}
         println!("S131 comparados_pre={} comparados_pos={} cont_diff={} len_diff={} ponto_diff={} tempo_diff={} pass_diff={} mag_diff={} max_delta_fs={} max_delta_mag={}",total,post,cont_diff,len_diff,ponto_diff,tempo_diff,pass_diff,mag_diff,max_fs,max_mag);
+        println!("S133 pré-porta preservada sem simulação Upro virtual");
         assert_eq!((cont_diff,len_diff,ponto_diff,tempo_diff,pass_diff,mag_diff),(0,0,0,0,0,0),"equivalência bitwise não demonstrada");
     }
 }
