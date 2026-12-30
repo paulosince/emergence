@@ -1,0 +1,28 @@
+name: V21 S173 volume local para Uint
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s173-volume-local.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s173:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir material local contra busca exaustiva
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s173
+          V21_UINT_VOLUME_TRACE="$PWD/evidencias-s173/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s173 -- --nocapture | tee evidencias-s173/debug.log
+          V21_UINT_VOLUME_TRACE="$PWD/evidencias-s173/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s173 -- --nocapture | tee evidencias-s173/release.log
+          cmp evidencias-s173/debug.tsv evidencias-s173/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s173
+          path: evidencias-s173
