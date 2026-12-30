@@ -1,0 +1,99 @@
+//! S140: driver de transdução certificado da pressão ao quantum Utrd.
+//! Processa sessão física desde repouso (offline); não promete streaming
+//! de baixa latência. Cada faixa independente pode recalcular sua história
+//! sob demanda; se algum quantum ficar indefinido, o lote inteiro falha
+//! fechado e nenhuma emissão parcial é liberada ao Sdom.
+use std::collections::BTreeMap;
+use crate::Instante;
+use super::{hardware_v18::{HardwareAuditivoV18,HardwareBordaV18},transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva},
+    numerica_certificada::{Intervalo,ErroNumerico},coclea_certificada::{reflexo,comando},
+    utrd_certificada::certificar_faixa};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct EmissaoUtrdCertificada{origem:OrigemTransdutiva,instante:Instante}
+impl EmissaoUtrdCertificada{
+    pub fn origem(&self)->OrigemTransdutiva{self.origem}
+    pub fn instante(&self)->Instante{self.instante}
+    pub fn magnitude_bruta(&self)->u8{1}
+}
+#[derive(Clone,Debug)]
+pub struct LoteUtrdCertificado{
+    pub emissoes:Vec<EmissaoUtrdCertificada>,pub precisao_faixas:[[u32;64];2],pub reservas_bloqueadas:u64,
+    pub n_amostras:usize,
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct FalhaCertificacao{pub ouvido:usize,pub faixa:usize,pub erro:ErroNumerico}
+pub struct TransdutorCertificado{hw:HardwareAuditivoV18,borda:HardwareBordaV18}
+impl TransdutorCertificado{
+    pub fn novo(hw:HardwareAuditivoV18,borda:HardwareBordaV18)->Result<Self,ErroNumerico>{
+        if hw.coclea.faixas.len()!=64||hw.reflexo.faixas.len()!=64||borda.pontos.len()!=64
+            ||borda.pontos.iter().map(Vec::len).sum::<usize>()!=21731{return Err(ErroNumerico::Dados);}
+        Ok(Self{hw,borda})
+    }
+    pub fn certificar(&self,pre:&[Vec<f64>;2],micro:&[Vec<f64>;2],inicial:u32,maximo:u32,cap_faixa:usize)->Result<LoteUtrdCertificado,FalhaCertificacao>{
+        let n=pre[0].len();
+        if n==0||pre.iter().chain(micro).any(|v|v.len()!=n||v.iter().any(|x|!x.is_finite())){
+            return Err(FalhaCertificacao{ouvido:0,faixa:0,erro:ErroNumerico::Dados});
+        }
+        // Reutilizar a história comum do reflexo por precisão; não
+        // reutilizar aproximados em uma etapa de maior precisão.
+        let mut niveis:BTreeMap<u32,Vec<Intervalo>>=BTreeMap::new();
+        let mut lote=LoteUtrdCertificado{emissoes:vec![],precisao_faixas:[[0;64];2],reservas_bloqueadas:0,n_amostras:n};
+        for ear in 0..2{for faixa in 0..64{
+            let falha=|erro|FalhaCertificacao{ouvido:ear,faixa,erro};
+            let out=certificar_faixa(&self.borda.pontos[faixa],self.borda.calibracao,inicial,maximo,cap_faixa,|p|{
+                if !niveis.contains_key(&p){niveis.insert(p,reflexo(&self.hw.reflexo,pre,p)?);}
+                comando(&self.hw.coclea,&self.hw.reflexo,faixa,&micro[ear],&niveis[&p],p)
+            }).map_err(falha)?;
+            lote.precisao_faixas[ear][faixa]=out.precisao_bits;
+            lote.reservas_bloqueadas=lote.reservas_bloqueadas.checked_add(out.bloqueadas_reserva).ok_or_else(||falha(ErroNumerico::Capacidade))?;
+            lote.emissoes.try_reserve(out.emissoes.len()).map_err(|_|falha(ErroNumerico::Capacidade))?;
+            let utrd=if ear==0{UtrdAuditiva::Esquerda}else{UtrdAuditiva::Direita};
+            for e in out.emissoes{
+                lote.emissoes.push(EmissaoUtrdCertificada{origem:OrigemTransdutiva{utrd,faixa:faixa as u8,ponto:e.ponto()},instante:e.instante()});
+            }
+        }}
+        Ok(lote)
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::adam::transducao::{hardware_v18::Leitor,transdutor_candidato::TransdutorAuditivoCandidato};
+    #[test]
+    fn s140_pressao_ate_quantum_certificado(){
+        let (Ok(fp),Ok(bp))=(std::env::var("V18_FILTRO_REFERENCIA"),std::env::var("V18_HARDWARE_BORDA"))else{return;};
+        let dados=std::fs::read(fp).unwrap();let mut l=Leitor::novo(&dados);
+        let hw=HardwareAuditivoV18::ler_prefixo(&mut l).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(bp).unwrap()).unwrap();
+        assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let n=std::env::var("V18_AMOSTRAS_CERTIFICAR").ok().map(|s|s.parse::<usize>().unwrap()).unwrap_or(n);
+        let p=[p[0][..n].to_vec(),p[1][..n].to_vec()];
+        let mut legado=TransdutorAuditivoCandidato::novo(hw.clone(),b.clone()).unwrap();
+        let velho=legado.processar(&p,&p,500000).unwrap();
+        let trans=TransdutorCertificado::novo(hw,b).unwrap();
+        let inicial=std::env::var("V18_BITS_INICIAIS").ok().map(|s|s.parse::<u32>().unwrap()).unwrap_or(96);
+        let r=trans.certificar(&p,&p,inicial,4096,500000).unwrap();
+        println!("S140 amostras={} certificados={} legado={} bloqueadas={} precisao={:?}",n,r.emissoes.len(),velho.emissoes.len(),r.reservas_bloqueadas,r.precisao_faixas);
+        assert!(!r.emissoes.is_empty());
+        let mut old=BTreeMap::<OrigemTransdutiva,Vec<Instante>>::new();
+        let mut new=BTreeMap::<OrigemTransdutiva,Vec<Instante>>::new();
+        for e in velho.emissoes{old.entry(e.origem).or_default().push(e.instante_candidato);}
+        for e in &r.emissoes{new.entry(e.origem()).or_default().push(e.instante());}
+        let (mut dif_origem,mut dif_len,mut dif_t,mut max_t)=(0,0,0,0);
+        for(k,v)in &new{
+            if let Some(o)=old.get(k){dif_len+=usize::from(v.len()!=o.len());for(a,b)in v.iter().zip(o){
+                let d=a.femtossegundos().abs_diff(b.femtossegundos());dif_t+=usize::from(d!=0);max_t=max_t.max(d);
+            }}else{dif_origem+=1;}
+        }
+        dif_origem+=old.keys().filter(|k|!new.contains_key(k)).count();
+        println!("S140 contraste legado: origem_ausente={} contagem_origem_diff={} instante_diff={} max_delta_fs={}",dif_origem,dif_len,dif_t,max_t);
+        // Não é condição para aprovar o resultado: diferenças históricas
+        // são objeto do relatório, não alvo de ajuste de parâmetros.
+        if let Ok(path)=std::env::var("V18_CERT_TRACE"){
+            use std::io::Write;
+            let mut f=std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+            for e in r.emissoes{writeln!(f,"{:?}\t{}\t{}\t{}",e.origem.utrd,e.origem.faixa,e.origem.ponto,e.instante.femtossegundos()).unwrap();}
+        }
+    }
+}
