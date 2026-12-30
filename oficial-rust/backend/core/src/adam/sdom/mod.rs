@@ -74,3 +74,6 @@ pub mod uint_estado_candidato;
 
 /// S125: geometria candidata de Upro e espessura em raio² exato.
 pub mod upro_geometria;
+
+/// S126: atraso candidato da trajetória geométrica Upro, sem float.
+pub mod upro_tempo;
