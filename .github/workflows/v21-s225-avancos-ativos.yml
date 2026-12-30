@@ -1,0 +1,28 @@
+name: V21 S225 avanços ativos sem matéria futura
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s225-avancos-ativos.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s225:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Matéria causal e disputa simultânea
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s225
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s225 -- --nocapture | tee evidencias-s225/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s225 -- --nocapture | tee evidencias-s225/debug.log
+          diff <(grep '^S225' evidencias-s225/release.log | sort) <(grep '^S225' evidencias-s225/debug.log | sort)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s225
+          path: evidencias-s225
