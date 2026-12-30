@@ -97,7 +97,35 @@ mod tests{
         if let Ok(path)=std::env::var("V18_CERT_TRACE"){
             use std::io::Write;
             let mut f=std::io::BufWriter::new(std::fs::File::create(path).unwrap());
-            for e in r.emissoes{writeln!(f,"{:?}\t{}\t{}\t{}",e.origem.utrd,e.origem.faixa,e.origem.ponto,e.instante.femtossegundos()).unwrap();}
+            for e in &r.emissoes{writeln!(f,"{:?}\t{}\t{}\t{}",e.origem.utrd,e.origem.faixa,e.origem.ponto,e.instante.femtossegundos()).unwrap();}
         }
+        // S141: mesmo lote certificado na agenda única já existente,
+        // com Sdom vazio. Não inventar nascimento, ligação ou chegada Uint.
+        use crate::adam::sdom::{motor_candidato::{MotorCandidato,ErroMotor},
+            ustr_transporte_candidato::{ProcessadorUstrCandidato,PlanoCandidato,RegraTempo},
+            ustr_mapa_formas::MapaFormasCandidato,ustr_material_rede::RedeMaterialCandidata,
+            ustr_enlaces_candidatos::EnlacesCandidatos,ustr_territorio_inicial::TerritorioInicialCandidato,
+            uint_estado_candidato::EstadoUintsCandidato,ustr_ownership::RegraOwnership};
+        let formas=MapaFormasCandidato::novo(vec![],25_000_000,1000).unwrap();
+        let material=RedeMaterialCandidata::nova_inicial(&[],&[],25_000_000,1000).unwrap();
+        let enlaces=EnlacesCandidatos::novo(&material);
+        let territorio=TerritorioInicialCandidato::novo(vec![]).unwrap();
+        let uints=EstadoUintsCandidato::novo(&formas,&territorio,RegraOwnership::Centro,25_000_000,1000).unwrap();
+        let plano=PlanoCandidato::novo(&formas,&enlaces,RegraTempo::TetoGeometricoDiretoFs).unwrap();
+        let mut motor=MotorCandidato::novo(ProcessadorUstrCandidato::novo(plano),uints).unwrap();
+        let mut esperado=r.emissoes.clone();let duplicado=r.clone();
+        motor.entrada_utrd_certificada(r).unwrap();
+        assert_eq!(motor.entrada_utrd_certificada(duplicado),Err(ErroMotor::UtrdJaInstalada));
+        let mut obtido=vec![];let mut ultimo=None;
+        while let Some(lote)=motor.proximo().unwrap(){
+            assert!(ultimo.is_none_or(|t|t<lote.instante));ultimo=Some(lote.instante);
+            assert!(lote.ustr.is_empty()&&lote.uints.is_empty());
+            for e in lote.utrd_na_fronteira{assert_eq!(lote.instante,e.instante());obtido.push(e);}
+        }
+        // Ordem dentro do mesmo quantum não produz ordem causal.
+        esperado.sort_by_key(|e|(e.instante(),e.origem()));
+        obtido.sort_by_key(|e|(e.instante(),e.origem()));
+        assert_eq!(esperado,obtido);
+        println!("S141 relógio comum recebeu {} emissões certificadas sem inventar repasse Upro",obtido.len());
     }
 }
