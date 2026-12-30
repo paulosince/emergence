@@ -214,3 +214,6 @@ pub mod crescimento_regional_candidato;
 
 /// S232: disco terminal Ustr em voxels materiais e faces expostas.
 pub mod ustr_disco_terminal;
+
+/// S235: testemunho de acesso extracelular no tempo de crescimento.
+pub mod acesso_extracelular_temporal;
