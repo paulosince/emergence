@@ -133,3 +133,6 @@ pub mod fan_individual_ril;
 
 /// S171: encontro causal com a ponta móvel da Upro guiada, sem efeito automático.
 pub mod cpro_estado_candidato;
+
+/// S173: consulta local de volume material de Uint na malha RIL.
+pub mod malha_volume_ril;
