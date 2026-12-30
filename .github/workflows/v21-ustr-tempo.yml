@@ -33,7 +33,7 @@ jobs:
               assert a==d*ceil(v) and b==ceil(v*d)
               assert a>=b>=v*d
               n+=1
-          assert n==1005
+          assert n==1006
           print('ORACLE_S109 casos=',n)
           PY
       - uses: actions/upload-artifact@v4
