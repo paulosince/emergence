@@ -27,6 +27,17 @@ impl<E> Agenda<E>{
         self.fila.entry(t).or_default().push(e);
         Ok(())
     }
+    /// Admissão atômica quanto à validade temporal. O lote é validado
+    /// inteiro antes de inserir qualquer evento; não desloca relógio,
+    /// não aceita passado ou instante já fechado.
+    pub fn agendar_lote(&mut self,eventos:Vec<(Instante,E)>)->Result<(),ErroAgenda>{
+        for (t,_) in &eventos{
+            if *t<self.instante(){return Err(ErroAgenda::Passado);}
+            if self.ultimo_fechado.is_some_and(|f|*t<=f){return Err(ErroAgenda::InstanteFechado);}
+        }
+        for (t,e) in eventos{self.fila.entry(t).or_default().push(e);}
+        Ok(())
+    }
     pub fn agendar_apos(&mut self,d:Duracao,e:E)->Result<(),ErroAgenda>{
         let t=self.instante().somar(d).ok_or(ErroAgenda::Relogio(ErroRelogio::CapacidadeExcedida))?;
         self.agendar(t,e)
