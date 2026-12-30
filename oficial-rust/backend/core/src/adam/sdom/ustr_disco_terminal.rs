@@ -19,20 +19,31 @@ const FACES:[[i128;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum DiscoExposto{Existe(FaceMaterial),Ausente,Indeterminado}
 
-pub struct DiscoUstr<'a>{f:&'a FormaUstr,id:u8,n:[i128;3],nn:i128}
+pub struct DiscoUstr<'a>{f:&'a FormaUstr,id:u8,n:[i128;3],nn:i128,borda_da_camada:bool}
 impl<'a> DiscoUstr<'a>{
     pub fn novo(f:&'a FormaUstr,id:u8)->Result<Self,ErroDiscoUstr>{
         let e=f.prolongamentos().iter().find(|q|q.id==id).ok_or(ErroDiscoUstr::Identidade)?.extremidade;
         let c=f.centro();let n=match e{Extremidade::Livre{ponta}=>delta(c,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)};
-        let nn=dot(n,n).ok_or(ErroDiscoUstr::Capacidade)?;if nn==0{return Err(ErroDiscoUstr::Identidade);}Ok(Self{f,id,n,nn})
+        let nn=dot(n,n).ok_or(ErroDiscoUstr::Capacidade)?;if nn==0{return Err(ErroDiscoUstr::Identidade);}Ok(Self{f,id,n,nn,borda_da_camada:false})
+    }
+    /// S265: convenção alternativa, apenas em auditoria. Um voxel
+    /// é da camada terminal se ALGUMA face adjacente avança até o
+    /// plano. As demais faces exteriores do MESMO voxel podem ser
+    /// parte exposta do bordo. Não acrescenta volume ou comprimento.
+    /// A regra inicial continua sendo o padrão até decisão científica.
+    pub fn com_borda_da_camada(mut self)->Self{self.borda_da_camada=true;self}
+    fn altura_minima(&self,dir:[i128;3])->Result<i128,ErroDiscoUstr>{
+        let dh=if self.borda_da_camada{2*self.n.iter().map(|x|x.abs()).max().unwrap_or(0)}
+            else{(2*dot(self.n,dir).ok_or(ErroDiscoUstr::Capacidade)?).max(0)};
+        Ok(self.nn-dh)
     }
     /// Classifica face de terminal material quanto ao prolongamento
     /// receptor/emissor. Não confere ausência de A ou B no exterior.
     pub fn e_terminal(&self,face:FaceMaterial)->Result<Exposicao,ErroDiscoUstr>{
         FaceMaterial::nova(face.corpo,face.exterior).map_err(ErroDiscoUstr::Face)?;
         let h=2*dot(self.n,delta(self.f.centro(),face.corpo)).ok_or(ErroDiscoUstr::Capacidade)?;
-        let he=2*dot(self.n,delta(self.f.centro(),face.exterior)).ok_or(ErroDiscoUstr::Capacidade)?;
-        if h>self.nn||(h<self.nn&&he<self.nn){return Ok(Exposicao::Impedida);}
+        let dir=delta(face.corpo,face.exterior);
+        if h>self.nn||h<self.altura_minima(dir)?{return Ok(Exposicao::Impedida);}
         let(_,ps)=self.f.material(face.corpo,USTR_FRONTEIRA_INICIAL).map_err(ErroDiscoUstr::Forma)?;
         Ok(match ps.iter().find(|x|x.0==self.id).map(|x|x.1){
             Some(OcupacaoCandidata::Dentro)=>Exposicao::Livre,
@@ -53,8 +64,7 @@ impl<'a> DiscoUstr<'a>{
         let mut melhor=None::<FaceMinima>;let mut pendente=None::<u128>;let mut caixas=0;
         let chave=|f:usize,l:[i128;3],h:[i128;3]|->Result<Option<(u128,[i128;3])>,ErroDiscoUstr>{
             let mut hm=0;let mut hx=0;for k in 0..3{let a=2*self.n[k]*l[k];let b=2*self.n[k]*h[k];hm+=a.min(b);hx+=a.max(b);}
-            let dh=2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?;
-            let min=self.nn-dh.max(0);if hm>self.nn||hx<min{return Ok(None);}
+            let min=self.altura_minima(FACES[f])?;if hm>self.nn||hx<min{return Ok(None);}
             if caixa_fora_frusto(self.f.centro(),self.n,p(self.f.centro(),l)?,p(self.f.centro(),h)?){return Ok(None);}
             let alvo=std::array::from_fn(|i|a[i]-FACES[f][i]);
             let q=std::array::from_fn(|i|alvo[i].clamp(l[i],h[i]));
@@ -120,7 +130,7 @@ impl<'a> DiscoUstr<'a>{
         // Exatamente a mesma verificação de e_terminal valida cada.
         let r=i128::from(super::parametros::USTR_PROTUBERANCIA_PONTA_DIAM_PM/2);
         for f in 0..6{
-            let min=self.nn-(2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?).max(0);
+            let min=self.altura_minima(FACES[f])?;
             for a in -4i128..=4{for b in -4i128..=4{
                 let mut q=centro;q[u[0]]+=a*r/4;q[u[1]]+=b*r/4;
                 let resto=2*self.n[u[0]]*q[u[0]]+2*self.n[u[1]]*q[u[1]];
@@ -156,8 +166,7 @@ impl<'a> DiscoUstr<'a>{
         let (zk0,zk1)=((sg*ini[k]).min(sg*fim[k]),(sg*ini[k]).max(sg*fim[k]));
         let ceil=|n:i128|n.div_euclid(coef)+i128::from(n.rem_euclid(coef)!=0);
         let caixa=|f:usize,l:[i128;2],h:[i128;2]|->Result<Option<([i128;3],[i128;3])>,ErroDiscoUstr>{
-            let dh=2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?;
-            let min=self.nn-dh.max(0);let(mut r0,mut r1)=(0,0);
+            let min=self.altura_minima(FACES[f])?;let(mut r0,mut r1)=(0,0);
             for j in 0..2{let a=2*self.n[u[j]]*l[j];let b=2*self.n[u[j]]*h[j];r0+=a.min(b);r1+=a.max(b);}
             let zl=ceil(min-r1).max(zk0);let zh=(self.nn-r0).div_euclid(coef).min(zk1);
             if zl>zh{return Ok(None);}
@@ -175,9 +184,9 @@ impl<'a> DiscoUstr<'a>{
             let alvo=std::array::from_fn::<_,3,_>(|i|a[i]-FACES[f][i]);
             let q:[i128;3]=std::array::from_fn(|i|alvo[i].clamp(lo[i],hi[i]));
             let d1=norm(std::array::from_fn(|i|q[i]-alvo[i])).ok_or(ErroDiscoUstr::Capacidade)?;
-            let dh=2*dot(self.n,FACES[f]).ok_or(ErroDiscoUstr::Capacidade)?;
+            let min=self.altura_minima(FACES[f])?;
             let hp=2*dot(self.n,alvo).ok_or(ErroDiscoUstr::Capacidade)?;
-            let dl=(self.nn-dh.max(0)-hp).max(hp-self.nn).max(0).unsigned_abs();
+            let dl=(min-hp).max(hp-self.nn).max(0).unsigned_abs();
             let num=dl.checked_pow(2).ok_or(ErroDiscoUstr::Capacidade)?;
             let den=4*self.nn as u128;let d2=num/den+u128::from(num%den!=0);
             Ok(Some(d1.max(d2)))
@@ -244,6 +253,33 @@ mod tests{
     use super::*;
     use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,
         ustr_transporte_candidato::RegraTempo,ustr_trilhos::PontaRef};
+    #[test]
+    fn s265_confrontar_bordo_da_camada_terminal(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let plano=PlanoRegionalCandidato::novo(ix.snapshot().clone(),RegraTempo::TetoGeometricoDiretoFs);
+        let id=234232;let f=ix.snapshot().forma(id).unwrap();let(mut expostos,mut novos,mut pendentes)=(0,0,0);
+        for pr in f.prolongamentos(){
+            let antigo=DiscoUstr::novo(&f,pr.id).unwrap();
+            let novo=DiscoUstr::novo(&f,pr.id).unwrap().com_borda_da_camada();
+            let t=plano.trilho(PontaRef{ustr:id,prolongamento:pr.id}).unwrap();
+            let fs=ix.formas_para_esfera(t.terminal,USTR_PROTUBERANCIA_BASE_DIAM_PM/2+4).unwrap().into_iter().map(|x|x.1).collect::<Vec<_>>();
+            let ext=|face:FaceMaterial|{
+                let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                let b=ix.material_local(face.exterior).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                if !a.unico().is_some_and(|v|v.unidade==id&&v.prolongamentos.contains(&pr.id)){return Ok(Exposicao::Impedida);}
+                if !b.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+            };
+            let x=novo.testar_exposicao(100000,ext,|lo,hi|caixa_exterior_ocupada(&fs,lo,hi)).unwrap();
+            if let DiscoExposto::Existe(face)=x{
+                expostos+=1;assert_eq!(novo.e_terminal(face).unwrap(),Exposicao::Livre);
+                if antigo.e_terminal(face).unwrap()!=Exposicao::Livre{novos+=1;}
+            }else if x==DiscoExposto::Indeterminado{pendentes+=1;}
+            println!("S265 camada alternativa Ustr={} ponta={} {:?}",id,pr.id,x);
+        }
+        println!("S265 alternativa (não adotada): expostos={} testemunhos antes não classificados como terminais={} pendentes={}",expostos,novos,pendentes);
+    }
     #[test]
     fn s263_testemunhos_de_exposicao_nas_pontas_da_primeira_ustr(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
