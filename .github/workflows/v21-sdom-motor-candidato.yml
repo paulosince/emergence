@@ -1,0 +1,30 @@
+name: V21 S130 motor candidato agenda unica
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-sdom-motor-candidato.yml','oficial-rust/backend/core/src/adam/sdom/motor_candidato.rs']
+permissions:
+  contents: read
+jobs:
+  s130:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regressão integral debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s130
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s130/debug-ustr.tsv" UINT_LIMIAR_TRACE="$PWD/evidencias-s130/debug-limiar.tsv" UPRO_GEOMETRIA_TRACE="$PWD/evidencias-s130/debug-upro.tsv" UPRO_ATRASO_TRACE="$PWD/evidencias-s130/debug-atraso.tsv" UPRO_CRESC_TRACE="$PWD/evidencias-s130/debug-cresc.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s130/debug.log
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s130/release-ustr.tsv" UINT_LIMIAR_TRACE="$PWD/evidencias-s130/release-limiar.tsv" UPRO_GEOMETRIA_TRACE="$PWD/evidencias-s130/release-upro.tsv" UPRO_ATRASO_TRACE="$PWD/evidencias-s130/release-atraso.tsv" UPRO_CRESC_TRACE="$PWD/evidencias-s130/release-cresc.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s130/release.log
+          for s in ustr limiar upro atraso cresc; do cmp "evidencias-s130/debug-$s.tsv" "evidencias-s130/release-$s.tsv"; done
+          grep '^S130 ' evidencias-s130/debug.log > evidencias-s130/debug.tsv
+          grep '^S130 ' evidencias-s130/release.log > evidencias-s130/release.tsv
+          cmp evidencias-s130/debug.tsv evidencias-s130/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s130
+          path: evidencias-s130
