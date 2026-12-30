@@ -170,15 +170,22 @@ pub fn verificar_prolongamentos(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro
     buscar_receptores(m,emissao,id,upros,max_caixas,max_fonte,&[],soma.melhor)
 }
 fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial],soma_provada:Option<ReceptorPotencial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
+    let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
+    buscar_receptores_fonte(m,id,emissao.liberado,fonte,max_caixas,sementes,soma_provada,
+        |c|limite_disco(emissao,c),|f,q|avaliar_face(m,emissao,f,id,q.corpo,q,upros,max_fonte))
+}
+/// Mesma prova de toda a superfície receptora, mas fonte e
+/// testemunho são contratos. Fonte curva não herda o plano
+/// inteiro antigo: só usa limites geométricos que foram provados.
+fn buscar_receptores_fonte<L,A>(m:&MalhaRegionalIndexada,id:u64,liberado:Instante,fonte:Caixa,max_caixas:u64,sementes:&[FaceMaterial],soma_provada:Option<ReceptorPotencial>,limite:L,mut avaliar:A)->Result<BuscaReceptor,ErroBuscaReceptor>
+where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMaterial)->Result<(Option<ReceptorPotencial>,bool),ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
     let raio=i128::from(super::parametros::USTR_DIAMETRO_PM/2);
     let r2=(raio*raio) as u128;let somente_prolong=soma_provada.is_some();
-    let limite_global=if somente_prolong{
-        let c=Caixa::nova(soma,soma).map_err(|_|ErroBuscaReceptor::Capacidade)?;
-        let d2=limite_disco(emissao,c)?;let teto=raiz_inteira_teto(d2);let d0=teto-u128::from(teto*teto>d2);
-        emissao.liberado.somar(limite_triangulo(d0,raio as u128)?).ok_or(ErroBuscaReceptor::Capacidade)?
-    }else{limite_global_soma(emissao,soma)?};
-    let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
+    let c=Caixa::nova(soma,soma).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    let d2=limite(c)?;let teto=raiz_inteira_teto(d2);let d0=teto-u128::from(teto*teto>d2);
+    let rmin=if somente_prolong{raio as u128}else{(raio-1) as u128};
+    let limite_global=liberado.somar(limite_triangulo(d0,rmin)?).ok_or(ErroBuscaReceptor::Capacidade)?;
     let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
     let (l,h)=(xyz(busca.min()),xyz(busca.max()));let s=xyz(soma);
     let ns=f.prolongamentos().iter().map(|p|match p.extremidade{Extremidade::Livre{ponta}=>d(soma,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>d(soma,vizinho)}).collect::<Vec<_>>();
@@ -193,7 +200,7 @@ fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upr
         let ex=FACES[face];let ext=|p:[i64;3]|v(p).deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade);
         let cx=Caixa::nova(ext(l)?,ext(h)?).map_err(|_|ErroBuscaReceptor::Capacidade)?;
         if exterior_todo_material(&f,cx.min(),cx.max())?{return Ok(None);}
-        let d2=menor_quadrado(fonte,cx).ok_or(ErroBuscaReceptor::Capacidade)?.max(limite_disco(emissao,cx)?);
+        let d2=menor_quadrado(fonte,cx).ok_or(ErroBuscaReceptor::Capacidade)?.max(limite(cx)?);
         let Some(td)=atraso_caracteristico(d2).map_err(ErroBuscaReceptor::Dispersao)?else{return Ok(None);};
         let q=std::array::from_fn(|i|s[i].clamp(l[i],h[i]));
         // q+face fora do soma implica ||q-soma||² >= R²-2·dot(q-soma,face)
@@ -204,12 +211,12 @@ fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upr
         let lower=(rr*rr-2*dx).max(0) as u128;
         let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower).max(if somente_prolong{r2+1}else{0});
         let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
-        let t=emissao.liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
+        let t=liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
         Ok(Some((t.max(limite_global),q)))
     };
     let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(soma_provada,None::<Instante>,0);
     for &q in sementes{
-        let (x,_)=avaliar_face(m,emissao,&f,id,q.corpo,q,upros,max_fonte)?;
+        let (x,_)=avaliar(&f,q)?;
         if let Some(x)=x{if melhor.is_none_or(|m|x.soma_em<m.soma_em){melhor=Some(x);}}
     }
     for face in 0..6{if let Some((t,q))=chave(face,l,h)?{fila.push(Reverse((t,face,l,h,q)));}}
@@ -218,7 +225,7 @@ fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upr
         if caixas>=max_caixas{pendente=Some(pendente.map_or(t,|p|p.min(t)));break;}caixas+=1;
         let p=v(q);let ex=FACES[dir];let ext=p.deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
         let face=FaceMaterial::nova(p,ext).map_err(ErroBuscaReceptor::Dispersao)?;
-        let(x,inc)=if !somente_prolong||l==h{avaliar_face(m,emissao,&f,id,p,face,upros,max_fonte)?}else{(None,false)};
+        let(x,inc)=if !somente_prolong||l==h{avaliar(&f,face)?}else{(None,false)};
         if let Some(x)=x{
             if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}
             if x.soma_em==t{continue;}
@@ -232,6 +239,45 @@ fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upr
         }}
     }
     Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|p|melhor.is_some_and(|a|p>=a.soma_em)),caixas,menor_pendente:pendente})
+}
+
+/// S324: potencial de captação de uma emissão de cap analítico.
+/// Nunca transforma limite superior de testemunho em receptor
+/// escolhido; mesmo busca provada ainda exige caminho temporal.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn buscar_receptor_curvo(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,id:u64,max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial])->Result<BuscaReceptor,ErroBuscaReceptor>{
+    use crate::adam::pcrt::dispersao::{PacotePlasticidade,SinalPlasticidade};
+    let e=sp.encontro;let fonte=reg.caixa_face_curva(e).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    buscar_receptores_fonte(m,id,e.instante,fonte,max_caixas,sementes,None,
+        |c|menor_quadrado(fonte,c).ok_or(ErroBuscaReceptor::Capacidade),
+        |f,face|{
+            let q=face.corpo;
+            let(s,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).map_err(ErroBuscaReceptor::Forma)?;
+            let mut partes=vec![];let mut inc=s==OcupacaoCandidata::Indeterminado;
+            if s==OcupacaoCandidata::Dentro{partes.push(SuperficieUstr::Soma);}
+            for(i,x)in ps{if x==OcupacaoCandidata::Dentro{partes.push(SuperficieUstr::Prolongamento(i));}else if x==OcupacaoCandidata::Indeterminado{inc=true;}}
+            if partes.is_empty(){return Ok((None,inc));}
+            let a=m.material_local(q).map_err(ErroBuscaReceptor::Indice)?;
+            let b=m.material_local(face.exterior).map_err(ErroBuscaReceptor::Indice)?;
+            if !b.certos.is_empty(){return Ok((None,false));}
+            if !b.indeterminados.is_empty()||!a.unico().is_some_and(|a|a.unidade==id){return Ok((None,true));}
+            let u=reg.material_historico_misto(face.exterior,e.instante).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+            if !u.certos.is_empty(){return Ok((None,false));}
+            if !u.refinar.is_empty(){return Ok((None,true));}
+            let fonte=reg.buscar_face_curva(m,e,face.exterior,max_fonte).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+            let Some(w)=fonte.melhor else{return Ok((None,!fonte.provada));};
+            let pacote=PacotePlasticidade::novo(SinalPlasticidade::from(sp.sinal),e.incidencia.fonte,e.instante,e.incidencia.magnitude,w.face).map_err(ErroBuscaReceptor::Dispersao)?;
+            let Some(recepcao)=pacote.propor_recepcao(face).map_err(ErroBuscaReceptor::Dispersao)?else{return Ok((None,!fonte.provada));};
+            let mut melhor=None::<ReceptorPotencial>;
+            for parte in partes{
+                if let Ok(c)=certificar(f,q,parte){
+                    let soma_em=recepcao.quantum_caracteristico.somar(c.atraso).ok_or(ErroBuscaReceptor::Capacidade)?;
+                    let p=ReceptorPotencial{ustr:id,recepcao,caminho:c,soma_em,fonte_minima_provada:fonte.provada};
+                    if melhor.is_none_or(|x|p.soma_em<x.soma_em){melhor=Some(p);}
+                }else{inc=true;}
+            }
+            Ok((melhor,inc||!fonte.provada))
+        })
 }
 
 

@@ -282,6 +282,15 @@ impl CrescimentoRegionalCandidato{
         self.previsoes_curvas.remove(&k);r.em_voo.remove(&e.incidencia.ordinal);Ok(true)
     }
     #[cfg(feature="certificacao-numerica")]
+    pub(super) fn caixa_face_curva(&self,e:IncidenciaNaPontaCurva)->Result<crate::espaco::influencia::Caixa,ErroPrimario>{
+        let a=self.curva_ativa.iter().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        let p=a.certificar(e.instante,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+        let(l,h)=p.limites();
+        // A face pode partir do centro a 1pm do disco contínuo
+        // e o exterior estar a mais 1pm; não reduzir antes da busca.
+        crate::espaco::influencia::Caixa::nova(l.deslocar(-2,-2,-2).ok_or(ErroPrimario::Capacidade)?,h.deslocar(2,2,2).ok_or(ErroPrimario::Capacidade)?).map_err(|_|ErroPrimario::Capacidade)
+    }
+    #[cfg(feature="certificacao-numerica")]
     pub(super) fn buscar_face_curva(&self,malha:&MalhaRegionalIndexada,e:IncidenciaNaPontaCurva,alvo:Voxel,max:u64)->Result<crate::adam::pcrt::disco_terminal::BuscaFace,ErroPrimario>{
         let a=self.curva_ativa.iter().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
         let p=a.certificar(e.instante,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;

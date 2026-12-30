@@ -1,0 +1,50 @@
+name: V21 S324 busca potencial de superfície receptora de SPP curvo
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s324-receptor-curvo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s324:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Referência independente de raio por comprimento exato sem alterar runtime
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s324
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s320 -- --nocapture | tee evidencias-s324/encontro.log
+          V21_CURVA_CAPTACAO=1 V21_CURVA_FACE_MINIMA=1 V21_CURVA_FACE_REAL=1 V21_CURVA_CONTROLE_INCIDENCIA=1 V21_CURVA_REAL_ADMITIR=1 V21_TATEAMENTO_LADO_CONTATO=1 V21_TATEAMENTO_PONTO_REAL=1 V21_COORTE_CONTIGUA=1 V21_LIMITE_FRONTEIRAS=14 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s324/auditoria.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s324
+          path: evidencias-s324
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+# S324b: observar pendência curva antes da saída genérica do ensaio.
+
+# S324b: incluir centros no lado anterior do cap até 1pm.

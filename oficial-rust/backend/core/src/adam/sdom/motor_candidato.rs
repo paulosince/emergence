@@ -1096,6 +1096,20 @@ mod tests{
                             assert!(motor.testemunho_curvo(x,w.face).unwrap().is_some());
                             println!("S320 face mínima real do mesmo SPP a alvo instrumental {:?}: {:?}",alvo,busca);
                         }
+                        if std::env::var_os("V21_CURVA_CAPTACAO").is_some(){
+                            let malha=motor.ustrs.malha_regional().unwrap();let reg=&motor.regional.as_ref().unwrap().1;
+                            let q=Voxel::novo(-5576755241,6483410814,-68828102);
+                            let mut sementes=vec![];
+                            for dir in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+                                sementes.push(FaceMaterial::nova(q,q.deslocar(dir[0],dir[1],dir[2]).unwrap()).unwrap());
+                            }
+                            // Ustr234315 é só controle real do obstáculo;
+                            // sementes não são receptor escolhido.
+                            let b=super::super::captacao_disco_ril::buscar_receptor_curvo(malha,reg,x,234315,100,3000,&sementes).unwrap();
+                            if let Some(w)=b.melhor{assert_eq!(w.recepcao.pacote.sinal,SinalPlasticidade::from(x.sinal));}
+                            assert!(b.provada||b.menor_pendente.is_some());
+                            println!("S324 busca de toda superfície da Ustr real: {:?}; ainda sem entrega",b);
+                        }
                         println!("S319 face exposta real {:?} no quantum {:?}, testemunho único {:?}",f,previsto,pacote);
                     }
                     assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),previsto);
