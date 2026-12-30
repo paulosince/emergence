@@ -223,3 +223,6 @@ pub mod captacao_disco_ril;
 
 /// S299: tateamento angular candidato, depende de prova de corpo inteiro.
 pub mod upro_tateamento;
+
+/// S300: setores curvos de volume inteiro em planos 3D racionais.
+pub mod upro_setor_curvo;
