@@ -23,7 +23,7 @@ impl ReflexoV18{
         }
         let mut os=Vec::new();
         for _ in 0..ouvidos{
-            let mut q=VecDeque::new();q.try_reserve_exact(hw.janela+1).map_err(|_|ErroReflexo::Capacidade)?;q.push_back(0.0);
+            let mut q=VecDeque::new();q.try_reserve_exact(hw.janela.checked_add(1).ok_or(ErroReflexo::Capacidade)?).map_err(|_|ErroReflexo::Capacidade)?;q.push_back(0.0);
             os.push(Ouvido{total:0.0,historico:q});
         }
         Ok(Self{hw,ouvidos:os,y:None,bloqueado:false})
