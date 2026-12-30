@@ -1,0 +1,26 @@
+name: V21 S154 prova separacao Upro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-separacao-upro.yml','oficial-rust/backend/core/src/adam/sdom/separacao_upro.rs']
+permissions:
+  contents: read
+jobs:
+  s154:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - run: |
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s154 -- --nocapture
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s154 -- --nocapture
