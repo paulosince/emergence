@@ -21,7 +21,7 @@ mod tests{
     use std::collections::BTreeMap;
     #[test]
     fn s173_volume_local_vs_catalogo_exaustivo_128_lugares(){
-        let c=carregar_fixture();let m=MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let c=carregar_fixture();let m=if std::env::var_os("V21_MALHA_REGIONAL").is_some(){MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap()}else{MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap()};
         let mut amostras=BTreeMap::new();
         for u in m.centros(){
             if let Some(r)=c.regiao(u.chave.lado,u.centro).unwrap(){
