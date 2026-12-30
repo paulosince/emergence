@@ -460,6 +460,103 @@ impl CrescimentoRegionalCandidato{
         }
         ret.sort_by_key(|x|(x.instante,x.incidencia.ordinal));Ok(ret)
     }
+    /// S330: transação do lote já preparado por tateadores. Todas
+    /// as sondas devem ser livres, inclusive entre si. Não confundir
+    /// aceitação da proposta com material confirmado no fim.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_lote_curvo(&mut self,malha:&MalhaRegionalIndexada,t:Instante,mut ps:Vec<super::upro_lote_curvo::PropostaLoteCurvo>)->Result<Option<(Instante,Vec<IncidenciaNaPontaCurva>)>,ErroPrimario>{
+        use super::{upro_peca_universo::{contra_peca,contra_cilindro,contra_ustr,primeiro_conflito,ConflitoTemporal},upro_guarda_curva::GuardaCurva};
+        use crate::espaco::influencia::Caixa;
+        if !self.modo_curva||ps.is_empty(){return Err(ErroPrimario::Causalidade);}
+        let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroPrimario::Capacidade)?;
+        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=fim)){return Ok(None);}
+        ps.sort_by_key(|p|p.upro);
+        let mut ids=std::collections::BTreeSet::new();let mut us=std::collections::BTreeSet::new();let mut encontros=vec![];
+        let total=u64::try_from(ps.len()).map_err(|_|ErroPrimario::Capacidade)?;
+        let proximo=self.proximo_id.checked_add(total).ok_or(ErroPrimario::Capacidade)?;
+        for p in &ps{
+            let(id,u,ramo,_)=p.peca.identidade();
+            if u!=p.upro||ramo!=0||id<self.proximo_id||id>=proximo||!ids.insert(id)||!us.insert(u)||self.curva_ativa.contains_key(&u){return Err(ErroPrimario::Identidade);}
+            if p.peca.inicio().map_err(|_|ErroPrimario::Causalidade)?!=t||p.peca.fim().map_err(|_|ErroPrimario::Causalidade)?!=fim{return Err(ErroPrimario::Causalidade);}
+            let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+            if r.pendente!=Some(PendentePrimario::CurvaNecessaria)||r.plano.is_some(){return Err(ErroPrimario::Causalidade);}
+            let old=self.curvas.iter().rev().find(|a|a.identidade().1==u);
+            if let Some(old)=old{
+                if old.trajeto_ao_fim().map_err(|_|ErroPrimario::Causalidade)?!=*p.peca.prefixo()||old.fim().map_err(|_|ErroPrimario::Causalidade)?!=t{return Err(ErroPrimario::Causalidade);}
+            }else{
+                if p.peca.prefixo().origem()!=r.ponta||p.peca.prefixo().comprimento_pm()!=0||p.peca.prefixo().espessura()!=Espessura::inicial(){return Err(ErroPrimario::Causalidade);}
+            }
+            let full=p.peca.trajeto_ao_fim().map_err(|_|ErroPrimario::Causalidade)?;
+            let passo=full.passos().last().ok_or(ErroPrimario::Identidade)?;
+            if passo.k0!=p.tat.estado().grau||passo.k1!=p.sonda.grau{return Err(ErroPrimario::Causalidade);}
+            let mut tat=p.tat;tat.confirmar_avanco(p.sonda).map_err(|_|ErroPrimario::Causalidade)?;
+            if old.is_none(){
+                let tg=passo.quadro.tangente(full.escala(),passo.k0).map_err(|_|ErroPrimario::Capacidade)?;
+                if !(0..3).all(|i|tg[i]==r.preferencia[i]){return Err(ErroPrimario::Causalidade);}
+            }
+            let mat=p.peca.certificar(fim,192).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+            if contra_ustr(&mat,malha,r.origem.utrd,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+            let(l,h)=mat.limites();let cx=Caixa::nova(l,h).map_err(|_|ErroPrimario::Capacidade)?;
+            for b in self.mapa.segmentos_historicos_em_caixa(cx,fim).map_err(ErroPrimario::Ativos)?.into_iter().chain(self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?){
+                if contra_cilindro(&mat,b.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+            }
+            for b in self.curvas.iter().chain(self.curva_ativa.values()){
+                if contra_peca(&p.peca,b,fim,192,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+            }
+            encontros.extend(Self::calcular_encontros_curvos(r,u,id,t)?);
+        }
+        for i in 0..ps.len(){for j in i+1..ps.len(){
+            if !matches!(primeiro_conflito(&ps[i].peca,&ps[j].peca,fim,100_000).map_err(|_|ErroPrimario::Capacidade)?,ConflitoTemporal::LivreAte(f) if f==fim){return Ok(None);}
+        }}
+        // Nenhuma mutação física/estado de avanço antes deste ponto.
+        self.proximo_id=proximo;
+        for p in ps{
+            let u=p.upro;let r=self.ramos.get_mut(&u).ok_or(ErroPrimario::Identidade)?;
+            if !self.tateador.contains_key(&u){r.epoca=t;r.cre=[0;3];}
+            r.pendente=None;r.previsoes.clear();
+            self.tateador.insert(u,p.tat);self.sonda_ativa.insert(u,p.sonda);self.curva_ativa.insert(u,p.peca);
+        }
+        encontros.sort_by_key(|e|(e.instante,e.upro,e.incidencia.ordinal));
+        for e in &encontros{self.previsoes_curvas.insert((e.upro,e.incidencia.ordinal),*e);}
+        Ok(Some((fim,encontros)))
+    }
+    #[cfg(all(test,feature="certificacao-numerica"))]
+    pub(super) fn preparar_controle_lote_curvo(&mut self,malha:&MalhaRegionalIndexada,p:Voxel,t:Instante)->Result<Vec<super::upro_lote_curvo::PropostaLoteCurvo>,ErroPrimario>{
+        use super::{upro_lote_curvo::{EstadoSonda,LoteCurvo,resolver_lote_curvo},upro_tateamento::{EscalaAngular,Tateador},
+            upro_pose_curva::{QuadroCurvo,TrajetoAnalitico,PassoPose},upro_peca_universo::PecaUniverso};
+        if !self.ramos.is_empty(){return Err(ErroPrimario::Identidade);}
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).map_err(|_|ErroPrimario::Capacidade)?;
+        let q=p.deslocar(800000,-2,0).ok_or(ErroPrimario::Capacidade)?;
+        let t0=Instante::de_femtossegundos(t.femtossegundos().checked_sub(10*FS_PM_BASAL).ok_or(ErroPrimario::Capacidade)?);
+        let mut antigos=vec![];
+        for (u,tip,sg) in [(10u64,p,-1i8),(11,q,1)]{
+            let d=DirecaoLocal::nova([0,sg,0]).map_err(ErroPrimario::Avanco)?;
+            let inicio=tip.deslocar(0,-10*i64::from(sg),0).ok_or(ErroPrimario::Capacidade)?;
+            let av=AvancoLocalGuardado::novo(inicio,d,10,t0,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).map_err(ErroPrimario::Avanco)?;
+            let origem=OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:7,ponto:(u-10) as u32};
+            let id=self.proximo_id;self.proximo_id+=1;
+            if av.fim().map_err(ErroPrimario::Avanco)?!=t{return Err(ErroPrimario::Causalidade);}
+            if guardar_passo_refinado(malha,origem.utrd,inicio,tip,100_000).map_err(ErroPrimario::Guarda)?.0!=GuardaTrecho::LivreQuantoUstr{return Err(ErroPrimario::Causalidade);}
+            antigos.push(AvancoAtivo{id,upro:u,ramo:0,avanco:av,espessura:e});
+            self.ramos.insert(u,RamoPrimario{origem,ponta:tip,preferencia:[0,i64::from(sg),0],atual:Some(d),impedida:None,
+                epoca:t,cre:[0;3],con:[10,0,0],cpro:LimitesComprimento::novo(&[]),chave:ChaveEmpate{semente:self.semente,upro:u,ramo:0,decisao:0},
+                plano:None,inicio_plano:tip,pendente:Some(PendentePrimario::CurvaNecessaria),direcao_material:d,em_voo:BTreeMap::new(),previsoes:BTreeMap::new()});
+        }
+        self.mapa.admitir_guardados(t0,antigos,100000).map_err(ErroPrimario::Ativos)?;
+        let f=self.mapa.resolver_fronteira(t,100000).map_err(ErroPrimario::Ativos)?;if f.len()!=2{return Err(ErroPrimario::Causalidade);}
+        let qa=QuadroCurvo::de_eixos([[0,-1,0],[-1,0,0],[0,0,1]]).map_err(|_|ErroPrimario::Capacidade)?;
+        let qb=QuadroCurvo::de_eixos([[0,1,0],[1,0,0],[0,0,1]]).map_err(|_|ErroPrimario::Capacidade)?;
+        let mut est=BTreeMap::new();for u in [11,10]{est.insert(u,EstadoSonda{tat:Tateador::novo(esc),teto:1,lado_inicial:u});}
+        let lote=resolver_lote_curvo(est,t,100_000,|u,s|{
+            let(p,q)=if u==10{(p,qa.clone())}else{(q,qb.clone())};
+            let a=PecaUniverso::nova(self.proximo_id+u-10,u,0,t,TrajetoAnalitico::novo(p,esc,e),PassoPose{quadro:q,k0:0,k1:s.grau,pm:1})?;
+            Ok((Permissao::Livre,Some(a)))
+        }).map_err(|_|ErroPrimario::Capacidade)?;
+        let LoteCurvo::Pronto{propostas,rejeicoes}=lote else{return Err(ErroPrimario::Causalidade);};
+        assert_eq!(rejeicoes.len(),1);assert!(propostas.iter().all(|p|p.sonda.grau==1));
+        println!("S330 controle dois corpos existentes; ambas propostas conflitantes foram rejeitadas, substitutas guardadas");
+        Ok(propostas)
+    }
     /// S314: próxima sonda na MESMA pose e mesmo plano. Não usar
     /// r.ponta (âncora inicial) como ponta após desvio. Por enquanto
     /// a fronteira é admissível somente sob horizonte sem eventos.

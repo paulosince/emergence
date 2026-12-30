@@ -85,6 +85,7 @@ impl TrajetoAnalitico{
     pub fn prefixo_exato_de(&self,b:&Self)->bool{
         self.origem==b.origem&&self.esc==b.esc&&self.esp==b.esp&&b.passos.starts_with(&self.passos)
     }
+    pub fn origem(&self)->Voxel{self.origem}
     pub fn comprimento_pm(&self)->u128{self.total}
     pub fn escala(&self)->EscalaAngular{self.esc}
     pub fn espessura(&self)->Espessura{self.esp}

@@ -187,6 +187,16 @@ impl<'a> MotorCandidato<'a>{
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_lote_curvo_real(&mut self,ps:Vec<super::upro_lote_curvo::PropostaLoteCurvo>)->Result<Option<Instante>,ErroMotor>{
+        let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.bloqueado||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CrescimentoJaInstalado)?;
+        let Some((f,es))=reg.admitir_lote_curvo(malha,t,ps).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
+        self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
+    }
     /// Testemunho de face do MESMO SPP, não uma segunda emissão.
     /// A consulta é ao quantum do encontro, não à matéria futura.
     #[cfg(feature="certificacao-numerica")]
@@ -944,6 +954,20 @@ mod tests{
         if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();}
         #[cfg(feature="certificacao-numerica")]
         if std::env::var_os("V21_CURVA_AUTOMATICA").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();motor.tateamento_automatico=true;if std::env::var_os("V21_CURVA_IMOVEL").is_some(){motor.regional.as_mut().unwrap().1.habilitar_imobilidade_curva();}}
+        #[cfg(feature="certificacao-numerica")]
+        if std::env::var_os("V21_CURVA_LOTE_CONTROLE").is_some(){
+            let t=Instante::de_femtossegundos(10*super::super::upro_crescimento_tempo::FS_PM_BASAL);
+            motor.agenda.avancar_sem_eventos(t).unwrap();
+            let malha=motor.ustrs.malha_regional().unwrap();
+            let reg=&mut motor.regional.as_mut().unwrap().1;reg.habilitar_curva_real().unwrap();
+            let ps=reg.preparar_controle_lote_curvo(malha,Voxel::novo(-5576482585,6770000000,-68535427),t).unwrap();
+            let fim=motor.admitir_lote_curvo_real(ps).unwrap().unwrap();
+            assert_eq!(motor.instante(),t);let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);
+            let reg=&motor.regional.as_ref().unwrap().1;assert_eq!(reg.curvas_confirmadas().len(),2);
+            assert_eq!(reg.curvas_confirmadas().iter().map(|a|a.identidade().1).collect::<std::collections::BTreeSet<_>>(),[10,11].into_iter().collect());
+            assert!(l.uints.is_empty()&&l.spp_curvos.is_empty());assert_eq!(l.pendencias_regionais.len(),2);
+            println!("S330 duas curvas substitutas confirmadas no mesmo quantum {:?}, sem prioridade, sem estímulo real fabricado",fim);return;
+        }
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
         let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
