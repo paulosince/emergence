@@ -83,5 +83,5 @@ m3={"schema":"V21_RIL_CAMPO/1","sha256_binario":hashlib.sha256(blob2).hexdigest(
     "envolvente_com_volume":inter,"envolvente_apenas_tangente":touch,"envolvente_inteiramente_contida":full,
     "inscrita_com_volume":64**3,"inscrita_fracao_volume":2/(math.pi*math.sqrt(3)),
     "status":"dois modos de encaixe candidatos, não regiões ocupadas, não seleção de Uint"}
-(d/"ril-campo.json").write_text(json.dumps(m3,indent=2)+"\\n")
+(d/"ril-campo.json").write_text(json.dumps(m3,indent=2)+"\n")
 print("S149_COMBINACOES",json.dumps({k:v for k,v in m3.items() if k not in ("modos",)}))
