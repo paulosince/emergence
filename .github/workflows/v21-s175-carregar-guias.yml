@@ -1,0 +1,55 @@
+name: V21 S175 hardware estático e relógios completos
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s175-carregar-guias.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s175:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar identidade dos três binários congelados
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          m=json.loads((h/'guias-s172-manifesto.json').read_text())
+          for n,v in m['arquivos'].items(): assert hashlib.sha256((h/n).read_bytes()).hexdigest()==v
+          PY
+      - name: Recarregar geometria e certificar relógios de todos os trajetos finais
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s175
+          V21_CPRO_TEMPOS_BIN="$PWD/evidencias-s175/relogios-s172.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s175 -- --nocapture | tee evidencias-s175/release.log
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          e=pathlib.Path('evidencias-s175');m=json.loads((h/'guias-s172-manifesto.json').read_text())
+          m['relogios_sha256']=hashlib.sha256((e/'relogios-s172.bin').read_bytes()).hexdigest()
+          m['status_relogios']='certificados em todos os trajetos candidatos, sem nascimento nem efeito'
+          (e/'relogios-s172-manifesto.json').write_text(json.dumps(m,indent=2,ensure_ascii=False)+'\n')
+          print(m['relogios_sha256'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s175
+          path: evidencias-s175
+      - name: Versionar relógios candidatos auditados
+        run: |
+          cp evidencias-s175/{relogios-s172.bin,relogios-s172-manifesto.json} "$RUNNER_TEMP/"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git fetch origin auditoria/v21-t25-influencia
+          git checkout -B auditoria/v21-t25-influencia origin/auditoria/v21-t25-influencia
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          cp "$RUNNER_TEMP/"{relogios-s172.bin,relogios-s172-manifesto.json} "$d/"
+          git add "$d/"{relogios-s172.bin,relogios-s172-manifesto.json}
+          git diff --cached --quiet || git commit -m "S175: arquivar relógios dos trajetos estáticos candidatos"
+          git push origin HEAD:auditoria/v21-t25-influencia
