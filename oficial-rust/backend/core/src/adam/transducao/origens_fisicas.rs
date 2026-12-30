@@ -114,6 +114,27 @@ impl CatalogoRaizesCandidato{
         Ok(out)
     }
 }
+/// S143: uma emissão certificada localizada na sua raiz potencial.
+/// A posição não é escolhida pelo conteúdo; consulta identidade fixa.
+/// A emissão ainda não é repasse Upro e não possui destino Uint.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct EmissaoNaRaizCandidata{
+    evento:super::transdutor_certificado::EmissaoUtrdCertificada,
+    raiz:RaizTransdutivaCandidata,
+}
+#[cfg(feature="certificacao-numerica")]
+impl EmissaoNaRaizCandidata{
+    pub fn evento(&self)->super::transdutor_certificado::EmissaoUtrdCertificada{self.evento}
+    pub fn raiz(&self)->RaizTransdutivaCandidata{self.raiz}
+}
+#[cfg(feature="certificacao-numerica")]
+impl CatalogoRaizesCandidato{
+    pub fn localizar(&self,evento:super::transdutor_certificado::EmissaoUtrdCertificada)->Result<EmissaoNaRaizCandidata,ErroOrigemFisica>{
+        let raiz=self.consultar(evento.origem())?;
+        Ok(EmissaoNaRaizCandidata{evento,raiz})
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
