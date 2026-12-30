@@ -8,6 +8,7 @@ use crate::{Instante,Voxel};
 use super::{ustr_mapa_formas::MapaFormasCandidato,ustr_territorio_inicial::TerritorioInicialCandidato,
     ustr_ownership::{RegraOwnership,Ownership},uint_material_candidato::SomaUintCandidata,
     uint_constituicao_candidata::{ConstituirUintCandidata,ResultadoProposta,ErroProposta},
+    uint_constituicao_regional::{ConstituirUintRegional,ResultadoConstituicaoRegional,ErroConstituicaoRegional},
     integracao::{Uint,Arrival,Fault,Effect,Magnitude}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct PropostaConstitutiva {
@@ -23,22 +24,49 @@ pub struct RegistroConstitutivo{pub proposta:PropostaConstitutiva,pub desde:Inst
 pub enum ResultadoEstado{
     Candidato(RegistroConstitutivo),JaCandidato(RegistroConstitutivo),
     Recusado(ResultadoProposta),
+    RegionalRecusado(ResultadoConstituicaoRegional),
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroEstado{Proposta(ErroProposta),Integracao(Fault),Identidade,Inconsistente,Ausente,AntesDaConstituicao,Bloqueado,Capacidade,PreparacaoObsoleta,LoteDuplicado}
+pub enum ErroEstado{Regional(ErroConstituicaoRegional),Proposta(ErroProposta),Integracao(Fault),Identidade,Inconsistente,Ausente,AntesDaConstituicao,Bloqueado,Capacidade,PreparacaoObsoleta,LoteDuplicado}
 struct Local{registro:RegistroConstitutivo,integracao:Uint}
+enum Constituicao<'a>{Legado(ConstituirUintCandidata<'a>),Regional(ConstituirUintRegional)}
 pub struct EstadoUintsCandidato<'a>{
-    constituicao:ConstituirUintCandidata<'a>,integradores:BTreeMap<u64,Local>,bloqueado:bool,geracao:u64,
+    constituicao:Constituicao<'a>,integradores:BTreeMap<u64,Local>,bloqueado:bool,geracao:u64,
 }
 pub struct LoteUintsPreparado{geracao:u64,estados:BTreeMap<u64,Uint>,efeitos:Vec<(u64,Effect)>}
 impl LoteUintsPreparado{pub fn efeitos(&self)->&[(u64,Effect)]{&self.efeitos}}
 impl<'a> EstadoUintsCandidato<'a>{
     pub fn novo(mapa:&'a MapaFormasCandidato,t:&'a TerritorioInicialCandidato,regra:RegraOwnership,lado:i64,limite:u64)->Result<Self,ErroEstado>{
-        Ok(Self{constituicao:ConstituirUintCandidata::nova(mapa,t,regra,lado,limite).map_err(ErroEstado::Proposta)?,integradores:BTreeMap::new(),bloqueado:false,geracao:0})
+        Ok(Self{constituicao:Constituicao::Legado(ConstituirUintCandidata::nova(mapa,t,regra,lado,limite).map_err(ErroEstado::Proposta)?),integradores:BTreeMap::new(),bloqueado:false,geracao:0})
     }
     pub fn quantidade(&self)->usize{self.integradores.len()}
-    pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{self.constituicao.soma(id)}
-    pub fn owner(&self,id:u64)->Option<&Ownership>{self.constituicao.owner(id)}
+    pub fn novo_regional()->Self{
+        Self{constituicao:Constituicao::Regional(ConstituirUintRegional::novo()),integradores:BTreeMap::new(),bloqueado:false,geracao:0}
+    }
+    pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{match &self.constituicao{Constituicao::Legado(c)=>c.soma(id),Constituicao::Regional(c)=>c.soma(id)}}
+    pub fn owner(&self,id:u64)->Option<&Ownership>{match &self.constituicao{Constituicao::Legado(c)=>c.owner(id),Constituicao::Regional(c)=>c.owner(id)}}
+    /// S220: mesmo integrador S124; a proposta física agora vem da
+    /// busca causal e das provas regionais. A referência de magnitude
+    /// é fornecida pelo episódio constitutivo, não inferida aqui da
+    /// concentração dos SPPs ou de classificação futura.
+    pub fn registrar_busca_regional(&mut self,uint:u64,evento_constituicao:u64,magnitude_referencia:Magnitude,agora:Instante,
+        busca:&mut crate::adam::pcrt::busca_constitutiva::BuscaConstitutiva,malha:&super::malha_snapshot_indice::MalhaRegionalIndexada,
+        upro:&super::upro_material_dinamico::MaterialUprosCandidato,lado:crate::adam::transducao::transdutor_candidato::UtrdAuditiva,
+        campo:&super::ril_campo::CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)->Result<ResultadoEstado,ErroEstado>{
+        if self.bloqueado{return Err(ErroEstado::Bloqueado);}
+        if self.integradores.contains_key(&uint){return Err(ErroEstado::Identidade);}
+        let g=self.geracao.checked_add(1).ok_or(ErroEstado::Capacidade)?;
+        let integracao=Uint::nova_inicial_constitutiva(magnitude_referencia).map_err(ErroEstado::Integracao)?;
+        let Constituicao::Regional(c)=&mut self.constituicao else{return Err(ErroEstado::Identidade);};
+        let r=c.registrar_busca(uint,agora,busca,malha,upro,lado,campo,semente,limite,max_caixas).map_err(ErroEstado::Regional)?;
+        match r{
+            ResultadoConstituicaoRegional::Candidata{material,..}=>{
+                let p=PropostaConstitutiva{uint,centro:material.centro,evento_constituicao,magnitude_referencia};
+                let registro=RegistroConstitutivo{proposta:p,desde:agora};
+                self.integradores.insert(uint,Local{registro,integracao});self.geracao=g;Ok(ResultadoEstado::Candidato(registro))
+            },outro=>Ok(ResultadoEstado::RegionalRecusado(outro)),
+        }
+    }
     /// Valida a existência de referência e prepara integrador inicial
     /// antes de qualquer publicação de corpo e owner. Uma proposta
     /// duplicada não recria o integrador nem apaga seu histórico.
@@ -52,7 +80,8 @@ impl<'a> EstadoUintsCandidato<'a>{
         }
         let proxima_geracao=self.geracao.checked_add(1).ok_or(ErroEstado::Capacidade)?;
         let integracao=Uint::nova_inicial_constitutiva(p.magnitude_referencia).map_err(ErroEstado::Integracao)?;
-        let r=self.constituicao.registrar_proposta(p.uint,p.centro,agora).map_err(ErroEstado::Proposta)?;
+        let Constituicao::Legado(c)=&mut self.constituicao else{return Err(ErroEstado::Identidade);};
+        let r=c.registrar_proposta(p.uint,p.centro,agora).map_err(ErroEstado::Proposta)?;
         match r{
             ResultadoProposta::Candidata{..}=>{
                 let registro=RegistroConstitutivo{proposta:p,desde:agora};
