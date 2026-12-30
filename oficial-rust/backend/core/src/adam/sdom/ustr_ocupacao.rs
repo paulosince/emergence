@@ -68,8 +68,19 @@ fn limites_f(n:i128,h:i128,p:i128,b:u32)->Option<(i128,i128)>{
 /// Se a célula está no soma também, o chamador deve unir as duas formas
 /// da MESMA unidade, nunca contar duas unidades ocupantes.
 pub fn classificar_frusto(a:Voxel,b:Voxel,p:Voxel,fronteira:Fronteira)->Result<OcupacaoCandidata,ErroOcupacao>{
+    let dono=match fronteira{Fronteira::Vazia=>false,Fronteira::Menor=>chave(a)<chave(b),Fronteira::Maior=>chave(a)>chave(b)};
+    classificar_eixo(a,delta(a,b),p,dono)
+}
+/// S112: extremidade livre do prolongamento, em índice de voxel inteiro.
+/// Não inventa uma Ustr parceira: o dobro do vetor até a ponta só
+/// parametriza a mesma geometria radial. Células terminais pertencem
+/// ao próprio prolongamento se livres; exclusão de outro corpo é responsabilidade
+/// da consulta material e da operação de crescimento.
+pub fn classificar_frusto_livre(a:Voxel,ponta:Voxel,p:Voxel)->Result<OcupacaoCandidata,ErroOcupacao>{
+    classificar_eixo(a,delta(a,ponta).map(|v|2*v),p,true)
+}
+fn classificar_eixo(a:Voxel,n:[i128;3],p:Voxel,dono_terminal:bool)->Result<OcupacaoCandidata,ErroOcupacao>{
     use OcupacaoCandidata::*;
-    let n=delta(a,b);
     if n.iter().any(|x|x.abs()>2*ALC){return Err(ErroOcupacao::Geometria);}
     let nn=dot(n,n);
     if nn<4*MIN*MIN || nn+4*RT*RT>4*ALC*ALC{return Err(ErroOcupacao::Geometria);}
@@ -82,8 +93,7 @@ pub fn classificar_frusto(a:Voxel,b:Voxel,p:Voxel,fronteira:Fronteira)->Result<O
     let pp=nn*vv-h*h;
     if pp>RB*RB*nn{return Ok(Fora);}
     if 2*h==nn{
-        let dono=match fronteira{Fronteira::Vazia=>false,Fronteira::Menor=>chave(a)<chave(b),Fronteira::Maior=>chave(a)>chave(b)};
-        return Ok(if dono && pp<=RT*RT*nn{Dentro}else{Fora});
+        return Ok(if dono_terminal && pp<=RT*RT*nn{Dentro}else{Fora});
     }
     if h*h==nn*K || pp<=RT*RT*nn{return Ok(Dentro);}
     for b in [0,8,16,24]{
@@ -129,6 +139,20 @@ mod tests{
         assert_eq!(classificar_frusto(a,b,Voxel::novo(i64::MAX,0,0),Fronteira::Menor),Ok(Fora));
         assert_eq!(classificar_frusto(a,a,q,Fronteira::Menor),Err(ErroOcupacao::Geometria));
     }
+
+    #[test]
+    fn ponta_livre_sem_parceiro_imaginario(){
+        let a=Voxel::novo(i64::MAX-25_000_000,0,0);
+        let ponta=a.deslocar(20_000_000,0,0).unwrap();
+        assert_eq!(classificar_frusto_livre(a,ponta,ponta),Ok(Dentro));
+        assert_eq!(classificar_frusto_livre(a,ponta,ponta.deslocar(1,0,0).unwrap()),Ok(Fora));
+        assert_eq!(classificar_frusto_livre(a,ponta,ponta.deslocar(0,125_000,0).unwrap()),Ok(Dentro));
+        assert_eq!(classificar_frusto_livre(a,ponta,ponta.deslocar(0,125_001,0).unwrap()),Ok(Fora));
+        // Mesmo se o ponto fictício a+2*(ponta-a) excederia i64, ele
+        // jamais é construído como Voxel ou identidade de vizinho.
+        assert!(a.deslocar(40_000_000,0,0).is_none());
+    }
+
     #[test]
     fn varredura_oraculo_integral(){
         let a=Voxel::novo(-23,-47,59);
