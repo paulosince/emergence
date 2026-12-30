@@ -3,3 +3,5 @@
 //! histórica ficam confinados aqui; a passagem para quanta do Sdom exige
 //! contrato e auditoria explícitos, não equivalência presumida.
 pub mod motor_v18;
+
+pub mod coclea_v18;
