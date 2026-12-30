@@ -29,3 +29,6 @@ pub mod ustr_material_rede;
 
 /// S106: registro explícito de enlaces no modelo candidato estático.
 pub mod ustr_enlaces_candidatos;
+
+/// S109: contrato temporal candidato para comprimento efetivo em pm.
+pub mod ustr_tempo;
