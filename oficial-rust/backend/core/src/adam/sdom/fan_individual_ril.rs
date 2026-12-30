@@ -55,6 +55,132 @@ fn fan(c:&ConfiguracaoRilCandidata,g:&GuiasDistaisCandidatas)->Result<Vec<GuiaFa
     }
     v.sort_unstable_by_key(|a|(a.lo[0],a.origem));Ok(v)
 }
+/// S169: tentativa local de detorno geométrico para o fan candidato.
+/// Mantém todo segmento original fora da pequena vizinhança escolhida.
+/// Não escolhe caminho por incidências, nem altera o diâmetro, a origem
+/// ou o destino. Aproximação inconclusiva não vira autorização material.
+#[cfg(test)]
+mod detorno{
+    use super::*;
+    use std::collections::{BTreeMap,BTreeSet};
+    type Caminhos=BTreeMap<OrigemTransdutiva,Vec<GuiaFan>>;
+    fn proximo(a:&GuiaFan,b:&GuiaFan)->bool{
+        !caixas(a,b)&&separar_por_planos(a.seg,b.seg)!=Some(true)&&
+        !matches!(separar(a.seg,b.seg),SeparacaoMaterial::SeparadaPorCaixas|SeparacaoMaterial::SeparadaPorCapsulas)
+    }
+    fn alinhar(p:&GuiaFan,y:i64)->Voxel{
+        let a=p.seg.inicio;let b=p.seg.fim;
+        let d=i128::from(b.y)-i128::from(a.y);let j=i128::from(y)-i128::from(a.y);
+        // Arredondamento para centro inteiro mais próximo, empate par;
+        // o teste material final usa o ponto efetivamente resultante.
+        let interp=|a:i64,b:i64|{
+            let n=(i128::from(b)-i128::from(a))*j+i128::from(a)*d;
+            let(n,d)=if d<0{(-n,-d)}else{(n,d)};
+            let q=n.div_euclid(d);let r=n.rem_euclid(d);
+            i64::try_from(q+i128::from(2*r>d||2*r==d&&q.rem_euclid(2)!=0)).unwrap()
+        };
+        Voxel::novo(interp(a.x,b.x),y,interp(a.z,b.z))
+    }
+    fn centro_conflito(p:&GuiaFan,q:&GuiaFan)->i64{
+        let mut s=*p;
+        while s.seg.inicio.y.abs_diff(s.seg.fim.y)>4_000_000{
+            let y=i64::try_from((i128::from(s.seg.inicio.y)+i128::from(s.seg.fim.y))/2).unwrap();
+            if y==s.seg.inicio.y||y==s.seg.fim.y{break;}
+            let m=alinhar(&s,y);let a=guia(p.origem,s.seg.inicio,m);let b=guia(p.origem,m,s.seg.fim);
+            if proximo(&a,q){s=a;}else if proximo(&b,q){s=b;}else{break;}
+        }
+        i64::try_from((i128::from(s.seg.inicio.y)+i128::from(s.seg.fim.y))/2).unwrap()
+    }
+    fn candidatos(p:&GuiaFan,q:&GuiaFan)->Vec<Vec<GuiaFan>>{
+        let mut out=vec![];let d=UPRO_DIAMETRO_INICIAL_PM;let yc=centro_conflito(p,q);
+        let start=p.seg.inicio;let end=p.seg.fim;let sg=if end.y>start.y{1}else{-1};
+        for w in [4*d,8*d,16*d,32*d]{
+            let lo=yc-w;let hi=yc+w;
+            if lo<=start.y.min(end.y)||hi>=start.y.max(end.y){continue;}
+            let a=alinhar(p,if sg>0{lo}else{hi});let z=alinhar(p,if sg>0{hi}else{lo});let m=alinhar(p,yc);
+            for k in [1,2,3,4,6,8,12,16]{
+                for (x,zoff) in [(1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,1),(1,-1),(-1,-1)]{
+                    let b=m.deslocar(x*k*d,0,zoff*k*d).unwrap();
+                    let ps=[start,a,b,z,end];out.push(ps.windows(2).map(|v|guia(p.origem,v[0],v[1])).collect());
+                }
+            }
+        }out
+    }
+    fn conflitos(c:&[GuiaFan],outros:&[&GuiaFan])->BTreeSet<OrigemTransdutiva>{
+        let mut ret=BTreeSet::new();for p in c{for &q in outros{if proximo(p,q){ret.insert(q.origem);}}}ret
+    }
+    fn tentar(c:&Caminhos,dst:&[GuiaFan],o:OrigemTransdutiva,alvo:OrigemTransdutiva)->Option<Vec<GuiaFan>>{
+        let atual=&c[&o];let obst=&c[&alvo];
+        let (i,p,q)=atual.iter().enumerate().find_map(|(i,p)|obst.iter().find(|q|proximo(p,q)).map(|q|(i,p,q)))?;
+        // Selecionar todas as linhas que podem interceptar qualquer
+        // proposta. O desvio máximo por eixo é 16 diâmetros; a linha
+        // entre pontos permanece dentro da caixa expandida.
+        let mut envelope=*p;
+        for k in [0,2]{envelope.lo[k]-=16*UPRO_DIAMETRO_INICIAL_PM+2;envelope.hi[k]+=16*UPRO_DIAMETRO_INICIAL_PM+2;}
+        let outros=c.iter().filter(|(&k,_)|k!=o).flat_map(|(_,v)|v).filter(|q|!caixas(&envelope,q)).collect::<Vec<_>>();
+        let distais=dst.iter().filter(|q|q.origem!=o&&!caixas(&envelope,q)).collect::<Vec<_>>();
+        let antes=conflitos(&[*p],&outros);
+        for prop in candidatos(p,q){
+            let depois=conflitos(&prop,&outros);
+            if depois.contains(&alvo)||!depois.is_subset(&antes)||!conflitos(&prop,&distais).is_empty(){continue;}
+            let mut ret=atual[..i].to_vec();ret.extend(prop);ret.extend_from_slice(&atual[i+1..]);
+            // Verificar todas as partes do caminho para eliminar o par
+            // alvo, mesmo se outro trecho original também o alcançava.
+            if ret.iter().any(|x|obst.iter().any(|y|proximo(x,y))){continue;}
+            return Some(ret);
+        }None
+    }
+    fn pares(v:&[GuiaFan])->(Contagens,u64){
+        let mut r=Contagens::default();let mut mesmo=0u64;
+        for (i,p) in v.iter().enumerate(){
+            let rest=&v[i+1..];let n=rest.partition_point(|q|i128::from(q.lo[0])-i128::from(p.hi[0])<=i128::from(UPRO_DIAMETRO_INICIAL_PM));
+            r.caixas+=(rest.len()-n) as u64;
+            for q in &rest[..n]{if p.origem==q.origem{mesmo+=1;}else{r.comparar(p,q);}}
+        }assert_eq!(r.total()+mesmo,(v.len() as u64)*(v.len() as u64-1)/2);(r,mesmo)
+    }
+    #[test]
+    fn s169_detornos_locais_no_fan_candidato(){
+        use super::super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
+        let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
+        let c=carregar_fixture();let bytes=std::fs::read(path).unwrap();
+        let g=GuiasDistaisCandidatas::novo_com_associacao(&c,&bytes,AssociacaoSaidas::CustoQuadratico).unwrap();
+        let v=fan(&c,&g).unwrap();
+        let (inicio,_)=pares(&v);assert_eq!(inicio.proximos,167);
+        let mut pares_ini=inicio.conflitos.iter().map(|&(a,b)|(a.min(b),a.max(b))).collect::<Vec<_>>();pares_ini.sort_unstable();pares_ini.dedup();
+        let mut atual=v.iter().map(|&p|(p.origem,vec![p])).collect::<Caminhos>();
+        let mut dst=v.iter().map(|p|guia(p.origem,p.seg.fim,g.ponto(p.origem,1).unwrap())).collect::<Vec<_>>();
+        dst.sort_unstable_by_key(|p|(p.lo[0],p.origem));
+        let mut alterados=BTreeSet::new();let mut aceitos=0;let mut sem=0;
+        for &(a,b) in &pares_ini{
+            if !atual[&a].iter().any(|x|atual[&b].iter().any(|y|proximo(x,y))){continue;}
+            // Ordem fixa SOMENTE na construção de guia de hardware.
+            // Não é prioridade causal de crescimento simultâneo.
+            if let Some(x)=tentar(&atual,&dst,b,a){atual.insert(b,x);alterados.insert(b);aceitos+=1;}
+            else if let Some(x)=tentar(&atual,&dst,a,b){atual.insert(a,x);alterados.insert(a);aceitos+=1;}
+            else{sem+=1;}
+        }
+        let mut linhas=atual.values().flatten().copied().collect::<Vec<_>>();
+        linhas.sort_unstable_by_key(|p|(p.lo[0],p.origem));let (fim,mesmo)=pares(&linhas);
+        let mut trans=Contagens::default();let mut mesmo_trans=0;
+        for p in &linhas{
+            let n=dst.partition_point(|q|i128::from(q.lo[0])-i128::from(p.hi[0])<=i128::from(UPRO_DIAMETRO_INICIAL_PM));
+            trans.caixas+=(dst.len()-n) as u64;
+            for q in &dst[..n]{if q.origem!=p.origem{trans.comparar(p,q);}else{mesmo_trans+=1;}}
+        }
+        assert_eq!(trans.total()+mesmo_trans,linhas.len() as u64*dst.len() as u64);
+        println!("S169 pares_iniciais={} detornos={} origens_alteradas={} sem_solucao_local={} segmentos={} proximos_fan={} indeterminados={} proximos_distal={} indeterminados_distal={} pares_mesma_origem={}",pares_ini.len(),aceitos,alterados.len(),sem,linhas.len(),fim.proximos,fim.indeterminados,trans.proximos,trans.indeterminados,mesmo);
+        assert!(fim.proximos<=inicio.proximos);
+        if let Ok(path)=std::env::var("V21_FAN_TRACE"){
+            use std::fmt::Write;let mut t=String::new();
+            for (o,ps) in atual{
+                assert_eq!(ps[0].seg.inicio,c.raizes().consultar(o).unwrap().local_cabeca);
+                assert_eq!(ps.last().unwrap().seg.fim,g.ponto(o,0).unwrap());
+                for p in ps{writeln!(t,"{:?}\t{}\t{}\t{:?}\t{:?}",o.utrd,o.faixa,o.ponto,p.seg.inicio,p.seg.fim).unwrap();}
+            }
+            std::fs::write(path,t).unwrap();
+        }
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
