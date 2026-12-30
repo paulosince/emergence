@@ -68,3 +68,6 @@ pub mod uint_material_candidato;
 
 /// S122: integração candidata entre registro material e ownership, sem gatilho PCRT.
 pub mod uint_constituicao_candidata;
+
+/// S124: estado local de integração vinculado à constituição candidata, sem relógio próprio.
+pub mod uint_estado_candidato;
