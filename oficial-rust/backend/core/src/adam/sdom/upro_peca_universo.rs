@@ -68,6 +68,10 @@ impl PrefixoPeca{
     pub fn limites(&self)->(Voxel,Voxel){match self{Self::Arco(a)=>a.limites(),Self::Reta(a)=>a.limites()}}
     pub fn caixa(&self,l:Voxel,h:Voxel,novo:bool)->Result<MateriaArco,ErroPeca>{match self{
         Self::Arco(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Reta(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria)}}
+    pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroPeca>{
+        if a.x.abs_diff(b.x).checked_add(a.y.abs_diff(b.y)).and_then(|x|x.checked_add(a.z.abs_diff(b.z)))!=Some(1){return Err(ErroPeca::Geometria);}
+        match self{Self::Arco(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria)}
+    }
     pub fn material_novo(&self,p:Voxel)->Result<MateriaArco,ErroPeca>{self.caixa(p,p,true)}
 }
 fn inter((a,b):(Voxel,Voxel),(c,d):(Voxel,Voxel))->Option<(Voxel,Voxel)>{
@@ -135,6 +139,32 @@ mod tests{
     use super::*;
     use super::super::{upro_geometria::Espessura,upro_tateamento::EscalaAngular,upro_pose_curva::QuadroCurvo,
         malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+    #[test]
+    fn s317_face_terminal_nao_arredonda_pose(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();let t=Instante::de_femtossegundos(1);
+        let traj=TrajetoAnalitico::novo(v(0,0,0),esc,e);
+        let a=PecaUniverso::nova(1,10,0,t,traj.clone(),PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        // p=(1,-100000,0) entra durante arco; cap ainda
+        // fracionário; a face p→(2,-100000,0) cruza cap cheio.
+        let fim=a.fim().unwrap();let p=v(1,-100000,0);let ext=v(2,-100000,0);
+        for bits in [96,192]{
+            let m=a.certificar(fim,bits).unwrap().unwrap();
+            assert_eq!(m.material_novo(p).unwrap(),MateriaArco::Dentro);
+            assert_eq!(m.caixa(ext,ext,false).unwrap(),MateriaArco::Fora);
+            assert_eq!(m.face_terminal(p,ext).unwrap(),MateriaArco::Dentro);
+            // Face lateral longe do raio e atrás do terminal.
+            assert_eq!(m.face_terminal(v(1,400001,0),v(2,400001,0)).unwrap(),MateriaArco::Fora);
+        }
+        let b=PecaUniverso::nova(2,10,0,t,traj,PassoPose{quadro:q,k0:0,k1:0,pm:5}).unwrap();
+        let m=b.certificar(b.fim().unwrap(),128).unwrap().unwrap();
+        for y in [-400001,-400000,-100000,0,100000,400000,400001]{
+            let p=v(5,y,0);let ext=v(6,y,0);
+            let d=if y.abs()<=400000{MateriaArco::Dentro}else{MateriaArco::Fora};
+            assert_eq!(m.face_terminal(p,ext).unwrap(),d);
+        }
+        println!("S317 disco analítico cap cruza face de voxel real, mesma classificação frontal da reta axial; não prova exposição");
+    }
     #[test]
     fn s315_separacao_nao_adjacente_sem_excecao_de_dono(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();

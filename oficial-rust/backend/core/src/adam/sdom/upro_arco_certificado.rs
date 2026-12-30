@@ -83,6 +83,32 @@ impl I{
         else{Self{lo:0.into(),hi:Rational::from(&self.lo*&self.lo).max(Rational::from(&self.hi*&self.hi))}}
     }
 }
+/// Candidato geométrico a face do disco (a exposição ainda é
+/// consultada na matéria do universo). Em grade de centros, a
+/// aresta corpo→exterior atravessa o plano do cap; o ponto dessa
+/// interseção deve pertencer ao disco cheio. No caso coplanar
+/// (borda do disco) o centro corpo pode estar no próprio disco.
+/// Retorna Refinar se o sinal ou a seção não forem provados.
+fn cruzamento_disco(a:[I;3],b:[I;3],ce:&I,se:&I,dx:&I,dy:&I,raio2:&I)->MateriaArco{
+    let a=[a[0].sub(dx),a[1].sub(dy),a[2].clone()];
+    let b=[b[0].sub(dx),b[1].sub(dy),b[2].clone()];
+    let ga=ce.mul(&a[0]).soma(&se.mul(&a[1]));let gb=ce.mul(&b[0]).soma(&se.mul(&b[1]));
+    let classificar=|v:I|if v.hi<=raio2.lo{MateriaArco::Dentro}else if v.lo>raio2.hi{MateriaArco::Fora}else{MateriaArco::Refinar};
+    if ga.lo==0&&ga.hi==0&&gb.lo==0&&gb.hi==0{
+        return classificar(a[0].quadrado().soma(&a[1].quadrado()).soma(&a[2].quadrado()));
+    }
+    if ga.lo>0||gb.hi<0{return MateriaArco::Fora;}
+    if ga.hi>0||gb.lo<=0{return MateriaArco::Refinar;}
+    let den=gb.sub(&ga);if den.lo<=0{return MateriaArco::Refinar;}
+    let num=I::ini(0).sub(&ga);
+    let f=I::limites((Rational::from(&num.lo/&den.hi),Rational::from(&num.hi/&den.lo)));
+    let v=std::array::from_fn::<_,3,_>(|i|a[i].soma(&f.mul(&b[i].sub(&a[i]))));
+    classificar(v[0].quadrado().soma(&v[1].quadrado()).soma(&v[2].quadrado()))
+}
+pub(crate) fn cruzamento_disco_reto(a:([Rational;3],[Rational;3]),b:([Rational;3],[Rational;3]),c:&Rational,s:&Rational,comprimento:&Rational,raio2:&Rational)->MateriaArco{
+    let conv=|(l,h):([Rational;3],[Rational;3])|std::array::from_fn(|i|I::limites((l[i].clone(),h[i].clone())));
+    cruzamento_disco(conv(a),conv(b),&I::ex(c.clone()),&I::ex(s.clone()),&I::ex(Rational::from(c*comprimento)),&I::ex(Rational::from(s*comprimento)),&I::ex(raio2.clone()))
+}
 fn trig_prefixo(angulo:&I,bits:u32)->Result<(I,I),ErroArcoCert>{
     let l=Float::with_val_round(bits,&angulo.lo,Round::Down).0;
     let h=Float::with_val_round(bits,&angulo.hi,Round::Up).0;
@@ -213,6 +239,10 @@ impl ArcoMaterialCert{
         }
         let hi=[x+self.dx.hi.clone(),y+self.dy.hi.clone(),R];
         Ok((lo,hi))
+    }
+    pub fn face_terminal_local(&self,a:([Rational;3],[Rational;3]),b:([Rational;3],[Rational;3]))->MateriaArco{
+        let conv=|(l,h):([Rational;3],[Rational;3])|std::array::from_fn(|i|I::limites((l[i].clone(),h[i].clone())));
+        cruzamento_disco(conv(a),conv(b),&self.ce,&self.se,&self.dx,&self.dy,&self.raio2)
     }
     pub fn caixa_local(&self,lo:[i64;3],hi:[i64;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
         if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroArcoCert::Capacidade);}
