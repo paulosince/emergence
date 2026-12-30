@@ -66,6 +66,19 @@ impl TrechoUpro{
         let f=(||->Option<bool>{
             let n=delta(self.inicio,self.fim);let nn=dot(n,n).ok()?;
             let a=delta(self.inicio,a);let b=delta(self.inicio,b);
+            // S231: um passo primitivo contém no máximo quatro
+            // planos inteiros. A menor norma² em cada plano/caixa
+            // é resolvida exatamente, sem intervalo frouxo de cruzes.
+            if n.iter().all(|x|x.abs()<=1){
+                let lo=std::array::from_fn(|i|a[i].min(b[i]));let hi=std::array::from_fn(|i|a[i].max(b[i]));
+                let normal=n.map(|x|x as i8);let lim=self.espessura.raio2_pm2.checked_mul(nn as u128)?;
+                for h in 0..=nn{
+                    if let Some(p)=crate::medidas::proximo_plano_primitivo(normal,lo,hi,[0;3],h){
+                        let d=u128::try_from(dot(p,p).ok()?).ok()?;
+                        if d.checked_mul(nn as u128)?.checked_sub((h as u128).pow(2))?<=lim{return Some(false);}
+                    }
+                }return Some(true);
+            }
             let lo=std::array::from_fn::<_,3,_>(|i|a[i].min(b[i]));let hi=std::array::from_fn::<_,3,_>(|i|a[i].max(b[i]));
             let intervalo=|coef:[i128;3]|->Option<(i128,i128)>{
                 let(mut l,mut h)=(0i128,0i128);for i in 0..3{let a=lo[i].checked_mul(coef[i])?;let b=hi[i].checked_mul(coef[i])?;l=l.checked_add(a.min(b))?;h=h.checked_add(a.max(b))?;}Some((l,h))
@@ -77,6 +90,22 @@ impl TrechoUpro{
             }
             Some(p>self.espessura.raio2_pm2.checked_mul(u128::try_from(nn).ok()?)?)
         })();f.unwrap_or(false)
+    }
+    /// S231: se nem os planos do passo primitivo têm um centro
+    /// na esfera, a caixa não pode conter uma colisão soma/axônio.
+    /// Para segmento não primitivo, não oferece essa prova.
+    pub(crate) fn plano_sem_esfera(self,c:Voxel,raio:i64,a:Voxel,b:Voxel)->bool{
+        let n=delta(self.inicio,self.fim);if n.iter().any(|x|x.abs()>1){return false;}
+        let nn=match dot(n,n){Ok(v)=>v,Err(_)=>return false};
+        let a=delta(self.inicio,a);let b=delta(self.inicio,b);let alvo=delta(self.inicio,c);
+        let lo=std::array::from_fn(|i|a[i].min(b[i]));let hi=std::array::from_fn(|i|a[i].max(b[i]));let normal=n.map(|x|x as i8);
+        for h in 0..=nn{
+            if let Some(p)=crate::medidas::proximo_plano_primitivo(normal,lo,hi,alvo,h){
+                let d=std::array::from_fn(|i|p[i]-alvo[i]);
+                let Ok(d)=dot(d,d)else{return false;};
+                if d<=i128::from(raio).pow(2){return false;}
+            }
+        }true
     }
     /// Pertença do CENTRO de voxel ao cilindro fechado. Projeção axial
     /// 0<=h<=N e distância perpendicular ao quadrado <= raio².
@@ -140,6 +169,19 @@ impl RamoGeometricoCandidato{
 mod tests{
     use super::*;
     use std::fmt::Write;
+    #[test]
+    fn s231_guarda_primitiva_exata_contra_enumeracao(){
+        let a=Voxel::novo(0,0,0);let e=Espessura{raio2_pm2:25};let mut n=0;
+        for dx in -1..=1{for dy in -1..=1{for dz in -1..=1{if [dx,dy,dz]!=[0;3]{
+            let t=TrechoUpro::novo(a,Voxel::novo(dx,dy,dz),e).unwrap();
+            for x in -6..6{for y in -6..6{for z in -6..6{
+                let l=Voxel::novo(x,y,z);let h=Voxel::novo(x+1,y+1,z+1);let mut existe=false;
+                for x in x..=x+1{for y in y..=y+1{for z in z..=z+1{existe|=t.contem(Voxel::novo(x,y,z)).unwrap();}}}
+                assert_eq!(t.caixa_fora(l,h),!existe);n+=1;
+            }}}
+        }}}}
+        println!("S231 {} caixas de passos primitivos: afastamento exato equivalente à enumeração",n);
+    }
     #[test]
     fn s216_caixa_justa_cilindro_contem_todos_voxels(){
         let e=Espessura{raio2_pm2:25};let a=Voxel::novo(0,0,0);let mut n=0;
