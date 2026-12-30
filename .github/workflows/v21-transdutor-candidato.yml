@@ -21,4 +21,6 @@ jobs:
           python oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py evidencias-s135
           export V18_FILTRO_REFERENCIA="$PWD/evidencias-s135/filtro.bin" V18_HARDWARE_BORDA="$PWD/evidencias-s135/hardware-borda.bin"
           cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml lote_bruto_com_origem_fisica_tipificada -- --nocapture
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml lote_bruto_com_origem_fisica_tipificada -- --nocapture
+          unset V18_FILTRO_REFERENCIA V18_HARDWARE_BORDA
           cargo test --manifest-path oficial-rust/backend/core/Cargo.toml --lib
