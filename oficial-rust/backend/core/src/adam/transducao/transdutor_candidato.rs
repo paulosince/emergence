@@ -126,6 +126,36 @@ mod testes{
     use super::*;
     use crate::adam::transducao::hardware_v18::Leitor;
     #[test]
+    fn s205_cadeia_real_relogio_amostral_apos_silencio(){
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let mut a=TransdutorAuditivoCandidato::novo_relogio_amostral(hw.clone(),b.clone()).unwrap();
+        let mut refa=TransdutorAuditivoCandidato::novo(hw,b).unwrap();
+        let comparar=|a:&LoteUtrdCandidato,b:&LoteUtrdCandidato|{
+            assert_eq!((a.inicio_amostras,a.fim_amostras,a.emissoes.len()),(b.inicio_amostras,b.fim_amostras,b.emissoes.len()));
+            let(mut dif,mut max)=(0,0u128);
+            for (x,y) in a.emissoes.iter().zip(&b.emissoes){
+                assert_eq!((x.origem,x.instante_bits_v18,x.magnitude_bruta),(y.origem,y.instante_bits_v18,y.magnitude_bruta));
+                let d=x.instante_candidato.femtossegundos().abs_diff(y.instante_candidato.femtossegundos());if d>0{dif+=1;max=max.max(d);}
+            }(dif,max)
+        };
+        let x=a.processar(&p,&p,500000).unwrap();let y=refa.processar(&p,&p,500000).unwrap();
+        let (d0,m0)=comparar(&x,&y);
+        let longo=8*3600*48000u64;
+        let x=a.silencio_com_salto_exato(longo,4096,30*48000,500000).unwrap();
+        let y=refa.silencio_com_salto_exato(longo,4096,30*48000,500000).unwrap();
+        assert_eq!((x.saltadas,x.periodo_comprovado),(y.saltadas,y.periodo_comprovado));assert!(x.saltadas>0);
+        let _=comparar(&x.lote,&y.lote);
+        let x=a.processar(&p,&p,500000).unwrap();let y=refa.processar(&p,&p,500000).unwrap();
+        let (d8,m8)=comparar(&x,&y);assert_eq!(a.estado_acustico_bits(),refa.estado_acustico_bits());
+        assert_eq!(x.emissoes.len(),349424);assert!(m8>=m0);
+        println!("S205 cadeia real: inicial dif_fs={} max_fs={} após8h dif_fs={} max_fs={} eventos={} (origens, magnitude e observador idênticos; fase ainda candidata)",d0,m0,d8,m8,x.emissoes.len());
+    }
+    #[test]
     fn s193_silencio_exato_vs_bloco_literal_e_salto_de_horas(){
         let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
         let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
