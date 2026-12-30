@@ -118,3 +118,6 @@ pub mod separacao_upro;
 
 /// S155: linhas centrais candidatas dos corredores RIL e sua separação.
 pub mod corredores_ril;
+
+/// S156: geometria inicial candidata Ustr consultável em vizinhança local.
+pub mod malha_inicial_ril;
