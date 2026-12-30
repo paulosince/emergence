@@ -108,3 +108,6 @@ S-96: uma ligação Ustr–Ustr funcional não é gatilho para nascimento interm
 
 
 **08h06 BRT — S-97:** para nascer entre duas Ustrs, deve haver lacuna territorial que não possa ser coberta pela expansão das Ustrs existentes dentro do máximo da regra. Próxima bancada: distinguir lacunas solucionáveis por expansão de lacunas residuais, então testar nascimento necessário e viabilidade material da conexão. Não confundir lacuna territorial, volume material livre e capacidade de Uints. Nenhuma interposição automática.
+
+
+**08h07 BRT — S-98:** os campos antigos, estendidos ao máximo antes do nascimento necessário em lacuna, acomodam-se depois em relação a C; somas fixos. Validar sequência causal, não apenas geometria final. A expansão que basta por si só deve terminar sem nascimento.
