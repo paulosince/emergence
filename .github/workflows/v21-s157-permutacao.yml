@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
 jobs:
   s157:
     runs-on: ubuntu-latest
@@ -21,6 +23,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
             oficial-rust/backend/core/target
           key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
       - name: Exportar referência e permutação estática
