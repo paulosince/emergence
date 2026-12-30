@@ -14,3 +14,6 @@ pub mod ustr_rede;
 
 /// S-99: candidatos de semeadura e predicado radial conservador; não nasce Ustr.
 pub mod ustr_semeadura;
+
+/// S-101: certificado candidato dos 14 prolongamentos; não autoriza ligação.
+pub mod ustr_prolongamentos;
