@@ -144,3 +144,58 @@ impl CrescimentoRegionalCandidato{
         self.planejar(malha,t,&ids)?;Ok(fronteiras)
     }
 }
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::{medidas::DistanciaEntreVoxels,tempo::agenda::Agenda,adam::transducao::{hardware_v18::{HardwareAuditivoV18,HardwareBordaV18,Leitor},transdutor_candidato::TransdutorAuditivoCandidato}};
+    use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ril_configuracao::carregar_fixture,cpro_hardware_candidato::{GeometriaCproCandidata,ler_tempos},aproximacao_nucleo_ril::aproximacao};
+    #[derive(Clone,Copy,Debug)]
+    enum Evento{Nascimento(usize),Fronteira}
+    #[test]
+    fn s227_duas_origens_reais_na_agenda_de_crescimento(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let malha=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let mut trans=TransdutorAuditivoCandidato::novo_relogio_amostral(hw,b).unwrap();
+        let raw=trans.processar(&p,&p,500000).unwrap();
+        let c=carregar_fixture();let g=GeometriaCproCandidata::ler(&c,&std::fs::read(h.join("guias-distais-s159.bin")).unwrap(),&std::fs::read(h.join("saidas-s172.bin")).unwrap(),&std::fs::read(h.join("fan-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let mut perfis=vec![];let mut agenda=Agenda::nova();
+        // Reprodução dos dois primeiros casos impedidos de S213.
+        for (idx,faixa) in [9,11].into_iter().enumerate(){
+            let o=OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0};
+            let nasc=raw.emissoes.iter().filter(|e|e.origem==o).map(|e|e.instante_candidato).min().unwrap();
+            let t=nasc.somar(tempos[&o].crescimento.duracao).unwrap();
+            let a=aproximacao(&c,g.distal().saidas(),o).unwrap();let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};
+            let ps=g.percurso(o).unwrap().windows(2).map(|x|DistanciaEntreVoxels::medir(x[0],x[1]).unwrap().quadrado_pm2()).collect::<Vec<_>>();
+            let n=NascimentoPrimario{upro:idx as u64,origem:o,saida:a.saida,sg,instante:t};perfis.push((n,LimitesComprimento::novo(&ps)));
+            agenda.agendar(t,Evento::Nascimento(idx)).unwrap();
+        }
+        let mut motor=CrescimentoRegionalCandidato::novo(0x53444f4d).unwrap();
+        let mut ultima=None;let(mut fronteiras,mut voltas,mut impedimentos,mut eventos)=(0,0,0,0);
+        let mut desviadas=std::collections::BTreeSet::new();let mut ultimo_instante=Instante::ZERO;
+        while let Some(l)=agenda.abrir_proximo().unwrap(){
+            let t=l.instante;ultimo_instante=t;eventos+=1;
+            if motor.proxima_fronteira()==Some(t){
+                let f=motor.resolver_fronteira(&malha,t).unwrap();fronteiras+=f.len();
+                for f in f{
+                    if f.impedido{impedimentos+=1;}
+                    if f.direcao.componentes()!=[0,perfis[f.upro as usize].0.sg,0]{desviadas.insert(f.upro);voltas+=1;}
+                }
+            }
+            let mut novos=vec![];
+            for e in l.eventos{if let Evento::Nascimento(i)=e{novos.push(perfis[i].clone());}}
+            if !novos.is_empty(){motor.admitir_nascimentos(&malha,t,novos).unwrap();}
+            if let Some(t)=motor.proxima_fronteira(){if ultima!=Some(t){agenda.agendar(t,Evento::Fronteira).unwrap();ultima=Some(t);}}
+            agenda.fechar().unwrap();
+            if !motor.pendentes().is_empty()||fronteiras>=80||(desviadas.len()==2&&voltas>=8){break;}
+        }
+        assert_eq!(motor.quantidade(),2);assert!(fronteiras>0);
+        println!("S227 nascimentos={} eventos_agenda={} fronteiras={} desvios_observados={} Upros_com_desvio={} impedimentos_simultaneos_ou_preexistentes={} t_fs={} segmentos_confirmados={} pendentes={:?} (bancada regional sem guiamento ou demais Upros)",motor.quantidade(),eventos,fronteiras,voltas,desviadas.len(),impedimentos,ultimo_instante.femtossegundos(),motor.mapa().efetivo().quantidade(),motor.pendentes());
+    }
+}
