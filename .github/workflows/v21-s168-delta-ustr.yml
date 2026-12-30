@@ -1,0 +1,28 @@
+name: V21 S168 delta local Ustr
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s168-delta-ustr.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s168:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provar equivalência de recepção e executar regressão integral do core
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s168
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s168/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib -- --nocapture | tee evidencias-s168/debug.log
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s168/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib -- --nocapture | tee evidencias-s168/release.log
+          cmp evidencias-s168/debug.tsv evidencias-s168/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s168
+          path: evidencias-s168
