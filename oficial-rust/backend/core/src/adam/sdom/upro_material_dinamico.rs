@@ -3,7 +3,7 @@
 //! ocupados. A caixa do índice NÃO constitui matéria/colisão.
 //! Propostas simultâneas conflitantes não ganham por ordem do ID.
 use std::collections::BTreeMap;
-use crate::{Voxel,medidas::raiz_inteira_teto,espaco::{indice::{IndiceEspacial,ErroIndice},influencia::Caixa}};
+use crate::{Voxel,espaco::{indice::{IndiceEspacial,ErroIndice},influencia::Caixa}};
 use super::upro_geometria::{TrechoUpro,ErroUproGeom};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroMapaUpro{Indice(ErroIndice),Geometria(ErroUproGeom),Capacidade,Identidade}
@@ -14,8 +14,7 @@ pub enum Intersecao{Separados,Colisao(Voxel),Indeterminada}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum GuardaUpro{LivreQuantoUpros,Colisao{segmento:u64,voxel:Voxel},Indeterminada{segmento:u64}}
 fn caixa(t:TrechoUpro)->Result<Caixa,ErroMapaUpro>{
-    let (a,b)=(t.inicio(),t.fim());
-    Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroMapaUpro::Capacidade)?.expandir(raiz_inteira_teto(t.espessura().raio2_pm2())).map_err(|_|ErroMapaUpro::Capacidade)
+    t.caixa_material().map_err(ErroMapaUpro::Geometria)
 }
 /// Interseção dos cilindros em centros de voxel inteiro. Prova
 /// negativa só por separação de caixas de todos os centros. A
