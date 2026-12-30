@@ -6,6 +6,7 @@
 //! ponto de entrada. Dispersão não é convertida em chegada de Uint.
 use std::collections::BTreeMap;
 use crate::{Instante,tempo::agenda::{Agenda,ErroAgenda}};
+use crate::adam::pcrt::{catalogo_sinais::{CatalogoSinais,RegiaoFuncional,ErroSinal},disco_terminal::{DiscoTerminal,PacoteDiscoUpro,ErroDisco},dispersao::{RAIO_OPERACIONAL_PM,SinalPlasticidade}};
 #[cfg(feature="certificacao-numerica")]
 use crate::adam::transducao::{transdutor_certificado::{EmissaoUtrdCertificada,LoteUtrdCertificado},origens_fisicas::EmissaoNaRaizCandidata};
 use crate::adam::transducao::{transdutor_candidato::LoteUtrdCandidato,origens_fisicas::{CatalogoRaizesCandidato,EmissaoNaRaizExecucao,ErroOrigemFisica},quanta::{teto_fs,teto_amostra_fs}};
@@ -32,6 +33,16 @@ pub enum EventoMotor{
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct SppRegionalObservado{
+    pub encontro:IncidenciaNaPontaRegional,pub sinal:Sinal,
+    /// None apenas na saída Cpro sem disco regional já crescido;
+    /// nunca fabricar a orientação de uma extremidade antiga.
+    pub disco:Option<PacoteDiscoUpro>,
+    /// Ausência certificada de receptor Ustr potencial e de Uint
+    /// existente. Caso contrário a dispersão ainda precisa resolver.
+    pub sem_receptor_potencial:bool,
+}
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
@@ -44,19 +55,21 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub nascimentos_regionais:Vec<NascimentoPrimario>,pub fronteiras_regionais:Vec<FronteiraAvanco>,
     pub encontros_regionais:Vec<IncidenciaNaPontaRegional>,pub pendencias_regionais:Vec<(u64,PendentePrimario)>,
     pub detalhes_pendencias_regionais:Vec<(u64,crate::Voxel,[i64;3],Option<super::upro_avanco_tempo::DirecaoLocal>,PendentePrimario)>,
+    pub spp_regionais:Vec<SppRegionalObservado>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco)}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
     cpro:Option<EstadoCproCandidato>,
     aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
+    sinais:CatalogoSinais,dispersao_pendente:bool,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -65,7 +78,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersao_pendente:false,
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -168,6 +181,7 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        if self.dispersao_pendente{return Err(ErroMotor::DispersaoPendente);}
         if self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::CrescimentoPendente);}
         if let Some(p)=self.uints.proximo_prazo(){
             if self.agenda.proximo().is_none_or(|t|t>p){return Err(ErroMotor::PrazoNaoAgendado(p));}
@@ -178,6 +192,7 @@ impl<'a> MotorCandidato<'a>{
         let mut utrd_execucao=Vec::new();let mut cpro_encontros=Vec::new();let mut aproximacao_marcos=vec![];let mut aproximacao_encontros=vec![];
         let(mut inicio_regional,mut fronteira_regional,mut encontro_regional)=(vec![],false,vec![]);
         let(mut nascimentos_regionais,mut fronteiras_regionais,mut encontros_regionais,mut pendencias_regionais,mut detalhes_pendencias_regionais)=(vec![],vec![],vec![],vec![],vec![]);
+        let mut spp_regionais=vec![];
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
         #[cfg(feature="certificacao-numerica")]
@@ -278,6 +293,25 @@ impl<'a> MotorCandidato<'a>{
             if let Some(d)=reg.proxima_fronteira(){
                 if self.regional_agendada!=Some(d){self.agenda.agendar(d,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(d);}
             }
+            // S234: cada encontro efetivo origina um SPP, não um
+            // pacote por voxel. Não desperdiçar pesquisa de superfícies
+            // quando a prova geométrica exclui todos os receptores
+            // possíveis na região inicial, sem Uints existentes.
+            for &e in &encontros_regionais{
+                let sinal=self.sinais.registrar_incidencia(e.upro,0,e.incidencia,RegiaoFuncional(1)).map_err(ErroMotor::Sinal)?;
+                let disco=if e.disco_regional{
+                    let fisica=reg.mapa().material_em(e.voxel,t).map_err(|x|ErroMotor::Crescimento(ErroPrimario::Ativos(x)))?;
+                    if !fisica.iter().any(|s|s.upro==e.upro&&s.trecho.fim()==e.voxel){
+                        return Err(ErroMotor::Crescimento(ErroPrimario::Causalidade));
+                    }
+                    let d=DiscoTerminal{centro:e.voxel,normal:e.direcao_material,raio2_pm2:super::upro_geometria::Espessura::inicial().raio2_pm2()};
+                    Some(PacoteDiscoUpro::novo(SinalPlasticidade::from(sinal),e.incidencia.fonte,t,e.incidencia.magnitude,d).map_err(ErroMotor::Disco)?)
+                }else{None};
+                let alcance=RAIO_OPERACIONAL_PM as i64+super::parametros::UPRO_DIAMETRO_INICIAL_PM/2+2;
+                let sem_receptor=malha.centros_para_esfera(e.voxel,alcance).map_err(|_|ErroMotor::Crescimento(ErroPrimario::Capacidade))?.is_empty()&&self.uints.quantidade()==0;
+                if !sem_receptor{self.dispersao_pendente=true;}
+                spp_regionais.push(SppRegionalObservado{encontro:e,sinal,disco,sem_receptor_potencial:sem_receptor});
+            }
             pendencias_regionais=reg.pendentes();detalhes_pendencias_regionais=reg.pendentes_detalhe();
         }else if fronteira_regional||!inicio_regional.is_empty()||!encontro_regional.is_empty(){return Err(ErroMotor::CrescimentoJaInstalado);}
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
@@ -287,7 +321,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
