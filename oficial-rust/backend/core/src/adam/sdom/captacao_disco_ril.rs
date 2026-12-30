@@ -280,6 +280,21 @@ pub(super) fn buscar_receptor_curvo(m:&MalhaRegionalIndexada,reg:&super::crescim
         })
 }
 
+/// S326: enumera TODAS as formas cujo material pode alcançar
+/// a caixa de dispersão. Não usa região de influência como meio
+/// de transporte e não escolhe a Ustr do contato como destino.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn receptores_curvos(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<FaceMaterial>)])->Result<Vec<(u64,BuscaReceptor)>,ErroBuscaReceptor>{
+    let caixa=reg.caixa_face_curva(sp.encontro).map_err(|_|ErroBuscaReceptor::Capacidade)?.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    let mut ret=vec![];
+    for (id,_) in m.formas_para_caixa(caixa.min(),caixa.max(),100000).map_err(ErroBuscaReceptor::Indice)?{
+        let sementes=sementes.iter().find(|x|x.0==id).map_or(&[][..],|x|x.1.as_slice());
+        let b=buscar_receptor_curvo(m,reg,sp,id,max_caixas,max_fonte,sementes)?;
+        ret.push((id,b));
+    }
+    ret.sort_by_key(|x|x.0);Ok(ret)
+}
+
 
 /// S239: em cada uma das seis orientações de face do soma esférico,
 /// duas coordenadas inteiras determinam a terceira: no raio axial,

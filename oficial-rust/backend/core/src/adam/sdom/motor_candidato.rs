@@ -1195,6 +1195,15 @@ mod tests{
                             if let Some(w)=b.melhor{assert_eq!(w.recepcao.pacote.sinal,SinalPlasticidade::from(x.sinal));}
                             assert!(b.provada||b.menor_pendente.is_some());
                             println!("S324 busca de toda superfície da Ustr real: {:?}; ainda sem entrega",b);
+                            if std::env::var_os("V21_CURVA_TODOS_RECEPTORES").is_some(){
+                                let todos=super::super::captacao_disco_ril::receptores_curvos(malha,reg,x,5000,3000,&[(234315,sementes)]).unwrap();
+                                assert!(todos.iter().any(|v|v.0==234315));
+                                for (id,b) in todos{
+                                    assert!(b.provada||b.menor_pendente.is_some());
+                                    if let Some(w)=b.melhor{assert_eq!(w.ustr,id);assert_eq!(w.recepcao.pacote.sinal,SinalPlasticidade::from(x.sinal));}
+                                    println!("S326 Ustr={} prova={} caixas={} limite pendente={:?} testemunho={:?}",id,b.provada,b.caixas,b.menor_pendente,b.melhor.map(|w|w.soma_em));
+                                }
+                            }
                         }
                         println!("S319 face exposta real {:?} no quantum {:?}, testemunho único {:?}",f,previsto,pacote);
                     }
