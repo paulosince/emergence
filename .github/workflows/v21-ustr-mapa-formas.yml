@@ -1,0 +1,29 @@
+name: V21 S113 mapa formas
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-mapa-formas.yml','oficial-rust/backend/core/src/adam/sdom/ustr_mapa_formas.rs']
+permissions:
+  contents: read
+jobs:
+  s113:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s113
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s113/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s113/release.log
+          grep '^S113 ' evidencias-s113/debug.log > evidencias-s113/debug.tsv
+          grep '^S113 ' evidencias-s113/release.log > evidencias-s113/release.tsv
+          cmp evidencias-s113/debug.tsv evidencias-s113/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s113
+          path: evidencias-s113
