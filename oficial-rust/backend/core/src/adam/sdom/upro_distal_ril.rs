@@ -88,6 +88,16 @@ impl GuiasDistaisCandidatas{
         let guias=CorredoresRilCandidatos::ler(bytes,c,&saidas).map_err(ErroDistal::Corredor)?;
         Ok(Self{guias,saidas,limites})
     }
+    /// S175: recuperar a geometria fixa e a associação efetivamente
+    /// arquivada, sem Hungarian ou rerroteamento. Os limites são
+    /// usados pela bancada offline para certificar perfis.
+    pub fn ler_fixas(c:&ConfiguracaoRilCandidata,guias:&[u8],saidas:&[u8])->Result<Self,ErroDistal>{
+        let saidas=SaidasUprosCandidatas::ler_fixas(c,saidas).map_err(ErroDistal::Saida)?;
+        let guias=CorredoresRilCandidatos::ler(guias,c,&saidas).map_err(ErroDistal::Corredor)?;
+        let mut limites=BTreeMap::new();
+        for g in guias.iter(){limites.insert((g.lado,g.faixa),limite(g)?);}
+        Ok(Self{guias,saidas,limites})
+    }
     /// Relógios completos de candidatos raiz→fan→distal. Verifica
     /// identidades e continuidade geométrica. NÃO certifica colisões
     /// do fan nem instala Upro. O cache partilha só normas verificadas
