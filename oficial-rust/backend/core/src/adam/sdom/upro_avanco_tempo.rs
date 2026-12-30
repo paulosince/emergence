@@ -1,0 +1,94 @@
+//! S201: relógio de um avanço local previamente guardado.
+//! A direção é DADO, não é proposta de guiamento. Cada passo
+//! primitivo de centro inteiro tem norma 1, sqrt(2) ou sqrt(3) pm.
+//! O bloco refina apenas a observação; não soma durações arredondadas.
+use crate::{Instante,Duracao,Voxel,espaco::influencia::VelocidadeLimite};
+use super::{upro_tempo::{LimitesComprimento,ErroTempoUpro},upro_crescimento_tempo::{FS_PM_BASAL,FS_PM_MAIS_RAPIDO}};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroAvanco{Direcao,Capacidade,AntesInicio,Tempo(ErroTempoUpro)}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ResultadoEncontro{Ponta{instante:Instante,voxel:Voxel,passo:u64},ReavaliarNaFronteira{instante:Instante}}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct DirecaoLocal([i8;3]);
+impl DirecaoLocal{
+    pub fn nova(d:[i8;3])->Result<Self,ErroAvanco>{if d==[0;3]||d.iter().any(|v|!(-1..=1).contains(v)){return Err(ErroAvanco::Direcao);}Ok(Self(d))}
+    pub fn componentes(self)->[i8;3]{self.0}
+    pub fn norma2(self)->u128{self.0.iter().map(|&v|u128::from(v.unsigned_abs()).pow(2)).sum()}
+    pub fn ponto(self,a:Voxel,k:u64)->Result<Voxel,ErroAvanco>{
+        let x=self.0.map(|v|i64::try_from(i128::from(v)*i128::from(k)));
+        a.deslocar(x[0].map_err(|_|ErroAvanco::Capacidade)?,x[1].map_err(|_|ErroAvanco::Capacidade)?,x[2].map_err(|_|ErroAvanco::Capacidade)?).ok_or(ErroAvanco::Capacidade)
+    }
+    fn quadrado(self,k:u64)->Result<u128,ErroAvanco>{u128::from(k).checked_pow(2).and_then(|x|x.checked_mul(self.norma2())).ok_or(ErroAvanco::Capacidade)}
+}
+/// Comprimentos prefixo independentes: um começa na raiz para
+/// condução; outro no início da época de velocidade de crescimento.
+/// O trecho ativo só inclui a quantidade de passos já guardada.
+pub struct AvancoLocalGuardado{
+    origem:Voxel,direcao:DirecaoLocal,passos:u64,epoca:Instante,
+    crescimento:LimitesComprimento,conducao:LimitesComprimento,v:VelocidadeLimite,
+}
+impl AvancoLocalGuardado{
+    pub(crate) fn novo(origem:Voxel,direcao:DirecaoLocal,passos:u64,epoca:Instante,crescimento:LimitesComprimento,conducao:LimitesComprimento,fs_pm:u128)->Result<Self,ErroAvanco>{
+        if passos==0||!(FS_PM_MAIS_RAPIDO..=FS_PM_BASAL).contains(&fs_pm){return Err(ErroAvanco::Direcao);}
+        let v=VelocidadeLimite::nova(1,u64::try_from(fs_pm).map_err(|_|ErroAvanco::Capacidade)?).map_err(|_|ErroAvanco::Capacidade)?;
+        let a=Self{origem,direcao,passos,epoca,crescimento,conducao,v};a.nascimento(passos)?;a.direcao.ponto(origem,passos)?;Ok(a)
+    }
+    pub fn nascimento(&self,k:u64)->Result<Instante,ErroAvanco>{
+        if k>self.passos{return Err(ErroAvanco::Direcao);}
+        let d=self.crescimento.atraso_com(&[self.direcao.quadrado(k)?],self.v).map_err(ErroAvanco::Tempo)?.duracao;
+        self.epoca.somar(d).ok_or(ErroAvanco::Capacidade)
+    }
+    pub fn chegada(&self,fonte:Instante,k:u64)->Result<Instante,ErroAvanco>{
+        if k>self.passos{return Err(ErroAvanco::Direcao);}
+        let d=self.conducao.atraso_com(&[self.direcao.quadrado(k)?],VelocidadeLimite::CONDUCAO_UPRO).map_err(ErroAvanco::Tempo)?.duracao;
+        fonte.somar(d).ok_or(ErroAvanco::Capacidade)
+    }
+    pub fn ponta_em(&self,t:Instante)->Result<u64,ErroAvanco>{
+        if t<self.nascimento(0)?{return Err(ErroAvanco::AntesInicio);}
+        let (mut l,mut h)=(0,self.passos);
+        while l<h{let m=l+(h-l)/2+(h-l)%2;if self.nascimento(m)?<=t{l=m;}else{h=m-1;}}Ok(l)
+    }
+    /// Não inventar que a ponta fica parada depois do horizonte
+    /// guardado: fronteira de crescimento exige nova preparação.
+    pub fn encontro(&self,fonte:Instante)->Result<ResultadoEncontro,ErroAvanco>{
+        let fim=self.nascimento(self.passos)?;
+        if self.chegada(fonte,0)?<self.nascimento(0)?{return Err(ErroAvanco::AntesInicio);}
+        let(mut l,mut h)=(0,self.passos);
+        while l<h{
+            let m=l+(h-l)/2;
+            if self.chegada(fonte,m)?<self.nascimento(m+1)?{h=m;}else{l=m+1;}
+        }
+        let t=self.chegada(fonte,l)?;
+        if l==self.passos||t>=fim{return Ok(ResultadoEncontro::ReavaliarNaFronteira{instante:fim});}
+        if self.ponta_em(t)?!=l{return Err(ErroAvanco::AntesInicio);}
+        Ok(ResultadoEncontro::Ponta{instante:t,voxel:self.direcao.ponto(self.origem,l)?,passo:l})
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]
+    fn s201_relogio_angular_sem_arredondar_bloco_e_fronteira(){
+        let o=Voxel::novo(0,0,0);let mut n=0;
+        for d in [[1,0,0],[1,1,0],[1,-1,1]]{
+            let dir=DirecaoLocal::nova(d).unwrap();
+            let cp=LimitesComprimento::novo(&[37_000u128.pow(2)]);let cr=LimitesComprimento::novo(&[]);
+            let epoca=Instante::de_femtossegundos(1_000_000_000);
+            let a=AvancoLocalGuardado::novo(o,dir,100,epoca,cr.clone(),cp.clone(),FS_PM_BASAL).unwrap();
+            let b=AvancoLocalGuardado::novo(dir.ponto(o,37).unwrap(),dir,63,epoca,cr.com_prefixo(&[dir.quadrado(37).unwrap()]),cp.com_prefixo(&[dir.quadrado(37).unwrap()]),FS_PM_BASAL).unwrap();
+            for k in 0..=63{assert_eq!(a.nascimento(37+k).unwrap(),b.nascimento(k).unwrap());assert_eq!(a.chegada(Instant0(),37+k).unwrap(),b.chegada(Instant0(),k).unwrap());}
+            let atraso=a.chegada(Instante::ZERO,0).unwrap().femtossegundos();
+            for k in 0..=100{
+                let fonte=Instante::de_femtossegundos(a.nascimento(k).unwrap().femtossegundos()-atraso);
+                let esperado=(0..100).find(|&k|a.chegada(fonte,k).unwrap()<a.nascimento(k+1).unwrap());
+                let e=a.encontro(fonte).unwrap();
+                match esperado{
+                    Some(k)=>assert_eq!(e,ResultadoEncontro::Ponta{instante:a.chegada(fonte,k).unwrap(),voxel:dir.ponto(o,k).unwrap(),passo:k}),
+                    None=>assert_eq!(e,ResultadoEncontro::ReavaliarNaFronteira{instante:a.nascimento(100).unwrap()}),
+                }n+=1;
+            }
+        }
+        println!("S201 encontros={} geometria axial/diagonal e partição não alteram tempo; fronteira exige novo trecho",n);
+    }
+    fn Instant0()->Instante{Instante::ZERO}
+}
