@@ -22,7 +22,7 @@ pub struct Evento{
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ModoBorda{ReferenciaCompleta,SomenteUtrd}
 #[derive(Debug,PartialEq,Eq)]
-pub struct FaixaEventos{pub modo:ModoBorda,pub eventos:Vec<Evento>,pub contagem:[u64;4]}
+pub struct FaixaEventos{pub modo:ModoBorda,pub eventos:Vec<Evento>,pub contagem:[u64;4],pub(crate) cruzamentos:Vec<(i64,u64)>}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroBorda{Invalido,Descontinuidade,Capacidade,Bloqueada}
 #[derive(Clone,Copy,Debug)]
@@ -83,18 +83,18 @@ impl BordaV18{
         Ok(Self{par,pg:lambdas(1.0,par.tc_g,par.td_g,par.m_g),faixas,proximo_i:0,bloqueada:false,modo,ultima_sem_ativacao:false})
     }
     pub fn capacidades(&self)->Vec<usize>{self.faixas.iter().map(|f|f.pontos.len()).collect()}
-    fn executar(&mut self,d:&[Vec<f64>],t0:f64,cap:usize)->Result<Vec<FaixaEventos>,ErroBorda>{
+    fn executar(&mut self,d:&[Vec<f64>],t0:f64,i_absoluto:Option<i64>,cap:usize)->Result<Vec<FaixaEventos>,ErroBorda>{
         if d.len()!=self.faixas.len()||d.is_empty()||cap==0||!t0.is_finite()||t0<0.0{return Err(ErroBorda::Invalido);}
         let n=d[0].len();
         if d.iter().any(|x|x.len()!=n||x.iter().any(|v|!v.is_finite())){return Err(ErroBorda::Invalido);}
-        let i0=(t0*FS).round_ties_even();
-        if !i0.is_finite()||i0>=i64::MAX as f64||i0 as i64!=self.proximo_i{return Err(ErroBorda::Descontinuidade);}
+        if let Some(i)=i_absoluto{if i!=self.proximo_i{return Err(ErroBorda::Descontinuidade);}}
+        else{let i0=(t0*FS).round_ties_even();if !i0.is_finite()||i0>=i64::MAX as f64||i0 as i64!=self.proximo_i{return Err(ErroBorda::Descontinuidade);}}
         let fim=self.proximo_i.checked_add(i64::try_from(n).map_err(|_|ErroBorda::Capacidade)?).ok_or(ErroBorda::Capacidade)?;
         self.ultima_sem_ativacao=true;
         let dt=1.0/FS;let par=self.par;let mut out=Vec::with_capacity(d.len());
         for (b,comando) in d.iter().enumerate(){
             let faixa=&mut self.faixas[b];
-            let mut kmax=0usize;let mut eventos=Vec::new();
+            let mut kmax=0usize;let mut eventos=Vec::new();let mut cruzamentos=Vec::new();
             for(i,&x)in comando.iter().enumerate(){
                 while kmax<faixa.pontos.len()&&faixa.pontos[kmax].theta<x{kmax+=1;}
                 while kmax>0&&faixa.pontos[kmax-1].theta>=x{kmax-=1;}
@@ -130,6 +130,7 @@ impl BordaV18{
                     // alterar o cálculo ou os estados da V18.
                     if !t.is_finite(){return Err(ErroBorda::Invalido);}
                     if self.modo==ModoBorda::SomenteUtrd{
+                        cruzamentos.push((ig,fr.to_bits()));
                         eventos.push(Evento{ponto:k as u32,instante_bits:t.to_bits(),repasse_virtual_bits:None});continue;
                     }
                     if t-e.ps<p.refr{
@@ -145,7 +146,7 @@ impl BordaV18{
                     eventos.push(Evento{ponto:k as u32,instante_bits:t.to_bits(),repasse_virtual_bits:Some(m.to_bits())});
                 }
             }
-            out.push(FaixaEventos{modo:self.modo,eventos,contagem:faixa.cont});
+            out.push(FaixaEventos{modo:self.modo,eventos,contagem:faixa.cont,cruzamentos});
         }
         self.proximo_i=fim;
         Ok(out)
@@ -160,11 +161,19 @@ impl BordaV18{
         if !self.ultima_sem_ativacao(){return Err(ErroBorda::Invalido);}
         self.proximo_i=self.proximo_i.checked_add(i64::try_from(n).map_err(|_|ErroBorda::Capacidade)?).ok_or(ErroBorda::Capacidade)?;Ok(())
     }
+    /// S205: cursor amostral inteiro no modo transdutivo; segundos
+    /// absolutos são exclusivamente registro do observador V18.
+    pub(crate) fn rodar_amostras(&mut self,d:&[Vec<f64>],i0:u64,cap:usize)->Result<Vec<FaixaEventos>,ErroBorda>{
+        if self.bloqueada{return Err(ErroBorda::Bloqueada);}
+        if self.modo!=ModoBorda::SomenteUtrd{return Err(ErroBorda::Invalido);}
+        let i=i64::try_from(i0).map_err(|_|ErroBorda::Capacidade)?;
+        match self.executar(d,(i0 as f64)/FS,Some(i),cap){Ok(v)=>Ok(v),Err(e)=>{self.bloqueada=true;Err(e)}}
+    }
     /// O modelo original mantém estado entre trechos. Em erro explícito
     /// a instância fica bloqueada (não continuar como se a borda não falhou).
     pub fn rodar(&mut self,d:&[Vec<f64>],t0:f64,cap:usize)->Result<Vec<FaixaEventos>,ErroBorda>{
         if self.bloqueada{return Err(ErroBorda::Bloqueada);}
-        match self.executar(d,t0,cap){Ok(v)=>Ok(v),Err(e)=>{self.bloqueada=true;Err(e)}}
+        match self.executar(d,t0,None,cap){Ok(v)=>Ok(v),Err(e)=>{self.bloqueada=true;Err(e)}}
     }
 }
 
