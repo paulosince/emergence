@@ -36,3 +36,5 @@ jobs:
           path: evidencias-s194
 
 # Reexecução após corrigir lifetime no leitor estático.
+
+# Reexecução: observar mais pontos sem declarar captação não testemunhada.
