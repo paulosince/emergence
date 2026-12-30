@@ -91,11 +91,17 @@ pub(crate) fn observar_contorno(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,saida
     let u=MaterialUprosCandidato::novo(25_000_000,1000).map_err(|_|ErroBlocoLocal::Limite)?;
     let mut motivo=MotivoPendente::OrcamentoDeBlocos;
     for _ in 0..max_blocos{
-        let x=escolher_material_ou_manter(m,&u,lado,p,[0,i64::from(sg),0],chave,atual,100_000).map_err(ErroBlocoLocal::Direcao)?;
+        let mut x=EscolhaDirecao::Indeterminada;let mut max_caixas=100_000;
+        // S216: aumentar SOMENTE a capacidade de provar, enquanto
+        // a decisão angular é indeterminada. Não mudar a preferência.
+        for max in [100_000,1_000_000,5_000_000]{
+            max_caixas=max;x=escolher_material_ou_manter(m,&u,lado,p,[0,i64::from(sg),0],chave,atual,max).map_err(ErroBlocoLocal::Direcao)?;
+            if x!=EscolhaDirecao::Indeterminada{break;}
+        }
         let direcao=match x{EscolhaDirecao::Escolhida{direcao,..}=>direcao,EscolhaDirecao::SemPassoLocal=>{motivo=MotivoPendente::SemPassoLocal;break;},EscolhaDirecao::Indeterminada=>{motivo=MotivoPendente::DirecaoIndeterminada;break;}};
         if atual!=Some(direcao){mudancas+=1;chave.decisao=chave.decisao.checked_add(1).ok_or(ErroBlocoLocal::Limite)?;}
         atual=Some(direcao);
-        let k=bloco_ustr_estatico(m,lado,p,[0,i64::from(sg),0],direcao,1_000_000,100_000)?;
+        let k=bloco_ustr_estatico(m,lado,p,[0,i64::from(sg),0],direcao,1_000_000,max_caixas)?;
         if k==0{motivo=MotivoPendente::BlocoSemProva;break;}
         let qs=qs_contagem(n);
         let av=AvancoLocalGuardado::novo(p,direcao,k,epoca,LimitesComprimento::novo(&qs),conducao_cpro.com_prefixo(&qs),FS_PM_BASAL).map_err(ErroBlocoLocal::Avanco)?;
