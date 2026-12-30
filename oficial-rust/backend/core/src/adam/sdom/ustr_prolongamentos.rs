@@ -61,7 +61,7 @@ fn margem_face(n:[i128;3],v:[i128;3],v2:i128)->bool{
 /// encontram fora do soma se seus eixos fizerem ângulo maior que
 /// 2 asin(RB/R). RB/R=1/5 (S83). cos(2 asin(1/5))=23/25.
 /// Não arredondar cosenos; não usar esta prova se dimensões mudarem.
-fn separados(a:[i128;3],b:[i128;3])->bool{
+pub(crate) fn separados(a:[i128;3],b:[i128;3])->bool{
     assert_eq!(5*RB,R);
     let dot=produto(a,b);
     dot<=0 || 625*dot*dot<529*produto(a,a)*produto(b,b)
