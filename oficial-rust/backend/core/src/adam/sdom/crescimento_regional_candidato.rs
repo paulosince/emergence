@@ -201,6 +201,30 @@ impl CrescimentoRegionalCandidato{
     }
 }
 
+
+/// Perfil físico congelado; todas as origens potenciais têm saída,
+/// mas só NascimentoCpro causal pode instalar a Upro na agenda.
+pub struct PlanoCrescimentoRegional{
+    perfis:BTreeMap<OrigemTransdutiva,(u64,Voxel,i8)>,
+    comprimentos:super::cpro_hardware_candidato::ComprimentosCproFixos,
+}
+impl PlanoCrescimentoRegional{
+    pub fn novo(c:&super::ril_configuracao::ConfiguracaoRilCandidata,saidas:&super::saidas_upro_cpro::SaidasUprosCandidatas,comprimentos:super::cpro_hardware_candidato::ComprimentosCproFixos)->Result<Self,ErroPrimario>{
+        let mut perfis=BTreeMap::new();
+        for (id,r) in c.raizes().iter().enumerate(){
+            let a=super::aproximacao_nucleo_ril::aproximacao(c,saidas,r.origem).map_err(|_|ErroPrimario::Identidade)?;
+            let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};
+            perfis.insert(r.origem,(u64::try_from(id).map_err(|_|ErroPrimario::Capacidade)?,a.saida,sg));
+        }
+        Ok(Self{perfis,comprimentos})
+    }
+    pub fn upro(&self,o:OrigemTransdutiva)->Result<u64,ErroPrimario>{Ok(self.perfis.get(&o).ok_or(ErroPrimario::Identidade)?.0)}
+    pub(crate) fn nascimento(&self,o:OrigemTransdutiva,t:Instante)->Result<(NascimentoPrimario,LimitesComprimento),ErroPrimario>{
+        let &(upro,saida,sg)=self.perfis.get(&o).ok_or(ErroPrimario::Identidade)?;
+        let cpro=self.comprimentos.limites_cpro(o).map_err(|_|ErroPrimario::Identidade)?;
+        Ok((NascimentoPrimario{upro,origem:o,saida,sg,instante:t},cpro))
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
