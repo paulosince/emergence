@@ -1,0 +1,40 @@
+name: V21 S123 limiar constitutivo
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-uint-limiar-constitutivo.yml']
+permissions:
+  contents: read
+jobs:
+  s123:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s123
+          UINT_LIMIAR_TRACE="$PWD/evidencias-s123/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s123/debug.log
+          UINT_LIMIAR_TRACE="$PWD/evidencias-s123/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s123/release.log
+          cmp evidencias-s123/debug.tsv evidencias-s123/release.tsv
+      - name: Oraculo de limiar racional
+        run: |
+          python3 - <<'PY'
+          from fractions import Fraction
+          n=0
+          for l in open('evidencias-s123/debug.tsv'):
+              if l.startswith('UINT_LIMIAR_CONSTITUTIVO/1'):continue
+              r,m,f=map(int,l.split())
+              assert f==int(m>Fraction(3*r,10))
+              n+=1
+          assert n==2004
+          print('ORACLE_S123 limiar_casos=',n)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s123
+          path: evidencias-s123
