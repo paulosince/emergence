@@ -55,6 +55,9 @@ pub(crate) fn subenvelopes_frusto(a:Voxel,b:Voxel)->Option<Vec<EnvelopeSegmento>
     Some(out)
 }
 pub fn guardar_passo(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel)->Result<GuardaTrecho,ErroGuarda>{
+    guardar_passo_com_envelope(m,lado,a,b,false)
+}
+fn guardar_passo_com_envelope(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel,usar_sub:bool)->Result<GuardaTrecho,ErroGuarda>{
     let d=DistanciaEntreVoxels::medir(a,b).ok_or(ErroGuarda::Capacidade)?.quadrado_pm2();
     if d==0||d>2_000_000u128.pow(2){return Err(ErroGuarda::Passo);}
     let meio=Voxel::novo(i64::try_from((i128::from(a.x)+i128::from(b.x))/2).map_err(|_|ErroGuarda::Capacidade)?,
@@ -74,7 +77,14 @@ pub fn guardar_passo(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel
         for p in f.prolongamentos(){
             let z=match p.extremidade{Extremidade::Livre{ponta}=>dobro(ponta)?,Extremidade::ContatoCandidato{vizinho}=>c.deslocar(vizinho.x,vizinho.y,vizinho.z).ok_or(ErroGuarda::Capacidade)?};
             let env=EnvelopeSegmento{inicio:c2,fim:z,raio2_pm2:(USTR_PROTUBERANCIA_BASE_DIAM_PM as u128).pow(2)};
-            if !matches!(separar(seg,env),SeparacaoMaterial::SeparadaPorCaixas|SeparacaoMaterial::SeparadaPorCapsulas){inc=true;}
+            let separado=matches!(separar(seg,env),SeparacaoMaterial::SeparadaPorCaixas|SeparacaoMaterial::SeparadaPorCapsulas);
+            if !separado{
+                // S272: cada subenvelope contém sua seção inteira.
+                // Só a separação de TODOS os subenvelopes permite
+                // dispensar a busca de matéria desse prolongamento.
+                let sub=usar_sub&&subenvelopes_frusto(c2,z).is_some_and(|es|es.into_iter().all(|e|matches!(separar(seg,e),SeparacaoMaterial::SeparadaPorCaixas|SeparacaoMaterial::SeparadaPorCapsulas)));
+                if !sub{inc=true;}
+            }
         }
         if !inc{continue;}
         // Testemunho suficiente: pontos reais do eixo e vizinhos
@@ -209,6 +219,33 @@ pub fn guardar_passo_primitivo_2d(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:
 mod tests{
     use super::*;
     use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas};
+    #[test]
+    fn s272_subenvelopes_contra_guarda_de_materia(){
+        use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let lado=UtrdAuditiva::Esquerda;let(mut casos,mut extras,mut comprovados,mut inconc)=(0,0,0,0);
+        let mut conferir=|p:Voxel,q:Voxel|{
+            let a=guardar_passo_com_envelope(&ix,lado,p,q,false).unwrap();
+            let b=guardar_passo_com_envelope(&ix,lado,p,q,true).unwrap();casos+=1;
+            match(a,b){
+                (GuardaTrecho::Indeterminado{..},GuardaTrecho::LivreQuantoUstr)=>{
+                    extras+=1;let (r,_)=guardar_passo_refinado(&ix,lado,p,q,1_000_000).unwrap();
+                    match r{GuardaTrecho::LivreQuantoUstr=>comprovados+=1,GuardaTrecho::Indeterminado{..}=>inconc+=1,
+                        _=>panic!("prova de cápsulas contradiz matéria {r:?}")};
+                },
+                (GuardaTrecho::LivreQuantoUstr,GuardaTrecho::LivreQuantoUstr)|(GuardaTrecho::ColisaoCertificada{..},GuardaTrecho::ColisaoCertificada{..})|
+                (GuardaTrecho::Indeterminado{..},GuardaTrecho::Indeterminado{..})=>{},
+                _=>panic!("divergência {a:?} {b:?}"),
+            }
+        };
+        for p in [Voxel::novo(-6034761054,6479171387,25553485),Voxel::novo(-5432161835,6464511500,33028050)]{
+            for dx in -1..=1{for dy in -1..=1{for dz in -1..=1{if [dx,dy,dz]!=[0;3]{conferir(p,p.deslocar(dx,dy,dz).unwrap());}}}}
+        }
+        let p=Voxel::novo(-6034760966,6479171475,25553485);
+        for k in [1,10,100,1000,10000,100000,1000000]{conferir(p,p.deslocar(-k,-k,0).unwrap());}
+        println!("S272 casos={} novos_livres={} confirmados_busca_material={} busca_anterior_inconclusiva={}",casos,extras,comprovados,inconc);
+    }
     #[test]
     fn s268_subenvelopes_preservam_frusto_real(){
         use super::super::ustr_ocupacao::classificar_frusto_livre;
