@@ -16,10 +16,10 @@ pub struct ChaveUstrInicial{pub lado:UtrdAuditiva,pub sitio:SitioBcc}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct CentroInicial{pub id:u64,pub chave:ChaveUstrInicial,pub centro:Voxel}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMalha{Semente(ErroSementesRil),Referencia(ErroSemeadura),Prolongamento(ErroProlongamento),Forma(ErroForma),Capacidade,Ausente,Incompativel}
+pub enum ErroMalha{Semente(ErroSementesRil),Referencia(ErroSemeadura),Prolongamento(ErroProlongamento),Forma(ErroForma),Capacidade,Ausente,Incompativel,FronteiraPendente}
 pub struct MalhaInicialCandidata{
     centros:BTreeMap<ChaveUstrInicial,CentroInicial>,ids:Vec<ChaveUstrInicial>,
-    pendentes_fronteira:Vec<SementeNoNucleo>,
+    pendentes_fronteira:Vec<SementeNoNucleo>,pendentes_chaves:BTreeSet<ChaveUstrInicial>,
     origens:[Voxel;2],seeds:[u64;2],
 }
 impl MalhaInicialCandidata{
@@ -28,12 +28,14 @@ impl MalhaInicialCandidata{
     /// candidata. A fronteira permanece pendente explicitamente, não
     /// desclassificada como ausência material definitiva.
     pub fn nova(c:&ConfiguracaoRilCandidata,seeds:[u64;2],cap_por_ouvido:usize)->Result<Self,ErroMalha>{
-        let mut m=Self{centros:BTreeMap::new(),ids:vec![],pendentes_fronteira:vec![],
+        let mut m=Self{centros:BTreeMap::new(),ids:vec![],pendentes_fronteira:vec![],pendentes_chaves:BTreeSet::new(),
             origens:[c.nucleo(UtrdAuditiva::Esquerda).centro(),c.nucleo(UtrdAuditiva::Direita).centro()],seeds};
         for (i,lado)in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().enumerate(){
             let d=semear_nucleo(c,lado,seeds[i],cap_por_ouvido).map_err(ErroMalha::Semente)?;
             for s in d.sementes{
-                if s.encaixe==EncaixeSoma::InvestigarFronteira{m.pendentes_fronteira.push(s);continue;}
+                if s.encaixe==EncaixeSoma::InvestigarFronteira{
+                    m.pendentes_chaves.insert(ChaveUstrInicial{lado,sitio:s.semente.sitio});m.pendentes_fronteira.push(s);continue;
+                }
                 let k=ChaveUstrInicial{lado,sitio:s.semente.sitio};
                 let id=u64::try_from(m.ids.len()).map_err(|_|ErroMalha::Capacidade)?;
                 let x=CentroInicial{id,chave:k,centro:s.semente.centro};
@@ -71,6 +73,7 @@ impl MalhaInicialCandidata{
         let mut refs=vec![u.centro];let mut presentes=BTreeSet::new();
         for sitio in Self::sitios_vizinhos(u.chave.sitio)?{
             let k=ChaveUstrInicial{lado:u.chave.lado,sitio};
+            if self.pendentes_chaves.contains(&k){return Err(ErroMalha::FronteiraPendente);}
             let referencia=amostrar(self.origens[ear],sitio,self.seeds[ear]).map_err(ErroMalha::Referencia)?.centro;
             if let Some(v)=self.centros.get(&k){
                 if v.centro!=referencia{return Err(ErroMalha::Incompativel);}
@@ -131,7 +134,7 @@ mod tests{
         // Próximo da oposta tem pelo menos uma componente 3*passo/2.
         assert!((3*passo/2-j).pow(2)>alc*alc);
         assert_eq!(m.len(),825878);assert_eq!(m.pendentes_fronteira().len(),10179);
-        let mut consultas=0;let mut formas=0;
+        let mut consultas=0;let mut formas=0;let mut pendentes=0;
         for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
             let n=c.nucleo(lado);let[o1,o2,o3]=n.eixos();let o=n.centro();
             for v in [[0,0,0],[o1/2,0,0],[-o1/2,0,0],[0,o2/2,0],[0,0,o3/2],[0,0,o3-10_000_000],[o1-10_000_000,0,0]]{
@@ -139,12 +142,12 @@ mod tests{
                 let a=m.centros_locais(lado,p).unwrap();let mut b=m.centros().filter(|x|x.chave.lado==lado&&dentro_alcance_maximo(x.centro,p)).collect::<Vec<_>>();
                 b.sort_by_key(|x|x.id);assert_eq!(a,b);consultas+=1;
                 for u in a{
-                    let f=m.forma(u.id).unwrap();assert_eq!(f.centro(),u.centro);
+                    let f=match m.forma(u.id){Ok(f)=>f,Err(ErroMalha::FronteiraPendente)=>{pendentes+=1;continue;},Err(e)=>panic!("forma local: {e:?}")};assert_eq!(f.centro(),u.centro);
                     assert_eq!(f.prolongamentos().len(),14);formas+=1;
                     assert_eq!(f,m.forma(u.id).unwrap());
                 }
             }
         }
-        println!("S156 centros={} fronteira_pendente={} consultas_exaustivas={} formas_locais={} (não cria enlaces)",m.len(),m.pendentes_fronteira().len(),consultas,formas);
+        println!("S156 centros={} fronteira_pendente={} consultas_exaustivas={} formas_locais={} formas_pendentes={} (não cria enlaces)",m.len(),m.pendentes_fronteira().len(),consultas,formas,pendentes);
     }
 }
