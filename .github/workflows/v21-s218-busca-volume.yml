@@ -1,0 +1,29 @@
+name: V21 S217 S218 busca na região RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s218-busca-volume.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s218:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inversa RIL e busca comparada a varredura
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s218
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s217 -- --nocapture | tee evidencias-s218/s217-release.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s218 -- --nocapture | tee evidencias-s218/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s217 -- --nocapture | tee evidencias-s218/s217-debug.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s218 -- --nocapture | tee evidencias-s218/debug.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s218
+          path: evidencias-s218
