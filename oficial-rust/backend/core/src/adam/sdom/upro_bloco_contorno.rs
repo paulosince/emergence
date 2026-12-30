@@ -136,6 +136,26 @@ mod tests{
         upro_direcao_local::{escolher_material_ou_manter,ChaveEmpate,EscolhaDirecao},upro_material_dinamico::MaterialUprosCandidato};
     use crate::adam::transducao::transdutor_candidato::OrigemTransdutiva;
     #[test]
+    fn s285_testemunha_persistente_no_contorno_real(){
+        use super::super::upro_crescimento_local_ril::testemunha_persistente_2d;
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let p=Voxel::novo(-6034760966,6479171475,25553485);
+        let q=p.deslocar(0,-1,0).unwrap();let d=DirecaoLocal::nova([-1,-1,0]).unwrap();
+        let mut best=0;
+        for k in [1_000_000i64,100_000,10_000,1000,100,64,32,1]{
+            let w=testemunha_persistente_2d(&ix,UtrdAuditiva::Esquerda,p,q,[-k,-k,0],100000).unwrap();
+            println!("S285 horizonte={} testemunho persistente={:?}",k,w);
+            if let Some((id,w))=w{
+                let f=ix.snapshot().forma(id).unwrap();
+                assert!(persistencia(&f,w,d,k as u64).unwrap()>=k as u64);
+                assert!(super::super::upro_geometria::TrechoUpro::novo(p,q,super::super::upro_geometria::Espessura::inicial()).unwrap().contem(w).unwrap());
+                best=k;break;
+            }
+        }
+        println!("S285 prova de persistência no mesmo contorno, pelo menos {} passos (não adotado)",best);
+    }
+    #[test]
     fn s281_testemunhas_de_contorno_2d(){
         use super::super::upro_direcao_local::{escolher_ou_manter,Permissao};
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};

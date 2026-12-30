@@ -215,6 +215,60 @@ pub fn guardar_passo_primitivo_2d(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:
     Ok((match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr},caixas))
 }
 
+/// S285: procurar um voxel testemunho que bloqueia a direção
+/// melhor no primeiro E no último passo transladado do bloco,
+/// na mesma parte convexa da Ustr. Todos centros intermediários da
+/// testemunha transladada são inteiros e permanecem nessa parte.
+/// O orçamento só limita procura de certificação, jamais física.
+/// Falhar em achar testemunho não prova direção livre ou impedida.
+pub fn testemunha_persistente_2d(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel,
+    deslocamento:[i64;3],max_caixas:u64)->Result<Option<(u64,Voxel)>,ErroGuarda>{
+    let n=delta(a,b);if n==[0;3]||n.iter().any(|x|x.abs()>1){return Err(ErroGuarda::Passo);}
+    let ru=UPRO_DIAMETRO_INICIAL_PM/2;
+    let cs=m.formas_relevantes(lado,a,ru+1_000_003).map_err(ErroGuarda::Material)?;
+    let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
+    let cx=tubo.caixa_material().map_err(ErroGuarda::Geometria)?;
+    let (ll,hh)=(delta(a,cx.min()),delta(a,cx.max()));
+    let k=(0..3).find(|&k|n[k]!=0).unwrap();let u=[(k+1)%3,(k+2)%3];
+    let ponto=|v:[i128;3]|->Result<Voxel,ErroGuarda>{
+        a.deslocar(i64::try_from(v[0]).map_err(|_|ErroGuarda::Capacidade)?,i64::try_from(v[1]).map_err(|_|ErroGuarda::Capacidade)?,
+            i64::try_from(v[2]).map_err(|_|ErroGuarda::Capacidade)?).ok_or(ErroGuarda::Capacidade)
+    };
+    let mover=|p:Voxel|p.deslocar(deslocamento[0],deslocamento[1],deslocamento[2]).ok_or(ErroGuarda::Capacidade);
+    let mut caixas=0;
+    for(id,f) in cs{
+        let c=f.centro();let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
+            Extremidade::Livre{ponta}=>delta(c,ponta).map(|v|2*v),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)
+        }).collect::<Vec<_>>();
+        let mut pilha=vec![([ll[u[0]],ll[u[1]]],[hh[u[0]],hh[u[1]]])];
+        while let Some((l,h))=pilha.pop(){
+            if caixas>=max_caixas{return Ok(None);}caixas+=1;
+            let Some((lo,hi))=caixa_primitiva_2d(n,ll,hh,l,h)else{continue;};
+            let(p,q)=(ponto(lo)?,ponto(hi)?);let(p2,q2)=(mover(p)?,mover(q)?);
+            if tubo.caixa_fora(p,q){continue;}
+            let sem_soma=caixa_fora_soma(c,p,q)||caixa_fora_soma(c,p2,q2)||tubo.plano_sem_esfera(c,USTR_DIAMETRO_PM/2,p,q);
+            if sem_soma&&ns.iter().all(|&v|caixa_fora_frusto(c,v,p,q)||caixa_fora_frusto(c,v,p2,q2)){continue;}
+            let w=[l[0]+(h[0]-l[0])/2,l[1]+(h[1]-l[1])/2];
+            if let Some((lo,hi))=caixa_primitiva_2d(n,ll,hh,w,w){
+                if hi[k]-lo[k]>3{return Err(ErroGuarda::Capacidade);}
+                for z in lo[k]..=hi[k]{let mut w=lo;w[k]=z;let p=ponto(w)?;
+                    if !tubo.contem(p).map_err(ErroGuarda::Geometria)?{continue;}
+                    let (s,ps)=f.material(p,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
+                    let (t,qs)=f.material(mover(p)?,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
+                    if (s==OcupacaoCandidata::Dentro&&t==OcupacaoCandidata::Dentro)||
+                        ps.iter().any(|(i,x)|*x==OcupacaoCandidata::Dentro&&qs.iter().any(|(j,y)|i==j&&*y==OcupacaoCandidata::Dentro)){
+                        return Ok(Some((id,p)));
+                    }
+                }
+            }
+            if l==h{continue;}
+            let j=usize::from(h[1]-l[1]>h[0]-l[0]);let mid=w[j];
+            let(mut h1,mut l2)=(h,l);h1[j]=mid;l2[j]=mid+1;pilha.push((l2,h));pilha.push((l,h1));
+        }
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
