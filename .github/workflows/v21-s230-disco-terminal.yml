@@ -1,0 +1,28 @@
+name: V21 S230 disco terminal inteiro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s230-disco-terminal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s230:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Face de mínimo espacial do disco versus varredura
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s230
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s230 -- --nocapture | tee evidencias-s230/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s230 -- --nocapture | tee evidencias-s230/debug.log
+          diff <(grep '^S230' evidencias-s230/release.log) <(grep '^S230' evidencias-s230/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s230
+          path: evidencias-s230
