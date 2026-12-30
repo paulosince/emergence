@@ -157,7 +157,7 @@ pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,i
     let r=i128::from(super::parametros::USTR_DIAMETRO_PM/2);let r2=(r*r) as u128;
     let lo=d(soma,busca.min());let hi=d(soma,busca.max());
     let mut melhor=None::<ReceptorPotencial>;let mut pendente=None::<Instante>;let mut caixas=0;
-    if let Some(face)=semente{melhor=avaliar_face(m,emissao,&f,id,face.corpo,face,upros,max_fonte)?.0;}
+    if let Some(face)=semente{melhor=avaliar_face(m,emissao,&f,id,face.corpo,face,upros,max_fonte)?.0.filter(|x|matches!(x.caminho.parte,SuperficieUstr::Soma));}
     let mut fila=BinaryHeap::new();
     let raiz_piso=|x:u128|{let q=raiz_inteira_teto(x);q-u128::from(q*q>x)};
     let eixo=|face:usize|face/2;let sg=|face:usize|if face%2==0{1i128}else{-1};
