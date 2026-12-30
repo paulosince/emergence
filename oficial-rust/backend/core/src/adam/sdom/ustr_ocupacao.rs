@@ -3,7 +3,7 @@
 //! A política da fronteira continua explícita (S102), sem valor padrão.
 //! Raízes algébricas são limitadas por intervalos inteiros refináveis;
 //! se não se pode decidir sem arredondamento, devolve Indeterminado.
-use crate::{Voxel,medidas::raiz_inteira};
+use crate::{Voxel,medidas::raiz_limites_escalada};
 use super::parametros::*;
 use super::ustr_contato_voxel::Fronteira;
 
@@ -26,15 +26,8 @@ fn chave(p:Voxel)->(i64,i64,i64){(p.x,p.y,p.z)}
 /// Retorna [floor(sqrt(x)*2^bits), ceil(...)] via resto inteiro.
 /// Não materializa x*2^(2bits); nenhuma raiz ou conversão float.
 fn raiz_limites(x:u128,bits:u32)->Option<(i128,i128)>{
-    let mut r=raiz_inteira(x);let mut rem=x-r*r;
-    for _ in 0..bits{
-        rem=rem.checked_mul(4)?;r=r.checked_mul(2)?;
-        let candidato=r.checked_mul(2)?.checked_add(1)?;
-        if rem>=candidato{r=r.checked_add(1)?;rem-=candidato;}
-    }
-    let lo=i128::try_from(r).ok()?;
-    let hi=lo.checked_add(if rem>0{1}else{0})?;
-    Some((lo,hi))
+    let(lo,hi)=raiz_limites_escalada(x,bits)?;
+    Some((i128::try_from(lo).ok()?,i128::try_from(hi).ok()?))
 }
 pub fn classificar_soma(centro:Voxel,p:Voxel)->OcupacaoCandidata{
     let d=delta(centro,p);
