@@ -173,6 +173,11 @@ impl CrescimentoRegionalCandidato{
         let r=self.ramos.get_mut(&e.upro).ok_or(ErroPrimario::Identidade)?;
         if r.previsoes.get(&e.incidencia.ordinal)!=Some(&e)||r.plano!=e.plano{return Ok(None);}
         if r.em_voo.get(&e.incidencia.ordinal)!=Some(&e.incidencia){return Err(ErroPrimario::Identidade);}
+        if let Some(pid)=r.plano{
+            let a=self.mapa.ativo(pid).ok_or(ErroPrimario::Identidade)?;
+            let k=a.avanco.ponta_em(t).map_err(ErroPrimario::Avanco)?;
+            if a.avanco.posicao(k).map_err(ErroPrimario::Avanco)?!=e.voxel{return Err(ErroPrimario::Causalidade);}
+        }else if r.ponta!=e.voxel{return Err(ErroPrimario::Identidade);}
         r.previsoes.remove(&e.incidencia.ordinal);r.em_voo.remove(&e.incidencia.ordinal);Ok(Some(e))
     }
     pub fn resolver_fronteira(&mut self,malha:&MalhaRegionalIndexada,t:Instante)->Result<Vec<FronteiraAvanco>,ErroPrimario>{
@@ -203,6 +208,28 @@ mod tests{
     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ril_configuracao::carregar_fixture,cpro_hardware_candidato::{GeometriaCproCandidata,ler_tempos},aproximacao_nucleo_ril::aproximacao};
     #[derive(Clone,Copy,Debug)]
     enum Evento{Nascimento(usize),Fronteira}
+    #[test]
+    fn s228_incidencia_em_voo_sem_duplicar_encontro(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let malha=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        // Controle instrumental: ponto fora do núcleo, Cpro de
+        // 37.000pm com condução exata de 100.000.000fs. Nada a
+        // atravessar quanto à Ustr; sem pacote ou Uint inventados.
+        let mut m=CrescimentoRegionalCandidato::novo(1).unwrap();
+        let origem=OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:0,ponto:0};
+        let p=Voxel::novo(0,0,0);
+        let n=NascimentoPrimario{upro:1,origem,saida:p,sg:1,instante:Instante::ZERO};
+        m.admitir_nascimentos(&malha,Instante::ZERO,vec![(n,LimitesComprimento::novo(&[37_000u128.pow(2)]))]).unwrap();
+        let f=Instante::de_femtossegundos(10_000_000_000);let chegada=Instante::de_femtossegundos(10_100_000_000);
+        let i=IncidenciaCpro{origem,ordinal:0,fonte:f,magnitude:1};
+        let e=EncontroPonta{incidencia:i,instante:chegada,lugar:LugarPonta::NaSaidaCpro};
+        m.admitir_incidencia(1,e,chegada).unwrap();
+        let x=m.prever_encontros(1,chegada).unwrap();assert_eq!(x.len(),1);
+        assert_eq!((x[0].instante,x[0].voxel),(chegada,p));assert!(m.prever_encontros(1,chegada).unwrap().is_empty());
+        assert_eq!(m.confirmar_encontro(x[0],chegada).unwrap(),Some(x[0]));
+        assert_eq!(m.confirmar_encontro(x[0],chegada).unwrap(),None);
+        println!("S228 mesma incidência chega uma vez à ponta real, sem buffer de repasses dentro da Cpro");
+    }
     #[test]
     fn s227_duas_origens_reais_na_agenda_de_crescimento(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
