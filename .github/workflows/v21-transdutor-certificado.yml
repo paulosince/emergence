@@ -1,0 +1,42 @@
+name: V21 S140 Utrd certificada
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-transdutor-certificado.yml','oficial-rust/backend/core/src/adam/transducao/transdutor_certificado.rs']
+permissions:
+  contents: read
+jobs:
+  cadeia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.12.0 numba==0.59.1
+      - name: Exporta dados congelados da V18
+        run: python oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py evidencias-s140
+      - name: Cadeia completa certificada, 2 ouvidos e 64 faixas
+        run: |
+          set -euo pipefail
+          export V18_FILTRO_REFERENCIA="$PWD/evidencias-s140/filtro.bin" V18_HARDWARE_BORDA="$PWD/evidencias-s140/hardware-borda.bin"
+          V18_BITS_INICIAIS=96 V18_AMOSTRAS_CERTIFICAR=1920 V18_CERT_TRACE="$PWD/evidencias-s140/curto96.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s140_pressao -- --nocapture | tee evidencias-s140/curto96.log
+          V18_BITS_INICIAIS=192 V18_AMOSTRAS_CERTIFICAR=1920 V18_CERT_TRACE="$PWD/evidencias-s140/curto192.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s140_pressao -- --nocapture | tee evidencias-s140/curto192.log
+          cmp evidencias-s140/curto96.tsv evidencias-s140/curto192.tsv
+          V18_BITS_INICIAIS=96 V18_CERT_TRACE="$PWD/evidencias-s140/completo.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s140_pressao -- --nocapture | tee evidencias-s140/completo.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s140
+          path: evidencias-s140
