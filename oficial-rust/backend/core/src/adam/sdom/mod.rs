@@ -202,3 +202,6 @@ pub mod upro_bloco_contorno;
 
 /// S218: busca comprovada de volume livre perto da mediadora.
 pub mod uint_posicao_local;
+
+/// S220: constituição Uint regional condicionada a demanda e volume.
+pub mod uint_constituicao_regional;
