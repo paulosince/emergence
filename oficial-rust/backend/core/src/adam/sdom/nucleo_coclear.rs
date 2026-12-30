@@ -43,6 +43,17 @@ impl NucleoCoclearCandidato{
         centro.deslocar(eixos[0],eixos[1],eixos[2]).ok_or(ErroNucleo::Capacidade)?;
         Ok(Self{lado,centro,eixos})
     }
+    /// S186: padding de distribuição, não muro material. Redução
+    /// homotética pelo menor semieixo: ||A⁻¹p||<=1-r/min(a);
+    /// ||A⁻¹v||<=r/min(a) para |v|<=r, logo o centro admite esfera
+    /// de raio r inteiramente na região. Piso de cada semieixo
+    /// é conservador. Não recortar unidade se ultrapassar a carta.
+    pub fn com_padding_distribuicao(self,r:i64)->Result<Self,ErroNucleo>{
+        let m=*self.eixos.iter().min().ok_or(ErroNucleo::Formato)?;
+        if r<0||r>=m{return Err(ErroNucleo::Formato);}
+        let e=self.eixos.map(|a|i64::try_from(i128::from(a)*i128::from(m-r)/i128::from(m)).unwrap());
+        Self::novo(self.lado,self.centro,e)
+    }
     pub fn lado(self)->UtrdAuditiva{self.lado}
     pub fn centro(self)->Voxel{self.centro}
     pub fn eixos(self)->[i64;3]{self.eixos}
