@@ -50,3 +50,6 @@ pub mod ustr_trilho_material;
 
 /// S116: consulta candidata de território inicial, não matéria/propagação.
 pub mod ustr_territorio_inicial;
+
+/// S117: percurso candidato de sinal no relógio comum, estações e trilhos.
+pub mod ustr_transporte_candidato;
