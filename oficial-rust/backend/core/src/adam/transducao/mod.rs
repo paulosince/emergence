@@ -18,3 +18,6 @@ pub mod transdutor_candidato;
 
 #[cfg(feature = "certificacao-numerica")]
 pub mod numerica_certificada;
+
+#[cfg(feature = "certificacao-numerica")]
+pub mod utrd_certificada;
