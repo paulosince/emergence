@@ -7,7 +7,8 @@
 use std::collections::BTreeMap;
 use crate::{Instante,tempo::agenda::{Agenda,ErroAgenda}};
 #[cfg(feature="certificacao-numerica")]
-use crate::adam::transducao::{transdutor_certificado::{EmissaoUtrdCertificada,LoteUtrdCertificado},origens_fisicas::{CatalogoRaizesCandidato,EmissaoNaRaizCandidata,ErroOrigemFisica}};
+use crate::adam::transducao::{transdutor_certificado::{EmissaoUtrdCertificada,LoteUtrdCertificado},origens_fisicas::EmissaoNaRaizCandidata};
+use crate::adam::transducao::{transdutor_candidato::LoteUtrdCandidato,origens_fisicas::{CatalogoRaizesCandidato,EmissaoNaRaizExecucao,ErroOrigemFisica},quanta::teto_fs};
 use super::{ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento as EventoUstr,RegistroEvento,ErroTransporte},
     uint_estado_candidato::{EstadoUintsCandidato,ErroEstado},integracao::{Arrival,Effect},
     ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal};
@@ -18,21 +19,22 @@ pub enum EventoMotor{
     Utrd(EmissaoUtrdCertificada),
     #[cfg(feature="certificacao-numerica")]
     UtrdNaRaiz(EmissaoNaRaizCandidata),
+    UtrdExecucao(EmissaoNaRaizExecucao),
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
+    pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,#[cfg(feature="certificacao-numerica")] OrigemFisica(ErroOrigemFisica)}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica)}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
-    #[cfg(feature="certificacao-numerica")]
     utrd_instalada:bool,
 }
 impl<'a> MotorCandidato<'a>{
@@ -42,7 +44,6 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            #[cfg(feature="certificacao-numerica")]
             utrd_instalada:false,
         })
     }
@@ -78,6 +79,30 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
         self.utrd_instalada=true;Ok(())
     }
+    /// S163: caminho de EXECUÇÃO provisória, separado da referência
+    /// certificada. Uma sessão de estímulo fixo, blocos contíguos
+    /// disponíveis antes de avançar o Sdom; transmissão ao vivo
+    /// exigirá marcador causal de disponibilidade, não esta API.
+    /// Preserva bits de origem e quantum sem executar GMP/MPFR.
+    /// Nenhuma emissão aqui é representativa nem valida rodada.
+    pub fn entrada_utrd_execucao(&mut self,lotes:Vec<LoteUtrdCandidato>,catalogo:&CatalogoRaizesCandidato)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
+        if lotes.is_empty(){return Err(ErroMotor::LoteUtrdInvalido);}
+        let mut prox=0u64;let mut eventos=vec![];
+        for l in lotes{
+            if l.inicio_amostras!=prox||l.fim_amostras<=prox{return Err(ErroMotor::LoteUtrdInvalido);}
+            prox=l.fim_amostras;
+            for e in l.emissoes{
+                let t=teto_fs(e.instante_bits_v18).map_err(|_|ErroMotor::LoteUtrdInvalido)?;
+                if t.instante!=e.instante_candidato||t.arredondado!=e.quantizacao_necessaria||e.magnitude_bruta!=1{return Err(ErroMotor::LoteUtrdInvalido);}
+                let r=catalogo.localizar_execucao(e).map_err(ErroMotor::OrigemFisica)?;
+                eventos.push((e.instante_candidato,EventoMotor::UtrdExecucao(r)));
+            }
+        }
+        self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
+        self.utrd_instalada=true;Ok(())
+    }
     /// APENAS bancada: a origem/destino de incidência não é deduzida
     /// da agenda nem do território. A versão oficial deve entregar
     /// chegadas verificadas pelo percurso e contato material da Upro.
@@ -93,6 +118,7 @@ impl<'a> MotorCandidato<'a>{
         let Some(lote)=self.agenda.abrir_proximo().map_err(ErroMotor::Agenda)?else{return Ok(None);};
         let t=lote.instante;
         let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
+        let mut utrd_execucao=Vec::new();
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
         #[cfg(feature="certificacao-numerica")]
@@ -107,6 +133,7 @@ impl<'a> MotorCandidato<'a>{
                 EventoMotor::Utrd(e)=>utrd_na_fronteira.push(e),
                 #[cfg(feature="certificacao-numerica")]
                 EventoMotor::UtrdNaRaiz(e)=>utrd_nas_raizes.push(e),
+                EventoMotor::UtrdExecucao(e)=>utrd_execucao.push(e),
                 EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
                 EventoMotor::PrazoUint{uint}=>{
                     if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
@@ -124,7 +151,7 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
         let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
         let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
