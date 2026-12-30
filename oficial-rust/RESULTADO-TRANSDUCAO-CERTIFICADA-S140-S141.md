@@ -28,11 +28,11 @@ Paulo aprovou: emissão no **primeiro quantum de 1 fs não anterior ao cruzament
 | [S141](https://github.com/paulosince/emergence/actions/runs/52768179364) integral + agenda | 7.680 | 349.424 | 0 / 0 | 1.492 | 1 fs | 898,05 s |
 
 - Traços curtos de 94.224 eventos, precisão inicial 96 vs 192 bits: idênticos byte a byte dentro de cada run. O run S140 integral inicia com 96 bits e refina localmente a 192, 384 ou 768 bits. Não é uma comparação independente 96 vs 192 de todo o traço.
-- Nenhuma mudança de origem ou contagem por origem em relação ao candidato Rust legado para estes estímulos; a diferença temporal foi registrada. V18 Python itself differed by 94 quanta when partition changed, see [S134](RESULTADO-TRANSDUCAO-PORTAGEM-S134.md). No claim of bitwise equivalence.
-- Across the runs with regenerated Python fixtures, equal counts do not prove identical input bytes or traces. Use the explicitly archived hardware/stimulus for further replay.
-- 640.824 crossings blocked by Utrd reserve in each full session. They are not blocked virtual Upro transfers.
-- Agenda S141 received every certified emission in its own quantum, multiset identity/instant preserved, duplicate session rejected. Empty Sdom produced no Uint or Upro. S136–139 passed six unit tests per debug/release profile, including independent rational FIR/SOS checks.
-- 7.680 samples at 48 kHz correspond to 160 ms of sound. About 15 min of runner time for complete computation: roughly 5.600 times real time. This is a **reference for correctness** rather than a deployable real-time motor.
+- Nenhuma mudança de origem ou contagem por origem em relação ao candidato Rust legado para estes estímulos; a diferença temporal foi registrada. A própria V18 Python apresentou 94 diferenças de 1 fs ao alterar a partição, ver [S134](RESULTADO-TRANSDUCAO-PORTAGEM-S134.md). Não se declara equivalência bitwise.
+- Entre runs com fixtures regenerados em Python, contagens iguais não provam entrada ou traços idênticos byte a byte. Usar hardware/estímulo arquivados para os próximos replays.
+- 640.824 cruzamentos bloqueados pela reserva Utrd em cada sessão integral. Não são repasses de Upro virtual bloqueados.
+- A agenda S141 recebeu cada emissão certificada em seu quantum, preservando o multiconjunto de identidades e instantes e rejeitando sessão duplicada. Sdom vazio não produziu Uint ou Upro. S136–139 passaram seis testes unitários por perfil debug/release, incluindo verificações racionais independentes FIR/SOS.
+- 7.680 amostras a 48 kHz correspondem a 160 ms de som. Cerca de 15 min no runner para cálculo completo: aproximadamente 5.600 vezes o tempo real. Trata-se de uma **referência de correção numérica**, não motor de tempo real.
 
 ## Next steps
 
@@ -41,4 +41,4 @@ Paulo aprovou: emissão no **primeiro quantum de 1 fs não anterior ao cruzament
 3. Integrate actual material conduction with the same clock and observe whether constitution/activation of Uints occurs. Keep constitution and access distinct.
 4. Optimize using the certified reference as an oracle, avoiding assumptions of equivalence. Measure speed, identity, order, quantum and causal outcomes on archived inputs. Resolve historical approximations and all remaining numerical contracts; freeze before beginning official V21 experiments.
 
-See [experimental log](LOG-EXPERIMENTAL.md) for original questions, decisions, failures and revisions.
+Consultar o [diário experimental](LOG-EXPERIMENTAL.md) para perguntas originais, decisões, falhas e revisões.
