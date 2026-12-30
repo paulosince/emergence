@@ -34,13 +34,15 @@ impl AvancoAtivo{
         self.segmento(self.avanco.fim().map_err(ErroAtivos::Avanco)?)?.ok_or(ErroAtivos::Causalidade)
     }
 }
+#[derive(Clone,Debug)]
+struct PrefixoHistorico{plano:AvancoAtivo,ate:Instante}
 pub struct MapaAvancosCandidato{
     prospectivo:IndiceEspacial,efetivo:MaterialUprosCandidato,ativos:BTreeMap<u64,AvancoAtivo>,
-    conflitos:BTreeMap<(u64,u64),ConflitoPrevisto>,bloqueado:bool,ultimo_confirmado:Option<Instante>,
+    conflitos:BTreeMap<(u64,u64),ConflitoPrevisto>,historico:BTreeMap<u64,PrefixoHistorico>,bloqueado:bool,ultimo_confirmado:Option<Instante>,
 }
 impl MapaAvancosCandidato{
     pub fn novo(lado:i64,limite:u64)->Result<Self,ErroAtivos>{Ok(Self{prospectivo:IndiceEspacial::novo(lado,limite).map_err(ErroAtivos::Indice)?,
-        efetivo:MaterialUprosCandidato::novo(lado,limite).map_err(ErroAtivos::Material)?,ativos:BTreeMap::new(),conflitos:BTreeMap::new(),bloqueado:false,ultimo_confirmado:None})}
+        efetivo:MaterialUprosCandidato::novo(lado,limite).map_err(ErroAtivos::Material)?,ativos:BTreeMap::new(),conflitos:BTreeMap::new(),historico:BTreeMap::new(),bloqueado:false,ultimo_confirmado:None})}
     pub fn efetivo(&self)->&MaterialUprosCandidato{&self.efetivo}
     pub fn proxima_fronteira(&self)->Option<Instante>{
         let a=self.ativos.values().filter_map(|a|a.avanco.fim().ok()).min();let b=self.conflitos.values().map(|x|x.instante).min();
@@ -103,6 +105,47 @@ impl MapaAvancosCandidato{
         if ret.iter().map(|s|s.upro).collect::<BTreeSet<_>>().len()>1{return Err(ErroAtivos::Causalidade);}
         Ok(ret)
     }
+    /// S226: guarda de proposta contra matéria realmente presente
+    /// neste quantum, incluindo prefixos ativos. Não usa o cilindro
+    /// futuro inteiro da outra Upro como obstáculo.
+    pub fn guardar_em(&self,p:SegmentoMaterial,t:Instante,max:u64)->Result<GuardaUpro,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        if self.ultimo_confirmado.is_some_and(|x|t<x)||self.proxima_fronteira().is_some_and(|x|x<=t){return Err(ErroAtivos::Causalidade);}
+        let inicial=self.efetivo.guardar(p,max).map_err(ErroAtivos::Material)?;
+        if matches!(inicial,GuardaUpro::Colisao{..}){return Ok(inicial);}
+        let mut pendente=match inicial{GuardaUpro::Indeterminada{segmento}=>Some(segmento),_=>None};
+        let c=p.trecho.caixa_material().map_err(ErroAtivos::Geometria)?;
+        for id in self.prospectivo.consultar(c).map_err(ErroAtivos::Indice)?{
+            let a=self.ativos.get(&id).ok_or(ErroAtivos::Identidade)?;
+            if p.upro==a.upro{continue;}
+            if let Some(s)=a.segmento(t)?{
+                match intersecao(p.trecho,s.trecho,max).map_err(ErroAtivos::Material)?.0{
+                    Intersecao::Colisao(voxel)=>return Ok(GuardaUpro::Colisao{segmento:id,voxel}),
+                    Intersecao::Indeterminada=>{if pendente.is_none(){pendente=Some(id);}},_=>{}
+                }
+            }
+        }
+        Ok(match pendente{Some(segmento)=>GuardaUpro::Indeterminada{segmento},None=>GuardaUpro::LivreQuantoUpros})
+    }
+    /// Trilha temporal de matéria confirmada: reconstituir prefixo
+    /// pelo relógio real (não armazenar uma célula por pm). Consulta
+    /// retrospectiva permanece separada de matéria corrente. Só
+    /// válida neste contrato monotônico, sem remoção por poda ainda.
+    pub fn material_historico(&self,p:Voxel,t:Instante)->Result<Vec<SegmentoMaterial>,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        if self.proxima_fronteira().is_some_and(|x|x<=t){return Err(ErroAtivos::Causalidade);}
+        let mut ret=Vec::new();
+        for s in self.efetivo.candidatos(Caixa::ponto(p)).map_err(ErroAtivos::Material)?{
+            let h=self.historico.get(&s.id).ok_or(ErroAtivos::Identidade)?;
+            if let Some(a)=h.plano.segmento(t.min(h.ate))?{if a.trecho.contem(p).map_err(ErroAtivos::Geometria)?{ret.push(a);}}
+        }
+        for id in self.prospectivo.consultar(Caixa::ponto(p)).map_err(ErroAtivos::Indice)?{
+            let a=self.ativos.get(&id).ok_or(ErroAtivos::Identidade)?;
+            if let Some(s)=a.segmento(t)?{if s.trecho.contem(p).map_err(ErroAtivos::Geometria)?{ret.push(s);}}
+        }
+        if ret.iter().map(|s|s.upro).collect::<BTreeSet<_>>().len()>1{return Err(ErroAtivos::Causalidade);}
+        Ok(ret)
+    }
     /// Resolver simultaneamente TODOS os fins/conflitos do primeiro
     /// quantum. Reavaliar as direções impedidas com nova observação
     /// de matéria; nunca desenhar uma trajetória futura como material.
@@ -141,7 +184,7 @@ impl MapaAvancosCandidato{
                 }
             }
         }
-        let mut ps=Vec::new();let mut out=Vec::new();
+        let mut ps=Vec::new();let mut out=Vec::new();let mut historicos=Vec::new();
         for id in &terminar{
             let a=self.ativos.get(id).ok_or(ErroAtivos::Identidade)?;let bloqueado=impedidos.contains(id);
             let tempo=if bloqueado{Instante::de_femtossegundos(t.femtossegundos().checked_sub(1).ok_or(ErroAtivos::Causalidade)?)}else{t};
@@ -149,7 +192,7 @@ impl MapaAvancosCandidato{
             let ponto=a.avanco.posicao(k).map_err(ErroAtivos::Avanco)?;
             if let Some(s)=a.segmento(tempo)?{
                 if self.efetivo.guardar(s,max_caixas).map_err(ErroAtivos::Material)?!=GuardaUpro::LivreQuantoUpros{return Err(ErroAtivos::Causalidade);}
-                ps.push(s);
+                ps.push(s);historicos.push((*id,PrefixoHistorico{plano:a.clone(),ate:tempo}));
             }
             out.push(FronteiraAvanco{id:*id,upro:a.upro,ramo:a.ramo,ponto,instante:t,direcao:a.avanco.direcao(),impedido:bloqueado});
         }
@@ -164,7 +207,7 @@ impl MapaAvancosCandidato{
         // IDs existentes no índice foram validados no início; falha
         // inesperada fecha a bancada sem expor continuação parcial.
         for id in &terminar{if self.prospectivo.remover(*id).is_err(){self.bloqueado=true;return Err(ErroAtivos::Bloqueado);}self.ativos.remove(id);}
-        self.conflitos.retain(|(a,b),_|!terminar.contains(a)&&!terminar.contains(b));self.ultimo_confirmado=Some(t);
+        self.conflitos.retain(|(a,b),_|!terminar.contains(a)&&!terminar.contains(b));self.historico.extend(historicos);self.ultimo_confirmado=Some(t);
         Ok(out)
     }
 }
@@ -173,6 +216,22 @@ mod tests{
     use super::*;use super::super::{upro_tempo::LimitesComprimento,upro_crescimento_tempo::FS_PM_BASAL};
     fn av(id:u64,a:Voxel,d:[i8;3])->AvancoAtivo{
         AvancoAtivo{id,upro:id,ramo:0,avanco:AvancoLocalGuardado::novo(a,DirecaoLocal::nova(d).unwrap(),10,Instante::ZERO,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).unwrap(),espessura:Espessura::inicial()}
+    }
+    #[test]
+    fn s226_historia_material_nao_antecipa_voxel_e_guard_em_nao_reserva_futuro(){
+        let a=av(1,Voxel::novo(0,0,0),[1,0,0]);let mut m=MapaAvancosCandidato::novo(25_000_000,1000).unwrap();
+        m.admitir_guardados(Instante::ZERO,vec![a],100000).unwrap();
+        let t=Instante::de_femtossegundos(2*FS_PM_BASAL);
+        let x=SegmentoMaterial{id:20,upro:2,ramo:0,trecho:TrechoUpro::novo(Voxel::novo(5,0,0),Voxel::novo(8,0,0),Espessura::inicial()).unwrap()};
+        assert_eq!(m.guardar_em(x,t,100000).unwrap(),GuardaUpro::LivreQuantoUpros);
+        let t5=Instante::de_femtossegundos(5*FS_PM_BASAL);
+        assert!(matches!(m.guardar_em(x,t5,100000).unwrap(),GuardaUpro::Colisao{..}));
+        let fim=m.proxima_fronteira().unwrap();m.resolver_fronteira(fim,100000).unwrap();
+        let p=Voxel::novo(5,0,0);
+        assert!(m.material_historico(p,Instante::de_femtossegundos(t5.femtossegundos()-1)).unwrap().is_empty());
+        assert_eq!(m.material_historico(p,t5).unwrap().len(),1);
+        assert!(m.material_em(p,t5).is_err());
+        println!("S226 guarda usa só prefixo efetivo; reconstituição histórica não antecipa nascimento do voxel");
     }
     #[test]
     fn s225_fim_de_plano_revalida_futuro_de_outro(){
