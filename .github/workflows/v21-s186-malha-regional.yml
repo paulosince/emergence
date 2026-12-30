@@ -1,0 +1,31 @@
+name: V21 S186 distribuição regional padding Uint
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s186-malha-regional.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+  V21_MALHA_REGIONAL: '1'
+jobs:
+  s186:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revalidar geometria, trilhos e superfícies da distribuição aprovada
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s186
+          for test in s186 s158 s173 s185; do
+            V21_MALHA_CONTATOS_TRACE="$PWD/evidencias-s186/trilhos-debug.tsv" V21_UINT_VOLUME_TRACE="$PWD/evidencias-s186/volume-debug.tsv" V21_RECEPTORES_TRACE="$PWD/evidencias-s186/receptores-debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib "$test" -- --nocapture | tee "evidencias-s186/$test-debug.log"
+            V21_MALHA_CONTATOS_TRACE="$PWD/evidencias-s186/trilhos-release.tsv" V21_UINT_VOLUME_TRACE="$PWD/evidencias-s186/volume-release.tsv" V21_RECEPTORES_TRACE="$PWD/evidencias-s186/receptores-release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib "$test" -- --nocapture | tee "evidencias-s186/$test-release.log"
+          done
+          for f in trilhos volume receptores; do cmp "evidencias-s186/$f-debug.tsv" "evidencias-s186/$f-release.tsv"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s186
+          path: evidencias-s186
