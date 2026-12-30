@@ -9,7 +9,8 @@ use crate::{Voxel,Duracao,medidas::{DistanciaEntreVoxels,raiz_inteira_teto},espa
 use crate::adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva};
 use super::{corredores_ril::{CorredoresRilCandidatos,CorredorCandidato,ErroCorredor,ProximidadesCorredores},
     saidas_upro_cpro::{SaidasUprosCandidatas,ErroSaidaUpro},ril_configuracao::ConfiguracaoRilCandidata,
-    upro_tempo::{atraso_por_quadrados,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM};
+    upro_tempo::{atraso_por_quadrados,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM,
+    separacao_upro::{separar,EnvelopeSegmento,SeparacaoMaterial}};
 const TRONCO:usize=14;
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroDistal{Capacidade,NaoMonotono,Corredor(ErroCorredor),Saida(ErroSaidaUpro),Tempo(ErroTempoUpro),Ausente}
@@ -38,6 +39,13 @@ fn limite(g:&CorredorCandidato)->Result<LimiteDistal,ErroDistal>{
     Ok(LimiteDistal{inclinacao2_num:num,inclinacao2_den:den,passo_minimo_pm:passo,
         crescimento:atraso_por_quadrados(&q,V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?.duracao,
         conducao:atraso_por_quadrados(&q,V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?.duracao})
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct AuditoriaRefinadaDistal{
+    pub pares_de_envelopes_distais:u64,pub pares_de_envelopes_com_fan:u64,
+    pub pares_individuais:u64,pub caixas:u64,pub capsulas:u64,
+    pub proximos:u64,pub indeterminados:u64,
+    pub conflitos:Vec<(OrigemTransdutiva,usize,OrigemTransdutiva,usize)>,
 }
 pub struct GuiasDistaisCandidatas{
     guias:CorredoresRilCandidatos,saidas:SaidasUprosCandidatas,
@@ -70,12 +78,54 @@ impl GuiasDistaisCandidatas{
         let f=s.saida_local_cabeca;let c=s.porta.local_cabeca;
         p.deslocar(f.x.checked_sub(c.x).ok_or(ErroDistal::Capacidade)?,0,f.z.checked_sub(c.z).ok_or(ErroDistal::Capacidade)?).ok_or(ErroDistal::Capacidade)
     }
+    /// Refinar S160 somente onde os envelopes coletivos não provam
+    /// separação. Todos os outros pares individuais estão contidos
+    /// em cápsulas coletivas já disjuntas. Não usar centros de guia
+    /// como se fossem trajetos do fan raiz-tronco.
+    pub fn auditar_distais_refinado(&self)->Result<AuditoriaRefinadaDistal,ErroDistal>{
+        let r=self.auditar_envelopes()?;
+        let mut out=AuditoriaRefinadaDistal{pares_de_envelopes_distais:0,pares_de_envelopes_com_fan:0,
+            pares_individuais:0,caixas:0,capsulas:0,proximos:0,indeterminados:r.indeterminados,conflitos:vec![]};
+        let raio2=(UPRO_DIAMETRO_INICIAL_PM as u128/2).pow(2);
+        let segs=|lado,faixa,ix|->Result<Vec<_>,ErroDistal>{
+            let mut v=vec![];
+            for s in self.saidas.iter().filter(|s|s.origem.utrd==lado&&s.origem.faixa==faixa){
+                let o=s.origem;let p=self.ponto(o,ix)?;let q=self.ponto(o,ix+1)?;
+                v.push((o,EnvelopeSegmento{inicio:p,fim:q,raio2_pm2:raio2}));
+            }Ok(v)
+        };
+        for (l,a,i,m,b,j) in r.proximidades{
+            if i<TRONCO||j<TRONCO{out.pares_de_envelopes_com_fan+=1;continue;}
+            out.pares_de_envelopes_distais+=1;
+            let aa=segs(l,a,i-TRONCO)?;let bb=segs(m,b,j-TRONCO)?;
+            for &(x,p) in &aa{for &(y,q) in &bb{
+                out.pares_individuais+=1;
+                match separar(p,q){
+                    SeparacaoMaterial::SeparadaPorCaixas=>out.caixas+=1,
+                    SeparacaoMaterial::SeparadaPorCapsulas=>out.capsulas+=1,
+                    SeparacaoMaterial::EnvelopesTangentesOuSobrepostos=>{out.proximos+=1;out.conflitos.push((x,i,y,j));},
+                    SeparacaoMaterial::Indeterminada=>{out.indeterminados+=1;out.conflitos.push((x,i,y,j));},
+                }
+            }}
+        }
+        Ok(out)
+    }
     pub fn auditar_envelopes(&self)->Result<ProximidadesCorredores,ErroDistal>{self.guias.auditar_envelopes().map_err(ErroDistal::Corredor)}
 }
 #[cfg(test)]
 mod tests{
     use super::*;
     use super::super::ril_configuracao::carregar_fixture;
+    #[test]
+    fn s161_refinar_envelopes_dos_trajetos_individuais(){
+        let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
+        let c=carregar_fixture();let g=GuiasDistaisCandidatas::novo(&c,&std::fs::read(path).unwrap()).unwrap();
+        let r=g.auditar_distais_refinado().unwrap();
+        assert_eq!(r.pares_de_envelopes_distais+r.pares_de_envelopes_com_fan,36);
+        assert_eq!(r.pares_individuais,r.caixas+r.capsulas+r.proximos+r.indeterminados);
+        println!("S161 envelopes_distais={} envelopes_com_fan={} pares_individuais={} caixas={} capsulas={} proximos={} indeterminados={}",r.pares_de_envelopes_distais,r.pares_de_envelopes_com_fan,r.pares_individuais,r.caixas,r.capsulas,r.proximos,r.indeterminados);
+        if let Ok(path)=std::env::var("V21_GUIAS_RIL_TRACE"){std::fs::write(path,format!("{:?}",r)).unwrap();}
+    }
     #[test]
     fn s160_guias_individuais_distais_separacao_por_inclinacao(){
         let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
