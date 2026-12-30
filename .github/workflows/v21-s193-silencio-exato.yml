@@ -1,0 +1,26 @@
+name: V21 S193 salto de silêncio exato
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s193-silencio-exato.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s193:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provar redução da FIR e ciclo silencioso sem perder estado ou incidência
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s193
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s193 -- --nocapture | tee evidencias-s193/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s193
+          path: evidencias-s193
