@@ -1,0 +1,51 @@
+name: V21 preserva geometria candidata R
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-preservar-portas-ril.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  preservar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: auditoria/v21-t25-influencia
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s147
+          run-id: 52783123505
+          github-token: ${{ github.token }}
+          path: ref-s147
+      - name: Preserva apenas domínio e slots geométricos de origem
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,hashlib,json
+          p=pathlib.Path("ref-s147")
+          d=pathlib.Path("oficial-rust/ensaios/transducao-v18-rust/hardware")
+          m=json.loads((p/"portas-manifesto.json").read_text())
+          def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+          assert sha(p/"slots-historicos.bin")==m["slots_sha256"]
+          assert sha(p/"nucleos"/"nucleos.bin")==m["fonte_volume"]
+          assert sha(p/"guias-ril.json")==m["fonte_guias"]
+          for q,f in [(p/"slots-historicos.bin","slots-historicos-ril.bin"),(p/"nucleos"/"nucleos.bin","nucleos-v20.bin")]:
+              target=d/f
+              if target.exists():assert target.read_bytes()==q.read_bytes()
+              else:target.write_bytes(q.read_bytes())
+          m["run"]=52783123505
+          m["artefato"]=18253018816
+          m["nucleos"]=json.loads((p/"nucleos"/"manifesto.json").read_text())
+          (d/"geometria-ril-manifesto.json").write_text(json.dumps(m,indent=2,ensure_ascii=False)+"\n")
+          print(json.dumps(m,indent=2))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- oficial-rust/ensaios/transducao-v18-rust/hardware/slots-historicos-ril.bin oficial-rust/ensaios/transducao-v18-rust/hardware/nucleos-v20.bin oficial-rust/ensaios/transducao-v18-rust/hardware/geometria-ril-manifesto.json
+          if ! git diff --cached --quiet; then
+            git commit -m "S147: preserva dados geométricos candidatos RIL sem resultados ou trajetórias"
+            git push origin HEAD:refs/heads/auditoria/v21-t25-influencia
+          fi
