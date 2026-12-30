@@ -20,7 +20,9 @@ pub const USTR_TERRITORIO_DIAMETRO_PM: i64 = 50_000_000;
 /// S-75: raio de criação derivado de S-62; 25 µm = 25.000.000 pm.
 pub const USTR_CREATION_RADIUS_PM: i64 = USTR_TERRITORIO_DIAMETRO_PM / 2;
 /// S-76: parâmetro de calibração NB, não teto biológico universal.
-pub const USTR_MAX_UINTS: u32 = 8;
+/// S215 (Paulo, 30/12 15h29): referência neurobiológica de densidade;
+/// não impõe teto de ownership ou nascimento. Volume material é a guarda.
+pub const USTR_UINTS_REFERENCIA_DENSIDADE: u32 = 8;
 /// Alternativas para teste de impacto; não alteram o valor padrão.
 pub const USTR_CAPACITY_TRIALS: [u32; 3] = [4, 8, 14];
 const _: () = assert!(USTR_CREATION_RADIUS_PM == 25_000_000);
