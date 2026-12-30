@@ -1,0 +1,28 @@
+name: V21 S152 saidas individuais Upro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-saidas-upro-cpro.yml','oficial-rust/backend/core/src/adam/sdom/saidas_upro_cpro.rs']
+permissions:
+  contents: read
+jobs:
+  s152:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Raízes e saídas potenciais separadas
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s152
+          V21_SAIDAS_UPRO_TRACE="$PWD/evidencias-s152/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s152 -- --nocapture | tee evidencias-s152/debug.log
+          V21_SAIDAS_UPRO_TRACE="$PWD/evidencias-s152/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s152 -- --nocapture | tee evidencias-s152/release.log
+          cmp evidencias-s152/debug.tsv evidencias-s152/release.tsv
+          sha256sum evidencias-s152/*.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s152
+          path: evidencias-s152
