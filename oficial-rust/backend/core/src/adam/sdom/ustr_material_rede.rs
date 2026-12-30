@@ -146,6 +146,15 @@ impl RedeMaterialCandidata{
         }
         Ok(r)
     }
+
+    /// S111: avaliar demanda apenas contra o conjunto participante do mapa,
+    /// nunca contra sítios nominais ou centros de halo. Evidências de cobertura
+    /// e expansão continuam explícitas; não inferir de mera distância.
+    pub fn avaliar_demanda(&self,p:Option<Voxel>,ev:&[super::ustr_lacuna::EvidenciaLocal])->Result<super::ustr_lacuna::Avaliacao,super::ustr_lacuna::ErroLacuna>{
+        let centros:Vec<_>=self.unidades.iter().map(|(&id,u)|super::ustr_lacuna::UstrPresente{id,centro:u.centro}).collect();
+        super::ustr_lacuna::avaliar(p,&centros,ev)
+    }
+
     pub fn consultar(&self,p:Voxel)->Result<ConsultaMaterial,ErroMaterial>{
         self.avaliar(p,self.indice.consultar(Caixa::ponto(p)).map_err(ErroMaterial::Indice)?)
     }
@@ -275,6 +284,22 @@ mod tests {
         assert_eq!(classificar_frusto(b,a,viz,USTR_FRONTEIRA_INICIAL),Ok(OcupacaoCandidata::Dentro));
         assert_eq!(classificar_frusto(a,b,viz,USTR_FRONTEIRA_INICIAL),Ok(OcupacaoCandidata::Fora));
         println!("S108 voxel_inteiro_dono_unico contato_face_adjacente");
+    }
+
+
+    #[test]
+    fn s111_halo_nao_atende_demanda(){
+        use super::super::ustr_lacuna::{Avaliacao,EvidenciaLocal,EstadoLocal};
+        let pts=semear(Voxel::novo(0,0,0),[-2,-2,-2],[3,3,3],1701,250).unwrap();
+        let refs:Vec<_>=pts.iter().map(|p|p.centro).collect();
+        let a=pts.iter().find(|p|p.nominal==Voxel::novo(0,0,0)).unwrap().centro;
+        let q=Voxel::novo(21_000_000,21_000_000,21_000_000);
+        let b=pts.iter().find(|p|p.nominal==q).unwrap().centro;
+        let um=RedeMaterialCandidata::nova_inicial(&refs,&[(1,a)],25_000_000,1000).unwrap();
+        assert_eq!(um.avaliar_demanda(Some(q),&[]),Ok(Avaliacao::LacunaRadial));
+        let dois=RedeMaterialCandidata::nova_inicial(&refs,&[(1,a),(2,b)],25_000_000,1000).unwrap();
+        assert_eq!(dois.avaliar_demanda(Some(q),&[]),Ok(Avaliacao::InvestigarSuporte));
+        assert_eq!(dois.avaliar_demanda(Some(q),&[EvidenciaLocal{id:2,estado:EstadoLocal::ApoioEfetivo}]),Ok(Avaliacao::ApoioExistente));
     }
 
     #[test]
