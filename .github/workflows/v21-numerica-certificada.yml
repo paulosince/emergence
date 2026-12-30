@@ -25,3 +25,6 @@ jobs:
         run: |
           cargo test --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s136 -- --nocapture
           cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s136 -- --nocapture
+          echo 'S136_LOCK_BEGIN'
+          cat oficial-rust/backend/core/Cargo.lock
+          echo 'S136_LOCK_END'
