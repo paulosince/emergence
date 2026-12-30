@@ -14,19 +14,22 @@ pub struct Ponto{pub theta:f64,pub area:u8,pub refr:f64}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct Evento{
     pub ponto:u32,pub instante_bits:u64,
-    /// None: emissão Utrd bloqueada pela refratariedade virtual de Upro.
+    /// None: emissão bloqueada na referência completa, ou repasse virtual
+    /// não simulado no modo SomenteUtrd (o modo está no lote).
     /// Some: magnitude binária32 da simulação de repasse V18.
     pub repasse_virtual_bits:Option<u32>,
 }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ModoBorda{ReferenciaCompleta,SomenteUtrd}
 #[derive(Debug,PartialEq,Eq)]
-pub struct FaixaEventos{pub eventos:Vec<Evento>,pub contagem:[u64;4]}
+pub struct FaixaEventos{pub modo:ModoBorda,pub eventos:Vec<Evento>,pub contagem:[u64;4]}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroBorda{Invalido,Descontinuidade,Capacidade,Bloqueada}
 #[derive(Clone,Copy,Debug)]
 struct Estado{acc:f64,last:i64,q:f64,s:f64,tau:f64,iu:i64,gq:f64,gs:f64,gt:f64,ps:f64}
 #[derive(Clone,Debug)]
 struct Faixa{pontos:Vec<Ponto>,estado:Vec<Estado>,cont:[u64;4]}
-pub struct BordaV18{par:Calibracao,pg:[f64;6],faixas:Vec<Faixa>,proximo_i:i64,bloqueada:bool}
+pub struct BordaV18{par:Calibracao,pg:[f64;6],faixas:Vec<Faixa>,proximo_i:i64,bloqueada:bool,modo:ModoBorda}
 fn lambdas(q:f64,tc:f64,td:f64,m:f64)->[f64;6]{
     let a11=-1.0/tc;let a12=q/tc;let a21=1.0/(tc*m);let a22=-1.0/td-q/(tc*m);
     let tr=a11+a22;let det=a11*a22-a12*a21;
@@ -64,7 +67,9 @@ fn avancar_res(mut q:f64,mut s:f64,mut tau:f64,gap:f64,p:&Calibracao,tau0:f64)->
 }
 fn inc_cont(c:&mut u64)->Result<(),ErroBorda>{*c=c.checked_add(1).ok_or(ErroBorda::Capacidade)?;Ok(())}
 impl BordaV18{
-    pub fn nova(tab:Vec<Vec<Ponto>>,par:Calibracao)->Result<Self,ErroBorda>{
+    pub fn nova(tab:Vec<Vec<Ponto>>,par:Calibracao)->Result<Self,ErroBorda>{Self::com_modo(tab,par,ModoBorda::ReferenciaCompleta)}
+    pub fn nova_utrd(tab:Vec<Vec<Ponto>>,par:Calibracao)->Result<Self,ErroBorda>{Self::com_modo(tab,par,ModoBorda::SomenteUtrd)}
+    fn com_modo(tab:Vec<Vec<Ponto>>,par:Calibracao,modo:ModoBorda)->Result<Self,ErroBorda>{
         if tab.is_empty()||[par.u,par.tc_u,par.td_u,par.m_u,par.tc_u3,par.tc_g,par.td_g,par.m_g,par.tau0_u,par.ttau_u].iter().any(|x|!x.is_finite()||*x<=0.0)
             ||!par.emax.is_finite()||!par.f_g.is_finite()||par.f_g<0.0||par.f_g>1.0||!par.dtau_u.is_finite(){return Err(ErroBorda::Invalido);}
         let mut faixas=Vec::with_capacity(tab.len());
@@ -75,7 +80,7 @@ impl BordaV18{
                 iu:0,gq:1.0,gs:1.0,gt:0.0,ps:-1.0}).collect();
             faixas.push(Faixa{pontos,estado,cont:[0;4]});
         }
-        Ok(Self{par,pg:lambdas(1.0,par.tc_g,par.td_g,par.m_g),faixas,proximo_i:0,bloqueada:false})
+        Ok(Self{par,pg:lambdas(1.0,par.tc_g,par.td_g,par.m_g),faixas,proximo_i:0,bloqueada:false,modo})
     }
     pub fn capacidades(&self)->Vec<usize>{self.faixas.iter().map(|f|f.pontos.len()).collect()}
     fn executar(&mut self,d:&[Vec<f64>],t0:f64,cap:usize)->Result<Vec<FaixaEventos>,ErroBorda>{
@@ -122,6 +127,9 @@ impl BordaV18{
                     // Copia somente dados que a borda já determinou, sem
                     // alterar o cálculo ou os estados da V18.
                     if !t.is_finite(){return Err(ErroBorda::Invalido);}
+                    if self.modo==ModoBorda::SomenteUtrd{
+                        eventos.push(Evento{ponto:k as u32,instante_bits:t.to_bits(),repasse_virtual_bits:None});continue;
+                    }
                     if t-e.ps<p.refr{
                         inc_cont(&mut faixa.cont[2])?;
                         eventos.push(Evento{ponto:k as u32,instante_bits:t.to_bits(),repasse_virtual_bits:None});
@@ -135,7 +143,7 @@ impl BordaV18{
                     eventos.push(Evento{ponto:k as u32,instante_bits:t.to_bits(),repasse_virtual_bits:Some(m.to_bits())});
                 }
             }
-            out.push(FaixaEventos{eventos,contagem:faixa.cont});
+            out.push(FaixaEventos{modo:self.modo,eventos,contagem:faixa.cont});
         }
         self.proximo_i=fim;
         Ok(out)
