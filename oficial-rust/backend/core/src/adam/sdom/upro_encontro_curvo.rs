@@ -33,7 +33,7 @@ pub(crate) fn encontro_curvo(prefixo:&LimitesComprimento,inicio:Instante,fonte:I
         if lo<0{continue;}
         let a=lo.ceil().numer().to_u128().ok_or(ErroEncontroCurvo::Capacidade)?;
         let b=hi.ceil().numer().to_u128().ok_or(ErroEncontroCurvo::Capacidade)?;
-        if a>=fim{return Ok(EncontroCurvo::Reavaliar{instante:inicio.somar(Duracao::de_femtossegundos(fim)).ok_or(ErroEncontroCurvo::Capacidade)?});}
+        if a>fim{return Ok(EncontroCurvo::Reavaliar{instante:inicio.somar(Duracao::de_femtossegundos(fim)).ok_or(ErroEncontroCurvo::Capacidade)?});}
         if a==b{return Ok(EncontroCurvo::Disco{instante:inicio.somar(Duracao::de_femtossegundos(a)).ok_or(ErroEncontroCurvo::Capacidade)?,elapsed:a});}
     }
     Err(ErroEncontroCurvo::Refinar)
@@ -50,6 +50,8 @@ mod tests{
         assert_eq!(encontro_curvo(&p,t(100),t(101),1,g).unwrap(),EncontroCurvo::Disco{instante:t(102),elapsed:2});
         assert_eq!(encontro_curvo(&p,t(100),t(99),1,g),Err(ErroEncontroCurvo::JaAnterior));
         assert_eq!(encontro_curvo(&p,t(100),t(100+g),1,g).unwrap(),EncontroCurvo::Reavaliar{instante:t(100+g)});
+        let src=t(100+g-2703);
+        assert_eq!(encontro_curvo(&p,t(100),src,1,g).unwrap(),EncontroCurvo::Disco{instante:t(100+g),elapsed:g});
         let mut n=0;
         for l in [1u128,37000,37_000_000,3_000_000_000]{
             let p=LimitesComprimento::novo(&[l*l]);let ini=100_000_000_000_000_000u128;

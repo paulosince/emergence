@@ -30,6 +30,8 @@ pub enum EventoMotor{
     InicioRegional(crate::adam::transducao::transdutor_candidato::OrigemTransdutiva),
     FronteiraRegional,
     EncontroPontaRegional(IncidenciaNaPontaRegional),
+    #[cfg(feature="certificacao-numerica")]
+    EncontroPontaCurva(super::crescimento_regional_candidato::IncidenciaNaPontaCurva),
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
@@ -43,6 +45,11 @@ pub struct SppRegionalObservado{
     /// existente. Caso contrário a dispersão ainda precisa resolver.
     pub sem_receptor_potencial:bool,
 }
+/// Emissão física no disco analítico. Desvelar a face sem
+/// arredondar centro/normal. Enquanto não for dispersa, preservá-la.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct SppCurvoPendente{pub encontro:super::crescimento_regional_candidato::IncidenciaNaPontaCurva,pub sinal:Sinal}
 /// S258: solicitação material de terminal ainda NÃO é emissão.
 /// Preservar identidade, fonte e instante até comprovar exposição,
 /// dispersão e receptor; não transformar trilho em atalho extracelular.
@@ -101,6 +108,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub encontros_regionais:Vec<IncidenciaNaPontaRegional>,pub pendencias_regionais:Vec<(u64,PendentePrimario)>,
     pub detalhes_pendencias_regionais:Vec<(u64,crate::Voxel,[i64;3],Option<super::upro_avanco_tempo::DirecaoLocal>,PendentePrimario)>,
     pub spp_regionais:Vec<SppRegionalObservado>,
+    #[cfg(feature="certificacao-numerica")] pub spp_curvos:Vec<SppCurvoPendente>,
     pub terminais_pendentes:Vec<TerminalPendente>,
     pub marcas_estacoes:Vec<MarcaEstacaoObservada>,
     pub horizonte_causal:Option<HorizonteCausalInicial>,
@@ -119,6 +127,7 @@ pub struct MotorCandidato<'a>{
     aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
     sinais:CatalogoSinais,dispersoes_pendentes:Vec<SppRegionalObservado>,
+    #[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:Vec<SppCurvoPendente>,
     captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
     terminais_pendentes:Vec<TerminalPendente>,
     horizonte_causal_ativo:bool,
@@ -144,25 +153,27 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_primeira_curva_real(&mut self,upro:u64,sonda:super::upro_tateamento::Sonda,tat:super::upro_tateamento::Tateador,eixos:[(usize,i8);3])->Result<Instante,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Err(ErroMotor::CrescimentoPendente);}
+        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||!self.spp_curvos_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Err(ErroMotor::CrescimentoPendente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        let f=reg.admitir_primeira_curva(malha,upro,t,sonda,tat,eixos).map_err(ErroMotor::Crescimento)?;
+        let (f,es)=reg.admitir_primeira_curva(malha,upro,t,sonda,tat,eixos).map_err(ErroMotor::Crescimento)?;
+        for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(f)
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_passo_curvo_real(&mut self)->Result<Option<Instante>,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||!self.spp_curvos_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        let Some(f)=reg.admitir_passo_seguinte(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        let Some((f,es))=reg.admitir_passo_seguinte(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
     /// Leitura material única com horizonte causal. Nenhuma consulta
@@ -553,6 +564,7 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        #[cfg(feature="certificacao-numerica")] if !self.spp_curvos_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|a|self.agenda.proximo().is_some_and(|t|t<=a)){return Err(ErroMotor::RefinoIntervalarPendente);}
         let horizonte_intervalar=if let Some(o)=&self.onda_intervalar{
@@ -577,6 +589,7 @@ impl<'a> MotorCandidato<'a>{
         let(mut inicio_regional,mut fronteira_regional,mut encontro_regional)=(vec![],false,vec![]);
         let(mut nascimentos_regionais,mut fronteiras_regionais,mut encontros_regionais,mut pendencias_regionais,mut detalhes_pendencias_regionais)=(vec![],vec![],vec![],vec![],vec![]);
         let mut spp_regionais=vec![];
+        #[cfg(feature="certificacao-numerica")] let(mut encontros_curvos,mut spp_curvos)=(vec![],vec![]);
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
         #[cfg(feature="certificacao-numerica")]
@@ -598,6 +611,7 @@ impl<'a> MotorCandidato<'a>{
                 EventoMotor::InicioRegional(o)=>inicio_regional.push(o),
                 EventoMotor::FronteiraRegional=>fronteira_regional=true,
                 EventoMotor::EncontroPontaRegional(e)=>encontro_regional.push(e),
+                #[cfg(feature="certificacao-numerica")] EventoMotor::EncontroPontaCurva(e)=>encontros_curvos.push(e),
                 EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
                 EventoMotor::PrazoUint{uint}=>{
                     if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
@@ -666,6 +680,13 @@ impl<'a> MotorCandidato<'a>{
             }
             for e in encontro_regional{
                 if let Some(x)=reg.confirmar_encontro(e,t).map_err(ErroMotor::Crescimento)?{encontros_regionais.push(x);}
+            }
+            #[cfg(feature="certificacao-numerica")]
+            for e in encontros_curvos{
+                if reg.confirmar_encontro_curvo(e,t).map_err(ErroMotor::Crescimento)?{
+                    let sinal=self.sinais.registrar_incidencia(e.upro,0,e.incidencia,RegiaoFuncional(1)).map_err(ErroMotor::Sinal)?;
+                    let pacote=SppCurvoPendente{encontro:e,sinal};spp_curvos.push(pacote);self.spp_curvos_pendentes.push(pacote);
+                }
             }
             for u in afetados{
                 for e in reg.prever_encontros(u,t).map_err(ErroMotor::Crescimento)?{
@@ -740,7 +761,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,terminais_pendentes,marcas_estacoes,horizonte_causal,horizonte_intervalar,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,#[cfg(feature="certificacao-numerica")] spp_curvos,terminais_pendentes,marcas_estacoes,horizonte_causal,horizonte_intervalar,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
@@ -1024,7 +1045,19 @@ mod tests{
         if let ResultadoSonda::Proposta(proposta)=res{
             assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));
             if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){
-                let fim=motor.admitir_primeira_curva_real(1495,proposta,tat,planos[s]).unwrap();assert_eq!(motor.proximo_instante(),Some(fim));
+                let controle=std::env::var_os("V21_CURVA_CONTROLE_INCIDENCIA").is_some();
+                if controle{motor.regional.as_mut().unwrap().1.inserir_controle_incidencia_curva(1495,t).unwrap();}
+                let fim=motor.admitir_primeira_curva_real(1495,proposta,tat,planos[s]).unwrap();
+                if controle{
+                    let previsto=motor.proximo_instante().unwrap();assert!(previsto>t&&previsto<fim);
+                    let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,previsto);assert!(l.uints.is_empty()&&l.spp_regionais.is_empty());
+                    assert_eq!(l.spp_curvos.len(),1);let x=l.spp_curvos[0];assert_eq!(x.encontro.incidencia.ordinal,1_000_000_000);assert_eq!(x.encontro.incidencia.magnitude,1);
+                    assert_eq!(motor.spp_curvos_pendentes,vec![x]);
+                    assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),previsto);
+                    println!("S318 CONTROLE instrumental isolado: encontro em disco analítico {:?}; identidade preservada, uma emissão pendente, sem arredondar centro nem entregar",x);
+                    return;
+                }
+                assert_eq!(motor.proximo_instante(),Some(fim));
                 assert_eq!(motor.instante(),t);
                 let w=p.deslocar(0,-1,100000).unwrap();let antes=t.somar(crate::Duracao::de_femtossegundos(60_000_029_999)).unwrap();let depois=t.somar(crate::Duracao::de_femtossegundos(60_000_030_000)).unwrap();
                 let mais=depois.somar(crate::Duracao::de_femtossegundos(1)).unwrap();
