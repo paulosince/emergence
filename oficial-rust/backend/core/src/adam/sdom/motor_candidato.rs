@@ -798,14 +798,15 @@ mod tests{
             spp+=l.spp_regionais.len();for v in l.spp_regionais{if !v.sem_receptor_potencial{spp_pendentes+=1;testemunho_spp=Some(v);println!("S234 SPP real de controle: {:?}",v);}}
             assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
             if spp_pendentes>0{break;}
-            if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
             #[cfg(feature="certificacao-numerica")]
             if std::env::var_os("V21_TATEAMENTO_PONTO_REAL").is_some(){
                 let alvo=Voxel::novo(-5576482585,6483410815,-68535427);
-                if l.fronteiras_regionais.iter().any(|x|x.upro==1495&&x.ponto==alvo){
+                if l.fronteiras_regionais.iter().any(|x|x.upro==1495&&x.ponto==alvo)
+                    || (std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some()&&l.detalhes_pendencias_regionais.iter().any(|x|x.0==1495&&x.1==alvo&&x.4==super::super::crescimento_regional_candidato::PendentePrimario::CurvaNecessaria)){
                     observar_tateamento_real(&mut motor,alvo,l.instante);return;
                 }
             }
+            if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
             if let Some(max)=limite_observacao{
                 if !l.fronteiras_regionais.is_empty(){println!("S283 fronteiras observadas={} quantum={} detalhe={:?}",fronteiras,l.instante.femtossegundos(),l.fronteiras_regionais);}
                 if fronteiras>=max{println!("S283 limite de observação atingido, motor não considerado imóvel ou encerrado");break;}

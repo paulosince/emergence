@@ -43,3 +43,5 @@ jobs:
           path: evidencias-s312
 
 # Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+# S312b: observar pendência curva antes da saída genérica do ensaio.
