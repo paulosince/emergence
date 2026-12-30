@@ -394,7 +394,8 @@ mod tests{
                 seed.extend(novas);
             }
             if std::env::var_os("V21_BUSCA_SOMA_2D").is_some(){
-                let s=buscar_superficie_soma(&m,disco,id,&[tubo],100000,100000,&seed).unwrap();
+                let limite=std::env::var("V21_BUDGET_SUPERFICIE").ok().and_then(|v|v.parse::<u64>().ok()).unwrap_or(100000);
+                let s=buscar_superficie_soma(&m,disco,id,&[tubo],limite,100000,&seed).unwrap();
                 println!("S239 Ustr={} busca_soma_2D melhor={:?} provada={} caixas={} pendente={:?}",id,s.melhor.map(|x|x.soma_em.femtossegundos()),s.provada,s.caixas,s.menor_pendente);
                 if let Some(x)=s.melhor{seed.push(x.recepcao.receptor);}
             }
