@@ -37,3 +37,5 @@ jobs:
 # Reexecução após corrigir lifetime no leitor estático.
 
 # Tipar explicitamente o vetor 3D do limite S250.
+
+# Conversão explícita de unidade da fonte do controle sintético.

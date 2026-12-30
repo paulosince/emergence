@@ -242,7 +242,7 @@ mod tests{
         a.base(b,IntervaloInstante::novo(t(100),t(105)).unwrap()).unwrap();
         a.base(c,IntervaloInstante::novo(t(102),t(108)).unwrap()).unwrap();
         let tempo=|base,atraso|TempoDependente{base,atraso:d(atraso)};
-        let marca=|n,x|MarcaIntervalar{id:IdentidadeMarca{origem:OrigemPcrt::Uint(n),ramo:0,emissao:0},fonte:t(n),magnitude:1,chegou:a.limites(x).unwrap()};
+        let marca=|n,x|MarcaIntervalar{id:IdentidadeMarca{origem:OrigemPcrt::Uint(n),ramo:0,emissao:0},fonte:t(u128::from(n)),magnitude:1,chegou:a.limites(x).unwrap()};
         let x=tempo(b,0);let y=tempo(b,1);let z=tempo(c,0);
         let xs=[(marca(1,x),x),(marca(2,y),y)];
         let r=provar_grupos_correlacionados(&xs,y,BordaJanelaFonte::AteLimite,|x,y|a.ordem(x,y),|x|a.limites(x)).unwrap();
