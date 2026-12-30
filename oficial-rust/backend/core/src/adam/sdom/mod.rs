@@ -23,3 +23,6 @@ pub mod ustr_contato_voxel;
 
 /// S103: classificação geométrica integral de centros candidatos (não ocupação real).
 pub mod ustr_ocupacao;
+
+/// S104: rede material candidata e consulta de testemunhos, sem registrar enlace.
+pub mod ustr_material_rede;
