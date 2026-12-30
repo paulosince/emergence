@@ -20,3 +20,6 @@ pub mod ustr_prolongamentos;
 
 /// S102: testemunhos discretos candidatos, sem escolher política de interface.
 pub mod ustr_contato_voxel;
+
+/// S103: classificação geométrica integral de centros candidatos (não ocupação real).
+pub mod ustr_ocupacao;
