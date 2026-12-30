@@ -7,7 +7,7 @@
 //! região compatível; ainda requer volume, sorteio e transação material.
 use std::collections::{BTreeMap,BTreeSet};
 use crate::Instante;
-use crate::adam::sdom::parametros::VIDA_MARCA;
+use crate::adam::sdom::{parametros::VIDA_MARCA,ril_campo::CelulaRil};
 use super::{grupos_locais::{GrupoLocalElegivel,IdentidadeMarca,MarcaLocal,Localidade},ril_marcas_locais::GrupoMarcaRil};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroBusca{Causalidade,Prazo,Grupo,Identidade,Pendencia,Capacidade,Fechada}
@@ -15,7 +15,7 @@ pub enum ErroBusca{Causalidade,Prazo,Grupo,Identidade,Pendencia,Capacidade,Fecha
 pub enum ResultadoBusca{EmCurso{pendencias:usize},RespostaConfirmada{uint:u64},ProntaParaVolume{ustrs:Vec<u64>},SemRegiaoObservada,Expirada}
 pub struct BuscaConstitutiva{
     marcas:BTreeMap<IdentidadeMarca,MarcaLocal>,primeira:Instante,prazo:Instante,
-    pendentes:BTreeSet<u64>,vistos:BTreeSet<u64>,resolvidos:u64,elegiveis:BTreeSet<u64>,
+    pendentes:BTreeSet<u64>,vistos:BTreeSet<u64>,resolvidos:u64,elegiveis:BTreeMap<u64,BTreeSet<CelulaRil>>,
     resposta:Option<u64>,agora:Instante,fechada:bool,
 }
 impl BuscaConstitutiva{
@@ -32,7 +32,7 @@ impl BuscaConstitutiva{
             if marcas.insert(m.id,m).is_some(){return Err(ErroBusca::Identidade);}
         }
         Ok(Self{marcas,primeira,prazo,pendentes:BTreeSet::from([primeiro_evento]),vistos:BTreeSet::from([primeiro_evento]),
-            resolvidos:0,elegiveis:BTreeSet::new(),resposta:None,agora:g.observado,fechada:false})
+            resolvidos:0,elegiveis:BTreeMap::new(),resposta:None,agora:g.observado,fechada:false})
     }
     fn tempo(&self,t:Instante)->Result<(),ErroBusca>{
         if self.fechada{return Err(ErroBusca::Fechada);}if t<self.agora{return Err(ErroBusca::Causalidade);}Ok(())
@@ -40,6 +40,7 @@ impl BuscaConstitutiva{
     pub fn primeira(&self)->Instante{self.primeira}
     pub fn prazo(&self)->Instante{self.prazo}
     pub fn pendencias(&self)->usize{self.pendentes.len()}
+    pub fn celulas_elegiveis(&self,ustr:u64)->Option<&BTreeSet<CelulaRil>>{self.elegiveis.get(&ustr)}
     /// S49/S15: a repetição de um episódio já identificado não
     /// reabre nem alonga a vida da marca ou o relógio de procura.
     /// Reconhecer a repetição pertence à regra PCRT causal; NÃO
@@ -59,14 +60,15 @@ impl BuscaConstitutiva{
     /// pela mera coincidência do conjunto de origens.
     pub fn observar_mediadora(&mut self,g:&GrupoMarcaRil)->Result<(),ErroBusca>{
         let t=g.grupo.observado;self.tempo(t)?;
-        if g.local.is_none()||g.relacoes_compativeis.is_empty(){return Ok(());}
+        let Some(celula)=g.local else{return Ok(());};if g.relacoes_compativeis.is_empty(){return Ok(());}
+        if g.relacoes_compativeis.iter().any(|&(a,b)|a>=g.medidas.len()||b>=g.medidas.len()||a==b){return Err(ErroBusca::Grupo);}
         if g.grupo.marcas.len()!=self.marcas.len(){return Err(ErroBusca::Grupo);}
         for m in &g.grupo.marcas{
             let a=self.marcas.get(&m.id).ok_or(ErroBusca::Grupo)?;
             if a.fonte!=m.fonte||a.magnitude!=m.magnitude{return Err(ErroBusca::Grupo);}
         }
         let Localidade::Ustr{id,..}=g.grupo.local else{return Err(ErroBusca::Grupo);};
-        self.elegiveis.insert(id);self.agora=t;Ok(())
+        self.elegiveis.entry(id).or_default().insert(celula);self.agora=t;Ok(())
     }
     /// Aceite validado pelo mecanismo de resposta da Uint (SPI,
     /// identidade e descarga). Registro de teste NÃO é uma descarga.
@@ -80,7 +82,7 @@ impl BuscaConstitutiva{
         if let Some(uint)=self.resposta{return Ok(ResultadoBusca::RespostaConfirmada{uint});}
         if t>=self.prazo{return Ok(ResultadoBusca::Expirada);}
         if !self.pendentes.is_empty()||self.resolvidos==0{return Ok(ResultadoBusca::EmCurso{pendencias:self.pendentes.len()});}
-        Ok(if self.elegiveis.is_empty(){ResultadoBusca::SemRegiaoObservada}else{ResultadoBusca::ProntaParaVolume{ustrs:self.elegiveis.iter().copied().collect()}})
+        Ok(if self.elegiveis.is_empty(){ResultadoBusca::SemRegiaoObservada}else{ResultadoBusca::ProntaParaVolume{ustrs:self.elegiveis.keys().copied().collect()}})
     }
     /// Fechar resultado da busca depois de observar quiescência ou
     /// resposta. A ordem de nascimento permanece responsabilidade da
