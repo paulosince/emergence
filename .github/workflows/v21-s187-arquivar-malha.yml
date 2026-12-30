@@ -1,0 +1,49 @@
+name: V21 S187 arquivar snapshot inicial da malha
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s187-arquivar-malha.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  arquivar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s187
+          path: entrada-s187
+          run-id: 52802676985
+          github-token: ${{ github.token }}
+      - name: Validar snapshot auditado e preparar manifesto
+        run: |
+          python3 - <<'PY'
+          import gzip,hashlib,json,pathlib
+          p=pathlib.Path('entrada-s187');l=(p/'sha256.txt').read_text().splitlines()
+          b=(p/'malha-regional.bin.gz').read_bytes()
+          assert hashlib.sha256(b).hexdigest()==l[1].split()[0]
+          assert hashlib.sha256(gzip.decompress(b)).hexdigest()==l[0].split()[0]
+          assert 'pares_de_contato=5621749' in (p/'release.log').read_text()
+          assert 'sem_testemunho=0' in (p/'release.log').read_text() and 'test result: ok.' in (p/'release.log').read_text()
+          m=dict(schema='V21MAL01',run=52802676985,artifact=18262037202,centros=819357,prolongamentos=11470998,pares_de_contato=5621749,pontas_livres=227500,padding_pm=7500000,sha256=l[0].split()[0],gzip_sha256=l[1].split()[0],status='malha inicial regional CANDIDATA, sem Uints; não plasticidade nem rodada oficial')
+          (p/'malha-regional-manifesto.json').write_text(json.dumps(m,indent=2,ensure_ascii=False)+'\n')
+          print(m)
+          PY
+          cp entrada-s187/{malha-regional.bin.gz,malha-regional-manifesto.json} "$RUNNER_TEMP/"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          for i in 1 2 3 4 5; do
+            git fetch origin auditoria/v21-t25-influencia
+            git checkout -B auditoria/v21-t25-influencia origin/auditoria/v21-t25-influencia
+            cp "$RUNNER_TEMP/"{malha-regional.bin.gz,malha-regional-manifesto.json} "$d/"
+            git add "$d/"{malha-regional.bin.gz,malha-regional-manifesto.json}
+            git diff --cached --quiet || git commit -m "S187: snapshot inicial regional completo, sem instanciar Uints"
+            if git push origin HEAD:auditoria/v21-t25-influencia; then exit 0; fi
+            sleep 2
+          done
+          exit 1
