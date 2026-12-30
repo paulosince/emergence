@@ -102,6 +102,7 @@ impl ProcessadorUstrCandidato{
         Self{plano,esta,geracao:0}
     }
     pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.plano.trilho(p)}
+    pub fn quantidade_estacoes(&self)->usize{self.esta.len()}
     /// Preparar um lote completo, sem alterar estado publicado. A ordenação
     /// é só canônica para observação, não critério de seleção causal.
     pub fn preparar(&self,agora:Instante,mut eventos:Vec<Evento>)->Result<LoteUstrPreparado,ErroTransporte>{
