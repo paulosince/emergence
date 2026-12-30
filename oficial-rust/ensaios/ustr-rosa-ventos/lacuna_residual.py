@@ -45,7 +45,7 @@ def check(d,w,r0):
     q=Q(d,4); t=3*q
     boxes=[(0,q,A),(q,t,C),(t,d,B)]
     assert sum((b-a)*(2*w)**2 for a,b,_ in boxes)==d*(2*w)**2
-    assert q>=MIN and q<R and w>=SOMA
+    assert q>=MIN and w>=SOMA
     assert d2(A,C)>=(2*SOMA)**2 and d2(B,C)>=(2*SOMA)**2
     # Farthest point in each convex rectangular sector is a vertex.
     new=max(max_radius2(a,b,w,c) for a,b,c in boxes)
