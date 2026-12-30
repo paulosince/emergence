@@ -102,7 +102,7 @@ impl GuiasDistaisCandidatas{
     /// identidades e continuidade geométrica. NÃO certifica colisões
     /// do fan nem instala Upro. O cache partilha só normas verificadas
     /// das translações distais, não o instante de nascimento.
-    pub fn tempos_cpro_completa(&self,c:&ConfiguracaoRilCandidata,fan:&BTreeMap<OrigemTransdutiva,Vec<Voxel>>)->Result<BTreeMap<OrigemTransdutiva,TemposCproCompleta>,ErroDistal>{
+    pub(crate) fn comprimentos_cpro_completa(&self,c:&ConfiguracaoRilCandidata,fan:&BTreeMap<OrigemTransdutiva,Vec<Voxel>>)->Result<BTreeMap<OrigemTransdutiva,LimitesComprimento>,ErroDistal>{
         if fan.len()!=c.raizes().len(){return Err(ErroDistal::Ausente);}
         let mut cache=BTreeMap::new();
         for g in self.guias.iter(){
@@ -119,9 +119,14 @@ impl GuiasDistaisCandidatas{
                 DistanciaEntreVoxels::medir(p[0],p[1]).map(|d|d.quadrado_pm2()).ok_or(ErroDistal::Capacidade)
             }).collect::<Result<Vec<_>,_>>()?;
             let l=&cache[&(o.utrd,o.faixa)];
-            ret.insert(o,TemposCproCompleta{crescimento:l.atraso_com(&q,V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?,
-                conducao:l.atraso_com(&q,V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?});
+            ret.insert(o,l.com_prefixo(&q));
         }Ok(ret)
+    }
+    pub fn tempos_cpro_completa(&self,c:&ConfiguracaoRilCandidata,fan:&BTreeMap<OrigemTransdutiva,Vec<Voxel>>)->Result<BTreeMap<OrigemTransdutiva,TemposCproCompleta>,ErroDistal>{
+        self.comprimentos_cpro_completa(c,fan)?.into_iter().map(|(o,l)|{
+            Ok((o,TemposCproCompleta{crescimento:l.atraso_com(&[],V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?,
+                conducao:l.atraso_com(&[],V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?}))
+        }).collect()
     }
     /// Gerar tabelas offline (ou uma vez para bancada candidata),
     /// guardar separadamente do relógio de cada unidade.
