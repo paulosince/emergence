@@ -148,3 +148,6 @@ pub mod aproximacao_tempo;
 
 /// S182: marcos e incidências da aproximação na bancada vazia.
 pub mod aproximacao_agenda_candidata;
+
+/// S185: faces receptoras SPP/SPI na malha material candidata RIL.
+pub mod malha_receptores_ril;
