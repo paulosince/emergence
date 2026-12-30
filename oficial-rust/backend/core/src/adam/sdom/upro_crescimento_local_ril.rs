@@ -74,8 +74,7 @@ pub fn guardar_passo_refinado(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxe
     let meio=Voxel::novo(medio(a.x,b.x),medio(a.y,b.y),medio(a.z,b.z));
     let cs=m.formas_relevantes(lado,meio,ru+1_000_002).map_err(ErroGuarda::Material)?;
     let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
-    let lo=Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)).deslocar(-ru,-ru,-ru).ok_or(ErroGuarda::Capacidade)?;
-    let hi=Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z)).deslocar(ru,ru,ru).ok_or(ErroGuarda::Capacidade)?;
+    let cx=tubo.caixa_material().map_err(ErroGuarda::Geometria)?;let(lo,hi)=(cx.min(),cx.max());
     let (mut caixas,mut pendente)=(0,None);
     for (id,f) in cs{let c=f.centro();
         let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
