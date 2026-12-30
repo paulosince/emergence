@@ -31,6 +31,7 @@ impl TerritorioInicialCandidato{
         if presentes.iter().any(|u|!cs.insert((u.centro.x,u.centro.y,u.centro.z))){return Err(ErroTerritorio::CentroDuplicado);}
         Ok(Self{presentes})
     }
+    pub fn presentes(&self)->&[UstrPresente]{&self.presentes}
     /// Bissetrizes dos centros EFETIVOS presentes. Não contar halo
     /// como território. O ponto da fronteira não recebe um owner
     /// automaticamente; a convenção S108 é para MATÉRIA.
