@@ -147,6 +147,15 @@ impl<'a> MotorCandidato<'a>{
             utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_primeira_curva_real(&mut self,upro:u64,sonda:super::upro_tateamento::Sonda,eixos:[(usize,i8);3])->Result<Instante,ErroMotor>{
+        let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Err(ErroMotor::CrescimentoPendente);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let f=reg.admitir_primeira_curva(malha,upro,t,sonda,eixos).map_err(ErroMotor::Crescimento)?;
+        self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(f)
+    }
     pub fn instante(&self)->Instante{self.agenda.instante()}
     pub fn proximo_instante(&self)->Option<Instante>{self.agenda.proximo()}
     /// S244: preservar cada pacote de dispersão ainda não resolvido.
@@ -774,6 +783,8 @@ mod tests{
         let mut motor=MotorCandidato::novo(ustr,EstadoUintsCandidato::novo_regional()).unwrap();
         motor.instalar_cpro_candidata(EstadoCproCandidato::novo(tempos).unwrap()).unwrap();
         motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
+        #[cfg(feature="certificacao-numerica")]
+        if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();}
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
         let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
@@ -792,7 +803,7 @@ mod tests{
             if std::env::var_os("V21_TATEAMENTO_PONTO_REAL").is_some(){
                 let alvo=Voxel::novo(-5576482585,6483410815,-68535427);
                 if l.fronteiras_regionais.iter().any(|x|x.upro==1495&&x.ponto==alvo){
-                    observar_tateamento_real(&motor,alvo,l.instante);return;
+                    observar_tateamento_real(&mut motor,alvo,l.instante);return;
                 }
             }
             if let Some(max)=limite_observacao{
@@ -925,7 +936,7 @@ mod tests{
     /// mesmo Motor, incluindo prefixos materiais de ambas Upros.
     /// O novo arco é apenas proposta até acoplar seu estado à agenda.
     #[cfg(feature="certificacao-numerica")]
-    fn observar_tateamento_real(motor:&MotorCandidato<'_>,p:Voxel,t:Instante){
+    fn observar_tateamento_real(motor:&mut MotorCandidato<'_>,p:Voxel,t:Instante){
         use super::super::{upro_tateamento::{EscalaAngular,Tateador,ResultadoSonda},
             upro_arco_certificado::{teto_curvatura,ArcoMaterialCert},upro_guarda_curva::{curva_contra_ustr,curva_contra_cilindro,GuardaCurva,PlanoEixos},
             upro_crescimento_local_ril::{guardar_passo_primitivo_2d,GuardaTrecho},upro_direcao_local::{Permissao,ChaveEmpate,sorteio_reprodutivel},
@@ -992,7 +1003,22 @@ mod tests{
         }).unwrap();
         println!("S308 resultado de tateamento real {:?}; relógio inalterado, proposta ainda não publicada",res);
         if aliviar{println!("S310 horizonte físico próximo evento={:?}, próxima fronteira Upro={:?}, fim proposto={:?}",motor.proximo_instante(),mapa.proxima_fronteira(),t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)));}
-        if let ResultadoSonda::Proposta(proposta)=res{assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));}
+        if let ResultadoSonda::Proposta(proposta)=res{
+            assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));
+            if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){
+                let fim=motor.admitir_primeira_curva_real(1495,proposta,planos[s]).unwrap();assert_eq!(motor.proximo_instante(),Some(fim));
+                assert_eq!(motor.instante(),t);
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert!(l.uints.is_empty()&&l.spp_regionais.is_empty());
+                let reg=&motor.regional.as_ref().unwrap().1;let curvas=reg.curvas_confirmadas();assert_eq!(curvas.len(),1);
+                let a=&curvas[0];assert_eq!(a.upro,1495);assert_eq!(a.inicio().unwrap(),t);assert_eq!(a.fim().unwrap(),fim);
+                let w=p.deslocar(0,-1,100000).unwrap();let antes=t.somar(crate::Duracao::de_femtossegundos(60_000_029_999)).unwrap();let depois=t.somar(crate::Duracao::de_femtossegundos(60_000_030_000)).unwrap();
+                use super::super::upro_arco_certificado::MateriaArco;
+                assert_eq!(a.certificar_prefixo(antes,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Fora);
+                assert_eq!(a.certificar_prefixo(depois,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Dentro);
+                println!("S312 PRIMEIRO ARCO REAL ADMITIDO E CONFIRMADO no Motor: Upro1495, inicio={:?} fim={:?}, voxel={:?} nasceu={:?}; sem incidência inventada",t,fim,w,depois);
+                assert!(matches!(motor.proximo(),Err(ErroMotor::CrescimentoPendente)));
+            }
+        }else if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){panic!("S312 não encontrou proposta física");}
     }
     fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>,primeira_ja_observada:bool,uma_origem:bool){
         use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
