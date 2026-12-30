@@ -154,3 +154,6 @@ pub mod malha_receptores_ril;
 
 /// S187: snapshot estático da malha regional e contatos materiais completos.
 pub mod malha_snapshot_ril;
+
+/// S188: guarda de crescimento local da Upro contra matéria Ustr.
+pub mod upro_crescimento_local_ril;
