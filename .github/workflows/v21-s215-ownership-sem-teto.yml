@@ -1,0 +1,28 @@
+name: V21 S215 referência de densidade sem teto
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s215-ownership-sem-teto.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s215:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir regra aprovada sem veto à nona Uint
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s215
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s215 -- --nocapture | tee evidencias-s215/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s215 -- --nocapture | tee evidencias-s215/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib uint_constituicao_candidata | tee evidencias-s215/constituição.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s215
+          path: evidencias-s215
