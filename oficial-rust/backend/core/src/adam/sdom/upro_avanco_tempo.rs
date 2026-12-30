@@ -38,6 +38,7 @@ impl AvancoLocalGuardado{
     pub fn fim(&self)->Result<Instante,ErroAvanco>{self.nascimento(self.passos)}
     pub fn origem(&self)->Voxel{self.origem}
     pub fn passos(&self)->u64{self.passos}
+    pub fn direcao(&self)->DirecaoLocal{self.direcao}
     pub fn posicao(&self,k:u64)->Result<Voxel,ErroAvanco>{
         if k>self.passos{return Err(ErroAvanco::Direcao);}
         self.direcao.ponto(self.origem,k)
