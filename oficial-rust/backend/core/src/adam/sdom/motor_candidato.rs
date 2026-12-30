@@ -719,6 +719,7 @@ mod tests{
         motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
+        let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
         let mut testemunho_spp=None;
         let(mut brutas,mut nascimentos,mut dentro,mut saidas,mut pontas,mut fronteiras,mut pendentes)=(0,0,0,0,0,0,vec![]);let(mut spp,mut spp_pendentes)=(0,0);
         let mut ids=std::collections::BTreeSet::new();
@@ -730,6 +731,10 @@ mod tests{
             assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
             if spp_pendentes>0{break;}
             if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
+            if let Some(max)=limite_observacao{
+                if !l.fronteiras_regionais.is_empty(){println!("S283 fronteiras observadas={} quantum={} detalhe={:?}",fronteiras,l.instante.femtossegundos(),l.fronteiras_regionais);}
+                if fronteiras>=max{println!("S283 limite de observação atingido, motor não considerado imóvel ou encerrado");break;}
+            }
         }
         assert_eq!(nascimentos,orgs.len());assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);assert_eq!(spp,pontas);
         println!("S229 coorte={} entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão efetiva, sem Uint)",orgs.len(),brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
