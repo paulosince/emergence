@@ -10,7 +10,8 @@ use super::{ustr_trilhos::{RedeTrilhosCandidata,NoTrilho,PontaRef,Trecho,ErroTri
     ustr_enlaces_candidatos::EnlacesCandidatos,ustr_morfologia::Extremidade,
     ustr_trilho_material::{certificar,ErroCertificado},
     ustr_tempo::{medir_segmento,MedidaSegmento,ErroAtraso},
-    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,DeltaEncaminhamentos,ErroRecepcao},ustr_dispersao::RequisicaoDispersao};
+    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,DeltaEncaminhamentos,ErroRecepcao},ustr_dispersao::RequisicaoDispersao,
+    ustr_plano_regional::{PlanoRegionalCandidato,ErroPlanoRegional},ustr_captacao_material::SuperficieUstr};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum RegraTempo{TetoGeometricoDiretoFs,TetoPorPmS37}
 fn duracao(m:MedidaSegmento,r:RegraTempo)->Duracao{
@@ -18,7 +19,7 @@ fn duracao(m:MedidaSegmento,r:RegraTempo)->Duracao{
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroTransporte{
-    Trilho(ErroTrilho),Mapa(ErroMapaFormas),Certificado(ErroCertificado),
+    Regional(ErroPlanoRegional),Trilho(ErroTrilho),Mapa(ErroMapaFormas),Certificado(ErroCertificado),
     Atraso(ErroAtraso),Agenda(ErroAgenda),Recepcao(ErroRecepcao),
     TerminalIndeterminado,MaterialNaoExclusivo,Capacidade,NoAusente,Bloqueado,PreparacaoObsoleta,
 }
@@ -68,9 +69,24 @@ impl PlanoCandidato{
     }
     pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.trilhos.get(&p)}
 }
+enum PlanoTransporte{Materializado(PlanoCandidato),Regional(PlanoRegionalCandidato)}
+impl PlanoTransporte{
+    fn trilho(&self,p:PontaRef)->Result<TrilhoMedido,ErroTransporte>{
+        match self{Self::Materializado(m)=>m.trilho(p).copied().ok_or(ErroTransporte::NoAusente),
+        Self::Regional(m)=>m.trilho(p).map_err(ErroTransporte::Regional)}
+    }
+    fn pontas(&self,id:u64)->Result<Vec<PontaRef>,ErroTransporte>{
+        match self{Self::Materializado(m)=>m.estacoes.get(&id).cloned().ok_or(ErroTransporte::NoAusente),
+        Self::Regional(m)=>m.pontas(id).map_err(ErroTransporte::Regional)}
+    }
+    fn existe(&self,id:u64)->bool{match self{Self::Materializado(m)=>m.estacoes.contains_key(&id),Self::Regional(m)=>m.existe(id)}}
+    fn quantidade(&self)->usize{match self{Self::Materializado(m)=>m.estacoes.len(),Self::Regional(m)=>m.quantidade()}}
+}
 #[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub enum Evento{
     EntradaPonta{p:PontaRef,s:Sinal},
+    /// Instrumental: ponto material observado, não receptor eleito pela PCRT.
+    EntradaSuperficie{ustr:u64,x:i64,y:i64,z:i64,parte:SuperficieUstr,s:Sinal},
     ChegadaEstacao{ustr:u64,s:Sinal},
     SaidaPonta{p:PontaRef,s:Sinal},
 }
@@ -87,7 +103,7 @@ pub struct RegistroEvento{
 /// O coordenador global prepara e confirma efeitos de todos os mecanismos
 /// de um mesmo instante; a bancada isolada abaixo utiliza o mesmo contrato.
 pub struct ProcessadorUstrCandidato{
-    plano:PlanoCandidato,esta:BTreeMap<u64,Encaminhamentos>,geracao:u64,
+    plano:PlanoTransporte,esta:BTreeMap<u64,Encaminhamentos>,geracao:u64,
 }
 pub struct LoteUstrPreparado{
     geracao:u64,estados:BTreeMap<u64,DeltaEncaminhamentos>,
@@ -99,10 +115,12 @@ impl LoteUstrPreparado{
 impl ProcessadorUstrCandidato{
     pub fn novo(plano:PlanoCandidato)->Self{
         let esta=plano.estacoes.keys().map(|&id|(id,Encaminhamentos::default())).collect();
-        Self{plano,esta,geracao:0}
+        Self{plano:PlanoTransporte::Materializado(plano),esta,geracao:0}
     }
-    pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.plano.trilho(p)}
-    pub fn quantidade_estacoes(&self)->usize{self.esta.len()}
+    pub fn novo_regional(plano:PlanoRegionalCandidato)->Self{Self{plano:PlanoTransporte::Regional(plano),esta:BTreeMap::new(),geracao:0}}
+    pub fn trilho(&self,p:PontaRef)->Option<TrilhoMedido>{self.plano.trilho(p).ok()}
+    pub fn quantidade_estacoes(&self)->usize{self.plano.quantidade()}
+    pub fn quantidade_estados_ativos(&self)->usize{self.esta.len()}
     /// Preparar um lote completo, sem alterar estado publicado. A ordenação
     /// é só canônica para observação, não critério de seleção causal.
     pub fn preparar(&self,agora:Instante,mut eventos:Vec<Evento>)->Result<LoteUstrPreparado,ErroTransporte>{
@@ -115,22 +133,29 @@ impl ProcessadorUstrCandidato{
             let mut encaminhar=None;let mut dispersao=None;
             match evento{
                 Evento::EntradaPonta{p,s}=>{
-                    let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                    let r=self.plano.trilho(p)?;
                     futuros.push((prazo(r.duracao)?,Evento::ChegadaEstacao{ustr:p.ustr,s}));
                 },
+                Evento::EntradaSuperficie{ustr,x,y,z,parte,s}=>{
+                    let PlanoTransporte::Regional(m)=&self.plano else{return Err(ErroTransporte::NoAusente);};
+                    let c=m.caminho_captacao(ustr,Voxel::novo(x,y,z),parte).map_err(ErroTransporte::Regional)?;
+                    futuros.push((prazo(c.atraso)?,Evento::ChegadaEstacao{ustr,s}));
+                },
                 Evento::ChegadaEstacao{ustr,s}=>{
-                    let base=self.esta.get(&ustr).ok_or(ErroTransporte::NoAusente)?;
+                    if !self.plano.existe(ustr){return Err(ErroTransporte::NoAusente);}
+                    let novo=Encaminhamentos::default();
+                    let base=self.esta.get(&ustr).unwrap_or(&novo);
                     let u=estados.entry(ustr).or_default();
                     let d=u.receber(base,s,agora).map_err(ErroTransporte::Recepcao)?;encaminhar=Some(d);
                     if d==Recepcao::Encaminhar{
-                        for &p in self.plano.estacoes.get(&ustr).ok_or(ErroTransporte::NoAusente)?{
-                            let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                        for p in self.plano.pontas(ustr)?{
+                            let r=self.plano.trilho(p)?;
                             futuros.push((prazo(r.duracao)?,Evento::SaidaPonta{p,s}));
                         }
                     }
                 },
                 Evento::SaidaPonta{p,s}=>{
-                    let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                    let r=self.plano.trilho(p)?;
                     if let Some((q,d))=r.juncao{futuros.push((prazo(d)?,Evento::EntradaPonta{p:q,s}));}
                     dispersao=Some(RequisicaoDispersao{fonte:p,sinal:s,instante:agora,centro_soma:r.centro_soma,geometria_terminal:r.geometria_terminal,voxel_referencia:r.terminal});
                 },
@@ -142,7 +167,7 @@ impl ProcessadorUstrCandidato{
     pub fn confirmar(&mut self,p:LoteUstrPreparado)->Result<Vec<RegistroEvento>,ErroTransporte>{
         if p.geracao!=self.geracao{return Err(ErroTransporte::PreparacaoObsoleta);}
         self.geracao=self.geracao.checked_add(1).ok_or(ErroTransporte::Capacidade)?;
-        for (id,d) in p.estados{d.confirmar(self.esta.get_mut(&id).expect("estação validada na geração preparada"));}Ok(p.trace)
+        for (id,d) in p.estados{d.confirmar(self.esta.entry(id).or_default());}Ok(p.trace)
     }
 }
 /// Wrapper isolado de auditoria; o processador acima é reutilizável
@@ -157,7 +182,7 @@ impl TransporteCandidato{
         if self.processador.trilho(p).is_none(){return Err(ErroTransporte::NoAusente);}
         self.agenda.agendar(t,Evento::EntradaPonta{p,s}).map_err(ErroTransporte::Agenda)
     }
-    pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.processador.trilho(p)}
+    pub fn trilho(&self,p:PontaRef)->Option<TrilhoMedido>{self.processador.trilho(p)}
     pub fn proximo(&mut self)->Result<Option<Vec<RegistroEvento>>,ErroTransporte>{
         if self.bloqueado{return Err(ErroTransporte::Bloqueado);}
         let Some(lote)=self.agenda.abrir_proximo().map_err(ErroTransporte::Agenda)? else{return Ok(None);};
@@ -224,7 +249,7 @@ mod tests{
                         assert_eq!((d.fonte,d.sinal,d.instante,d.voxel_referencia),(p,s,e.tempo,r.terminal));
                         assert_eq!((d.centro_soma,d.geometria_terminal),(r.centro_soma,r.geometria_terminal));pedidos+=1;
                     }else{assert!(e.dispersao.is_none());}
-                    let (tag,u,p)=match e.evento{Evento::EntradaPonta{p,..}=>("I",p.ustr,p.prolongamento),Evento::ChegadaEstacao{ustr,..}=>("S",ustr,255),Evento::SaidaPonta{p,..}=>("O",p.ustr,p.prolongamento)};
+                    let (tag,u,p)=match e.evento{Evento::EntradaPonta{p,..}=>("I",p.ustr,p.prolongamento),Evento::EntradaSuperficie{ustr,..}=>("R",ustr,254),Evento::ChegadaEstacao{ustr,..}=>("S",ustr,255),Evento::SaidaPonta{p,..}=>("O",p.ustr,p.prolongamento)};
                     let f=match e.encaminhar{Some(Recepcao::Encaminhar)=>"E",Some(Recepcao::JaEncaminhado{..})=>"X",None=>"-"};
                     writeln!(trace,"E\t{}\t{}\t{}\t{}\t{}",e.tempo.femtossegundos(),tag,u,p,f).unwrap();
                     match e.evento{
