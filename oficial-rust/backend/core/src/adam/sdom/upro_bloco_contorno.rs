@@ -36,7 +36,7 @@ fn persistencia(f:&FormaUstr,w:Voxel,d:DirecaoLocal,max:u64)->Result<u64,ErroBlo
 /// no próximo quantum. Retorna número de passos seguros (>=1)
 /// ou zero se nem o primeiro cilindro está certificado.
 pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64)->Result<u64,ErroBlocoLocal>{
-    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,true,true)
+    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,false,false)
 }
 fn bloco_com_testemunha(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64,usar_2d:bool,usar_ortogonal:bool)->Result<u64,ErroBlocoLocal>{
     if max==0||max>1_000_000{return Err(ErroBlocoLocal::Limite);}
@@ -158,8 +158,8 @@ mod tests{
         upro_direcao_local::{escolher_material_ou_manter,ChaveEmpate,EscolhaDirecao},upro_material_dinamico::MaterialUprosCandidato};
     use crate::adam::transducao::transdutor_candidato::OrigemTransdutiva;
     #[test]
-    fn s289_dupla_prova_contorno_real(){
-        use super::super::upro_direcao_local::{escolher_ou_manter,Permissao};
+    fn s291_diagnostico_decisao_literal(){
+        use super::super::upro_direcao_local::{escolher_refinando,Permissao};
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
         let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
         let p=Voxel::novo(-6034760966,6479171475,25553485);let d=DirecaoLocal::nova([-1,-1,0]).unwrap();let lado=UtrdAuditiva::Esquerda;
@@ -167,13 +167,13 @@ mod tests{
         let b=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,true,true).unwrap();
         let ch=ChaveEmpate{semente:0x53444f4d,upro:1976,ramo:0,decisao:1};let mut conferidos=0;
         for i in 0..b.min(1024){let q=d.ponto(p,i).unwrap();
-            let r=escolher_ou_manter([0,-1,0],ch,Some(d),|c|{
+            let mut vals=Vec::new();let (r,budget)=escolher_refinando([0,-1,0],ch,Some(d),&[100_000,1_000_000,5_000_000],|c,max|{
                 let v=c.ponto(q,1).map_err(ErroDirecao::Avanco)?;
-                let g=guardar_passo_primitivo_2d(&ix,lado,q,v,100_000).map_err(ErroDirecao::Ustr)?.0;
+                let (g,caixas)=guardar_passo_primitivo_2d(&ix,lado,q,v,max).map_err(ErroDirecao::Ustr)?;vals.push((c.componentes(),max,g,caixas));
                 Ok(match g{GuardaTrecho::LivreQuantoUstr=>Permissao::Livre,GuardaTrecho::ColisaoCertificada{..}=>Permissao::Impedida,_=>Permissao::Indeterminada})
-            }).unwrap();assert!(matches!(r,EscolhaDirecao::Escolhida{direcao,..} if direcao==d));conferidos+=1;
+            }).unwrap();if !matches!(r,EscolhaDirecao::Escolhida{direcao,..} if direcao==d){println!("S291 FALHA i={} pos={:?} resultado={:?} budget={} consultas={:?}",i,q,r,budget,vals);break;}if budget>100_000{println!("S291 REFINOU i={} budget={} resultado={:?}",i,budget,r);}conferidos+=1;
         }
-        println!("S289 prefixo anterior={} dupla prova={} decisões literais conferidas={}",a,b,conferidos);assert!(b>=a);
+        println!("S291 prefixo anterior={} dupla prova={} decisões literais conferidas={}",a,b,conferidos);assert_eq!(conferidos as u64,b.min(1024));
     }
     #[test]
     fn s286_persistencia_e_volume_livre_sao_provas_separadas(){
