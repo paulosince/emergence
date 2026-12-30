@@ -34,3 +34,5 @@ jobs:
           path: evidencias-s213
 
 # Reexecução após corrigir lifetime no leitor estático.
+
+# Reexecução com motivo de pendência causal explícito.
