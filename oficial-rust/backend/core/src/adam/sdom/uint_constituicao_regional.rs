@@ -14,7 +14,7 @@ pub enum ErroConstituicaoRegional{Busca(ErroBusca),Pesquisa(ErroPesquisaVolume),
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum ResultadoConstituicaoRegional{
     BuscaNaoPronta(ResultadoBusca),VolumePendente,SemVolume,
-    Candidata{material:SomaUintCandidata,ownership:Ownership,mediadora:u64,sorteio_mediadora:Option<u64>,sorteio_centro:Option<u64>},
+    Candidata{material:SomaUintCandidata,ownership:Ownership,mediadora:u64,semente:u64,sorteio_mediadora:Option<u64>,sorteio_centro:Option<u64>},
 }
 fn mix(mut x:u64)->u64{x=(x^(x>>30)).wrapping_mul(0xbf58476d1ce4e5b9);x=(x^(x>>27)).wrapping_mul(0x94d049bb133111eb);x^(x>>31)}
 fn sorteio(n:usize,semente:u64)->(usize,Option<u64>){
@@ -62,7 +62,7 @@ impl ConstituirUintRegional{
         // houve mutação concorrente de malha/upros/somas durante a consulta.
         if !matches!(busca.fechar(agora).map_err(ErroConstituicaoRegional::Busca)?,ResultadoBusca::ProntaParaVolume{..}){return Err(ErroConstituicaoRegional::Inconsistente);}
         self.materia.insert(id,m);self.owners.insert(id,w);
-        Ok(ResultadoConstituicaoRegional::Candidata{material:m,ownership:w,mediadora:*mediadora,sorteio_mediadora,sorteio_centro})
+        Ok(ResultadoConstituicaoRegional::Candidata{material:m,ownership:w,mediadora:*mediadora,semente,sorteio_mediadora,sorteio_centro})
     }
 }
 #[cfg(test)]
