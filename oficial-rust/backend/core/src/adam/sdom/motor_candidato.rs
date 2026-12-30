@@ -735,6 +735,7 @@ mod tests{
                     assert_eq!(g,crate::adam::pcrt::intervalo_causal::GruposCorrelacionados::Provados(vec![vec![m.marca.id]]));
                     println!("S277 grupo local real de uma única marca efetiva; sem compatibilidade interorigem ou nascimento");
                     println!("S276 PRIMEIRA ESTAÇÃO INTERVALAR NO MOTOR {:?}, relógio exato não alterado {:?}, eventos exatos antes={}, SPPs pendentes={}",m,antes,exatos,motor.dispersoes_pendentes().len());
+                    if std::env::var_os("V21_CONTINUAR_MALHA_INTERVALAR").is_some(){continuar_malha_intervalar(motor);}
                     break;
                 },
                 Err(ErroMotor::DispersaoPendente)=>{println!("S276 precisa de refino físico anterior");break;},
@@ -742,6 +743,78 @@ mod tests{
                 Ok(None)=>panic!("lote de estação não foi oferecido"),
             }
         }
+    }
+
+    /// S278: prosseguir na MESMA agenda após primeira estação
+    /// simbólica. Admitir somente bases já testemunhadas, reter
+    /// todas outras. Observar grupos de uma única origem e parar
+    /// em terminal material ou antes de efeito ambíguo.
+    fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>){
+        use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
+        use crate::adam::pcrt::{intervalo_causal::{GruposCorrelacionados,ProximoDependente},grupos_locais::BordaJanelaFonte};
+        let mut pesquisas=BTreeMap::<Sinal,PesquisaCaptacaoInicial>::new();
+        let(mut exatos,mut estações,mut grupos,mut admitidos)=(0u64,1u64,1u64,1u64);
+        for _ in 0..10000{
+            for pkt in motor.dispersoes_pendentes().to_vec(){
+                let Some(disco)=pkt.disco else{continue;};
+                if !pesquisas.contains_key(&pkt.sinal){
+                    let p=PesquisaCaptacaoInicial::pesquisar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro).unwrap();
+                    pesquisas.insert(pkt.sinal,p);
+                }
+                let c=pesquisas[&pkt.sinal].confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),motor.instante()).unwrap();
+                if let Some(c)=c{
+                    motor.admitir_captacao_com_limites(c).unwrap();
+                    pesquisas.remove(&pkt.sinal);admitidos+=1;
+                }
+            }
+            match motor.proximo(){
+                Ok(Some(l))=>{
+                    assert!(l.ustr.is_empty()&&l.uints.is_empty());exatos+=1;
+                    if !l.pendencias_regionais.is_empty(){println!("S278 pendência crescimento {:?}",l.detalhes_pendencias_regionais);break;}
+                },
+                Err(ErroMotor::EventoIntervalarPendente)=>{
+                    match motor.processar_lote_intervalar(){
+                        Ok(Some(l))=>{
+                            for m in l.marcas{
+                                estações+=1;
+                                match motor.grupos_intervalares_estacao(m.ustr,m.tempo,BordaJanelaFonte::AteLimite).unwrap(){
+                                    GruposCorrelacionados::Provados(gs)=>{
+                                        for g in gs{
+                                            let origens=g.iter().map(|x|x.origem).collect::<std::collections::BTreeSet<_>>();
+                                            assert_eq!(origens.len(),1,"controle de uma origem não fabrica outra");
+                                            grupos+=1;
+                                        }
+                                    },
+                                    GruposCorrelacionados::Refinar{bases,marcas}=>{
+                                        println!("S278 refino local bases={bases:?}, marcas={marcas:?}");return;
+                                    }
+                                }
+                            }
+                            if !l.terminais.is_empty(){
+                                println!("S278 primeiros terminais de trilho no motor: {:?}; exatos={} estações={} grupos_de_uma_origem={} SPPs admitidos={} ainda pendentes={}",l.terminais,exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len());
+                                return;
+                            }
+                        },
+                        Err(ErroMotor::RefinoIntervalarPendente)=>{
+                            let o=motor.onda_intervalar.as_ref().unwrap();
+                            println!("S278 refino de ordem com próximo exato={:?}, próxima onda={:?}, estações={} SPPs admitidos={}",motor.proximo_instante(),o.proximo(),estações,admitidos);break;
+                        },
+                        Err(ErroMotor::DispersaoPendente)=>{println!("S278 dispersão exige prova antes do lote simbólico");break;},
+                        Ok(None)=>break,
+                        Err(e)=>panic!("{e:?}"),
+                    }
+                },
+                Err(ErroMotor::DispersaoPendente)=>{
+                    let t=pesquisas.values().flat_map(|p|p.buscas()).filter_map(|c|c.busca.melhor.map(|w|w.recepcao.quantum_caracteristico)).filter(|&t|t>motor.instante()).min();
+                    if let Some(t)=t{if motor.avancar_inativo_com_prova(t).is_ok(){continue;}}
+                    println!("S278 dispersões não resolvidas={} relógio={:?} próxima agenda={:?}",motor.dispersoes_pendentes().len(),motor.instante(),motor.proximo_instante());break;
+                },
+                Err(ErroMotor::RefinoIntervalarPendente)=>{println!("S278 refino necessário para relógio comum");break;},
+                Err(e)=>panic!("{e:?}"),
+                Ok(None)=>break,
+            }
+        }
+        println!("S278 prefixo interrompido, exatos={} estações={} grupos_de_uma_origem={} SPPs admitidos={} ainda pendentes={} sem Uint",exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len());
     }
 
     /// S273: três SPPs reais, prova breve de TODOS receptores
