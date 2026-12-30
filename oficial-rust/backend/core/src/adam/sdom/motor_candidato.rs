@@ -160,7 +160,7 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_primeira_curva_real(&mut self,upro:u64,sonda:super::upro_tateamento::Sonda,tat:super::upro_tateamento::Tateador,eixos:[(usize,i8);3])->Result<Instante,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||!self.spp_curvos_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Err(ErroMotor::CrescimentoPendente);}
+        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||!self.spp_curvos_pendentes.is_empty()||!self.horizonte_curvo_admissivel(fim){return Err(ErroMotor::CrescimentoPendente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (f,es)=reg.admitir_primeira_curva(malha,upro,t,sonda,tat,eixos).map_err(ErroMotor::Crescimento)?;
@@ -170,7 +170,7 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_passo_curvo_real(&mut self)->Result<Option<Instante>,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.bloqueado||self.uints.quantidade()!=0||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        if self.bloqueado||self.uints.quantidade()!=0||!self.horizonte_curvo_admissivel(fim){return Ok(None);}
         if self.tem_dispersao_pendente()&&self.provar_horizonte_causal(fim).is_err(){return Ok(None);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -190,7 +190,7 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_lote_curvo_real(&mut self,ps:Vec<super::upro_lote_curvo::PropostaLoteCurvo>)->Result<Option<Instante>,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.bloqueado||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        if self.bloqueado||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||!self.horizonte_curvo_admissivel(fim){return Ok(None);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CrescimentoJaInstalado)?;
         let Some((f,es))=reg.admitir_lote_curvo(malha,t,ps).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
@@ -737,7 +737,8 @@ impl<'a> MotorCandidato<'a>{
             }
             for u in afetados{
                 #[cfg(feature="certificacao-numerica")]
-                for e in reg.prever_encontros_imoveis(u,t).map_err(ErroMotor::Crescimento)?{
+                for e in reg.prever_encontros_imoveis(u,t).map_err(ErroMotor::Crescimento)?.into_iter()
+                    .chain(reg.prever_encontros_curvos_ativos(u,t).map_err(ErroMotor::Crescimento)?){
                     if e.instante==t{
                         if reg.confirmar_encontro_curvo(e,t).map_err(ErroMotor::Crescimento)?{
                             let sinal=self.sinais.registrar_incidencia(e.upro,0,e.incidencia,RegiaoFuncional(1)).map_err(ErroMotor::Sinal)?;
@@ -824,6 +825,18 @@ impl<'a> MotorCandidato<'a>{
             utrd_nas_raizes,
         }))
     }
+    /// Encontro Cpro conhecido não cria nova matéria: dentro Cpro
+    /// encerra incidência; saída de Upro existente insere em voo.
+    /// Outras classes exigem prova própria, sem presunção.
+    #[cfg(feature="certificacao-numerica")]
+    fn horizonte_curvo_admissivel(&self,fim:Instante)->bool{
+        let Some((plano,reg))=&self.regional else{return false;};
+        self.agenda.eventos_ate(fim).all(|(_,e)|match e{
+            EventoMotor::EncontroCpro(e) if e.lugar==LugarPonta::DentroCpro=>true,
+            EventoMotor::EncontroCpro(e) if e.lugar==LugarPonta::NaSaidaCpro=>plano.upro(e.incidencia.origem).ok().and_then(|u|reg.origem_da_upro(u)).is_some(),
+            _=>false
+        })
+    }
     /// S325: primeira sonda derivada da pendência física observada
     /// pelo motor, não de coordenadas escolhidas na bancada. Caso
     /// restrito a uma Upro pendente, preferência axial e barreira
@@ -836,7 +849,7 @@ impl<'a> MotorCandidato<'a>{
             upro_geometria::Espessura,upro_crescimento_tempo::FS_PM_BASAL};
         use crate::espaco::influencia::Caixa;
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(false);}
+        if !self.horizonte_curvo_admissivel(fim){return Ok(false);}
         let Some((_,reg))=&self.regional else{return Ok(false);};
         let pd=reg.pendentes_detalhe();
         if pd.len()!=1||pd[0].4!=PendentePrimario::CurvaNecessaria{return Ok(false);}
@@ -1240,6 +1253,12 @@ mod tests{
         if let ResultadoSonda::Proposta(proposta)=res{
             assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));
             if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){
+                let intercalado=std::env::var_os("V21_CURVA_EVENTO_INTERCALADO").is_some();
+                if intercalado{
+                    let d=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/4)).unwrap();
+                    let e=motor.regional.as_ref().unwrap().1.controle_incidencia_saida(1495,d).unwrap();
+                    motor.agenda.agendar(d,EventoMotor::EncontroCpro(e)).unwrap();
+                }
                 let controle=std::env::var_os("V21_CURVA_CONTROLE_INCIDENCIA").is_some();
                 if controle{motor.regional.as_mut().unwrap().1.inserir_controle_incidencia_curva(1495,t).unwrap();}
                 let fim=motor.admitir_primeira_curva_real(1495,proposta,tat,planos[s]).unwrap();
@@ -1303,8 +1322,16 @@ mod tests{
                     println!("S318 CONTROLE instrumental isolado: encontro em disco analítico {:?}; identidade preservada, uma emissão pendente, sem arredondar centro nem entregar",x);
                     return;
                 }
-                assert_eq!(motor.proximo_instante(),Some(fim));
                 assert_eq!(motor.instante(),t);
+                if intercalado{
+                    let d=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/4)).unwrap();
+                    assert_eq!(motor.proximo_instante(),Some(d));let l=motor.proximo().unwrap().unwrap();
+                    assert_eq!(l.instante,d);assert!(l.cpro_encontros.iter().any(|e|e.incidencia.ordinal==1_000_000_001));
+                    assert!(l.spp_curvos.is_empty()&&l.uints.is_empty());
+                    assert!(motor.regional.as_ref().unwrap().1.voo_controle_preservado(1495));
+                    println!("S332 encontro Cpro intercalado no arco em {:?}; incidência preservada em voo, relógio e matéria não congelados",d);
+                }
+                assert_eq!(motor.proximo_instante(),Some(fim));
                 let w=p.deslocar(0,-1,100000).unwrap();let antes=t.somar(crate::Duracao::de_femtossegundos(60_000_029_999)).unwrap();let depois=t.somar(crate::Duracao::de_femtossegundos(60_000_030_000)).unwrap();
                 let mais=depois.somar(crate::Duracao::de_femtossegundos(1)).unwrap();
                 let alvo=[antes,depois,mais];

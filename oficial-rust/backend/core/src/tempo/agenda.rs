@@ -21,6 +21,11 @@ impl<E> Agenda<E>{
     pub fn nova()->Self{Self{universo:Universo::novo(),fila:BTreeMap::new(),aberto:None,ultimo_fechado:None}}
     pub fn instante(&self)->Instante{self.universo.instante()}
     pub fn proximo(&self)->Option<Instante>{self.fila.first_key_value().map(|(&t,_)|t)}
+    /// Inspeção sem abrir lote nem avançar relógio, para provar
+    /// independência de eventos num horizonte já guardado.
+    pub fn eventos_ate(&self,t:Instante)->impl Iterator<Item=(Instante,&E)>{
+        self.fila.range(..=t).flat_map(|(&d,es)|es.iter().map(move |e|(d,e)))
+    }
     pub fn agendar(&mut self,t:Instante,e:E)->Result<(),ErroAgenda>{
         if t<self.instante(){return Err(ErroAgenda::Passado);}
         if self.ultimo_fechado.is_some_and(|f|t<=f){return Err(ErroAgenda::InstanteFechado);}

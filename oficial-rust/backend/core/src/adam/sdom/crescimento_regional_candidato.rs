@@ -437,6 +437,26 @@ impl CrescimentoRegionalCandidato{
         for e in &encontros{self.previsoes_curvas.insert((e.upro,e.incidencia.ordinal),*e);}
         self.curva_ativa.insert(upro,a);Ok((fim,encontros))
     }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn prever_encontros_curvos_ativos(&mut self,u:u64,agora:Instante)->Result<Vec<IncidenciaNaPontaCurva>,ErroPrimario>{
+        let Some(a)=self.curva_ativa.get(&u)else{return Ok(vec![]);};
+        let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+        let t=a.inicio().map_err(|_|ErroPrimario::Causalidade)?;
+        let mut ret=vec![];
+        for e in Self::calcular_encontros_curvos(r,u,a.identidade().0,t)?{
+            if e.instante<agora{return Err(ErroPrimario::Causalidade);}
+            if self.previsoes_curvas.get(&(u,e.incidencia.ordinal))!=Some(&e){self.previsoes_curvas.insert((u,e.incidencia.ordinal),e);ret.push(e);}
+        }Ok(ret)
+    }
+    #[cfg(all(test,feature="certificacao-numerica"))]
+    pub(super) fn controle_incidencia_saida(&self,u:u64,agora:Instante)->Result<EncontroPonta,ErroPrimario>{
+        let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+        let d=r.cpro.atraso_com(&[],crate::espaco::influencia::VelocidadeLimite::CONDUCAO_UPRO).map_err(|_|ErroPrimario::Capacidade)?.duracao.femtossegundos();
+        let fonte=Instante::de_femtossegundos(agora.femtossegundos().checked_sub(d).ok_or(ErroPrimario::Capacidade)?);
+        Ok(EncontroPonta{incidencia:IncidenciaCpro{origem:r.origem,ordinal:1_000_000_001,fonte,magnitude:1},instante:agora,lugar:LugarPonta::NaSaidaCpro})
+    }
+    #[cfg(all(test,feature="certificacao-numerica"))]
+    pub(super) fn voo_controle_preservado(&self,u:u64)->bool{self.ramos.get(&u).is_some_and(|r|r.em_voo.contains_key(&1_000_000_001))}
     /// SemPasso por Ustr estática é não crescimento LOCAL, não
     /// desligamento do universo. Até mudança material, preserva o
     /// último disco, o comprimento e todas as incidências em voo.
