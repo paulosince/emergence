@@ -6,7 +6,7 @@
 //! ainda não estão incluídos aqui.
 use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva,medidas::DistanciaEntreVoxels};
 use super::{malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_morfologia::{Extremidade,ErroForma},
-    ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::OcupacaoCandidata,upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},
+    ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::{OcupacaoCandidata,caixa_fora_frusto,caixa_fora_soma},upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},
     separacao_upro::{separar,EnvelopeSegmento,SeparacaoMaterial},
     parametros::{UPRO_DIAMETRO_INICIAL_PM,USTR_DIAMETRO_PM,USTR_PROTUBERANCIA_BASE_DIAM_PM}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -61,10 +61,91 @@ pub fn guardar_passo(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel)
     }
     Ok(match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr})
 }
+
+/// S195: só refinar o que a cápsula ampla não decidiu. A caixa é
+/// sobre centros inteiros da matéria do cilindro real, não o seu
+/// envelope. A partição em duas caixas cobre cada voxel exatamente.
+/// O orçamento é COMPUTACIONAL: esgotá-lo devolve indeterminado,
+/// nunca modifica a física ou autoriza ocupação.
+pub fn guardar_passo_refinado(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel,max_caixas:u64)->Result<(GuardaTrecho,u64),ErroGuarda>{
+    let inicial=guardar_passo(m,lado,a,b)?;
+    if !matches!(inicial,GuardaTrecho::Indeterminado{..}){return Ok((inicial,0));}
+    let ru=UPRO_DIAMETRO_INICIAL_PM/2;
+    let medio=|a:i64,b:i64|((i128::from(a)+i128::from(b))/2) as i64;
+    let meio=Voxel::novo(medio(a.x,b.x),medio(a.y,b.y),medio(a.z,b.z));
+    let cs=m.centros_locais_para_esfera(lado,meio,ru+1_000_002).map_err(ErroGuarda::Malha)?;
+    let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
+    let lo=Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)).deslocar(-ru,-ru,-ru).ok_or(ErroGuarda::Capacidade)?;
+    let hi=Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z)).deslocar(ru,ru,ru).ok_or(ErroGuarda::Capacidade)?;
+    let (mut caixas,mut pendente)=(0,None);
+    for u in cs{
+        let f=m.forma(u.id).map_err(ErroGuarda::Malha)?;let c=f.centro();
+        let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
+            Extremidade::Livre{ponta}=>delta(c,ponta).map(|v|2*v),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)
+        }).collect::<Vec<_>>();
+        let mut pilha=vec![(lo,hi)];
+        while let Some((l,h))=pilha.pop(){
+            if caixas>=max_caixas{return Ok((GuardaTrecho::Indeterminado{ustr:u.id},caixas));}caixas+=1;
+            if tubo.caixa_fora(l,h){continue;}
+            if caixa_fora_soma(c,l,h)&&ns.iter().all(|&n|caixa_fora_frusto(c,n,l,h)){continue;}
+            let l0=[l.x,l.y,l.z];let h0=[h.x,h.y,h.z];
+            let d=std::array::from_fn::<_,3,_>(|i|h0[i].abs_diff(l0[i]));
+            let p0=std::array::from_fn::<_,3,_>(|i|i64::try_from(i128::from(l0[i])+i128::from(d[i]/2)).unwrap());
+            let q=Voxel::novo(p0[0],p0[1],p0[2]);
+            if tubo.contem(q).map_err(ErroGuarda::Geometria)?{
+                let (soma,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
+                if soma==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro){
+                    return Ok((GuardaTrecho::ColisaoCertificada{ustr:u.id,voxel:q},caixas));
+                }
+                if l==h&&(soma==OcupacaoCandidata::Indeterminado||ps.iter().any(|x|x.1==OcupacaoCandidata::Indeterminado)){
+                    pendente=Some(u.id);
+                }
+            }
+            if l==h{continue;}
+            let k=(0..3).max_by_key(|&i|d[i]).unwrap();
+            let mut h1=h0;h1[k]=p0[k];let mut l2=l0;l2[k]=p0[k]+1;
+            let v=|x:[i64;3]|Voxel::novo(x[0],x[1],x[2]);
+            pilha.push((v(l2),h));pilha.push((l,v(h1)));
+        }
+    }
+    Ok((match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr},caixas))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
     use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas};
+    #[test]
+    fn s195_refina_intersecao_sem_enumerar_volume(){
+        let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let s=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let(mut livres,mut col,mut inc,mut completos,mut resolvidos,mut caixas)=(0,0,0,0,0,0u64);
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{for faixa in 0..64{
+            let o=crate::adam::transducao::transdutor_candidato::OrigemTransdutiva{utrd:lado,faixa,ponto:0};
+            let a=aproximacao(&c,&s,o).unwrap();let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};let mut p=a.primeiro_centro_no_nucleo;let mut n=0;
+            for _ in 0..100{
+                let q=p.deslocar(0,sg*1_000_000,0).unwrap();
+                let x=guardar_passo(&m,lado,p,q).unwrap();
+                let (y,bx)=guardar_passo_refinado(&m,lado,p,q,100_000).unwrap();caixas+=bx;
+                if !matches!(x,GuardaTrecho::Indeterminado{..}){assert_eq!(x,y);}else{
+                    assert!(matches!(guardar_passo_refinado(&m,lado,p,q,0).unwrap().0,GuardaTrecho::Indeterminado{..}));
+                    if !matches!(y,GuardaTrecho::Indeterminado{..}){resolvidos+=1;}
+                }
+                match y{
+                    GuardaTrecho::LivreQuantoUstr=>{livres+=1;n+=1;p=q;},
+                    GuardaTrecho::ColisaoCertificada{ustr,voxel}=>{
+                        assert!(TrechoUpro::novo(p,q,Espessura::inicial()).unwrap().contem(voxel).unwrap());
+                        let f=m.forma(ustr).unwrap();let (so,ps)=f.material(voxel,USTR_FRONTEIRA_INICIAL).unwrap();
+                        assert!(so==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro));col+=1;break;
+                    },
+                    GuardaTrecho::Indeterminado{..}=>{inc+=1;break;}
+                }
+            }if n==100{completos+=1;}
+        }}
+        assert_eq!(col+inc+completos,128);
+        println!("S195 passos_livres={} raias_100um={} colisoes={} indeterminadas={} refinamentos_decisivos={} caixas={} (sem desvio automático)",livres,completos,col,inc,resolvidos,caixas);
+    }
     #[test]
     fn s188_primeiros_passos_locais_na_malha_regional(){
         let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
