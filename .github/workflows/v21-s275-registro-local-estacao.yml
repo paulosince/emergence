@@ -1,0 +1,28 @@
+name: V21 S275 registrar marca física na estação sem constituir
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s275-registro-local-estacao.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s275:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir registro local de origem efetiva
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s275
+          V21_TESTAR_TERMINAL_PENDENTE=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib uniao_de_mecanismos -- --nocapture | tee evidencias-s275/release.log
+          V21_TESTAR_TERMINAL_PENDENTE=1 cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib uniao_de_mecanismos -- --nocapture | tee evidencias-s275/debug.log
+          diff <(grep '^S275 ' evidencias-s275/release.log) <(grep '^S275 ' evidencias-s275/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s275
+          path: evidencias-s275

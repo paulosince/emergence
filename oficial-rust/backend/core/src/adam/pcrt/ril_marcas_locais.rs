@@ -20,7 +20,7 @@ pub struct GrupoMarcaRil{
     pub marcas_nao_auditivas:usize,
 }
 fn diff(a:Instante,b:Instante)->Result<Duracao,ErroMarcaRil>{a.femtossegundos().checked_sub(b.femtossegundos()).map(Duracao::de_femtossegundos).ok_or(ErroMarcaRil::Causalidade)}
-fn ponto(l:Localidade)->Voxel{match l{Localidade::Ustr{voxel,..}|Localidade::Uint{voxel,..}=>voxel}}
+fn ponto(l:Localidade)->Voxel{match l{Localidade::Ustr{voxel,..}|Localidade::SomaUstr{voxel,..}|Localidade::Uint{voxel,..}=>voxel}}
 pub fn projetar_grupos_locais(r:&RegistroPcrtLocal,agora:Instante,borda:BordaJanelaFonte,campo:&CampoRilCandidato,esc:&EscalasRil)->Result<Vec<GrupoMarcaRil>,ErroMarcaRil>{
     let grupos=r.grupos(agora,borda).map_err(ErroMarcaRil::Grupo)?;let mut ret=vec![];
     for g in grupos{

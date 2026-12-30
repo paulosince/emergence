@@ -86,7 +86,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal)}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -97,6 +97,7 @@ pub struct MotorCandidato<'a>{
     captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
     terminais_pendentes:Vec<TerminalPendente>,
     horizonte_causal_ativo:bool,
+    registros_estacao: BTreeMap<u64,crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -105,7 +106,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,registros_estacao:BTreeMap::new(),
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -114,6 +115,12 @@ impl<'a> MotorCandidato<'a>{
     /// Não há API de descarte nem autorização implícita de entrega.
     pub fn dispersoes_pendentes(&self)->&[SppRegionalObservado]{&self.dispersoes_pendentes}
     pub fn terminais_pendentes(&self)->&[TerminalPendente]{&self.terminais_pendentes}
+    /// S275: registro local da estação física. Não é por si só
+    /// região de conexão selecionada nem autorização de nascimento.
+    /// A busca constitutiva permanece separada do registro.
+    pub fn registro_estacao(&self,ustr:u64)->Option<&crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>{
+        self.registros_estacao.get(&ustr)
+    }
     /// Decisão do responsável 30/12 17h22: habilitar só prova
     /// de avanço invariante; contrato atual estritamente inicial.
     /// Com Uint existente, terminais pendentes ou outro mecanismo
@@ -434,6 +441,20 @@ impl<'a> MotorCandidato<'a>{
             }else if self.regional.is_some()&&self.utrd_instalada{return Err(ErroMotor::Sinal(ErroSinal::Ausente));}
         }}
         self.terminais_pendentes.extend_from_slice(&terminais_pendentes);
+        {
+            use crate::adam::pcrt::grupos_locais::{Localidade,RegistroPcrtLocal,MarcaLocal,ErroGrupoLocal};
+            let mut locais=BTreeMap::<u64,(crate::Voxel,Vec<MarcaLocal>)>::new();
+            for x in &marcas_estacoes{
+                let e=locais.entry(x.ustr).or_insert_with(||(x.centro,vec![]));
+                if e.0!=x.centro{return Err(ErroMotor::GrupoLocal(ErroGrupoLocal::Localidade));}
+                e.1.push(x.marca);
+            }
+            for (id,(voxel,marcas)) in locais{
+                let local=Localidade::SomaUstr{id,voxel};
+                let r=self.registros_estacao.entry(id).or_insert_with(||RegistroPcrtLocal::novo(local));
+                r.receber_lote(local,t,&marcas).map_err(ErroMotor::GrupoLocal)?;
+            }
+        }
         let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
         let cpro_inicios=if let Some(p)=pc{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
@@ -905,6 +926,9 @@ mod tests{
                     assert_eq!(l.marcas_estacoes.len(),1);let x=l.marcas_estacoes[0];
                     assert_eq!((x.ustr,x.centro,x.sinal,x.marca.fonte,x.marca.chegou,x.marca.magnitude),(7,a,s,Instante::ZERO,l.instante,31));
                     assert!(!marca_estacao);marca_estacao=true;
+                    let g=m.registro_estacao(7).unwrap().grupos(l.instante,crate::adam::pcrt::grupos_locais::BordaJanelaFonte::AteLimite).unwrap();
+                    assert_eq!(g.len(),1);assert_eq!(g[0].marcas,vec![x.marca]);assert_eq!(g[0].local,crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:7,voxel:a});
+                    println!("S275 registro PCRT local contém exatamente a marca efetiva da estação; sem constituição");
                     println!("S259 marca de estação: origem/ramo/emissão preservados, magnitude={}, chegada_fs={}",x.marca.magnitude,x.marca.chegou.femtossegundos());
                 }
                 if !l.terminais_pendentes.is_empty(){

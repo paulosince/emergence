@@ -14,7 +14,7 @@ pub struct IdentidadeMarca{pub origem:OrigemPcrt,pub ramo:u64,pub emissao:u64}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct MarcaLocal{pub id:IdentidadeMarca,pub fonte:Instante,pub magnitude:u64,pub chegou:Instante}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Localidade{Ustr{id:u64,ponta:u8,voxel:Voxel},Uint{id:u64,voxel:Voxel}}
+pub enum Localidade{Ustr{id:u64,ponta:u8,voxel:Voxel},SomaUstr{id:u64,voxel:Voxel},Uint{id:u64,voxel:Voxel}}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ResultadoMarca{Nova,Repetida,Expirada}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
