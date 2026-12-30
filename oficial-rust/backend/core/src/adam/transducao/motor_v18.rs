@@ -147,3 +147,73 @@ impl BordaV18{
         match self.executar(d,t0,cap){Ok(v)=>Ok(v),Err(e)=>{self.bloqueada=true;Err(e)}}
     }
 }
+
+#[cfg(test)]
+mod referencia{
+    use super::*;
+    struct Leitor{dados:Vec<u8>,i:usize}
+    impl Leitor{
+        fn bytes<const N:usize>(&mut self)->[u8;N]{let z=self.dados[self.i..self.i+N].try_into().unwrap();self.i+=N;z}
+        fn u32(&mut self)->u32{u32::from_le_bytes(self.bytes())}
+        fn u64(&mut self)->u64{u64::from_le_bytes(self.bytes())}
+        fn f64(&mut self)->f64{f64::from_bits(self.u64())}
+        fn u8(&mut self)->u8{self.bytes::<1>()[0]}
+    }
+    #[test]
+    fn referencia_v18_emissoes_pre_e_pos(){
+        let Ok(path)=std::env::var("V18_BORDA_REFERENCIA")else{return;};
+        let mut l=Leitor{dados:std::fs::read(path).unwrap(),i:0};
+        assert_eq!(&l.bytes::<8>(),b"V18BOR01");
+        let par=Calibracao{u:l.f64(),emax:l.f64(),tc_u:l.f64(),td_u:l.f64(),m_u:l.f64(),tc_u3:l.f64(),tc_g:l.f64(),td_g:l.f64(),m_g:l.f64(),f_g:l.f64(),tau0_u:l.f64(),ttau_u:l.f64(),dtau_u:l.f64()};
+        let bandas=l.u32() as usize;assert_eq!(bandas,64);
+        let tab:Vec<Vec<Ponto>>=(0..bandas).map(|_|{
+            let n=l.u32();(0..n).map(|_|Ponto{theta:l.f64(),area:l.u8(),refr:l.f64()}).collect()
+        }).collect();
+        assert_eq!(tab.iter().map(Vec::len).sum::<usize>(),21731);
+        let sessoes=l.u32();let mut total=0u64;let mut post=0u64;
+        let(mut cont_diff,mut len_diff,mut ponto_diff,mut tempo_diff,mut pass_diff,mut mag_diff)=(0u64,0u64,0u64,0u64,0u64,0u64);
+        let mut max_fs=0.0f64;let mut max_mag=0.0f64;let mut exemplos=0;
+        let mut trace=String::new();
+        use std::fmt::Write;
+        for ear in 0..sessoes{
+            let mut borda=BordaV18::nova(tab.clone(),par).unwrap();
+            let trechos=l.u32();
+            for j in 0..trechos{
+                let t0=l.f64();let n=l.u32();
+                let d:Vec<Vec<f64>>=(0..bandas).map(|_|(0..n).map(|_|l.f64()).collect()).collect();
+                let rust=borda.rodar(&d,t0,500000).unwrap();
+                for (b,faixa) in rust.into_iter().enumerate(){
+                    let n=l.u32() as usize;let mut python=Vec::with_capacity(n);
+                    for _ in 0..n{
+                        let instante_bits=l.u64();let ponto=l.u32();let flag=l.u8();let mag=l.u32();
+                        assert!(flag<=1);
+                        python.push(Evento{ponto,instante_bits,repasse_virtual_bits:if flag!=0{Some(mag)}else{None}});
+                    }
+                    let contas=[l.u64(),l.u64(),l.u64(),l.u64()];
+                    if contas!=faixa.contagem{cont_diff+=1;}
+                    if n!=faixa.eventos.len(){len_diff+=1;println!("len ear={ear} trecho={j} faixa={b} py={n} rust={}",faixa.eventos.len());}
+                    for (i,(a,p)) in faixa.eventos.iter().zip(&python).enumerate(){
+                        total+=1;if p.repasse_virtual_bits.is_some(){post+=1;}
+                        if a.ponto!=p.ponto{ponto_diff+=1;}
+                        if a.instante_bits!=p.instante_bits{
+                            tempo_diff+=1;
+                            max_fs=max_fs.max((f64::from_bits(a.instante_bits)-f64::from_bits(p.instante_bits)).abs()*1e15);
+                        }
+                        if a.repasse_virtual_bits.is_some()!=p.repasse_virtual_bits.is_some(){pass_diff+=1;}
+                        if let (Some(x),Some(y))=(a.repasse_virtual_bits,p.repasse_virtual_bits){
+                            if x!=y{mag_diff+=1;max_mag=max_mag.max(f64::from((f32::from_bits(x)-f32::from_bits(y)).abs()));}
+                        }
+                        if a!=p&&exemplos<12{println!("diff ear={ear} trecho={j} faixa={b} evento={i} rust={a:?} py={p:?}");exemplos+=1;}
+                    }
+                    writeln!(trace,"{}\t{}\t{}\t{}\t{}\t{:?}",ear,j,b,n,faixa.eventos.len(),faixa.contagem).unwrap();
+                    // Traço real do motor, não só agregados.
+                    for a in faixa.eventos{writeln!(trace,"{}\t{}\t{}\t{}\t{}\t{:?}",ear,j,b,a.ponto,a.instante_bits,a.repasse_virtual_bits).unwrap();}
+                }
+            }
+        }
+        assert_eq!(l.i,l.dados.len());
+        if let Ok(p)=std::env::var("V18_BORDA_TRACE"){std::fs::write(p,trace).unwrap();}
+        println!("S131 comparados_pre={} comparados_pos={} cont_diff={} len_diff={} ponto_diff={} tempo_diff={} pass_diff={} mag_diff={} max_delta_fs={} max_delta_mag={}",total,post,cont_diff,len_diff,ponto_diff,tempo_diff,pass_diff,mag_diff,max_fs,max_mag);
+        assert_eq!((cont_diff,len_diff,ponto_diff,tempo_diff,pass_diff,mag_diff),(0,0,0,0,0,0),"equivalência bitwise não demonstrada");
+    }
+}
