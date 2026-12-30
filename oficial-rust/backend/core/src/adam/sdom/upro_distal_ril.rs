@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use crate::{Voxel,Duracao,Instante,medidas::{DistanciaEntreVoxels,raiz_inteira_teto},espaco::influencia::VelocidadeLimite as V};
 use crate::adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva};
 use super::{corredores_ril::{CorredoresRilCandidatos,CorredorCandidato,ErroCorredor,ProximidadesCorredores},
-    saidas_upro_cpro::{SaidasUprosCandidatas,ErroSaidaUpro},ril_configuracao::ConfiguracaoRilCandidata,
+    saidas_upro_cpro::{SaidasUprosCandidatas,ErroSaidaUpro,AssociacaoSaidas},ril_configuracao::ConfiguracaoRilCandidata,
     upro_tempo::{atraso_por_quadrados,atrasos_prefixos,AtrasoCertificado,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM,
     separacao_upro::{separar,EnvelopeSegmento,SeparacaoMaterial}};
 const TRONCO:usize=14;
@@ -70,12 +70,15 @@ pub struct GuiasDistaisCandidatas{
 }
 impl GuiasDistaisCandidatas{
     pub fn novo(c:&ConfiguracaoRilCandidata,bytes:&[u8])->Result<Self,ErroDistal>{
+        Self::novo_com_associacao(c,bytes,AssociacaoSaidas::Lexicografica)
+    }
+    pub fn novo_com_associacao(c:&ConfiguracaoRilCandidata,bytes:&[u8],associacao:AssociacaoSaidas)->Result<Self,ErroDistal>{
         let s=SaidasUprosCandidatas::novo(c).map_err(ErroDistal::Saida)?;
         let g=CorredoresRilCandidatos::ler(bytes,c,&s).map_err(ErroDistal::Corredor)?;
         let mut limites=BTreeMap::new();
         for p in g.iter(){limites.insert((p.lado,p.faixa),limite(p)?);}
         let passos=limites.iter().map(|(&k,l)|(k,l.passo_minimo_pm)).collect();
-        let saidas=SaidasUprosCandidatas::novo_com_passos(c,&passos).map_err(ErroDistal::Saida)?;
+        let saidas=SaidasUprosCandidatas::novo_com_associacao(c,&passos,associacao).map_err(ErroDistal::Saida)?;
         // Recalcular envelopes com os raios da nova disposição. A
         // prova S159 anterior não pode ser reaproveitada sem teste.
         let guias=CorredoresRilCandidatos::ler(bytes,c,&saidas).map_err(ErroDistal::Corredor)?;
@@ -93,6 +96,7 @@ impl GuiasDistaisCandidatas{
         }Ok(ret)
     }
     pub fn limite(&self,o:OrigemTransdutiva)->Option<LimiteDistal>{self.limites.get(&(o.utrd,o.faixa)).copied()}
+    pub fn saidas(&self)->&SaidasUprosCandidatas{&self.saidas}
     pub fn centro_guia(&self,o:OrigemTransdutiva,i:usize)->Option<Voxel>{
         self.guias.iter().find(|g|g.lado==o.utrd&&g.faixa==o.faixa)?.pontos.get(i).copied()
     }
