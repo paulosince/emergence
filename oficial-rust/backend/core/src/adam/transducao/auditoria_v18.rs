@@ -71,3 +71,45 @@ fn reflexo_coclea_e_eventos_v18(){
     // mesmo que não mudem as incidências.
     assert_eq!((cont_diff,len_diff,ponto_diff,qdiff,passa_diff,mag_diff),(0,0,0,0,0,0),"equivalência discreta não demonstrada");
 }
+
+/// S134: o oráculo é a V18 nos dois modos documentados. Esta análise
+/// não aprova nenhuma divergência; mede a estabilidade da referência
+/// à divisão em blocos, sem alterar o algoritmo histórico.
+#[test]
+fn v18_particionamento_referencia(){
+    let (Ok(a),Ok(b),Ok(bp))=(std::env::var("V18_FILTRO_REFERENCIA"),std::env::var("V18_FILTRO_CONTINUO"),std::env::var("V18_HARDWARE_BORDA"))else{return;};
+    fn comandos(p:String)->Vec<Vec<Vec<f64>>>{
+        let dados=std::fs::read(p).unwrap();let mut l=Leitor::novo(&dados);
+        HardwareAuditivoV18::ler_prefixo(&mut l).unwrap();
+        let ears=l.u32().unwrap() as usize;let n=l.u32().unwrap() as usize;
+        for _ in 0..ears+65{l.f64s(n).unwrap();}
+        let d=(0..ears).map(|_|(0..64).map(|_|l.f64s(n).unwrap()).collect()).collect();
+        assert!(l.fim());d
+    }
+    let a=comandos(a);let b=comandos(b);
+    let hw=HardwareBordaV18::ler(&std::fs::read(bp).unwrap()).unwrap();
+    let(mut total,mut len,mut origem,mut bits,mut fs,mut passagem,mut magnitude,mut max_fs)=(0u64,0u64,0u64,0u64,0u64,0u64,0u64,0u128);
+    for ear in 0..2{
+        let mut ma=BordaV18::nova(hw.pontos.clone(),hw.calibracao).unwrap();
+        let mut mb=BordaV18::nova(hw.pontos.clone(),hw.calibracao).unwrap();
+        for (ini,fim) in [(0,1920),(1920,3840),(3840,7680)]{
+            let da=a[ear].iter().map(|x|x[ini..fim].to_vec()).collect::<Vec<_>>();
+            let db=b[ear].iter().map(|x|x[ini..fim].to_vec()).collect::<Vec<_>>();
+            let t0=ini as f64/48000.0;
+            for(x,y)in ma.rodar(&da,t0,500000).unwrap().iter().zip(mb.rodar(&db,t0,500000).unwrap().iter()){
+                if x.eventos.len()!=y.eventos.len(){len+=1;}
+                for (x,y) in x.eventos.iter().zip(&y.eventos){
+                    total+=1;
+                    origem+=u64::from(x.ponto!=y.ponto);
+                    bits+=u64::from(x.instante_bits!=y.instante_bits);
+                    let tx=teto_fs(x.instante_bits).unwrap().instante.femtossegundos();
+                    let ty=teto_fs(y.instante_bits).unwrap().instante.femtossegundos();
+                    fs+=u64::from(tx!=ty);max_fs=max_fs.max(tx.abs_diff(ty));
+                    passagem+=u64::from(x.repasse_virtual_bits.is_some()!=y.repasse_virtual_bits.is_some());
+                    if let(Some(a),Some(b))=(x.repasse_virtual_bits,y.repasse_virtual_bits){magnitude+=u64::from(a!=b);}
+                }
+            }
+        }
+    }
+    println!("S134 V18 batch vs contínua pre={total} len_diff={len} origem_diff={origem} bits_diff={bits} quanta_diff={fs} max_delta_fs={max_fs} passagem_diff={passagem} magnitude_diff={magnitude}");
+}
