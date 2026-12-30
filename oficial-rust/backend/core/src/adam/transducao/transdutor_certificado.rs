@@ -17,8 +17,12 @@ impl EmissaoUtrdCertificada{
 }
 #[derive(Clone,Debug)]
 pub struct LoteUtrdCertificado{
-    pub emissoes:Vec<EmissaoUtrdCertificada>,pub precisao_faixas:[[u32;64];2],pub reservas_bloqueadas:u64,
+    emissoes:Vec<EmissaoUtrdCertificada>,pub precisao_faixas:[[u32;64];2],pub reservas_bloqueadas:u64,
     pub n_amostras:usize,
+}
+impl LoteUtrdCertificado{
+    pub fn emissoes(&self)->&[EmissaoUtrdCertificada]{&self.emissoes}
+    pub(crate) fn tomar_emissoes(self)->Vec<EmissaoUtrdCertificada>{self.emissoes}
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct FalhaCertificacao{pub ouvido:usize,pub faixa:usize,pub erro:ErroNumerico}
