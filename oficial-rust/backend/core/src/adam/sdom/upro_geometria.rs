@@ -141,6 +141,19 @@ mod tests{
     use super::*;
     use std::fmt::Write;
     #[test]
+    fn s216_caixa_justa_cilindro_contem_todos_voxels(){
+        let e=Espessura{raio2_pm2:25};let a=Voxel::novo(0,0,0);let mut n=0;
+        for x in -1..=1{for y in -1..=1{for z in -1..=1{if [x,y,z]!=[0;3]{
+            let t=TrechoUpro::novo(a,Voxel::novo(3*x,3*y,3*z),e).unwrap();
+            let b=t.caixa_material().unwrap();let(l,h)=(b.min(),b.max());
+            for x in -10..=10{for y in -10..=10{for z in -10..=10{
+                let p=Voxel::novo(x,y,z);if t.contem(p).unwrap(){assert!((l.x..=h.x).contains(&x)&&(l.y..=h.y).contains(&y)&&(l.z..=h.z).contains(&z));n+=1;}
+            }}}
+        }}}}
+        let t=TrechoUpro::novo(a,Voxel::novo(0,1,0),Espessura::inicial()).unwrap();let b=t.caixa_material().unwrap();assert_eq!((b.min().y,b.max().y),(0,1));
+        println!("S216 {} voxels de cilindros de referência contidos na caixa justa; eixo axial sem cápsula",n);
+    }
+    #[test]
     fn area_conservada_ate_piso_sem_raiz_arredondada(){
         let mut e=Espessura::inicial();
         for esperado in [160_000_000_000,80_000_000_000,40_000_000_000,20_000_000_000,10_000_000_000,10_000_000_000]{
