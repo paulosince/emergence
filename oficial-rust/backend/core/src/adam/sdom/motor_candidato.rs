@@ -852,7 +852,12 @@ impl<'a> MotorCandidato<'a>{
         if !self.horizonte_curvo_admissivel(fim){return Ok(false);}
         let Some((_,reg))=&self.regional else{return Ok(false);};
         let pd=reg.pendentes_detalhe();
-        if pd.len()!=1||pd[0].4!=PendentePrimario::CurvaNecessaria{return Ok(false);}
+        if pd.is_empty()||pd.iter().any(|p|p.4!=PendentePrimario::CurvaNecessaria){return Ok(false);}
+        if pd.len()>1||reg.grau_curvo(pd[0].0)==Some(0){
+            let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            let Some(ps)=reg.preparar_lote_pendentes_curvos(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(false);};
+            return Ok(self.admitir_lote_curvo_real(ps)?.is_some());
+        }
         let(upro,p,preferencia,_,_)=pd[0];
         if reg.tem_curva(upro){return Ok(self.admitir_passo_curvo_real()?.is_some());}
         // As duas orelhas são fonte, não máscara de ocupação.
@@ -980,7 +985,17 @@ mod tests{
             let reg=&motor.regional.as_ref().unwrap().1;assert_eq!(reg.curvas_confirmadas().len(),2);
             assert_eq!(reg.curvas_confirmadas().iter().map(|a|a.identidade().1).collect::<std::collections::BTreeSet<_>>(),[10,11].into_iter().collect());
             assert!(l.uints.is_empty()&&l.spp_curvos.is_empty());assert_eq!(l.pendencias_regionais.len(),2);
-            println!("S330 duas curvas substitutas confirmadas no mesmo quantum {:?}, sem prioridade, sem estímulo real fabricado",fim);return;
+            println!("S330 duas curvas substitutas confirmadas no mesmo quantum {:?}, sem prioridade, sem estímulo real fabricado",fim);
+            if std::env::var_os("V21_CURVA_LOTE_RETORNO").is_some(){
+                motor.tateamento_automatico=true;
+                for grau in [0,0]{
+                    let l=motor.proximo().unwrap().unwrap();assert!(l.uints.is_empty());
+                    let reg=&motor.regional.as_ref().unwrap().1;assert_eq!(reg.grau_curvo(10),Some(grau));assert_eq!(reg.grau_curvo(11),Some(grau));
+                    println!("S333 retorno/continuação das duas pontas no mesmo quantum {:?}, grau {}",l.instante,grau);
+                }
+                assert_eq!(motor.regional.as_ref().unwrap().1.curvas_confirmadas().len(),6);
+            }
+            return;
         }
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);

@@ -480,6 +480,69 @@ impl CrescimentoRegionalCandidato{
         }
         ret.sort_by_key(|x|(x.instante,x.incidencia.ordinal));Ok(ret)
     }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn grau_curvo(&self,u:u64)->Option<u64>{self.tateador.get(&u).map(|x|x.estado().grau)}
+    /// S333: várias pontas reais já analíticas no mesmo quantum.
+    /// Preparar todas antes de publicar. Recuperar k=0 NÃO
+    /// arredonda a pose fracionária de volta à antiga âncora.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn preparar_lote_pendentes_curvos(&self,malha:&MalhaRegionalIndexada,t:Instante)->Result<Option<Vec<super::upro_lote_curvo::PropostaLoteCurvo>>,ErroPrimario>{
+        use super::{upro_lote_curvo::{EstadoSonda,LoteCurvo,resolver_lote_curvo},
+            upro_peca_universo::{PecaUniverso,ErroPeca,contra_peca,contra_cilindro,contra_ustr},
+            upro_arco_certificado::teto_curvatura,upro_pose_curva::{PassoPose,QuadroCurvo},upro_guarda_curva::GuardaCurva,
+            upro_direcao_local::sorteio_reprodutivel};
+        use crate::espaco::influencia::Caixa;
+        let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroPrimario::Capacidade)?;
+        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=fim)){return Ok(None);}
+        let pd=self.pendentes();if pd.is_empty()||pd.iter().any(|x|x.1!=PendentePrimario::CurvaNecessaria){return Ok(None);}
+        let mut est=BTreeMap::new();let mut dados=BTreeMap::new();
+        for (idx,(u,_)) in pd.into_iter().enumerate(){
+            let Some(a)=self.curvas.iter().rev().find(|a|a.identidade().1==u)else{return Ok(None);};
+            if a.fim().map_err(|_|ErroPrimario::Causalidade)?!=t{return Ok(None);}
+            let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+            let trajet=a.trajeto_ao_fim().map_err(|_|ErroPrimario::Causalidade)?;
+            let mut quadro=trajet.passos().last().ok_or(ErroPrimario::Identidade)?.quadro.clone();
+            let tat=*self.tateador.get(&u).ok_or(ErroPrimario::Identidade)?;
+            let s=tat.estado();let teto=teto_curvatura(trajet.escala(),s.grau,trajet.espessura()).map_err(|_|ErroPrimario::Capacidade)?;
+            let lado=if let Some(l)=s.lado{l}else{
+                // Novo episódio: sorteio reprodutível, predefinido
+                // antes de testar as alternativas. Para k=0 não
+                // altera a tangente preferencial, nem a posição.
+                let mut chave=r.chave;chave.decisao=chave.decisao.checked_add(u64::try_from(trajet.comprimento_pm()).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Capacidade)?;
+                let(k,_)=sorteio_reprodutivel(chave,4).map_err(ErroPrimario::Direcao)?;
+                let sg=r.preferencia[1];if r.preferencia!=[0,sg,0]||sg.abs()!=1{return Ok(None);}
+                let e=[[[0,sg,0],[1,0,0],[0,0,1]],[[0,sg,0],[-1,0,0],[0,0,1]],[[0,sg,0],[0,0,1],[1,0,0]],[[0,sg,0],[0,0,-1],[1,0,0]]];
+                quadro=QuadroCurvo::de_eixos(e[k]).map_err(|_|ErroPrimario::Capacidade)?;k as u64
+            };
+            let id=self.proximo_id.checked_add(u64::try_from(idx).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Capacidade)?;
+            est.insert(u,EstadoSonda{tat,teto,lado_inicial:lado});dados.insert(u,(id,a.identidade().3,trajet,quadro,s.grau,r.origem.utrd));
+        }
+        let res=resolver_lote_curvo(est,t,100_000,|u,s|{
+            let(id,epoca,traj,q,k0,lado)=dados.get(&u).ok_or(ErroPeca::Geometria)?;
+            let a=PecaUniverso::nova(*id,u,0,*epoca,traj.clone(),PassoPose{quadro:q.clone(),k0:*k0,k1:s.grau,pm:1})?;
+            let p=a.certificar(fim,192)?.ok_or(ErroPeca::Tempo)?;
+            let cls=|g|match g{GuardaCurva::Livre=>Permissao::Livre,GuardaCurva::Colisao{..}=>Permissao::Impedida,GuardaCurva::Indeterminada=>Permissao::Indeterminada};
+            let(g,_n,_)=contra_ustr(&p,malha,*lado,100_000)?;if g!=GuardaCurva::Livre{return Ok((cls(g),None));}
+            let(l,h)=p.limites();let cx=Caixa::nova(l,h).map_err(|_|ErroPeca::Capacidade)?;
+            for b in self.mapa.segmentos_historicos_em_caixa(cx,fim).map_err(|_|ErroPeca::Material)?{
+                let(g,_)=contra_cilindro(&p,b.trecho,100_000)?;if g!=GuardaCurva::Livre{return Ok((cls(g),None));}
+            }
+            for b in self.mapa.prospectivos_em_caixa(cx).map_err(|_|ErroPeca::Material)?{
+                if contra_cilindro(&p,b.trecho,100_000)?.0!=GuardaCurva::Livre{return Ok((Permissao::Indeterminada,None));}
+            }
+            for b in self.curvas.iter().chain(self.curva_ativa.values()){
+                let(g,_)=contra_peca(&a,b,fim,192,100_000)?;if g!=GuardaCurva::Livre{return Ok((cls(g),None));}
+            }
+            Ok((Permissao::Livre,Some(a)))
+        }).map_err(|_|ErroPrimario::Capacidade)?;
+        match res{
+            LoteCurvo::Pronto{propostas,rejeicoes}=>{
+                #[cfg(test)] println!("S333 lote pendente preparado {} propostas, {} conflitos conjuntos",propostas.len(),rejeicoes.len());
+                Ok(Some(propostas))
+            },
+            LoteCurvo::Pendente{..}=>Ok(None)
+        }
+    }
     /// S330: transação do lote já preparado por tateadores. Todas
     /// as sondas devem ser livres, inclusive entre si. Não confundir
     /// aceitação da proposta com material confirmado no fim.
