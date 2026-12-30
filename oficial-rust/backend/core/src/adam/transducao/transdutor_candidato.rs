@@ -15,6 +15,10 @@ pub struct EmissaoUtrdCandidata{
     pub instante_bits_v18:u64,
     pub instante_candidato:Instante,
     pub quantizacao_necessaria:bool,
+    /// S229: prova da composição do relógio amostral da execução.
+    /// O observador legado mantém None; bits absolutos não são fonte
+    /// do instante quando a fase local está presente.
+    pub cruzamento_amostral:Option<(i64,u64)>,
     /// Emissão bruta unitária V18; não é repasse de Upro.
     pub magnitude_bruta:u8,
 }
@@ -71,7 +75,7 @@ impl TransdutorAuditivoCandidato{
                 for (e,(ig,fr)) in es.eventos.into_iter().zip(es.cruzamentos){
                     let t=if self.relogio_amostral{teto_amostra_fs(ig,fr)}else{teto_fs(e.instante_bits)}.map_err(ErroTransdutor::Tempo)?;
                     emissoes.push(EmissaoUtrdCandidata{origem:OrigemTransdutiva{utrd,faixa:faixa as u8,ponto:e.ponto},
-                        instante_bits_v18:e.instante_bits,instante_candidato:t.instante,quantizacao_necessaria:t.arredondado,magnitude_bruta:1});
+                        instante_bits_v18:e.instante_bits,instante_candidato:t.instante,quantizacao_necessaria:t.arredondado,cruzamento_amostral:self.relogio_amostral.then_some((ig,fr)),magnitude_bruta:1});
                 }
             }
         }
