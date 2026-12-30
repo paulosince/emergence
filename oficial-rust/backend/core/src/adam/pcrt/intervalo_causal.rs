@@ -97,10 +97,125 @@ pub fn provar_compatibilidades(marcas:&[MarcaIntervalar],agora:IntervaloInstante
     Ok(CompatibilidadesInvariantes::Provadas(out))
 }
 
+/// S271: tempo dependente de uma MESMA incerteza física de base.
+/// Um trilho acrescenta atraso EXATO. Não transformar eventos
+/// correlacionados em intervalos independentes (perderia prova);
+/// tampouco supor correlação entre duas captações distintas.
+#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
+pub struct BaseTemporal(pub u64);
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct TempoDependente{pub base:BaseTemporal,pub atraso:crate::Duracao}
+impl TempoDependente{
+    pub fn somar(self,d:crate::Duracao)->Result<Self,ErroIntervalo>{
+        let a=self.atraso.femtossegundos().checked_add(d.femtossegundos()).ok_or(ErroIntervalo::Capacidade)?;
+        Ok(Self{base:self.base,atraso:crate::Duracao::de_femtossegundos(a)})
+    }
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct EventoDependente<E>{pub id:u64,pub tempo:TempoDependente,pub efeito:E}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub enum ProximoDependente<E>{Vazia,LoteProvado(Vec<EventoDependente<E>>),Refinar(Vec<BaseTemporal>)}
+/// Agenda candidata que só oferece LOTES cuja precedência e
+/// simultaneidade são invariantes. Não executa efeitos Sdom;
+/// o consumidor deve provar também invariância da transformação
+/// a realizar. Refinar uma base atualiza todos seus descendentes.
+pub struct AgendaDependente<E>{
+    bases:std::collections::BTreeMap<BaseTemporal,IntervaloInstante>,
+    eventos:std::collections::BTreeMap<u64,EventoDependente<E>>,
+}
+impl<E:Copy+Eq> Default for AgendaDependente<E>{
+    fn default()->Self{Self{bases:Default::default(),eventos:Default::default()}}
+}
+impl<E:Copy+Eq> AgendaDependente<E>{
+    pub fn nova()->Self{Self::default()}
+    pub fn base(&mut self,id:BaseTemporal,i:IntervaloInstante)->Result<(),ErroIntervalo>{
+        if i.minimo>i.maximo||self.bases.contains_key(&id){return Err(ErroIntervalo::Identidade);}
+        self.bases.insert(id,i);Ok(())
+    }
+    pub fn refinar(&mut self,id:BaseTemporal,i:IntervaloInstante)->Result<(),ErroIntervalo>{
+        let antigo=*self.bases.get(&id).ok_or(ErroIntervalo::Identidade)?;
+        if i.minimo>i.maximo||i.minimo<antigo.minimo||i.maximo>antigo.maximo{return Err(ErroIntervalo::Ordem);}
+        self.bases.insert(id,i);Ok(())
+    }
+    pub fn limites(&self,t:TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+        self.bases.get(&t.base).ok_or(ErroIntervalo::Identidade)?.somar(t.atraso)
+    }
+    pub fn ordem(&self,a:TempoDependente,b:TempoDependente)->Result<OrdemProvada,ErroIntervalo>{
+        let (la,lb)=(self.limites(a)?,self.limites(b)?);
+        if a.base==b.base{
+            return Ok(match a.atraso.femtossegundos().cmp(&b.atraso.femtossegundos()){
+                std::cmp::Ordering::Less=>OrdemProvada::Antes,std::cmp::Ordering::Greater=>OrdemProvada::Depois,
+                std::cmp::Ordering::Equal=>OrdemProvada::MesmoQuantum,
+            });
+        }
+        Ok(la.ordem(lb))
+    }
+    pub fn agendar(&mut self,e:EventoDependente<E>)->Result<(),ErroIntervalo>{
+        self.limites(e.tempo)?;
+        if self.eventos.contains_key(&e.id){return Err(ErroIntervalo::Identidade);}
+        self.eventos.insert(e.id,e);Ok(())
+    }
+    pub fn proximo(&self)->Result<ProximoDependente<E>,ErroIntervalo>{
+        let mut candidato=None::<(Instante,EventoDependente<E>)>;
+        for &e in self.eventos.values(){
+            let lo=self.limites(e.tempo)?.minimo;
+            if candidato.is_none_or(|x|lo<x.0){candidato=Some((lo,e));}
+        }
+        let Some((_,e))=candidato else{return Ok(ProximoDependente::Vazia);};
+        let mut lote=vec![];let mut bases=std::collections::BTreeSet::new();
+        for &f in self.eventos.values(){
+            match self.ordem(e.tempo,f.tempo)?{
+                OrdemProvada::Antes=>{},
+                OrdemProvada::MesmoQuantum=>lote.push(f),
+                OrdemProvada::Depois=>return Err(ErroIntervalo::Causalidade),
+                OrdemProvada::Indeterminada=>{bases.insert(e.tempo.base);bases.insert(f.tempo.base);},
+            }
+        }
+        if !bases.is_empty(){return Ok(ProximoDependente::Refinar(bases.into_iter().collect()));}
+        Ok(ProximoDependente::LoteProvado(lote))
+    }
+    /// Consumo só do lote demonstrado; nunca ordenar empates por
+    /// identidade de efeito como se fossem uma sequência causal.
+    pub fn remover_lote_provado(&mut self,lote:&[EventoDependente<E>])->Result<(),ErroIntervalo>{
+        if !matches!(self.proximo()?,ProximoDependente::LoteProvado(ref a) if a==lote){return Err(ErroIntervalo::Causalidade);}
+        for e in lote{self.eventos.remove(&e.id);}
+        Ok(())
+    }
+}
+
+
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s271_agenda_conserva_correlacao_e_exige_refino(){
+        let t=Instante::de_femtossegundos;
+        let d=crate::Duracao::de_femtossegundos;
+        let make=|id,base,atraso|EventoDependente{id,tempo:TempoDependente{base:BaseTemporal(base),atraso:d(atraso)},efeito:id};
+        let mut a=AgendaDependente::nova();
+        a.base(BaseTemporal(1),IntervaloInstante::novo(t(100),t(105)).unwrap()).unwrap();
+        a.base(BaseTemporal(2),IntervaloInstante::novo(t(103),t(108)).unwrap()).unwrap();
+        let es=[make(1,1,0),make(2,1,1),make(3,1,1),make(4,2,0),make(5,2,10)];
+        for &e in &es{a.agendar(e).unwrap();}
+        // Os intervalos dos dois primeiros se sobrepõem, mas
+        // derivam do mesmo instante físico e o atraso é exato.
+        assert_eq!(a.ordem(es[0].tempo,es[1].tempo),Ok(OrdemProvada::Antes));
+        assert_eq!(a.ordem(es[1].tempo,es[2].tempo),Ok(OrdemProvada::MesmoQuantum));
+        assert_eq!(a.proximo(),Ok(ProximoDependente::Refinar(vec![BaseTemporal(1),BaseTemporal(2)])));
+        assert_eq!(a.remover_lote_provado(&[es[0]]),Err(ErroIntervalo::Causalidade));
+        a.refinar(BaseTemporal(2),IntervaloInstante::novo(t(108),t(108)).unwrap()).unwrap();
+        let mut lotes=vec![];
+        while let ProximoDependente::LoteProvado(v)=a.proximo().unwrap(){lotes.push(v.iter().map(|e|e.id).collect::<Vec<_>>());a.remover_lote_provado(&v).unwrap();}
+        assert_eq!(lotes,vec![vec![1],vec![2,3],vec![4],vec![5]]);
+        for x in 100..=105{
+            let mut ex=es.map(|e|((if e.tempo.base==BaseTemporal(1){x}else{108})+e.tempo.atraso.femtossegundos(),e.id));
+            ex.sort_unstable();let mut g:Vec<(u128,Vec<u64>)>=vec![];
+            for (t,id) in ex{if let Some(l)=g.last_mut(){if l.0==t{l.1.push(id);continue;}}g.push((t,vec![id]));}
+            assert_eq!(lotes,g.into_iter().map(|x|x.1).collect::<Vec<_>>());
+        }
+        println!("S271 agenda simbólica: ordem correlacionada e simultaneidade provadas; 6 realizações exatas iguais, empate incerto obriga refino");
+    }
     #[test]
     fn s248_ril_invariante_nao_presume_chegadas_equivalentes(){
         use crate::adam::{sdom::{ril_campo::{EscalasRil,RegiaoRelacional},ril_temporal::MedidaRil},transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};

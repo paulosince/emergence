@@ -1,0 +1,36 @@
+name: V21 S271 agenda simbólica com dependências sem instante fictício
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s271-agenda-dependente.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s271:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Conferir ordens e simultaneidade correlacionadas
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s271
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s271 -- --nocapture | tee evidencias-s271/certificado.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s271 -- --nocapture | tee evidencias-s271/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s271 -- --nocapture | tee evidencias-s271/debug.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s271
+          path: evidencias-s271
