@@ -115,3 +115,6 @@ pub mod crescimento_guiado_cpro;
 
 /// S154: prova conservadora de separação dos volumes Upro.
 pub mod separacao_upro;
+
+/// S155: linhas centrais candidatas dos corredores RIL e sua separação.
+pub mod corredores_ril;
