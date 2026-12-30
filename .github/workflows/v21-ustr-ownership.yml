@@ -1,0 +1,29 @@
+name: V21 S118 ownership Uint
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-ownership.yml','oficial-rust/backend/core/src/adam/sdom/ustr_ownership.rs']
+permissions:
+  contents: read
+jobs:
+  s118:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s118
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s118/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s118/release.log
+          grep '^S118 ' evidencias-s118/debug.log > evidencias-s118/debug.tsv
+          grep '^S118 ' evidencias-s118/release.log > evidencias-s118/release.tsv
+          cmp evidencias-s118/debug.tsv evidencias-s118/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s118
+          path: evidencias-s118
