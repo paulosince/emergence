@@ -28,6 +28,13 @@ jobs:
           mkdir -p evidencias-s308
           d=oficial-rust/ensaios/transducao-v18-rust/hardware
           gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
           V21_TATEAMENTO_PONTO_REAL=1 V21_COORTE_CONTIGUA=1 V21_LIMITE_FRONTEIRAS=14 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s308/auditoria.log
       - uses: actions/upload-artifact@v4
         if: always()

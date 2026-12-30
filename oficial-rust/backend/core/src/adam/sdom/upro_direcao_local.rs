@@ -26,6 +26,9 @@ fn empate(c:ChaveEmpate,n:usize)->(usize,u64){
     loop{let x=mix(base.wrapping_add(i.wrapping_mul(0x9e3779b97f4a7c15)));
         if x>=lim{return ((x%n) as usize,x);}i=i.wrapping_add(1);}
 }
+pub(crate) fn sorteio_reprodutivel(chave:ChaveEmpate,n:usize)->Result<(usize,u64),ErroDirecao>{
+    if n==0{return Err(ErroDirecao::Capacidade);}Ok(empate(chave,n))
+}
 fn dot(p:[i64;3],d:DirecaoLocal)->i128{p.into_iter().zip(d.componentes()).map(|(x,y)|i128::from(x)*i128::from(y)).sum()}
 pub(crate) fn angular(p:[i64;3],a:DirecaoLocal,b:DirecaoLocal)->Result<Ordering,ErroDirecao>{
     let (x,y)=(dot(p,a),dot(p,b));

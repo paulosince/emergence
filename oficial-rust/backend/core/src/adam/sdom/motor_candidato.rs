@@ -800,6 +800,8 @@ mod tests{
                 if fronteiras>=max{println!("S283 limite de observação atingido, motor não considerado imóvel ou encerrado");break;}
             }
         }
+        #[cfg(feature="certificacao-numerica")]
+        assert!(std::env::var_os("V21_TATEAMENTO_PONTO_REAL").is_none(),"fronteira física S308 não foi alcançada");
         assert_eq!(nascimentos,orgs.len());assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);assert_eq!(spp,pontas);
         println!("S229 coorte={} entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão efetiva, sem Uint)",orgs.len(),brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
         println!("S234 spp={} receptores_potenciais_pendentes={} (mesmo sinal por disco)",spp,spp_pendentes);
@@ -926,7 +928,7 @@ mod tests{
     fn observar_tateamento_real(motor:&MotorCandidato<'_>,p:Voxel,t:Instante){
         use super::super::{upro_tateamento::{EscalaAngular,Tateador,ResultadoSonda},
             upro_arco_certificado::{teto_curvatura,ArcoMaterialCert},upro_guarda_curva::{curva_contra_ustr,curva_contra_cilindro,GuardaCurva,PlanoEixos},
-            upro_crescimento_local_ril::{guardar_passo_primitivo_2d,GuardaTrecho},upro_direcao_local::Permissao,
+            upro_crescimento_local_ril::{guardar_passo_primitivo_2d,GuardaTrecho},upro_direcao_local::{Permissao,ChaveEmpate,sorteio_reprodutivel},
             upro_crescimento_tempo::FS_PM_BASAL,upro_geometria::Espessura};
         use crate::{espaco::influencia::Caixa,adam::transducao::transdutor_candidato::UtrdAuditiva};
         let lado=UtrdAuditiva::Esquerda;let malha=motor.ustrs.malha_regional().unwrap();
@@ -944,9 +946,13 @@ mod tests{
         // planos axiais usar maior componente transversal oposta.
         // Empate é reproduzível pela identidade da fonte + instante.
         let dx=i128::from(voxel.x)-i128::from(p.x);let dz=i128::from(voxel.z)-i128::from(p.z);
-        let s=if dx.abs()>dz.abs(){if dx>0{1}else{0}}
-            else if dz.abs()>dx.abs(){if dz>0{3}else{2}}
-            else if (t.femtossegundos()^1495)&1==0{if dx>0{1}else{0}}else{if dz>0{3}else{2}};
+        let candidatos=if dx==0&&dz==0{vec![0,1,2,3]}
+            else if dx.abs()>dz.abs(){vec![if dx>0{1}else{0}]}
+            else if dz.abs()>dx.abs(){vec![if dz>0{3}else{2}]}
+            else{vec![if dx>0{1}else{0},if dz>0{3}else{2}]};
+        let(s,sorteio)=if candidatos.len()==1{(candidatos[0],None)}
+        else{let(k,r)=sorteio_reprodutivel(ChaveEmpate{semente:0x53444f4d,upro:1495,ramo:0,decisao:1},candidatos.len()).unwrap();(candidatos[k],Some(r))};
+        println!("S308 laterais candidatas antes do avanço={candidatos:?} escolha={s} sorteio={sorteio:?}");
         let planos=[[(1,-1),(0,1),(2,1)],[(1,-1),(0,-1),(2,1)],[(1,-1),(2,1),(0,1)],[(1,-1),(2,-1),(0,1)]];
         let r=i64::try_from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())).unwrap()+1;
         let cx=Caixa::nova(p.deslocar(-r,-r,-r).unwrap(),p.deslocar(r,r,r).unwrap()).unwrap();
