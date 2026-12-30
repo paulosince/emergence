@@ -102,6 +102,42 @@ impl CampoRilCandidato{
             (Some(r),Some(i),Some(l))=>Some(CelulaRil{r,i,l}),_=>None
         })
     }
+    /// S217: AABB de centros inteiros candidatos de uma célula RIL.
+    /// Inversão das réguas I=x, R=z*a−face*y*b, L=z*a+face*y*b;
+    /// fronteiras da carta classificam centros, não recortam corpos.
+    /// A caixa é APENAS região de pesquisa; verificar localizar(p).
+    pub fn caixa_celula(&self,c:CelulaRil)->Result<Option<crate::espaco::influencia::Caixa>,ErroCarta>{
+        if c.r>=64||c.i>=64||c.l>=64{return Err(ErroCarta::Formato);}
+        let faixa=|j:u8,e:&[i64;65],max:i64|{let k=j as usize;(i128::from(e[k]),if k==63{i128::from(max)}else{i128::from(e[k+1])-1})};
+        let e=&self.limites;let (r0,r1)=faixa(c.r,&e.rl,e.rl_max);let (l0,l1)=faixa(c.l,&e.rl,e.rl_max);
+        let (i0,i1)=faixa(c.i,&e.i,e.i_max);
+        let [_,a,b]=self.nucleo.eixos();let (a,b)=(i128::from(a),i128::from(b));let n=self.nucleo.centro();
+        let face=if self.nucleo.lado()==UtrdAuditiva::Esquerda{1i128}else{-1i128};
+        let y0=face*(l0-r1);let y1=face*(l1-r0);
+        let ceil=|v:i128,d:i128|v.div_euclid(d)+i128::from(v.rem_euclid(d)!=0);
+        let lo=[i0,ceil(y0.min(y1),2*b),ceil(r0+l0,2*a)];
+        let hi=[i1,y0.max(y1).div_euclid(2*b),(r1+l1).div_euclid(2*a)];
+        if (0..3).any(|i|lo[i]>hi[i]){return Ok(None);}
+        let v=|x:[i128;3]|->Result<Voxel,ErroCarta>{
+            n.deslocar(i64::try_from(x[0]).map_err(|_|ErroCarta::Capacidade)?,i64::try_from(x[1]).map_err(|_|ErroCarta::Capacidade)?,i64::try_from(x[2]).map_err(|_|ErroCarta::Capacidade)?).ok_or(ErroCarta::Capacidade)
+        };
+        Ok(Some(crate::espaco::influencia::Caixa::nova(v(lo)?,v(hi)?).map_err(|_|ErroCarta::Capacidade)?))
+    }
+    /// Prova conservadora de caixa sem nenhum centro naquela célula,
+    /// por uma de suas três réguas. Não usa a AABB como território.
+    pub fn caixa_pode_ter_celula(&self,c:CelulaRil,caixa:crate::espaco::influencia::Caixa)->Result<bool,ErroCarta>{
+        if c.r>=64||c.i>=64||c.l>=64{return Err(ErroCarta::Formato);}
+        let faixa=|j:u8,e:&[i64;65],max:i64|{let k=j as usize;(i128::from(e[k]),if k==63{i128::from(max)}else{i128::from(e[k+1])-1})};
+        let e=&self.limites;let (r0,r1)=faixa(c.r,&e.rl,e.rl_max);let (l0,l1)=faixa(c.l,&e.rl,e.rl_max);let (i0,i1)=faixa(c.i,&e.i,e.i_max);
+        let n=self.nucleo.centro();let p=caixa.min();let q=caixa.max();
+        if i128::from(q.x)-i128::from(n.x)<i0||i128::from(p.x)-i128::from(n.x)>i1{return Ok(false);}
+        let [_,a,b]=self.nucleo.eixos();let face=if self.nucleo.lado()==UtrdAuditiva::Esquerda{1i128}else{-1i128};
+        let y0=face*(i128::from(p.y)-i128::from(n.y))*i128::from(b);
+        let y1=face*(i128::from(q.y)-i128::from(n.y))*i128::from(b);
+        let z0=(i128::from(p.z)-i128::from(n.z))*i128::from(a);
+        let z1=(i128::from(q.z)-i128::from(n.z))*i128::from(a);
+        Ok(!(z1-y0.min(y1)<r0||z0-y0.max(y1)>r1||z1+y0.max(y1)<l0||z0+y0.min(y1)>l1))
+    }
     /// Correspondência no lugar fisicamente consultado. Não fornece
     /// coordenada de destino nem busca por todo Sdom. O grupo continua
     /// indivisível para a regra constitutiva: resultado retém índices
@@ -116,6 +152,21 @@ impl CampoRilCandidato{
 mod tests{
     use super::*;
     use super::super::nucleo_coclear::NucleosCoclearesCandidatos;
+    #[test]
+    fn s217_caixa_celula_ril_preserva_combinacoes(){
+        use super::super::ril_configuracao::carregar_fixture;
+        let c=carregar_fixture();let mut n=0;
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+            let f=c.campo(lado);
+            for r in 0..64{for i in 0..64{for l in 0..64{
+                let cel=CelulaRil{r,i,l};let b=f.caixa_celula(cel).unwrap().unwrap();let (a,z)=(b.min(),b.max());
+                let m=|a:i64,b:i64|((i128::from(a)+i128::from(b))/2) as i64;
+                let p=Voxel::novo(m(a.x,z.x),m(a.y,z.y),m(a.z,z.z));
+                assert_eq!(f.localizar(p).unwrap(),Some(cel));assert!(f.caixa_pode_ter_celula(cel,crate::espaco::influencia::Caixa::ponto(p)).unwrap());n+=1;
+            }}}
+        }
+        println!("S217 {} células RIL com centro inteiro verificável dentro da caixa de pesquisa (não endereço de Uint)",n);
+    }
     #[test]
     fn s148_escalas_exatas_historicas(){
         let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
