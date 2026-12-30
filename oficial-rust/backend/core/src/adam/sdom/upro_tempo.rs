@@ -24,10 +24,15 @@ fn limites(qs:&[u128],bits:u32,num:u128,den:u128)->Option<(u128,u128)>{
 /// Retorna indeterminado se os limites não bastam para provar o fs exato.
 pub fn atraso_ramo(r:&RamoGeometricoCandidato)->Result<AtrasoCertificado,ErroTempoUpro>{
     let qs:Vec<_>=r.trechos().iter().map(|t|t.distancia().quadrado_pm2()).collect();
-    let (num,den)=VelocidadeLimite::CONDUCAO_UPRO.razao_pm_fs();
+    atraso_por_quadrados(&qs,VelocidadeLimite::CONDUCAO_UPRO)
+}
+/// Mesma régua cumulativa, velocidade explicitamente selecionada
+/// pelo mecanismo. Não misturar condução e crescimento na chamada.
+pub(crate) fn atraso_por_quadrados(qs:&[u128],velocidade:VelocidadeLimite)->Result<AtrasoCertificado,ErroTempoUpro>{
+    let (num,den)=velocidade.razao_pm_fs();
     let mut algum=false;
     for b in [0,8,16,24,32,48,64]{
-        if let Some((lo,hi))=limites(&qs,b,u128::from(num),u128::from(den)){
+        if let Some((lo,hi))=limites(qs,b,u128::from(num),u128::from(den)){
             algum=true;
             if lo==hi{return Ok(AtrasoCertificado{duracao:Duracao::de_femtossegundos(lo),precisao_bits:b});}
         }
