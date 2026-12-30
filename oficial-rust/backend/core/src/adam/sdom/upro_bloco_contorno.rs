@@ -36,7 +36,7 @@ fn persistencia(f:&FormaUstr,w:Voxel,d:DirecaoLocal,max:u64)->Result<u64,ErroBlo
 /// no próximo quantum. Retorna número de passos seguros (>=1)
 /// ou zero se nem o primeiro cilindro está certificado.
 pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64)->Result<u64,ErroBlocoLocal>{
-    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,false,false)
+    bloco_com_testemunha(m,lado,p,preferencia,atual,max,max_caixas,true,true)
 }
 fn bloco_com_testemunha(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],atual:DirecaoLocal,max:u64,max_caixas:u64,usar_2d:bool,usar_ortogonal:bool)->Result<u64,ErroBlocoLocal>{
     if max==0||max>1_000_000{return Err(ErroBlocoLocal::Limite);}
@@ -166,7 +166,7 @@ mod tests{
         let a=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,false,false).unwrap();
         let b=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,true,true).unwrap();
         let ch=ChaveEmpate{semente:0x53444f4d,upro:1976,ramo:0,decisao:1};let mut conferidos=0;
-        for i in 0..b.min(128){let q=d.ponto(p,i).unwrap();
+        for i in 0..b.min(1024){let q=d.ponto(p,i).unwrap();
             let r=escolher_ou_manter([0,-1,0],ch,Some(d),|c|{
                 let v=c.ponto(q,1).map_err(ErroDirecao::Avanco)?;
                 let g=guardar_passo_primitivo_2d(&ix,lado,q,v,100_000).map_err(ErroDirecao::Ustr)?.0;
