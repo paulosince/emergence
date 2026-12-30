@@ -25,6 +25,39 @@ impl PecaUniverso{
         match self{Self::Arco(a)=>Ok(a.certificar_prefixo(t,bits).map_err(|_|ErroPeca::Geometria)?.map(PrefixoPeca::Arco)),
             Self::Reta(a)=>Ok(a.certificar_prefixo(t,bits).map_err(|_|ErroPeca::Geometria)?.map(PrefixoPeca::Reta))}
     }
+    /// S315. Separação física em um plano normal à tangente
+    /// da junção ao fim de self. Se n·T=a>0 e rκ<1, os dois
+    /// extremos n·c±r√(1-a²) da projeção de cada disco são
+    /// estritamente crescentes: |d(radial)/ds|≤rκa<a.
+    /// Consequência: self atrás do plano, nova matéria de b à
+    /// frente. A prova usa todas as peças entre ambos, não dono
+    /// ou proximidade de índices. Quadros diferentes ficam para
+    /// a guarda geral; a condição suficiente NÃO é teste de colisão.
+    pub fn separacao_por_plano(&self,b:&Self,bits:u32)->Result<bool,ErroPeca>{
+        use super::upro_arco_certificado::{certificar_arco,ValidadeRaio};
+        use rug::Rational;
+        let (i,u,r,e)=self.identidade();let (j,v,s,f)=b.identidade();
+        if i==j||u!=v||r!=s||e!=f||self.fim()?>b.inicio()?{return Ok(false);}
+        let fim=self.trajeto_ao_fim()?;if !fim.prefixo_exato_de(b.prefixo()){return Ok(false);}
+        let traj=b.trajeto_ao_fim()?;
+        let Some(ultimo)=fim.passos().last()else{return Ok(false);};
+        let n=ultimo.quadro.tangente(traj.escala(),ultimo.k1).map_err(|_|ErroPeca::Geometria)?;
+        let start=self.prefixo().passos().len();
+        if start>=traj.passos().len(){return Ok(false);}
+        for p in &traj.passos()[start..]{
+            // Todos os ângulos interiores ficam entre os extremos
+            // no mesmo setor [0, π/2], logo mínimo de n·T ocorre
+            // num extremo. Não inferir de k se quadro muda.
+            if p.quadro!=ultimo.quadro{return Ok(false);}
+            for k in [p.k0,p.k1]{
+                let t=p.quadro.tangente(traj.escala(),k).map_err(|_|ErroPeca::Geometria)?;
+                let a=(0..3).fold(Rational::from(0),|z,h|z+Rational::from(&n[h]*&t[h]));
+                if a<=0{return Ok(false);}
+            }
+            if p.k0!=p.k1&&certificar_arco(traj.escala(),p.k0,p.k1,traj.espessura(),bits).map_err(|_|ErroPeca::Geometria)?.raiz!=ValidadeRaio::Livre{return Ok(false);}
+        }
+        Ok(true)
+    }
     pub fn precede_por_juncao(&self,b:&Self)->Result<bool,ErroPeca>{
         let (i,u,r,e)=self.identidade();let (j,v,s,f)=b.identidade();
         Ok(i!=j&&u==v&&r==s&&e==f&&self.fim()?==b.inicio()?&&self.trajeto_ao_fim()?==*b.prefixo())
@@ -59,7 +92,7 @@ where F:Fn(Voxel,Voxel)->Result<MateriaArco,ErroPeca>{
     Ok((if inc{GuardaCurva::Indeterminada}else{GuardaCurva::Livre},n))
 }
 pub fn contra_peca(a:&PecaUniverso,b:&PecaUniverso,t:Instante,bits:u32,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
-    if b.fim()?<=t&&b.precede_por_juncao(a)?{return Ok((GuardaCurva::Livre,0));}
+    if b.fim()?<=t&&b.separacao_por_plano(a,bits)?{return Ok((GuardaCurva::Livre,0));}
     let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
@@ -102,6 +135,33 @@ mod tests{
     use super::*;
     use super::super::{upro_geometria::Espessura,upro_tateamento::EscalaAngular,upro_pose_curva::QuadroCurvo,
         malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+    #[test]
+    fn s315_separacao_nao_adjacente_sem_excecao_de_dono(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let t=Instante::de_femtossegundos(1);
+        let traj=TrajetoAnalitico::novo(Voxel::novo(0,0,0),esc,e);
+        let a=PecaUniverso::nova(15,1495,0,t,traj.clone(),PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        let b=PecaUniverso::nova(16,1495,0,t,a.trajeto_ao_fim().unwrap(),PassoPose{quadro:q.clone(),k0:1,k1:2,pm:1}).unwrap();
+        let c=PecaUniverso::nova(17,1495,0,t,b.trajeto_ao_fim().unwrap(),PassoPose{quadro:q.clone(),k0:2,k1:3,pm:1}).unwrap();
+        assert!(!a.precede_por_juncao(&c).unwrap());
+        for bits in [96,192]{
+            assert!(a.separacao_por_plano(&c,bits).unwrap());
+            assert_eq!(contra_peca(&c,&a,c.fim().unwrap(),bits,1).unwrap(),(GuardaCurva::Livre,0));
+        }
+        // Mesmo dono/época, corpo duplicado não contém o prefixo
+        // físico; guarda geral continua obrigatória e acha colisão.
+        let d=PecaUniverso::nova(18,1495,0,t,traj,PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        assert!(!a.separacao_por_plano(&d,128).unwrap());
+        assert!(matches!(contra_peca(&d,&a,a.fim().unwrap(),128,10000).unwrap().0,GuardaCurva::Colisao{..}));
+        // Mudança legítima do plano na tangente comum: certificado
+        // restrito deve declinar (não falso livre, nem falso colisão).
+        let r=QuadroCurvo::de_eixos([[1,0,0],[0,0,1],[0,1,0]]).unwrap();
+        let back=PecaUniverso::nova(19,1495,0,t,a.trajeto_ao_fim().unwrap(),PassoPose{quadro:q,k0:1,k1:0,pm:1}).unwrap();
+        let z=PecaUniverso::nova(20,1495,0,t,back.trajeto_ao_fim().unwrap(),PassoPose{quadro:r,k0:0,k1:1,pm:1}).unwrap();
+        assert!(!a.separacao_por_plano(&z,128).unwrap());
+        println!("S315 separação não adjacente certificada, duplicata colidiu e mudança de plano declinada");
+    }
     #[test]
     fn s313_pecas_mistas_pose_real(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();

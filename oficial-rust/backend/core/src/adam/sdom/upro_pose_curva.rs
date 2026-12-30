@@ -82,6 +82,9 @@ impl TrajetoAnalitico{
         self.total=self.total.checked_add(u128::from(p.pm)).ok_or(ErroPose::Capacidade)?;
         self.passos.push(p);Ok(())
     }
+    pub fn prefixo_exato_de(&self,b:&Self)->bool{
+        self.origem==b.origem&&self.esc==b.esc&&self.esp==b.esp&&b.passos.starts_with(&self.passos)
+    }
     pub fn comprimento_pm(&self)->u128{self.total}
     pub fn escala(&self)->EscalaAngular{self.esc}
     pub fn espessura(&self)->Espessura{self.esp}
