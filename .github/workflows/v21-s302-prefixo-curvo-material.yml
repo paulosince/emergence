@@ -32,3 +32,5 @@ jobs:
         with:
           name: evidencias-s302
           path: evidencias-s302
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.

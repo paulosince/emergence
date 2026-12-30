@@ -153,7 +153,7 @@ mod tests{
         use MateriaArco::*;
         for p in [[0,0,0],[0,-400000,0],[0,400000,0],[0,400001,0],[-1,0,0]]{
             let a=materia_prefixo(esc,0,1,e,p,0,total,96).unwrap();
-            let b=materia_prefixo(esc,0,1,e,p,total,192).unwrap();
+            let b=materia_prefixo(esc,0,1,e,p,total,total,192).unwrap();
             assert_eq!(a,b);assert_eq!(a,if p[0]==0&&p[1].abs()<=400000{Dentro}else{Fora});
         }
         let p=[1,-100000,0];
