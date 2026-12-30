@@ -24,7 +24,7 @@ pub enum ErroRecepcao { ForaDeOrdem }
 
 /// Pertence a UMA Ustr. Sem estado global de visitados nem prazo de esquecimento
 /// arbitrário: remoção exige regra explícita de término do sinal e persistência.
-#[derive(Default,Debug)]
+#[derive(Default,Debug,Clone)]
 pub struct Encaminhamentos {
     vistos: BTreeMap<Sinal, Instante>,
     ultimo: Option<Instante>,
