@@ -34,3 +34,5 @@ jobs:
           path: evidencias-s238
 
 # Reexecução após corrigir lifetime no leitor estático.
+
+# Reexecução com os três limites superiores concretos S236.
