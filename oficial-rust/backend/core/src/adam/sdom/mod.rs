@@ -38,3 +38,6 @@ pub mod ustr_lacuna;
 
 /// S112: forma candidata com prolongamentos livres e rearranjo identificado.
 pub mod ustr_morfologia;
+
+/// S113: consulta material de formas candidatas gerais e conflitos explícitos.
+pub mod ustr_mapa_formas;
