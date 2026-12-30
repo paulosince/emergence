@@ -107,6 +107,52 @@ pub fn contra_peca(a:&PecaUniverso,b:&PecaUniverso,t:Instante,bits:u32,max:u64)-
     let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
 }
+/// S322: encontro de matéria nova simultânea em prefixos
+/// temporais. A interseção é monótona porque as peças acumulam
+/// voxels, não transladam matéria já constituída. Localizar o
+/// primeiro quantum de interpenetração por provas de ambos os
+/// lados. NÃO resolve competição por ordem de ID nem autoriza
+/// publicar o quantum de colisão.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ConflitoTemporal{LivreAte(Instante),Colisao{primeiro:Instante,voxel:Voxel},Refinar{inicio:Instante,fim:Instante}}
+pub fn primeiro_conflito(a:&PecaUniverso,b:&PecaUniverso,fim:Instante,max:u64)->Result<ConflitoTemporal,ErroPeca>{
+    let inicio=a.inicio()?.max(b.inicio()?);
+    if fim<inicio{return Ok(ConflitoTemporal::LivreAte(fim));}
+    let prova=|t:Instante|->Result<GuardaCurva,ErroPeca>{
+        for bits in [96,192,384]{
+            let x=contra_peca(a,b,t,bits,max)?.0;let y=contra_peca(b,a,t,bits,max)?.0;
+            if matches!(x,GuardaCurva::Colisao{..}){return Ok(x);}
+            if matches!(y,GuardaCurva::Colisao{..}){return Ok(y);}
+            if x==GuardaCurva::Livre&&y==GuardaCurva::Livre{return Ok(GuardaCurva::Livre);}
+        }
+        Ok(GuardaCurva::Indeterminada)
+    };
+    let mut w=match prova(fim)?{
+        GuardaCurva::Livre=>return Ok(ConflitoTemporal::LivreAte(fim)),
+        GuardaCurva::Indeterminada=>return Ok(ConflitoTemporal::Refinar{inicio,fim}),
+        GuardaCurva::Colisao{voxel}=>voxel
+    };
+    let(mut l,mut h)=(inicio.femtossegundos(),fim.femtossegundos());
+    // Antes do início comum, uma das peças ainda não existe;
+    // no início pode haver contato de uma ponta já crescida com
+    // disco inicial de outra: consultar o limite inclusivo.
+    while l<h{
+        let m=l+(h-l)/2;let t=Instante::de_femtossegundos(m);
+        match prova(t)?{
+            GuardaCurva::Livre=>l=m+1,
+            GuardaCurva::Colisao{voxel}=>{h=m;w=voxel;},
+            GuardaCurva::Indeterminada=>return Ok(ConflitoTemporal::Refinar{inicio:Instante::de_femtossegundos(l),fim:Instante::de_femtossegundos(h)})
+        }
+    }
+    let primeiro=Instante::de_femtossegundos(l);
+    // O último testemunho deve ser desse quantum; não reutilizar
+    // voxel de um futuro que só depois passou a ocupar.
+    match prova(primeiro)?{
+        GuardaCurva::Colisao{voxel}=>Ok(ConflitoTemporal::Colisao{primeiro,voxel}),
+        GuardaCurva::Indeterminada=>Ok(ConflitoTemporal::Refinar{inicio:primeiro,fim:primeiro}),
+        _=>{let _=w;Err(ErroPeca::Geometria)}
+    }
+}
 pub fn contra_cilindro(a:&PrefixoPeca,b:TrechoUpro,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
     let c=b.caixa_material().map_err(|_|ErroPeca::Geometria)?;
     buscar(a,(c.min(),c.max()),max,|l,h|{
@@ -145,6 +191,22 @@ mod tests{
     use super::*;
     use super::super::{upro_geometria::Espessura,upro_tateamento::EscalaAngular,upro_pose_curva::QuadroCurvo,
         malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+    #[test]
+    fn s322_conflito_simultaneo_em_dois_prefixos(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let r=QuadroCurvo::de_eixos([[-1,0,0],[0,1,0],[0,0,1]]).unwrap();let t=Instante::de_femtossegundos(100);
+        let a=PecaUniverso::nova(1,10,0,t,TrajetoAnalitico::novo(v(0,0,0),esc,e),PassoPose{quadro:q,k0:0,k1:1,pm:1}).unwrap();
+        let b=PecaUniverso::nova(2,11,0,t,TrajetoAnalitico::novo(v(2,0,0),esc,e),PassoPose{quadro:r,k0:0,k1:0,pm:1}).unwrap();
+        let f=a.fim().unwrap();let anterior=Instante::de_femtossegundos(f.femtossegundos()-1);
+        assert_eq!(primeiro_conflito(&a,&b,anterior,100000).unwrap(),ConflitoTemporal::LivreAte(anterior));
+        let c=primeiro_conflito(&a,&b,f,100000).unwrap();
+        let ConflitoTemporal::Colisao{primeiro,voxel}=c else{panic!("{c:?}")};assert_eq!(primeiro,f);
+        let p=a.certificar(f,192).unwrap().unwrap();let q=b.certificar(f,192).unwrap().unwrap();
+        assert_eq!(p.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert_eq!(q.material_novo(voxel).unwrap(),MateriaArco::Dentro);
+        let d=primeiro_conflito(&b,&a,f,100000).unwrap();assert!(matches!(d,ConflitoTemporal::Colisao{primeiro,..} if primeiro==f));
+        println!("S322 conflito simultâneo {} fs, anterior livre, os dois IDs reavaliam; voxel {:?}",primeiro.femtossegundos(),voxel);
+    }
     #[test]
     fn s321_tateamento_retorna_direcao_com_corpo_real(){
         use super::super::{upro_tateamento::{Tateador,ResultadoSonda},upro_direcao_local::Permissao,upro_arco_certificado::teto_curvatura};
