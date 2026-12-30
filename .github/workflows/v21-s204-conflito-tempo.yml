@@ -1,0 +1,28 @@
+name: V21 S204 colisão causal de avanços simultâneos
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s204-conflito-tempo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s204:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prova do primeiro quantum de colisão
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s204
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s204 -- --nocapture | tee evidencias-s204/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s204 -- --nocapture | tee evidencias-s204/debug.log
+          diff <(grep '^S204' evidencias-s204/release.log) <(grep '^S204' evidencias-s204/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s204
+          path: evidencias-s204
