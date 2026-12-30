@@ -1,0 +1,107 @@
+//! S218: busca do centro material livre mais próximo da mediadora,
+//! dentro da região RIL efetivamente observada. Não predefine Uint.
+//! Busca inteira por caixas ordenadas pela menor distância geométrica
+//! possível. Testemunho de voxel ocupado pode excluir TODOS os
+//! centros de uma caixa se suas esferas o incluírem. Candidato
+//! encontrado sem provar que não há mais próximo é PENDENTE.
+use std::{cmp::Reverse,collections::BinaryHeap};
+use crate::{Voxel,espaco::influencia::Caixa,adam::transducao::transdutor_candidato::UtrdAuditiva};
+use super::{uint_volume_regional::{consultar,ConsultaRegional,ErroVolumeRegional,OwnerCentro,VolumeUpro},ustr_volume_uint::VolumeCandidato,
+    malha_snapshot_indice::MalhaRegionalIndexada,upro_material_dinamico::MaterialUprosCandidato,
+    uint_material_candidato::{SomaUintCandidata,comparar,Par},ril_campo::{CampoRilCandidato,CelulaRil,ErroCarta},parametros::UINT_DIAMETRO_PM};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroPesquisaVolume{Capacidade,Carta(ErroCarta),Volume(ErroVolumeRegional)}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum AvaliacaoCentro{Livre{owner:u64},Ocupado{voxel:Voxel},Indeterminado}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct CentroLivre{pub centro:Voxel,pub owner:u64,pub distancia2_pm:u128}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct ResultadoPesquisaVolume{pub mais_proximos:Vec<CentroLivre>,pub exato:bool,pub caixas:u64,pub menor_pendente:Option<u128>}
+fn xyz(x:Voxel)->[i64;3]{[x.x,x.y,x.z]}
+fn v(x:[i64;3])->Voxel{Voxel::novo(x[0],x[1],x[2])}
+fn dist2(a:Voxel,b:Voxel)->Result<u128,ErroPesquisaVolume>{
+    xyz(a).into_iter().zip(xyz(b)).try_fold(0u128,|s,(a,b)|s.checked_add(u128::from(a.abs_diff(b)).pow(2)).ok_or(ErroPesquisaVolume::Capacidade))
+}
+fn vizinho(o:Voxel,l:[i64;3],h:[i64;3])->Voxel{let n=xyz(o);v(std::array::from_fn(|i|n[i].clamp(l[i],h[i])))}
+fn exclui_por_voxel(l:[i64;3],h:[i64;3],w:Voxel,r:u64)->bool{
+    let a=xyz(w);let d=std::array::from_fn::<_,3,_>(|i|a[i].abs_diff(l[i]).max(a[i].abs_diff(h[i])));
+    d.iter().all(|&x|x<=r)&&d.into_iter().map(|x|u128::from(x).pow(2)).sum::<u128>()<=u128::from(r).pow(2)
+}
+/// 'pode' é predicado conservador de região; 'dentro' é classificador
+/// exato de ponto. 'material' deve incluir todos os tipos de unidade
+/// presentes no instante. Raio é parâmetro do corpo, não do índice.
+pub fn buscar<F,G,H>(origem:Voxel,dominio:Caixa,r:u64,limite:u64,mut pode:F,mut dentro:G,mut material:H)->Result<ResultadoPesquisaVolume,ErroPesquisaVolume>
+where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<bool,ErroPesquisaVolume>,H:FnMut(Voxel)->Result<AvaliacaoCentro,ErroPesquisaVolume>{
+    let l=xyz(dominio.min());let h=xyz(dominio.max());let mut fila=BinaryHeap::new();
+    fila.push(Reverse((dist2(origem,vizinho(origem,l,h))?,l,h)));
+    let(mut melhor,mut mais,mut pendente,mut caixas)=(None::<u128>,Vec::new(),None::<u128>,0u64);
+    while let Some(Reverse((d,l,h)))=fila.pop(){
+        if melhor.is_some_and(|x|d>x){break;}
+        if caixas>=limite{pendente=Some(pendente.map_or(d,|x|x.min(d)));break;}caixas+=1;
+        let c=Caixa::nova(v(l),v(h)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        if !pode(c)?{continue;}
+        let q=vizinho(origem,l,h);
+        if dentro(q)?{
+            match material(q)?{
+                AvaliacaoCentro::Livre{owner}=>{
+                    if melhor.is_none_or(|x|d<x){melhor=Some(d);mais.clear();}
+                    mais.push(CentroLivre{centro:q,owner,distancia2_pm:d});
+                    // q é o único minimizador inteiro desta caixa:
+                    // outros centros da mesma caixa são estritamente mais longe.
+                    continue;
+                },
+                AvaliacaoCentro::Ocupado{voxel}=>{if exclui_por_voxel(l,h,voxel,r){continue;}},
+                AvaliacaoCentro::Indeterminado=>{if l==h{pendente=Some(pendente.map_or(d,|x|x.min(d)));continue;}},
+            }
+        }
+        if l==h{continue;}
+        let k=(0..3).max_by_key(|&i|h[i].abs_diff(l[i])).unwrap();
+        let m=i64::try_from(i128::from(l[k])+i128::from(h[k].abs_diff(l[k])/2)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let(mut h1,mut l2)=(h,l);h1[k]=m;l2[k]=m+1;
+        for (l,h) in [(l,h1),(l2,h)]{
+            let d=dist2(origem,vizinho(origem,l,h))?;
+            if melhor.is_none_or(|m|d<=m){fila.push(Reverse((d,l,h)));}
+        }
+    }
+    mais.sort_unstable_by_key(|x|xyz(x.centro));mais.dedup();
+    let exato=pendente.is_none_or(|p|melhor.is_some_and(|m|p>m));
+    Ok(ResultadoPesquisaVolume{mais_proximos:mais,exato,caixas,menor_pendente:pendente})
+}
+fn avaliar(c:ConsultaRegional,centro:Voxel,uints:&[SomaUintCandidata])->AvaliacaoCentro{
+    if let VolumeCandidato::ColisaoCertificada{voxel,..}=c.ustr{return AvaliacaoCentro::Ocupado{voxel};}
+    if let VolumeUpro::Colisao{voxel,..}=c.upro{return AvaliacaoCentro::Ocupado{voxel};}
+    let mut inc=false;
+    for u in uints{match comparar(centro,u.centro){Par::Colisao(voxel)=>return AvaliacaoCentro::Ocupado{voxel},Par::Indeterminado=>inc=true,Par::Livre=>{}}}
+    if inc||c.ustr!=VolumeCandidato::LivreQuantoAsUstrsCandidatas||c.upro!=VolumeUpro::LivreQuantoUpros{return AvaliacaoCentro::Indeterminado;}
+    match c.owner{OwnerCentro::Unico{ustr}=>AvaliacaoCentro::Livre{owner:ustr},_=>AvaliacaoCentro::Indeterminado}
+}
+pub fn pesquisar_ril(m:&MalhaRegionalIndexada,upros:&MaterialUprosCandidato,uints:&[SomaUintCandidata],lado:UtrdAuditiva,mediadora:u64,campo:&CampoRilCandidato,celula:CelulaRil,limite:u64,max_caixas_material:u64)->Result<ResultadoPesquisaVolume,ErroPesquisaVolume>{
+    let origem=m.snapshot().centro(mediadora).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let Some(dominio)=campo.caixa_celula(celula).map_err(ErroPesquisaVolume::Carta)?else{return Ok(ResultadoPesquisaVolume{mais_proximos:vec![],exato:true,caixas:0,menor_pendente:None});};
+    buscar(origem,dominio,(UINT_DIAMETRO_PM/2) as u64,limite,
+        |b|campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta),
+        |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
+        |p|Ok(avaliar(consultar(m,upros,lado,p,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,uints)))
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]
+    fn s218_busca_exata_contra_varredura_sem_eixo_privilegiado(){
+        let o=Voxel::novo(0,0,0);let r=3;let dominio=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();
+        let bloqueados=[o,Voxel::novo(0,0,3),Voxel::novo(0,0,-3)];
+        let mat=|p:Voxel|->Result<AvaliacaoCentro,ErroPesquisaVolume>{
+            for w in bloqueados{if dist2(p,w)?<=u128::from(r).pow(2){return Ok(AvaliacaoCentro::Ocupado{voxel:w});}}
+            Ok(AvaliacaoCentro::Livre{owner:1})
+        };
+        let x=buscar(o,dominio,r,10000,|_|Ok(true),|_|Ok(true),mat).unwrap();assert!(x.exato);
+        let mut b=vec![];
+        for x in -5..=5{for y in -5..=5{for z in -5..=5{let p=Voxel::novo(x,y,z);if let AvaliacaoCentro::Livre{owner}=mat(p).unwrap(){b.push(CentroLivre{centro:p,owner,distancia2_pm:dist2(o,p).unwrap()});}}}}
+        let menor=b.iter().map(|x|x.distancia2_pm).min().unwrap();b.retain(|x|x.distancia2_pm==menor);b.sort_unstable_by_key(|x|xyz(x.centro));assert_eq!(x.mais_proximos,b);
+        let y=buscar(o,dominio,r,1,|_|Ok(true),|_|Ok(true),mat).unwrap();assert!(!y.exato);
+        // Uma posição indecidida mais próxima não pode ser ignorada
+        // para declarar uma candidata mais distante a "mais próxima".
+        let z=buscar(o,dominio,r,10000,|_|Ok(true),|_|Ok(true),|p|if p==o{Ok(AvaliacaoCentro::Indeterminado)}else{Ok(AvaliacaoCentro::Livre{owner:1})}).unwrap();assert!(!z.exato);
+        println!("S218 {} centros mais próximos empatados, caixa exclui por voxel real, orçamento ou indeterminação não autoriza nascimento",b.len());
+    }
+}
