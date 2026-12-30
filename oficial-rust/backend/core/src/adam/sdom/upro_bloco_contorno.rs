@@ -69,10 +69,12 @@ pub fn bloco_ustr_estatico(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,pr
 /// inicial. O crescimento é cumulativo na norma geométrica; comprimir
 /// apenas a régua das direções 1/sqrt(2)/sqrt(3), manter a geometria
 /// traçada e a mesma fonte. Sem outros Upros/Uint, não é o motor final.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum MotivoPendente{OrcamentoDeBlocos,SemPassoLocal,DirecaoIndeterminada,BlocoSemProva}
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum ContornoObservado{
     Encontro{instante:crate::Instante,voxel:Voxel,passos:u64,blocos:u64,mudancas:u64,pontos:Vec<Voxel>},
-    Pendente{passos:u64,blocos:u64,mudancas:u64,voxel:Voxel},
+    Pendente{passos:u64,blocos:u64,mudancas:u64,voxel:Voxel,motivo:MotivoPendente},
 }
 fn qs_contagem(n:[u64;3])->Vec<u128>{
     n.into_iter().enumerate().filter(|(_,x)|*x>0).map(|(i,x)|u128::from(x).pow(2)*(i as u128+1)).collect()
@@ -87,13 +89,14 @@ pub(crate) fn observar_contorno(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,saida
     let mut pontos=vec![saida,p];let mut n=[ultimo_axial,0,0];let mut atual=Some(d);
     let (mut total,mut blocos,mut mudancas)=(0u64,0u64,0u64);
     let u=MaterialUprosCandidato::novo(25_000_000,1000).map_err(|_|ErroBlocoLocal::Limite)?;
+    let mut motivo=MotivoPendente::OrcamentoDeBlocos;
     for _ in 0..max_blocos{
         let x=escolher_material_ou_manter(m,&u,lado,p,[0,i64::from(sg),0],chave,atual,100_000).map_err(ErroBlocoLocal::Direcao)?;
-        let EscolhaDirecao::Escolhida{direcao,..}=x else{break;};
+        let direcao=match x{EscolhaDirecao::Escolhida{direcao,..}=>direcao,EscolhaDirecao::SemPassoLocal=>{motivo=MotivoPendente::SemPassoLocal;break;},EscolhaDirecao::Indeterminada=>{motivo=MotivoPendente::DirecaoIndeterminada;break;}};
         if atual!=Some(direcao){mudancas+=1;chave.decisao=chave.decisao.checked_add(1).ok_or(ErroBlocoLocal::Limite)?;}
         atual=Some(direcao);
         let k=bloco_ustr_estatico(m,lado,p,[0,i64::from(sg),0],direcao,1_000_000,100_000)?;
-        if k==0{break;}
+        if k==0{motivo=MotivoPendente::BlocoSemProva;break;}
         let qs=qs_contagem(n);
         let av=AvancoLocalGuardado::novo(p,direcao,k,epoca,LimitesComprimento::novo(&qs),conducao_cpro.com_prefixo(&qs),FS_PM_BASAL).map_err(ErroBlocoLocal::Avanco)?;
         match av.encontro(fonte).map_err(ErroBlocoLocal::Avanco)?{
@@ -108,7 +111,7 @@ pub(crate) fn observar_contorno(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,saida
             }
         }
     }
-    Ok(ContornoObservado::Pendente{passos:total,blocos,mudancas,voxel:p})
+    Ok(ContornoObservado::Pendente{passos:total,blocos,mudancas,voxel:p,motivo})
 }
 #[cfg(test)]
 mod tests{
