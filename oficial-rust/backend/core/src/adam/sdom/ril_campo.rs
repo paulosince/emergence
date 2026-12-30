@@ -11,7 +11,7 @@ pub struct CelulaRil{pub r:u8,pub i:u8,pub l:u8}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroCarta{Formato,Capacidade,Nucleo(ErroNucleo)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum RegiaoRelacional{Ril(CelulaRil),SemIntervalo,IntervaloForaCalibracao,LagForaCalibracao,MesmaOrigem}
+pub enum RegiaoRelacional{Ril(CelulaRil),SemIntervalo,IntervaloForaCalibracao,LagForaCalibracao,FaixaForaCalibracao,MesmaOrigem}
 #[derive(Clone,Debug)]
 pub struct EscalasRil{i:[u64;65],l:[i64;65]}
 impl EscalasRil{
@@ -20,7 +20,7 @@ impl EscalasRil{
         let i=std::array::from_fn(|j|u64::from_le_bytes(b[8+j*8..16+j*8].try_into().unwrap()));
         let l=std::array::from_fn(|j|i64::from_le_bytes(b[8+65*8+j*8..16+65*8+j*8].try_into().unwrap()));
         if i[0]!=200_000_000_000||i[64]!=40_000_000_000_000||l[0]!=-1_000_000_000_000||l[64]!=1_000_000_000_000
-            ||i.windows(2).any(|x|x[0]>=x[1])||l.windows(2).any(|x|x[1]-x[0]!=31_250_000_000){return Err(ErroCarta::Formato);}
+            ||i.windows(2).any(|x|x[0]>=x[1])||l.windows(2).any(|x|x[1].checked_sub(x[0])!=Some(31_250_000_000)){return Err(ErroCarta::Formato);}
         Ok(Self{i,l})
     }
     pub fn intervalo(&self,fs:u128)->Option<u8>{
@@ -39,6 +39,7 @@ impl EscalasRil{
     /// não se cria uma Uint por par nem se seleciona vizinho futuro.
     pub fn projetar(&self,a:&MedidaRil,b:&MedidaRil)->RegiaoRelacional{
         if a.origem==b.origem{return RegiaoRelacional::MesmaOrigem;}
+        if a.origem.faixa>=64||b.origem.faixa>=64{return RegiaoRelacional::FaixaForaCalibracao;}
         let Some(i)=a.i_fonte else{return RegiaoRelacional::SemIntervalo;};
         let Some(i)=self.intervalo(i.femtossegundos())else{return RegiaoRelacional::IntervaloForaCalibracao;};
         // offsets do grupo inteiro, ambos não negativos, diferença
@@ -67,6 +68,8 @@ pub enum EncaixeRil{
 struct LimitesCampo{i:[i64;65],rl:[i64;65],i_max:i64,rl_max:i64}
 #[derive(Clone,Debug)]
 pub struct CampoRilCandidato{nucleo:NucleoCoclearCandidato,limites:LimitesCampo,pub modo:EncaixeRil}
+#[derive(Debug)]
+pub struct CompatibilidadeGrupoRil<'a>{pub local:CelulaRil,pub grupo:&'a GrupoLocalMedido,pub relacoes:Vec<(&'a MedidaRil,&'a MedidaRil)>}
 impl CampoRilCandidato{
     pub fn ler(nucleo:NucleoCoclearCandidato,bytes:&[u8],modo:EncaixeRil)->Result<Self,ErroCarta>{
         if bytes.len()!=8+2*(65*16+16)||&bytes[..8]!=b"V21RFG01"{return Err(ErroCarta::Formato);}
@@ -76,7 +79,7 @@ impl CampoRilCandidato{
         let i=std::array::from_fn(|j|get(j));let rl=std::array::from_fn(|j|get(65+j));
         let i_max=get(130);let rl_max=get(131);
         if i.windows(2).any(|x|x[0]>=x[1])||rl.windows(2).any(|x|x[0]>=x[1])
-            ||i[0]!=-i_max||rl[0]!=-rl_max||i[64]-i_max>1||rl[64]-rl_max>1{return Err(ErroCarta::Formato);}
+            ||i_max<=0||rl_max<=0||i[0]!=-i_max||rl[0]!=-rl_max||!matches!(i[64].checked_sub(i_max),Some(0|1))||!matches!(rl[64].checked_sub(rl_max),Some(0|1)){return Err(ErroCarta::Formato);}
         Ok(Self{nucleo,limites:LimitesCampo{i,rl,i_max,rl_max},modo})
     }
     fn bin(x:i128,e:&[i64;65],max:i64)->Option<u8>{
@@ -103,9 +106,10 @@ impl CampoRilCandidato{
     /// coordenada de destino nem busca por todo Sdom. O grupo continua
     /// indivisível para a regra constitutiva: resultado retém índices
     /// de ambas origens de cada relação compatível, sem fundi-las.
-    pub fn compatibilidades<'a>(&self,p:Voxel,g:&'a GrupoLocalMedido,esc:&'a EscalasRil)->Result<Vec<(&'a MedidaRil,&'a MedidaRil)>,ErroCarta>{
-        let Some(local)=self.localizar(p)?else{return Ok(vec![]);};
-        Ok(esc.relacoes(g).filter_map(|(a,b,r)|if r==RegiaoRelacional::Ril(local){Some((a,b))}else{None}).collect())
+    pub fn compatibilidades<'a>(&self,p:Voxel,g:&'a GrupoLocalMedido,esc:&'a EscalasRil)->Result<Option<CompatibilidadeGrupoRil<'a>>,ErroCarta>{
+        let Some(local)=self.localizar(p)?else{return Ok(None);};
+        let relacoes=esc.relacoes(g).filter_map(|(a,b,r)|if r==RegiaoRelacional::Ril(local){Some((a,b))}else{None}).collect();
+        Ok(Some(CompatibilidadeGrupoRil{local,grupo:g,relacoes}))
     }
 }
 #[cfg(test)]
