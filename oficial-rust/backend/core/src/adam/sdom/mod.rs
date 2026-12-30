@@ -17,3 +17,6 @@ pub mod ustr_semeadura;
 
 /// S-101: certificado candidato dos 14 prolongamentos; não autoriza ligação.
 pub mod ustr_prolongamentos;
+
+/// S102: testemunhos discretos candidatos, sem escolher política de interface.
+pub mod ustr_contato_voxel;
