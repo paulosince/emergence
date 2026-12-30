@@ -32,6 +32,7 @@ pub enum GruposInvariantes{Provados(Vec<Vec<IdentidadeMarca>>),Refinar(Vec<Ident
 /// Não prova atraso de circuito, interação material, aceite ou disparo.
 /// Nenhuma MarcaLocal com instante inventado é produzida.
 pub fn provar_grupos(marcas:&[MarcaIntervalar],agora:IntervaloInstante,borda:BordaJanelaFonte)->Result<GruposInvariantes,ErroIntervalo>{
+    if agora.minimo>agora.maximo{return Err(ErroIntervalo::Ordem);}
     let mut ids=std::collections::BTreeSet::new();let(mut v,mut inc)=(vec![],vec![]);
     for &m in marcas{
         if !ids.insert(m.id){return Err(ErroIntervalo::Identidade);}
@@ -52,10 +53,84 @@ pub fn provar_grupos(marcas:&[MarcaIntervalar],agora:IntervaloInstante,borda:Bor
     }
     Ok(GruposInvariantes::Provados(out))
 }
+
+/// S248: prova APENAS da compatibilidade regional RIL, com presença
+/// e predecessora de fonte invariantes no registro local. Permanecem
+/// indeterminados os próprios instantes, atrasos, integração, aceites
+/// e efeitos de crescimento. Não chamar isso de equivalência do Sdom.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub enum CompatibilidadesInvariantes{
+    Provadas(Vec<Vec<(IdentidadeMarca,IdentidadeMarca)>>),
+    Refinar(Vec<IdentidadeMarca>)
+}
+pub fn provar_compatibilidades(marcas:&[MarcaIntervalar],agora:IntervaloInstante,borda:BordaJanelaFonte,
+    local:super::super::sdom::ril_campo::CelulaRil,esc:&super::super::sdom::ril_campo::EscalasRil)->Result<CompatibilidadesInvariantes,ErroIntervalo>{
+    use super::grupos_locais::OrigemPcrt;
+    use super::super::sdom::ril_campo::RegiaoRelacional;
+    let g=match provar_grupos(marcas,agora,borda)?{
+        GruposInvariantes::Refinar(ids)=>return Ok(CompatibilidadesInvariantes::Refinar(ids)),
+        GruposInvariantes::Provados(g)=>g,
+    };
+    let m=marcas.iter().map(|m|(m.id,*m)).collect::<std::collections::BTreeMap<_,_>>();
+    let ativos=g.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>();
+    let mut out=vec![];
+    for grupo in g{
+        let mut relacoes=vec![];
+        for a in &grupo{
+            let OrigemPcrt::Utrd(oa)=a.origem else{continue;};
+            let i=if let Some(emissao)=a.emissao.checked_sub(1){
+                let anterior=IdentidadeMarca{emissao,..*a};
+                if ativos.contains(&anterior){
+                    let x=m[a].fonte.femtossegundos().checked_sub(m[&anterior].fonte.femtossegundos()).ok_or(ErroIntervalo::Causalidade)?;
+                    Some(crate::Duracao::de_femtossegundos(x))
+                }else{None}
+            }else{None};
+            for b in &grupo{
+                let OrigemPcrt::Utrd(ob)=b.origem else{continue;};
+                let (x,y)=(m[a].fonte.femtossegundos(),m[b].fonte.femtossegundos());
+                let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|d|-d)};
+                if esc.projetar_fontes(oa,ob,i,lag)==RegiaoRelacional::Ril(local){relacoes.push((*a,*b));}
+            }
+        }
+        out.push(relacoes);
+    }
+    Ok(CompatibilidadesInvariantes::Provadas(out))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s248_ril_invariante_nao_presume_chegadas_equivalentes(){
+        use crate::adam::{sdom::{ril_campo::{EscalasRil,RegiaoRelacional},ril_temporal::MedidaRil},transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let t=|us:u128|Instante::de_femtossegundos(us*1_000_000_000);
+        let i=|a,b|IntervaloInstante::novo(t(a),t(b)).unwrap();
+        let id=|ponto,emissao|IdentidadeMarca{origem:OrigemPcrt::Utrd(OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:32,ponto}),ramo:0,emissao};
+        let vs=[MarcaIntervalar{id:id(1,0),fonte:t(0),magnitude:1,chegou:i(300,321)},
+            MarcaIntervalar{id:id(1,1),fonte:t(500),magnitude:1,chegou:i(900,925)},
+            MarcaIntervalar{id:id(2,0),fonte:t(600),magnitude:1,chegou:i(840,1020)}];
+        let OrigemPcrt::Utrd(a)=vs[1].id.origem else{panic!()};
+        let OrigemPcrt::Utrd(b)=vs[2].id.origem else{panic!()};
+        let RegiaoRelacional::Ril(c)=esc.projetar_fontes(a,b,Some(crate::Duracao::de_femtossegundos(500_000_000_000)),Some(100_000_000_000))else{panic!()};
+        let CompatibilidadesInvariantes::Provadas(g)=provar_compatibilidades(&vs,i(1100,1200),BordaJanelaFonte::AteLimite,c,&esc).unwrap()else{panic!()};
+        assert!(g.iter().flatten().any(|&(a,b)|a==vs[1].id&&b==vs[2].id));
+        // Conferência independente usando o método normal de projeção,
+        // com todas escolhas de extremos possíveis dos instantes.
+        for k in 0..8{
+            let m=|j:usize|{let z=vs[j];let OrigemPcrt::Utrd(o)=z.id.origem else{panic!()};let chegada=if k&(1<<j)==0{z.chegou.minimo}else{z.chegou.maximo};
+                MedidaRil{origem:o,emissao:z.id.emissao,fonte:z.fonte,chegada,atraso:crate::Duracao::de_femtossegundos(chegada.femtossegundos()-z.fonte.femtossegundos()),
+                i_fonte:(j==1).then_some(crate::Duracao::de_femtossegundos(500_000_000_000)),i_chegada:None,
+                l_fonte:crate::Duracao::de_femtossegundos(z.fonte.femtossegundos()),l_chegada:crate::Duracao::de_femtossegundos(chegada.femtossegundos())}
+            };
+            let mut reais=vec![];for j in 0..3{for l in 0..3{if esc.projetar(&m(j),&m(l))==RegiaoRelacional::Ril(c){reais.push((vs[j].id,vs[l].id));}}}
+            assert_eq!(g,vec![reais]);
+        }
+        assert!(matches!(provar_compatibilidades(&vs,i(880,1000),BordaJanelaFonte::AteLimite,c,&esc).unwrap(),CompatibilidadesInvariantes::Refinar(_)));
+        println!("S248 região RIL invariante em 8 realizações com ordens de chegada diferentes; presença incerta exige refino");
+    }
     #[test]
     fn s241_arrival_bounds_nao_inventam_ordem_nem_marca(){
         let t=|ms:u128|Instante::de_femtossegundos(ms*1_000_000_000_000);

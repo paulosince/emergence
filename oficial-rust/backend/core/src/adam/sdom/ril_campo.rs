@@ -38,16 +38,21 @@ impl EscalasRil{
     /// dos ensaios). O conjunto de relações pertence ao grupo inteiro;
     /// não se cria uma Uint por par nem se seleciona vizinho futuro.
     pub fn projetar(&self,a:&MedidaRil,b:&MedidaRil)->RegiaoRelacional{
-        if a.origem==b.origem{return RegiaoRelacional::MesmaOrigem;}
-        if a.origem.faixa>=64||b.origem.faixa>=64{return RegiaoRelacional::FaixaForaCalibracao;}
-        let Some(i)=a.i_fonte else{return RegiaoRelacional::SemIntervalo;};
-        let Some(i)=self.intervalo(i.femtossegundos())else{return RegiaoRelacional::IntervaloForaCalibracao;};
-        // offsets do grupo inteiro, ambos não negativos, diferença
-        // assinada preserva L. Nenhuma hipótese de futuro/passo de par.
+        // L = b-a relativo à fonte do grupo; a subtração retém sinal.
         let x=a.l_fonte.femtossegundos();let y=b.l_fonte.femtossegundos();
         let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|d|-d)};
+        self.projetar_fontes(a.origem,b.origem,a.i_fonte,lag)
+    }
+    /// S248: dependências constitutivas desta carta RIL, explícitas:
+    /// origem, intervalo da própria fonte e lag entre fontes.
+    /// Não fabricar uma MedidaRil/chegada para consultar estes eixos.
+    pub fn projetar_fontes(&self,a:crate::adam::transducao::transdutor_candidato::OrigemTransdutiva,b:crate::adam::transducao::transdutor_candidato::OrigemTransdutiva,i_fonte:Option<crate::Duracao>,lag:Option<i128>)->RegiaoRelacional{
+        if a==b{return RegiaoRelacional::MesmaOrigem;}
+        if a.faixa>=64||b.faixa>=64{return RegiaoRelacional::FaixaForaCalibracao;}
+        let Some(i)=i_fonte else{return RegiaoRelacional::SemIntervalo;};
+        let Some(i)=self.intervalo(i.femtossegundos())else{return RegiaoRelacional::IntervaloForaCalibracao;};
         let Some(l)=lag.and_then(|d|self.lag(d))else{return RegiaoRelacional::LagForaCalibracao;};
-        RegiaoRelacional::Ril(CelulaRil{r:a.origem.faixa,i,l})
+        RegiaoRelacional::Ril(CelulaRil{r:a.faixa,i,l})
     }
     /// Iteração preguiçosa das relações do grupo local, sem alocar
     /// matriz n², nem produzir estatística para a dinâmica sem demanda.

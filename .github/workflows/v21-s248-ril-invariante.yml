@@ -1,0 +1,38 @@
+name: V21 S248 invariância da projeção RIL sem instante fictício
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s248-ril-invariante.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s248:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Confrontar dependências dos eixos e ordens diferentes
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s248
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s248 -- --nocapture | tee evidencias-s248/certificado.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s248 -- --nocapture | tee evidencias-s248/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s248 -- --nocapture | tee evidencias-s248/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s211 -- --nocapture | tee evidencias-s248/regressao.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s241 -- --nocapture | tee -a evidencias-s248/regressao.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s248
+          path: evidencias-s248
