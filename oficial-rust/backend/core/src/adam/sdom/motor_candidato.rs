@@ -124,6 +124,8 @@ pub struct MotorCandidato<'a>{
     ultimo_lote_intervalar:Vec<crate::adam::pcrt::intervalo_causal::TempoDependente>,
     refinos_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,crate::adam::pcrt::intervalo_causal::IntervaloInstante,Instante)>,
     registros_intervalares_estacao:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>,
+    fontes_sessao_fechada:Option<std::collections::BTreeSet<crate::adam::transducao::transdutor_candidato::OrigemTransdutiva>>,
+    entrada_instrumental_usada:bool,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -132,7 +134,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -223,6 +225,25 @@ impl<'a> MotorCandidato<'a>{
         let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let ms=self.registros_intervalares_estacao.get(&ustr).map(|v|v.iter().map(|m|(m.marca,m.tempo)).collect::<Vec<_>>()).unwrap_or_default();
         crate::adam::pcrt::intervalo_causal::provar_grupos_correlacionados(&ms,agora,borda,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)
+    }
+    /// S284: prova NEGATIVA exclusivamente da rede representacional
+    /// no controle inicial RIL. Sessão fechada monoorigem, nenhuma
+    /// Uint e nenhuma injeção instrumental. Nenhuma escolha de
+    /// destino ou comparação de magnitudes. A régua RIL não possui
+    /// relação interorigem se só existe uma origem; criá-la aqui
+    /// seria pré-engenharia. Isso NÃO impede uma Uint preexistente
+    /// de disparar por uma única origem e NÃO prova que entre Ustrs
+    /// não existe difusão. Não liberar pedido terminal por este
+    /// resultado sem decisão distinta da regra de dispersão.
+    pub fn provar_ausencia_representacional_inicial(&self)->Option<crate::adam::transducao::transdutor_candidato::OrigemTransdutiva>{
+        use crate::adam::pcrt::grupos_locais::OrigemPcrt;
+        if self.entrada_instrumental_usada||self.regional.is_none()||self.uints.quantidade()!=0{return None;}
+        let origens=self.fontes_sessao_fechada.as_ref()?;
+        if origens.len()!=1{return None;}
+        let o=*origens.iter().next()?;
+        if self.registros_intervalares_estacao.values().flatten().any(|m|m.marca.id.origem!=OrigemPcrt::Utrd(o)){return None;}
+        if self.terminais_intervalares.iter().any(|p|!self.sinais.dados(p.sinal).is_some_and(|d|d.id.origem==OrigemPcrt::Utrd(o))){return None;}
+        Some(o)
     }
     /// S276: admitir apenas base de captação comprovada em toda
     /// região de receptores, não transformar o testemunho superior
@@ -396,6 +417,7 @@ impl<'a> MotorCandidato<'a>{
     }
     pub fn entrada_ustr_candidata(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        self.entrada_instrumental_usada=true;
         if self.ustrs.trilho(p).is_none(){return Err(ErroMotor::Ustr(ErroTransporte::NoAusente));}
         self.agenda.agendar(t,EventoMotor::Ustr(EventoUstr::EntradaPonta{p,s})).map_err(ErroMotor::Agenda)
     }
@@ -404,6 +426,7 @@ impl<'a> MotorCandidato<'a>{
     /// seleciona um receptor e NÃO comprova um pacote efetivo.
     pub fn entrada_superficie_instrumental(&mut self,ustr:u64,p:crate::Voxel,parte:super::ustr_captacao_material::SuperficieUstr,s:Sinal,t:Instante)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        self.entrada_instrumental_usada=true;
         self.agenda.agendar(t,EventoMotor::Ustr(EventoUstr::EntradaSuperficie{ustr,x:p.x,y:p.y,z:p.z,parte,s})).map_err(ErroMotor::Agenda)
     }
     /// Sessão transdutiva OFFLINE já certificada, a partir do repouso.
@@ -443,7 +466,7 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
         if lotes.is_empty(){return Err(ErroMotor::LoteUtrdInvalido);}
-        let mut prox=0u64;let mut eventos=vec![];
+        let mut prox=0u64;let mut eventos=vec![];let mut origens=std::collections::BTreeSet::new();
         for l in lotes{
             if l.inicio_amostras!=prox||l.fim_amostras<=prox{return Err(ErroMotor::LoteUtrdInvalido);}
             prox=l.fim_amostras;
@@ -455,17 +478,19 @@ impl<'a> MotorCandidato<'a>{
                 }else{teto_fs(e.instante_bits_v18)}.map_err(|_|ErroMotor::LoteUtrdInvalido)?;
                 if t.instante!=e.instante_candidato||t.arredondado!=e.quantizacao_necessaria||e.magnitude_bruta!=1{return Err(ErroMotor::LoteUtrdInvalido);}
                 let r=catalogo.localizar_execucao(e).map_err(ErroMotor::OrigemFisica)?;
+                origens.insert(e.origem);
                 eventos.push((e.instante_candidato,EventoMotor::UtrdExecucao(r)));
             }
         }
         self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
-        self.utrd_instalada=true;Ok(())
+        self.fontes_sessao_fechada=Some(origens);self.utrd_instalada=true;Ok(())
     }
     /// APENAS bancada: a origem/destino de incidência não é deduzida
     /// da agenda nem do território. A versão oficial deve entregar
     /// chegadas verificadas pelo percurso e contato material da Upro.
     pub fn chegada_uint_instrumental(&mut self,uint:u64,entrada:Arrival)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        self.entrada_instrumental_usada=true;
         self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?;
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
@@ -921,6 +946,10 @@ mod tests{
                                 }
                             }
                             if !l.terminais.is_empty(){
+                                if std::env::var_os("V21_PROVAR_AUSENCIA_REPRESENTACIONAL").is_some(){
+                                    let o=motor.provar_ausencia_representacional_inicial().expect("controle real monoorigem e sem Uint");
+                                    println!("S284 ausência de receptor representacional provada: sessão fechada {:?}, zero Uint, pedido terminal preservado",o);
+                                }
                                 println!("S278 primeiros terminais de trilho no motor: {:?}; exatos={} estações={} grupos_de_uma_origem={} SPPs admitidos={} ainda pendentes={}",l.terminais,exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len());
                                 return;
                             }
