@@ -1,0 +1,31 @@
+name: V21 S148 S149 carta fisica RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-carta-ril.yml','oficial-rust/backend/core/src/adam/sdom/ril_campo.rs','oficial-rust/ensaios/transducao-v18-rust/auditar_carta_ril.py']
+permissions:
+  contents: read
+jobs:
+  carta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Oráculo de centros em quanta, sem estímulos ou Uints
+        run: python3 oficial-rust/ensaios/transducao-v18-rust/auditar_carta_ril.py evidencias-s149
+      - name: Valida regiões e relações, debug e release
+        run: |
+          set -euo pipefail
+          export V21_RIL_CAMPO_BIN="$PWD/oficial-rust/ensaios/transducao-v18-rust/hardware/ril-campo.bin"
+          export V21_RIL_CENTROS_BIN="$PWD/evidencias-s149/centros-inscritos.bin"
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s148 -- --nocapture | tee evidencias-s149/s148-debug.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s149 -- --nocapture | tee evidencias-s149/s149-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s148 -- --nocapture | tee evidencias-s149/s148-release.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s149 -- --nocapture | tee evidencias-s149/s149-release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s149
+          path: evidencias-s149
