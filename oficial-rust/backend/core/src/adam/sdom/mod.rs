@@ -151,3 +151,6 @@ pub mod aproximacao_agenda_candidata;
 
 /// S185: faces receptoras SPP/SPI na malha material candidata RIL.
 pub mod malha_receptores_ril;
+
+/// S187: snapshot estático da malha regional e contatos materiais completos.
+pub mod malha_snapshot_ril;
