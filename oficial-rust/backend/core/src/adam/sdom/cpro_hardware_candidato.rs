@@ -68,6 +68,72 @@ mod tests{
     use super::*;use super::super::{ril_configuracao::carregar_fixture,upro_tempo::atraso_por_quadrados,saidas_upro_cpro::AssociacaoSaidas};
     use crate::{medidas::DistanciaEntreVoxels,espaco::influencia::VelocidadeLimite as V};
     #[test]
+    fn s176_sessao_real_duas_apresentacoes_encontro_ponta(){
+        let Ok(out)=std::env::var("V21_CPRO_EVENTOS_TRACE")else{return;};
+        use crate::adam::{transducao::{hardware_v18::{HardwareAuditivoV18,HardwareBordaV18,Leitor},transdutor_candidato::TransdutorAuditivoCandidato},
+            sdom::{motor_candidato::MotorCandidato,ustr_transporte_candidato::{ProcessadorUstrCandidato,PlanoCandidato,RegraTempo},
+            ustr_mapa_formas::MapaFormasCandidato,ustr_material_rede::RedeMaterialCandidata,ustr_enlaces_candidatos::EnlacesCandidatos,
+            ustr_territorio_inicial::TerritorioInicialCandidato,uint_estado_candidato::EstadoUintsCandidato,ustr_ownership::RegraOwnership,
+            cpro_estado_candidato::{EstadoCproCandidato,LugarPonta,EncontroPonta,IncidenciaCpro}}};
+        use crate::Instante;
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=carregar_fixture();let perfis=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);
+        let n=l.u32().unwrap() as usize;let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];assert!(l.fim());
+        let pausa=[vec![0.;96000],vec![0.;96000]];
+        let mut trans=TransdutorAuditivoCandidato::novo(hw,b).unwrap();
+        let mut lotes=vec![];let mut entrada=vec![];
+        // Duas apresentações da mesma pressão congelada, separadas
+        // por 2s de silêncio REAL de entrada, não saltar o estado do
+        // transdutor. Não é rodada oficial nem estímulo de reconhecimento.
+        for s in [&p,&pausa,&p]{
+            let lote=trans.processar(s,s,2_000_000).unwrap();
+            entrada.extend(lote.emissoes.iter().copied());lotes.push(lote);
+        }
+        entrada.sort_by_key(|e|(e.instante_candidato,e.origem,e.instante_bits_v18));
+        let mut mapa=BTreeMap::<OrigemTransdutiva,(Instante,u64)>::new();let mut esperado=vec![];
+        for e in entrada{
+            let o=e.origem;let t=e.instante_candidato;let p=perfis[&o];
+            let u=mapa.entry(o).or_insert((t,0));let nascimento=u.0;
+            let dt=t.femtossegundos()-nascimento.femtossegundos();
+            let a=nascimento.femtossegundos()+(10*dt+8)/9;let b=t.femtossegundos()+p.conducao.duracao.femtossegundos();
+            let encontro=Instante::de_femtossegundos(a.min(b));
+            let limite=nascimento.somar(p.crescimento.duracao).unwrap();
+            esperado.push(EncontroPonta{incidencia:IncidenciaCpro{origem:o,ordinal:u.1,fonte:t,magnitude:u64::from(e.magnitude_bruta)},
+                instante:encontro,lugar:if encontro<limite{LugarPonta::DentroCpro}else{LugarPonta::NaSaidaCpro}});
+            u.1+=1;
+        }
+        let formas=MapaFormasCandidato::novo(vec![],25_000_000,1000).unwrap();
+        let material=RedeMaterialCandidata::nova_inicial(&[],&[],25_000_000,1000).unwrap();
+        let enlaces=EnlacesCandidatos::novo(&material);
+        let territorio=TerritorioInicialCandidato::novo(vec![]).unwrap();
+        let uints=EstadoUintsCandidato::novo(&formas,&territorio,RegraOwnership::Centro,25_000_000,1000).unwrap();
+        let plano=PlanoCandidato::novo(&formas,&enlaces,RegraTempo::TetoGeometricoDiretoFs).unwrap();
+        let mut motor=MotorCandidato::novo(ProcessadorUstrCandidato::novo(plano),uints).unwrap();
+        motor.instalar_cpro_candidata(EstadoCproCandidato::novo(perfis).unwrap()).unwrap();
+        motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
+        let mut nascimentos=BTreeMap::new();let mut obtido=Vec::new();
+        while let Some(l)=motor.proximo().unwrap(){
+            assert!(l.ustr.is_empty()&&l.uints.is_empty());
+            for i in l.cpro_inicios{assert_eq!(i.instante,l.instante);assert!(nascimentos.insert(i.origem,i.instante).is_none());}
+            for e in l.cpro_encontros{assert_eq!(e.instante,l.instante);obtido.push(e);}
+        }
+        assert_eq!(nascimentos.len(),mapa.len());
+        for (o,(t,_)) in mapa{assert_eq!(nascimentos[&o],t);}
+        let chave=|e:&EncontroPonta|(e.incidencia.origem,e.incidencia.ordinal);
+        esperado.sort_by_key(chave);obtido.sort_by_key(chave);assert_eq!(esperado,obtido);
+        let dentro=obtido.iter().filter(|e|e.lugar==LugarPonta::DentroCpro).count();let saida=obtido.len()-dentro;
+        assert!(dentro>0&&saida>0);
+        use std::io::Write;
+        let mut tr=std::io::BufWriter::new(std::fs::File::create(out).unwrap());
+        for e in obtido{let i=e.incidencia;writeln!(tr,"{:?}\t{}\t{}\t{}\t{}\t{}\t{}\t{:?}",i.origem.utrd,i.origem.faixa,i.origem.ponto,i.ordinal,i.fonte.femtossegundos(),e.instante.femtossegundos(),i.magnitude,e.lugar).unwrap();}
+        tr.flush().unwrap();
+        println!("S176 nascimentos_por_primeira_emissao={} encontros_dentro={} encontros_saida={} repasses_uint=0 repasses_ustr=0 (execução provisória, não material efetivo)",nascimentos.len(),dentro,saida);
+    }
+    #[test]
     fn s175_carregar_geometria_congelada_e_todos_os_relogios(){
         let Ok(out)=std::env::var("V21_CPRO_TEMPOS_BIN")else{return;};
         let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
