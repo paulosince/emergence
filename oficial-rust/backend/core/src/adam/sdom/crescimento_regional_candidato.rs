@@ -281,6 +281,37 @@ impl CrescimentoRegionalCandidato{
         if r.em_voo.get(&e.incidencia.ordinal)!=Some(&e.incidencia){return Err(ErroPrimario::Identidade);}
         self.previsoes_curvas.remove(&k);r.em_voo.remove(&e.incidencia.ordinal);Ok(true)
     }
+    /// S319: exposição de uma face candidata no quantum efetivo.
+    /// O corpo pode ser voxel do cilindro anterior: cap não exige
+    /// centro inteiro na pose analítica. A face só existe se o
+    /// corpo é da Upro e o exterior não possui matéria real.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn face_exposta_curva(&self,malha:&MalhaRegionalIndexada,e:IncidenciaNaPontaCurva,face:crate::adam::pcrt::dispersao::FaceMaterial)->Result<crate::adam::pcrt::disco_terminal::Exposicao,ErroPrimario>{
+        use crate::adam::pcrt::disco_terminal::Exposicao;
+        use super::upro_arco_certificado::MateriaArco;
+        let a=self.curva_ativa.iter().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        if e.instante.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||e.instante>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
+        for bits in [96,192,384]{
+            let p=a.certificar(e.instante,bits).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+            match p.face_terminal(face.corpo,face.exterior).map_err(|_|ErroPrimario::Capacidade)?{
+                MateriaArco::Fora=>return Ok(Exposicao::Impedida),
+                MateriaArco::Refinar=>continue,
+                MateriaArco::Dentro=>{
+                    let corpo=self.material_historico_misto(face.corpo,e.instante)?;
+                    let ext=self.material_historico_misto(face.exterior,e.instante)?;
+                    let u=malha.material_local(face.exterior).map_err(|_|ErroPrimario::Capacidade)?;
+                    if !ext.certos.is_empty()||!u.certos.is_empty(){return Ok(Exposicao::Impedida);}
+                    if !corpo.certos.iter().any(|x|x.upro==e.upro){
+                        if corpo.refinar.iter().any(|x|x.upro==e.upro){return Ok(Exposicao::Indeterminada);}
+                        return Ok(Exposicao::Impedida);
+                    }
+                    if !corpo.refinar.is_empty()||!ext.refinar.is_empty()||!u.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                    return Ok(Exposicao::Livre);
+                }
+            }
+        }
+        Ok(Exposicao::Indeterminada)
+    }
     #[cfg(all(test,feature="certificacao-numerica"))]
     pub(super) fn inserir_controle_incidencia_curva(&mut self,upro:u64,t:Instante)->Result<(),ErroPrimario>{
         let r=self.ramos.get_mut(&upro).ok_or(ErroPrimario::Identidade)?;

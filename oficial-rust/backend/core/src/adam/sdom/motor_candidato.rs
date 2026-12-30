@@ -176,6 +176,21 @@ impl<'a> MotorCandidato<'a>{
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
+    /// Testemunho de face do MESMO SPP, não uma segunda emissão.
+    /// A consulta é ao quantum do encontro, não à matéria futura.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn testemunho_curvo(&self,x:SppCurvoPendente,face:crate::adam::pcrt::dispersao::FaceMaterial)->Result<Option<crate::adam::pcrt::dispersao::PacotePlasticidade>,ErroMotor>{
+        use crate::adam::pcrt::disco_terminal::Exposicao;
+        if !self.spp_curvos_pendentes.contains(&x)||self.uints.quantidade()!=0||self.instante()<x.encontro.instante{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (_,reg)=self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?;
+        let e=x.encontro;
+        match reg.face_exposta_curva(malha,e,face).map_err(ErroMotor::Crescimento)?{
+            Exposicao::Impedida=>Ok(None),
+            Exposicao::Indeterminada=>Err(ErroMotor::RefinoIntervalarPendente),
+            Exposicao::Livre=>Ok(Some(crate::adam::pcrt::dispersao::PacotePlasticidade::novo(SinalPlasticidade::from(x.sinal),e.incidencia.fonte,e.instante,e.incidencia.magnitude,face).map_err(|z|ErroMotor::Disco(ErroDisco::Face(z)))?))
+        }
+    }
     /// Leitura material única com horizonte causal. Nenhuma consulta
     /// futura atravessa evento comum ainda não processado.
     pub fn material_upro_em(&self,p:crate::Voxel,t:Instante)->Result<super::crescimento_regional_candidato::ConsultaMaterialUpro,ErroMotor>{
@@ -1053,6 +1068,17 @@ mod tests{
                     let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,previsto);assert!(l.uints.is_empty()&&l.spp_regionais.is_empty());
                     assert_eq!(l.spp_curvos.len(),1);let x=l.spp_curvos[0];assert_eq!(x.encontro.incidencia.ordinal,1_000_000_000);assert_eq!(x.encontro.incidencia.magnitude,1);
                     assert_eq!(motor.spp_curvos_pendentes,vec![x]);
+                    if std::env::var_os("V21_CURVA_FACE_REAL").is_some(){
+                        use crate::adam::pcrt::dispersao::FaceMaterial;
+                        let ext=p.deslocar(0,-1,0).unwrap();let f=FaceMaterial::nova(p,ext).unwrap();
+                        let pacote=motor.testemunho_curvo(x,f).unwrap().expect("face terminal física exposta");
+                        assert_eq!(pacote.sinal,SinalPlasticidade::from(x.sinal));assert_eq!(pacote.marca_fonte,x.encontro.incidencia.fonte);assert_eq!(pacote.liberado,previsto);
+                        // Fora da extremidade: corpo anterior, vizinho
+                        // ainda interior ao mesmo cilindro, não face.
+                        let fback=FaceMaterial::nova(p,p.deslocar(0,1,0).unwrap()).unwrap();assert!(motor.testemunho_curvo(x,fback).unwrap().is_none());
+                        assert_eq!(motor.spp_curvos_pendentes,vec![x]);
+                        println!("S319 face exposta real {:?} no quantum {:?}, testemunho único {:?}",f,previsto,pacote);
+                    }
                     assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),previsto);
                     println!("S318 CONTROLE instrumental isolado: encontro em disco analítico {:?}; identidade preservada, uma emissão pendente, sem arredondar centro nem entregar",x);
                     return;
