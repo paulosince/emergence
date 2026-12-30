@@ -1,0 +1,30 @@
+name: V21 S142 origens fisicas Utrd
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-origens-fisicas.yml','oficial-rust/backend/core/src/adam/transducao/origens_fisicas.rs','oficial-rust/ensaios/transducao-v18-rust/auditar_origens.py']
+permissions:
+  contents: read
+jobs:
+  s142:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Proveniência e oráculo geométrico independente
+        run: python3 oficial-rust/ensaios/transducao-v18-rust/auditar_origens.py evidencias-s142
+      - name: Catálogo Rust e comparação célula por célula
+        run: |
+          set -euo pipefail
+          V21_ORIGENS_TRACE="$PWD/evidencias-s142/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s142 -- --nocapture | tee evidencias-s142/debug.log
+          V21_ORIGENS_TRACE="$PWD/evidencias-s142/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s142 -- --nocapture | tee evidencias-s142/release.log
+          cmp evidencias-s142/oraculo.tsv evidencias-s142/debug.tsv
+          cmp evidencias-s142/debug.tsv evidencias-s142/release.tsv
+          sha256sum evidencias-s142/*.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s142
+          path: evidencias-s142
