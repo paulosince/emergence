@@ -35,3 +35,6 @@ pub mod ustr_tempo;
 
 /// S111: guarda de demanda/lacuna, sem criar Ustr.
 pub mod ustr_lacuna;
+
+/// S112: forma candidata com prolongamentos livres e rearranjo identificado.
+pub mod ustr_morfologia;
