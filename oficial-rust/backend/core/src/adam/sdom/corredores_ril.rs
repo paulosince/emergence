@@ -20,7 +20,7 @@ pub struct CorredoresRilCandidatos{por_faixa:BTreeMap<(UtrdAuditiva,u8),Corredor
 #[derive(Clone,Debug)]
 pub struct ProximidadesCorredores{
     pub separados_caixa:u64,pub separados_capsula:u64,pub envelopes_proximos:u64,pub indeterminados:u64,
-    pub pares_faixas:BTreeSet<(UtrdAuditiva,u8,u8)>,
+    pub pares_faixas:BTreeSet<(UtrdAuditiva,u8,UtrdAuditiva,u8)>,
 }
 impl CorredoresRilCandidatos{
     pub fn ler(b:&[u8],c:&ConfiguracaoRilCandidata,saidas:&SaidasUprosCandidatas)->Result<Self,ErroCorredor>{
@@ -63,7 +63,6 @@ impl CorredoresRilCandidatos{
         let mut r=ProximidadesCorredores{separados_caixa:0,separados_capsula:0,envelopes_proximos:0,indeterminados:0,pares_faixas:BTreeSet::new()};
         let guias=self.por_faixa.values().collect::<Vec<_>>();
         for(i,a)in guias.iter().enumerate(){for b in &guias[i+1..]{
-            if a.lado!=b.lado{continue;}
             let ar=a.raio_envelope_pm.checked_mul(a.raio_envelope_pm).ok_or(ErroCorredor::Capacidade)?;
             let br=b.raio_envelope_pm.checked_mul(b.raio_envelope_pm).ok_or(ErroCorredor::Capacidade)?;
             for x in a.pontos.windows(2){for y in b.pontos.windows(2){
@@ -71,8 +70,8 @@ impl CorredoresRilCandidatos{
                 match s{
                     SeparacaoMaterial::SeparadaPorCaixas=>r.separados_caixa+=1,
                     SeparacaoMaterial::SeparadaPorCapsulas=>r.separados_capsula+=1,
-                    SeparacaoMaterial::EnvelopesTangentesOuSobrepostos=>{r.envelopes_proximos+=1;r.pares_faixas.insert((a.lado,a.faixa,b.faixa));},
-                    SeparacaoMaterial::Indeterminada=>{r.indeterminados+=1;r.pares_faixas.insert((a.lado,a.faixa,b.faixa));}
+                    SeparacaoMaterial::EnvelopesTangentesOuSobrepostos=>{r.envelopes_proximos+=1;r.pares_faixas.insert((a.lado,a.faixa,b.lado,b.faixa));},
+                    SeparacaoMaterial::Indeterminada=>{r.indeterminados+=1;r.pares_faixas.insert((a.lado,a.faixa,b.lado,b.faixa));}
                 }
             }}
         }}Ok(r)
@@ -95,11 +94,11 @@ mod tests{
         if let Ok(path)=std::env::var("V21_GUIAS_RIL_TRACE"){
             let mut tr=String::new();use std::fmt::Write;
             for g in v.iter(){writeln!(tr,"{:?}\t{}\t{}\t{}\t{}",g.lado,g.faixa,g.raio_envelope_pm,g.tempo_crescimento_guia.femtossegundos(),g.tempo_conducao_guia.femtossegundos()).unwrap();}
-            for (l,a,b) in r.pares_faixas{writeln!(tr,"P\t{:?}\t{}\t{}",l,a,b).unwrap();}
+            for (l,a,m,b) in r.pares_faixas{writeln!(tr,"P\t{:?}\t{}\t{:?}\t{}",l,a,m,b).unwrap();}
             std::fs::write(path,tr).unwrap();
         }
         // O resultado esperado é medir, não forçar que a proposta
         // seja disjunta mediante parâmetros ajustados.
-        assert_eq!(r.separados_caixa+r.separados_capsula+r.envelopes_proximos+r.indeterminados,2*2016*38*38);
+        assert_eq!(r.separados_caixa+r.separados_capsula+r.envelopes_proximos+r.indeterminados,8128*38*38);
     }
 }
