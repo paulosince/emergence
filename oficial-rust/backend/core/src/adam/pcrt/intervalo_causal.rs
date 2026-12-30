@@ -74,12 +74,23 @@ pub fn provar_compatibilidades(marcas:&[MarcaIntervalar],agora:IntervaloInstante
         GruposInvariantes::Refinar(ids)=>return Ok(CompatibilidadesInvariantes::Refinar(ids)),
         GruposInvariantes::Provados(g)=>g,
     };
+    Ok(CompatibilidadesInvariantes::Provadas(projetar_grupos_de_fontes(marcas,&g,local,esc)?))
+}
+/// S280: projeção das fontes de um grupo cuja presença foi provada
+/// independentemente. Se o grupo é dependente, não inventar as
+/// chegadas; a régua RIL usa origem, I na fonte e L entre fontes.
+pub(crate) fn projetar_grupos_de_fontes(marcas:&[MarcaIntervalar],g:&[Vec<IdentidadeMarca>],
+    local:super::super::sdom::ril_campo::CelulaRil,esc:&super::super::sdom::ril_campo::EscalasRil)
+    ->Result<Vec<Vec<(IdentidadeMarca,IdentidadeMarca)>>,ErroIntervalo>{
+    use super::grupos_locais::OrigemPcrt;
+    use super::super::sdom::ril_campo::RegiaoRelacional;
     let m=marcas.iter().map(|m|(m.id,*m)).collect::<std::collections::BTreeMap<_,_>>();
+    if m.len()!=marcas.len()||g.iter().flatten().any(|id|!m.contains_key(id)){return Err(ErroIntervalo::Identidade);}
     let ativos=g.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>();
     let mut out=vec![];
     for grupo in g{
         let mut relacoes=vec![];
-        for a in &grupo{
+        for a in grupo{
             let OrigemPcrt::Utrd(oa)=a.origem else{continue;};
             let i=if let Some(emissao)=a.emissao.checked_sub(1){
                 let anterior=IdentidadeMarca{emissao,..*a};
@@ -88,7 +99,7 @@ pub fn provar_compatibilidades(marcas:&[MarcaIntervalar],agora:IntervaloInstante
                     Some(crate::Duracao::de_femtossegundos(x))
                 }else{None}
             }else{None};
-            for b in &grupo{
+            for b in grupo{
                 let OrigemPcrt::Utrd(ob)=b.origem else{continue;};
                 let (x,y)=(m[a].fonte.femtossegundos(),m[b].fonte.femtossegundos());
                 let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|d|-d)};
@@ -97,7 +108,7 @@ pub fn provar_compatibilidades(marcas:&[MarcaIntervalar],agora:IntervaloInstante
         }
         out.push(relacoes);
     }
-    Ok(CompatibilidadesInvariantes::Provadas(out))
+    Ok(out)
 }
 
 /// S271: tempo dependente de uma MESMA incerteza física de base.

@@ -679,7 +679,14 @@ mod tests{
         let c1=tr.processar(&p,&p,500000).unwrap();
         // Controle S234 reproduz a origem do testemunho S221; não
         // seleciona uma população oficial pelo sucesso da captação.
-        let orgs=if std::env::var_os("V21_ORIGEM_EVIDENCIA").is_some(){vec![c.raizes().iter().nth(1494).unwrap().origem]}else{[9,11].into_iter().map(|faixa|OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0}).collect::<Vec<_>>()};
+        let orgs=if std::env::var_os("V21_COORTE_CONTIGUA").is_some(){
+            // Coorte adversarial pequena definida pela atividade
+            // transdutiva bruta ANTES de qualquer crescimento:
+            // dois primeiros pontos ativos da mesma faixa 7 E.
+            let mut ativos=a.emissoes.iter().map(|e|e.origem).filter(|o|o.utrd==UtrdAuditiva::Esquerda&&o.faixa==7).collect::<Vec<_>>();
+            ativos.sort_by_key(|o|o.ponto);ativos.dedup();assert!(ativos.len()>=2);
+            let orgs=ativos.into_iter().take(2).collect::<Vec<_>>();println!("S280 coorte predeterminada pela fonte bruta: {:?}",orgs);orgs
+        }else if std::env::var_os("V21_ORIGEM_EVIDENCIA").is_some(){vec![c.raizes().iter().nth(1494).unwrap().origem]}else{[9,11].into_iter().map(|faixa|OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0}).collect::<Vec<_>>()};
         let mut lotes=vec![a,b.lote,c1];
         for l in &mut lotes{l.emissoes.retain(|e|orgs.contains(&e.origem));}
         let total=lotes.iter().map(|l|l.emissoes.len()).sum::<usize>();
@@ -715,6 +722,10 @@ mod tests{
             assert_eq!(pend.len(),spp_pendentes);
             for _ in 0..2{assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),t);assert_eq!(motor.dispersoes_pendentes(),pend);assert!(!motor.bloqueado);}
             println!("S244 pacote real preservado, espera repetida não altera relógio nem bloqueia permanentemente");
+        }
+        if std::env::var_os("V21_COORTE_CONTIGUA").is_some(){
+            if !motor.dispersoes_pendentes().is_empty(){motor.habilitar_horizonte_causal_inicial().unwrap();continuar_malha_intervalar(&mut motor,false,false);}
+            else{println!("S280 ainda sem SPP regional de qualquer origem da coorte; sem criar receptor");}
         }
         if std::env::var_os("V21_ESTACAO_INTERVALAR_REAL").is_some(){
             observar_estacao_intervalar_no_motor(&mut motor,testemunho_spp.expect("SPP real"));
@@ -805,7 +816,7 @@ mod tests{
                     assert_eq!(g,crate::adam::pcrt::intervalo_causal::GruposCorrelacionados::Provados(vec![vec![m.marca.id]]));
                     println!("S277 grupo local real de uma única marca efetiva; sem compatibilidade interorigem ou nascimento");
                     println!("S276 PRIMEIRA ESTAÇÃO INTERVALAR NO MOTOR {:?}, relógio exato não alterado {:?}, eventos exatos antes={}, SPPs pendentes={}",m,antes,exatos,motor.dispersoes_pendentes().len());
-                    if std::env::var_os("V21_CONTINUAR_MALHA_INTERVALAR").is_some(){continuar_malha_intervalar(motor);}
+                    if std::env::var_os("V21_CONTINUAR_MALHA_INTERVALAR").is_some(){continuar_malha_intervalar(motor,true,true);}
                     break;
                 },
                 Err(ErroMotor::DispersaoPendente)=>{println!("S276 precisa de refino físico anterior");break;},
@@ -819,11 +830,18 @@ mod tests{
     /// simbólica. Admitir somente bases já testemunhadas, reter
     /// todas outras. Observar grupos de uma única origem e parar
     /// em terminal material ou antes de efeito ambíguo.
-    fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>){
+    fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>,primeira_ja_observada:bool,uma_origem:bool){
         use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
         use crate::adam::pcrt::{intervalo_causal::{GruposCorrelacionados,ProximoDependente},grupos_locais::BordaJanelaFonte};
         let mut pesquisas=BTreeMap::<Sinal,PesquisaCaptacaoInicial>::new();let mut refinadas_pendentes=std::collections::BTreeSet::<Sinal>::new();
-        let(mut exatos,mut estações,mut grupos,mut admitidos)=(0u64,1u64,1u64,1u64);
+        let n0=u64::from(primeira_ja_observada);
+        let(mut exatos,mut estações,mut grupos,mut admitidos)=(0u64,n0,n0,n0);
+        let contexto=if !uma_origem{
+            let c=super::super::ril_configuracao::carregar_fixture();
+            let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+            let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+            Some((c,esc))
+        }else{None};
         for _ in 0..10000{
             for pkt in motor.dispersoes_pendentes().to_vec(){
                 let Some(disco)=pkt.disco else{continue;};
@@ -849,10 +867,24 @@ mod tests{
                                 estações+=1;
                                 match motor.grupos_intervalares_estacao(m.ustr,m.tempo,BordaJanelaFonte::AteLimite).unwrap(){
                                     GruposCorrelacionados::Provados(gs)=>{
-                                        for g in gs{
+                                        for g in &gs{
                                             let origens=g.iter().map(|x|x.origem).collect::<std::collections::BTreeSet<_>>();
-                                            assert_eq!(origens.len(),1,"controle de uma origem não fabrica outra");
+                                            if uma_origem{assert_eq!(origens.len(),1,"controle de uma origem não fabrica outra");}
                                             grupos+=1;
+                                        }
+                                        if gs.iter().any(|g|g.iter().map(|x|x.origem).collect::<std::collections::BTreeSet<_>>().len()>1){
+                                            if let Some((c,esc))=&contexto{
+                                                use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+                                                let ms=motor.registros_intervalares_estacao[&m.ustr].iter().map(|x|x.marca).collect::<Vec<_>>();
+                                                for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+                                                    if let Some(cel)=c.campo(lado).localizar(m.centro).unwrap(){
+                                                        let compat=crate::adam::pcrt::intervalo_causal::projetar_grupos_de_fontes(&ms,&gs,cel,esc).unwrap();
+                                                        let n=compat.iter().map(|g|g.len()).sum::<usize>();
+                                                        println!("S280 grupo físico interorigens Ustr={} centro={:?} região={:?} relações compatíveis={} (sem constituir)",m.ustr,m.centro,cel,n);
+                                                        if n>0{println!("S280 PRIMEIRA CONVERGÊNCIA LOCAL RIL efetiva: {:?}",compat);return;}
+                                                    }
+                                                }
+                                            }
                                         }
                                     },
                                     GruposCorrelacionados::Refinar{bases,marcas}=>{
