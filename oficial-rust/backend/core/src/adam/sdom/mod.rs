@@ -208,3 +208,6 @@ pub mod uint_constituicao_regional;
 
 /// S225: índice prospectivo e matéria causal dos prefixos em crescimento.
 pub mod upro_avancos_ativos;
+
+/// S227: crescimento primário regional por agenda e prefixos causais.
+pub mod crescimento_regional_candidato;
