@@ -188,6 +188,25 @@ impl<'a> MotorCandidato<'a>{
         if t>=primeiro{return Err(ErroMotor::DispersaoPendente);}
         Ok(HorizonteCausalInicial{quantum:t,primeiro_efeito:primeiro,pendentes:self.dispersoes_pendentes.len()})
     }
+    /// S282: horizonte de OBSERVAÇÃO de matéria, não avanço
+    /// de relógio ou evento. Se o plano físico já certificado cobre
+    /// t e não há outro evento anterior capaz de alterar matéria,
+    /// podemos consultar o prefixo histórico até t mesmo quando
+    /// o último quantum exato registrado é anterior. Nunca aplicar
+    /// com Uint, terminal pendente ou fronteira física não resolvida.
+    pub(super) fn horizonte_material_verificado(&self,t:Instante)->Option<Instante>{
+        if t<=self.instante(){return Some(self.instante());}
+        if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return None;}
+        let (_,r)=self.regional.as_ref()?;
+        if !r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|f|f<=t)||self.agenda.proximo().is_some_and(|e|e<=t){return None;}
+        if let Some(o)=&self.onda_intervalar{
+            if o.limite_minimo().ok()?.is_some_and(|x|x<=t){return None;}
+        }
+        if !self.dispersoes_pendentes.is_empty(){self.provar_horizonte_causal(t).ok()?;}
+        // O tempo t é só o limite da matéria determinável; o
+        // relógio, eventos exatos e estado visto da onda não mudam.
+        Some(t)
+    }
     /// Avanço do relógio sem evento constituinte; só pela mesma
     /// prova de horizonte e pelo contrato normal da agenda.
     pub fn avancar_inativo_com_prova(&mut self,t:Instante)->Result<HorizonteCausalInicial,ErroMotor>{
@@ -849,7 +868,11 @@ mod tests{
                     let p=PesquisaCaptacaoInicial::pesquisar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro).unwrap();
                     motor.registrar_limite_pendente(&p).unwrap();pesquisas.insert(pkt.sinal,p);
                 }
-                let c=pesquisas[&pkt.sinal].confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),motor.instante()).unwrap();
+                let p=&pesquisas[&pkt.sinal];
+                let t=p.buscas().iter().filter_map(|b|b.busca.melhor.map(|w|w.recepcao.quantum_caracteristico)).max().unwrap_or(motor.instante());
+                let agora=motor.horizonte_material_verificado(t).unwrap_or(motor.instante());
+                let c=p.confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),agora).unwrap();
+                if c.is_some()&&agora>motor.instante(){println!("S282 histórico determinável além do último evento exato: sinal={:?} observação_fs={} relógio_fs={}",pkt.sinal,agora.femtossegundos(),motor.instante().femtossegundos());}
                 if let Some(c)=c{
                     motor.admitir_captacao_com_limites(c).unwrap();
                     pesquisas.remove(&pkt.sinal);admitidos+=1;
