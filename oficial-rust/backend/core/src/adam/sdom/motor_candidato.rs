@@ -1,0 +1,146 @@
+//! S130 — união das peças no relógio comum, sem resultado pré-programado.
+//! Mesma agenda para trilhos Ustr e dinâmica local Uint. PCRT (corpo,
+//! owner, referência constituída) é distinta do acesso/integração.
+//! Chegadas Uint INSTRUMENTAIS são permitidas somente na auditoria;
+//! o motor oficial precisará de trajetos Upro e contatos reais, não deste
+//! ponto de entrada. Dispersão não é convertida em chegada de Uint.
+use std::collections::BTreeMap;
+use crate::{Instante,tempo::agenda::{Agenda,ErroAgenda}};
+use super::{ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento as EventoUstr,RegistroEvento,ErroTransporte},
+    uint_estado_candidato::{EstadoUintsCandidato,ErroEstado},integracao::{Arrival,Effect},
+    ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum EventoMotor{
+    Ustr(EventoUstr),
+    ChegadaUintInstrumental{uint:u64,entrada:Arrival},
+    PrazoUint{uint:u64},
+}
+#[derive(Debug)]
+pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado}
+pub struct MotorCandidato<'a>{
+    agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
+}
+impl<'a> MotorCandidato<'a>{
+    /// Instala componentes já preparados. Nenhuma Uint é constituída por
+    /// esta operação. Se há prazo local previamente existente, exigir
+    /// instalação explícita (não saltá-lo silenciosamente).
+    pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
+        if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
+        Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false})
+    }
+    pub fn instante(&self)->Instante{self.agenda.instante()}
+    pub fn entrada_ustr_candidata(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.ustrs.trilho(p).is_none(){return Err(ErroMotor::Ustr(ErroTransporte::NoAusente));}
+        self.agenda.agendar(t,EventoMotor::Ustr(EventoUstr::EntradaPonta{p,s})).map_err(ErroMotor::Agenda)
+    }
+    /// APENAS bancada: a origem/destino de incidência não é deduzida
+    /// da agenda nem do território. A versão oficial deve entregar
+    /// chegadas verificadas pelo percurso e contato material da Upro.
+    pub fn chegada_uint_instrumental(&mut self,uint:u64,entrada:Arrival)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?;
+        self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
+    }
+    fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        if let Some(p)=self.uints.proximo_prazo(){
+            if self.agenda.proximo().is_none_or(|t|t>p){return Err(ErroMotor::PrazoNaoAgendado(p));}
+        }
+        let Some(lote)=self.agenda.abrir_proximo().map_err(ErroMotor::Agenda)?else{return Ok(None);};
+        let t=lote.instante;
+        let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
+        // Localidades com expiração/refratariedade neste instante entram
+        // no mesmo lote das chegadas; wakes obsoletos não forçam integração.
+        for id in self.uints.prazos_no(t){entradas.entry(id).or_default();}
+        for e in lote.eventos{
+            match e{
+                EventoMotor::Ustr(e)=>ue.push(e),
+                EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
+                EventoMotor::PrazoUint{uint}=>{
+                    if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
+                }
+            }
+        }
+        // Nenhuma consequência de um mecanismo é publicada antes que o
+        // outro possa preparar o lote. A agenda e estado são congelados
+        // em erro; não há recomposição silenciosa de um percurso.
+        let pu=if ue.is_empty(){None}else{Some(self.ustrs.preparar(t,ue).map_err(ErroMotor::Ustr)?)};
+        let lu:Vec<_>=entradas.into_iter().collect();
+        let pi=if lu.is_empty(){None}else{Some(self.uints.preparar_lotes(t,&lu).map_err(ErroMotor::Uint)?)};
+        if let Some(p)=pu.as_ref(){for &(d,e) in p.futuros(){self.agenda.agendar(d,EventoMotor::Ustr(e)).map_err(ErroMotor::Agenda)?;}}
+        if let Some(p)=pi.as_ref(){for(id,e)in p.efeitos(){if let Some(d)=e.next_wake{self.agenda.agendar(Instante::de_femtossegundos(d),EventoMotor::PrazoUint{uint:*id}).map_err(ErroMotor::Agenda)?;}}}
+        self.agenda.fechar().map_err(ErroMotor::Agenda)?;
+        let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
+        let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
+        Ok(Some(LoteMotor{instante:t,ustr,uints}))
+    }
+    pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        match self.processar(){Ok(r)=>Ok(r),Err(e)=>{self.bloqueado=true;Err(e)}}
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::Voxel;
+    use super::super::{ustr_material_rede::RedeMaterialCandidata,ustr_mapa_formas::MapaFormasCandidato,ustr_enlaces_candidatos::{EnlacesCandidatos,Constituicao},
+        ustr_morfologia::{FormaUstr,Prolongamento,Extremidade},ustr_prolongamentos::certificar_interior,
+        ustr_transporte_candidato::{PlanoCandidato,RegraTempo,TransporteCandidato},
+        ustr_territorio_inicial::TerritorioInicialCandidato,ustr_lacuna::UstrPresente,
+        ustr_ownership::RegraOwnership,uint_estado_candidato::{PropostaConstitutiva,ResultadoEstado},
+        ustr_encaminhamento::Ida,integracao::Uint,parametros::*};
+    #[test]
+    fn uniao_de_mecanismos_preserva_tracos_locais_e_simultaneidade(){
+        let a=Voxel::novo(0,0,0);let b=Voxel::novo(42_000_000,0,0);let mut refs=Vec::new();
+        for x in -2..3{for y in -2..3{for z in -2..3{for k in [0,21_000_000]{
+            refs.push(Voxel::novo(x*42_000_000+k,y*42_000_000+k,z*42_000_000+k));
+        }}}}
+        let material=RedeMaterialCandidata::nova_inicial(&refs,&[(7,a),(9,b)],25_000_000,1000).unwrap();
+        let mut links=EnlacesCandidatos::novo(&material);
+        assert!(matches!(links.constituir(7,9,Instante::ZERO),Ok(Constituicao::Criado(_))));
+        let forma=|c:Voxel,w:Voxel|{
+            let ps=certificar_interior(c,&refs).unwrap().into_iter().enumerate().map(|(i,p)|{
+                let e=if p.vizinho==w{Extremidade::ContatoCandidato{vizinho:w}}
+                    else{Extremidade::Livre{ponta:Voxel::novo((p.centro_disco_duplo[0]/2) as i64,(p.centro_disco_duplo[1]/2) as i64,(p.centro_disco_duplo[2]/2) as i64)}};
+                Prolongamento{id:i as u8,extremidade:e}
+            }).collect();
+            FormaUstr::nova(c,ps).unwrap()
+        };
+        let fa=forma(a,b);let fb=forma(b,a);
+        let entrada=PontaRef{ustr:7,prolongamento:fa.prolongamentos().iter().find(|p|matches!(p.extremidade,Extremidade::Livre{..})).unwrap().id};
+        let mapa=MapaFormasCandidato::novo(vec![(7,fa),(9,fb)],25_000_000,1000).unwrap();
+        let territorio=TerritorioInicialCandidato::novo(vec![UstrPresente{id:7,centro:a},UstrPresente{id:9,centro:b}]).unwrap();
+        let mut uints=EstadoUintsCandidato::novo(&mapa,&territorio,RegraOwnership::Centro,25_000_000,1000).unwrap();
+        let p=PropostaConstitutiva{uint:42,centro:Voxel::novo(12_000_000,9_000_000,0),evento_constituicao:1,magnitude_referencia:100};
+        assert!(matches!(uints.registrar_proposta(p,Instante::ZERO).unwrap(),ResultadoEstado::Candidato(_)));
+        let pa=PlanoCandidato::novo(&mapa,&links,RegraTempo::TetoGeometricoDiretoFs).unwrap();
+        let momento=Instante::de_femtossegundos(pa.trilho(entrada).unwrap().duracao.femtossegundos());
+        let t=momento.femtossegundos();
+        let mut isolado=TransporteCandidato::novo(pa);
+        let s=Sinal::Ida(Ida{upro:2,ramo:1,emissao:1});isolado.entrada(entrada,s,Instante::ZERO).unwrap();
+        let mut expectativa=Vec::new();while let Some(l)=isolado.proximo().unwrap(){expectativa.extend(l);}
+        let mut motor=MotorCandidato::novo(ProcessadorUstrCandidato::novo(PlanoCandidato::novo(&mapa,&links,RegraTempo::TetoGeometricoDiretoFs).unwrap()),uints).unwrap();
+        motor.entrada_ustr_candidata(entrada,s,Instante::ZERO).unwrap();
+        let ar=|id,at,magnitude|Arrival{id,origin:id,emission:id,branch:1,at,duration:UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(),magnitude};
+        let (x,y,z)=(ar(1,t,15),ar(2,t,16),ar(3,t+100,100));
+        motor.chegada_uint_instrumental(42,y).unwrap();motor.chegada_uint_instrumental(42,x).unwrap();
+        motor.chegada_uint_instrumental(42,z).unwrap();
+        let mut rastros=Vec::new();let mut efeitos=Vec::new();let mut simultaneo=false;
+        while let Some(l)=motor.proximo().unwrap(){
+            if l.instante==momento{assert!(!l.ustr.is_empty()&&!l.uints.is_empty());simultaneo=true;}
+            rastros.extend(l.ustr);efeitos.extend(l.uints.into_iter().map(|(_,e)|e));
+        }
+        assert!(simultaneo);assert_eq!(rastros,expectativa);
+        // Isolar referência de integração local, mantendo a MESMA ordem
+        // canônica de entrada para comparações de registros (simultaneidade
+        // não depende dessa ordem). O motor recebe lote completo [y,x].
+        let mut iso=Uint::nova_inicial_constitutiva(100).unwrap();
+        let fim=t+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
+        let fim2=fim+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
+        let e=vec![iso.step(t,&[y,x]).unwrap(),iso.step(t+100,&[z]).unwrap(),iso.step(fim,&[]).unwrap(),iso.step(fim2,&[]).unwrap()];
+        assert_eq!(efeitos,e);assert!(efeitos[0].fired&&!efeitos[1].fired&&efeitos[2].fired&&!efeitos[3].fired);
+        println!("S130 agenda unica: traço Ustr={} eventos, Uint={} lotes; simultaneidade e efeitos integrais preservados",rastros.len(),efeitos.len());
+    }
+}
