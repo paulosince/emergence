@@ -10,7 +10,7 @@ use super::{ustr_trilhos::{RedeTrilhosCandidata,NoTrilho,PontaRef,Trecho,ErroTri
     ustr_enlaces_candidatos::EnlacesCandidatos,ustr_morfologia::Extremidade,
     ustr_trilho_material::{certificar,ErroCertificado},
     ustr_tempo::{medir_segmento,MedidaSegmento,ErroAtraso},
-    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,ErroRecepcao},ustr_dispersao::RequisicaoDispersao};
+    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,DeltaEncaminhamentos,ErroRecepcao},ustr_dispersao::RequisicaoDispersao};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum RegraTempo{TetoGeometricoDiretoFs,TetoPorPmS37}
 fn duracao(m:MedidaSegmento,r:RegraTempo)->Duracao{
@@ -90,7 +90,7 @@ pub struct ProcessadorUstrCandidato{
     plano:PlanoCandidato,esta:BTreeMap<u64,Encaminhamentos>,geracao:u64,
 }
 pub struct LoteUstrPreparado{
-    geracao:u64,estados:BTreeMap<u64,Encaminhamentos>,
+    geracao:u64,estados:BTreeMap<u64,DeltaEncaminhamentos>,
     futuros:Vec<(Instante,Evento)>,trace:Vec<RegistroEvento>,
 }
 impl LoteUstrPreparado{
@@ -107,7 +107,7 @@ impl ProcessadorUstrCandidato{
     pub fn preparar(&self,agora:Instante,mut eventos:Vec<Evento>)->Result<LoteUstrPreparado,ErroTransporte>{
         self.geracao.checked_add(1).ok_or(ErroTransporte::Capacidade)?;
         eventos.sort();
-        let mut estados=self.esta.clone();
+        let mut estados=BTreeMap::<u64,DeltaEncaminhamentos>::new();
         let mut futuros=Vec::new();let mut trace=Vec::new();
         let prazo=|d:Duracao|agora.somar(d).ok_or(ErroTransporte::Capacidade);
         for evento in eventos{
@@ -118,8 +118,9 @@ impl ProcessadorUstrCandidato{
                     futuros.push((prazo(r.duracao)?,Evento::ChegadaEstacao{ustr:p.ustr,s}));
                 },
                 Evento::ChegadaEstacao{ustr,s}=>{
-                    let u=estados.get_mut(&ustr).ok_or(ErroTransporte::NoAusente)?;
-                    let d=u.receber(s,agora).map_err(ErroTransporte::Recepcao)?;encaminhar=Some(d);
+                    let base=self.esta.get(&ustr).ok_or(ErroTransporte::NoAusente)?;
+                    let u=estados.entry(ustr).or_default();
+                    let d=u.receber(base,s,agora).map_err(ErroTransporte::Recepcao)?;encaminhar=Some(d);
                     if d==Recepcao::Encaminhar{
                         for &p in self.plano.estacoes.get(&ustr).ok_or(ErroTransporte::NoAusente)?{
                             let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
@@ -140,7 +141,7 @@ impl ProcessadorUstrCandidato{
     pub fn confirmar(&mut self,p:LoteUstrPreparado)->Result<Vec<RegistroEvento>,ErroTransporte>{
         if p.geracao!=self.geracao{return Err(ErroTransporte::PreparacaoObsoleta);}
         self.geracao=self.geracao.checked_add(1).ok_or(ErroTransporte::Capacidade)?;
-        self.esta=p.estados;Ok(p.trace)
+        for (id,d) in p.estados{d.confirmar(self.esta.get_mut(&id).expect("estação validada na geração preparada"));}Ok(p.trace)
     }
 }
 /// Wrapper isolado de auditoria; o processador acima é reutilizável
