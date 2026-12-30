@@ -51,7 +51,7 @@ mod tests{
                 let mapa=MapaFormasCandidato::novo(b.into_iter().map(|u|(u.id,m.forma(u.id).unwrap())).collect(),USTR_CREATION_RADIUS_PM,1024).unwrap();
                 assert_eq!(r,consultar_volume_uint(&mapa,p).unwrap());verificados+=1;
                 if p==u.centro{assert!(matches!(r,VolumeCandidato::ColisaoCertificada{..}));}
-                match r{VolumeCandidato::LivreQuantoAsUstrsCandidatas=>livres+=1,VolumeCandidato::ColisaoCertificada{..}=>colisao+=1,VolumeCandidato::Indeterminado{..}=>indeterminados+=1;}
+                match r{VolumeCandidato::LivreQuantoAsUstrsCandidatas=>livres+=1,VolumeCandidato::ColisaoCertificada{..}=>colisao+=1,VolumeCandidato::Indeterminado{..}=>indeterminados+=1,}
                 writeln!(trace,"{:?}\t{}\t{}\t{:?}\t{:?}",lado,faixa,id,p,r).unwrap();
             }
         }
