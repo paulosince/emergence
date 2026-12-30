@@ -2,7 +2,7 @@
 //! regional congelado. Ownership do CENTRO não é prova de volume.
 //! A esfera de 15µm não pode ocupar voxel de outra unidade, inclusive
 //! Upro que efetivamente cresceu. Nenhum endereço é escolhido aqui.
-use crate::{Voxel,medidas::raiz_inteira_teto,espaco::influencia::Caixa};
+use crate::{Voxel,espaco::influencia::Caixa};
 use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
 use super::{malha_snapshot_indice::{MalhaRegionalIndexada,ErroIndiceMaterial},malha_volume_ril::{volume_uint_local,ErroVolumeMalha},
     ustr_volume_uint::VolumeCandidato,upro_material_dinamico::{MaterialUprosCandidato,ErroMapaUpro},
@@ -40,10 +40,7 @@ fn vox(x:[i64;3])->Voxel{Voxel::novo(x[0],x[1],x[2])}
 fn coords(x:Voxel)->[i64;3]{[x.x,x.y,x.z]}
 /// Prova exata dos centros de voxel compartilhados com o cilindro.
 fn intersecao(c:Voxel,t:TrechoUpro,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{
-    let r=i64::try_from(raiz_inteira_teto(t.espessura().raio2_pm2())).map_err(|_|ErroVolumeRegional::Capacidade)?;
-    let (a,b)=(t.inicio(),t.fim());
-    let l=coords(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)).deslocar(-r,-r,-r).ok_or(ErroVolumeRegional::Capacidade)?);
-    let h=coords(Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z)).deslocar(r,r,r).ok_or(ErroVolumeRegional::Capacidade)?);
+    let cx=t.caixa_material().map_err(ErroVolumeRegional::Geometria)?;let l=coords(cx.min());let h=coords(cx.max());
     let c0=coords(c.deslocar(-R,-R,-R).ok_or(ErroVolumeRegional::Capacidade)?);let c1=coords(c.deslocar(R,R,R).ok_or(ErroVolumeRegional::Capacidade)?);
     let l=std::array::from_fn::<_,3,_>(|i|l[i].max(c0[i]));let h=std::array::from_fn::<_,3,_>(|i|h[i].min(c1[i]));
     if (0..3).any(|i|l[i]>h[i]){return Ok((None,false));}
