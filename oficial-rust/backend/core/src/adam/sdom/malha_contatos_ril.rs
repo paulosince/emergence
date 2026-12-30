@@ -50,7 +50,7 @@ mod tests{
     use std::collections::BTreeSet;
     #[test]
     fn s158_trilhos_do_catalogo_ril_em_todas_as_faixas_r(){
-        let c=carregar_fixture();let m=MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let c=carregar_fixture();let m=if std::env::var_os("V21_MALHA_REGIONAL").is_some(){MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap()}else{MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap()};
         // Uma estação testemunho por R e ouvido, escolhida unicamente
         // por proximidade ao centro I/L da carta. Não escolhe por contato.
         let mut amostras=BTreeMap::new();
