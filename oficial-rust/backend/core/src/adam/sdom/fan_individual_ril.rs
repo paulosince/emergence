@@ -214,6 +214,35 @@ mod detorno{
 mod tests{
     use super::*;use super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
     #[test]
+    fn s181_transicao_distal_para_aproximacao_sem_colisao_entre_upros(){
+        use super::super::aproximacao_nucleo_ril::aproximacao;
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let g=GuiasDistaisCandidatas::ler_fixas(&c,&std::fs::read(h.join("guias-distais-s159.bin")).unwrap(),&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let mut aprox=vec![];let mut ultimos=vec![];
+        for s in g.saidas().iter(){
+            let o=s.origem;let a=aproximacao(&c,g.saidas(),o).unwrap();
+            let n=g.pontos_n(o).unwrap();let ant=g.ponto(o,n-2).unwrap();let fim=g.ponto(o,n-1).unwrap();
+            assert_eq!(fim,a.saida);
+            assert!(ant.y.abs_diff(fim.y)>UPRO_DIAMETRO_INICIAL_PM as u64);
+            // Todos os segmentos distais anteriores são monotônicos
+            // em y e ficam a mais de um diâmetro da saída: caixa y
+            // prova separação da aproximação de mesmo ouvido. Dois
+            // ouvidos ocupam semiespaços laterais distintos.
+            assert!(ant.y.signum()==fim.y.signum()&&a.primeiro_centro_no_nucleo.y.signum()==fim.y.signum());
+            aprox.push(guia(o,a.saida,a.primeiro_centro_no_nucleo));ultimos.push(guia(o,ant,fim));
+        }
+        aprox.sort_unstable_by_key(|a|(a.lo[0],a.origem));ultimos.sort_unstable_by_key(|a|(a.lo[0],a.origem));
+        let mut r=Contagens::default();let mut proprio=0;
+        for p in &aprox{
+            let n=ultimos.partition_point(|q|i128::from(q.lo[0])-i128::from(p.hi[0])<=i128::from(UPRO_DIAMETRO_INICIAL_PM));
+            r.caixas+=(ultimos.len()-n) as u64;
+            for q in &ultimos[..n]{if p.origem==q.origem{proprio+=1;}else{r.comparar(p,q);}}
+        }
+        assert_eq!(r.total()+proprio,43462u64.pow(2));
+        println!("S181 pares_transicao={} separados_caixa={} separados_capsula={} proximos={} indeterminados={} (sem matéria Ustr instalada)",r.total(),r.caixas,r.capsulas,r.proximos,r.indeterminados);
+        assert_eq!(r.proximos+r.indeterminados,0);
+    }
+    #[test]
     fn s162_auditar_hipotese_fan_reto_todas_as_raizes(){
         let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
         let c=carregar_fixture();let bytes=std::fs::read(path).unwrap();
