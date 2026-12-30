@@ -80,6 +80,14 @@ pub struct TerminalIntervalarPendente{
 }
 #[derive(Debug)]
 pub struct LoteIntervalar{pub marcas:Vec<MarcaEstacaoIntervalar>,pub terminais:Vec<TerminalIntervalarPendente>}
+/// S287 (contrato candidato, sem escolha padrão): delimitar
+/// dispersão externa das Ustrs independentemente dos trilhos.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum EscopoDispersaoUstr{RedeRepresentacional,IncluiUstr}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum TerminalSemReceptorRepresentacional{
+    Exato(TerminalPendente),Dependente(TerminalIntervalarPendente)
+}
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
@@ -126,6 +134,8 @@ pub struct MotorCandidato<'a>{
     registros_intervalares_estacao:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>,
     fontes_sessao_fechada:Option<std::collections::BTreeSet<crate::adam::transducao::transdutor_candidato::OrigemTransdutiva>>,
     entrada_instrumental_usada:bool,
+    escopo_dispersao_ustr:Option<EscopoDispersaoUstr>,
+    terminais_sem_receptor_representacional:Vec<TerminalSemReceptorRepresentacional>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -134,7 +144,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -244,6 +254,28 @@ impl<'a> MotorCandidato<'a>{
         if self.registros_intervalares_estacao.values().flatten().any(|m|m.marca.id.origem!=OrigemPcrt::Utrd(o)){return None;}
         if self.terminais_intervalares.iter().any(|p|!self.sinais.dados(p.sinal).is_some_and(|d|d.id.origem==OrigemPcrt::Utrd(o))){return None;}
         Some(o)
+    }
+    /// Configuração funcional explícita. Sem escolha não se
+    /// assume nem atalho nem ausência de dispersão Ustr→Ustr.
+    pub fn configurar_escopo_dispersao_ustr(&mut self,escopo:EscopoDispersaoUstr)->Result<(),ErroMotor>{
+        if self.bloqueado||self.escopo_dispersao_ustr.is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        self.escopo_dispersao_ustr=Some(escopo);Ok(())
+    }
+    /// Se a regra autorizada restringe dispersão externa à rede
+    /// representacional e a sessão fechada RIL monoorigem prova
+    /// que nenhum receptor representacional existe/pode nascer,
+    /// o pedido não tem consequência causal nessa sessão. Não
+    /// declarar face exposta, emissão, receptor nem marca fake.
+    /// Guardar o pedido completo para auditoria posterior.
+    pub fn resolver_terminais_sem_receptor_representacional(&mut self)->Result<usize,ErroMotor>{
+        if self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return Err(ErroMotor::DispersaoPendente);}
+        let o=self.provar_ausencia_representacional_inicial().ok_or(ErroMotor::DispersaoPendente)?;
+        use crate::adam::pcrt::grupos_locais::OrigemPcrt;
+        if self.terminais_pendentes.iter().any(|p|p.dados.id.origem!=OrigemPcrt::Utrd(o)){return Err(ErroMotor::DispersaoPendente);}
+        let n=self.terminais_pendentes.len()+self.terminais_intervalares.len();
+        self.terminais_sem_receptor_representacional.extend(self.terminais_pendentes.drain(..).map(TerminalSemReceptorRepresentacional::Exato));
+        self.terminais_sem_receptor_representacional.extend(self.terminais_intervalares.drain(..).map(TerminalSemReceptorRepresentacional::Dependente));
+        Ok(n)
     }
     /// S276: admitir apenas base de captação comprovada em toda
     /// região de receptores, não transformar o testemunho superior
@@ -843,6 +875,7 @@ mod tests{
     fn observar_estacao_intervalar_no_motor(motor:&mut MotorCandidato<'_>,v:SppRegionalObservado){
         use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
         motor.habilitar_horizonte_causal_inicial().unwrap();
+        if std::env::var_os("V21_REVEZAMENTO_SO_TRILHOS").is_some(){motor.configurar_escopo_dispersao_ustr(EscopoDispersaoUstr::RedeRepresentacional).unwrap();}
         let disco=v.disco.unwrap();let p=PesquisaCaptacaoInicial::pesquisar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,v.encontro.upro).unwrap();
         let t=p.buscas().iter().filter_map(|c|c.busca.melhor.map(|x|x.recepcao.quantum_caracteristico)).max().unwrap();
         while motor.proximo_instante().is_some_and(|a|a<=t){
@@ -918,6 +951,9 @@ mod tests{
                         Ok(Some(l))=>{
                             for m in l.marcas{
                                 estações+=1;
+                                if std::env::var_os("V21_REVEZAMENTO_SO_TRILHOS").is_some()&&m.ustr!=234232{
+                                    println!("S287 SEGUNDA Ustr REAL via trilho: {:?}; pedidos sem receptor representacional preservados={}",m,motor.terminais_sem_receptor_representacional.len());return;
+                                }
                                 match motor.grupos_intervalares_estacao(m.ustr,m.tempo,BordaJanelaFonte::AteLimite).unwrap(){
                                     GruposCorrelacionados::Provados(gs)=>{
                                         for g in &gs{
@@ -951,6 +987,10 @@ mod tests{
                                     println!("S284 ausência de receptor representacional provada: sessão fechada {:?}, zero Uint, pedido terminal preservado",o);
                                 }
                                 println!("S278 primeiros terminais de trilho no motor: {:?}; exatos={} estações={} grupos_de_uma_origem={} SPPs admitidos={} ainda pendentes={}",l.terminais,exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len());
+                                if std::env::var_os("V21_REVEZAMENTO_SO_TRILHOS").is_some(){
+                                    let n=motor.resolver_terminais_sem_receptor_representacional().unwrap();
+                                    println!("S287 {} pedidos sem receptor representacional, todos preservados para auditoria",n);continue;
+                                }
                                 return;
                             }
                         },
