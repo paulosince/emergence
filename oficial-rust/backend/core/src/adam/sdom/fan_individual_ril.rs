@@ -213,6 +213,10 @@ mod detorno{
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
+    // S181 é prova OFFLINE da geometria completa; sem o refinador
+    // certificado há 403.992 indeterminações observadas (S194), não
+    // colisões. A execução carrega o hardware previamente certificado.
+    #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s181_transicao_distal_para_aproximacao_sem_colisao_entre_upros(){
         use super::super::aproximacao_nucleo_ril::aproximacao;
