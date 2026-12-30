@@ -55,7 +55,7 @@ pub struct Effect {
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum LimiarLocal { Instrumental(Magnitude), ConstitutivoInicial { referencia:Magnitude } }
 
-#[derive(Debug)]
+#[derive(Debug,Clone)]
 pub struct Uint {
     refractory:Tick,
     limiar:LimiarLocal,
