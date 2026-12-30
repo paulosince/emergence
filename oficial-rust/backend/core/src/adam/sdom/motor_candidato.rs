@@ -59,6 +59,11 @@ pub struct MarcaEstacaoObservada{
     pub ustr:u64,pub centro:crate::Voxel,pub sinal:Sinal,
     pub marca:crate::adam::pcrt::grupos_locais::MarcaLocal,
 }
+/// S269: certificado de que o evento EXATO processado antecede
+/// estritamente todo efeito possível dos SPPs ainda pendentes.
+/// Não é chegada escolhida de nenhum desses SPPs.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct HorizonteCausalInicial{pub quantum:Instante,pub primeiro_efeito:Instante,pub pendentes:usize}
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
@@ -74,6 +79,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub spp_regionais:Vec<SppRegionalObservado>,
     pub terminais_pendentes:Vec<TerminalPendente>,
     pub marcas_estacoes:Vec<MarcaEstacaoObservada>,
+    pub horizonte_causal:Option<HorizonteCausalInicial>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
@@ -90,6 +96,7 @@ pub struct MotorCandidato<'a>{
     sinais:CatalogoSinais,dispersoes_pendentes:Vec<SppRegionalObservado>,
     captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
     terminais_pendentes:Vec<TerminalPendente>,
+    horizonte_causal_ativo:bool,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -98,7 +105,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -107,6 +114,43 @@ impl<'a> MotorCandidato<'a>{
     /// Não há API de descarte nem autorização implícita de entrega.
     pub fn dispersoes_pendentes(&self)->&[SppRegionalObservado]{&self.dispersoes_pendentes}
     pub fn terminais_pendentes(&self)->&[TerminalPendente]{&self.terminais_pendentes}
+    /// Decisão do responsável 30/12 17h22: habilitar só prova
+    /// de avanço invariante; contrato atual estritamente inicial.
+    /// Com Uint existente, terminais pendentes ou outro mecanismo
+    /// que responda antes do soma, não há esta autorização.
+    pub fn habilitar_horizonte_causal_inicial(&mut self)->Result<(),ErroMotor>{
+        if self.bloqueado||self.regional.is_none()||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        self.horizonte_causal_ativo=true;Ok(())
+    }
+    fn provar_horizonte_causal(&self,t:Instante)->Result<HorizonteCausalInicial,ErroMotor>{
+        if !self.horizonte_causal_ativo||self.regional.is_none()||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||self.dispersoes_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        // Todo corpo Ustr de superfície externa está ao menos
+        // R_soma-1pm do centro: o exterior da face é adjacente e
+        // não pertence à esfera do soma. O percurso até a estação
+        // tem duração no mínimo a distância radial / 60µm/s.
+        // A dispersão não pode anteceder a liberação. Logo, mesmo
+        // ignorando a duração difusiva (limite otimista), nenhum
+        // efeito na estação antecede esse limite. SPP não tem
+        // receptor Uint no universo inicial; entrada de superfície
+        // do processador só propõe o futuro ChegadaEstacao.
+        let r=(super::parametros::USTR_DIAMETRO_PM/2-1) as u128;
+        let d=super::ustr_tempo::atraso_geometrico_quadrado(r*r).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut primeiro=None;
+        for p in &self.dispersoes_pendentes{
+            let a=p.encontro.instante.somar(d).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            primeiro=Some(primeiro.map_or(a,|x:Instante|x.min(a)));
+        }
+        let primeiro=primeiro.ok_or(ErroMotor::DispersaoPendente)?;
+        if t>=primeiro{return Err(ErroMotor::DispersaoPendente);}
+        Ok(HorizonteCausalInicial{quantum:t,primeiro_efeito:primeiro,pendentes:self.dispersoes_pendentes.len()})
+    }
+    /// Avanço do relógio sem evento constituinte; só pela mesma
+    /// prova de horizonte e pelo contrato normal da agenda.
+    pub fn avancar_inativo_com_prova(&mut self,t:Instante)->Result<HorizonteCausalInicial,ErroMotor>{
+        if self.bloqueado||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::Bloqueado);}
+        let p=self.provar_horizonte_causal(t)?;
+        self.agenda.avancar_sem_eventos(t).map_err(ErroMotor::Agenda)?;Ok(p)
+    }
     /// S257: admissão somente da captação inicial integralmente
     /// certificada, sem Uint/estação antes desse primeiro lote.
     /// EntradaSuperficie possui efeito único: futuro ChegadaEstacao.
@@ -114,7 +158,7 @@ impl<'a> MotorCandidato<'a>{
     /// real; agendar o efeito causante futuro, jamais retroagir o
     /// relógio. Todos os pacotes pendentes são resolvidos juntos.
     pub(super) fn confirmar_captacoes_iniciais(&mut self,certificados:Vec<super::captacao_disco_ril::CaptacaoInicialCertificada>)->Result<(),ErroMotor>{
-        if self.bloqueado||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||certificados.len()!=self.dispersoes_pendentes.len()||certificados.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        if self.bloqueado||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||(!self.horizonte_causal_ativo&&certificados.len()!=self.dispersoes_pendentes.len())||certificados.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         let mut futuros=vec![];let mut registros=vec![];let mut vistos=std::collections::BTreeSet::new();
         for c in certificados{
             let p=self.dispersoes_pendentes.iter().find(|p|p.encontro.upro==c.upro()&&p.disco==Some(c.emissao())).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -130,7 +174,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         self.agenda.agendar_lote(futuros).map_err(ErroMotor::Agenda)?;
-        self.captacoes_iniciais.extend(registros);self.dispersoes_pendentes.clear();Ok(())
+        self.captacoes_iniciais.extend(registros);self.dispersoes_pendentes.retain(|p|!vistos.contains(&p.sinal));Ok(())
     }
     /// Carregar apenas perfis estáticos de hardware, ainda sem Upros.
     /// Não instalar depois de iniciar sessão, nem admitir Utrd sem raiz.
@@ -230,7 +274,11 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
-        if !self.dispersoes_pendentes.is_empty()||!self.terminais_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        if !self.terminais_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        let horizonte_causal=if self.dispersoes_pendentes.is_empty(){None}else{
+            let t=self.agenda.proximo().ok_or(ErroMotor::DispersaoPendente)?;
+            Some(self.provar_horizonte_causal(t)?)
+        };
         if self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::CrescimentoPendente);}
         if let Some(p)=self.uints.proximo_prazo(){
             if self.agenda.proximo().is_none_or(|t|t>p){return Err(ErroMotor::PrazoNaoAgendado(p));}
@@ -391,7 +439,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,terminais_pendentes,marcas_estacoes,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,terminais_pendentes,marcas_estacoes,horizonte_causal,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
@@ -469,9 +517,57 @@ mod tests{
             for _ in 0..2{assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),t);assert_eq!(motor.dispersoes_pendentes(),pend);assert!(!motor.bloqueado);}
             println!("S244 pacote real preservado, espera repetida não altera relógio nem bloqueia permanentemente");
         }
+        if std::env::var_os("V21_HORIZONTE_CAUSAL_REAL").is_some(){
+            let v=testemunho_spp.expect("precisa do SPP real");
+            observar_primeira_estacao_com_horizonte(&mut motor,v);
+        }
         if std::env::var_os("V21_PROVAR_ACESSO_DISCO").is_some(){
             let v=testemunho_spp.expect("reprodução S234 precisa chegar ao seu SPP");
             observar_acesso_disco_temporal(&mut motor,v);
+        }
+    }
+
+    /// S269: a primeira captação permanece integralmente EXATA.
+    /// Os outros SPPs podem nascer durante a pesquisa material e
+    /// permanecem pendentes. Só processar cada evento exato com
+    /// limite de efeito estritamente posterior. Nenhum bypass
+    /// manual da fila, nenhum timestamp aproximado.
+    fn observar_primeira_estacao_com_horizonte(motor:&mut MotorCandidato<'_>,v:SppRegionalObservado){
+        use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
+        motor.habilitar_horizonte_causal_inicial().unwrap();
+        let disco=v.disco.expect("disco real");
+        let p=PesquisaCaptacaoInicial::pesquisar(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,v.encontro.upro,(5_000_000,5_000_000)).unwrap();
+        if p.buscas().iter().any(|b|!b.busca.provada){println!("S269 prova integral ainda pendente");return;}
+        let t=p.buscas().iter().filter_map(|b|b.busca.melhor.map(|x|x.recepcao.quantum_caracteristico)).max().expect("captação real");
+        let mut passos=0u64;
+        while motor.proximo_instante().is_some_and(|a|a<=t){
+            let l=motor.proximo().unwrap().unwrap();let h=l.horizonte_causal.expect("prova de horizonte");
+            assert!(h.quantum<h.primeiro_efeito&&l.ustr.is_empty()&&l.uints.is_empty()&&l.pendencias_regionais.is_empty());passos+=1;
+        }
+        if motor.instante()<t{
+            let h=motor.avancar_inativo_com_prova(t).unwrap();assert!(h.quantum<h.primeiro_efeito);
+        }
+        let c=p.confirmar(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),motor.instante()).unwrap().expect("captação temporal integral");
+        let esperado=c.recepcoes().iter().map(|r|(r.ustr,r.soma_em)).min_by_key(|x|x.1).unwrap();
+        let antes=motor.dispersoes_pendentes().len();motor.confirmar_captacoes_iniciais(vec![c]).unwrap();
+        assert_eq!(motor.dispersoes_pendentes().len()+1,antes);
+        println!("S269 captação exata admitida, restantes={} soma={:?}, avanços provados={}",motor.dispersoes_pendentes().len(),esperado,passos);
+        while let Some(t)=motor.proximo_instante(){
+            match motor.proximo(){
+                Ok(Some(l))=>{
+                    if let Some(h)=l.horizonte_causal{assert_eq!(h.quantum,t);assert!(h.quantum<h.primeiro_efeito);passos+=1;}
+                    assert!(l.uints.is_empty());
+                    if !l.marcas_estacoes.is_empty(){
+                        assert_eq!(l.marcas_estacoes.len(),1);
+                        let m=l.marcas_estacoes[0];assert_eq!((m.ustr,m.marca.chegou),(esperado.0,esperado.1));assert_eq!(m.sinal,v.sinal);
+                        println!("S269 PRIMEIRA ESTAÇÃO REAL: {:?}; SPPs ainda pendentes={} avanços causais={}",m,motor.dispersoes_pendentes().len(),passos);break;
+                    }
+                    if !l.pendencias_regionais.is_empty(){println!("S269 pendência crescimento={:?}",l.detalhes_pendencias_regionais);break;}
+                },
+                Err(ErroMotor::DispersaoPendente)=>{println!("S269 refino necessário antes de {:?}; pendentes={:?}",t,motor.dispersoes_pendentes());break;},
+                Err(e)=>panic!("erro causal {e:?}"),
+                Ok(None)=>break,
+            }
         }
     }
 
