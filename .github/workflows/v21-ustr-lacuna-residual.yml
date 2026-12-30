@@ -1,0 +1,12 @@
+name: V21 Ustr - lacuna residual S97 S98
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-lacuna-residual.yml', 'oficial-rust/ensaios/ustr-rosa-ventos/lacuna_residual.py']
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/ensaios/ustr-rosa-ventos/lacuna_residual.py
