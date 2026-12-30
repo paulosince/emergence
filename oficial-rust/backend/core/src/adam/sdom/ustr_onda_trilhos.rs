@@ -98,6 +98,7 @@ impl OndaDependenteCandidata{
     }
     pub fn refinar(&mut self,base:BaseTemporal,i:IntervaloInstante)->Result<(),ErroOndaDependente>{self.agenda.refinar(base,i).map_err(ErroOndaDependente::Agenda)}
     pub fn limites(&self,t:TempoDependente)->Result<IntervaloInstante,ErroOndaDependente>{self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)}
+    pub fn limite_minimo(&self)->Result<Option<Instante>,ErroOndaDependente>{self.agenda.limite_minimo().map_err(ErroOndaDependente::Agenda)}
     pub fn proximo(&self)->Result<ProximoDependente<EfeitoDependente>,ErroOndaDependente>{self.agenda.proximo().map_err(ErroOndaDependente::Agenda)}
     /// O lote tem ordem/simultaneidade provadas. A única mudança de
     /// estado dos trilhos é primeira passagem por (sinal,Ustr).

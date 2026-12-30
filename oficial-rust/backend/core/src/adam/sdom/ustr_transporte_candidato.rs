@@ -121,6 +121,9 @@ impl ProcessadorUstrCandidato{
     pub fn trilho(&self,p:PontaRef)->Option<TrilhoMedido>{self.plano.trilho(p).ok()}
     /// A estação é o centro do soma persistido no trilho.
     /// Consulta de posição, nunca escolha de alvo por direção.
+    pub(super) fn plano_regional(&self)->Option<&PlanoRegionalCandidato>{
+        match &self.plano{PlanoTransporte::Regional(p)=>Some(p),_=>None}
+    }
     pub fn centro_estacao(&self,ustr:u64)->Result<Voxel,ErroTransporte>{
         if let PlanoTransporte::Regional(p)=&self.plano{
             return p.material().snapshot().centro(ustr).ok_or(ErroTransporte::NoAusente);

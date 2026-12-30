@@ -155,6 +155,16 @@ impl<E:Copy+Eq> AgendaDependente<E>{
         if self.eventos.contains_key(&e.id){return Err(ErroIntervalo::Identidade);}
         self.eventos.insert(e.id,e);Ok(())
     }
+    /// Primeiro instante físico POSSÍVEL, mesmo quando ordenar os
+    /// eventos mutuamente exigiria refino. Permite executar evento
+    /// exato estritamente anterior sem resolver essa ambiguidade.
+    pub fn limite_minimo(&self)->Result<Option<Instante>,ErroIntervalo>{
+        let mut p=None;
+        for e in self.eventos.values(){
+            let t=self.limites(e.tempo)?.minimo;
+            p=Some(p.map_or(t,|x:Instante|x.min(t)));
+        }Ok(p)
+    }
     pub fn proximo(&self)->Result<ProximoDependente<E>,ErroIntervalo>{
         let mut candidato=None::<(Instante,EventoDependente<E>)>;
         for &e in self.eventos.values(){
