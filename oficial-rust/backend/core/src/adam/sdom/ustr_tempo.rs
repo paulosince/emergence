@@ -53,6 +53,12 @@ pub struct MedidaSegmento{
     pub atraso_geometrico_teto_pm:Duracao,
     pub atraso_ortogonal:Duracao,
 }
+/// S238: a mesma régua em distância² inferior comprovada.
+pub fn atraso_geometrico_quadrado(d2:u128)->Result<Duracao,ErroAtraso>{
+    let (num,den)=VelocidadeLimite::SINAL_USTR.razao_pm_fs();let(num,den)=(u128::from(num),u128::from(den));
+    let esc=d2.checked_mul(den.checked_mul(den).ok_or(ErroAtraso::Capacidade)?).ok_or(ErroAtraso::Capacidade)?;
+    let r=crate::medidas::raiz_inteira_teto(esc);Ok(Duracao::de_femtossegundos(r/num+u128::from(r%num!=0)))
+}
 pub fn medir_segmento(a:crate::Voxel,b:crate::Voxel)->Result<MedidaSegmento,ErroAtraso>{
     use crate::medidas::{DistanciaEntreVoxels,raiz_inteira_teto};
     let d=DistanciaEntreVoxels::medir(a,b).ok_or(ErroAtraso::Capacidade)?;
