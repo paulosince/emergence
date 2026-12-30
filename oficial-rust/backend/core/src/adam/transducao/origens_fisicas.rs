@@ -114,6 +114,23 @@ impl CatalogoRaizesCandidato{
         Ok(out)
     }
 }
+/// S163: emissão de execução PROVISÓRIA, não certificada. Mantém
+/// bits originais e o quantum candidato para confronto offline.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct EmissaoNaRaizExecucao{
+    evento:super::transdutor_candidato::EmissaoUtrdCandidata,
+    raiz:RaizTransdutivaCandidata,
+}
+impl EmissaoNaRaizExecucao{
+    pub fn evento(&self)->super::transdutor_candidato::EmissaoUtrdCandidata{self.evento}
+    pub fn raiz(&self)->RaizTransdutivaCandidata{self.raiz}
+}
+impl CatalogoRaizesCandidato{
+    pub fn localizar_execucao(&self,evento:super::transdutor_candidato::EmissaoUtrdCandidata)->Result<EmissaoNaRaizExecucao,ErroOrigemFisica>{
+        let raiz=self.consultar(evento.origem)?;
+        Ok(EmissaoNaRaizExecucao{evento,raiz})
+    }
+}
 /// S143: uma emissão certificada localizada na sua raiz potencial.
 /// A posição não é escolhida pelo conteúdo; consulta identidade fixa.
 /// A emissão ainda não é repasse Upro e não possui destino Uint.
