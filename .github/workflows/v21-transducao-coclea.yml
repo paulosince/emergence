@@ -2,7 +2,7 @@ name: V21 S132 cadeia coclear Rust
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
-    paths: ['.github/workflows/v21-transducao-coclea.yml','oficial-rust/backend/core/src/adam/transducao/coclea_v18.rs','oficial-rust/backend/core/src/adam/transducao/reflexo_v18.rs']
+    paths: ['.github/workflows/v21-transducao-coclea.yml','oficial-rust/backend/core/src/adam/transducao/coclea_v18.rs','oficial-rust/backend/core/src/adam/transducao/reflexo_v18.rs','oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py','oficial-rust/backend/core/src/adam/transducao/auditoria_v18.rs']
 permissions:
   contents: read
 jobs:
