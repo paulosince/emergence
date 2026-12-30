@@ -23,8 +23,9 @@ pub const USTR_CREATION_RADIUS_PM: i64 = USTR_TERRITORIO_DIAMETRO_PM / 2;
 /// S215 (Paulo, 30/12 15h29): referência neurobiológica de densidade;
 /// não impõe teto de ownership ou nascimento. Volume material é a guarda.
 pub const USTR_UINTS_REFERENCIA_DENSIDADE: u32 = 8;
-/// Alternativas para teste de impacto; não alteram o valor padrão.
-pub const USTR_CAPACITY_TRIALS: [u32; 3] = [4, 8, 14];
+/// Referências alternativas de densidade para análise do observador,
+/// jamais regras de rejeição do motor.
+pub const USTR_DENSITY_REFERENCES: [u32; 3] = [4, 8, 14];
 const _: () = assert!(USTR_CREATION_RADIUS_PM == 25_000_000);
 
 /// S-77: refratariedade absoluta inicial da Uint (0,7 ms, calibração NB).
