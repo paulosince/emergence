@@ -24,7 +24,7 @@ pub enum ErroRecepcao { ForaDeOrdem }
 
 /// Pertence a UMA Ustr. Sem estado global de visitados nem prazo de esquecimento
 /// arbitrário: remoção exige regra explícita de término do sinal e persistência.
-#[derive(Default,Debug,Clone)]
+#[derive(Default,Debug,Clone,PartialEq,Eq)]
 pub struct Encaminhamentos {
     vistos: BTreeMap<Sinal, Instante>,
     ultimo: Option<Instante>,
@@ -47,12 +47,50 @@ impl Encaminhamentos {
     }
 }
 
+/// S168: delta local de uma transação. Não copia o mapa histórico
+/// da estação nem o conjunto inteiro de estações. As decisões leem
+/// tanto o estado confirmado como as novas recepções do mesmo lote.
+#[derive(Default,Debug,Clone)]
+pub(crate) struct DeltaEncaminhamentos{
+    novos:BTreeMap<Sinal,Instante>,
+    ultimo:Option<Instante>,
+}
+impl DeltaEncaminhamentos{
+    pub(crate) fn receber(&mut self,base:&Encaminhamentos,s:Sinal,agora:Instante)->Result<Recepcao,ErroRecepcao>{
+        if self.ultimo.or(base.ultimo).is_some_and(|t|agora<t){return Err(ErroRecepcao::ForaDeOrdem);}
+        self.ultimo=Some(agora);
+        if let Some(&primeira)=self.novos.get(&s).or_else(||base.vistos.get(&s)){
+            Ok(Recepcao::JaEncaminhado{primeira})
+        }else{self.novos.insert(s,agora);Ok(Recepcao::Encaminhar)}
+    }
+    /// Aplicar somente após o coordenador confirmar a geração. O
+    /// estado base não pode ter mudado desde a preparação.
+    pub(crate) fn confirmar(self,base:&mut Encaminhamentos){
+        base.vistos.extend(self.novos);if self.ultimo.is_some(){base.ultimo=self.ultimo;}
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::VecDeque;
     fn t(n:u128)->Instante { Instante::de_femtossegundos(n) }
     fn ida(n:u64)->Ida { Ida{upro:7,ramo:1,emissao:n} }
+    #[test]
+    fn s168_delta_equivalente_ao_estado_integral(){
+        let mut base=Encaminhamentos::default();let mut referencia=base.clone();
+        for lote in 0..100u128{
+            let mut d=DeltaEncaminhamentos::default();
+            for j in 0..200u64{
+                let id=ida((j*17+(lote as u64)*31)%453);
+                let s=if j%3==0{Sinal::Volta{uint:j%4,emissao:j%9,responde_a:id}}else{Sinal::Ida(id)};
+                let agora=t(lote*10+1);
+                assert_eq!(d.receber(&base,s,agora),referencia.receber(s,agora));
+            }
+            assert_eq!(d.receber(&base,Sinal::Ida(ida(999)),t(lote*10)),Err(ErroRecepcao::ForaDeOrdem));
+            d.confirmar(&mut base);assert_eq!(base,referencia);
+        }
+        println!("S168 20000 recepções e retornos, delta contém mesmas identidades e primeiros instantes");
+    }
     #[test]
     fn volta_nao_e_recircular() {
         let mut u=Encaminhamentos::default();
