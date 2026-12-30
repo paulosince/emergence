@@ -44,11 +44,51 @@ pub fn primeiro_conflito(a:&AvancoLocalGuardado,b:&AvancoLocalGuardado,ea:Espess
     let Intersecao::Colisao(voxel)=encontro(a,b,t,ea,eb,max)?else{return Ok(ConflitoTempo::Indeterminado{desde:t});};
     Ok(ConflitoTempo::Primeiro{instante:t,voxel})
 }
+
+/// S224: no primeiro quantum de conflito, distinguir material já
+/// existente de tentativa de ocupação realmente simultânea. Um
+/// único voxel-testemunho não basta para classificar se ambas
+/// também tentam entrar em matéria prévia da outra.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum TipoConflito{AContraBExistente,BContraAExistente,AmbasContraExistente,SimultaneoNovo,Indeterminado}
+pub fn tipo_conflito(a:&AvancoLocalGuardado,b:&AvancoLocalGuardado,t:Instante,ea:Espessura,eb:Espessura,max:u64)->Result<TipoConflito,ErroConflitoTempo>{
+    let ant=Instante::de_femtossegundos(t.femtossegundos().checked_sub(1).ok_or(ErroConflitoTempo::Causalidade)?);
+    let pa=prefixo(a,t,ea)?;let pb=prefixo(b,t,eb)?;
+    let ba=if ant<a.inicio().map_err(ErroConflitoTempo::Avanco)?{None}else{prefixo(a,ant,ea)?};
+    let bb=if ant<b.inicio().map_err(ErroConflitoTempo::Avanco)?{None}else{prefixo(b,ant,eb)?};
+    let inter=|a:Option<TrechoUpro>,b:Option<TrechoUpro>|->Result<Intersecao,ErroConflitoTempo>{
+        match (a,b){(Some(a),Some(b))=>Ok(intersecao(a,b,max).map_err(ErroConflitoTempo::Material)?.0),_=>Ok(Intersecao::Separados)}
+    };
+    if !matches!(inter(pa,pb)?,Intersecao::Colisao(_))||inter(ba,bb)?!=Intersecao::Separados{return Ok(TipoConflito::Indeterminado);}
+    let (x,y)=(inter(pa,bb)?,inter(ba,pb)?);
+    Ok(match (x,y){
+        (Intersecao::Colisao(_),Intersecao::Separados)=>TipoConflito::AContraBExistente,
+        (Intersecao::Separados,Intersecao::Colisao(_))=>TipoConflito::BContraAExistente,
+        (Intersecao::Colisao(_),Intersecao::Colisao(_))=>TipoConflito::AmbasContraExistente,
+        (Intersecao::Separados,Intersecao::Separados)=>TipoConflito::SimultaneoNovo,
+        _=>TipoConflito::Indeterminado,
+    })
+}
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::{upro_avanco_tempo::DirecaoLocal,upro_crescimento_tempo::FS_PM_BASAL,upro_tempo::LimitesComprimento};
     fn av(a:Voxel,d:[i8;3],t:Instante)->AvancoLocalGuardado{
         AvancoLocalGuardado::novo(a,DirecaoLocal::nova(d).unwrap(),10,t,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).unwrap()
+    }
+    #[test]
+    fn s224_distingue_preexistencia_de_disputa_simultanea(){
+        let e=Espessura::inicial();let t0=Instante::de_femtossegundos(2*FS_PM_BASAL);
+        let a=av(Voxel::novo(0,0,0),[1,0,0],Instante::ZERO);
+        let b=av(Voxel::novo(5,400005,0),[0,-1,0],t0);
+        let ConflitoTempo::Primeiro{instante,..}=primeiro_conflito(&a,&b,e,e,100000).unwrap()else{panic!()};
+        assert_eq!(tipo_conflito(&a,&b,instante,e,e,100000).unwrap(),TipoConflito::BContraAExistente);
+        assert_eq!(tipo_conflito(&b,&a,instante,e,e,100000).unwrap(),TipoConflito::AContraBExistente);
+        let a=av(Voxel::novo(-2,0,0),[1,0,0],Instante::ZERO);
+        let b=av(Voxel::novo(2,0,0),[-1,0,0],Instante::ZERO);
+        let ConflitoTempo::Primeiro{instante,..}=primeiro_conflito(&a,&b,e,e,100000).unwrap()else{panic!()};
+        assert_eq!(instante,Instante::de_femtossegundos(2*FS_PM_BASAL));
+        assert_eq!(tipo_conflito(&a,&b,instante,e,e,100000).unwrap(),TipoConflito::SimultaneoNovo);
+        println!("S224 distingue invasão de matéria anterior de disputa do mesmo quantum, sem atribuir ganhador");
     }
     #[test]
     fn s204_conflito_so_no_quantum_da_matéria_compartilhada(){
