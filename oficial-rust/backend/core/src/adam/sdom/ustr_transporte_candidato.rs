@@ -10,7 +10,7 @@ use super::{ustr_trilhos::{RedeTrilhosCandidata,NoTrilho,PontaRef,Trecho,ErroTri
     ustr_enlaces_candidatos::EnlacesCandidatos,ustr_morfologia::Extremidade,
     ustr_trilho_material::{certificar,ErroCertificado},
     ustr_tempo::{medir_segmento,MedidaSegmento,ErroAtraso},
-    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,ErroRecepcao}};
+    ustr_encaminhamento::{Sinal,Recepcao,Encaminhamentos,ErroRecepcao},ustr_dispersao::RequisicaoDispersao};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum RegraTempo{TetoGeometricoDiretoFs,TetoPorPmS37}
 fn duracao(m:MedidaSegmento,r:RegraTempo)->Duracao{
@@ -23,7 +23,7 @@ pub enum ErroTransporte{
     TerminalIndeterminado,MaterialNaoExclusivo,Capacidade,NoAusente,Bloqueado,
 }
 #[derive(Clone,Copy,Debug)]
-pub struct TrilhoMedido{pub ponta:PontaRef,pub terminal:Voxel,pub duracao:Duracao,pub juncao:Option<(PontaRef,Duracao)>}
+pub struct TrilhoMedido{pub ponta:PontaRef,pub terminal:Voxel,pub centro_soma:Voxel,pub geometria_terminal:Extremidade,pub duracao:Duracao,pub juncao:Option<(PontaRef,Duracao)>}
 pub struct PlanoCandidato{
     trilhos:BTreeMap<PontaRef,TrilhoMedido>,estacoes:BTreeMap<u64,Vec<PontaRef>>,
 }
@@ -60,7 +60,7 @@ impl PlanoCandidato{
                 if !qt.unico().is_some_and(|r|r.unidade==id&&r.prolongamentos.contains(&p.id)){return Err(ErroTransporte::MaterialNaoExclusivo);}
                 let _cert=certificar(f,p.id,t).map_err(ErroTransporte::Certificado)?;
                 let m=medir_segmento(f.centro(),t).map_err(ErroTransporte::Atraso)?;
-                trilhos.insert(pr,TrilhoMedido{ponta:pr,terminal:t,duracao:duracao(m,regra),juncao:j});ps.push(pr);
+                trilhos.insert(pr,TrilhoMedido{ponta:pr,terminal:t,centro_soma:f.centro(),geometria_terminal:p.extremidade,duracao:duracao(m,regra),juncao:j});ps.push(pr);
             }
             estacoes.insert(id,ps);
         }
@@ -80,6 +80,8 @@ pub struct RegistroEvento{
     /// Só ChegadaEstacao distingue primeiro encaminhamento de supressão.
     /// SaidaPonta é testemunho de terminal alcançado, não partícula dispersa.
     pub encaminhar:Option<Recepcao>,
+    /// S119: pedido de liberação sem alvo nem quantidade; não é partícula.
+    pub dispersao:Option<RequisicaoDispersao>,
 }
 pub struct TransporteCandidato{
     plano:PlanoCandidato,agenda:Agenda<Evento>,esta: BTreeMap<u64,Encaminhamentos>,bloqueado:bool,
@@ -113,7 +115,7 @@ impl TransporteCandidato{
             let mut futuros=Vec::new();let mut trace=Vec::new();
             let prazo=|d:Duracao|agora.somar(d).ok_or(ErroTransporte::Capacidade);
             for evento in lote.eventos{
-                let mut encaminhar=None;
+                let mut encaminhar=None;let mut dispersao=None;
                 match evento{
                     Evento::EntradaPonta{p,s}=>{
                         let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
@@ -132,9 +134,10 @@ impl TransporteCandidato{
                     Evento::SaidaPonta{p,s}=>{
                         let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
                         if let Some((q,d))=r.juncao{futuros.push((prazo(d)?,Evento::EntradaPonta{p:q,s}));}
+                        dispersao=Some(RequisicaoDispersao{fonte:p,sinal:s,instante:agora,centro_soma:r.centro_soma,geometria_terminal:r.geometria_terminal,voxel_referencia:r.terminal});
                     },
                 }
-                trace.push(RegistroEvento{tempo:agora,evento,encaminhar});
+                trace.push(RegistroEvento{tempo:agora,evento,encaminhar,dispersao});
             }
             Ok((estados,futuros,trace))
         })();
@@ -193,10 +196,15 @@ mod tests{
             for v in seq{write!(trace,"\t{}\t{}\t{}",v.x,v.y,v.z).unwrap();}trace.push('\n');
             let mut m=TransporteCandidato::novo(plano);let ida=Ida{upro:1,ramo:2,emissao:3};let s=Sinal::Ida(ida);
             m.entrada(inlet,s,t0).unwrap();
-            let mut recebidas=Vec::new();let(mut em,mut suprimidas,mut lotes)=(0,0,0);
+            let mut recebidas=Vec::new();let(mut em,mut suprimidas,mut lotes,mut pedidos)=(0,0,0,0);
             while let Some(l)=m.proximo().unwrap(){
                 lotes+=1;assert!(lotes<100);
                 for e in l{
+                    if let Evento::SaidaPonta{p,s}=e.evento{
+                        let d=e.dispersao.expect("pedido sem alvo");let r=m.trilho(p).unwrap();
+                        assert_eq!((d.fonte,d.sinal,d.instante,d.voxel_referencia),(p,s,e.tempo,r.terminal));
+                        assert_eq!((d.centro_soma,d.geometria_terminal),(r.centro_soma,r.geometria_terminal));pedidos+=1;
+                    }else{assert!(e.dispersao.is_none());}
                     let (tag,u,p)=match e.evento{Evento::EntradaPonta{p,..}=>("I",p.ustr,p.prolongamento),Evento::ChegadaEstacao{ustr,..}=>("S",ustr,255),Evento::SaidaPonta{p,..}=>("O",p.ustr,p.prolongamento)};
                     let f=match e.encaminhar{Some(Recepcao::Encaminhar)=>"E",Some(Recepcao::JaEncaminhado{..})=>"X",None=>"-"};
                     writeln!(trace,"E\t{}\t{}\t{}\t{}\t{}",e.tempo.femtossegundos(),tag,u,p,f).unwrap();
@@ -211,7 +219,14 @@ mod tests{
                 }
             }
             assert_eq!(recebidas,vec![(7,da),(9,da+dt)]);
-            assert_eq!(em,28);assert_eq!(suprimidas,1);
+            assert_eq!(em,28);assert_eq!(pedidos,28);assert_eq!(suprimidas,1);
+            let e=m.trilho(inlet).unwrap().terminal;
+            let livres=super::super::ustr_dispersao::faces_sem_material_ustr(&mapa,inlet,e).unwrap();
+            assert!(!livres.is_empty()); // terminal livre, testemunho local sem outro material Ustr
+            let j=m.trilho(pa).unwrap().terminal;
+            let faces_j=super::super::ustr_dispersao::faces_sem_material_ustr(&mapa,pa,j).unwrap();
+            assert!(!faces_j.iter().any(|f|f.exterior==m.trilho(pb).unwrap().terminal));
+            println!("S119 pedidos={} faces_livres_em_terminal_livre={} faces_livres_no_voxel_de_juncao={}",pedidos,livres.len(),faces_j.len());
             writeln!(trace,"RES\t{:?}\t{}\t{}\t{}\t{}\t{}",regra,da,dt,da+dt,em,suprimidas).unwrap();
             // overflow antes da chegada não produz emissão e bloqueia.
             let mut falha=TransporteCandidato::novo(PlanoCandidato::novo(&mapa,&enlaces,regra).unwrap());
