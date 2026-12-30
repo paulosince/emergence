@@ -47,3 +47,6 @@ pub mod ustr_trilhos;
 
 /// S115: continuidade material candidata dos trilhos, sem contar passos como comprimento.
 pub mod ustr_trilho_material;
+
+/// S116: consulta candidata de território inicial, não matéria/propagação.
+pub mod ustr_territorio_inicial;
