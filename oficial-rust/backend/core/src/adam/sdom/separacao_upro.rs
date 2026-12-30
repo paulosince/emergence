@@ -13,6 +13,50 @@ pub struct EnvelopeSegmento{pub inicio:Voxel,pub fim:Voxel,pub raio2_pm2:u128}
 impl From<TrechoUpro> for EnvelopeSegmento{
     fn from(t:TrechoUpro)->Self{Self{inicio:t.inicio(),fim:t.fim(),raio2_pm2:t.espessura().raio2_pm2()}}
 }
+/// S267: um eixo inteiro separador basta para provar a separação
+/// de DUAS cápsulas. A direção candidata não precisa ser ótima:
+/// qualquer vetor não nulo cuja projeção satisfaça desigualdade
+/// estrita de suportes certifica volumes disjuntos. Nenhum float,
+/// nenhuma tolerância, resultado inconclusivo nunca concede espaço.
+pub fn provar_separacao_projetada(a:EnvelopeSegmento,b:EnvelopeSegmento)->bool{
+    fn sub(a:Voxel,b:Voxel)->[i128;3]{[i128::from(a.x)-i128::from(b.x),i128::from(a.y)-i128::from(b.y),i128::from(a.z)-i128::from(b.z)]}
+    fn cruz(a:[i128;3],b:[i128;3])->Option<[i128;3]>{
+        let x=a[1].checked_mul(b[2])?.checked_sub(a[2].checked_mul(b[1])?)?;
+        let y=a[2].checked_mul(b[0])?.checked_sub(a[0].checked_mul(b[2])?)?;
+        let z=a[0].checked_mul(b[1])?.checked_sub(a[1].checked_mul(b[0])?)?;
+        Some([x,y,z])
+    }
+    fn dot(a:[i128;3],b:[i128;3])->Option<i128>{
+        a.into_iter().zip(b).try_fold(0i128,|s,(x,y)|s.checked_add(x.checked_mul(y)?))
+    }
+    // Reduzir a ESCOLHA do eixo não aproxima a comparação: depois
+    // de reduzir usa-se o vetor inteiro resultante como um eixo
+    // genuíno, com seus próprios suportes materiais exatos.
+    fn eixo(mut n:[i128;3])->[i128;3]{
+        while n.iter().any(|x|x.unsigned_abs()>1<<20){n=n.map(|x|x/2);}
+        n
+    }
+    let Some(r)=raiz_inteira_teto(a.raio2_pm2).checked_add(raiz_inteira_teto(b.raio2_pm2))else{return false;};
+    let u=sub(a.fim,a.inicio);let v=sub(b.fim,b.inicio);
+    if u==[0;3]||v==[0;3]{return false;}
+    let (a0,a1,b0,b1)=([0;3],u,sub(b.inicio,a.inicio),sub(b.fim,a.inicio));
+    let mut ns=vec![[1,0,0],[0,1,0],[0,0,1],b0,b1,sub(b.inicio,a.fim),sub(b.fim,a.fim)];
+    if let Some(n)=cruz(u,v){ns.push(n);}
+    for w in [b0,b1]{if let Some(n)=cruz(w,u).and_then(|x|cruz(u,x)){ns.push(n);}}
+    for p in [a.inicio,a.fim]{let w=sub(p,b.inicio);if let Some(n)=cruz(w,v).and_then(|x|cruz(v,x)){ns.push(n);}}
+    for n in ns{
+        let n=eixo(n);if n==[0;3]{continue;}
+        let (Some(x0),Some(x1),Some(y0),Some(y1))=(dot(n,a0),dot(n,a1),dot(n,b0),dot(n,b1))else{continue;};
+        let Some(ab)=x0.min(x1).checked_sub(y0.max(y1))else{continue;};
+        let Some(ba)=y0.min(y1).checked_sub(x0.max(x1))else{continue;};
+        let g=ab.max(ba);if g<=0{continue;}
+        let Some(lhs)=g.unsigned_abs().checked_pow(2)else{continue;};
+        let Some(nn)=dot(n,n).and_then(|x|u128::try_from(x).ok())else{continue;};
+        let Some(rhs)=r.checked_pow(2).and_then(|x|x.checked_mul(nn))else{continue;};
+        if lhs>rhs{return true;}
+    }
+    false
+}
 pub fn separar(a:EnvelopeSegmento,b:EnvelopeSegmento)->SeparacaoMaterial{
     if a.inicio==a.fim||b.inicio==b.fim{return SeparacaoMaterial::Indeterminada;}
     let soma=raiz_inteira_teto(a.raio2_pm2).checked_add(raiz_inteira_teto(b.raio2_pm2));
@@ -85,6 +129,29 @@ mod exato{
 mod tests{
     use super::*;
     fn s(a:[i64;3],b:[i64;3],r:u128)->EnvelopeSegmento{EnvelopeSegmento{inicio:Voxel::novo(a[0],a[1],a[2]),fim:Voxel::novo(b[0],b[1],b[2]),raio2_pm2:r}}
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s267_eixos_inteiros_contra_distancia_racional(){
+        // Oráculo independente de distância de segmentos completos.
+        // Compare apenas a prova positiva; inconclusivo não é erro.
+        let mut x=7u64;let mut rnd=||{x=x.wrapping_mul(6364136223846793005).wrapping_add(1);((x>>16)%100_000_001) as i64-50_000_000};
+        let(mut provadas,mut extras,mut inconclusivas)=(0,0,0);
+        for k in 0..8192{
+            let mut p=[[0;3];4];for a in &mut p{for x in a{*x=rnd();}}
+            if k%3==0{p[1][0]=p[0][0]+1;p[1][1]=p[0][1]-1;p[1][2]=p[0][2]+1;}
+            if p[0]==p[1]||p[2]==p[3]{continue;}
+            let a=s(p[0],p[1],160_000_000_000);let b=s(p[2],p[3],640_000_000_000);
+            let prova=provar_separacao_projetada(a,b);
+            let ex=exato::separar_exato(a,b);
+            if prova{assert_eq!(ex,SeparacaoMaterial::SeparadaPorCapsulas);provadas+=1;
+                if separar(a,b)!=SeparacaoMaterial::SeparadaPorCaixas{extras+=1;}
+            }else{inconclusivas+=1;}
+        }
+        let a=s([0,0,0],[100,100,0],1);let b=s([0,10,0],[100,110,0],1);
+        assert!(provar_separacao_projetada(a,b));
+        let c=s([0,100,0],[100,0,0],1);assert!(!provar_separacao_projetada(a,c));
+        println!("S267 8192 casos racionais: certificados={} além das AABB={} inconclusivos={}",provadas,extras,inconclusivas);
+    }
     #[test]
     fn s154_caixas_provam_separacao_sem_float(){
         let u=s([0,0,0],[37_000_000_000,0,0],160_000_000_000);
