@@ -1,0 +1,77 @@
+//! S126: régua/relógio da condução Upro (S74: 0,37 m/s).
+//! Comprimento do trajeto material = soma das normas dos segmentos,
+//! não distância entre começo/fim, nem contagem de faces. Atraso é
+//! ceil(comprimento*den/num) em fs. Não somar tetos de cada segmento
+//! de uma mesma condução: preservar limite da soma geométrica.
+use crate::{Duracao,medidas::raiz_limites_escalada,espaco::influencia::VelocidadeLimite};
+use super::upro_geometria::RamoGeometricoCandidato;
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroTempoUpro{Capacidade,Indeterminado}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct AtrasoCertificado{pub duracao:Duracao,pub precisao_bits:u32}
+fn teto_div(a:u128,b:u128)->Option<u128>{(a/b).checked_add(u128::from(a%b!=0))}
+fn limites(qs:&[u128],bits:u32,num:u128,den:u128)->Option<(u128,u128)>{
+    let (mut lo,mut hi)=(0u128,0u128);
+    for &q in qs{
+        let (a,b)=raiz_limites_escalada(q,bits)?;
+        lo=lo.checked_add(a)?;hi=hi.checked_add(b)?;
+    }
+    let divisor=num.checked_mul(1u128.checked_shl(bits)?)?;
+    Some((teto_div(lo.checked_mul(den)?,divisor)?,teto_div(hi.checked_mul(den)?,divisor)?))
+}
+/// Certifica apenas o atraso de uma condução ao longo dos segmentos
+/// fornecidos, não que o caminho efetivo esteja livre ou conectado.
+/// Retorna indeterminado se os limites não bastam para provar o fs exato.
+pub fn atraso_ramo(r:&RamoGeometricoCandidato)->Result<AtrasoCertificado,ErroTempoUpro>{
+    let qs:Vec<_>=r.trechos().iter().map(|t|t.distancia().quadrado_pm2()).collect();
+    let (num,den)=VelocidadeLimite::CONDUCAO_UPRO.razao_pm_fs();
+    let mut algum=false;
+    for b in [0,8,16,24,32,48,64]{
+        if let Some((lo,hi))=limites(&qs,b,u128::from(num),u128::from(den)){
+            algum=true;
+            if lo==hi{return Ok(AtrasoCertificado{duracao:Duracao::de_femtossegundos(lo),precisao_bits:b});}
+        }
+    }
+    Err(if algum{ErroTempoUpro::Indeterminado}else{ErroTempoUpro::Capacidade})
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::Voxel;
+    use super::super::upro_geometria::Espessura;
+    fn ramo(ps:Vec<Voxel>)->RamoGeometricoCandidato{RamoGeometricoCandidato::nova(1,2,Espessura::inicial(),ps).unwrap()}
+    #[test]
+    fn comprimento_de_trajeto_nao_atalho_euclidiano(){
+        let a=Voxel::novo(0,0,0);let b=Voxel::novo(3_000_000,0,0);let c=Voxel::novo(3_000_000,4_000_000,0);
+        let real=atraso_ramo(&ramo(vec![a,b,c])).unwrap().duracao.femtossegundos();
+        let curto=atraso_ramo(&ramo(vec![a,c])).unwrap().duracao.femtossegundos();
+        assert_eq!(real,18_918_918_919);assert_eq!(curto,13_513_513_514);assert!(real>curto);
+        let d=Voxel::novo(150_000_000,0,0);
+        assert_eq!(atraso_ramo(&ramo(vec![a,d])).unwrap().duracao.femtossegundos(),405_405_405_406);
+        let b=Voxel::novo(1_000_001,1_000_001,1_000_001);let c=Voxel::novo(2_000_002,2_000_002,2_000_002);
+        assert_eq!(atraso_ramo(&ramo(vec![a,b,c])).unwrap().duracao,atraso_ramo(&ramo(vec![a,c])).unwrap().duracao);
+    }
+    #[test]
+    fn trajeto_para_oraculo_racional(){
+        use std::fmt::Write;
+        let mut tr=String::from("UPRO_ATRASO_REF/1\n");let mut total=0;
+        for i in 1..=300i64{
+            let a=Voxel::novo(0,0,0);
+            let b=Voxel::novo(i*31_337,i*77_007+1,-i*19_991);
+            let c=b.deslocar(i*11_113,-i*55_009-1,i*33_311).unwrap();
+            let d=c.deslocar(i*2_003,i*901,-i*5_003).unwrap();
+            let r=ramo(vec![a,b,c,d]);
+            match atraso_ramo(&r){
+                Ok(t)=>{
+                    write!(tr,"{}\t{}",t.duracao.femtossegundos(),t.precisao_bits).unwrap();
+                    for s in r.trechos(){write!(tr,"\t{}",s.distancia().quadrado_pm2()).unwrap();}
+                    tr.push('\n');total+=1;
+                },
+                Err(e)=>panic!("sem certificado na grade candidata: {:?}",e),
+            }
+        }
+        assert_eq!(total,300);
+        if let Ok(p)=std::env::var("UPRO_ATRASO_TRACE"){std::fs::write(p,tr).unwrap();}
+        println!("S126 trajetos_certificados={}",total);
+    }
+}
