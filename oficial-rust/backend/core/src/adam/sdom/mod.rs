@@ -44,3 +44,6 @@ pub mod ustr_mapa_formas;
 
 /// S114: topologia de soma-estação, prolongamento-trilho e junção material.
 pub mod ustr_trilhos;
+
+/// S115: continuidade material candidata dos trilhos, sem contar passos como comprimento.
+pub mod ustr_trilho_material;
