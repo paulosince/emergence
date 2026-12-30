@@ -9,7 +9,7 @@ use crate::{Instante,Voxel,adam::transducao::transdutor_candidato::{OrigemTransd
 use super::{malha_snapshot_indice::MalhaRegionalIndexada,upro_avanco_tempo::{AvancoLocalGuardado,DirecaoLocal,ErroAvanco},
     upro_tempo::LimitesComprimento,upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},upro_crescimento_tempo::FS_PM_BASAL,
     upro_avancos_ativos::{MapaAvancosCandidato,AvancoAtivo,FronteiraAvanco,ErroAtivos},
-    upro_material_dinamico::{SegmentoMaterial,GuardaUpro},upro_crescimento_local_ril::{guardar_passo_refinado,GuardaTrecho,ErroGuarda},
+    upro_material_dinamico::{SegmentoMaterial,GuardaUpro},upro_crescimento_local_ril::{guardar_passo_refinado,guardar_passo_primitivo_2d,GuardaTrecho,ErroGuarda},
     upro_direcao_local::{escolher_refinando,ChaveEmpate,EscolhaDirecao,Permissao,ErroDirecao},
     upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial,ErroBarreira},upro_bloco_contorno::{bloco_ustr_estatico,ErroBlocoLocal},
     cpro_estado_candidato::{IncidenciaCpro,EncontroPonta,LugarPonta},upro_avanco_tempo::ResultadoEncontro};
@@ -65,7 +65,7 @@ impl CrescimentoRegionalCandidato{
                 let q=d.ponto(p,k).map_err(ErroPrimario::Avanco)?;
                 let t0=TrechoUpro::novo(p,q,Espessura::inicial()).map_err(ErroPrimario::Geometria)?;
                 let st=SegmentoMaterial{id:u64::MAX,upro:id,ramo:0,trecho:t0};
-                let u=guardar_passo_refinado(malha,lado,p,q,max).map_err(ErroPrimario::Guarda)?.0;
+                let u=if k==1{guardar_passo_primitivo_2d(malha,lado,p,q,max)}else{guardar_passo_refinado(malha,lado,p,q,max)}.map_err(ErroPrimario::Guarda)?.0;
                 let g=self.mapa.guardar_em(st,t,max).map_err(ErroPrimario::Ativos)?;
                 if matches!(u,GuardaTrecho::ColisaoCertificada{..})||matches!(g,GuardaUpro::Colisao{..}){Ok(Permissao::Impedida)}
                 else if u==GuardaTrecho::LivreQuantoUstr&&g==GuardaUpro::LivreQuantoUpros{Ok(Permissao::Livre)}else{Ok(Permissao::Indeterminada)}
