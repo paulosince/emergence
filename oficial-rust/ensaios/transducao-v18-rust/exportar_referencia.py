@@ -50,7 +50,9 @@ def sinal(phase,db0,db1):
     x[3360:]=20e-6*np.sqrt(2)*10**(db1/20)*np.sin(2*np.pi*3500*t[3360:]+phase)
     return x
 mics=[sinal(0.0,72,82),sinal(.6,69,80)]
-aten=coclea.atenuacao_reflexo(cena.nivel_reflexo(dict(esq=mics[0],dir=mics[1])))
+nivel=cena.nivel_reflexo(dict(esq=mics[0],dir=mics[1]))
+aten=coclea.atenuacao_reflexo(nivel)
+comandos=[]
 chunks=[(0,1920),(1920,3840),(3840,7680)]
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def u32(f,x):f.write(struct.pack("<I",int(x)))
@@ -73,7 +75,7 @@ with (out/"referencia.bin").open("wb") as f:
             dbl(f,x);f.write(struct.pack("<B",int(area)));dbl(f,refr)
     u32(f,len(mics))
     for ear,mic in enumerate(mics):
-        D=coclea.comando(mic,reflexo_db=aten)
+        D=coclea.comando(mic,reflexo_db=aten);comandos.append(D)
         legacy=motor.Borda(P,par);instrument=audit.Borda(P,par)
         u32(f,len(chunks))
         for start,end in chunks:
@@ -100,4 +102,29 @@ with (out/"referencia.bin").open("wb") as f:
                 raw_count+=len(rt);pass_count+=int(sel.sum())
             meta["eventos"].append(dict(ear=ear,start=start,end=end,raw=raw_count,post=pass_count))
             print("V18 original e instrumentado bitwise",ear,start,end,raw_count,pass_count,flush=True)
+(out/"meta.json").write_text(json.dumps(meta,indent=2))
+
+# S132: hardware congelável (dados do modelo original, NÃO resultados)
+# e fixture independente dos filtros/reflexo.
+fc=coclea.centros();kernels=coclea.filtros();kappa=coclea._kappa()
+sos=coclea._SOS_FASE
+lf=np.log2(fc);rf=np.log2([500.,2000.,4000.])
+amax=np.interp(lf,rf,[20.,10.,0.]);atraso=np.interp(lf,rf,[0.,10.,0.]);incl=np.interp(lf,rf,[.7,.5,0.])
+au,ad=np.exp(-1/(cena.REFL_SUBIDA*fs)),np.exp(-1/(cena.REFL_DESCIDA*fs))
+def hardware(f):
+    f.write(b"V18FIL01")
+    u32(f,64);u32(f,len(sos));bytes64(f,sos)
+    for f0,h,k in zip(fc,kernels,kappa):
+        dbl(f,f0);dbl(f,k);u32(f,len(h));bytes64(f,h)
+    u32(f,int(cena.JANELA_PICO*fs));dbl(f,cena.P_REF);dbl(f,au);dbl(f,ad);dbl(f,coclea.REFL_LIMIAR)
+    for x,y,z in zip(amax,atraso,incl):
+        dbl(f,x);dbl(f,y);dbl(f,z)
+with (out/"hardware-coclea.bin").open("wb") as f:hardware(f)
+with (out/"filtro.bin").open("wb") as f:
+    hardware(f)
+    u32(f,len(mics));u32(f,n)
+    for mic in mics:bytes64(f,mic)
+    bytes64(f,nivel);bytes64(f,aten)
+    for d in comandos:bytes64(f,d)
+meta["hardware_coclea_sha256"]=sha(out/"hardware-coclea.bin")
 (out/"meta.json").write_text(json.dumps(meta,indent=2))
