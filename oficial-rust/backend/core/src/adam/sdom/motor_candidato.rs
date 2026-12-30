@@ -148,13 +148,22 @@ impl<'a> MotorCandidato<'a>{
         })
     }
     #[cfg(feature="certificacao-numerica")]
-    pub(super) fn admitir_primeira_curva_real(&mut self,upro:u64,sonda:super::upro_tateamento::Sonda,eixos:[(usize,i8);3])->Result<Instante,ErroMotor>{
+    pub(super) fn admitir_primeira_curva_real(&mut self,upro:u64,sonda:super::upro_tateamento::Sonda,tat:super::upro_tateamento::Tateador,eixos:[(usize,i8);3])->Result<Instante,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Err(ErroMotor::CrescimentoPendente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        let f=reg.admitir_primeira_curva(malha,upro,t,sonda,eixos).map_err(ErroMotor::Crescimento)?;
+        let f=reg.admitir_primeira_curva(malha,upro,t,sonda,tat,eixos).map_err(ErroMotor::Crescimento)?;
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(f)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_passo_curvo_real(&mut self)->Result<Option<Instante>,ErroMotor>{
+        let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let Some(f)=reg.admitir_passo_seguinte(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
     pub fn proximo_instante(&self)->Option<Instante>{self.agenda.proximo()}
@@ -1007,16 +1016,30 @@ mod tests{
         if let ResultadoSonda::Proposta(proposta)=res{
             assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));
             if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){
-                let fim=motor.admitir_primeira_curva_real(1495,proposta,planos[s]).unwrap();assert_eq!(motor.proximo_instante(),Some(fim));
+                let fim=motor.admitir_primeira_curva_real(1495,proposta,tat,planos[s]).unwrap();assert_eq!(motor.proximo_instante(),Some(fim));
                 assert_eq!(motor.instante(),t);
                 let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert!(l.uints.is_empty()&&l.spp_regionais.is_empty());
                 let reg=&motor.regional.as_ref().unwrap().1;let curvas=reg.curvas_confirmadas();assert_eq!(curvas.len(),1);
-                let a=&curvas[0];assert_eq!(a.upro,1495);assert_eq!(a.inicio().unwrap(),t);assert_eq!(a.fim().unwrap(),fim);
+                let a=&curvas[0];assert_eq!(a.identidade().1,1495);assert_eq!(a.inicio().unwrap(),t);assert_eq!(a.fim().unwrap(),fim);
                 let w=p.deslocar(0,-1,100000).unwrap();let antes=t.somar(crate::Duracao::de_femtossegundos(60_000_029_999)).unwrap();let depois=t.somar(crate::Duracao::de_femtossegundos(60_000_030_000)).unwrap();
                 use super::super::upro_arco_certificado::MateriaArco;
-                assert_eq!(a.certificar_prefixo(antes,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Fora);
-                assert_eq!(a.certificar_prefixo(depois,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Dentro);
+                assert_eq!(a.certificar(antes,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Fora);
+                assert_eq!(a.certificar(depois,192).unwrap().unwrap().material_novo(w).unwrap(),MateriaArco::Dentro);
                 println!("S312 PRIMEIRO ARCO REAL ADMITIDO E CONFIRMADO no Motor: Upro1495, inicio={:?} fim={:?}, voxel={:?} nasceu={:?}; sem incidência inventada",t,fim,w,depois);
+                if std::env::var_os("V21_CURVA_REAL_CONTINUAR").is_some(){
+                    let mut passos=1;
+                    for _ in 0..7{
+                        let Some(f)=motor.admitir_passo_curvo_real().unwrap()else{break;};
+                        let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,f);assert!(l.spp_regionais.is_empty()&&l.uints.is_empty());
+                        passos+=1;
+                        let pecas=motor.regional.as_ref().unwrap().1.curvas_confirmadas();
+                        let z=pecas.last().unwrap();let traj=z.trajeto_ao_fim().unwrap();
+                        assert_eq!(traj.comprimento_pm(),passos);
+                        println!("S314 passo real {} confirmado fim={:?} grau={}",passos,f,traj.passos().last().unwrap().k1);
+                    }
+                    assert!(passos>=2,"nenhuma continuação certificada");
+                    println!("S314 {} passos efetivos na mesma agenda; ainda sem encontro curvo integrado",passos);
+                }
                 assert!(matches!(motor.proximo(),Err(ErroMotor::CrescimentoPendente)));
             }
         }else if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){panic!("S312 não encontrou proposta física");}
