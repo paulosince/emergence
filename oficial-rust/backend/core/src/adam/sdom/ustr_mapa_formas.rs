@@ -28,6 +28,9 @@ impl MapaFormasCandidato{
         }
         Ok(Self{formas,indice})
     }
+    /// Observação da forma efetivamente incluída no mapa candidato.
+    pub fn forma(&self,id:u64)->Option<&FormaUstr>{self.formas.get(&id)}
+    pub fn ids(&self)->impl Iterator<Item=u64>+'_ { self.formas.keys().copied() }
     fn avaliar(&self,p:Voxel,ids:impl IntoIterator<Item=u64>)->Result<ConsultaMaterial,ErroMapaFormas>{
         use OcupacaoCandidata::*;
         let mut out=ConsultaMaterial{certos:vec![],indeterminados:vec![]};
