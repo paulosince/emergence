@@ -26,7 +26,7 @@ jobs:
           m=json.loads((h/'malha-regional-manifesto.json').read_text())
           assert hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()==m['sha256']
           PY
-          V21_TRAZ_CAPTACAO=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s207 -- --nocapture | tee evidencias-s221/release.log
+          V21_TRACAR_REVEZAMENTO=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s207 -- --nocapture | tee evidencias-s221/release.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
