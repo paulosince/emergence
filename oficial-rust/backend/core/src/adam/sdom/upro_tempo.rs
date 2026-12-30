@@ -10,6 +10,13 @@ pub enum ErroTempoUpro{Capacidade,Indeterminado}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct AtrasoCertificado{pub duracao:Duracao,pub precisao_bits:u32}
 fn teto_div(a:u128,b:u128)->Option<u128>{(a/b).checked_add(u128::from(a%b!=0))}
+/// S240: ceil(a*m/d) sem materializar a*m quando o resultado cabe.
+/// Separar quociente exato e resto preserva o mesmo quantum até
+/// em escalas de 64 bits e velocidades de crescimento muito lentas.
+fn teto_mul_div(a:u128,m:u128,d:u128)->Option<u128>{
+    if d==0{return None;}let q=a/d;let r=a%d;
+    q.checked_mul(m)?.checked_add(teto_div(r.checked_mul(m)?,d)?)
+}
 fn limites(qs:&[u128],bits:u32,num:u128,den:u128)->Option<(u128,u128)>{
     let (mut lo,mut hi)=(0u128,0u128);
     for &q in qs{
@@ -17,7 +24,7 @@ fn limites(qs:&[u128],bits:u32,num:u128,den:u128)->Option<(u128,u128)>{
         lo=lo.checked_add(a)?;hi=hi.checked_add(b)?;
     }
     let divisor=num.checked_mul(1u128.checked_shl(bits)?)?;
-    Some((teto_div(lo.checked_mul(den)?,divisor)?,teto_div(hi.checked_mul(den)?,divisor)?))
+    Some((teto_mul_div(lo,den,divisor)?,teto_mul_div(hi,den,divisor)?))
 }
 /// Certifica apenas o atraso de uma condução ao longo dos segmentos
 /// fornecidos, não que o caminho efetivo esteja livre ou conectado.
@@ -79,7 +86,7 @@ impl LimitesComprimento{
                     let(a,z)=raiz_limites_escalada(q,b)?;Some((l.checked_add(a)?,h.checked_add(z)?))
                 })?;
                 let div=u128::from(num).checked_mul(1u128<<b)?;
-                Some((teto_div(s.checked_mul(u128::from(den))?,div)?,teto_div(z.checked_mul(u128::from(den))?,div)?))
+                Some((teto_mul_div(s,u128::from(den),div)?,teto_mul_div(z,u128::from(den),div)?))
             })();
             if let Some((s,z))=t{algum=true;if s==z{return Ok(AtrasoCertificado{duracao:Duracao::de_femtossegundos(s),precisao_bits:b});}}
         }
@@ -101,8 +108,8 @@ pub(crate) fn atrasos_prefixos(qs:&[u128],velocidade:VelocidadeLimite)->Result<V
             let Some(l)=lo.checked_add(a)else{break;};lo=l;
             let Some(h)=hi.checked_add(z)else{break;};hi=h;
             if out[i+1].is_some(){continue;}
-            let Some(a)=lo.checked_mul(u128::from(den)).and_then(|v|teto_div(v,div))else{continue;};
-            let Some(z)=hi.checked_mul(u128::from(den)).and_then(|v|teto_div(v,div))else{continue;};
+            let Some(a)=teto_mul_div(lo,u128::from(den),div)else{continue;};
+            let Some(z)=teto_mul_div(hi,u128::from(den),div)else{continue;};
             if a==z{out[i+1]=Some(AtrasoCertificado{duracao:Duracao::de_femtossegundos(a),precisao_bits:b});}
         }
         if out.iter().all(Option::is_some){return Ok(out.into_iter().map(Option::unwrap).collect());}
@@ -115,6 +122,28 @@ mod tests{
     use crate::Voxel;
     use super::super::upro_geometria::Espessura;
     fn ramo(ps:Vec<Voxel>)->RamoGeometricoCandidato{RamoGeometricoCandidato::nova(1,2,Espessura::inicial(),ps).unwrap()}
+    #[test]
+    fn s240_atraso_sem_overflow_intermediario(){
+        let a=(1u128<<120)+123;let m=75_000_000_000u128;let d=1u128<<64;
+        assert!(a.checked_mul(m).is_none());
+        assert_eq!(teto_mul_div(a,m,d),Some((1u128<<56)*m+1));
+        let v=VelocidadeLimite::nova(1,75_000_000_000).unwrap();let mut n=0;
+        for i in 0..1000u128{
+            let a=100_000_000+i*997;let b=100_000_001+i*313;let c=100_000_003+i*17;
+            let qs=[a*a,2*b*b,3*c*c];
+            let x=atraso_por_quadrados(&qs,v).unwrap();let y=LimitesComprimento::novo(&qs[..1]).atraso_com(&qs[1..],v).unwrap();
+            assert_eq!(x.duracao,y.duracao);
+            #[cfg(feature="certificacao-numerica")]{
+                use crate::adam::transducao::numerica_certificada::Intervalo as I;use rug::Rational;
+                let z=I::de_i64(a as i64,256).unwrap().soma(&I::de_i64(b as i64,256).unwrap().mul(&I::de_i64(2,256).unwrap().sqrt().unwrap()))
+                    .soma(&I::de_i64(c as i64,256).unwrap().mul(&I::de_i64(3,256).unwrap().sqrt().unwrap())).mul(&I::de_i64(m as i64,256).unwrap());
+                let(l,h)=z.extremos_racionais();let q=x.duracao.femtossegundos();
+                assert!(l>Rational::from(q-1)&&h<=Rational::from(q));
+            }
+            n+=1;
+        }
+        println!("S240 {} relógios de crescimento longo, soma de diagonais sem overflow intermediário",n);
+    }
     #[test]
     fn comprimento_de_trajeto_nao_atalho_euclidiano(){
         let a=Voxel::novo(0,0,0);let b=Voxel::novo(3_000_000,0,0);let c=Voxel::novo(3_000_000,4_000_000,0);
