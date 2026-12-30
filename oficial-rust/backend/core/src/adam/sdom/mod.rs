@@ -163,3 +163,6 @@ pub mod ustr_captacao_material;
 
 /// S190: testemunhos de receptores no soma e nos prolongamentos.
 pub mod ustr_superficie_ril;
+
+/// S191: caminho extracelular candidato certificado por matéria explícita.
+pub mod acesso_extracelular_ril;
