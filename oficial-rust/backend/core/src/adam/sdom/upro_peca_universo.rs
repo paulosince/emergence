@@ -72,6 +72,12 @@ impl PrefixoPeca{
         if a.x.abs_diff(b.x).checked_add(a.y.abs_diff(b.y)).and_then(|x|x.checked_add(a.z.abs_diff(b.z)))!=Some(1){return Err(ErroPeca::Geometria);}
         match self{Self::Arco(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria)}
     }
+    pub fn face_terminal_caixa(&self,l:Voxel,h:Voxel,dir:[i64;3])->Result<MateriaArco,ErroPeca>{
+        if dir.iter().map(|x|x.unsigned_abs()).sum::<u64>()!=1{return Err(ErroPeca::Geometria);}
+        let el=l.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroPeca::Capacidade)?;
+        let eh=h.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroPeca::Capacidade)?;
+        match self{Self::Arco(x)=>x.face_terminal_caixa(l,h,el,eh).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal_caixa(l,h,el,eh).map_err(|_|ErroPeca::Geometria)}
+    }
     pub fn material_novo(&self,p:Voxel)->Result<MateriaArco,ErroPeca>{self.caixa(p,p,true)}
 }
 fn inter((a,b):(Voxel,Voxel),(c,d):(Voxel,Voxel))->Option<(Voxel,Voxel)>{

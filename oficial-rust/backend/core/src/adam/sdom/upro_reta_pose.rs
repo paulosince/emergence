@@ -61,9 +61,10 @@ impl PrefixoReta{
         if radial.lo>self.raio2{return Ok(MateriaArco::Fora);}
         if (if apenas_novo{axial.lo>0}else{axial.lo>=0})&&axial.hi<=self.comprimento&&radial.hi<=self.raio2{Ok(MateriaArco::Dentro)}else{Ok(MateriaArco::Refinar)}
     }
-    pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroRetaPose>{
-        let x=self.pos.caixa_local(&self.quadro,a,a).map_err(ErroRetaPose::Pose)?;
-        let y=self.pos.caixa_local(&self.quadro,b,b).map_err(ErroRetaPose::Pose)?;
+    pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroRetaPose>{self.face_terminal_caixa(a,a,b,b)}
+    pub fn face_terminal_caixa(&self,l:Voxel,h:Voxel,el:Voxel,eh:Voxel)->Result<MateriaArco,ErroRetaPose>{
+        let x=self.pos.caixa_local(&self.quadro,l,h).map_err(ErroRetaPose::Pose)?;
+        let y=self.pos.caixa_local(&self.quadro,el,eh).map_err(ErroRetaPose::Pose)?;
         Ok(super::upro_arco_certificado::cruzamento_disco_reto(x,y,&self.c,&self.s,&self.comprimento,&self.raio2))
     }
     pub fn material_novo(&self,p:Voxel)->Result<MateriaArco,ErroRetaPose>{self.caixa(p,p,true)}

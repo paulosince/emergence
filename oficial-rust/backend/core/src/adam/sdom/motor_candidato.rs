@@ -1077,6 +1077,13 @@ mod tests{
                         // ainda interior ao mesmo cilindro, não face.
                         let fback=FaceMaterial::nova(p,p.deslocar(0,1,0).unwrap()).unwrap();assert!(motor.testemunho_curvo(x,fback).unwrap().is_none());
                         assert_eq!(motor.spp_curvos_pendentes,vec![x]);
+                        if std::env::var_os("V21_CURVA_FACE_MINIMA").is_some(){
+                            let alvo=p.deslocar(0,-10,0).unwrap();let malha=motor.ustrs.malha_regional().unwrap();
+                            let busca=motor.regional.as_ref().unwrap().1.buscar_face_curva(malha,x.encontro,alvo,100000).unwrap();
+                            assert!(busca.provada);let w=busca.melhor.unwrap();
+                            assert!(motor.testemunho_curvo(x,w.face).unwrap().is_some());
+                            println!("S320 face mínima real do mesmo SPP a alvo instrumental {:?}: {:?}",alvo,busca);
+                        }
                         println!("S319 face exposta real {:?} no quantum {:?}, testemunho único {:?}",f,previsto,pacote);
                     }
                     assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),previsto);

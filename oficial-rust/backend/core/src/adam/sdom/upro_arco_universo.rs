@@ -50,9 +50,10 @@ impl PrefixoCurvo{
         let(lo,hi)=self.pos.caixa_local(&self.quadro,l,h).map_err(ErroArcoUniverso::Pose)?;
         self.a.caixa_racional(lo,hi,apenas_novo).map_err(ErroArcoUniverso::Curva)
     }
-    pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroArcoUniverso>{
-        let x=self.pos.caixa_local(&self.quadro,a,a).map_err(ErroArcoUniverso::Pose)?;
-        let y=self.pos.caixa_local(&self.quadro,b,b).map_err(ErroArcoUniverso::Pose)?;
+    pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroArcoUniverso>{self.face_terminal_caixa(a,a,b,b)}
+    pub fn face_terminal_caixa(&self,l:Voxel,h:Voxel,el:Voxel,eh:Voxel)->Result<MateriaArco,ErroArcoUniverso>{
+        let x=self.pos.caixa_local(&self.quadro,l,h).map_err(ErroArcoUniverso::Pose)?;
+        let y=self.pos.caixa_local(&self.quadro,el,eh).map_err(ErroArcoUniverso::Pose)?;
         Ok(self.a.face_terminal_local(x,y))
     }
     pub fn material_novo(&self,p:Voxel)->Result<MateriaArco,ErroArcoUniverso>{self.caixa(p,p,true)}

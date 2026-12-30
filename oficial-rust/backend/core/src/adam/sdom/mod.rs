@@ -242,6 +242,7 @@ pub mod upro_setor_curvo;
 /// S309: reta na tangente curva e prefixo material temporal.
 #[cfg(feature="certificacao-numerica")] pub mod upro_reta_pose;
 #[cfg(feature="certificacao-numerica")] pub mod upro_peca_universo;
+#[cfg(feature="certificacao-numerica")] pub mod upro_busca_face_curva;
 
 /// S311: referência de encontro com disco de comprimento móvel.
 #[cfg(feature="certificacao-numerica")] pub mod upro_encontro_curvo;
