@@ -332,6 +332,15 @@ impl From<ErroBuscaReceptor> for ErroCaptacaoRegional{
 }
 pub fn captacoes_emissao_real(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
     emissao:PacoteDiscoUpro,upro:u64,max_caixas:u64,max_fonte:u64)->Result<Vec<CaptacaoRegionalPendente>,ErroCaptacaoRegional>{
+    captacoes_emissao_real_completa(m,mapa,emissao,upro,max_caixas,max_fonte,None)
+}
+/// S255: refinar a busca da emissão REAL com material histórico
+/// efetivo, não a geometria reconstruída da bancada S237. O modo
+/// completo só pode declarar o mínimo potencial da Ustr inteira
+/// depois de integrar as provas de soma e prolongamentos; o passo
+/// temporal continua obrigatório antes da entrega física.
+pub fn captacoes_emissao_real_completa(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
+    emissao:PacoteDiscoUpro,upro:u64,max_caixas:u64,max_fonte:u64,refino:Option<(u64,u64)>)->Result<Vec<CaptacaoRegionalPendente>,ErroCaptacaoRegional>{
     let cx=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?
         .expandir(RAIO_OPERACIONAL_PM+2).map_err(|_|ErroCaptacaoRegional::Capacidade)?;
     let mat=mapa.segmentos_historicos_em_caixa(cx,emissao.liberado).map_err(ErroCaptacaoRegional::Ativos)?;
@@ -341,7 +350,16 @@ pub fn captacoes_emissao_real(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos
     for (id,centro) in m.centros_para_esfera(emissao.disco.centro,i64::try_from(r).map_err(|_|ErroCaptacaoRegional::Capacidade)?).map_err(ErroBuscaReceptor::Indice)?{
         let f=m.snapshot().forma(id).map_err(|_|ErroCaptacaoRegional::Capacidade)?;
         let seed=sementes_radiais(m,emissao,&f,&trechos,max_fonte)?;
-        let mut busca=buscar_soma(m,emissao,id,&trechos,max_caixas,max_fonte,&seed)?;
+        let mut busca=if let Some((bs,bp))=refino{
+            let soma=buscar_superficie_soma(m,emissao,id,&trechos,bs,max_fonte,&seed)?;
+            if soma.provada&&soma.melhor.is_some_and(|x|matches!(x.caminho.parte,SuperficieUstr::Soma)){
+                verificar_prolongamentos(m,emissao,id,&trechos,bp,max_fonte,soma)?
+            }else{
+                // Se somente o soma não teve prova, sua busca não
+                // autoriza uma decisão sobre a superfície completa.
+                buscar_soma(m,emissao,id,&trechos,max_caixas,max_fonte,&seed)?
+            }
+        }else{buscar_soma(m,emissao,id,&trechos,max_caixas,max_fonte,&seed)?};
         let inferior=limite_global_soma(emissao,centro)?;
         if let Some(x)=busca.melhor{
             // Exposição e corpo emissor da própria Upro são condições

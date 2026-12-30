@@ -423,17 +423,19 @@ mod tests{
         assert_eq!(motor.dispersoes_pendentes(), &[v]);
         assert!(motor.uints.quantidade()==0&&motor.ustrs.quantidade_estados_ativos()==0);
         let disco=v.disco.expect("disco regional comprovado");
-        let mut opcoes=vec![];
+        let mut opcoes=vec![];let mut exatas=vec![];
         if std::env::var_os("V21_CAPTACOES_REAIS").is_some(){
             let malha=motor.ustrs.malha_regional().unwrap();
             let mapa=motor.regional.as_ref().unwrap().1.mapa();
-            let r=super::super::captacao_disco_ril::captacoes_emissao_real(malha,mapa,disco,v.encontro.upro,5000,100000).unwrap();
+            let budget=if std::env::var_os("V21_CAPTACAO_EXATA_REAL").is_some(){Some((5_000_000,5_000_000))}else{None};
+            let r=super::super::captacao_disco_ril::captacoes_emissao_real_completa(malha,mapa,disco,v.encontro.upro,5000,100000,budget).unwrap();
             assert!(!r.is_empty());
             for x in r{
                 println!("S246 captação da emissão realmente pendente Ustr={} inferior={} superior={:?} estático_provado={} caixa_pendente={:?}",x.ustr,x.inferior.femtossegundos(),x.busca.melhor.map(|x|x.soma_em.femtossegundos()),x.busca.provada,x.busca.menor_pendente);
                 if let Some(w)=x.busca.melhor{
                     assert!(w.soma_em>=x.inferior);
                     opcoes.push((w.recepcao.quantum_caracteristico,x.ustr,w.caminho.parte,w.recepcao.pacote,w.recepcao.receptor,w.fonte_minima_provada));
+                    if x.busca.provada{exatas.push((x.ustr,w.recepcao.pacote.face,w.recepcao.receptor,w.soma_em));}
                 }
             }
             assert_eq!(motor.dispersoes_pendentes(), &[v]);
@@ -491,6 +493,9 @@ mod tests{
             let malha=motor.ustrs.malha_regional().unwrap();let mapa=motor.regional.as_ref().unwrap().1.mapa();
             let r=certificar_temporal(malha,mapa,pacote,receptor,motor.instante(),100000).unwrap();
             if let AcessoTemporal::DiretoCertificado{chegada,caixas}=r{
+                if let Some(x)=exatas.iter().find(|x|x.0==ustr&&x.1==pacote.face&&x.2==receptor){
+                    println!("S255 primeira chegada EFETIVA integral Ustr={} superfície_fs={} soma_fs={} sinal={:?}; ainda não agendada",ustr,chegada.femtossegundos(),x.3.femtossegundos(),v.sinal);
+                }
                 cert+=1;println!("S236 testemunho temporal: origem={:?} ustr={} parte={:?} face_emissora={:?} face_receptora={:?} chegada_fs={} caixas={} mínimo_da_fonte_provado={}",v.sinal,ustr,parte,pacote.face,receptor,chegada.femtossegundos(),caixas,prova);
             }
         }
