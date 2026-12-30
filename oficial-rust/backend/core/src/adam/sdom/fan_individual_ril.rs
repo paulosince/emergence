@@ -29,7 +29,7 @@ fn separar_por_planos(a:EnvelopeSegmento,b:EnvelopeSegmento)->Option<bool>{
     Some(dot.unsigned_abs()>l1.checked_mul(UPRO_DIAMETRO_INICIAL_PM as u128)?)
 }
 #[derive(Default,Clone,Debug,PartialEq,Eq)]
-struct Contagens{caixas:u64,capsulas:u64,proximos:u64,indeterminados:u64,proximos_mesma_faixa:u64}
+struct Contagens{caixas:u64,capsulas:u64,proximos:u64,indeterminados:u64,proximos_mesma_faixa:u64,conflitos:Vec<(OrigemTransdutiva,OrigemTransdutiva)>}
 impl Contagens{
     fn comparar(&mut self,a:&GuiaFan,b:&GuiaFan){
         if caixas(a,b){self.caixas+=1;return;}
@@ -38,7 +38,7 @@ impl Contagens{
             SeparacaoMaterial::SeparadaPorCaixas=>self.caixas+=1,
             SeparacaoMaterial::SeparadaPorCapsulas=>self.capsulas+=1,
             SeparacaoMaterial::EnvelopesTangentesOuSobrepostos=>{
-                self.proximos+=1;
+                self.proximos+=1;self.conflitos.push((a.origem,b.origem));
                 if a.origem.utrd==b.origem.utrd&&a.origem.faixa==b.origem.faixa{self.proximos_mesma_faixa+=1;}
             },
             SeparacaoMaterial::Indeterminada=>self.indeterminados+=1,
@@ -57,11 +57,20 @@ fn fan(c:&ConfiguracaoRilCandidata,g:&GuiasDistaisCandidatas)->Result<Vec<GuiaFa
 }
 #[cfg(test)]
 mod tests{
-    use super::*;use super::super::ril_configuracao::carregar_fixture;
+    use super::*;use super::super::{ril_configuracao::carregar_fixture,saidas_upro_cpro::AssociacaoSaidas};
     #[test]
     fn s162_auditar_hipotese_fan_reto_todas_as_raizes(){
         let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
-        let c=carregar_fixture();let g=GuiasDistaisCandidatas::novo(&c,&std::fs::read(path).unwrap()).unwrap();
+        let c=carregar_fixture();let bytes=std::fs::read(path).unwrap();
+        let g=if std::env::var_os("V21_FAN_ASSOC_QUADRATICA").is_some(){
+            let old=GuiasDistaisCandidatas::novo(&c,&bytes).unwrap();
+            let new=GuiasDistaisCandidatas::novo_com_associacao(&c,&bytes,AssociacaoSaidas::CustoQuadratico).unwrap();
+            let secao=|g:&GuiasDistaisCandidatas|g.saidas().iter().map(|s|(s.origem.utrd,s.origem.faixa,s.saida_local_cabeca.x,s.saida_local_cabeca.y,s.saida_local_cabeca.z)).collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(secao(&old),secao(&new));
+            let mudaram=new.saidas().iter().filter(|s|old.saidas().consultar(s.origem).unwrap().saida_local_cabeca!=s.saida_local_cabeca).count();
+            println!("S167 conjunto de saídas por faixa idêntico; associações alteradas={mudaram}; custo mínimo certificado");
+            new
+        }else{GuiasDistaisCandidatas::novo(&c,&bytes).unwrap()};
         let v=fan(&c,&g).unwrap();
         assert_eq!(v.len(),43462);
         let mut a=Contagens::default();let mut fora=0;let mut rmax=0i128;
@@ -91,7 +100,18 @@ mod tests{
             if i%5000==0{println!("S165 fan-distal progresso {} de {}",i,v.len());}
         }
         assert_eq!(b.total(),43462u64*43461);
-        println!("S162 raizes={} fan_nao_montante={} desvio_raiz_max_pm2={} fan_fan={:?} fan_distal_primeiro={:?}",v.len(),fora,rmax,a,b);
+        for (nome,r) in [("fan_fan",&a),("fan_distal_primeiro",&b)]{
+            println!("S167 {nome} caixas={} capsulas={} proximos={} indeterminados={} proximos_mesma_faixa={}",r.caixas,r.capsulas,r.proximos,r.indeterminados,r.proximos_mesma_faixa);
+        }
+        println!("S162 raizes={} fan_nao_montante={} desvio_raiz_max_pm2={}",v.len(),fora,rmax);
+        if let Ok(path)=std::env::var("V21_FAN_TRACE"){
+            use std::fmt::Write;
+            let mut s=String::new();
+            for (nome,r) in [("F",&a),("D",&b)]{
+                for (o,p) in &r.conflitos{writeln!(s,"{nome}\t{:?}\t{}\t{}\t{:?}\t{}\t{}",o.utrd,o.faixa,o.ponto,p.utrd,p.faixa,p.ponto).unwrap();}
+            }
+            std::fs::write(path,s).unwrap();
+        }
         // Falhas são evidência sobre o candidato geométrico, não
         // motivação para ajustar a hipótese constitutiva.
     }
