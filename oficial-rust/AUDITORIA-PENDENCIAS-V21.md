@@ -100,3 +100,8 @@ S-81–94 consolidadas em [settings-fontes](../docs/settings-fontes.md), incluin
 ## 7. Atualização — 29/12/2026, 21h07 BRT
 
 Ustr, 1/3 decisões operacionais: S-95 aprovado, mínimo radial4,5 µm (0,5 µm exposto), máximo25 µm. [Sensibilidade](RESULTADO-USTR-COMPRIMENTOS.md): 2.540 casos compatíveis com critérios geométricos ampliados. Não é validação material/temporal. Próxima decisão: continuidade causal da conexão na inserção de intermediária; depois densidade inicial e expansão. Placar de testes integrados inalterado.
+
+
+## 8. Correção — 30/12/2026, 08h03 BRT
+
+S-96: uma ligação Ustr–Ustr funcional não é gatilho para nascimento intermediário. A questão 2/3 de substituição automática A–B por A–C–B foi retirada; resultados S94/S95 e vídeo não validam essa operação causal. S-95 segue como calibração inicial, não demonstra necessidade em expansões válidas. A próxima questão relevante é identificar a necessidade local que leva à expansão (S-59), localizar espaço realmente desassistido ou demanda de suporte não atendida, e verificar se a deformação acomoda a nova Ustr sem romper contatos funcionais injustificadamente. A geometria precisa passar pela auditoria material e causal antes da integração; nenhuma mudança no placar de motor integrado.
