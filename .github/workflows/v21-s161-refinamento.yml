@@ -1,0 +1,43 @@
+name: V21 S161 refinamento das aproximações distais
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s161-refinamento.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s161:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Produzir geometria estática S159
+        run: |
+          node oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs evidencias-s161
+          python3 oficial-rust/ensaios/transducao-v18-rust/exportar_permutacao_gradual_ril.py evidencias-s161
+      - name: Refinar apenas os pares de envelopes ainda próximos
+        run: |
+          set -o pipefail
+          export V21_GUIAS_RIL_BIN="$PWD/evidencias-s161/corredores-permutados-gradual.bin"
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s161/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s161 -- --nocapture | tee evidencias-s161/debug.log
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s161/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s161 -- --nocapture | tee evidencias-s161/release.log
+          cmp evidencias-s161/debug.tsv evidencias-s161/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s161
+          path: evidencias-s161
