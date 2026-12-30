@@ -1,0 +1,30 @@
+name: V21 S119 interface de dispersao
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-dispersao.yml','oficial-rust/backend/core/src/adam/sdom/ustr_dispersao.rs']
+permissions:
+  contents: read
+jobs:
+  s119:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s119
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s119/debug-transporte.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s119/debug.log
+          USTR_TRANSPORTE_TRACE="$PWD/evidencias-s119/release-transporte.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s119/release.log
+          cmp evidencias-s119/debug-transporte.tsv evidencias-s119/release-transporte.tsv
+          grep '^S119 ' evidencias-s119/debug.log > evidencias-s119/debug.tsv
+          grep '^S119 ' evidencias-s119/release.log > evidencias-s119/release.tsv
+          cmp evidencias-s119/debug.tsv evidencias-s119/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s119
+          path: evidencias-s119
