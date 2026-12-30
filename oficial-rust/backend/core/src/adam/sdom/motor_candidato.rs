@@ -376,13 +376,14 @@ mod tests{
         motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
+        let mut testemunho_spp=None;
         let(mut brutas,mut nascimentos,mut dentro,mut saidas,mut pontas,mut fronteiras,mut pendentes)=(0,0,0,0,0,0,vec![]);let(mut spp,mut spp_pendentes)=(0,0);
         let mut ids=std::collections::BTreeSet::new();
         while motor.proximo_instante().is_some_and(|t|t<=limite){
             let l=motor.proximo().unwrap().unwrap();brutas+=l.utrd_execucao.len();nascimentos+=l.nascimentos_regionais.len();fronteiras+=l.fronteiras_regionais.len();
             for e in l.cpro_encontros{match e.lugar{LugarPonta::DentroCpro=>dentro+=1,LugarPonta::NaSaidaCpro=>saidas+=1};}
             for e in l.encontros_regionais{assert_eq!(e.instante,l.instante);assert!(ids.insert((e.upro,e.incidencia.ordinal)));pontas+=1;}
-            spp+=l.spp_regionais.len();for v in l.spp_regionais{if !v.sem_receptor_potencial{spp_pendentes+=1;println!("S234 SPP real de controle: {:?}",v);}}
+            spp+=l.spp_regionais.len();for v in l.spp_regionais{if !v.sem_receptor_potencial{spp_pendentes+=1;testemunho_spp=Some(v);println!("S234 SPP real de controle: {:?}",v);}}
             assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
             if spp_pendentes>0{break;}
             if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
@@ -390,6 +391,75 @@ mod tests{
         assert_eq!(nascimentos,orgs.len());assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);assert_eq!(spp,pontas);
         println!("S229 coorte={} entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão efetiva, sem Uint)",orgs.len(),brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
         println!("S234 spp={} receptores_potenciais_pendentes={} (mesmo sinal por disco)",spp,spp_pendentes);
+        if std::env::var_os("V21_PROVAR_ACESSO_DISCO").is_some(){
+            let v=testemunho_spp.expect("reprodução S234 precisa chegar ao seu SPP");
+            observar_acesso_disco_temporal(&mut motor,v);
+        }
+    }
+
+    /// S236: controle da primeira dispersão. Sem Uint e sem estação
+    /// pré-ativada, nenhuma captação deste primeiro SPP alcança
+    /// o centro do soma durante os 5ms de disponibilidade:
+    /// superfície de soma de raio 4µm, trilho 60µm/s -> >66ms.
+    /// Portanto é possível observar crescimento em até 5ms sem
+    /// publicar efeitos representacionais, e certificar testemunhos
+    /// com matéria histórica. Ainda NÃO elege o primeiro receptor
+    /// entre toda superfície e NÃO autoriza revezamento efetivo.
+    fn observar_acesso_disco_temporal(motor:&mut MotorCandidato<'_>,v:SppRegionalObservado){
+        use crate::adam::pcrt::{disco_terminal::{face_mais_proxima,Exposicao,ErroDisco},dispersao::{FaceMaterial,DISPONIBILIDADE}};
+        use super::super::{ustr_superficie_ril::testemunhos_superficies,acesso_extracelular_temporal::{certificar_temporal,AcessoTemporal}};
+        assert!(motor.dispersao_pendente&&motor.uints.quantidade()==0&&motor.ustrs.quantidade_estados_ativos()==0);
+        let disco=v.disco.expect("disco regional comprovado");
+        let lado=v.encontro.incidencia.origem.utrd;let p=disco.disco.centro;let n=disco.disco.normal.componentes();
+        let mut d=[0i64;3];let j=(0..3).find(|&i|n[i]!=0).unwrap();d[j]=i64::from(n[j]);
+        // Centro só para sementes de testagem de receptores.
+        // Emissão é o disco inteiro e a busca de face é separada.
+        let face=FaceMaterial::nova(p,p.deslocar(d[0],d[1],d[2]).unwrap()).unwrap();
+        let semente=disco.testemunho_de_face(face).unwrap();
+        let mut opcoes=vec![];
+        {
+            let malha=motor.ustrs.malha_regional().unwrap();
+            let mapa=motor.regional.as_ref().unwrap().1.mapa();
+            let rs=testemunhos_superficies(malha,lado,semente).unwrap();
+            for r in rs.testemunhos{
+                let alvo=r.recepcao.receptor.exterior;
+                let x=face_mais_proxima(disco.disco,alvo,100000,|f|{
+                    let c=malha.material_local(f.exterior).map_err(|_|ErroDisco::Capacidade)?;
+                    if !c.certos.is_empty(){return Ok(Exposicao::Impedida);}
+                    if !c.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                    let a=mapa.material_historico(f.corpo,disco.liberado).map_err(|_|ErroDisco::Capacidade)?;
+                    let b=mapa.material_historico(f.exterior,disco.liberado).map_err(|_|ErroDisco::Capacidade)?;
+                    Ok(if a.iter().any(|s|s.upro==v.encontro.upro)&&b.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+                }).unwrap();
+                if let Some(w)=x.melhor{
+                    let pacote=disco.testemunho_de_face(w.face).unwrap();
+                    if let Some(q)=pacote.propor_recepcao(r.recepcao.receptor).unwrap(){
+                        opcoes.push((q.quantum_caracteristico,r.ustr,r.parte,pacote,r.recepcao.receptor,x.provada));
+                    }
+                }
+            }
+        }
+        opcoes.sort_by_key(|x|(x.0,x.1));let mut verificadas=0;let mut fontes_exatas=0;let mut cert=0;
+        for (t,ustr,parte,pacote,receptor,prova) in opcoes{
+            assert!(t<=disco.liberado.somar(DISPONIBILIDADE).unwrap());
+            // Avançar somente eventos de matéria/agenda que já
+            // podem ocorrer antes de qualquer possível revezamento.
+            while motor.proximo_instante().is_some_and(|a|a<=t){
+                motor.dispersao_pendente=false;
+                let l=motor.proximo().unwrap().unwrap();
+                assert!(l.ustr.is_empty()&&l.uints.is_empty());
+                assert!(l.pendencias_regionais.is_empty());
+            }
+            if motor.instante()<t{motor.agenda.avancar_sem_eventos(t).unwrap();}
+            motor.dispersao_pendente=true;
+            verificadas+=1;if prova{fontes_exatas+=1;}
+            let malha=motor.ustrs.malha_regional().unwrap();let mapa=motor.regional.as_ref().unwrap().1.mapa();
+            let r=certificar_temporal(malha,mapa,pacote,receptor,motor.instante(),100000).unwrap();
+            if let AcessoTemporal::DiretoCertificado{chegada,caixas}=r{
+                cert+=1;println!("S236 testemunho temporal: origem={:?} ustr={} parte={:?} face_emissora={:?} face_receptora={:?} chegada_fs={} caixas={} mínimo_da_fonte_provado={}",v.sinal,ustr,parte,pacote.face,receptor,chegada.femtossegundos(),caixas,prova);
+            }
+        }
+        println!("S236 receptores_amostrados={} mínimos_de_fonte_provados={} caminhos_temporais={} (testemunhos; não primeiro receptor global)",verificadas,fontes_exatas,cert);
     }
     #[test]
     fn uniao_de_mecanismos_preserva_tracos_locais_e_simultaneidade(){
