@@ -169,7 +169,8 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_passo_curvo_real(&mut self)->Result<Option<Instante>,ErroMotor>{
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if self.bloqueado||self.uints.quantidade()!=0||!self.dispersoes_pendentes.is_empty()||!self.spp_curvos_pendentes.is_empty()||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        if self.bloqueado||self.uints.quantidade()!=0||self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(None);}
+        if self.tem_dispersao_pendente()&&self.provar_horizonte_causal(fim).is_err(){return Ok(None);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let Some((f,es))=reg.admitir_passo_seguinte(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
@@ -229,8 +230,12 @@ impl<'a> MotorCandidato<'a>{
         if let Some(t)=p.limite_efeito(){let a=self.limites_pendentes.entry(q.sinal).or_insert(t);*a=(*a).max(t);}
         Ok(())
     }
+    fn tem_dispersao_pendente(&self)->bool{
+        #[cfg(feature="certificacao-numerica")] if !self.spp_curvos_pendentes.is_empty(){return true;}
+        !self.dispersoes_pendentes.is_empty()
+    }
     fn provar_horizonte_causal(&self,t:Instante)->Result<HorizonteCausalInicial,ErroMotor>{
-        if !self.horizonte_causal_ativo||self.regional.is_none()||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||self.dispersoes_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        if !self.horizonte_causal_ativo||self.regional.is_none()||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||!self.tem_dispersao_pendente(){return Err(ErroMotor::DispersaoPendente);}
         // Todo corpo Ustr de superfície externa está ao menos
         // R_soma-1pm do centro: o exterior da face é adjacente e
         // não pertence à esfera do soma. O percurso até a estação
@@ -248,9 +253,17 @@ impl<'a> MotorCandidato<'a>{
             let a=self.limites_pendentes.get(&p.sinal).copied().map_or(a,|b|a.max(b));
             primeiro=Some(primeiro.map_or(a,|x:Instante|x.min(a)));
         }
+        #[allow(unused_mut)] let mut pendentes=self.dispersoes_pendentes.len();
+        #[cfg(feature="certificacao-numerica")]
+        for p in &self.spp_curvos_pendentes{
+            // Mesmo substrato funcional: apenas superfície Ustr
+            // e via interna até o centro. Nenhuma Uint inicial.
+            let a=p.encontro.instante.somar(d).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            primeiro=Some(primeiro.map_or(a,|x:Instante|x.min(a)));pendentes+=1;
+        }
         let primeiro=primeiro.ok_or(ErroMotor::DispersaoPendente)?;
         if t>=primeiro{return Err(ErroMotor::DispersaoPendente);}
-        Ok(HorizonteCausalInicial{quantum:t,primeiro_efeito:primeiro,pendentes:self.dispersoes_pendentes.len()})
+        Ok(HorizonteCausalInicial{quantum:t,primeiro_efeito:primeiro,pendentes})
     }
     /// S282: horizonte de OBSERVAÇÃO de matéria, não avanço
     /// de relógio ou evento. Se o plano físico já certificado cobre
@@ -266,7 +279,7 @@ impl<'a> MotorCandidato<'a>{
         if let Some(o)=&self.onda_intervalar{
             if o.limite_minimo().ok()?.is_some_and(|x|x<=t){return None;}
         }
-        if !self.dispersoes_pendentes.is_empty(){self.provar_horizonte_causal(t).ok()?;}
+        if self.tem_dispersao_pendente(){self.provar_horizonte_causal(t).ok()?;}
         // O tempo t é só o limite da matéria determinável; o
         // relógio, eventos exatos e estado visto da onda não mudam.
         Some(t)
@@ -579,7 +592,6 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
-        #[cfg(feature="certificacao-numerica")] if !self.spp_curvos_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|a|self.agenda.proximo().is_some_and(|t|t<=a)){return Err(ErroMotor::RefinoIntervalarPendente);}
         let horizonte_intervalar=if let Some(o)=&self.onda_intervalar{
@@ -589,7 +601,7 @@ impl<'a> MotorCandidato<'a>{
                 Some(t)
             }else{None}
         }else{None};
-        let horizonte_causal=if self.dispersoes_pendentes.is_empty(){None}else{
+        let horizonte_causal=if !self.tem_dispersao_pendente(){None}else{
             let t=self.agenda.proximo().ok_or(ErroMotor::DispersaoPendente)?;
             Some(self.provar_horizonte_causal(t)?)
         };
@@ -1087,6 +1099,16 @@ mod tests{
                         println!("S319 face exposta real {:?} no quantum {:?}, testemunho único {:?}",f,previsto,pacote);
                     }
                     assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),previsto);
+                    if std::env::var_os("V21_CURVA_HORIZONTE").is_some(){
+                        motor.habilitar_horizonte_causal_inicial().unwrap();
+                        let h=motor.provar_horizonte_causal(fim).unwrap();assert!(h.primeiro_efeito>fim);
+                        assert!(motor.provar_horizonte_causal(h.primeiro_efeito).is_err());
+                        let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert_eq!(l.horizonte_causal.unwrap().primeiro_efeito,h.primeiro_efeito);
+                        assert_eq!(motor.spp_curvos_pendentes,vec![x]);assert!(l.ustr.is_empty()&&l.uints.is_empty()&&l.spp_curvos.is_empty());
+                        let f2=motor.admitir_passo_curvo_real().unwrap().expect("segundo avanço sob horizonte");
+                        let l2=motor.proximo().unwrap().unwrap();assert_eq!(l2.instante,f2);assert!(l2.horizonte_causal.is_some());assert_eq!(motor.spp_curvos_pendentes,vec![x]);assert!(l2.ustr.is_empty()&&l2.uints.is_empty());
+                        println!("S323 SPP pendente preservado; segundo avanço real em {:?}, limite de efeito {:?}; igualdade no limite bloqueada",f2,h.primeiro_efeito);
+                    }
                     println!("S318 CONTROLE instrumental isolado: encontro em disco analítico {:?}; identidade preservada, uma emissão pendente, sem arredondar centro nem entregar",x);
                     return;
                 }
