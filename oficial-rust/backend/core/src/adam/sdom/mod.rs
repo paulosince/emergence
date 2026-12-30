@@ -166,3 +166,6 @@ pub mod ustr_superficie_ril;
 
 /// S191: caminho extracelular candidato certificado por matéria explícita.
 pub mod acesso_extracelular_ril;
+
+/// S194: trilhos regionais consultados do snapshot persistido.
+pub mod ustr_plano_regional;
