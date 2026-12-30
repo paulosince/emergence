@@ -121,6 +121,7 @@ impl ProcessadorUstrCandidato{
     pub fn trilho(&self,p:PontaRef)->Option<TrilhoMedido>{self.plano.trilho(p).ok()}
     pub fn quantidade_estacoes(&self)->usize{self.plano.quantidade()}
     pub fn quantidade_estados_ativos(&self)->usize{self.esta.len()}
+    pub fn malha_regional(&self)->Option<&super::malha_snapshot_indice::MalhaRegionalIndexada>{match &self.plano{PlanoTransporte::Regional(p)=>Some(p.material()),_=>None}}
     /// Preparar um lote completo, sem alterar estado publicado. A ordenação
     /// é só canônica para observação, não critério de seleção causal.
     pub fn preparar(&self,agora:Instante,mut eventos:Vec<Evento>)->Result<LoteUstrPreparado,ErroTransporte>{
