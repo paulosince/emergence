@@ -5,14 +5,14 @@
 //! centro de voxel real, senão indeterminado. Outros tipos de matéria
 //! ainda não estão incluídos aqui.
 use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva,medidas::DistanciaEntreVoxels};
-use super::{malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_morfologia::{Extremidade,ErroForma},
+use super::{malha_snapshot_indice::{FonteMaterialUstr,ErroFonteMaterial},malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_morfologia::{Extremidade,ErroForma},
     ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::{OcupacaoCandidata,caixa_fora_frusto,caixa_fora_soma},upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},
     separacao_upro::{separar,EnvelopeSegmento,SeparacaoMaterial},
     parametros::{UPRO_DIAMETRO_INICIAL_PM,USTR_DIAMETRO_PM,USTR_PROTUBERANCIA_BASE_DIAM_PM}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum GuardaTrecho{LivreQuantoUstr,ColisaoCertificada{ustr:u64,voxel:Voxel},Indeterminado{ustr:u64}}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroGuarda{Malha(ErroMalha),Forma(ErroForma),Geometria(ErroUproGeom),Capacidade,Passo}
+pub enum ErroGuarda{Material(ErroFonteMaterial),Malha(ErroMalha),Forma(ErroForma),Geometria(ErroUproGeom),Capacidade,Passo}
 fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
 fn dot(a:[i128;3],b:[i128;3])->i128{a.into_iter().zip(b).map(|(a,b)|a*b).sum()}
 fn soma_separado(a:Voxel,b:Voxel,c:Voxel,raio:i128)->bool{
@@ -24,7 +24,7 @@ fn soma_separado(a:Voxel,b:Voxel,c:Voxel,raio:i128)->bool{
 fn dobro(v:Voxel)->Result<Voxel,ErroGuarda>{
     Ok(Voxel::novo(v.x.checked_mul(2).ok_or(ErroGuarda::Capacidade)?,v.y.checked_mul(2).ok_or(ErroGuarda::Capacidade)?,v.z.checked_mul(2).ok_or(ErroGuarda::Capacidade)?))
 }
-pub fn guardar_passo(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel)->Result<GuardaTrecho,ErroGuarda>{
+pub fn guardar_passo(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel)->Result<GuardaTrecho,ErroGuarda>{
     let d=DistanciaEntreVoxels::medir(a,b).ok_or(ErroGuarda::Capacidade)?.quadrado_pm2();
     if d==0||d>2_000_000u128.pow(2){return Err(ErroGuarda::Passo);}
     let meio=Voxel::novo(i64::try_from((i128::from(a.x)+i128::from(b.x))/2).map_err(|_|ErroGuarda::Capacidade)?,
@@ -32,13 +32,12 @@ pub fn guardar_passo(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel)
         i64::try_from((i128::from(a.z)+i128::from(b.z))/2).map_err(|_|ErroGuarda::Capacidade)?);
     let ru=UPRO_DIAMETRO_INICIAL_PM/2;
     // Distância da linha ao meio <=1µm, erro de centro <2pm.
-    let cs=m.centros_locais_para_esfera(lado,meio,ru+1_000_002).map_err(ErroGuarda::Malha)?;
+    let cs=m.formas_relevantes(lado,meio,ru+1_000_002).map_err(ErroGuarda::Material)?;
     let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
     let a2=dobro(a)?;let b2=dobro(b)?;
     let seg=EnvelopeSegmento{inicio:a2,fim:b2,raio2_pm2:(2*ru as u128).pow(2)};
     let mut pendente=None;
-    for u in cs{
-        let f=m.forma(u.id).map_err(ErroGuarda::Malha)?;
+    for (id,f) in cs{
         let c=f.centro();
         let mut inc=!soma_separado(a,b,c,i128::from(ru+USTR_DIAMETRO_PM/2));
         let c2=dobro(c)?;
@@ -55,9 +54,9 @@ pub fn guardar_passo(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel)
             if !tubo.contem(q).map_err(ErroGuarda::Geometria)?{continue;}
             let(soma,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
             if soma==OcupacaoCandidata::Dentro||ps.iter().any(|(_,o)|*o==OcupacaoCandidata::Dentro){
-                return Ok(GuardaTrecho::ColisaoCertificada{ustr:u.id,voxel:q});
+                return Ok(GuardaTrecho::ColisaoCertificada{ustr:id,voxel:q});
             }
-        }}}}if pendente.is_none(){pendente=Some(u.id);}
+        }}}}if pendente.is_none(){pendente=Some(id);}
     }
     Ok(match pendente{Some(ustr)=>GuardaTrecho::Indeterminado{ustr},None=>GuardaTrecho::LivreQuantoUstr})
 }
@@ -67,25 +66,24 @@ pub fn guardar_passo(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel)
 /// envelope. A partição em duas caixas cobre cada voxel exatamente.
 /// O orçamento é COMPUTACIONAL: esgotá-lo devolve indeterminado,
 /// nunca modifica a física ou autoriza ocupação.
-pub fn guardar_passo_refinado(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel,b:Voxel,max_caixas:u64)->Result<(GuardaTrecho,u64),ErroGuarda>{
+pub fn guardar_passo_refinado(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel,max_caixas:u64)->Result<(GuardaTrecho,u64),ErroGuarda>{
     let inicial=guardar_passo(m,lado,a,b)?;
     if !matches!(inicial,GuardaTrecho::Indeterminado{..}){return Ok((inicial,0));}
     let ru=UPRO_DIAMETRO_INICIAL_PM/2;
     let medio=|a:i64,b:i64|((i128::from(a)+i128::from(b))/2) as i64;
     let meio=Voxel::novo(medio(a.x,b.x),medio(a.y,b.y),medio(a.z,b.z));
-    let cs=m.centros_locais_para_esfera(lado,meio,ru+1_000_002).map_err(ErroGuarda::Malha)?;
+    let cs=m.formas_relevantes(lado,meio,ru+1_000_002).map_err(ErroGuarda::Material)?;
     let tubo=TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroGuarda::Geometria)?;
     let lo=Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)).deslocar(-ru,-ru,-ru).ok_or(ErroGuarda::Capacidade)?;
     let hi=Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z)).deslocar(ru,ru,ru).ok_or(ErroGuarda::Capacidade)?;
     let (mut caixas,mut pendente)=(0,None);
-    for u in cs{
-        let f=m.forma(u.id).map_err(ErroGuarda::Malha)?;let c=f.centro();
+    for (id,f) in cs{let c=f.centro();
         let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
             Extremidade::Livre{ponta}=>delta(c,ponta).map(|v|2*v),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)
         }).collect::<Vec<_>>();
         let mut pilha=vec![(lo,hi)];
         while let Some((l,h))=pilha.pop(){
-            if caixas>=max_caixas{return Ok((GuardaTrecho::Indeterminado{ustr:u.id},caixas));}caixas+=1;
+            if caixas>=max_caixas{return Ok((GuardaTrecho::Indeterminado{ustr:id},caixas));}caixas+=1;
             if tubo.caixa_fora(l,h){continue;}
             if caixa_fora_soma(c,l,h)&&ns.iter().all(|&n|caixa_fora_frusto(c,n,l,h)){continue;}
             let l0=[l.x,l.y,l.z];let h0=[h.x,h.y,h.z];
@@ -95,10 +93,10 @@ pub fn guardar_passo_refinado(m:&MalhaInicialCandidata,lado:UtrdAuditiva,a:Voxel
             if tubo.contem(q).map_err(ErroGuarda::Geometria)?{
                 let (soma,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).map_err(ErroGuarda::Forma)?;
                 if soma==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro){
-                    return Ok((GuardaTrecho::ColisaoCertificada{ustr:u.id,voxel:q},caixas));
+                    return Ok((GuardaTrecho::ColisaoCertificada{ustr:id,voxel:q},caixas));
                 }
                 if l==h&&(soma==OcupacaoCandidata::Indeterminado||ps.iter().any(|x|x.1==OcupacaoCandidata::Indeterminado)){
-                    pendente=Some(u.id);
+                    pendente=Some(id);
                 }
             }
             if l==h{continue;}
