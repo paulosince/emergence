@@ -6,12 +6,12 @@
 //! rasterizar trilhões de centros de voxel ou clonar toda a malha.
 use crate::{Voxel,medidas::DistanciaEntreVoxels};
 use super::{malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},
-    ustr_morfologia::Extremidade,ustr_contato_voxel::{testemunhar,ErroContato},
+    ustr_morfologia::{Extremidade,FormaUstr,Prolongamento,ErroForma},ustr_contato_voxel::{testemunhar,ErroContato},
     ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::{classificar_frusto,classificar_soma,ErroOcupacao,OcupacaoCandidata},
     parametros::{USTR_INITIAL_BCC_STEP_PM,USTR_INITIAL_JITTER_MAX_PM,USTR_CREATION_RADIUS_PM,USTR_DIAMETRO_PM,USTR_PROTUBERANCIA_PONTA_DIAM_PM}};
 const LIVRE:u64=u64::MAX;
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroSnapshot{Malha(ErroMalha),Contato(ErroContato),Ocupacao(ErroOcupacao),Identidade,Geometria,Capacidade}
+pub enum ErroSnapshot{Malha(ErroMalha),Contato(ErroContato),Ocupacao(ErroOcupacao),Forma(ErroForma),Identidade,Geometria,Capacidade,Formato}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct LigacaoInicialCandidata{pub a:u64,pub b:u64,pub pa:u8,pub pb:u8,pub va:Voxel,pub vb:Voxel}
 #[derive(Clone,Debug)]
@@ -64,7 +64,42 @@ impl SnapshotMalhaCandidata{
             }
         }Ok(ret)
     }
+    /// S192: carregar exatamente as posições, identidades e pontas
+    /// livres do snapshot congelado, sem semeadura ou sorteio.
+    pub fn ler(b:&[u8])->Result<Self,ErroSnapshot>{
+        if b.len()<24||&b[..8]!=b"V21MAL01"{return Err(ErroSnapshot::Formato);}
+        let u64l=|x:&[u8]|u64::from_le_bytes(x.try_into().unwrap());let il=|x:&[u8]|i64::from_le_bytes(x.try_into().unwrap());
+        let n=usize::try_from(u64l(&b[8..16])).map_err(|_|ErroSnapshot::Capacidade)?;let l=usize::try_from(u64l(&b[16..24])).map_err(|_|ErroSnapshot::Capacidade)?;
+        let limite=24usize.checked_add(n.checked_mul(136).ok_or(ErroSnapshot::Capacidade)?).ok_or(ErroSnapshot::Capacidade)?;
+        if n==0||limite.checked_add(l.checked_mul(33).ok_or(ErroSnapshot::Capacidade)?)!=Some(b.len()){return Err(ErroSnapshot::Formato);}
+        let mut centros=Vec::with_capacity(n);let mut vizinhos=Vec::with_capacity(n);
+        let mut pares=0u64;for (id,r) in b[24..limite].chunks_exact(136).enumerate(){
+            let c=Voxel::novo(il(&r[..8]),il(&r[8..16]),il(&r[16..24]));let v:[u64;14]=std::array::from_fn(|i|u64l(&r[24+i*8..32+i*8]));
+            let mut ids=std::collections::BTreeSet::new();
+            for &x in &v{if x!=LIVRE&&(x>=n as u64||x==id as u64||!ids.insert(x)){return Err(ErroSnapshot::Identidade);}if x!=LIVRE&&x>id as u64{pares+=1;}}
+            centros.push(c);vizinhos.push(v);
+        }
+        let mut livres=Vec::with_capacity(l);for r in b[limite..].chunks_exact(33){let id=u64l(&r[..8]);let p=r[8];
+            let q=Voxel::novo(il(&r[9..17]),il(&r[17..25]),il(&r[25..33]));
+            if id>=n as u64||p>=14||vizinhos[id as usize][p as usize]!=LIVRE{return Err(ErroSnapshot::Identidade);}
+            livres.push((id,p,q));
+        }
+        if !livres.windows(2).all(|x|(x[0].0,x[0].1)<(x[1].0,x[1].1))||pares*2+l as u64!=14*n as u64{return Err(ErroSnapshot::Identidade);}
+        for (id,v) in vizinhos.iter().enumerate(){for &x in v{if x!=LIVRE&&!vizinhos[x as usize].contains(&(id as u64)){return Err(ErroSnapshot::Identidade);}}}
+        Ok(Self{centros,vizinhos,livres,pares,sem_testemunho:0})
+    }
     pub fn quantidade(&self)->usize{self.centros.len()}
+    pub fn centros(&self)->impl Iterator<Item=(u64,Voxel)>+\'_ {self.centros.iter().enumerate().map(|(i,&p)|(i as u64,p))}
+    pub fn centro(&self,id:u64)->Option<Voxel>{self.centros.get(usize::try_from(id).ok()?).copied()}
+    pub fn forma(&self,id:u64)->Result<FormaUstr,ErroSnapshot>{
+        let c=self.centro(id).ok_or(ErroSnapshot::Identidade)?;let v=&self.vizinhos[id as usize];let mut ps=vec![];
+        for (p,&n) in v.iter().enumerate(){let p=p as u8;let extremidade=if n==LIVRE{
+            let k=self.livres.binary_search_by_key(&(id,p),|x|(x.0,x.1)).map_err(|_|ErroSnapshot::Identidade)?;
+            Extremidade::Livre{ponta:self.livres[k].2}
+        }else{Extremidade::ContatoCandidato{vizinho:self.centro(n).ok_or(ErroSnapshot::Identidade)?}};
+            ps.push(Prolongamento{id:p,extremidade});}
+        FormaUstr::nova(c,ps).map_err(ErroSnapshot::Forma)
+    }
     pub fn livres(&self)->usize{self.livres.len()}
     pub fn ligacao(&self,a:u64,pa:u8)->Result<Option<LigacaoInicialCandidata>,ErroSnapshot>{
         let aidx=usize::try_from(a).map_err(|_|ErroSnapshot::Identidade)?;
@@ -105,6 +140,24 @@ impl SnapshotMalhaCandidata{
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::ril_configuracao::carregar_fixture;
+    #[test]
+    fn s192_snapshot_recarrega_sem_sortear_formas_ou_ligacoes(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let b=std::fs::read(path).unwrap();let s=SnapshotMalhaCandidata::ler(&b).unwrap();
+        assert_eq!(s.serializar(),b);
+        let(mut pares,mut sem)=(0,0);
+        for (id,_) in s.centros(){for (p,&n) in s.vizinhos[id as usize].iter().enumerate(){
+            if n!=LIVRE&&n>id{pares+=1;if s.ligacao(id,p as u8).unwrap().is_none(){sem+=1;}}
+        }}
+        assert_eq!(pares,s.pares);assert_eq!(sem,0);
+        // A forma derivada dos registros explícitos tem os mesmos
+        // IDs/posições da semeadura de referência, em amostra
+        // declarada uniforme de IDs para evitar escolher por resultado.
+        let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        assert_eq!(s.quantidade(),m.len());
+        for (id,p) in s.centros(){assert_eq!(m.centro(id).unwrap().centro,p);if id%4096==0{assert_eq!(s.forma(id).unwrap(),m.forma(id).unwrap());}}
+        println!("S192 centros recarregados={} arestas novamente testemunhadas={} bytes iguais={}",s.quantidade(),pares,b.len());
+    }
     #[test]
     fn s187_malha_regional_todos_os_contatos_candidatos(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT")else{return;};
