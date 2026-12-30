@@ -216,7 +216,7 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
 /// duas coordenadas inteiras determinam a terceira: no raio axial,
 /// o último voxel material é floor(sqrt(R²−x²−y²)).
 /// Isso pesquisa TODA superfície do soma em 2D, sem varrer o volume.
-pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,semente:Option<FaceMaterial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
+pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial])->Result<BuscaReceptor,ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
     let limite_global=limite_global_soma(emissao,soma)?;
     let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
@@ -224,7 +224,10 @@ pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,i
     let r=i128::from(super::parametros::USTR_DIAMETRO_PM/2);let r2=(r*r) as u128;
     let lo=d(soma,busca.min());let hi=d(soma,busca.max());
     let mut melhor=None::<ReceptorPotencial>;let mut pendente=None::<Instante>;let mut caixas=0;
-    if let Some(face)=semente{melhor=avaliar_face(m,emissao,&f,id,face.corpo,face,upros,max_fonte)?.0.filter(|x|matches!(x.caminho.parte,SuperficieUstr::Soma));}
+    for &face in sementes{
+        let x=avaliar_face(m,emissao,&f,id,face.corpo,face,upros,max_fonte)?.0.filter(|x|matches!(x.caminho.parte,SuperficieUstr::Soma));
+        if let Some(x)=x{if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}}
+    }
     let mut fila=BinaryHeap::new();
     let raiz_piso=|x:u128|{let q=raiz_inteira_teto(x);q-u128::from(q*q>x)};
     let eixo=|face:usize|face/2;let sg=|face:usize|if face%2==0{1i128}else{-1};
@@ -267,7 +270,11 @@ pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,i
         if melhor.is_some_and(|x|x.soma_em<=t){break;}
         if caixas>=max_caixas{pendente=Some(pendente.map_or(t,|x|x.min(t)));break;}caixas+=1;
         let mut inc=false;
-        if let Some(p)=ponto(face,q){
+        // S247: sementes já testemunham um limite superior. Nas
+        // caixas internas, subdividir não precisa sondar uma face
+        // arbitrária (por vezes repetida). Só avaliar a folha; o
+        // limite inferior e a cobertura seguem idênticos.
+        if l==h{if let Some(p)=ponto(face,q){
             let d=FACES[face];let ex=p.deslocar(d[0],d[1],d[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
             let f0=FaceMaterial::nova(p,ex).map_err(ErroBuscaReceptor::Dispersao)?;
             let(x,i)=avaliar_face(m,emissao,&f,id,p,f0,upros,max_fonte)?;inc=i;
@@ -275,6 +282,7 @@ pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,i
                 if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}
                 if x.soma_em==t{continue;}
             }
+        }
         }
         if l==h{if inc{pendente=Some(pendente.map_or(t,|x|x.min(t)));}continue;}
         let k=if h[0]-l[0]>=h[1]-l[1]{0}else{1};let mid=l[k]+(h[k]-l[k])/2;
@@ -386,7 +394,7 @@ mod tests{
                 seed.extend(novas);
             }
             if std::env::var_os("V21_BUSCA_SOMA_2D").is_some(){
-                let s=buscar_superficie_soma(&m,disco,id,&[tubo],100000,100000,seed.first().copied()).unwrap();
+                let s=buscar_superficie_soma(&m,disco,id,&[tubo],100000,100000,&seed).unwrap();
                 println!("S239 Ustr={} busca_soma_2D melhor={:?} provada={} caixas={} pendente={:?}",id,s.melhor.map(|x|x.soma_em.femtossegundos()),s.provada,s.caixas,s.menor_pendente);
                 if let Some(x)=s.melhor{seed.push(x.recepcao.receptor);}
             }
