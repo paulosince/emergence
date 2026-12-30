@@ -1,0 +1,13 @@
+{
+  "schema": "V21MAL01",
+  "run": 52802676985,
+  "artifact": 18262037202,
+  "centros": 819357,
+  "prolongamentos": 11470998,
+  "pares_de_contato": 5621749,
+  "pontas_livres": 227500,
+  "padding_pm": 7500000,
+  "sha256": "8bcd310e14f7a35bd39bc06259e8b565574e36d0fc6cda355bfc7c40b2f206ba",
+  "gzip_sha256": "fe8bec348e29f9b630c38c9167943e4f938612c07dbbc61a2575f2d42112daac",
+  "status": "malha inicial regional CANDIDATA, sem Uints; não plasticidade nem rodada oficial"
+}
