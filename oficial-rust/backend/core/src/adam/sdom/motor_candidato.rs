@@ -43,6 +43,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub aproximacao_encontros:Vec<RegistroAproximacao>,
     pub nascimentos_regionais:Vec<NascimentoPrimario>,pub fronteiras_regionais:Vec<FronteiraAvanco>,
     pub encontros_regionais:Vec<IncidenciaNaPontaRegional>,pub pendencias_regionais:Vec<(u64,PendentePrimario)>,
+    pub detalhes_pendencias_regionais:Vec<(u64,crate::Voxel,[i64;3],Option<super::upro_avanco_tempo::DirecaoLocal>,PendentePrimario)>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
@@ -176,7 +177,7 @@ impl<'a> MotorCandidato<'a>{
         let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
         let mut utrd_execucao=Vec::new();let mut cpro_encontros=Vec::new();let mut aproximacao_marcos=vec![];let mut aproximacao_encontros=vec![];
         let(mut inicio_regional,mut fronteira_regional,mut encontro_regional)=(vec![],false,vec![]);
-        let(mut nascimentos_regionais,mut fronteiras_regionais,mut encontros_regionais,mut pendencias_regionais)=(vec![],vec![],vec![],vec![]);
+        let(mut nascimentos_regionais,mut fronteiras_regionais,mut encontros_regionais,mut pendencias_regionais,mut detalhes_pendencias_regionais)=(vec![],vec![],vec![],vec![],vec![]);
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
         #[cfg(feature="certificacao-numerica")]
@@ -277,7 +278,7 @@ impl<'a> MotorCandidato<'a>{
             if let Some(d)=reg.proxima_fronteira(){
                 if self.regional_agendada!=Some(d){self.agenda.agendar(d,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(d);}
             }
-            pendencias_regionais=reg.pendentes();
+            pendencias_regionais=reg.pendentes();detalhes_pendencias_regionais=reg.pendentes_detalhe();
         }else if fronteira_regional||!inicio_regional.is_empty()||!encontro_regional.is_empty(){return Err(ErroMotor::CrescimentoJaInstalado);}
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
         let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
@@ -286,7 +287,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
@@ -346,7 +347,7 @@ mod tests{
             for e in l.cpro_encontros{match e.lugar{LugarPonta::DentroCpro=>dentro+=1,LugarPonta::NaSaidaCpro=>saidas+=1};}
             for e in l.encontros_regionais{assert_eq!(e.instante,l.instante);assert!(ids.insert((e.upro,e.incidencia.ordinal)));pontas+=1;}
             assert!(l.uints.is_empty());assert!(l.ustr.is_empty());
-            if !l.pendencias_regionais.is_empty(){pendentes=l.pendencias_regionais;break;}
+            if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
         }
         assert_eq!(nascimentos,2);assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);
         println!("S229 coorte=2 entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão, sem Uint)",brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
