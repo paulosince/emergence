@@ -28,6 +28,10 @@ impl DiscoTerminal{
         let d=delta(self.centro,p);let n=self.normal.componentes();
         d.into_iter().zip(n).map(|(a,b)|a*i128::from(b)).sum::<i128>()==0&&norma2(d).is_some_and(|v|v<=self.raio2_pm2)
     }
+    pub fn caixa_exterior(self)->Result<crate::espaco::influencia::Caixa,ErroDisco>{
+        let(l,h)=self.limites()?;let a=voxel(self.centro,l.map(|x|x-1))?;let b=voxel(self.centro,h.map(|x|x+1))?;
+        crate::espaco::influencia::Caixa::nova(a,b).map_err(|_|ErroDisco::Capacidade)
+    }
     fn limites(self)->Result<([i128;3],[i128;3]),ErroDisco>{
         let n=self.normal.componentes();let nn=self.normal.norma2();
         let mut e=[0i128;3];
