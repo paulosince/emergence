@@ -89,7 +89,7 @@ mod tests{
             let bits=u64::from_str_radix(f[4],16).unwrap();let q=crate::adam::transducao::quanta::teto_fs(bits).unwrap();
             assert_eq!(t,q.instante);assert_eq!(f[5].parse::<u8>().unwrap(),u8::from(q.arredondado));assert_eq!(f[6],"1");
             let v=catalogo.consultar(origem).unwrap().local_cabeca;
-            assert_eq!([v.x,v.y,v.z],[f[7].parse().unwrap(),f[8].parse().unwrap(),f[9].parse().unwrap()]);
+            assert_eq!([v.x,v.y,v.z],[f[7].parse::<i64>().unwrap(),f[8].parse::<i64>().unwrap(),f[9].parse::<i64>().unwrap()]);
             old.entry(origem).or_default().push(t);
         }
         let r=TransdutorCertificado::novo(hw,b).unwrap().certificar(&p,&p,96,4096,500000).unwrap();
