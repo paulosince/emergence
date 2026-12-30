@@ -145,6 +145,78 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
     Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|p|melhor.is_some_and(|a|p>=a.soma_em)),caixas,menor_pendente:pendente})
 }
 
+
+/// S239: em cada uma das seis orientações de face do soma esférico,
+/// duas coordenadas inteiras determinam a terceira: no raio axial,
+/// o último voxel material é floor(sqrt(R²−x²−y²)).
+/// Isso pesquisa TODA superfície do soma em 2D, sem varrer o volume.
+pub fn buscar_superficie_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,semente:Option<FaceMaterial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
+    let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
+    let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
+    let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    let r=i128::from(super::parametros::USTR_DIAMETRO_PM/2);let r2=(r*r) as u128;
+    let lo=d(soma,busca.min());let hi=d(soma,busca.max());
+    let mut melhor=None::<ReceptorPotencial>;let mut pendente=None::<Instante>;let mut caixas=0;
+    if let Some(face)=semente{melhor=avaliar_face(m,emissao,&f,id,face.corpo,face,upros,max_fonte)?.0;}
+    let mut fila=BinaryHeap::new();
+    let raiz_piso=|x:u128|{let q=raiz_inteira_teto(x);q-u128::from(q*q>x)};
+    let eixo=|face:usize|face/2;let sg=|face:usize|if face%2==0{1i128}else{-1};
+    let uv=|face:usize|{let k=eixo(face);[(k+1)%3,(k+2)%3]};
+    let p_abs=|l:i128,h:i128|if l<=0&&h>=0{0}else{l.unsigned_abs().min(h.unsigned_abs())};
+    let ponto=|face:usize,w:[i128;2]|->Option<Voxel>{
+        let q0=w[0].unsigned_abs().pow(2)+w[1].unsigned_abs().pow(2);if q0>r2{return None;}
+        let mut q=[0i128;3];let u=uv(face);q[u[0]]=w[0];q[u[1]]=w[1];q[eixo(face)]=sg(face)*raiz_piso(r2-q0) as i128;
+        soma.deslocar(q[0] as i64,q[1] as i64,q[2] as i64)
+    };
+    let chave=|face:usize,l:[i128;2],h:[i128;2]|->Result<Option<(Instante,[i128;2])>,ErroBuscaReceptor>{
+        if (0..2).any(|i|l[i]>h[i]){return Ok(None);}
+        let smin=p_abs(l[0],h[0]).pow(2)+p_abs(l[1],h[1]).pow(2);
+        if smin>r2{return Ok(None);}
+        let smax=l[0].unsigned_abs().max(h[0].unsigned_abs()).pow(2)+l[1].unsigned_abs().max(h[1].unsigned_abs()).pow(2);
+        let kmax=raiz_piso(r2-smin) as i128;let kmin=raiz_piso(r2.saturating_sub(smax)) as i128;
+        let mut a=[0;3];let mut b=[0;3];let u=uv(face);
+        a[u[0]]=l[0];a[u[1]]=l[1];b[u[0]]=h[0];b[u[1]]=h[1];
+        let k=eixo(face);a[k]=(sg(face)*kmin).min(sg(face)*kmax);b[k]=(sg(face)*kmin).max(sg(face)*kmax);
+        // Soma q + face exterior; caixa pode conter todos os
+        // centros do recorte (mesmo coordenadas q dependentes).
+        a[k]+=sg(face);b[k]+=sg(face);
+        let p0=soma.deslocar(a[0] as i64,a[1] as i64,a[2] as i64).ok_or(ErroBuscaReceptor::Capacidade)?;
+        let p1=soma.deslocar(b[0] as i64,b[1] as i64,b[2] as i64).ok_or(ErroBuscaReceptor::Capacidade)?;
+        let cx=Caixa::nova(p0,p1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+        if exterior_todo_material(&f,p0,p1)?{return Ok(None);}
+        let d2=menor_quadrado(fonte,cx).ok_or(ErroBuscaReceptor::Capacidade)?.max(limite_disco(emissao,cx)?);
+        let Some(td)=atraso_caracteristico(d2).map_err(ErroBuscaReceptor::Dispersao)?else{return Ok(None);};
+        let d0=(smin+(kmin as u128).pow(2)).max(r2.saturating_sub(2*kmax as u128));
+        let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
+        let t=emissao.liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
+        let q=std::array::from_fn(|i|0i128.clamp(l[i],h[i]));
+        Ok(Some((t,q)))
+    };
+    for face in 0..6{
+        let u=uv(face);let l=[lo[u[0]].max(-r),lo[u[1]].max(-r)];let h=[hi[u[0]].min(r),hi[u[1]].min(r)];
+        if let Some((t,q))=chave(face,l,h)?{fila.push(Reverse((t,face,l,h,q)));}
+    }
+    while let Some(Reverse((t,face,l,h,q)))=fila.pop(){
+        if melhor.is_some_and(|x|x.soma_em<=t){break;}
+        if caixas>=max_caixas{pendente=Some(pendente.map_or(t,|x|x.min(t)));break;}caixas+=1;
+        let mut inc=false;
+        if let Some(p)=ponto(face,q){
+            let d=FACES[face];let ex=p.deslocar(d[0],d[1],d[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
+            let f0=FaceMaterial::nova(p,ex).map_err(ErroBuscaReceptor::Dispersao)?;
+            let(x,i)=avaliar_face(m,emissao,&f,id,p,f0,upros,max_fonte)?;inc=i;
+            if let Some(x)=x{
+                if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}
+                if x.soma_em==t{continue;}
+            }
+        }
+        if l==h{if inc{pendente=Some(pendente.map_or(t,|x|x.min(t)));}continue;}
+        let k=if h[0]-l[0]>=h[1]-l[1]{0}else{1};let mid=l[k]+(h[k]-l[k])/2;
+        let(mut he,mut ld)=(h,l);he[k]=mid;ld[k]=mid+1;
+        for(l,h)in [(l,he),(ld,h)]{if let Some((t,q))=chave(face,l,h)?{if melhor.is_none_or(|x|t<x.soma_em){fila.push(Reverse((t,face,l,h,q)));}}}
+    }
+    Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|x|melhor.is_some_and(|m|m.soma_em<=x)),caixas,menor_pendente:pendente})
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -177,6 +249,11 @@ mod tests{
                     (Voxel::novo(-5577187765,6436405574,-65985893),Voxel::novo(-5577187765,6436405574,-65985894)),
                     (Voxel::novo(-5575782334,6434855117,-67509483),Voxel::novo(-5575782335,6434855117,-67509483)),
                 ]{let f=FaceMaterial::nova(corpo,exterior).unwrap();if !seed.contains(&f){seed.push(f);}}
+            }
+            if std::env::var_os("V21_BUSCA_SOMA_2D").is_some(){
+                let s=buscar_superficie_soma(&m,disco,id,&[tubo],100000,100000,seed.first().copied()).unwrap();
+                println!("S239 Ustr={} busca_soma_2D melhor={:?} provada={} caixas={} pendente={:?}",id,s.melhor.map(|x|x.soma_em.femtossegundos()),s.provada,s.caixas,s.menor_pendente);
+                if let Some(x)=s.melhor{seed.push(x.recepcao.receptor);}
             }
             let r=buscar_soma(&m,disco,id,&[tubo],5000,100000,&seed).unwrap();ns+=1;
             if let Some(x)=r.melhor{candidatos+=1;println!("S237 Ustr={} soma_potencial_fs={} receptor={:?} fonte_minima={} mínimo_global_provado={} caixas={} limite_pendente={:?}",id,x.soma_em.femtossegundos(),x.recepcao.receptor,x.fonte_minima_provada,r.provada,r.caixas,r.menor_pendente);}
