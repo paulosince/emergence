@@ -5,12 +5,12 @@
 //! relativa à exposição estática informada; caminho temporal S235
 //! permanece necessário antes de aceitar recepção efetiva.
 use std::{cmp::Reverse,collections::BinaryHeap};
-use crate::{Voxel,Instante,espaco::influencia::Caixa};
+use crate::{Voxel,Instante,espaco::influencia::Caixa,medidas::{raiz_inteira_teto}};
 use crate::adam::pcrt::{disco_terminal::{PacoteDiscoUpro,face_mais_proxima,Exposicao,ErroDisco},
     dispersao::{FaceMaterial,RecepcaoPossivel,atraso_caracteristico,ErroDispersao,RAIO_OPERACIONAL_PM}};
 use super::{malha_snapshot_indice::{MalhaRegionalIndexada,ErroIndiceMaterial},ustr_morfologia::{FormaUstr,Extremidade,ErroForma},
     ustr_ocupacao::{OcupacaoCandidata,caixa_fora_soma,caixa_fora_frusto},ustr_material_rede::USTR_FRONTEIRA_INICIAL,
-    ustr_captacao_material::{certificar,SuperficieUstr,ChegadaAoSomaCertificada},ustr_tempo::{medir_segmento,ErroAtraso},
+    ustr_captacao_material::{certificar,SuperficieUstr,ChegadaAoSomaCertificada},ustr_tempo::{atraso_geometrico_quadrado,ErroAtraso},
     upro_geometria::{TrechoUpro,ErroUproGeom}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroBuscaReceptor{Indice(ErroIndiceMaterial),Forma(ErroForma),Disco(ErroDisco),Dispersao(ErroDispersao),Atraso(ErroAtraso),Upro(ErroUproGeom),Capacidade}
@@ -54,6 +54,41 @@ fn avaliar_face(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,f:&FormaUstr,id
     }
     Ok((None,true))
 }
+
+/// Se todos os cantos da caixa exterior ocupam a mesma parte
+/// convexa, todos seus centros são matéria. Não inferir o inverso.
+fn exterior_todo_material(f:&FormaUstr,l:Voxel,h:Voxel)->Result<bool,ErroBuscaReceptor>{
+    let(mut soma,mut ps)=(true,[true;14]);
+    for x in [l.x,h.x]{for y in [l.y,h.y]{for z in [l.z,h.z]{
+        let(a,b)=f.material(Voxel::novo(x,y,z),USTR_FRONTEIRA_INICIAL).map_err(ErroBuscaReceptor::Forma)?;
+        soma&=a==OcupacaoCandidata::Dentro;let mut presentes=[false;14];
+        for(i,o)in b{if o==OcupacaoCandidata::Dentro{presentes[i as usize]=true;}}
+        for i in 0..14{ps[i]&=presentes[i];}
+    }}}
+    Ok(soma||ps.into_iter().any(|x|x))
+}
+/// Limite inferior ao disco de faces exteriores: plano do disco
+/// transladado por cada normal de face, e distância radial mínima
+/// ao eixo. Não confundir limite contínuo com voxel testemunho.
+fn limite_disco(em:PacoteDiscoUpro,c:Caixa)->Result<u128,ErroBuscaReceptor>{
+    let n=em.disco.normal.componentes().map(i128::from);let nn=em.disco.normal.norma2();
+    let r=raiz_inteira_teto(em.disco.raio2_pm2);let dl=d(em.disco.centro,c.min());let dh=d(em.disco.centro,c.max());
+    let mut melhor=u128::MAX;
+    for face in FACES{
+        let lo=std::array::from_fn::<_,3,_>(|i|dl[i]-i128::from(face[i]));
+        let hi=std::array::from_fn::<_,3,_>(|i|dh[i]-i128::from(face[i]));
+        let minimo=|co:[i128;3]|->u128{
+            let(mut l,mut h)=(0i128,0i128);for i in 0..3{let a=lo[i]*co[i];let b=hi[i]*co[i];l+=a.min(b);h+=a.max(b);}
+            if l<=0&&h>=0{0}else{l.unsigned_abs().min(h.unsigned_abs())}
+        };
+        let h=minimo(n);let cruz=[[0,n[2],-n[1]],[-n[2],0,n[0]],[n[1],-n[0],0]];
+        let p2=cruz.into_iter().map(|co|minimo(co).pow(2)).sum::<u128>();
+        let q=p2/nn;let teto=raiz_inteira_teto(q);let piso=teto-u128::from(teto*teto>q);
+        let rad=piso.saturating_sub(r);let ax=h*h/nn+u128::from(h*h%nn!=0);
+        melhor=melhor.min(ax+rad*rad);
+    }Ok(melhor)
+}
+
 /// Ater-se a um receptor Ustr fisicamente localizado. Não eleger
 /// "o mais próximo" pela ordem de iteração nem por testemunhos
 /// esparsos. Se o orçamento não resolve o limite inferior, manter
@@ -68,10 +103,18 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
         if caixa_fora_soma(soma,v(l),v(h))&&ns.iter().all(|&n|caixa_fora_frusto(soma,n,v(l),v(h))){return Ok(None);}
         let ex=FACES[face];let ext=|p:[i64;3]|v(p).deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade);
         let cx=Caixa::nova(ext(l)?,ext(h)?).map_err(|_|ErroBuscaReceptor::Capacidade)?;
-        let d2=menor_quadrado(fonte,cx).ok_or(ErroBuscaReceptor::Capacidade)?;
+        if exterior_todo_material(&f,cx.min(),cx.max())?{return Ok(None);}
+        let d2=menor_quadrado(fonte,cx).ok_or(ErroBuscaReceptor::Capacidade)?.max(limite_disco(emissao,cx)?);
         let Some(td)=atraso_caracteristico(d2).map_err(ErroBuscaReceptor::Dispersao)?else{return Ok(None);};
         let q=std::array::from_fn(|i|s[i].clamp(l[i],h[i]));
-        let tg=medir_segmento(soma,v(q)).map_err(ErroBuscaReceptor::Atraso)?.atraso_geometrico_direto;
+        // q+face fora do soma implica ||q-soma||² >= R²-2·dot(q-soma,face)
+        // (centros inteiros, face de 1pm). Usar maior dot possível
+        // como limite, mesmo se a parte candidata for prolongamento.
+        let dx=ex.into_iter().enumerate().map(|(i,x)|if x>0{i128::from(h[i])-i128::from(s[i])}else if x<0{i128::from(s[i])-i128::from(l[i])}else{0}).sum::<i128>();
+        let rr=i128::from(super::parametros::USTR_DIAMETRO_PM/2);
+        let lower=(rr*rr-2*dx).max(0) as u128;
+        let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower);
+        let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
         let t=emissao.liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
         Ok(Some((t,q)))
     };
