@@ -29,3 +29,6 @@ pub mod coclea_certificada;
 
 #[cfg(feature = "certificacao-numerica")]
 pub mod transdutor_certificado;
+
+/// S142: geometria histórica candidata do hardware sensorial.
+pub mod origens_fisicas;
