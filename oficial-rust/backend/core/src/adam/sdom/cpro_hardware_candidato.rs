@@ -2,11 +2,12 @@
 //! próprios de cada raiz. Não rerotear, sortear, procurar parceiro,
 //! instalar matéria ou afirmar uma rodada validada.
 use std::collections::BTreeMap;
-use crate::{Voxel,Duracao,adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
+use crate::{Voxel,Duracao,Instante,adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
 use super::{ril_configuracao::ConfiguracaoRilCandidata,upro_distal_ril::{GuiasDistaisCandidatas,ErroDistal,TemposCproCompleta},
-    upro_tempo::AtrasoCertificado};
+    upro_tempo::AtrasoCertificado,upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},
+    crescimento_guiado_cpro::{tempo_prefixo,ErroGuiado},cpro_estado_candidato::EstadoCproCandidato};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroHardwareCpro{Formato,Capacidade,Raiz,Distal(ErroDistal),Trajeto,Identidade}
+pub enum ErroHardwareCpro{Formato,Capacidade,Raiz,Distal(ErroDistal),Trajeto,Identidade,Geometria(ErroUproGeom),Tempo(ErroGuiado)}
 fn n32(b:&[u8])->u32{u32::from_le_bytes(b.try_into().unwrap())}
 fn n64(b:&[u8])->i64{i64::from_le_bytes(b.try_into().unwrap())}
 fn n128(b:&[u8])->u128{u128::from_le_bytes(b.try_into().unwrap())}
@@ -38,6 +39,40 @@ impl GeometriaCproCandidata{
     }
     pub fn fan(&self,o:OrigemTransdutiva)->Option<&[Voxel]>{self.fan.get(&o).map(Vec::as_slice)}
     pub fn distal(&self)->&GuiasDistaisCandidatas{&self.distal}
+    /// Percurso candidato recuperado sob demanda; tronco comum entre
+    /// fan/distal aparece uma única vez. Não ocupa o percurso inteiro.
+    pub fn percurso(&self,o:OrigemTransdutiva)->Result<Vec<Voxel>,ErroHardwareCpro>{
+        let mut p=self.fan(o).ok_or(ErroHardwareCpro::Raiz)?.to_vec();
+        let n=self.distal.pontos_n(o).ok_or(ErroHardwareCpro::Raiz)?;
+        for i in 1..n{p.push(self.distal.ponto(o,i).map_err(ErroHardwareCpro::Distal)?);}
+        Ok(p)
+    }
+    /// S178: instante da primeira reivindicação do centro de um voxel
+    /// pelo prefixo físico, somente se o nascimento consta do registro.
+    /// A comprovação global de separação das guias é externa à API;
+    /// não usar como oráculo para reservar matéria de outros tipos.
+    pub fn tempo_voxel(&self,estado:&EstadoCproCandidato,o:OrigemTransdutiva,p:Voxel)->Result<Option<Instante>,ErroHardwareCpro>{
+        let Some(u)=estado.estado(o)else{return Ok(None);};
+        let caminho=self.percurso(o)?;let mut qs=Vec::new();let mut primeiro=None;
+        for v in caminho.windows(2){
+            let s=TrechoUpro::novo(v[0],v[1],Espessura::inicial()).map_err(ErroHardwareCpro::Geometria)?;
+            let nn=s.distancia().quadrado_pm2();
+            if s.contem(p).map_err(ErroHardwareCpro::Geometria)?{
+                let w=[i128::from(p.x)-i128::from(v[0].x),i128::from(p.y)-i128::from(v[0].y),i128::from(p.z)-i128::from(v[0].z)];
+                let d=[i128::from(v[1].x)-i128::from(v[0].x),i128::from(v[1].y)-i128::from(v[0].y),i128::from(v[1].z)-i128::from(v[0].z)];
+                let h=w.into_iter().zip(d).try_fold(0i128,|s,(a,b)|s.checked_add(a.checked_mul(b)?)).ok_or(ErroHardwareCpro::Capacidade)?;
+                let h=u128::try_from(h).map_err(|_|ErroHardwareCpro::Trajeto)?;
+                let dur=tempo_prefixo(&qs,h,nn).map_err(ErroHardwareCpro::Tempo)?;
+                let t=u.nascimento.somar(dur).ok_or(ErroHardwareCpro::Capacidade)?;
+                if t==u.nascimento{return Ok(Some(t));}
+                primeiro=Some(primeiro.map_or(t,|x:Instante|x.min(t)));
+            }
+            qs.push(nn);
+        }Ok(primeiro)
+    }
+    pub fn ocupa_ate(&self,estado:&EstadoCproCandidato,o:OrigemTransdutiva,p:Voxel,t:Instante)->Result<bool,ErroHardwareCpro>{
+        Ok(self.tempo_voxel(estado,o,p)?.is_some_and(|n|n<=t))
+    }
     pub fn tempos_offline(&self,c:&ConfiguracaoRilCandidata)->Result<BTreeMap<OrigemTransdutiva,TemposCproCompleta>,ErroHardwareCpro>{
         self.distal.tempos_cpro_completa(c,&self.fan).map_err(ErroHardwareCpro::Distal)
     }
@@ -67,6 +102,27 @@ pub fn ler_tempos(c:&ConfiguracaoRilCandidata,b:&[u8])->Result<BTreeMap<OrigemTr
 mod tests{
     use super::*;use super::super::{ril_configuracao::carregar_fixture,upro_tempo::atraso_por_quadrados,saidas_upro_cpro::AssociacaoSaidas};
     use crate::{medidas::DistanciaEntreVoxels,espaco::influencia::VelocidadeLimite as V};
+    #[test]
+    fn s178_prefixo_fisico_todas_as_raizes_sem_ocupar_futuro(){
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let g=std::fs::read(h.join("guias-distais-s159.bin")).unwrap();let s=std::fs::read(h.join("saidas-s172.bin")).unwrap();let f=std::fs::read(h.join("fan-s172.bin")).unwrap();
+        let x=GeometriaCproCandidata::ler(&c,&g,&s,&f).unwrap();
+        let mut estado=EstadoCproCandidato::novo(ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap()).unwrap();
+        let mut n=0u128;let mut trace=String::new();use std::fmt::Write;
+        for r in c.raizes().iter(){
+            let o=r.origem;assert_eq!(x.tempo_voxel(&estado,o,r.local_cabeca).unwrap(),None);
+            let a=Instante::de_femtossegundos(n+1);let u=estado.iniciar(o,a).unwrap();
+            let saida=x.distal().saidas().consultar(o).unwrap().saida_local_cabeca;
+            assert_eq!(x.tempo_voxel(&estado,o,r.local_cabeca).unwrap(),Some(a));
+            let q=x.tempo_voxel(&estado,o,saida).unwrap();
+            assert_eq!(q,Some(u.prazo_saida));
+            assert!(q.unwrap()>a);
+            writeln!(trace,"{:?}\t{}\t{}\t{}\t{}",o.utrd,o.faixa,o.ponto,a.femtossegundos(),q.unwrap().femtossegundos()).unwrap();
+            n+=1;
+        }assert_eq!(n,43462);
+        println!("S178 {} raízes e saídas, registro somente após nascimento, nenhuma saída reivindicada antes de prazo",n);
+        if let Ok(p)=std::env::var("V21_CPRO_PREFIXO_TRACE"){std::fs::write(p,trace).unwrap();}
+    }
     #[test]
     fn s176_sessao_real_duas_apresentacoes_encontro_ponta(){
         let Ok(out)=std::env::var("V21_CPRO_EVENTOS_TRACE")else{return;};
