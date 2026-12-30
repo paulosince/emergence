@@ -48,3 +48,10 @@ pub const USTR_PONTA_DIST_MAX_PM: i64 = 25_000_000;
 pub const USTR_PROTUBERANCIA_BASE_DIAM_PM: i64 = 1_600_000;
 pub const USTR_PROTUBERANCIA_PONTA_DIAM_PM: i64 = 250_000;
 const _: () = assert!(USTR_PONTA_DIST_MAX_PM == USTR_CREATION_RADIUS_PM);
+
+/// S-92/S-95/S-99. Novos contratos; os valores S82/S83 acima pertencem
+/// exclusivamente ao protótipo histórico ustr_geometria/1 até sua migração.
+pub const USTR_PROTUBERANCIAS_N: u32 = 14;
+pub const USTR_PONTA_DIST_MIN_S95_PM: i64 = 4_500_000;
+pub const USTR_INITIAL_BCC_STEP_PM: i64 = 42_000_000;
+pub const USTR_INITIAL_JITTER_MAX_PM: i64 = 500_000;
