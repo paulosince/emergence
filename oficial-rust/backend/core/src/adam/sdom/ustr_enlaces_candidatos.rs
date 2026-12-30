@@ -95,6 +95,7 @@ impl<'a> EnlacesCandidatos<'a>{
     pub fn vizinhos(&self,id:u64)->impl Iterator<Item=u64>+'_{
         self.adj.get(&id).into_iter().flat_map(|x|x.iter().copied())
     }
+    pub fn registros(&self)->impl Iterator<Item=&EnlaceCandidato>{self.enlaces.values()}
     pub fn quantidade(&self)->usize{self.enlaces.len()}
     pub fn enlace(&self,a:u64,b:u64)->Option<&EnlaceCandidato>{self.enlaces.get(&(a.min(b),a.max(b)))}
 }
