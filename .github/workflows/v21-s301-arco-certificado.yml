@@ -1,0 +1,34 @@
+name: V21 S301 raio de arco por quantum e tangente certificada
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s301-arco-certificado.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s301:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Referência independente de raio por comprimento exato sem alterar runtime
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s301
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s301 -- --nocapture | tee evidencias-s301/auditoria.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s301
+          path: evidencias-s301

@@ -226,3 +226,6 @@ pub mod upro_tateamento;
 
 /// S300: setores curvos de volume inteiro em planos 3D racionais.
 pub mod upro_setor_curvo;
+
+/// S301: referência de arcos de comprimento exato, somente certificação.
+#[cfg(feature="certificacao-numerica")] pub mod upro_arco_certificado;
