@@ -21,3 +21,6 @@ pub mod estabilidade;
 
 /// S223: feedback vinculado às incidências realmente consumidas.
 pub mod feedback_descarga;
+
+/// S230: disco terminal inteiro e busca de face emissora.
+pub mod disco_terminal;
