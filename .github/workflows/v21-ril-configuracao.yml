@@ -1,0 +1,32 @@
+name: V21 S150 S151 configuracao fisica RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ril-configuracao.yml','oficial-rust/backend/core/src/adam/sdom/ril_configuracao.rs','oficial-rust/backend/core/src/adam/sdom/sementes_ril.rs']
+permissions:
+  contents: read
+jobs:
+  s150:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/ensaios/transducao-v18-rust/auditar_carta_ril.py evidencias-s150
+      - name: Configuração e verificação de volumes
+        run: |
+          set -euo pipefail
+          export V21_RIL_CENTROS_BIN="$PWD/evidencias-s150/centros-inscritos.bin"
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s150 -- --nocapture | tee evidencias-s150/s150-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s150 -- --nocapture | tee evidencias-s150/s150-release.log
+      - name: Semeadura de referência sem criar Ustrs
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s151 -- --nocapture | tee evidencias-s150/s151-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s151 -- --nocapture | tee evidencias-s150/s151-release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s150
+          path: evidencias-s150
