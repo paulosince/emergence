@@ -1,0 +1,24 @@
+name: V21 S135 driver Utrd candidato
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-transdutor-candidato.yml','oficial-rust/backend/core/src/adam/transducao/transdutor_candidato.rs']
+permissions:
+  contents: read
+jobs:
+  s135:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.12.0 numba==0.59.1
+      - run: |
+          python oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py evidencias-s135
+          export V18_FILTRO_REFERENCIA="$PWD/evidencias-s135/filtro.bin" V18_HARDWARE_BORDA="$PWD/evidencias-s135/hardware-borda.bin"
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml lote_bruto_com_origem_fisica_tipificada -- --nocapture
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml --lib
