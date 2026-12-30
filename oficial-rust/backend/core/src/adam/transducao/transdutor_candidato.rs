@@ -73,3 +73,46 @@ impl TransdutorAuditivoCandidato{
         match self.executar(pre_microfone,microfone,cap_faixa){Ok(v)=>Ok(v),Err(e)=>{self.bloqueado=true;Err(e)}}
     }
 }
+
+#[cfg(test)]
+mod testes{
+    use super::*;
+    use crate::adam::transducao::hardware_v18::Leitor;
+    #[test]
+    fn lote_bruto_com_origem_fisica_tipificada(){
+        let (Ok(fp),Ok(bp))=(std::env::var("V18_FILTRO_REFERENCIA"),std::env::var("V18_HARDWARE_BORDA"))else{return;};
+        let dados=std::fs::read(fp).unwrap();let mut l=Leitor::novo(&dados);
+        let hw=HardwareAuditivoV18::ler_prefixo(&mut l).unwrap();
+        let b=HardwareBordaV18::ler(&std::fs::read(bp).unwrap()).unwrap();
+        assert_eq!(l.u32().unwrap(),2);let n=l.u32().unwrap() as usize;
+        let pressao=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];
+        let mut trans=TransdutorAuditivoCandidato::novo(hw.clone(),b.clone()).unwrap();
+        let mut reflexo=ReflexoV18::novo(hw.reflexo,2).unwrap();
+        let mut co=[CocleaContinua::nova(hw.coclea.clone()).unwrap(),CocleaContinua::nova(hw.coclea).unwrap()];
+        let mut bo=[BordaV18::nova_utrd(b.pontos.clone(),b.calibracao).unwrap(),BordaV18::nova_utrd(b.pontos,b.calibracao).unwrap()];
+        let mut total=0usize;
+        for (ini,fim) in [(0,1920),(1920,3840),(3840,7680)]{
+            let x=[pressao[0][ini..fim].to_vec(),pressao[1][ini..fim].to_vec()];
+            let lote=trans.processar(&x,&x,500000).unwrap();
+            assert_eq!((lote.inicio_amostras,lote.fim_amostras),(ini as u64,fim as u64));
+            let (_,at)=reflexo.processar(&x).unwrap();
+            let mut k=0;
+            for ear in 0..2{
+                let d=co[ear].processar(&x[ear],&at).unwrap();
+                for(faixa,es) in bo[ear].rodar(&d,ini as f64/48000.0,500000).unwrap().iter().enumerate(){
+                    for e in &es.eventos{
+                        let a=lote.emissoes[k];let t=teto_fs(e.instante_bits).unwrap();
+                        assert_eq!(a.origem,OrigemTransdutiva{utrd:if ear==0{UtrdAuditiva::Esquerda}else{UtrdAuditiva::Direita},faixa:faixa as u8,ponto:e.ponto});
+                        assert_eq!((a.instante_bits_v18,a.instante_candidato,a.quantizacao_necessaria,a.magnitude_bruta),(e.instante_bits,t.instante,t.arredondado,1));
+                        assert!(e.repasse_virtual_bits.is_none());k+=1;
+                    }
+                }
+            }
+            assert_eq!(k,lote.emissoes.len());total+=k;
+        }
+        println!("S135 {total} emissões Utrd reais da cadeia candidata, identidade e timestamp preservados na fronteira; não certifica equivalência S132");
+        assert_eq!(total,349424);
+        assert!(matches!(trans.processar(&[vec![],vec![]],&[vec![],vec![]],500000),Err(ErroTransdutor::Dados)));
+        assert!(matches!(trans.processar(&[vec![0.],vec![0.]],&[vec![0.],vec![0.]],500000),Err(ErroTransdutor::Bloqueado)));
+    }
+}
