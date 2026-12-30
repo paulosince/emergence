@@ -6,3 +6,6 @@ pub mod grupos_locais;
 
 /// S184: dispersão candidata dos sinais de plasticidade, distinta de trilhos e marca.
 pub mod dispersao;
+
+/// S198: identidade regional e fonte original das marcas de plasticidade.
+pub mod catalogo_sinais;
