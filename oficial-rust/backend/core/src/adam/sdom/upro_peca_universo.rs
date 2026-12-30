@@ -48,7 +48,9 @@ impl PecaUniverso{
             // Todos os ângulos interiores ficam entre os extremos
             // no mesmo setor [0, π/2], logo mínimo de n·T ocorre
             // num extremo. Não inferir de k se quadro muda.
-            if p.quadro!=ultimo.quadro{return Ok(false);}
+            // Reta tem tangente constante, ainda que o quadro lateral
+            // seja diferente; para arco mantemos a prova conservadora.
+            if p.k0!=p.k1&&p.quadro!=ultimo.quadro{return Ok(false);}
             for k in [p.k0,p.k1]{
                 let t=p.quadro.tangente(traj.escala(),k).map_err(|_|ErroPeca::Geometria)?;
                 let a=(0..3).fold(Rational::from(0),|z,h|z+Rational::from(&n[h]*&t[h]));

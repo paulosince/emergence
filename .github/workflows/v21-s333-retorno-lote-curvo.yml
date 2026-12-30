@@ -45,3 +45,5 @@ jobs:
 # Reexecuta depois de fornecer tempo total no teste de disco inicial.
 
 # S333b: observar pendência curva antes da saída genérica do ensaio.
+
+# S333b: prova da reta de tangente constante com quadro lateral distinto.
