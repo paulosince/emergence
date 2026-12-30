@@ -36,6 +36,33 @@ pub fn intersecao(a:TrechoUpro,b:TrechoUpro,max_caixas:u64)->Result<(Intersecao,
         let mut he=h;he[k]=m[k];let mut ld=l;ld[k]=m[k]+1;pilha.push((ld,h));pilha.push((l,he));
     }Ok((Intersecao::Separados,n))
 }
+/// S295: consulta do primeiro CENTRO já percorrido no próprio
+/// trajeto. Não altera a união material dos cilindros na junção.
+/// Não habilitar como regra de crescimento sem aprovação explícita.
+/// As duas linhas são trajetos de direções primitivas 26-vizinhas.
+/// O centro inicial da proposta é a junção existente; excluir k=0.
+pub fn primeiro_centro_comum(a:Voxel,b:Voxel,c:Voxel,d:Voxel)->Result<Option<u64>,ErroMapaUpro>{
+    let delta=|a:Voxel,b:Voxel|[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)];
+    let normal=|v:[i128;3]|->Result<([i128;3],i128),ErroMapaUpro>{
+        let k=v.into_iter().map(i128::abs).max().unwrap();
+        if k==0||v.iter().any(|x|*x!=0&&x.abs()!=k){return Err(ErroMapaUpro::Capacidade);}
+        Ok((v.map(|x|x/k),k))
+    };
+    let (s,n)=normal(delta(a,b))?;let(t,m)=normal(delta(c,d))?;let off=delta(a,c);
+    for i in 0..3{for j in i+1..3{
+        let den=s[i]*t[j]-s[j]*t[i];if den==0{continue;}
+        let x=off[i]*t[j]-off[j]*t[i];let y=s[j]*off[i]-s[i]*off[j];
+        if x%den!=0||y%den!=0{return Ok(None);}
+        let k=x/den;let l=y/den;
+        if k<1||k>n||l<0||l>m||(0..3).any(|i|s[i]*k!=off[i]+t[i]*l){return Ok(None);}
+        return Ok(Some(u64::try_from(k).map_err(|_|ErroMapaUpro::Capacidade)?));
+    }}
+    let i=(0..3).find(|&i|s[i]!=0).unwrap();
+    let k=off[i]*s[i];
+    if (0..3).any(|j|off[j]!=s[j]*k){return Ok(None);}
+    let l=k+s[i]*t[i]*m;let lo=k.min(l).max(1);let hi=k.max(l).min(n);
+    if lo<=hi{Ok(Some(u64::try_from(lo).map_err(|_|ErroMapaUpro::Capacidade)?))}else{Ok(None)}
+}
 pub struct MaterialUprosCandidato{indice:IndiceEspacial,segmentos:BTreeMap<u64,SegmentoMaterial>}
 impl MaterialUprosCandidato{
     pub fn novo(lado:i64,limite:u64)->Result<Self,ErroMapaUpro>{Ok(Self{indice:IndiceEspacial::novo(lado,limite).map_err(ErroMapaUpro::Indice)?,segmentos:BTreeMap::new()})}
@@ -89,6 +116,25 @@ impl MaterialUprosCandidato{
 mod tests{
     use super::*;use super::super::upro_geometria::Espessura;
     fn s(id:u64,upro:u64,a:Voxel,b:Voxel)->SegmentoMaterial{SegmentoMaterial{id,upro,ramo:0,trecho:TrechoUpro::novo(a,b,Espessura::inicial()).unwrap()}}
+    #[test]
+    fn s295_centros_proprios_sem_confundir_materia(){
+        let mut ds=vec![];
+        for x in -1..=1{for y in -1..=1{for z in -1..=1{if [x,y,z]!=[0;3]{ds.push([x,y,z]);}}}}
+        let p=Voxel::novo(0,0,0);let mut n=0;
+        let passo=|a:Voxel,v:[i64;3],k:i64|a.deslocar(v[0]*k,v[1]*k,v[2]*k).unwrap();
+        for &s in &ds{for &t in &ds{for x in -2..=2{for y in -2..=2{for z in -2..=2{
+            let c=Voxel::novo(x,y,z);let b=passo(p,s,3);let d=passo(c,t,3);
+            let antes=(0..=3).map(|k|passo(c,t,k)).collect::<std::collections::BTreeSet<_>>();
+            let ref1=(1..=3).find(|&k|antes.contains(&passo(p,s,k))).map(|k|k as u64);
+            assert_eq!(primeiro_centro_comum(p,b,c,d).unwrap(),ref1);n+=1;
+        }}}}}
+        let a=Voxel::novo(-5576541872,6483309390,-68577565);let b=Voxel::novo(-5576541872,6483309391,-68577564);
+        assert_eq!(primeiro_centro_comum(b,a,a,b).unwrap(),Some(1));
+        assert_eq!(primeiro_centro_comum(a,b,b,a).unwrap(),Some(1));
+        let novo=a.deslocar(1,0,0).unwrap();
+        assert_eq!(primeiro_centro_comum(a,novo,b,a).unwrap(),None);
+        println!("S295 {} cruzamentos de centros íntegros contra enumeração, ida/volta real detectada, junção nova não bloqueada",n);
+    }
     #[test]
     fn s200_materia_efetiva_sem_ordem_causal_por_id(){
         let p=Voxel::novo(0,0,0);let a=s(1,1,p,Voxel::novo(2_000_000,0,0));
