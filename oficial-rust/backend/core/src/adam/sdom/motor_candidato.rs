@@ -136,6 +136,7 @@ pub struct MotorCandidato<'a>{
     registros_estacao: BTreeMap<u64,crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>,
     onda_intervalar:Option<super::ustr_onda_trilhos::OndaDependenteCandidata>,
     proxima_base: u64,
+    #[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,SppCurvoPendente,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     bases_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,Sinal,PacoteDiscoUpro,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     terminais_intervalares:Vec<TerminalIntervalarPendente>,
     ultimo_intervalar:Option<Instante>,
@@ -154,7 +155,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -381,6 +382,26 @@ impl<'a> MotorCandidato<'a>{
         }
         self.proxima_base=n;self.dispersoes_pendentes.retain(|p|p.sinal!=sinal);self.limites_pendentes.remove(&sinal);Ok(())
     }
+    /// S335: admitir estação dependente de cap analítico por prova
+    /// de conjunto de receptores e testemunho de acesso temporal.
+    /// A base intervalar retém a identidade da emissão curva.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_captacao_curva_com_limites(&mut self,sp:SppCurvoPendente,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<crate::adam::pcrt::dispersao::FaceMaterial>)])->Result<bool,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::BaseTemporal;
+        if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||!self.captacoes_iniciais.is_empty()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.spp_curvos_pendentes.contains(&sp){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
+        let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,max_caixas,max_fonte,sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{return Ok(false);};
+        for x in &rs{if x.soma.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|a|x.soma.minimo<=a){return Err(ErroMotor::CaptacaoInicialInconsistente);}}
+        let mut n=self.proxima_base;
+        let onda=self.onda_intervalar.get_or_insert_with(super::ustr_onda_trilhos::OndaDependenteCandidata::nova);
+        for w in rs{
+            let base=BaseTemporal(n);n=n.checked_add(1).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            onda.entrada(base,w.soma,w.ustr,sp.sinal).map_err(ErroMotor::OndaIntervalar)?;
+            self.bases_curvas_intervalares.push((base,sp,w));
+        }
+        self.proxima_base=n;self.spp_curvos_pendentes.retain(|x|*x!=sp);Ok(true)
+    }
     /// S279: refinar apenas a base cujo efeito ficou indeterminado.
     /// A prova integral usa a matéria histórica real da MESMA
     /// emissão. Todos descendentes retêm a mesma base, portanto
@@ -391,6 +412,27 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado||self.uints.quantidade()!=0||self.regional.is_none(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         let mut sinais=std::collections::BTreeSet::new();let mut n=0;
         for &id in ids{
+            #[cfg(feature="certificacao-numerica")]
+            if let Some(&(_,sp,_))=self.bases_curvas_intervalares.iter().find(|x|x.0==id){
+                if !sinais.insert(sp.sinal){continue;}
+                let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                let reg=&self.regional.as_ref().unwrap().1;
+                let sementes=self.bases_curvas_intervalares.iter().filter(|x|x.1==sp).map(|x|(x.2.ustr,vec![x.2.testemunho.recepcao.receptor])).collect::<Vec<_>>();
+                let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,100_000,100_000,&sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{continue;};
+                let o=self.onda_intervalar.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                for &(base,sp0,w) in &self.bases_curvas_intervalares{
+                    if sp0!=sp{continue;}
+                    let novo=rs.iter().find(|x|x.ustr==w.ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?.soma;
+                    let atual=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
+                    let lo=atual.minimo.max(novo.minimo);let hi=atual.maximo.min(novo.maximo);
+                    if lo>hi{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                    if lo>atual.minimo||hi<atual.maximo{
+                        o.refinar(base,IntervaloInstante::novo(lo,hi).map_err(ErroMotor::Intervalo)?).map_err(ErroMotor::OndaIntervalar)?;
+                        if lo==hi{self.refinos_intervalares.push((base,atual,lo));}n+=1;
+                    }
+                }
+                continue;
+            }
             let &(_,s,disco,_)=self.bases_intervalares.iter().find(|x|x.0==id).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
             let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
             let i=o.limites(TempoDependente{base:id,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
@@ -459,7 +501,7 @@ impl<'a> MotorCandidato<'a>{
         }
         let max=max.ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if self.agenda.proximo().is_some_and(|t|t<=max){return Err(ErroMotor::RefinoIntervalarPendente);}
-        if !self.dispersoes_pendentes.is_empty(){self.provar_horizonte_causal(max)?;}
+        if self.tem_dispersao_pendente(){self.provar_horizonte_causal(max)?;}
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let o=self.onda_intervalar.as_mut().unwrap();
         let PassoDependente::Efeitos(es)=o.passo(p).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
@@ -1328,6 +1370,16 @@ mod tests{
                             }
                         }
                         println!("S319 face exposta real {:?} no quantum {:?}, testemunho único {:?}",f,previsto,pacote);
+                        if std::env::var_os("V21_CURVA_INTERVALO").is_some(){
+                            let q=Voxel::novo(-5576755241,6483410814,-68828102);
+                            let mut seeds=vec![];for dir in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{seeds.push(FaceMaterial::nova(q,q.deslocar(dir[0],dir[1],dir[2]).unwrap()).unwrap());}
+                            motor.habilitar_horizonte_causal_inicial().unwrap();
+                            assert!(motor.admitir_captacao_curva_com_limites(x,5000,3000,&[(234315,seeds)]).unwrap());
+                            assert_eq!(motor.bases_curvas_intervalares.len(),1);assert!(motor.spp_curvos_pendentes.is_empty());
+                            let w=motor.bases_curvas_intervalares[0].2;assert_eq!(w.ustr,234315);assert!(w.soma.minimo>previsto);
+                            println!("S335 estação física por base intervalar {:?} do SPP analítico; não inventar quantum",w);
+                            return;
+                        }
                     }
                     assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),previsto);
                     if std::env::var_os("V21_CURVA_HORIZONTE").is_some(){
