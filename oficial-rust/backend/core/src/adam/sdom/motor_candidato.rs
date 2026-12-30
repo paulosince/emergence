@@ -69,7 +69,7 @@ pub struct MotorCandidato<'a>{
     cpro:Option<EstadoCproCandidato>,
     aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
-    sinais:CatalogoSinais,dispersao_pendente:bool,
+    sinais:CatalogoSinais,dispersoes_pendentes:Vec<SppRegionalObservado>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -78,11 +78,14 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersao_pendente:false,
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
     pub fn proximo_instante(&self)->Option<Instante>{self.agenda.proximo()}
+    /// S244: preservar cada pacote de dispersão ainda não resolvido.
+    /// Não há API de descarte nem autorização implícita de entrega.
+    pub fn dispersoes_pendentes(&self)->&[SppRegionalObservado]{&self.dispersoes_pendentes}
     /// Carregar apenas perfis estáticos de hardware, ainda sem Upros.
     /// Não instalar depois de iniciar sessão, nem admitir Utrd sem raiz.
     pub fn instalar_cpro_candidata(&mut self,cpro:EstadoCproCandidato)->Result<(),ErroMotor>{
@@ -181,7 +184,7 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
-        if self.dispersao_pendente{return Err(ErroMotor::DispersaoPendente);}
+        if !self.dispersoes_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::CrescimentoPendente);}
         if let Some(p)=self.uints.proximo_prazo(){
             if self.agenda.proximo().is_none_or(|t|t>p){return Err(ErroMotor::PrazoNaoAgendado(p));}
@@ -309,8 +312,9 @@ impl<'a> MotorCandidato<'a>{
                 }else{None};
                 let alcance=RAIO_OPERACIONAL_PM as i64+super::parametros::UPRO_DIAMETRO_INICIAL_PM/2+2;
                 let sem_receptor=malha.centros_para_esfera(e.voxel,alcance).map_err(|_|ErroMotor::Crescimento(ErroPrimario::Capacidade))?.is_empty()&&self.uints.quantidade()==0;
-                if !sem_receptor{self.dispersao_pendente=true;}
-                spp_regionais.push(SppRegionalObservado{encontro:e,sinal,disco,sem_receptor_potencial:sem_receptor});
+                let observado=SppRegionalObservado{encontro:e,sinal,disco,sem_receptor_potencial:sem_receptor};
+                if !sem_receptor{self.dispersoes_pendentes.push(observado);}
+                spp_regionais.push(observado);
             }
             pendencias_regionais=reg.pendentes();detalhes_pendencias_regionais=reg.pendentes_detalhe();
         }else if fronteira_regional||!inicio_regional.is_empty()||!encontro_regional.is_empty(){return Err(ErroMotor::CrescimentoJaInstalado);}
@@ -330,7 +334,7 @@ impl<'a> MotorCandidato<'a>{
     }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
-        match self.processar(){Ok(r)=>Ok(r),Err(e)=>{self.bloqueado=true;Err(e)}}
+        match self.processar(){Ok(r)=>Ok(r),Err(e @ (ErroMotor::DispersaoPendente|ErroMotor::CrescimentoPendente))=>Err(e),Err(e)=>{self.bloqueado=true;Err(e)}}
     }
 }
 #[cfg(test)]
@@ -391,6 +395,14 @@ mod tests{
         assert_eq!(nascimentos,orgs.len());assert!(dentro>0);assert!(brutas<=total);assert!(pontas<=saidas);assert_eq!(spp,pontas);
         println!("S229 coorte={} entradas={}/{} nascimentos={} encontros_internos={} saídas={} pontas_regionais={} fronteiras={} pendentes={:?} agora_fs={} (controle sem dispersão efetiva, sem Uint)",orgs.len(),brutas,total,nascimentos,dentro,saidas,pontas,fronteiras,pendentes,motor.instante().femtossegundos());
         println!("S234 spp={} receptores_potenciais_pendentes={} (mesmo sinal por disco)",spp,spp_pendentes);
+        // S244: tentar avançar duas vezes sem prova não consome pacote
+        // ou relógio e não transforma espera recuperável em falha fatal.
+        if spp_pendentes>0{
+            let t=motor.instante();let pend=motor.dispersoes_pendentes().to_vec();
+            assert_eq!(pend.len(),spp_pendentes);
+            for _ in 0..2{assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(motor.instante(),t);assert_eq!(motor.dispersoes_pendentes(),pend);assert!(!motor.bloqueado);}
+            println!("S244 pacote real preservado, espera repetida não altera relógio nem bloqueia permanentemente");
+        }
         if std::env::var_os("V21_PROVAR_ACESSO_DISCO").is_some(){
             let v=testemunho_spp.expect("reprodução S234 precisa chegar ao seu SPP");
             observar_acesso_disco_temporal(&mut motor,v);
@@ -408,7 +420,8 @@ mod tests{
     fn observar_acesso_disco_temporal(motor:&mut MotorCandidato<'_>,v:SppRegionalObservado){
         use crate::adam::pcrt::{disco_terminal::{face_mais_proxima,Exposicao,ErroDisco},dispersao::{FaceMaterial,DISPONIBILIDADE}};
         use super::super::{ustr_superficie_ril::testemunhos_superficies,acesso_extracelular_temporal::{certificar_temporal,AcessoTemporal}};
-        assert!(motor.dispersao_pendente&&motor.uints.quantidade()==0&&motor.ustrs.quantidade_estados_ativos()==0);
+        assert_eq!(motor.dispersoes_pendentes(), &[v]);
+        assert!(motor.uints.quantidade()==0&&motor.ustrs.quantidade_estados_ativos()==0);
         let disco=v.disco.expect("disco regional comprovado");
         let lado=v.encontro.incidencia.origem.utrd;let p=disco.disco.centro;let n=disco.disco.normal.componentes();
         let mut d=[0i64;3];let j=(0..3).find(|&i|n[i]!=0).unwrap();d[j]=i64::from(n[j]);
@@ -445,13 +458,15 @@ mod tests{
             // Avançar somente eventos de matéria/agenda que já
             // podem ocorrer antes de qualquer possível revezamento.
             while motor.proximo_instante().is_some_and(|a|a<=t){
-                motor.dispersao_pendente=false;
+                let pend=std::mem::take(&mut motor.dispersoes_pendentes);
                 let l=motor.proximo().unwrap().unwrap();
+                assert!(motor.dispersoes_pendentes.is_empty(),"controle temporal não pode suprimir um novo SPP");
+                motor.dispersoes_pendentes=pend;
                 assert!(l.ustr.is_empty()&&l.uints.is_empty());
                 assert!(l.pendencias_regionais.is_empty());
             }
             if motor.instante()<t{motor.agenda.avancar_sem_eventos(t).unwrap();}
-            motor.dispersao_pendente=true;
+            assert_eq!(motor.dispersoes_pendentes(), &[v]);
             verificadas+=1;if prova{fontes_exatas+=1;}
             let malha=motor.ustrs.malha_regional().unwrap();let mapa=motor.regional.as_ref().unwrap().1.mapa();
             let r=certificar_temporal(malha,mapa,pacote,receptor,motor.instante(),100000).unwrap();
