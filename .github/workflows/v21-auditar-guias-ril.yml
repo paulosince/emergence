@@ -1,0 +1,22 @@
+name: V21 S145 guias Cpro e tonotopia R
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-auditar-guias-ril.yml','oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs']
+permissions:
+  contents: read
+jobs:
+  s145:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs evidencias-s145
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s145
+          path: evidencias-s145
