@@ -56,3 +56,6 @@ pub mod ustr_transporte_candidato;
 
 /// S118: ownership candidato de Uints, separado de ocupação e nascimento.
 pub mod ustr_ownership;
+
+/// S119: contrato de liberação exterior separado de transporte material.
+pub mod ustr_dispersao;
