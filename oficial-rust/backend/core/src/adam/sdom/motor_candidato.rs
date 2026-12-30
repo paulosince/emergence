@@ -946,13 +946,21 @@ mod tests{
         // planos axiais usar maior componente transversal oposta.
         // Empate é reproduzível pela identidade da fonte + instante.
         let dx=i128::from(voxel.x)-i128::from(p.x);let dz=i128::from(voxel.z)-i128::from(p.z);
+        // S310: a massa do disco importa. Para uma rotação +theta,
+        // u cos(theta)+v sin(theta) <= plano terminal. A face do
+        // setor de contato v>0 fica menos avançada longitudinalmente.
+        // Orientar o plano lateral para o contato alivia o setor
+        // tocante; não transladar centro como ponto que foge do contato.
+        // Escolha antes de qualquer nova consulta de colisão.
+        let aliviar=std::env::var_os("V21_TATEAMENTO_LADO_CONTATO").is_some();
+        let x=if (dx>0)==aliviar{0}else{1};let z=if (dz>0)==aliviar{2}else{3};
         let candidatos=if dx==0&&dz==0{vec![0,1,2,3]}
-            else if dx.abs()>dz.abs(){vec![if dx>0{1}else{0}]}
-            else if dz.abs()>dx.abs(){vec![if dz>0{3}else{2}]}
-            else{vec![if dx>0{1}else{0},if dz>0{3}else{2}]};
+            else if dx.abs()>dz.abs(){vec![x]}
+            else if dz.abs()>dx.abs(){vec![z]}
+            else{vec![x,z]};
         let(s,sorteio)=if candidatos.len()==1{(candidatos[0],None)}
         else{let(k,r)=sorteio_reprodutivel(ChaveEmpate{semente:0x53444f4d,upro:1495,ramo:0,decisao:1},candidatos.len()).unwrap();(candidatos[k],Some(r))};
-        println!("S308 laterais candidatas antes do avanço={candidatos:?} escolha={s} sorteio={sorteio:?}");
+        println!("S308 laterais candidatas antes do avanço={candidatos:?} escolha={s} sorteio={sorteio:?} alívio_setor={aliviar}");
         let planos=[[(1,-1),(0,1),(2,1)],[(1,-1),(0,-1),(2,1)],[(1,-1),(2,1),(0,1)],[(1,-1),(2,-1),(0,1)]];
         let r=i64::try_from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())).unwrap()+1;
         let cx=Caixa::nova(p.deslocar(-r,-r,-r).unwrap(),p.deslocar(r,r,r).unwrap()).unwrap();
@@ -983,6 +991,7 @@ mod tests{
             Permissao::Livre
         }).unwrap();
         println!("S308 resultado de tateamento real {:?}; relógio inalterado, proposta ainda não publicada",res);
+        if aliviar{println!("S310 horizonte físico próximo evento={:?}, próxima fronteira Upro={:?}, fim proposto={:?}",motor.proximo_instante(),mapa.proxima_fronteira(),t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)));}
         if let ResultadoSonda::Proposta(proposta)=res{assert!(proposta.grau>0&&proposta.grau<=teto);assert_eq!(proposta.lado,Some(s as u64));}
     }
     fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>,primeira_ja_observada:bool,uma_origem:bool){
