@@ -21,12 +21,12 @@ pub enum ErroSoma{Identidade,Espaco,Indice(ErroIndice),Volume(ErroVolume),Ausent
 fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
 fn dot(a:[i128;3],b:[i128;3])->i128{a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
 fn ocupa(a:Voxel,p:Voxel)->bool{let d=delta(a,p);d.iter().all(|x|x.abs()<=R)&&dot(d,d)<=R*R}
-enum Par{Livre,Colisao(Voxel),Indeterminado}
+pub(crate) enum Par{Livre,Colisao(Voxel),Indeterminado}
 /// Separação analítica estrita implica ausência de voxel compartilhado.
 /// Na fronteira ou interseção, exigir testemunho de índice inteiro;
 /// sem prova retornar indeterminado. Não tratar tangência contínua como
 /// automaticamente igual ao contato discreto.
-fn comparar(a:Voxel,b:Voxel)->Par{
+pub(crate) fn comparar(a:Voxel,b:Voxel)->Par{
     let d=delta(a,b);if d.iter().any(|x|x.abs()>2*R)||dot(d,d)>4*R*R{return Par::Livre;}
     let av=[i128::from(a.x),i128::from(a.y),i128::from(a.z)];
     let m=std::array::from_fn::<_,3,_>(|i|av[i]+d[i].div_euclid(2));
