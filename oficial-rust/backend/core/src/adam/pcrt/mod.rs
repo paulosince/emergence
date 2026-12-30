@@ -15,3 +15,6 @@ pub mod ril_marcas_locais;
 
 /// S214: busca constitutiva com prova de ausência e prazo separado.
 pub mod busca_constitutiva;
+
+/// S222: aceite temporal e estabilidade segundo calibrações aprovadas.
+pub mod estabilidade;
