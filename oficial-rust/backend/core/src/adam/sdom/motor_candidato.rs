@@ -496,6 +496,58 @@ mod tests{
         }
         println!("S246 todos os SPPs preservados na janela de observação: {}",motor.dispersoes_pendentes().len());
         println!("S236 receptores_amostrados={} mínimos_de_fonte_provados={} caminhos_temporais={} (testemunhos; não primeiro receptor global)",verificadas,fontes_exatas,cert);
+        if std::env::var_os("V21_PROVAR_ORDENS_SPP").is_some(){observar_todos_sp_ps(motor,v);}
+    }
+    /// S251: sonda dos SPPs que emergiram na MESMA agenda, não
+    /// importados de corpus ou de outra rodada. A menor chegada de
+    /// cada um a cada soma permanece um intervalo físico certificado
+    /// somente se há um caminho temporal testemunhado. Não inserir
+    /// o extremo inferior/superior na agenda como chegada escolhida.
+    fn observar_todos_sp_ps(motor:&mut MotorCandidato<'_>,primeiro:SppRegionalObservado){
+        use crate::adam::pcrt::intervalo_causal::{IntervaloInstante,OrdemProvada};
+        use super::super::{captacao_disco_ril::captacoes_emissao_real,acesso_extracelular_temporal::{certificar_temporal,AcessoTemporal},ustr_tempo::atraso_geometrico_quadrado};
+        assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.ustrs.quantidade_estados_ativos(),0);
+        let raio=(super::super::parametros::USTR_DIAMETRO_PM/2-1) as u128;
+        let limite=primeiro.disco.unwrap().liberado.somar(atraso_geometrico_quadrado(raio*raio).unwrap()).unwrap();
+        let mut x=0;let mut resultados=vec![];let mut pendentes=0;
+        while x<motor.dispersoes_pendentes().len(){
+            let pkt=motor.dispersoes_pendentes()[x];x+=1;
+            let Some(disco)=pkt.disco else{pendentes+=1;continue;};
+            let candidatos=captacoes_emissao_real(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro,5000,100000).unwrap();
+            if candidatos.is_empty(){continue;}
+            for c in candidatos{
+                let Some(w)=c.busca.melhor else{pendentes+=1;continue;};
+                let t=w.recepcao.quantum_caracteristico;
+                if t>=limite{pendentes+=1;continue;}
+                while motor.proximo_instante().is_some_and(|a|a<=t){
+                    let old=std::mem::take(&mut motor.dispersoes_pendentes);
+                    let l=motor.proximo().unwrap().unwrap();
+                    let novas=std::mem::take(&mut motor.dispersoes_pendentes);
+                    motor.dispersoes_pendentes=old;motor.dispersoes_pendentes.extend(novas);
+                    assert!(l.ustr.is_empty()&&l.uints.is_empty()&&l.pendencias_regionais.is_empty());
+                }
+                if motor.instante()<t{motor.agenda.avancar_sem_eventos(t).unwrap();}
+                let acesso=certificar_temporal(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),
+                    w.recepcao.pacote,w.recepcao.receptor,motor.instante(),100000).unwrap();
+                let AcessoTemporal::DiretoCertificado{chegada,..}=acesso else{pendentes+=1;continue;};
+                assert_eq!(chegada,t);
+                let soma=t.somar(w.caminho.atraso).unwrap();assert_eq!(soma,w.soma_em);
+                let i=IntervaloInstante::novo(c.inferior,soma).unwrap();
+                resultados.push((pkt.sinal,c.ustr,i));
+                println!("S251 SPP {:?} Ustr={} soma=[{},{}] fs (não agendado)",pkt.sinal,c.ustr,i.minimo.femtossegundos(),i.maximo.femtossegundos());
+            }
+        }
+        let mut ordem=0;let mut indeterminadas=0;
+        for a in 0..resultados.len(){for b in 0..a{
+            if resultados[a].1!=resultados[b].1{continue;}
+            match resultados[a].2.ordem(resultados[b].2){
+                OrdemProvada::Indeterminada=>indeterminadas+=1,
+                _=>ordem+=1,
+            }
+        }}
+        let ids=motor.dispersoes_pendentes().iter().map(|x|x.sinal).collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(ids.len(),motor.dispersoes_pendentes().len());
+        println!("S251 SPPs preservados={} chegadas com limites={} pares de ordem provada={} pares indeterminados={} buscas pendentes={} (sem antecipar revezamento, sem Uint)",ids.len(),resultados.len(),ordem,indeterminadas,pendentes);
     }
     #[test]
     fn uniao_de_mecanismos_preserva_tracos_locais_e_simultaneidade(){
