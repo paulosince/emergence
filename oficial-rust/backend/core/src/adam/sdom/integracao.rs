@@ -40,7 +40,7 @@ pub enum Fault {
     Invariant,
 }
 
-#[derive(Debug)]
+#[derive(Debug,PartialEq,Eq)]
 pub struct Effect {
     pub at: Tick,
     pub expired: Vec<Arrival>,
