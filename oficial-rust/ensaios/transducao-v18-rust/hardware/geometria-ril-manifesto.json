@@ -1,0 +1,33 @@
+{
+  "schema": "V21PHT01",
+  "fonte_guias": "a54ee5ddf607a234a5a368c5c95ce94b6687d70d7f6a9bfcc6bd5c8cb40fbef3",
+  "fonte_volume": "d9b8b5f7c393a07713565fbc1da1ba01e1a2b8abbb2327fc2708365a613afd2c",
+  "slots_sha256": "f4c4eb2c7cf6b47c305cb1a5d26ad230a5f136d21e801b40de4dae319f459dd3",
+  "status": "saídas potenciais históricas; reatribuição monotônica R candidata, não trajetos ou ocupação validada",
+  "run": 52783123505,
+  "artefato": 18253018816,
+  "nucleos": {
+    "schema": "V21_NCL01",
+    "fonte": "ef1f123c28bc45263e0538ab96b9e9823efd3ca0639bb2f55ae4c8f06830b5e7",
+    "centros_pm": [
+      [
+        -5720000000,
+        5450000000,
+        460000000
+      ],
+      [
+        -5720000000,
+        -6850000000,
+        460000000
+      ]
+    ],
+    "semieixos_pm": [
+      1640000000,
+      1120000000,
+      2012710376
+    ],
+    "volume_referencia_mm3": 15.485732949315597,
+    "eixo_R": "normalizado ventrolateral -> dorsomedial, direção candidata, não destino; I/L ainda não definidos como geometria",
+    "status": "geometria histórica candidata, não segmentação neonatal nem ocupação material"
+  }
+}
