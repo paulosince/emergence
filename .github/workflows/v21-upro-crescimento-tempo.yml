@@ -1,0 +1,46 @@
+name: V21 S129 tempo crescimento
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-upro-crescimento-tempo.yml']
+permissions:
+  contents: read
+jobs:
+  s129:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s129
+          UPRO_CRESC_TRACE="$PWD/evidencias-s129/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s129/debug.log
+          UPRO_CRESC_TRACE="$PWD/evidencias-s129/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s129/release.log
+          cmp evidencias-s129/debug.tsv evidencias-s129/release.tsv
+      - name: Oraculo de prazo sem raiz float
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          from math import isqrt
+          c=Counter()
+          for l in open('evidencias-s129/debug.tsv'):
+              if l.startswith('UPRO_CRESCIMENTO_REF/1'):continue
+              q,t,k,v=l.split();q,t,v=int(q),int(t),int(v)
+              # floor(t/sqrt(q)) = isqrt(floor(t²/q)), inteiro arbitrário.
+              maximo=isqrt(t*t//q)
+              if k=='B':assert maximo>=75_000_000_000 and v==75_000_000_000
+              elif k=='A':assert 62_068_965_518<=maximo<75_000_000_000 and v==maximo
+              elif k=='I':assert maximo<62_068_965_518
+              else:assert k=='?'
+              c[k]+=1
+          assert sum(c.values())==600
+          print('ORACLE_S129',dict(c))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s129
+          path: evidencias-s129
