@@ -116,6 +116,44 @@ pub fn limite_global_soma(em:PacoteDiscoUpro,soma:Voxel)->Result<Instante,ErroBu
     em.liberado.somar(limite_triangulo(d0,rmin)?).ok_or(ErroBuscaReceptor::Capacidade)
 }
 
+/// S245: escolher testemunhos iniciais da superfície esférica na
+/// direção da face emissora mais próxima do centro. As aproximações
+/// inteiras são APENAS sementes da busca, nunca um mínimo presumido.
+/// Cada candidato é material inteiro, com face adjacente; a prova
+/// da exposição, da fonte e do trilho ocorre depois em avaliar_face.
+pub fn sementes_radiais(m:&MalhaRegionalIndexada,em:PacoteDiscoUpro,f:&FormaUstr,upros:&[TrechoUpro],max_fonte:u64)->Result<Vec<FaceMaterial>,ErroBuscaReceptor>{
+    let soma=f.centro();
+    let x=face_mais_proxima(em.disco,soma,max_fonte,|f|{
+        let a=m.material_local(f.exterior).map_err(|_|ErroDisco::Capacidade)?;
+        if !a.certos.is_empty(){return Ok(Exposicao::Impedida);}
+        if !a.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+        for u in upros{if u.contem(f.exterior).map_err(|_|ErroDisco::Capacidade)?{return Ok(Exposicao::Impedida);}}
+        Ok(Exposicao::Livre)
+    }).map_err(ErroBuscaReceptor::Disco)?;
+    let Some(x)=x.melhor else{return Ok(vec![]);};
+    let d0=d(soma,x.face.exterior);
+    let n=raiz_inteira_teto(d0.into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>()) as i128;
+    if n==0{return Ok(vec![]);}
+    let r=i128::from(super::parametros::USTR_DIAMETRO_PM/2);let r2=(r*r) as u128;
+    let q0=d0.map(|x|x*r/n);
+    let mut out=vec![];
+    for k in 0..3{
+        if d0[k]==0{continue;}
+        let sg=d0[k].signum();let a=(k+1)%3;let b=(k+2)%3;
+        for da in -2i128..=2{for db in -2i128..=2{
+            let mut q=q0;
+            q[a]+=da;q[b]+=db;
+            let r0=q[a].unsigned_abs().pow(2)+q[b].unsigned_abs().pow(2);if r0>r2{continue;}
+            let h=r2-r0;let z=raiz_inteira_teto(h);q[k]=sg*(z-u128::from(z*z>h)) as i128;
+            let p=soma.deslocar(q[0] as i64,q[1] as i64,q[2] as i64).ok_or(ErroBuscaReceptor::Capacidade)?;
+            let mut dir=[0;3];dir[k]=sg as i64;
+            let ext=p.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
+            out.push(FaceMaterial::nova(p,ext).map_err(ErroBuscaReceptor::Dispersao)?);
+        }}
+    }
+    Ok(out)
+}
+
 /// Ater-se a um receptor Ustr fisicamente localizado. Não eleger
 /// "o mais próximo" pela ordem de iteração nem por testemunhos
 /// esparsos. Se o orçamento não resolve o limite inferior, manter
@@ -297,6 +335,11 @@ mod tests{
                     (Voxel::novo(-5577187765,6436405574,-65985893),Voxel::novo(-5577187765,6436405574,-65985894)),
                     (Voxel::novo(-5575782334,6434855117,-67509483),Voxel::novo(-5575782335,6434855117,-67509483)),
                 ]{let f=FaceMaterial::nova(corpo,exterior).unwrap();if !seed.contains(&f){seed.push(f);}}
+            }
+            if std::env::var_os("V21_SEMENTES_RADIAIS").is_some(){
+                let novas=sementes_radiais(&m,disco,&m.snapshot().forma(id).unwrap(),&[tubo],100000).unwrap();
+                println!("S245 Ustr={} {} sementes radiais, ainda sem eleger mínimo",id,novas.len());
+                seed.extend(novas);
             }
             if std::env::var_os("V21_BUSCA_SOMA_2D").is_some(){
                 let s=buscar_superficie_soma(&m,disco,id,&[tubo],100000,100000,seed.first().copied()).unwrap();
