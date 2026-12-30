@@ -29,7 +29,7 @@ pub enum ErroBorda{Invalido,Descontinuidade,Capacidade,Bloqueada}
 struct Estado{acc:f64,last:i64,q:f64,s:f64,tau:f64,iu:i64,gq:f64,gs:f64,gt:f64,ps:f64}
 #[derive(Clone,Debug)]
 struct Faixa{pontos:Vec<Ponto>,estado:Vec<Estado>,cont:[u64;4]}
-pub struct BordaV18{par:Calibracao,pg:[f64;6],faixas:Vec<Faixa>,proximo_i:i64,bloqueada:bool,modo:ModoBorda}
+pub struct BordaV18{par:Calibracao,pg:[f64;6],faixas:Vec<Faixa>,proximo_i:i64,bloqueada:bool,modo:ModoBorda,ultima_sem_ativacao:bool}
 fn lambdas(q:f64,tc:f64,td:f64,m:f64)->[f64;6]{
     let a11=-1.0/tc;let a12=q/tc;let a21=1.0/(tc*m);let a22=-1.0/td-q/(tc*m);
     let tr=a11+a22;let det=a11*a22-a12*a21;
@@ -80,7 +80,7 @@ impl BordaV18{
                 iu:0,gq:1.0,gs:1.0,gt:0.0,ps:-1.0}).collect();
             faixas.push(Faixa{pontos,estado,cont:[0;4]});
         }
-        Ok(Self{par,pg:lambdas(1.0,par.tc_g,par.td_g,par.m_g),faixas,proximo_i:0,bloqueada:false,modo})
+        Ok(Self{par,pg:lambdas(1.0,par.tc_g,par.td_g,par.m_g),faixas,proximo_i:0,bloqueada:false,modo,ultima_sem_ativacao:false})
     }
     pub fn capacidades(&self)->Vec<usize>{self.faixas.iter().map(|f|f.pontos.len()).collect()}
     fn executar(&mut self,d:&[Vec<f64>],t0:f64,cap:usize)->Result<Vec<FaixaEventos>,ErroBorda>{
@@ -90,6 +90,7 @@ impl BordaV18{
         let i0=(t0*FS).round_ties_even();
         if !i0.is_finite()||i0>=i64::MAX as f64||i0 as i64!=self.proximo_i{return Err(ErroBorda::Descontinuidade);}
         let fim=self.proximo_i.checked_add(i64::try_from(n).map_err(|_|ErroBorda::Capacidade)?).ok_or(ErroBorda::Capacidade)?;
+        self.ultima_sem_ativacao=true;
         let dt=1.0/FS;let par=self.par;let mut out=Vec::with_capacity(d.len());
         for (b,comando) in d.iter().enumerate(){
             let faixa=&mut self.faixas[b];
@@ -98,6 +99,7 @@ impl BordaV18{
                 while kmax<faixa.pontos.len()&&faixa.pontos[kmax].theta<x{kmax+=1;}
                 while kmax>0&&faixa.pontos[kmax-1].theta>=x{kmax-=1;}
                 if kmax==0{continue;}
+                self.ultima_sem_ativacao=false;
                 let ti=t0+(i as f64)*dt;
                 let ig=self.proximo_i+i as i64;
                 for k in 0..kmax{
@@ -147,6 +149,16 @@ impl BordaV18{
         }
         self.proximo_i=fim;
         Ok(out)
+    }
+    /// S193: condição mais forte que ausência de emissões: nenhuma
+    /// amostra ultrapassou o limiar de NENHUM ponto, então q/s/tau,
+    /// acumulação, reservas e contadores não foram consultados/alterados.
+    pub(crate) fn ultima_sem_ativacao(&self)->bool{self.ultima_sem_ativacao&&!self.bloqueada}
+    /// Só o driver pode chamar após demonstrar ciclo exato de entrada
+    /// sem ativação. Não zerar reservas ou índices de última emissão.
+    pub(crate) fn avancar_cursor_sem_ativacao(&mut self,n:u64)->Result<(),ErroBorda>{
+        if !self.ultima_sem_ativacao(){return Err(ErroBorda::Invalido);}
+        self.proximo_i=self.proximo_i.checked_add(i64::try_from(n).map_err(|_|ErroBorda::Capacidade)?).ok_or(ErroBorda::Capacidade)?;Ok(())
     }
     /// O modelo original mantém estado entre trechos. Em erro explícito
     /// a instância fica bloqueada (não continuar como se a borda não falhou).
