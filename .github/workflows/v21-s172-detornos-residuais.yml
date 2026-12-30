@@ -1,0 +1,52 @@
+name: V21 S172 detorno local do fan
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s172-detornos-residuais.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s172:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Produzir geometria estática S159
+        run: |
+          node oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs evidencias-s172
+          python3 oficial-rust/ensaios/transducao-v18-rust/exportar_permutacao_gradual_ril.py evidencias-s172
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s169
+          path: entrada-s172
+          run-id: 52794981058
+          github-token: ${{ github.token }}
+      - name: Tentar detornos residuais assimétricos e reauditar
+        run: |
+          set -o pipefail
+          export V21_GUIAS_RIL_BIN="$PWD/evidencias-s172/corredores-permutados-gradual.bin"
+          V21_FAN_PREV="$PWD/entrada-s172/trajetos-fan.tsv" V21_FAN_ASSOC_QUADRATICA=1 V21_FAN_TRACE="$PWD/evidencias-s172/trajetos-fan.tsv" V21_GUIAS_RIL_TRACE="$PWD/evidencias-s172/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s169 -- --nocapture | tee evidencias-s172/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s172
+          path: evidencias-s172
+
+# Compilar com leitor S164 corrigido também.
+
+# Reexecutar com import do módulo de detorno corrigido.
