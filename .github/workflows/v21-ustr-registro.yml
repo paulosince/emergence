@@ -1,0 +1,81 @@
+name: V21 S105 registro candidato
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-registro.yml']
+permissions:
+  contents: read
+jobs:
+  s105:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registro debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s105
+          USTR_REDE_REGISTRO_TRACE="$PWD/evidencias-s105/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml registro_canonico_restaura_sem_ressorteio -- --nocapture 2>&1 | tee evidencias-s105/debug.log
+          USTR_REDE_REGISTRO_TRACE="$PWD/evidencias-s105/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml registro_canonico_restaura_sem_ressorteio -- --nocapture 2>&1 | tee evidencias-s105/release.log
+          cmp evidencias-s105/debug.tsv evidencias-s105/release.tsv
+      - name: Valida dados canonicos sem Rust
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee evidencias-s105/oracle.log
+          from collections import defaultdict
+          from itertools import product
+          M=(1<<64)-1;G=0x9e3779b97f4a7c15;ORIG=(9007199254740993,-9007199254740993,101)
+          def mix(z):
+              z=((z^(z>>30))*0xbf58476d1ce4e5b9)&M
+              z=((z^(z>>27))*0x94d049bb133111eb)&M
+              return z^(z>>31)
+          def expected(seed):
+              refs=[];units={}
+              for x,y,z,b in product(range(-2,3),range(-2,3),range(-2,3),range(2)):
+                  h=seed
+                  for k in [x,y,z,b]:h=mix(h^mix((k+G)&M))
+                  p=[]
+                  for i,o in zip([x,y,z],ORIG):
+                      while True:
+                          h=(h+G)&M;v=mix(h)
+                          if v<2**64-(2**64%1000001):break
+                      p.append(o+i*42000000+b*21000000+v%1000001-500000)
+                  p=tuple(p)
+                  if all(-1<=i<2 for i in [x,y,z]):units[(1<<53)+1+len(refs)]=p
+                  refs.append(p)
+              return sorted(refs),units
+          seeds={};rec=None
+          for l in open('evidencias-s105/debug.tsv'):
+              f=l.rstrip().split('\t')
+              if f[0]=='seed':
+                  key=(int(f[1]),f[2]);rec=([],{},defaultdict(list));seeds[key]=rec
+                  continue
+              if f[0]=='USTR_REDE_MATERIAL/1':
+                  assert f[1]==dict(Vazia='V',Menor='M',Maior='A')[key[1]]
+                  assert list(map(int,f[2:]))==[8000000,25000000,4500000,1600000,250000,14]
+                  continue
+              if f[0]=='R':
+                  rec[0].append(tuple(map(int,f[1:])))
+              elif f[0]=='U':
+                  rec[1][int(f[1])]=tuple(map(int,f[2:]))
+              elif f[0]=='P':
+                  rec[2][int(f[1])].append(tuple(map(int,f[2:])))
+              else:raise ValueError(f)
+          count=0
+          for (seed,policy),(refs,units,pts) in seeds.items():
+              er,eu=expected(seed);assert refs==er and units==eu and set(pts)==set(units)
+              for a,p in units.items():
+                  neigh=sorted(b for b in refs if b!=p and sum((x-y)**2 for x,y in zip(p,b))<=50_000_000**2)
+                  assert len(neigh)==14
+                  expect=[(i,)+b+tuple(x+y for x,y in zip(p,b))+tuple(y-x for x,y in zip(p,b)) for i,b in enumerate(neigh)]
+                  assert pts[a]==expect;count+=len(expect)
+          assert len(seeds)==9 and count==6804
+          print('ORACLE_S105 registros=9 unidades=486 prolongamentos=6804')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s105
+          path: evidencias-s105
