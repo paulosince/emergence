@@ -1098,6 +1098,18 @@ mod tests{
                                         assert!(b.provada);let face=b.melhor.expect("fonte do SPP real").face;
                                         assert!(motor.testemunho_curvo(*x,face).unwrap().is_some());
                                         println!("S331 SPP CURVO DE TRANSDUÇÃO REAL: {:?}, face {:?}, matéria estacionária consultada no instante da passagem",x,face);
+                                        if std::env::var_os("V21_CURVA_CAPTACAO_REAL").is_some(){
+                                            use crate::adam::pcrt::dispersao::FaceMaterial;
+                                            let q=Voxel::novo(-5576755241,6483410814,-68828102);
+                                            let mut seeds=vec![];
+                                            for v in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{seeds.push(FaceMaterial::nova(q,q.deslocar(v[0],v[1],v[2]).unwrap()).unwrap());}
+                                            let sementes=[(234315,seeds)];
+                                            let rs=super::super::captacao_disco_ril::receptores_curvos(malha,reg,*x,5000,3000,&sementes).unwrap();
+                                            for (id,b) in &rs{println!("S336 Ustr={} prova={} inferior={:?} testemunho={:?}",id,b.provada,b.menor_pendente,b.melhor);}
+                                            assert!(motor.admitir_captacao_curva_com_limites(*x,5000,3000,&sementes).unwrap(),"captação real ainda não certificada");
+                                            assert!(motor.bases_curvas_intervalares.iter().any(|b|b.1==*x));
+                                            println!("S336 BASE DE CAPTAÇÃO DE INCIDÊNCIA TRANSDUTIVA REAL, sem entrega artificial: {:?}",motor.bases_curvas_intervalares);
+                                        }
                                         return;
                                     }
                                 }
