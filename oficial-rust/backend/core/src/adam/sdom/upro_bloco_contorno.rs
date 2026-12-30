@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva};
 use super::{malha_snapshot_indice::MalhaRegionalIndexada,ustr_morfologia::{FormaUstr,ErroForma},ustr_material_rede::USTR_FRONTEIRA_INICIAL,
     ustr_ocupacao::OcupacaoCandidata,upro_avanco_tempo::{DirecaoLocal,ErroAvanco},
-    upro_direcao_local::{angular,ErroDirecao},upro_crescimento_local_ril::{guardar_passo_refinado,guardar_passo_primitivo_2d,GuardaTrecho,ErroGuarda}};
+    upro_direcao_local::{angular,ErroDirecao},upro_crescimento_local_ril::{guardar_passo_refinado,guardar_passo_primitivo_2d,testemunha_persistente_2d,GuardaTrecho,ErroGuarda}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroBlocoLocal{Forma(ErroForma),Avanco(ErroAvanco),Direcao(ErroDirecao),Guarda(ErroGuarda),Ausente,Limite}
 fn partes(f:&FormaUstr,w:Voxel)->Result<Vec<Option<u8>>,ErroBlocoLocal>{
@@ -58,7 +58,25 @@ fn bloco_com_testemunha(m:&MalhaRegionalIndexada,lado:UtrdAuditiva,p:Voxel,prefe
             limite=1;continue;
         };
         let f=m.snapshot().forma(ustr).map_err(|_|ErroBlocoLocal::Ausente)?;
-        let k=persistencia(&f,voxel,atual,limite-1)?;
+        let mut k=persistencia(&f,voxel,atual,limite-1)?;
+        // S286: um testemunho na borda pode persistir só 1pm
+        // embora outra célula do MESMO cilindro hipotético bloqueie
+        // toda a direção melhor por um bloco. Procurar a prova,
+        // jamais presumir que o bloqueio permanece.
+        if usar_2d{
+            let mut alvo=limite-1;
+            while alvo>k{
+                let comp=atual.componentes().map(|x|i64::from(x)*alvo as i64);
+                let w=testemunha_persistente_2d(m,lado,p,q,comp,max_caixas).map_err(ErroBlocoLocal::Guarda)?;
+                if let Some((id,w))=w{
+                    let forma=m.snapshot().forma(id).map_err(|_|ErroBlocoLocal::Ausente)?;
+                    let novo=persistencia(&forma,w,atual,limite-1)?;
+                    if novo<alvo{return Err(ErroBlocoLocal::Limite);}
+                    k=k.max(novo);break;
+                }
+                alvo/=2;
+            }
+        }
         limite=limite.min(k+1);
     }}}}
     // Prefixos colineares do cilindro são aninhados. Indeterminado
@@ -135,6 +153,24 @@ mod tests{
         saidas_upro_cpro::SaidasUprosCandidatas,upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial},
         upro_direcao_local::{escolher_material_ou_manter,ChaveEmpate,EscolhaDirecao},upro_material_dinamico::MaterialUprosCandidato};
     use crate::adam::transducao::transdutor_candidato::OrigemTransdutiva;
+    #[test]
+    fn s286_persistencia_e_volume_livre_sao_provas_separadas(){
+        use super::super::upro_direcao_local::{escolher_ou_manter,Permissao};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let p=Voxel::novo(-6034760966,6479171475,25553485);let d=DirecaoLocal::nova([-1,-1,0]).unwrap();let lado=UtrdAuditiva::Esquerda;
+        let a=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,false).unwrap();
+        let b=bloco_com_testemunha(&ix,lado,p,[0,-1,0],d,1_000_000,100_000,true).unwrap();
+        let ch=ChaveEmpate{semente:0x53444f4d,upro:1976,ramo:0,decisao:1};let mut conferidos=0;
+        for i in 0..b.min(32){let q=d.ponto(p,i).unwrap();
+            let r=escolher_ou_manter([0,-1,0],ch,Some(d),|c|{
+                let v=c.ponto(q,1).map_err(ErroDirecao::Avanco)?;
+                let g=guardar_passo_primitivo_2d(&ix,lado,q,v,100_000).map_err(ErroDirecao::Ustr)?.0;
+                Ok(match g{GuardaTrecho::LivreQuantoUstr=>Permissao::Livre,GuardaTrecho::ColisaoCertificada{..}=>Permissao::Impedida,_=>Permissao::Indeterminada})
+            }).unwrap();assert!(matches!(r,EscolhaDirecao::Escolhida{direcao,..} if direcao==d));conferidos+=1;
+        }
+        println!("S286 prefixo antes={} com persistência={} decisões literais conferidas={}",a,b,conferidos);
+    }
     #[test]
     fn s285_testemunha_persistente_no_contorno_real(){
         use super::super::upro_crescimento_local_ril::testemunha_persistente_2d;
