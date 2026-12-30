@@ -14,7 +14,8 @@ pub enum Intersecao{Separados,Colisao(Voxel),Indeterminada}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum GuardaUpro{LivreQuantoUpros,Colisao{segmento:u64,voxel:Voxel},Indeterminada{segmento:u64}}
 fn caixa(t:TrechoUpro)->Result<Caixa,ErroMapaUpro>{
-    Caixa::entre(t.inicio(),t.fim()).expandir(raiz_inteira_teto(t.espessura().raio2_pm2())).map_err(|_|ErroMapaUpro::Capacidade)
+    let (a,b)=(t.inicio(),t.fim());
+    Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroMapaUpro::Capacidade)?.expandir(raiz_inteira_teto(t.espessura().raio2_pm2())).map_err(|_|ErroMapaUpro::Capacidade)
 }
 /// Interseção dos cilindros em centros de voxel inteiro. Prova
 /// negativa só por separação de caixas de todos os centros. A
@@ -89,7 +90,7 @@ mod tests{
         let p=Voxel::novo(0,0,0);let a=s(1,1,p,Voxel::novo(2_000_000,0,0));
         let b=s(2,2,Voxel::novo(1_000_000,-1_000_000,0),Voxel::novo(1_000_000,1_000_000,0));
         let c=s(3,3,Voxel::novo(0,800_001,0),Voxel::novo(2_000_000,800_001,0));
-        let d=s(4,1,Voxel::novo(2_000_000,0,0),Voxel::novo(3_000_000,1_000_000,0));
+        let d=s(4,1,Voxel::novo(2_000_000,0,0),Voxel::novo(3_000_000,0,0));
         assert_eq!(intersecao(a.trecho,c.trecho,10000).unwrap().0,Intersecao::Separados);
         let x=intersecao(a.trecho,b.trecho,10000).unwrap().0;let Intersecao::Colisao(v)=x else{panic!()};
         assert!(a.trecho.contem(v).unwrap()&&b.trecho.contem(v).unwrap());
