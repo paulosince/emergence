@@ -60,10 +60,12 @@ fn folha(fs:&[(u64,FormaUstr)],u:&MapaAvancosCandidato,p:PacotePlasticidade,a:Vo
         for &(v,w) in &pts{if w>=t&&!vistos.iter().any(|x|x.0==v)&&v.x.abs_diff(q.x)+v.y.abs_diff(q.y)+v.z.abs_diff(q.z)==1{vistos.push((v,w));}}
     }Ok(false)
 }
-pub fn certificar_temporal(m:&MalhaRegionalIndexada,u:&MapaAvancosCandidato,p:PacotePlasticidade,receptor:FaceMaterial,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
+pub fn certificar_temporal(m:&MalhaRegionalIndexada,u:&MapaAvancosCandidato,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
     let Some(r)=p.propor_recepcao(receptor).map_err(ErroAcessoTemporal::Dispersao)?else{return Ok(AcessoTemporal::DiretoNaoCertificado);};
     let a=p.face.exterior;let b=receptor.exterior;
-    if u.proxima_fronteira().is_some_and(|t|t<=r.quantum_caracteristico){return Ok(AcessoTemporal::TempoPendente);}
+    // A agenda deve ter alcançado o instante proposto; não usar
+    // previsão de matéria futura como prova de recepção efetiva.
+    if agora<r.quantum_caracteristico||u.proxima_fronteira().is_some_and(|t|t<=r.quantum_caracteristico){return Ok(AcessoTemporal::TempoPendente);}
     let fs=m.formas_para_esfera(a,RAIO_OPERACIONAL_PM as i64+2).map_err(ErroAcessoTemporal::Indice)?;
     if !livre(&fs,u,p,a)?||!livre(&fs,u,p,b)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}
     let mut pilha=vec![(a,b)];let mut caixas=0;
@@ -101,7 +103,8 @@ mod tests{
         let r=p.propor_recepcao(receptor).unwrap().unwrap();
         assert!(u.material_historico(f.exterior,t).unwrap().is_empty());
         assert!(!u.material_historico(f.exterior,r.quantum_caracteristico).unwrap().is_empty());
-        let x=certificar_temporal(&m,&u,p,receptor,10000).unwrap();
+        assert_eq!(certificar_temporal(&m,&u,p,receptor,t,10000).unwrap(),AcessoTemporal::TempoPendente);
+        let x=certificar_temporal(&m,&u,p,receptor,r.quantum_caracteristico,10000).unwrap();
         let AcessoTemporal::DiretoCertificado{chegada,caixas}=x else{panic!("{x:?}")};assert_eq!(chegada,r.quantum_caracteristico);
         println!("S235 caminho temporal certificado em {} caixas; exterior da fonte ocupado depois da travessia mas livre no quantum efetivo",caixas);
     }
