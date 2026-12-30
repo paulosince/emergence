@@ -45,6 +45,7 @@ impl<'a> EstadoUintsCandidato<'a>{
     }
     pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{match &self.constituicao{Constituicao::Legado(c)=>c.soma(id),Constituicao::Regional(c)=>c.soma(id)}}
     pub fn owner(&self,id:u64)->Option<&Ownership>{match &self.constituicao{Constituicao::Legado(c)=>c.owner(id),Constituicao::Regional(c)=>c.owner(id)}}
+    pub fn mediacao_regional(&self,id:u64)->Option<&super::uint_constituicao_regional::RegistroMediacao>{match &self.constituicao{Constituicao::Regional(c)=>c.mediacao(id),_=>None}}
     /// S220: mesmo integrador S124; a proposta física agora vem da
     /// busca causal e das provas regionais. A referência de magnitude
     /// é fornecida pelo episódio constitutivo, não inferida aqui da
@@ -145,6 +146,15 @@ mod tests{
         for x in [-10_500_000,10_500_000]{for y in [-10_500_000,10_500_000]{for z in [-10_500_000,10_500_000]{e.push([x,y,z]);}}}
         let f=FormaUstr::nova(c,e.into_iter().enumerate().map(|(i,v)|Prolongamento{id:i as u8,extremidade:Extremidade::Livre{ponta:Voxel::novo(v[0],v[1],v[2])}}).collect()).unwrap();
         MapaFormasCandidato::novo(vec![(1,f)],25_000_000,1000).unwrap()
+    }
+    #[test]
+    fn s220_estado_regional_sem_criar_por_proposta_instrumental(){
+        let mut u=EstadoUintsCandidato::novo_regional();
+        let p=PropostaConstitutiva{uint:42,centro:Voxel::novo(123,456,789),evento_constituicao:1,magnitude_referencia:100};
+        assert_eq!(u.registrar_proposta(p,Instante::ZERO),Err(ErroEstado::Identidade));
+        assert_eq!(u.quantidade(),0);assert!(u.owner(42).is_none()&&u.soma(42).is_none()&&u.mediacao_regional(42).is_none());
+        assert!(matches!(u.integrar_lote(42,Instante::ZERO,&[]),Err(ErroEstado::Ausente)));
+        println!("S220 motor regional inicia sem Uint e recusa proposta de endereço instrumental"); 
     }
     #[test]
     fn estado_local_nao_reinicia_na_reapresentacao_do_registro(){
