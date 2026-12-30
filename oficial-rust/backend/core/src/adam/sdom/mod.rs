@@ -98,3 +98,6 @@ pub mod ril_temporal;
 
 /// S147: saídas potenciais organizadas tonotopicamente.
 pub mod portas_ril;
+
+/// S148–S149: carta física candidata RIL, regiões sem Uints pré-instaladas.
+pub mod ril_campo;
