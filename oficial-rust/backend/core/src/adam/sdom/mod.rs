@@ -11,3 +11,6 @@ pub mod ustr_encaminhamento;
 
 /// S-85: busca conservadora de pares territoriais, sem criar ligações.
 pub mod ustr_rede;
+
+/// S-99: candidatos de semeadura e predicado radial conservador; não nasce Ustr.
+pub mod ustr_semeadura;
