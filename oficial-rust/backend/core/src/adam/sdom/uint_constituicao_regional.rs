@@ -23,16 +23,19 @@ fn sorteio(n:usize,semente:u64)->(usize,Option<u64>){
     loop{let x=mix(semente.wrapping_add(i.wrapping_mul(0x9e3779b97f4a7c15)));
         if x>=lim{return ((x%n) as usize,Some(x));}i=i.wrapping_add(1);}
 }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct RegistroMediacao{pub mediadora:u64,pub semente:u64,pub sorteio_mediadora:Option<u64>,pub sorteio_centro:Option<u64>}
 #[derive(Default)]
-pub struct ConstituirUintRegional{materia:BTreeMap<u64,SomaUintCandidata>,owners:BTreeMap<u64,Ownership>}
+pub struct ConstituirUintRegional{materia:BTreeMap<u64,SomaUintCandidata>,owners:BTreeMap<u64,Ownership>,mediacoes:BTreeMap<u64,RegistroMediacao>}
 impl ConstituirUintRegional{
     pub fn novo()->Self{Self::default()}
     pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{self.materia.get(&id)}
     pub fn owner(&self,id:u64)->Option<&Ownership>{self.owners.get(&id)}
+    pub fn mediacao(&self,id:u64)->Option<&RegistroMediacao>{self.mediacoes.get(&id)}
     pub fn quantidade(&self)->usize{self.materia.len()}
     pub fn registrar_busca(&mut self,id:u64,agora:Instante,busca:&mut BuscaConstitutiva,malha:&MalhaRegionalIndexada,upros:&MaterialUprosCandidato,
         lado:UtrdAuditiva,campo:&CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)->Result<ResultadoConstituicaoRegional,ErroConstituicaoRegional>{
-        if self.materia.contains_key(&id)||self.owners.contains_key(&id){return Err(ErroConstituicaoRegional::Identidade);}
+        if self.materia.contains_key(&id)||self.owners.contains_key(&id)||self.mediacoes.contains_key(&id){return Err(ErroConstituicaoRegional::Identidade);}
         let r=busca.resultado(agora).map_err(ErroConstituicaoRegional::Busca)?;
         let ResultadoBusca::ProntaParaVolume{ustrs}=r else{return Ok(ResultadoConstituicaoRegional::BuscaNaoPronta(r));};
         let somas=self.materia.values().copied().collect::<Vec<_>>();
@@ -62,6 +65,7 @@ impl ConstituirUintRegional{
         // houve mutação concorrente de malha/upros/somas durante a consulta.
         if !matches!(busca.fechar(agora).map_err(ErroConstituicaoRegional::Busca)?,ResultadoBusca::ProntaParaVolume{..}){return Err(ErroConstituicaoRegional::Inconsistente);}
         self.materia.insert(id,m);self.owners.insert(id,w);
+        self.mediacoes.insert(id,RegistroMediacao{mediadora:*mediadora,semente,sorteio_mediadora,sorteio_centro});
         Ok(ResultadoConstituicaoRegional::Candidata{material:m,ownership:w,mediadora:*mediadora,semente,sorteio_mediadora,sorteio_centro})
     }
 }
