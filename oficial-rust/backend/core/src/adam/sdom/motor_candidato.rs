@@ -980,7 +980,13 @@ mod tests{
             let malha=motor.ustrs.malha_regional().unwrap();
             let reg=&mut motor.regional.as_mut().unwrap().1;reg.habilitar_curva_real().unwrap();
             let ps=reg.preparar_controle_lote_curvo(malha,Voxel::novo(-5576482585,6770000000,-68535427),t).unwrap();
-            let fim=motor.admitir_lote_curvo_real(ps).unwrap().unwrap();
+            let fim=t.somar(crate::Duracao::de_femtossegundos(super::super::upro_crescimento_tempo::FS_PM_BASAL)).unwrap();
+            if std::env::var_os("V21_CURVA_LOTE_AUTO_INICIO").is_some(){
+                motor.tateamento_automatico=true;
+                // ps foi só controle da prova anterior, não usado
+                // para decidir as sondas do caminho automático.
+                drop(ps);
+            }else{assert_eq!(motor.admitir_lote_curvo_real(ps).unwrap(),Some(fim));}
             assert_eq!(motor.instante(),t);let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);
             let reg=&motor.regional.as_ref().unwrap().1;assert_eq!(reg.curvas_confirmadas().len(),2);
             assert_eq!(reg.curvas_confirmadas().iter().map(|a|a.identidade().1).collect::<std::collections::BTreeSet<_>>(),[10,11].into_iter().collect());

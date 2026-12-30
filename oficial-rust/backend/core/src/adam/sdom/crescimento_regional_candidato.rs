@@ -496,26 +496,60 @@ impl CrescimentoRegionalCandidato{
         if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=fim)){return Ok(None);}
         let pd=self.pendentes();if pd.is_empty()||pd.iter().any(|x|x.1!=PendentePrimario::CurvaNecessaria){return Ok(None);}
         let mut est=BTreeMap::new();let mut dados=BTreeMap::new();
-        for (idx,(u,_)) in pd.into_iter().enumerate(){
-            let Some(a)=self.curvas.iter().rev().find(|a|a.identidade().1==u)else{return Ok(None);};
-            if a.fim().map_err(|_|ErroPrimario::Causalidade)?!=t{return Ok(None);}
+        use super::{upro_tateamento::{Tateador,EscalaAngular},upro_pose_curva::TrajetoAnalitico,upro_peca_universo::{primeiro_conflito,ConflitoTemporal}};
+        let mut retas_iniciais=vec![];let mut contatos=BTreeMap::<u64,Voxel>::new();
+        // Provar primeiro conflitos das preferências retilíneas
+        // simultâneas. Esse testemunho inicial pode escolher o lado
+        // antes de testar qualquer alternativa, não por seu sucesso.
+        for (idx,(u,_)) in pd.iter().copied().enumerate(){
+            if self.tem_curva(u){continue;}
             let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
-            let trajet=a.trajeto_ao_fim().map_err(|_|ErroPrimario::Causalidade)?;
-            let mut quadro=trajet.passos().last().ok_or(ErroPrimario::Identidade)?.quadro.clone();
-            let tat=*self.tateador.get(&u).ok_or(ErroPrimario::Identidade)?;
-            let s=tat.estado();let teto=teto_curvatura(trajet.escala(),s.grau,trajet.espessura()).map_err(|_|ErroPrimario::Capacidade)?;
-            let lado=if let Some(l)=s.lado{l}else{
-                // Novo episódio: sorteio reprodutível, predefinido
-                // antes de testar as alternativas. Para k=0 não
-                // altera a tangente preferencial, nem a posição.
+            let sg=r.preferencia[1];if r.preferencia!=[0,sg,0]||sg.abs()!=1{return Ok(None);}
+            let q=QuadroCurvo::de_eixos([[0,sg,0],[1,0,0],[0,0,1]]).map_err(|_|ErroPrimario::Capacidade)?;
+            let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).map_err(|_|ErroPrimario::Capacidade)?;
+            let id=self.proximo_id.checked_add(u64::try_from(idx).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Capacidade)?;
+            let a=PecaUniverso::nova(id,u,0,t,TrajetoAnalitico::novo(r.ponta,esc,e),PassoPose{quadro:q,k0:0,k1:0,pm:1}).map_err(|_|ErroPrimario::Capacidade)?;
+            retas_iniciais.push(a);
+        }
+        for i in 0..retas_iniciais.len(){for j in i+1..retas_iniciais.len(){
+            let(a,b)=(&retas_iniciais[i],&retas_iniciais[j]);
+            if let ConflitoTemporal::Colisao{voxel,..}=primeiro_conflito(a,b,fim,100_000).map_err(|_|ErroPrimario::Capacidade)?{
+                for u in [a.identidade().1,b.identidade().1]{contatos.entry(u).or_insert(voxel);}
+            }
+        }}
+        for (idx,(u,_)) in pd.into_iter().enumerate(){
+            let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+            let anterior=self.curvas.iter().rev().find(|a|a.identidade().1==u);
+            let (trajet,epoca,tat,mut quadro)=if let Some(a)=anterior{
+                if a.fim().map_err(|_|ErroPrimario::Causalidade)?!=t{return Ok(None);}
+                let traj=a.trajeto_ao_fim().map_err(|_|ErroPrimario::Causalidade)?;
+                let q=traj.passos().last().ok_or(ErroPrimario::Identidade)?.quadro.clone();
+                (traj,a.identidade().3,*self.tateador.get(&u).ok_or(ErroPrimario::Identidade)?,q)
+            }else{
+                let sg=r.preferencia[1];if r.preferencia!=[0,sg,0]||sg.abs()!=1{return Ok(None);}
+                let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).map_err(|_|ErroPrimario::Capacidade)?;
+                let q=QuadroCurvo::de_eixos([[0,sg,0],[1,0,0],[0,0,1]]).map_err(|_|ErroPrimario::Capacidade)?;
+                (TrajetoAnalitico::novo(r.ponta,esc,e),t,Tateador::novo(esc),q)
+            };
+            let st=tat.estado();let teto=teto_curvatura(trajet.escala(),st.grau,trajet.espessura()).map_err(|_|ErroPrimario::Capacidade)?;
+            let lado=if let Some(l)=st.lado{l}else{
                 let mut chave=r.chave;chave.decisao=chave.decisao.checked_add(u64::try_from(trajet.comprimento_pm()).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Capacidade)?;
-                let(k,_)=sorteio_reprodutivel(chave,4).map_err(ErroPrimario::Direcao)?;
+                let (mut k,_)=sorteio_reprodutivel(chave,4).map_err(ErroPrimario::Direcao)?;
+                if anterior.is_none(){
+                    if let Some(&v)=contatos.get(&u){
+                        let dx=i128::from(v.x)-i128::from(r.ponta.x);let dz=i128::from(v.z)-i128::from(r.ponta.z);
+                        // Em contato de duas propostas, afastar o
+                        // setor transversal dominante, fixando lado.
+                        if dx.abs()>dz.abs(){k=if dx>0{1}else{0};}
+                        else if dz.abs()>dx.abs(){k=if dz>0{3}else{2};}
+                    }
+                }
                 let sg=r.preferencia[1];if r.preferencia!=[0,sg,0]||sg.abs()!=1{return Ok(None);}
                 let e=[[[0,sg,0],[1,0,0],[0,0,1]],[[0,sg,0],[-1,0,0],[0,0,1]],[[0,sg,0],[0,0,1],[1,0,0]],[[0,sg,0],[0,0,-1],[1,0,0]]];
                 quadro=QuadroCurvo::de_eixos(e[k]).map_err(|_|ErroPrimario::Capacidade)?;k as u64
             };
             let id=self.proximo_id.checked_add(u64::try_from(idx).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Capacidade)?;
-            est.insert(u,EstadoSonda{tat,teto,lado_inicial:lado});dados.insert(u,(id,a.identidade().3,trajet,quadro,s.grau,r.origem.utrd));
+            est.insert(u,EstadoSonda{tat,teto,lado_inicial:lado});dados.insert(u,(id,epoca,trajet,quadro,st.grau,r.origem.utrd));
         }
         let res=resolver_lote_curvo(est,t,100_000,|u,s|{
             let(id,epoca,traj,q,k0,lado)=dados.get(&u).ok_or(ErroPeca::Geometria)?;
