@@ -1,0 +1,37 @@
+name: V21 S174 arquivar guias candidatas
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s174-congelar-guias.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  s174:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s172
+          path: entrada-s174
+          run-id: 52795776355
+          github-token: ${{ github.token }}
+      - name: Exportar geometria congelada da evidência
+        run: |
+          python3 oficial-rust/ensaios/transducao-v18-rust/congelar_guias_s172.py entrada-s174 "$RUNNER_TEMP/guias-s174"
+          ls -lh "$RUNNER_TEMP/guias-s174"
+      - name: Versionar somente os quatro arquivos estáticos no ramo candidato
+        run: |
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git fetch origin auditoria/v21-t25-influencia
+          git checkout -B auditoria/v21-t25-influencia origin/auditoria/v21-t25-influencia
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          cp "$RUNNER_TEMP/guias-s174/"{fan-s172.bin,guias-distais-s159.bin,saidas-s172.bin,guias-s172-manifesto.json} "$d/"
+          git add "$d/"{fan-s172.bin,guias-distais-s159.bin,saidas-s172.bin,guias-s172-manifesto.json}
+          git diff --cached --stat
+          git diff --cached --quiet || git commit -m "S174: congelar guias candidatas auditadas S172"
+          git push origin HEAD:auditoria/v21-t25-influencia
