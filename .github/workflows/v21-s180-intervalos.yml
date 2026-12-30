@@ -34,7 +34,7 @@ jobs:
           m['comprimentos_sha256']=hashlib.sha256((e/'comprimentos-s172.bin').read_bytes()).hexdigest()
           m['status_comprimentos']='limites dos comprimentos de todos os trajetos estáticos candidatos'
           (e/'comprimentos-s172-manifesto.json').write_text(json.dumps(m,indent=2,ensure_ascii=False)+'\n')
-          print(m['relogios_sha256'])
+          print(m['comprimentos_sha256'])
           PY
       - uses: actions/upload-artifact@v4
         if: always()
