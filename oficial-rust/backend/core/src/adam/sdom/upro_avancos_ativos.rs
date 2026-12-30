@@ -58,7 +58,10 @@ impl MapaAvancosCandidato{
         let mut novos=BTreeMap::new();let mut pares=BTreeMap::new();let mut inseridos=Vec::new();
         let res=(||->Result<(),ErroAtivos>{
             for p in ps{
-                if p.avanco.inicio().map_err(ErroAtivos::Avanco)?!=agora{return Err(ErroAtivos::Causalidade);}
+                // Um checkpoint pode cair entre dois nascimentos de voxel.
+                // Preservar o relógio contínuo desde o último centro;
+                // nenhuma matéria nova deste plano pode ter nascido já.
+                if p.avanco.inicio().map_err(ErroAtivos::Avanco)?>agora||p.avanco.nascimento(1).map_err(ErroAtivos::Avanco)?<=agora{return Err(ErroAtivos::Causalidade);}
                 if self.ativos.contains_key(&p.id)||novos.contains_key(&p.id){return Err(ErroAtivos::Identidade);}
                 if self.ativos.values().chain(novos.values()).any(|x:&AvancoAtivo|x.upro==p.upro&&x.ramo==p.ramo){return Err(ErroAtivos::Identidade);}
                 let material=p.planejado()?;
