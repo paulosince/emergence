@@ -140,3 +140,21 @@ with (out/"hardware-borda.bin").open("wb") as f:
             dbl(f,x);f.write(struct.pack("<B",int(area)));dbl(f,refr)
 meta["hardware_borda_sha256"]=sha(out/"hardware-borda.bin")
 (out/"meta.json").write_text(json.dumps(meta,indent=2))
+
+# S134: comparação INDEPENDENTE do particionamento histórico. A classe
+# CocleaContinua da V18 usa o mesmo modelo mas FFT sobre hist+bloco.
+# Não confundir diferenças da implementação com diferenças dentro da
+# própria referência pela escolha de lote.
+continuos=[]
+for mic in mics:
+    c=coclea.CocleaContinua()
+    d=np.concatenate([c.processar(mic[a:b],aten[:,a:b]) for a,b in chunks],axis=1)
+    continuos.append(d)
+with (out/"filtro-continuo.bin").open("wb") as f:
+    hardware(f);u32(f,len(mics));u32(f,n)
+    for mic in mics:bytes64(f,mic)
+    bytes64(f,nivel);bytes64(f,aten)
+    for d in continuos:bytes64(f,d)
+for ear,(a,b) in enumerate(zip(comandos,continuos)):
+    print("V18 bloco x contínuo",ear,"dif_bits",np.count_nonzero(a.view(np.uint64)!=b.view(np.uint64)),
+          "max_pa",np.max(np.abs(a-b)),flush=True)
