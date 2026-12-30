@@ -165,10 +165,62 @@ impl RamoGeometricoCandidato{
         for p in &self.pontos{writeln!(s,"{}\t{}\t{}",p.x,p.y,p.z).unwrap();}s
     }
 }
+/// S298: prova geométrica de um setor de tubo circular de 90 graus
+/// no plano XY. Apenas modelo diagnóstico, não peça do motor.
+/// Eixo curvo com raio R; disco normal com raio² r² fixo.
+/// Sem autointerseção local se R²>r². A massa é o conjunto de
+/// voxels inteiros cuja equação do toro e setor são satisfeitos.
+/// Os planos x=0,y=0 são as interfaces com segmentos tangentes.
+pub fn contem_quarto_tubo(p:Voxel,r_curva:u64,e:Espessura)->Result<bool,ErroUproGeom>{
+    let r=i128::from(r_curva);
+    let r2=r.checked_mul(r).ok_or(ErroUproGeom::Capacidade)?;
+    let raio2=i128::try_from(e.raio2_pm2()).map_err(|_|ErroUproGeom::Capacidade)?;
+    if r2<=raio2{return Err(ErroUproGeom::Espessura);}
+    if p.x<0||p.y<0{return Ok(false);}
+    let sq=|x:i64|i128::from(x).checked_mul(i128::from(x)).ok_or(ErroUproGeom::Capacidade);
+    let s=sq(p.x)?.checked_add(sq(p.y)?).ok_or(ErroUproGeom::Capacidade)?;
+    let lhs=s.checked_add(r2).and_then(|v|v.checked_add(sq(p.z).ok()?)).and_then(|v|v.checked_sub(raio2)).ok_or(ErroUproGeom::Capacidade)?;
+    if lhs<=0{return Ok(true);}
+    let le=lhs.checked_mul(lhs).ok_or(ErroUproGeom::Capacidade)?;
+    let ri=r2.checked_mul(s).and_then(|v|v.checked_mul(4)).ok_or(ErroUproGeom::Capacidade)?;
+    Ok(le<=ri)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
     use std::fmt::Write;
+    #[test]
+    fn s298_tubo_curvo_preserva_disco_e_juncoes(){
+        let v=Voxel::novo;let mut n=0;let mut interiores=0;
+        for r in [3u64,4,5,7]{for raio in [1u128,4]{
+            let e=Espessura{raio2_pm2:raio};
+            let antes=TrechoUpro::novo(v(r as i64,-8,0),v(r as i64,0,0),e).unwrap();
+            let depois=TrechoUpro::novo(v(0,r as i64,0),v(-8,r as i64,0),e).unwrap();
+            for x in -10..=10{for y in -10..=10{for z in -4..=4{
+                let p=v(x,y,z);let curva=contem_quarto_tubo(p,r,e).unwrap();
+                if curva{interiores+=1;
+                    if antes.contem(p).unwrap(){assert_eq!(y,0);}
+                    if depois.contem(p).unwrap(){assert_eq!(x,0);}
+                }
+                if y==0&&x>=0{assert_eq!(curva,antes.contem(p).unwrap());}
+                if x==0&&y>=0{assert_eq!(curva,depois.contem(p).unwrap());}
+                // Oráculo por distância radial com intervalo raíz
+                // racional de 32 bits. Se um intervalo toca fronteira,
+                // não atribuir classificação pelo arredondamento.
+                if x>=0&&y>=0{
+                    let s=(x*x+y*y) as u128;let scale=1_000_000u128;
+                    let rt=raiz_inteira_teto(s*scale*scale);let rl=if rt*rt==s*scale*scale{rt}else{rt-1};
+                    let c=r as i128*scale as i128;let lo=rl as i128-c;let hi=rt as i128-c;
+                    let a=if lo<=0&&hi>=0{0}else{lo.abs().min(hi.abs())};let b=lo.abs().max(hi.abs());
+                    let zz=(z as i128*scale as i128).pow(2);let rr=raio as i128*(scale as i128).pow(2);
+                    if b*b+zz<=rr{assert!(curva);}else if a*a+zz>rr{assert!(!curva);}
+                }else{assert!(!curva);}
+                n+=1;
+            }}}
+        }}
+        assert!(contem_quarto_tubo(v(0,0,0),2,Espessura{raio2_pm2:4}).is_err());
+        println!("S298 {} centros de quarto de tubo; {} materiais, junções só pelos discos compartilhados, raio fixo",n,interiores);
+    }
     #[test]
     fn s231_guarda_primitiva_exata_contra_enumeracao(){
         let a=Voxel::novo(0,0,0);let e=Espessura{raio2_pm2:25};let mut n=0;
