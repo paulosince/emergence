@@ -1,0 +1,27 @@
+name: V21 S189 captacao da superfície Ustr até soma
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s189-captacao-superficie.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s189:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir trilhos de soma, terminais e laterais em formas reais
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s189
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s189 -- --nocapture | tee evidencias-s189/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s189 -- --nocapture | tee evidencias-s189/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s189
+          path: evidencias-s189
