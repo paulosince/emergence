@@ -90,3 +90,58 @@ impl Duracao {
         (self.femtossegundos() / fator, self.femtossegundos() % fator)
     }
 }
+
+
+/// S110: régua de distância entre dois índices de voxel. A métrica
+/// é uma propriedade explicitamente solicitada, não uma regra de caminho.
+/// Distância geométrica ao quadrado e distância ortogonal são distintas.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct DistanciaEntreVoxels {
+    quadrado_pm2:u128,
+    ortogonal_pm:u128,
+}
+/// Raiz inteira inferior (nenhum float, nenhuma aproximação para disparo).
+pub(crate) fn raiz_inteira(x:u128)->u128{
+    let(mut lo,mut hi)=(0u128,1u128<<64);
+    while hi-lo>1{let m=lo+(hi-lo)/2;if m<=x/m{lo=m;}else{hi=m;}}
+    lo
+}
+pub(crate) fn raiz_inteira_teto(x:u128)->u128{
+    let r=raiz_inteira(x);
+    r+u128::from(r*r!=x)
+}
+impl DistanciaEntreVoxels{
+    pub fn medir(a:crate::Voxel,b:crate::Voxel)->Option<Self>{
+        let d=[i128::from(a.x)-i128::from(b.x),i128::from(a.y)-i128::from(b.y),i128::from(a.z)-i128::from(b.z)].map(|v|v.unsigned_abs());
+        let mut q=0u128;let mut m=0u128;
+        for v in d{q=q.checked_add(v.checked_mul(v)?)?;m=m.checked_add(v)?;}
+        Some(Self{quadrado_pm2:q,ortogonal_pm:m})
+    }
+    pub const fn quadrado_pm2(self)->u128{self.quadrado_pm2}
+    pub const fn ortogonal_pm(self)->u128{self.ortogonal_pm}
+    /// Preservar o quadrado como medida exata; devolver limites em pm
+    /// para consumidores que precisem de uma leitura inteira.
+    pub fn limites_euclidianos_pm(self)->(u128,u128){
+        (raiz_inteira(self.quadrado_pm2),raiz_inteira_teto(self.quadrado_pm2))
+    }
+}
+
+#[cfg(test)]
+mod distancia_testes{
+    use super::*;
+    use crate::Voxel;
+    #[test]
+    fn regua_distingue_metricas_e_capacidade(){
+        let a=Voxel::novo(0,0,0);
+        let b=Voxel::novo(21_000_000,21_000_000,21_000_000);
+        let d=DistanciaEntreVoxels::medir(a,b).unwrap();
+        assert_eq!(d.quadrado_pm2(),1_323_000_000_000_000);
+        assert_eq!(d.ortogonal_pm(),63_000_000);
+        assert_eq!(d.limites_euclidianos_pm(),(36_373_066,36_373_067));
+        assert_eq!(DistanciaEntreVoxels::medir(a,b),DistanciaEntreVoxels::medir(b,a));
+        let x=Voxel::novo(i64::MIN,i64::MIN,i64::MIN);
+        let y=Voxel::novo(i64::MAX,i64::MAX,i64::MAX);
+        assert_eq!(DistanciaEntreVoxels::medir(x,y),None);
+        assert_eq!(raiz_inteira_teto(u128::MAX),1u128<<64);
+    }
+}
