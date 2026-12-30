@@ -24,7 +24,7 @@ fn prod3(a:u64,b:u64,c:u64)->[u64;4]{
     let q=u128::from(p as u64)*u128::from(c);
     let r=(p>>64)*u128::from(c);
     let(s,carry)=((q>>64) as u64).overflowing_add(r as u64);
-    let h=((r>>64) as u64).wrapping_add(u64::from(carry)); // produto de três u64 cabe em 192 bits
+    let h=((r>>64) as u64)+u64::from(carry); // produto de três u64 cabe em 192 bits
     [q as u64,s,h,0]
 }
 fn soma(a:[u64;4],b:[u64;4])->Result<[u64;4],ErroNucleo>{
