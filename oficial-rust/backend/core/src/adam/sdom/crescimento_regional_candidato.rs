@@ -94,6 +94,8 @@ impl CrescimentoRegionalCandidato{
         #[cfg(feature="certificacao-numerica")] if let Some(a)=&self.curva_ativa{let f=a.fim().expect("arco já certificado");return Some(t.map_or(f,|t|t.min(f)));}
         t
     }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn origem_da_upro(&self,id:u64)->Option<OrigemTransdutiva>{self.ramos.get(&id).map(|r|r.origem)}
     pub fn quantidade(&self)->usize{self.ramos.len()}
     pub fn pendentes(&self)->Vec<(u64,PendentePrimario)>{self.ramos.iter().filter_map(|(&id,r)|r.pendente.map(|p|(id,p))).collect()}
     pub fn ponta_confirmada(&self,id:u64)->Option<Voxel>{self.ramos.get(&id).map(|r|r.ponta)}

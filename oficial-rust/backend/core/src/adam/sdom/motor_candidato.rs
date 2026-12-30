@@ -123,6 +123,7 @@ pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),Praz
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
+    #[cfg(feature="certificacao-numerica")] tateamento_automatico:bool,
     cpro:Option<EstadoCproCandidato>,
     aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
@@ -153,7 +154,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -795,7 +796,80 @@ impl<'a> MotorCandidato<'a>{
             utrd_nas_raizes,
         }))
     }
+    /// S325: primeira sonda derivada da pendência física observada
+    /// pelo motor, não de coordenadas escolhidas na bancada. Caso
+    /// restrito a uma Upro pendente, preferência axial e barreira
+    /// Ustr certificada. Concorrentes não ganham por ordem de ID.
+    #[cfg(feature="certificacao-numerica")]
+    fn tentar_tateamento_automatico(&mut self)->Result<bool,ErroMotor>{
+        use super::{crescimento_regional_candidato::PendentePrimario,upro_tateamento::{EscalaAngular,Tateador,ResultadoSonda},
+            upro_arco_certificado::{ArcoMaterialCert,teto_curvatura},upro_guarda_curva::{PlanoEixos,GuardaCurva,curva_contra_ustr,curva_contra_cilindro},
+            upro_crescimento_local_ril::{guardar_passo_primitivo_2d,GuardaTrecho},upro_direcao_local::{Permissao,ChaveEmpate,sorteio_reprodutivel},
+            upro_geometria::Espessura,upro_crescimento_tempo::FS_PM_BASAL};
+        use crate::espaco::influencia::Caixa;
+        let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.agenda.proximo().is_some_and(|x|x<=fim){return Ok(false);}
+        let Some((_,reg))=&self.regional else{return Ok(false);};
+        let pd=reg.pendentes_detalhe();
+        if pd.len()!=1||pd[0].4!=PendentePrimario::CurvaNecessaria{return Ok(false);}
+        if !reg.curvas_confirmadas().is_empty(){return Ok(self.admitir_passo_curvo_real()?.is_some());}
+        let(upro,p,preferencia,_,_)=pd[0];
+        // As duas orelhas são fonte, não máscara de ocupação.
+        // Plano original mantém identidade da raiz para consulta.
+        let origem=reg.origem_da_upro(upro).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let sg=preferencia[1];if preferencia!=[0,sg,0]||sg.abs()!=1{return Ok(false);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let q=p.deslocar(0,sg,0).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut g=GuardaTrecho::Indeterminado{ustr:0};
+        for max in [100_000,1_000_000,5_000_000]{
+            g=guardar_passo_primitivo_2d(malha,origem.utrd,p,q,max).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?.0;
+            if !matches!(g,GuardaTrecho::Indeterminado{..}){break;}
+        }
+        let GuardaTrecho::ColisaoCertificada{ustr:_,voxel}=g else{return Ok(false);};
+        let dx=i128::from(voxel.x)-i128::from(p.x);let dz=i128::from(voxel.z)-i128::from(p.z);
+        let x=if dx>0{0}else{1};let z=if dz>0{2}else{3};
+        let candidatos=if dx==0&&dz==0{vec![0,1,2,3]}
+            else if dx.abs()>dz.abs(){vec![x]}else if dz.abs()>dx.abs(){vec![z]}else{vec![x,z]};
+        let lado=if candidatos.len()==1{candidatos[0]}else{
+            let(k,_)=sorteio_reprodutivel(ChaveEmpate{semente:0x53444f4d,upro,ramo:0,decisao:1},candidatos.len()).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;candidatos[k]};
+        let sg=sg as i8;
+        let planos=[[(1,sg),(0,1),(2,1)],[(1,sg),(0,-1),(2,1)],[(1,sg),(2,1),(0,1)],[(1,sg),(2,-1),(0,1)]];
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        let teto=teto_curvatura(esc,0,e).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        let raio=i64::try_from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?+1;
+        let cx=Caixa::nova(p.deslocar(-raio,-raio,-raio).ok_or(ErroMotor::CaptacaoInicialInconsistente)?,p.deslocar(raio,raio,raio).ok_or(ErroMotor::CaptacaoInicialInconsistente)?).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        if reg.mapa().proxima_fronteira().is_some_and(|x|x<=fim){return Ok(false);}
+        let material=reg.mapa().segmentos_historicos_em_caixa(cx,fim).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut tat=Tateador::novo(esc);let mut erro=false;
+        let busca=tat.propor_ate(teto,||lado as u64,|s|{
+            if s.grau==0{return Permissao::Impedida;} // testemunho da reta acima
+            let consultar=||->Option<GuardaCurva>{
+                let arco=ArcoMaterialCert::novo(esc,0,s.grau,e,FS_PM_BASAL,FS_PM_BASAL,128).ok()?;
+                let plano=PlanoEixos::novo(p,planos[lado]).ok()?;
+                let g=curva_contra_ustr(&arco,&plano,e,malha,origem.utrd,1_000_000).ok()?.0;
+                if g!=GuardaCurva::Livre{return Some(g);}
+                for b in &material{
+                    let g=curva_contra_cilindro(&arco,&plano,e,b.trecho,1_000_000).ok()?.0;
+                    if g!=GuardaCurva::Livre{return Some(g);}
+                }Some(GuardaCurva::Livre)
+            };
+            match consultar(){
+                Some(GuardaCurva::Livre)=>Permissao::Livre,
+                Some(GuardaCurva::Colisao{..})=>Permissao::Impedida,
+                Some(GuardaCurva::Indeterminada)=>Permissao::Indeterminada,
+                None=>{erro=true;Permissao::Indeterminada}
+            }
+        }).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        if erro{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let ResultadoSonda::Proposta(sonda)=busca else{return Ok(false);};
+        #[cfg(test)] println!("S325 tateamento automático Upro={} contato {:?}, proposta {:?}, quantum {:?}",upro,voxel,sonda,t);
+        self.admitir_primeira_curva_real(upro,sonda,tat,planos[lado])?;Ok(true)
+    }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        #[cfg(feature="certificacao-numerica")]
+        if self.tateamento_automatico&&!self.bloqueado&&self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){
+            match self.tentar_tateamento_automatico(){Ok(_)=>{},Err(ErroMotor::CrescimentoPendente)=>{},Err(e)=>return Err(e)}
+        }
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         match self.processar(){Ok(r)=>Ok(r),Err(e @ (ErroMotor::DispersaoPendente|ErroMotor::CrescimentoPendente|ErroMotor::EventoIntervalarPendente|ErroMotor::RefinoIntervalarPendente))=>Err(e),Err(e)=>{self.bloqueado=true;Err(e)}}
     }
@@ -850,6 +924,8 @@ mod tests{
         motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
         #[cfg(feature="certificacao-numerica")]
         if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();}
+        #[cfg(feature="certificacao-numerica")]
+        if std::env::var_os("V21_CURVA_AUTOMATICA").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();motor.tateamento_automatico=true;}
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
         let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
@@ -870,6 +946,16 @@ mod tests{
                     || (std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some()&&l.detalhes_pendencias_regionais.iter().any(|x|x.0==1495&&x.1==alvo&&x.4==super::super::crescimento_regional_candidato::PendentePrimario::CurvaNecessaria)){
                     observar_tateamento_real(&mut motor,alvo,l.instante);return;
                 }
+            }
+            #[cfg(feature="certificacao-numerica")]
+            if motor.tateamento_automatico&&!l.pendencias_regionais.is_empty(){
+                let n=motor.regional.as_ref().unwrap().1.curvas_confirmadas().len();
+                println!("S325 fronteira automática agora={:?} peças confirmadas={}",motor.instante(),n);
+                if n>=3{
+                    assert!(matches!(motor.proximo(),Err(ErroMotor::CrescimentoPendente)));
+                    println!("S325 três avanços autônomos, quarto sem passo físico, nenhum estímulo/Uint inventado");return;
+                }
+                continue;
             }
             if !l.pendencias_regionais.is_empty(){println!("S233 ponto de pendência regional: {:?}",l.detalhes_pendencias_regionais);pendentes=l.pendencias_regionais;break;}
             if let Some(max)=limite_observacao{
