@@ -39,6 +39,37 @@ pub(crate) fn atraso_por_quadrados(qs:&[u128],velocidade:VelocidadeLimite)->Resu
     }
     Err(if algum{ErroTempoUpro::Indeterminado}else{ErroTempoUpro::Capacidade})
 }
+/// S170: cache dos LIMITES DE COMPRIMENTO de um trajeto estático.
+/// Não cachear seu atraso arredondado para somar a outro atraso.
+/// Uma extensão individual soma as normas antes de determinar o
+/// quantum. A igualdade só decorre de geometria/escala verificadas.
+#[derive(Clone,Debug)]
+pub(crate) struct LimitesComprimento{escalas:Vec<(u32,u128,u128)>}
+impl LimitesComprimento{
+    pub(crate) fn novo(qs:&[u128])->Self{
+        let mut escalas=vec![];
+        for b in [0,8,16,24,32,48,64]{
+            let soma=qs.iter().try_fold((0u128,0u128),|(l,h),&q|{
+                let(a,z)=raiz_limites_escalada(q,b)?;Some((l.checked_add(a)?,h.checked_add(z)?))
+            });
+            if let Some((l,h))=soma{escalas.push((b,l,h));}
+        }Self{escalas}
+    }
+    pub(crate) fn atraso_com(&self,qs:&[u128],v:VelocidadeLimite)->Result<AtrasoCertificado,ErroTempoUpro>{
+        let (num,den)=v.razao_pm_fs();let mut algum=false;
+        for &(b,l,h) in &self.escalas{
+            let t=(||->Option<(u128,u128)>{
+                let(s,z)=qs.iter().try_fold((l,h),|(l,h),&q|{
+                    let(a,z)=raiz_limites_escalada(q,b)?;Some((l.checked_add(a)?,h.checked_add(z)?))
+                })?;
+                let div=u128::from(num).checked_mul(1u128<<b)?;
+                Some((teto_div(s.checked_mul(u128::from(den))?,div)?,teto_div(z.checked_mul(u128::from(den))?,div)?))
+            })();
+            if let Some((s,z))=t{algum=true;if s==z{return Ok(AtrasoCertificado{duracao:Duracao::de_femtossegundos(s),precisao_bits:b});}}
+        }
+        Err(if algum{ErroTempoUpro::Indeterminado}else{ErroTempoUpro::Capacidade})
+    }
+}
 /// S166: mesmas desigualdades do certificador de atraso, acumuladas
 /// de uma só vez por precisão. Saída inclui prefixo vazio no índice 0.
 /// Não soma tempos arredondados, e cada prefixo retém a primeira
