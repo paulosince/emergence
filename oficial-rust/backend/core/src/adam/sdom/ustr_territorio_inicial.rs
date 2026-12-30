@@ -11,7 +11,7 @@ const RUINT:i128=(UINT_DIAMETRO_PM/2) as i128;
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum ConsultaTerritorio{
     Lacuna,
-    Interior{ustr:u64,soma_uint_integral:bool},
+    CobertoUnico{ustr:u64,soma_uint_integral:bool},
     Fronteira{ustrs:Vec<u64>},
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -59,7 +59,7 @@ impl TerritorioInicialCandidato{
                 if margem<0||margem*margem<4*RUINT*RUINT*vv{soma=false;break;}
             }
         }
-        ConsultaTerritorio::Interior{ustr:a.id,soma_uint_integral:soma}
+        ConsultaTerritorio::CobertoUnico{ustr:a.id,soma_uint_integral:soma}
     }
 }
 #[cfg(test)]
@@ -71,8 +71,8 @@ mod tests{
         let a=UstrPresente{id:1,centro:Voxel::novo(0,0,0)};
         let b=UstrPresente{id:2,centro:Voxel::novo(42_000_000,0,0)};
         let t=TerritorioInicialCandidato::novo(vec![a,b]).unwrap();
-        assert_eq!(t.consultar(Voxel::novo(10_000_000,0,0)),ConsultaTerritorio::Interior{ustr:1,soma_uint_integral:true});
-        assert_eq!(t.consultar(Voxel::novo(15_000_000,0,0)),ConsultaTerritorio::Interior{ustr:1,soma_uint_integral:false});
+        assert_eq!(t.consultar(Voxel::novo(10_000_000,0,0)),ConsultaTerritorio::CobertoUnico{ustr:1,soma_uint_integral:true});
+        assert_eq!(t.consultar(Voxel::novo(15_000_000,0,0)),ConsultaTerritorio::CobertoUnico{ustr:1,soma_uint_integral:false});
         assert_eq!(t.consultar(Voxel::novo(21_000_000,0,0)),ConsultaTerritorio::Fronteira{ustrs:vec![1,2]});
         assert_eq!(t.consultar(Voxel::novo(100_000_000,0,0)),ConsultaTerritorio::Lacuna);
         let t2=TerritorioInicialCandidato::novo(vec![b,a]).unwrap();
@@ -86,7 +86,7 @@ mod tests{
             let centro=pts.iter().position(|s|s.nominal==q).unwrap() as u64;
             let mut us:Vec<_>=pts.iter().enumerate().map(|(i,p)|UstrPresente{id:i as u64,centro:p.centro}).collect();
             let t=TerritorioInicialCandidato::novo(us.clone()).unwrap();
-            assert_eq!(t.consultar(q),ConsultaTerritorio::Interior{ustr:centro,soma_uint_integral:true});
+            assert_eq!(t.consultar(q),ConsultaTerritorio::CobertoUnico{ustr:centro,soma_uint_integral:true});
             us.retain(|u|u.id!=centro);
             let t=TerritorioInicialCandidato::novo(us).unwrap();
             assert_eq!(t.consultar(q),ConsultaTerritorio::Lacuna);
@@ -110,7 +110,7 @@ mod tests{
                     write!(trace,"P\t{}\t{}\t{}",p.x,p.y,p.z).unwrap();
                     match t.consultar(p){
                         ConsultaTerritorio::Lacuna=>trace.push_str("\tL"),
-                        ConsultaTerritorio::Interior{ustr,soma_uint_integral}=>write!(trace,"\tI\t{}\t{}",ustr,u8::from(soma_uint_integral)).unwrap(),
+                        ConsultaTerritorio::CobertoUnico{ustr,soma_uint_integral}=>write!(trace,"\tI\t{}\t{}",ustr,u8::from(soma_uint_integral)).unwrap(),
                         ConsultaTerritorio::Fronteira{ustrs}=>{trace.push_str("\tF");for u in ustrs{write!(trace,"\t{}",u).unwrap();}},
                     }
                     trace.push('\n');total+=1;
