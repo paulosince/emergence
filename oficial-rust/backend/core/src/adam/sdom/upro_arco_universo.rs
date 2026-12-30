@@ -15,6 +15,8 @@ impl ArcoUniverso{
         let mut check=prefixo.clone();check.adicionar(passo.clone()).map_err(ErroArcoUniverso::Pose)?;
         Ok(Self{id,upro,ramo,epoca,prefixo,passo})
     }
+    pub fn prefixo(&self)->&TrajetoAnalitico{&self.prefixo}
+    pub fn epoca(&self)->Instante{self.epoca}
     pub fn inicio(&self)->Result<Instante,ErroArcoUniverso>{
         let fs=self.prefixo.crescimento_fs().map_err(ErroArcoUniverso::Pose)?;
         self.epoca.somar(crate::Duracao::de_femtossegundos(fs)).ok_or(ErroArcoUniverso::Tempo)
@@ -36,14 +38,9 @@ impl ArcoUniverso{
         let elapsed=(t.femtossegundos()-inicio.femtossegundos()).min(FS_PM_BASAL);
         let pos=self.prefixo.certificar(bits).map_err(ErroArcoUniverso::Pose)?;
         let a=ArcoMaterialCert::novo(self.prefixo.escala(),self.passo.k0,self.passo.k1,self.prefixo.espessura(),elapsed,FS_PM_BASAL,bits).map_err(ErroArcoUniverso::Curva)?;
-        let ra=crate::medidas::raiz_inteira_teto(self.prefixo.espessura().raio2_pm2());
-        let r=Rational::from(Integer::from(ra+1));
-        let mut lo=[0;3];let mut hi=[0;3];
-        for i in 0..3{
-            lo[i]=(Rational::from(&pos.coords[i].lo-&r)).ceil().numer().to_i64().ok_or(ErroArcoUniverso::Capacidade)?;
-            hi[i]=(Rational::from(&pos.coords[i].hi+&r)).floor().numer().to_i64().ok_or(ErroArcoUniverso::Capacidade)?;
-        }
-        Ok(Some(PrefixoCurvo{a,pos,quadro:self.passo.quadro.clone(),lo:Voxel::novo(lo[0],lo[1],lo[2]),hi:Voxel::novo(hi[0],hi[1],hi[2])}))
+        let (l,h)=a.envolvente_continua(self.prefixo.espessura(),false).map_err(ErroArcoUniverso::Curva)?;
+        let (lo,hi)=pos.caixa_mundo(&self.passo.quadro,l,h).map_err(ErroArcoUniverso::Pose)?;
+        Ok(Some(PrefixoCurvo{a,pos,quadro:self.passo.quadro.clone(),lo,hi}))
     }
 }
 pub struct PrefixoCurvo{a:ArcoMaterialCert,pos:PosicaoCertificada,quadro:super::upro_pose_curva::QuadroCurvo,lo:Voxel,hi:Voxel}

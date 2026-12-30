@@ -23,6 +23,8 @@ impl RetaUniverso{
         let mut check=prefixo.clone();check.adicionar(passo.clone()).map_err(ErroRetaPose::Pose)?;
         Ok(Self{id,upro,ramo,epoca,prefixo,passo})
     }
+    pub fn prefixo(&self)->&TrajetoAnalitico{&self.prefixo}
+    pub fn epoca(&self)->Instante{self.epoca}
     pub fn inicio(&self)->Result<Instante,ErroRetaPose>{
         self.epoca.somar(crate::Duracao::de_femtossegundos(self.prefixo.crescimento_fs().map_err(ErroRetaPose::Pose)?)).ok_or(ErroRetaPose::Tempo)
     }
@@ -40,14 +42,11 @@ impl RetaUniverso{
         let c=rat(tang.longitudinal,tang.den);let s=rat(tang.lateral,tang.den);
         let raio2=Rational::from(Integer::from(self.prefixo.espessura().raio2_pm2()));
         let raio=Rational::from(Integer::from(crate::medidas::raiz_inteira_teto(self.prefixo.espessura().raio2_pm2())));
-        let dir=self.passo.quadro.tangente(self.prefixo.escala(),self.passo.k0).map_err(ErroRetaPose::Pose)?;
-        let(mut lo,mut hi)=([0;3],[0;3]);
-        for i in 0..3{
-            let d=Rational::from(&dir[i]*&comprimento);let dl=d.clone().min(0.into());let dh=d.max(0.into());
-            lo[i]=(Rational::from(&pos.coords[i].lo+&dl)-&raio).ceil().numer().to_i64().ok_or(ErroRetaPose::Capacidade)?;
-            hi[i]=(Rational::from(&pos.coords[i].hi+&dh)+&raio).floor().numer().to_i64().ok_or(ErroRetaPose::Capacidade)?;
-        }
-        Ok(Some(PrefixoReta{pos,quadro:self.passo.quadro.clone(),c,s,comprimento,raio2,lo:Voxel::novo(lo[0],lo[1],lo[2]),hi:Voxel::novo(hi[0],hi[1],hi[2])}))
+        let rx=Rational::from(&raio*&s);let ry=Rational::from(&raio*&c);
+        let l=[-rx.clone(),-ry.clone(),-raio.clone()];
+        let h=[Rational::from(&c*&comprimento)+rx,Rational::from(&s*&comprimento)+ry,raio];
+        let (lo,hi)=pos.caixa_mundo(&self.passo.quadro,l,h).map_err(ErroRetaPose::Pose)?;
+        Ok(Some(PrefixoReta{pos,quadro:self.passo.quadro.clone(),c,s,comprimento,raio2,lo,hi}))
     }
 }
 pub struct PrefixoReta{pos:PosicaoCertificada,quadro:QuadroCurvo,c:Rational,s:Rational,comprimento:Rational,raio2:Rational,lo:Voxel,hi:Voxel}

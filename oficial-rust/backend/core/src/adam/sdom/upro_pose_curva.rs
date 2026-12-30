@@ -50,6 +50,17 @@ impl PosicaoCertificada{
         let a=std::array::from_fn::<_,3,_>(|i|(0..3).fold(FaixaPos::ex(0.into()),|z,j|z.soma(&w[j].vezes(&quadro.e[i][j]))));
         Ok((a.clone().map(|x|x.lo),a.map(|x|x.hi)))
     }
+    pub fn caixa_mundo(&self,quadro:&QuadroCurvo,lo:[Rational;3],hi:[Rational;3])->Result<(Voxel,Voxel),ErroPose>{
+        if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroPose::Capacidade);}
+        let w=std::array::from_fn::<_,3,_>(|i|FaixaPos{lo:lo[i].clone(),hi:hi[i].clone()});
+        let a=std::array::from_fn::<_,3,_>(|i|(0..3).fold(self.coords[i].clone(),|z,j|z.soma(&w[j].vezes(&quadro.e[j][i]))));
+        let mut l=[0i64;3];let mut h=[0i64;3];
+        for i in 0..3{
+            l[i]=a[i].lo.clone().ceil().numer().to_i64().ok_or(ErroPose::Capacidade)?;
+            h[i]=a[i].hi.clone().floor().numer().to_i64().ok_or(ErroPose::Capacidade)?;
+        }
+        Ok((Voxel::novo(l[0],l[1],l[2]),Voxel::novo(h[0],h[1],h[2])))
+    }
     fn mover(&self,q:&QuadroCurvo,x:&FaixaPos,y:&FaixaPos)->Self{
         Self{coords:std::array::from_fn(|i|self.coords[i].soma(&x.vezes(&q.e[0][i])).soma(&y.vezes(&q.e[1][i])))}
     }

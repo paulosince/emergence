@@ -1,0 +1,140 @@
+//! S313: guarda de material de peças em poses analíticas, sem
+//! escolher um centro físico arredondado. Material novo contra
+//! matéria COMPLETA histórica; só junção comprovada é exceção.
+use crate::{Instante,Voxel,espaco::influencia::Caixa,adam::transducao::transdutor_candidato::UtrdAuditiva};
+use super::{upro_arco_universo::{ArcoUniverso,PrefixoCurvo},upro_reta_pose::{RetaUniverso,PrefixoReta},
+    upro_arco_certificado::MateriaArco,upro_pose_curva::{TrajetoAnalitico,PassoPose},
+    upro_guarda_curva::GuardaCurva,upro_geometria::TrechoUpro,
+    malha_snapshot_indice::FonteMaterialUstr,ustr_ocupacao::{caixa_fora_soma,caixa_fora_frusto,OcupacaoCandidata},
+    ustr_morfologia::Extremidade,ustr_material_rede::USTR_FRONTEIRA_INICIAL};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroPeca{Geometria,Tempo,Capacidade,Material}
+#[derive(Clone,Debug)]
+pub enum PecaUniverso{Arco(ArcoUniverso),Reta(RetaUniverso)}
+impl PecaUniverso{
+    pub fn nova(id:u64,upro:u64,ramo:u64,epoca:Instante,prefixo:TrajetoAnalitico,passo:PassoPose)->Result<Self,ErroPeca>{
+        if passo.k0==passo.k1{Ok(Self::Reta(RetaUniverso::novo(id,upro,ramo,epoca,prefixo,passo).map_err(|_|ErroPeca::Geometria)?))}
+        else{Ok(Self::Arco(ArcoUniverso::novo(id,upro,ramo,epoca,prefixo,passo).map_err(|_|ErroPeca::Geometria)?))}
+    }
+    pub fn identidade(&self)->(u64,u64,u64,Instante){match self{Self::Arco(a)=>(a.id,a.upro,a.ramo,a.epoca()),Self::Reta(a)=>(a.id,a.upro,a.ramo,a.epoca())}}
+    pub fn inicio(&self)->Result<Instante,ErroPeca>{match self{Self::Arco(a)=>a.inicio().map_err(|_|ErroPeca::Tempo),Self::Reta(a)=>a.inicio().map_err(|_|ErroPeca::Tempo)}}
+    pub fn fim(&self)->Result<Instante,ErroPeca>{match self{Self::Arco(a)=>a.fim().map_err(|_|ErroPeca::Tempo),Self::Reta(a)=>a.fim().map_err(|_|ErroPeca::Tempo)}}
+    pub fn prefixo(&self)->&TrajetoAnalitico{match self{Self::Arco(a)=>a.prefixo(),Self::Reta(a)=>a.prefixo()}}
+    pub fn trajeto_ao_fim(&self)->Result<TrajetoAnalitico,ErroPeca>{match self{Self::Arco(a)=>a.trajeto_ao_fim().map_err(|_|ErroPeca::Geometria),Self::Reta(a)=>a.trajeto_ao_fim().map_err(|_|ErroPeca::Geometria)}}
+    pub fn certificar(&self,t:Instante,bits:u32)->Result<Option<PrefixoPeca>,ErroPeca>{
+        match self{Self::Arco(a)=>Ok(a.certificar_prefixo(t,bits).map_err(|_|ErroPeca::Geometria)?.map(PrefixoPeca::Arco)),
+            Self::Reta(a)=>Ok(a.certificar_prefixo(t,bits).map_err(|_|ErroPeca::Geometria)?.map(PrefixoPeca::Reta))}
+    }
+    pub fn precede_por_juncao(&self,b:&Self)->Result<bool,ErroPeca>{
+        let (i,u,r,e)=self.identidade();let (j,v,s,f)=b.identidade();
+        Ok(i!=j&&u==v&&r==s&&e==f&&self.fim()?==b.inicio()?&&self.trajeto_ao_fim()?==*b.prefixo())
+    }
+}
+pub enum PrefixoPeca{Arco(PrefixoCurvo),Reta(PrefixoReta)}
+impl PrefixoPeca{
+    pub fn limites(&self)->(Voxel,Voxel){match self{Self::Arco(a)=>a.limites(),Self::Reta(a)=>a.limites()}}
+    pub fn caixa(&self,l:Voxel,h:Voxel,novo:bool)->Result<MateriaArco,ErroPeca>{match self{
+        Self::Arco(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Reta(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria)}}
+    pub fn material_novo(&self,p:Voxel)->Result<MateriaArco,ErroPeca>{self.caixa(p,p,true)}
+}
+fn inter((a,b):(Voxel,Voxel),(c,d):(Voxel,Voxel))->Option<(Voxel,Voxel)>{
+    let l=Voxel::novo(a.x.max(c.x),a.y.max(c.y),a.z.max(c.z));let h=Voxel::novo(b.x.min(d.x),b.y.min(d.y),b.z.min(d.z));
+    if l.x>h.x||l.y>h.y||l.z>h.z{None}else{Some((l,h))}
+}
+fn buscar<F>(a:&PrefixoPeca,lim:(Voxel,Voxel),max:u64,b:F)->Result<(GuardaCurva,u64),ErroPeca>
+where F:Fn(Voxel,Voxel)->Result<MateriaArco,ErroPeca>{
+    use MateriaArco::*;let Some(lim)=inter(lim,a.limites())else{return Ok((GuardaCurva::Livre,0));};
+    let mut pilha=vec![lim];let mut n=0;let mut inc=false;
+    while let Some((l,h))=pilha.pop(){
+        if n>=max{return Ok((GuardaCurva::Indeterminada,n));}n+=1;
+        if b(l,h)?==Fora||a.caixa(l,h,true)?==Fora{continue;}
+        let v=[l.x,l.y,l.z];let z=[h.x,h.y,h.z];let d=std::array::from_fn::<_,3,_>(|i|z[i].abs_diff(v[i]));
+        let m=std::array::from_fn::<_,3,_>(|i|i64::try_from(i128::from(v[i])+i128::from(d[i]/2)).unwrap());
+        let q=Voxel::novo(m[0],m[1],m[2]);let x=a.material_novo(q)?;let y=b(q,q)?;
+        if x==Dentro&&y==Dentro{return Ok((GuardaCurva::Colisao{voxel:q},n));}
+        if l==h{if x!=Fora&&y!=Fora{inc=true;}continue;}
+        let k=(0..3).max_by_key(|&i|d[i]).unwrap();let(mut he,mut ld)=(z,v);he[k]=m[k];ld[k]=m[k]+1;
+        let v=|p:[i64;3]|Voxel::novo(p[0],p[1],p[2]);pilha.push((v(ld),h));pilha.push((l,v(he)));
+    }
+    Ok((if inc{GuardaCurva::Indeterminada}else{GuardaCurva::Livre},n))
+}
+pub fn contra_peca(a:&PecaUniverso,b:&PecaUniverso,t:Instante,bits:u32,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
+    if b.fim()?<=t&&b.precede_por_juncao(a)?{return Ok((GuardaCurva::Livre,0));}
+    let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
+}
+pub fn contra_cilindro(a:&PrefixoPeca,b:TrechoUpro,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
+    let c=b.caixa_material().map_err(|_|ErroPeca::Geometria)?;
+    buscar(a,(c.min(),c.max()),max,|l,h|{
+        if b.caixa_fora(l,h){return Ok(MateriaArco::Fora);}
+        if l==h{return Ok(if b.contem(l).map_err(|_|ErroPeca::Geometria)?{MateriaArco::Dentro}else{MateriaArco::Fora});}
+        Ok(MateriaArco::Refinar)
+    })
+}
+pub fn contra_ustr(a:&PrefixoPeca,m:&impl FonteMaterialUstr,lado:UtrdAuditiva,max:u64)->Result<(GuardaCurva,u64,Option<u64>),ErroPeca>{
+    let lim=a.limites();let(l,h)=lim;
+    if l.x>h.x||l.y>h.y||l.z>h.z{return Ok((GuardaCurva::Livre,0,None));}
+    let r=l.x.abs_diff(h.x).checked_add(l.y.abs_diff(h.y)).and_then(|x|x.checked_add(l.z.abs_diff(h.z))).and_then(|x|i64::try_from(x).ok()).ok_or(ErroPeca::Capacidade)?;
+    let mut n=0;let mut inc=None;
+    let delta=|a:Voxel,b:Voxel|[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)];
+    // L1 cobre toda a caixa; l é só âncora do índice, não pose.
+    for (id,f) in m.formas_relevantes(lado,l,r.max(1)).map_err(|_|ErroPeca::Material)?{
+        let centro=f.centro();
+        let ns=f.prolongamentos().iter().map(|p|match p.extremidade{
+            Extremidade::Livre{ponta}=>delta(centro,ponta).map(|v|2*v),Extremidade::ContatoCandidato{vizinho}=>delta(centro,vizinho)
+        }).collect::<Vec<_>>();
+        let(g,k)=buscar(a,lim,max.saturating_sub(n),|l,h|{
+            if caixa_fora_soma(centro,l,h)&&ns.iter().all(|&v|caixa_fora_frusto(centro,v,l,h)){return Ok(MateriaArco::Fora);}
+            if l!=h{return Ok(MateriaArco::Refinar);}
+            let(s,ps)=f.material(l,USTR_FRONTEIRA_INICIAL).map_err(|_|ErroPeca::Material)?;
+            Ok(if s==OcupacaoCandidata::Dentro||ps.iter().any(|x|x.1==OcupacaoCandidata::Dentro){MateriaArco::Dentro}
+                else if s==OcupacaoCandidata::Indeterminado||ps.iter().any(|x|x.1==OcupacaoCandidata::Indeterminado){MateriaArco::Refinar}
+                else{MateriaArco::Fora})
+        })?;
+        n+=k;
+        match g{GuardaCurva::Colisao{..}=>return Ok((g,n,Some(id))),GuardaCurva::Indeterminada=>inc=Some(id),_=>{}}
+    }
+    Ok((if inc.is_some(){GuardaCurva::Indeterminada}else{GuardaCurva::Livre},n,inc))
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use super::super::{upro_geometria::Espessura,upro_tateamento::EscalaAngular,upro_pose_curva::QuadroCurvo,
+        malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+    #[test]
+    fn s313_pecas_mistas_pose_real(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let q=QuadroCurvo::de_eixos([[0,-1,0],[0,0,-1],[1,0,0]]).unwrap();
+        let p=Voxel::novo(-5576482585,6483410815,-68535427);
+        let epoca=Instante::de_femtossegundos(25245235926194641877);
+        let traj=TrajetoAnalitico::novo(p,esc,e);
+        let a=PecaUniverso::nova(1,1495,0,epoca,traj.clone(),PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        let duplicata=PecaUniverso::nova(4,1495,0,epoca,traj,PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        let f=a.fim().unwrap();
+        let m=a.certificar(f,192).unwrap().unwrap();
+        let w=p.deslocar(0,-1,100000).unwrap();let(l,h)=m.limites();assert!(l.x<=w.x&&w.x<=h.x&&l.y<=w.y&&w.y<=h.y&&l.z<=w.z&&w.z<=h.z);
+        assert_eq!(m.material_novo(w).unwrap(),MateriaArco::Dentro);
+        assert!(!a.precede_por_juncao(&duplicata).unwrap());
+        if let GuardaCurva::Colisao{voxel}=contra_peca(&duplicata,&a,f,128,10000).unwrap().0{
+            assert_eq!(m.material_novo(voxel).unwrap(),MateriaArco::Dentro);
+        }else{panic!("duplicata não pode ser admitida");}
+        let anterior=TrechoUpro::novo(p.deslocar(0,1000000,0).unwrap(),p,e).unwrap();
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let g=contra_ustr(&m,&ix,UtrdAuditiva::Esquerda,100000).unwrap();assert_eq!(g.0,GuardaCurva::Livre);
+        println!("S313 primeira peça mesma matéria real Ustr {:?}",g);
+        for k in [0,1,2]{
+            let b=PecaUniverso::nova(2+k,1495,0,epoca,a.trajeto_ao_fim().unwrap(),PassoPose{quadro:q.clone(),k0:1,k1:k,pm:1}).unwrap();
+            let fim=b.fim().unwrap();assert_eq!(b.inicio().unwrap(),f);
+            assert!(a.precede_por_juncao(&b).unwrap());assert_eq!(contra_peca(&b,&a,fim,128,100).unwrap(),(GuardaCurva::Livre,0));
+            let m=b.certificar(fim,128).unwrap().unwrap();
+            let g=contra_ustr(&m,&ix,UtrdAuditiva::Esquerda,100000).unwrap();
+            let c=contra_cilindro(&m,anterior,100000).unwrap();
+            println!("S313 sonda segundo passo grau={} limites {:?} Ustr {:?} cilindro histórico {:?}",k,m.limites(),g,c);
+            if let GuardaCurva::Colisao{voxel}=g.0{assert_eq!(m.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert!(!ix.material_em(UtrdAuditiva::Esquerda,voxel).unwrap().certos.is_empty());}
+            if let GuardaCurva::Colisao{voxel}=c.0{assert_eq!(m.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert!(anterior.contem(voxel).unwrap());}
+            // diagnóstico de guardas, não seleção posterior por sucesso
+        }
+    }
+}

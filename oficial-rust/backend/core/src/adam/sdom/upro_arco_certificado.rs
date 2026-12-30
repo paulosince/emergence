@@ -200,6 +200,20 @@ impl ArcoMaterialCert{
         }
         Ok((a,b))
     }
+    /// Limites contínuos antes da projeção mundial; só arredondar após a rotação.
+    pub fn envolvente_continua(&self,e:Espessura,apenas_novo:bool)->Result<([Rational;3],[Rational;3]),ErroArcoCert>{
+        let r=crate::medidas::raiz_inteira_teto(e.raio2_pm2());let R=Rational::from(Integer::from(r));
+        if self.vazio&&apenas_novo{return Ok(([1,0,0].map(Rational::from),[0,0,0].map(Rational::from)));}
+        let max_s=self.s0.hi.clone().max(self.se.hi.clone());
+        let max_c=self.c0.hi.clone().max(self.ce.hi.clone());
+        let x=Rational::from(&R*&max_s);let y=Rational::from(&R*&max_c);
+        let mut lo=[-x.clone(),-y.clone(),-R.clone()];
+        if self.s0.lo==0&&self.s0.hi==0&&self.c0.lo==1&&self.c0.hi==1{
+            lo[0]=Rational::from(0);
+        }
+        let hi=[x+self.dx.hi.clone(),y+self.dy.hi.clone(),R];
+        Ok((lo,hi))
+    }
     pub fn caixa_local(&self,lo:[i64;3],hi:[i64;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
         if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroArcoCert::Capacidade);}
         self.caixa_racional(lo.map(Rational::from),hi.map(Rational::from),apenas_novo)
