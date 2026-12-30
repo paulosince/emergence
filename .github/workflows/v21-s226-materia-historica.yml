@@ -1,0 +1,28 @@
+name: V21 S226 matéria de prefixos no tempo
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s226-materia-historica.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s226:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consulta causal e retrospectiva de matéria
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s226
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s226 -- --nocapture | tee evidencias-s226/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s226 -- --nocapture | tee evidencias-s226/debug.log
+          diff <(grep '^S226' evidencias-s226/release.log) <(grep '^S226' evidencias-s226/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s226
+          path: evidencias-s226
