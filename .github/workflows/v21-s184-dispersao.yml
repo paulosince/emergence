@@ -1,0 +1,27 @@
+name: V21 S184 dispersão SPP/SPI
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s184-dispersao.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s184:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir raio e tempo característico exatos e marca independente
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s184
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s184 -- --nocapture | tee evidencias-s184/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s184 -- --nocapture | tee evidencias-s184/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s184
+          path: evidencias-s184
