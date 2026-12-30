@@ -19,9 +19,8 @@ pub struct SaidasUprosCandidatas{por_origem:BTreeMap<OrigemTransdutiva,SaidaUpro
 /// Lattice triangular para empacotamento geométrico de seção, com
 /// distância entre centros >= diâmetro + 1 pm. Esse único pm é
 /// testemunho de separação discreta, não espaçamento biológico.
-fn slots(n:usize)->Result<Vec<(i64,i64)>,ErroSaidaUpro>{
-    if n==0||n>445{return Err(ErroSaidaUpro::Capacidade);}
-    let p=UPRO_DIAMETRO_INICIAL_PM+1;
+fn slots(n:usize,p:i64)->Result<Vec<(i64,i64)>,ErroSaidaUpro>{
+    if n==0||n>445||p<=UPRO_DIAMETRO_INICIAL_PM||p>100_000_000{return Err(ErroSaidaUpro::Capacidade);}
     let meia=p/2;
     let v=i64::try_from(raiz_inteira_teto((i128::from(p)*i128::from(p)-i128::from(meia)*i128::from(meia)) as u128)).map_err(|_|ErroSaidaUpro::Capacidade)?;
     // 2n+1 linhas e colunas são desnecessárias; janela crescente
@@ -53,6 +52,11 @@ fn slots(n:usize)->Result<Vec<(i64,i64)>,ErroSaidaUpro>{
 }
 impl SaidasUprosCandidatas{
     pub fn novo(c:&ConfiguracaoRilCandidata)->Result<Self,ErroSaidaUpro>{
+        Self::novo_com_passos(c,&BTreeMap::new())
+    }
+    /// Passo geométrico candidato por faixa, derivado da separação ao
+    /// longo da trajetória, não de intensidade ou reconhecimento.
+    pub fn novo_com_passos(c:&ConfiguracaoRilCandidata,passos:&BTreeMap<(UtrdAuditiva,u8),i64>)->Result<Self,ErroSaidaUpro>{
         let mut grupos:BTreeMap<(UtrdAuditiva,u8),Vec<_>>=BTreeMap::new();
         for r in c.raizes().iter(){grupos.entry((r.origem.utrd,r.origem.faixa)).or_default().push(r);}
         let mut por_origem=BTreeMap::new();let mut centros=BTreeSet::new();
@@ -61,7 +65,7 @@ impl SaidasUprosCandidatas{
             // cabeça. Ordem inicial dos pontos pela própria projeção
             // espacial, com o restante da posição desempata.
             rs.sort_by_key(|r|(r.local_cabeca.x,r.local_cabeca.z,r.local_cabeca.y));
-            let n=rs.len();let s=slots(n)?;
+            let n=rs.len();let s=slots(n,passos.get(&(lado,faixa)).copied().unwrap_or(UPRO_DIAMETRO_INICIAL_PM+1))?;
             for (r,(x,z))in rs.into_iter().zip(s){
                 let e=c.extremos_potenciais(r.origem).map_err(ErroSaidaUpro::Configuracao)?;
                 if e.porta.utrd!=lado||e.porta.faixa!=faixa{return Err(ErroSaidaUpro::Ausente);}
