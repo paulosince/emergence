@@ -1,0 +1,28 @@
+name: V21 S158 trilhos locais RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s158-trilhos.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s158:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir testemunhos reais e ordem de consulta
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s158
+          V21_MALHA_CONTATOS_TRACE="$PWD/evidencias-s158/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s158 -- --nocapture | tee evidencias-s158/debug.log
+          V21_MALHA_CONTATOS_TRACE="$PWD/evidencias-s158/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s158 -- --nocapture | tee evidencias-s158/release.log
+          cmp evidencias-s158/debug.tsv evidencias-s158/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s158
+          path: evidencias-s158
