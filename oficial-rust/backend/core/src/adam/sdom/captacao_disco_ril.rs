@@ -434,6 +434,25 @@ impl PesquisaCaptacaoInicial{
         }
         Ok(Some(CaptacaoInicialComLimites{emissao:self.emissao,upro:self.upro,recepcoes}))
     }
+    pub(super) fn identidade(&self)->(PacoteDiscoUpro,u64){(self.emissao,self.upro)}
+    /// Limite inferior de qualquer efeito de estação. A pesquisa
+    /// potencial estática é otimista frente à matéria crescente;
+    /// ausência estática integral pode descartar um receptor. Não
+    /// exige trajetória testemunhada para provar só "não antes de".
+    pub(super) fn limite_efeito(&self)->Option<Instante>{
+        let mut minimo=None;
+        for b in &self.buscas{
+            let v=if b.busca.provada{
+                if let Some(w)=b.busca.melhor{w.soma_em}else{continue;}
+            }else{
+                let c=match(b.busca.menor_pendente,b.busca.melhor){
+                    (Some(a),Some(w))=>a.min(w.soma_em),(Some(a),None)=>a,_=>b.inferior
+                };
+                b.inferior.max(c)
+            };
+            minimo=Some(minimo.map_or(v,|a:Instante|a.min(v)));
+        }minimo
+    }
     pub(super) fn buscas(&self)->&[CaptacaoRegionalPendente]{&self.buscas}
     /// A mesma malha material fixa e o mesmo histórico monotônico.
     /// Se alguma possibilidade anterior não foi excluída ou a

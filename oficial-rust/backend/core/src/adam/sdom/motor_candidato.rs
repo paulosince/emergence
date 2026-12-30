@@ -103,7 +103,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo)}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -114,12 +114,15 @@ pub struct MotorCandidato<'a>{
     captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
     terminais_pendentes:Vec<TerminalPendente>,
     horizonte_causal_ativo:bool,
+    limites_pendentes:BTreeMap<Sinal,Instante>,
     registros_estacao: BTreeMap<u64,crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>,
     onda_intervalar:Option<super::ustr_onda_trilhos::OndaDependenteCandidata>,
     proxima_base: u64,
     bases_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,Sinal,PacoteDiscoUpro,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     terminais_intervalares:Vec<TerminalIntervalarPendente>,
     ultimo_intervalar:Option<Instante>,
+    ultimo_lote_intervalar:Vec<crate::adam::pcrt::intervalo_causal::TempoDependente>,
+    refinos_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,crate::adam::pcrt::intervalo_causal::IntervaloInstante,Instante)>,
     registros_intervalares_estacao:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>,
 }
 impl<'a> MotorCandidato<'a>{
@@ -129,7 +132,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,registros_intervalares_estacao:BTreeMap::new(),
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -152,6 +155,16 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado||self.regional.is_none()||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         self.horizonte_causal_ativo=true;Ok(())
     }
+    /// Registrar limite POTENCIAL da pesquisa real ainda pendente.
+    /// Não admite receptor. Na malha fixa e sem Uint, a matéria
+    /// posterior só pode impedir a trajetória, não antecipá-la.
+    pub(super) fn registrar_limite_pendente(&mut self,p:&super::captacao_disco_ril::PesquisaCaptacaoInicial)->Result<(),ErroMotor>{
+        if self.uints.quantidade()!=0||!self.horizonte_causal_ativo{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let (disco,upro)=p.identidade();
+        let q=self.dispersoes_pendentes.iter().find(|x|x.encontro.upro==upro&&x.disco==Some(disco)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if let Some(t)=p.limite_efeito(){let a=self.limites_pendentes.entry(q.sinal).or_insert(t);*a=(*a).max(t);}
+        Ok(())
+    }
     fn provar_horizonte_causal(&self,t:Instante)->Result<HorizonteCausalInicial,ErroMotor>{
         if !self.horizonte_causal_ativo||self.regional.is_none()||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||self.dispersoes_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         // Todo corpo Ustr de superfície externa está ao menos
@@ -168,6 +181,7 @@ impl<'a> MotorCandidato<'a>{
         let mut primeiro=None;
         for p in &self.dispersoes_pendentes{
             let a=p.encontro.instante.somar(d).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            let a=self.limites_pendentes.get(&p.sinal).copied().map_or(a,|b|a.max(b));
             primeiro=Some(primeiro.map_or(a,|x:Instante|x.min(a)));
         }
         let primeiro=primeiro.ok_or(ErroMotor::DispersaoPendente)?;
@@ -208,7 +222,63 @@ impl<'a> MotorCandidato<'a>{
             onda.entrada(base,w.soma,w.ustr,sinal).map_err(ErroMotor::OndaIntervalar)?;
             self.bases_intervalares.push((base,sinal,c.emissao,w));
         }
-        self.proxima_base=n;self.dispersoes_pendentes.retain(|p|p.sinal!=sinal);Ok(())
+        self.proxima_base=n;self.dispersoes_pendentes.retain(|p|p.sinal!=sinal);self.limites_pendentes.remove(&sinal);Ok(())
+    }
+    /// S279: refinar apenas a base cujo efeito ficou indeterminado.
+    /// A prova integral usa a matéria histórica real da MESMA
+    /// emissão. Todos descendentes retêm a mesma base, portanto
+    /// recebem o refino sem fabricar timestamps ou repetir ondas.
+    pub(super) fn refinar_bases_exatas(&mut self,ids:&[crate::adam::pcrt::intervalo_causal::BaseTemporal])->Result<usize,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,IntervaloInstante};
+        use super::captacao_disco_ril::PesquisaCaptacaoInicial;
+        if self.bloqueado||self.uints.quantidade()!=0||self.regional.is_none(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let mut sinais=std::collections::BTreeSet::new();let mut n=0;
+        for &id in ids{
+            let &(_,s,disco,_)=self.bases_intervalares.iter().find(|x|x.0==id).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            let i=o.limites(TempoDependente{base:id,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
+            if i.minimo==i.maximo||!sinais.insert(s){continue;}
+            let Sinal::Ida(ida)=s else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+            let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            let mapa=self.regional.as_ref().unwrap().1.mapa();
+            let p=PesquisaCaptacaoInicial::pesquisar(malha,mapa,disco,ida.upro,(5_000_000,5_000_000)).map_err(ErroMotor::CertificarCaptacao)?;
+            let Some(c)=p.confirmar(malha,mapa,self.instante()).map_err(ErroMotor::CertificarCaptacao)?else{continue;};
+            if c.emissao()!=disco||c.upro()!=ida.upro{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+            let o=self.onda_intervalar.as_mut().unwrap();
+            for &(base,s0,d,w) in &self.bases_intervalares{
+                if s0!=s||d!=disco{continue;}
+                let ex=c.recepcoes().iter().find(|x|x.ustr==w.ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?.soma_em;
+                let atual=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
+                if ex<atual.minimo||ex>atual.maximo{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                if atual.minimo<atual.maximo{
+                    o.refinar(base,IntervaloInstante::novo(ex,ex).map_err(ErroMotor::Intervalo)?).map_err(ErroMotor::OndaIntervalar)?;
+                    self.refinos_intervalares.push((base,atual,ex));n+=1;
+                }
+            }
+        }
+        if !self.ultimo_lote_intervalar.is_empty(){
+            let o=self.onda_intervalar.as_ref().unwrap();let mut max=None;
+            for &t in &self.ultimo_lote_intervalar{
+                let v=o.limites(t).map_err(ErroMotor::OndaIntervalar)?.maximo;
+                max=Some(max.map_or(v,|a:Instante|a.max(v)));
+            }self.ultimo_intervalar=max;
+        }
+        Ok(n)
+    }
+    pub(super) fn bases_para_refinar(&self)->Result<Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::ProximoDependente;
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut b=std::collections::BTreeSet::new();
+        if self.ultimo_intervalar.is_some_and(|a|self.agenda.proximo().is_some_and(|t|t<=a)){
+            for &t in &self.ultimo_lote_intervalar{let i=o.limites(t).map_err(ErroMotor::OndaIntervalar)?;if i.minimo<i.maximo{b.insert(t.base);}}
+        }else{
+            match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
+                ProximoDependente::Refinar(ids)=>b.extend(ids),
+                ProximoDependente::LoteProvado(es)=>for e in es{let i=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;if i.minimo<i.maximo{b.insert(e.tempo.base);}},
+                ProximoDependente::Vazia=>{}
+            }
+        }
+        Ok(b.into_iter().collect())
     }
     /// Oferecer o próximo lote de efeitos físicos dependentes só
     /// quando ele antecede TODOS eventos exatos e efeitos pendentes.
@@ -255,7 +325,7 @@ impl<'a> MotorCandidato<'a>{
             r.push(m);
         }
         self.terminais_intervalares.extend_from_slice(&terminais);
-        self.ultimo_intervalar=Some(self.ultimo_intervalar.map_or(max,|a|a.max(max)));
+        self.ultimo_intervalar=Some(max);self.ultimo_lote_intervalar=lote.iter().map(|e|e.tempo).collect();
         Ok(Some(LoteIntervalar{marcas,terminais}))
     }
     /// S257: admissão somente da captação inicial integralmente
@@ -281,7 +351,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         self.agenda.agendar_lote(futuros).map_err(ErroMotor::Agenda)?;
-        self.captacoes_iniciais.extend(registros);self.dispersoes_pendentes.retain(|p|!vistos.contains(&p.sinal));Ok(())
+        self.captacoes_iniciais.extend(registros);self.dispersoes_pendentes.retain(|p|!vistos.contains(&p.sinal));self.limites_pendentes.retain(|s,_|!vistos.contains(s));Ok(())
     }
     /// Carregar apenas perfis estáticos de hardware, ainda sem Upros.
     /// Não instalar depois de iniciar sessão, nem admitir Utrd sem raiz.
@@ -752,14 +822,14 @@ mod tests{
     fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>){
         use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
         use crate::adam::pcrt::{intervalo_causal::{GruposCorrelacionados,ProximoDependente},grupos_locais::BordaJanelaFonte};
-        let mut pesquisas=BTreeMap::<Sinal,PesquisaCaptacaoInicial>::new();
+        let mut pesquisas=BTreeMap::<Sinal,PesquisaCaptacaoInicial>::new();let mut refinadas_pendentes=std::collections::BTreeSet::<Sinal>::new();
         let(mut exatos,mut estações,mut grupos,mut admitidos)=(0u64,1u64,1u64,1u64);
         for _ in 0..10000{
             for pkt in motor.dispersoes_pendentes().to_vec(){
                 let Some(disco)=pkt.disco else{continue;};
                 if !pesquisas.contains_key(&pkt.sinal){
                     let p=PesquisaCaptacaoInicial::pesquisar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro).unwrap();
-                    pesquisas.insert(pkt.sinal,p);
+                    motor.registrar_limite_pendente(&p).unwrap();pesquisas.insert(pkt.sinal,p);
                 }
                 let c=pesquisas[&pkt.sinal].confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),motor.instante()).unwrap();
                 if let Some(c)=c{
@@ -797,9 +867,24 @@ mod tests{
                         },
                         Err(ErroMotor::RefinoIntervalarPendente)=>{
                             let o=motor.onda_intervalar.as_ref().unwrap();
-                            println!("S278 refino de ordem com próximo exato={:?}, próxima onda={:?}, estações={} SPPs admitidos={}",motor.proximo_instante(),o.proximo(),estações,admitidos);break;
+                            println!("S278 refino de ordem com próximo exato={:?}, próxima onda={:?}, estações={} SPPs admitidos={}",motor.proximo_instante(),o.proximo(),estações,admitidos);
+                            if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=motor.refinar_bases_exatas(&b).unwrap();println!("S279 bases refinadas agora={n}");if n>0{continue;}}
+                            break;
                         },
-                        Err(ErroMotor::DispersaoPendente)=>{println!("S278 dispersão exige prova antes do lote simbólico");break;},
+                        Err(ErroMotor::DispersaoPendente)=>{
+                            println!("S279 dispersões anteriores à onda: {:?}, limites provados={:?}",motor.dispersoes_pendentes(),motor.limites_pendentes);
+                            let t=pesquisas.values().flat_map(|p|p.buscas()).filter_map(|c|c.busca.melhor.map(|w|w.recepcao.quantum_caracteristico)).filter(|&t|t>motor.instante()).min();
+                            if let Some(t)=t{if motor.avancar_inativo_com_prova(t).is_ok(){continue;}}
+                            if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){
+                                let pkt=motor.dispersoes_pendentes().iter().filter(|p|!refinadas_pendentes.contains(&p.sinal)).min_by_key(|p|motor.limites_pendentes.get(&p.sinal).copied().unwrap_or(p.encontro.instante)).copied();
+                                if let Some(pkt)=pkt{if let Some(disco)=pkt.disco{
+                                    refinadas_pendentes.insert(pkt.sinal);
+                                    let p=PesquisaCaptacaoInicial::pesquisar(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro,(5_000_000,5_000_000)).unwrap();
+                                    motor.registrar_limite_pendente(&p).unwrap();pesquisas.insert(pkt.sinal,p);
+                                    println!("S279 refinado limite potencial de {:?}",pkt.sinal);continue;
+                                }}
+                            }break;
+                        },
                         Ok(None)=>break,
                         Err(e)=>panic!("{e:?}"),
                     }
@@ -809,7 +894,8 @@ mod tests{
                     if let Some(t)=t{if motor.avancar_inativo_com_prova(t).is_ok(){continue;}}
                     println!("S278 dispersões não resolvidas={} relógio={:?} próxima agenda={:?}",motor.dispersoes_pendentes().len(),motor.instante(),motor.proximo_instante());break;
                 },
-                Err(ErroMotor::RefinoIntervalarPendente)=>{println!("S278 refino necessário para relógio comum");break;},
+                Err(ErroMotor::RefinoIntervalarPendente)=>{println!("S278 refino necessário para relógio comum");
+                    if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=motor.refinar_bases_exatas(&b).unwrap();println!("S279 bases refinadas agora={n}");if n>0{continue;}}break;},
                 Err(e)=>panic!("{e:?}"),
                 Ok(None)=>break,
             }
