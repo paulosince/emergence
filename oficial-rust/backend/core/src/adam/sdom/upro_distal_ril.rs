@@ -9,7 +9,7 @@ use crate::{Voxel,Duracao,Instante,medidas::{DistanciaEntreVoxels,raiz_inteira_t
 use crate::adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva};
 use super::{corredores_ril::{CorredoresRilCandidatos,CorredorCandidato,ErroCorredor,ProximidadesCorredores},
     saidas_upro_cpro::{SaidasUprosCandidatas,ErroSaidaUpro,AssociacaoSaidas},ril_configuracao::ConfiguracaoRilCandidata,
-    upro_tempo::{atraso_por_quadrados,atrasos_prefixos,AtrasoCertificado,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM,
+    upro_tempo::{atraso_por_quadrados,atrasos_prefixos,AtrasoCertificado,LimitesComprimento,ErroTempoUpro},parametros::UPRO_DIAMETRO_INICIAL_PM,
     separacao_upro::{separar,EnvelopeSegmento,SeparacaoMaterial}};
 const TRONCO:usize=14;
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -39,6 +39,10 @@ fn limite(g:&CorredorCandidato)->Result<LimiteDistal,ErroDistal>{
     Ok(LimiteDistal{inclinacao2_num:num,inclinacao2_den:den,passo_minimo_pm:passo,
         crescimento:atraso_por_quadrados(&q,V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?.duracao,
         conducao:atraso_por_quadrados(&q,V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?.duracao})
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct TemposCproCompleta{
+    pub crescimento:AtrasoCertificado,pub conducao:AtrasoCertificado,
 }
 /// Uma régua temporal estática por faixa, compartilhável apenas
 /// PORQUE as linhas individuais são translações inteiras demonstradas.
@@ -83,6 +87,31 @@ impl GuiasDistaisCandidatas{
         // prova S159 anterior não pode ser reaproveitada sem teste.
         let guias=CorredoresRilCandidatos::ler(bytes,c,&saidas).map_err(ErroDistal::Corredor)?;
         Ok(Self{guias,saidas,limites})
+    }
+    /// Relógios completos de candidatos raiz→fan→distal. Verifica
+    /// identidades e continuidade geométrica. NÃO certifica colisões
+    /// do fan nem instala Upro. O cache partilha só normas verificadas
+    /// das translações distais, não o instante de nascimento.
+    pub fn tempos_cpro_completa(&self,c:&ConfiguracaoRilCandidata,fan:&BTreeMap<OrigemTransdutiva,Vec<Voxel>>)->Result<BTreeMap<OrigemTransdutiva,TemposCproCompleta>,ErroDistal>{
+        if fan.len()!=c.raizes().len(){return Err(ErroDistal::Ausente);}
+        let mut cache=BTreeMap::new();
+        for g in self.guias.iter(){
+            let q=g.pontos[TRONCO..].windows(2).map(|p|DistanciaEntreVoxels::medir(p[0],p[1]).map(|d|d.quadrado_pm2()).ok_or(ErroDistal::Capacidade)).collect::<Result<Vec<_>,_>>()?;
+            cache.insert((g.lado,g.faixa),LimitesComprimento::novo(&q));
+        }
+        let mut ret=BTreeMap::new();
+        for r in c.raizes().iter(){
+            let o=r.origem;let ps=fan.get(&o).ok_or(ErroDistal::Ausente)?;
+            if ps.len()<2||ps[0]!=r.local_cabeca||ps.last()!=Some(&self.ponto(o,0)?){return Err(ErroDistal::Ausente);}
+            let sentido=(i128::from(self.ponto(o,1)?.y)-i128::from(self.ponto(o,0)?.y)).signum();
+            let q=ps.windows(2).map(|p|{
+                if (i128::from(p[1].y)-i128::from(p[0].y)).signum()!=sentido{return Err(ErroDistal::NaoMonotono);}
+                DistanciaEntreVoxels::medir(p[0],p[1]).map(|d|d.quadrado_pm2()).ok_or(ErroDistal::Capacidade)
+            }).collect::<Result<Vec<_>,_>>()?;
+            let l=&cache[&(o.utrd,o.faixa)];
+            ret.insert(o,TemposCproCompleta{crescimento:l.atraso_com(&q,V::CRESCIMENTO_GUIADO_CPRO).map_err(ErroDistal::Tempo)?,
+                conducao:l.atraso_com(&q,V::CONDUCAO_UPRO).map_err(ErroDistal::Tempo)?});
+        }Ok(ret)
     }
     /// Gerar tabelas offline (ou uma vez para bancada candidata),
     /// guardar separadamente do relógio de cada unidade.
@@ -148,6 +177,31 @@ impl GuiasDistaisCandidatas{
 mod tests{
     use super::*;
     use super::super::ril_configuracao::carregar_fixture;
+    #[test]
+    fn s170_cache_de_comprimento_completa_sem_soma_de_tetos(){
+        let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
+        let c=carregar_fixture();let g=GuiasDistaisCandidatas::novo_com_associacao(&c,&std::fs::read(path).unwrap(),AssociacaoSaidas::CustoQuadratico).unwrap();
+        let fan=c.raizes().iter().map(|r|(r.origem,vec![r.local_cabeca,g.ponto(r.origem,0).unwrap()])).collect::<BTreeMap<_,_>>();
+        let tempos=g.tempos_cpro_completa(&c,&fan).unwrap();
+        let mut comparados=0;let mut ajustes=0;let mut tr=String::new();use std::fmt::Write;
+        for p in g.guias.iter(){
+            let distal=p.pontos[TRONCO..].windows(2).map(|v|DistanciaEntreVoxels::medir(v[0],v[1]).unwrap().quadrado_pm2()).collect::<Vec<_>>();
+            for (o,f) in fan.range(OrigemTransdutiva{utrd:p.lado,faixa:p.faixa,ponto:0}..=OrigemTransdutiva{utrd:p.lado,faixa:p.faixa,ponto:u32::MAX}){
+                let mut todos=f.windows(2).map(|v|DistanciaEntreVoxels::medir(v[0],v[1]).unwrap().quadrado_pm2()).collect::<Vec<_>>();
+                todos.extend_from_slice(&distal);
+                let a=atraso_por_quadrados(&todos,V::CRESCIMENTO_GUIADO_CPRO).unwrap();let b=atraso_por_quadrados(&todos,V::CONDUCAO_UPRO).unwrap();
+                assert_eq!(tempos[o],TemposCproCompleta{crescimento:a,conducao:b});
+                let fan_t=atraso_por_quadrados(&todos[..f.len()-1],V::CONDUCAO_UPRO).unwrap().duracao.femtossegundos();
+                let distal_t=g.limite(*o).unwrap().conducao.femtossegundos();
+                if fan_t+distal_t!=b.duracao.femtossegundos(){ajustes+=1;}
+                writeln!(tr,"{:?}\t{}\t{}\t{}\t{}",o.utrd,o.faixa,o.ponto,a.duracao.femtossegundos(),b.duracao.femtossegundos()).unwrap();
+                comparados+=2;
+            }
+        }
+        assert_eq!(comparados,86924);
+        println!("S170 relógios completos comparados={} somar_tetos_erraria={} (fan reto ainda candidato, sem material)",comparados,ajustes);
+        if let Ok(p)=std::env::var("V21_GUIAS_RIL_TRACE"){std::fs::write(p,tr).unwrap();}
+    }
     #[test]
     fn s166_perfis_cumulativos_equivalentes_e_identidade_preservada(){
         let Ok(path)=std::env::var("V21_GUIAS_RIL_BIN")else{return;};
