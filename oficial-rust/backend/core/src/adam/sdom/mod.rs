@@ -106,3 +106,6 @@ pub mod ril_campo;
 pub mod ril_configuracao;
 /// S151: semeadura candidata de suporte Ustr no volume físico.
 pub mod sementes_ril;
+
+/// S152: saídas potenciais individuais no corredor Cpro.
+pub mod saidas_upro_cpro;
