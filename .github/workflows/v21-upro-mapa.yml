@@ -1,0 +1,29 @@
+name: V21 S127 mapa candidato Upro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-upro-mapa.yml','oficial-rust/backend/core/src/adam/sdom/upro_mapa_candidato.rs']
+permissions:
+  contents: read
+jobs:
+  s127:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s127
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s127/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s127/release.log
+          grep '^S127 ' evidencias-s127/debug.log > evidencias-s127/debug.tsv
+          grep '^S127 ' evidencias-s127/release.log > evidencias-s127/release.tsv
+          cmp evidencias-s127/debug.tsv evidencias-s127/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s127
+          path: evidencias-s127
