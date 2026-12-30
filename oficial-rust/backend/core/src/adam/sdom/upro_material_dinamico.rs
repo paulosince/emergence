@@ -124,13 +124,16 @@ mod tests{
         let passo=|a:Voxel,v:[i64;3],k:i64|a.deslocar(v[0]*k,v[1]*k,v[2]*k).unwrap();
         for &s in &ds{for &t in &ds{for x in -2..=2{for y in -2..=2{for z in -2..=2{
             let c=Voxel::novo(x,y,z);let b=passo(p,s,3);let d=passo(c,t,3);
-            let antes=(0..=3).map(|k|passo(c,t,k)).collect::<std::collections::BTreeSet<_>>();
+            let antes=(0..=3).map(|k|passo(c,t,k)).collect::<Vec<_>>();
             let ref1=(1..=3).find(|&k|antes.contains(&passo(p,s,k))).map(|k|k as u64);
             assert_eq!(primeiro_centro_comum(p,b,c,d).unwrap(),ref1);n+=1;
         }}}}}
         let a=Voxel::novo(-5576541872,6483309390,-68577565);let b=Voxel::novo(-5576541872,6483309391,-68577564);
         assert_eq!(primeiro_centro_comum(b,a,a,b).unwrap(),Some(1));
         assert_eq!(primeiro_centro_comum(a,b,b,a).unwrap(),Some(1));
+        let aa=Voxel::novo(-6034761147,6479171294,25553485);let bb=Voxel::novo(-6034761146,6479171295,25553485);
+        assert_eq!(primeiro_centro_comum(bb,aa,aa,bb).unwrap(),Some(1));
+        assert_eq!(primeiro_centro_comum(aa,bb,bb,aa).unwrap(),Some(1));
         let novo=a.deslocar(1,0,0).unwrap();
         assert_eq!(primeiro_centro_comum(a,novo,b,a).unwrap(),None);
         println!("S295 {} cruzamentos de centros íntegros contra enumeração, ida/volta real detectada, junção nova não bloqueada",n);

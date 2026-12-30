@@ -36,3 +36,5 @@ jobs:
 # Reexecução após corrigir lifetime no leitor estático.
 
 # Tipar explicitamente o vetor 3D do limite S250.
+
+# Reexecução: Voxel suporta igualdade, não Ord; oráculo linear de quatro centros.
