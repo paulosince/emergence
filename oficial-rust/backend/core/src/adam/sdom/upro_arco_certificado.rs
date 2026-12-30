@@ -4,7 +4,7 @@
 //! MPFR só certifica limites; não publica coordenada arredondada.
 //! A posição analítica é auxiliar geométrica, matéria são voxels
 //! inteiros. Ainda não é guarda volumétrica nem deslocamento real.
-use rug::{Assign,Float,Rational,float::Round};
+use rug::{Assign,Float,Integer,Rational,float::Round};
 use super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura};
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum ErroArcoCert{Angulo,Precisao,Capacidade}

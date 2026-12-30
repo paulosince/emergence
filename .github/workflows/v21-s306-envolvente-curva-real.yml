@@ -37,3 +37,5 @@ jobs:
           path: evidencias-s306
 
 # Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+# Reexecução após importar inteiro exato da representação racional.
