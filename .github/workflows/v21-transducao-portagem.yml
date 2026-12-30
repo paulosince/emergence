@@ -1,0 +1,41 @@
+name: V21 S131 portagem da borda V18
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-transducao-portagem.yml','oficial-rust/backend/core/src/adam/transducao/motor_v18.rs','oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py']
+permissions:
+  contents: read
+jobs:
+  s131:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Ambiente da referência V18
+        run: python -m pip install numpy==1.26.4 scipy==1.12.0 numba==0.59.1
+      - name: Exporta referência original e instrumentada
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s131
+          python oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py evidencias-s131 | tee evidencias-s131/python.log
+      - name: Compare Rust debug e release evento por evento
+        run: |
+          set -uo pipefail
+          V18_BORDA_REFERENCIA="$PWD/evidencias-s131/referencia.bin" V18_BORDA_TRACE="$PWD/evidencias-s131/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml referencia_v18_emissoes_pre_e_pos -- --nocapture 2>&1 | tee evidencias-s131/debug.log
+          d=${PIPESTATUS[0]}
+          V18_BORDA_REFERENCIA="$PWD/evidencias-s131/referencia.bin" V18_BORDA_TRACE="$PWD/evidencias-s131/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml referencia_v18_emissoes_pre_e_pos -- --nocapture 2>&1 | tee evidencias-s131/release.log
+          r=${PIPESTATUS[0]}
+          cmp evidencias-s131/debug.tsv evidencias-s131/release.tsv
+          c=$?
+          echo "debug=$d release=$r traces=$c"
+          test "$d" -eq 0 && test "$r" -eq 0 && test "$c" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s131
+          path: evidencias-s131
