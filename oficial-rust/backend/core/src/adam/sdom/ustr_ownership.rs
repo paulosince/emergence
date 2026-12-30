@@ -14,6 +14,8 @@ pub enum AtribuicaoOwnership{
     Atribuido(Ownership),JaAtribuido(Ownership),SemTerritorio,
     Fronteira(Vec<u64>),SomaCruzaFronteira,CapacidadeEsgotada{ustr:u64},
 }
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub enum PropostaOwnership{Nova(Ownership),Existente(Ownership),Recusada(AtribuicaoOwnership)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroOwnership{ForaDeOrdem,IdentidadeOuPosicaoIncompativel,UintAusente}
 pub struct RegistroOwnershipCandidato<'a>{
@@ -30,25 +32,32 @@ impl<'a> RegistroOwnershipCandidato<'a>{
     /// pelo chamador da futura operação causal de nascimento; neste modelo
     /// auditável são fixtures de registro. A consulta territorial sozinha
     /// não gera essa identidade nem comprova que seu soma caiba fisicamente.
-    pub fn atribuir(&mut self,uint:u64,centro:Voxel,agora:Instante)->Result<AtribuicaoOwnership,ErroOwnership>{
+    pub fn preparar(&self,uint:u64,centro:Voxel,agora:Instante)->Result<PropostaOwnership,ErroOwnership>{
         use AtribuicaoOwnership::*;
         if self.ultimo.is_some_and(|x|agora<x){return Err(ErroOwnership::ForaDeOrdem);}
         if let Some(w)=self.owners.get(&uint).copied(){
             if w.centro!=centro{return Err(ErroOwnership::IdentidadeOuPosicaoIncompativel);}
-            self.ultimo=Some(agora);return Ok(JaAtribuido(w));
+            return Ok(PropostaOwnership::Existente(w));
         }
-        let r=match self.territorio.consultar(centro){
-            ConsultaTerritorio::Lacuna=>SemTerritorio,
-            ConsultaTerritorio::Fronteira{ustrs}=>Fronteira(ustrs),
+        let p=match self.territorio.consultar(centro){
+            ConsultaTerritorio::Lacuna=>PropostaOwnership::Recusada(SemTerritorio),
+            ConsultaTerritorio::Fronteira{ustrs}=>PropostaOwnership::Recusada(Fronteira(ustrs)),
             ConsultaTerritorio::CobertoUnico{ustr,soma_uint_integral}=>{
-                if self.regra==RegraOwnership::SomaIntegral&&!soma_uint_integral{SomaCruzaFronteira}
-                else if self.quantidade(ustr)>=USTR_MAX_UINTS as usize{CapacidadeEsgotada{ustr}}
-                else{
-                    let o=Ownership{uint,centro,ustr,desde:agora};
-                    self.owners.insert(uint,o);self.uints.entry(ustr).or_default().insert(uint);
-                    Atribuido(o)
-                }
+                if self.regra==RegraOwnership::SomaIntegral&&!soma_uint_integral{PropostaOwnership::Recusada(SomaCruzaFronteira)}
+                else if self.quantidade(ustr)>=USTR_MAX_UINTS as usize{PropostaOwnership::Recusada(CapacidadeEsgotada{ustr})}
+                else{PropostaOwnership::Nova(Ownership{uint,centro,ustr,desde:agora})}
             },
+        };
+        Ok(p)
+    }
+    pub fn atribuir(&mut self,uint:u64,centro:Voxel,agora:Instante)->Result<AtribuicaoOwnership,ErroOwnership>{
+        use AtribuicaoOwnership::*;
+        let r=match self.preparar(uint,centro,agora)?{
+            PropostaOwnership::Nova(w)=>{
+                self.owners.insert(uint,w);self.uints.entry(w.ustr).or_default().insert(uint);Atribuido(w)
+            },
+            PropostaOwnership::Existente(w)=>JaAtribuido(w),
+            PropostaOwnership::Recusada(r)=>r,
         };
         self.ultimo=Some(agora);Ok(r)
     }
