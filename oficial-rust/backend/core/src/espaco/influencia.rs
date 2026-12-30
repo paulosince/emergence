@@ -57,6 +57,8 @@ impl VelocidadeLimite {
     pub const SINAL_USTR: Self = Self { num: 3, den: 50_000_000 };
     /// S-74, condução pela Upro: 0,37 m/s = 37 / 100.000 pm/fs.
     pub const CONDUCAO_UPRO: Self = Self { num: 37, den: 100_000 };
+    /// Razão exata para outros consumidores de réguas/relógios; não é um trajeto.
+    pub const fn razao_pm_fs(self)->(u64,u64){(self.num,self.den)}
 
     /// Piso da distância possível em coordenadas inteiras. Quociente+resto
     /// evitam o produto dt*num onde seu intermediário não caberia em u128.
