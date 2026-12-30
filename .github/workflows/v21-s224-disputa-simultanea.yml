@@ -1,0 +1,28 @@
+name: V21 S224 ocupação anterior versus simultânea
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s224-disputa-simultanea.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s224:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Separar matéria prévia de disputa simultânea
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s224
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s224 -- --nocapture | tee evidencias-s224/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s224 -- --nocapture | tee evidencias-s224/debug.log
+          diff <(grep '^S224' evidencias-s224/release.log) <(grep '^S224' evidencias-s224/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s224
+          path: evidencias-s224
