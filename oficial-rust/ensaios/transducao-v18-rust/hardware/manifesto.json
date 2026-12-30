@@ -1,0 +1,22 @@
+{
+  "origem_run": 52762757794,
+  "origem_artefato": 18246420858,
+  "origem_commit": "83619bd7ecbec50161229c44ae77ef37a4845ff2",
+  "criterio": "primeiro run com exporta\u00e7\u00e3o corrigida; n\u00e3o selecionado por resultado de equival\u00eancia",
+  "hardware": {
+    "hardware-borda.bin": "6dbe24ee288ede8c2e9bc55411c62e322e7fc803e326f0d8413016c74ef37c79",
+    "hardware-coclea.bin": "9b9f315a0324a9364b992131c191c806e4e47014e95437fb1cef5bc97e267247",
+    "pressao-fixture.bin": "e0919105e0217dec8cced93c351c7879f553472cdb19aa5ac8544fc860c7edf4"
+  },
+  "referencia": {
+    "motor.py": "c95ab4970ec0da5eea78a0be35fa020fba3048e40d081d625741b053439b98ce",
+    "coclea.py": "8a20b0c994b56866ed688f21103830f356c567914364fc204f4c4bbb92040c6d",
+    "pontos.py": "03dd8a0944d87852362f1af21197ab43a2ecc31b557352f6eeadd511ab153be7",
+    "cena.py": "186773e2f7a73c48e280b261b4bf5b891160fb562cf8675242f064a1303bf18e",
+    "calibracao.json": "59314e89d2556952e26436ea018f61099d020bb81ccdcf48d8517cf82ba46393"
+  },
+  "versoes_exportador": {
+    "numpy": "1.26.4"
+  },
+  "escopo": "dados fixos candidatos para repetibilidade, n\u00e3o conclus\u00e3o V21"
+}
