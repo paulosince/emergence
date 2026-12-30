@@ -157,3 +157,6 @@ pub mod malha_snapshot_ril;
 
 /// S188: guarda de crescimento local da Upro contra matéria Ustr.
 pub mod upro_crescimento_local_ril;
+
+/// S189: continuidade de toda superfície receptora ao centro do soma.
+pub mod ustr_captacao_material;
