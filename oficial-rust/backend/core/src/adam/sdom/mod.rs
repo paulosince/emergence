@@ -142,3 +142,6 @@ pub mod cpro_hardware_candidato;
 
 /// S177: primeira fronteira geométrica após saída da Cpro.
 pub mod aproximacao_nucleo_ril;
+
+/// S179: relógio da aproximação pós-Cpro e encontro com ponta discreta.
+pub mod aproximacao_tempo;
