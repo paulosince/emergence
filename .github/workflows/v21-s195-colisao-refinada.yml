@@ -1,0 +1,28 @@
+name: V21 S195 refinamento de colisão local
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s195-colisao-refinada.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s195:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refina matéria nas raias sem desvio
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s195
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s195 -- --nocapture | tee evidencias-s195/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s195 -- --nocapture | tee evidencias-s195/debug.log
+          diff <(grep '^S195' evidencias-s195/release.log) <(grep '^S195' evidencias-s195/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s195
+          path: evidencias-s195
