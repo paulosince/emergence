@@ -6,3 +6,11 @@ publish = false
 
 [lib]
 path = "src/lib.rs"
+
+# S136: backend de cálculo de referência, não dependência do Sdom.
+# MPFR efetua arredondamento dirigido; GMP representa racionais exatos.
+[features]
+certificacao-numerica = ["dep:rug"]
+
+[dependencies]
+rug = { version = "=1.27.0", default-features = false, features = ["float", "rational", "integer"], optional = true }
