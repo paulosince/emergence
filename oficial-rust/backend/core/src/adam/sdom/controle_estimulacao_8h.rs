@@ -61,6 +61,7 @@ mod tests{
         let ids=c.raizes().iter().enumerate().map(|(i,r)|(r.origem,i as u64)).collect::<BTreeMap<_,_>>();
         let (mut pontas,mut barreiras,mut indeterminadas,mut sem_saida,mut caixas,mut pacotes,mut cap,mut acessos)=(0,0,0,0,0,0,0,0);
         let mut catalogo=CatalogoSinais::novo();
+        let mut captacoes=Vec::new();
         // S213: recorte diagnóstico pré-declarado dos primeiros casos
         // impedidos em ordem de origem; orçamento não é regra física.
         let contornos_limite=std::env::var("V21_CONTORNOS_DIAGNOSTICO").ok().and_then(|x|x.parse::<usize>().ok()).unwrap_or(0);
@@ -116,8 +117,70 @@ mod tests{
             cap+=r.testemunhos.len();
             for r in r.testemunhos{
                 assert_eq!(r.recepcao.pacote,pacote);
-                if matches!(certificar_direto(&ix,o.utrd,face,r.recepcao.receptor,&[tubo]).unwrap(),AcessoExtracelular::DiretoCertificado{..}){acessos+=1;}
+                if matches!(certificar_direto(&ix,o.utrd,face,r.recepcao.receptor,&[tubo]).unwrap(),AcessoExtracelular::DiretoCertificado{..}){acessos+=1;if std::env::var_os("V21_TRACAR_REVEZAMENTO").is_some(){captacoes.push((r,sinal,o.utrd));}}
             }
+        }
+        if std::env::var_os("V21_TRACAR_REVEZAMENTO").is_some(){
+            use super::super::{ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::{ProcessadorUstrCandidato,RegraTempo,Evento},
+                ustr_encaminhamento::Recepcao};
+            use crate::{tempo::agenda::Agenda,adam::pcrt::grupos_locais::{Localidade,RegistroPcrtLocal,BordaJanelaFonte}};
+            let mut proc=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(ix.snapshot().clone(),RegraTempo::TetoGeometricoDiretoFs));
+            let mut agenda=Agenda::nova();let mut recebido=std::collections::BTreeSet::new();
+            let mut locais=BTreeMap::<(u64,u8,[i64;3]),RegistroPcrtLocal>::new();
+            let mut espera=Vec::new();
+            for (r,s,lado) in &captacoes{
+                let p=r.recepcao.receptor.corpo;let t=r.recepcao.quantum_caracteristico;
+                assert_eq!(catalogo.dados(*s).unwrap().fonte,r.recepcao.pacote.marca_fonte);
+                let e=Evento::EntradaSuperficie{ustr:r.ustr,x:p.x,y:p.y,z:p.z,parte:r.parte,s:*s};
+                agenda.agendar(t,e).unwrap();
+                espera.push((r.ustr,*s,t.somar(r.caminho.atraso).unwrap(),*lado));
+            }
+            let mut revezadas=0;let mut grupos=0;let mut estimativas_compativeis=0;let mut primeira=None;
+            let horizonte=espera.iter().map(|x|x.2).min().and_then(|t|t.somar(Duracao::de_femtossegundos(3_000_000_000_000_000)));
+            let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+            while let Some(fim)=horizonte{
+                let Some(t)=agenda.proximo()else{break;};if t>fim{break;}
+                let l=agenda.abrir_proximo().unwrap().unwrap();let prep=proc.preparar(l.instante,l.eventos).unwrap();
+                for &(d,e) in prep.futuros(){agenda.agendar(d,e).unwrap();}
+                agenda.fechar().unwrap();
+                for r in proc.confirmar(prep).unwrap(){
+                    if r.encaminhar==Some(Recepcao::Encaminhar){
+                        let Evento::ChegadaEstacao{ustr,s}=r.evento else{panic!()};
+                        if primeira.is_none(){primeira=Some((ustr,s,r.tempo));}
+                        recebido.insert((ustr,s,r.tempo));
+                    }
+                    if let Some(req)=r.dispersao{
+                        // Apenas face candidata de um voxel terminal
+                        // real na malha estática. Não provar ausência
+                        // de todas as Upros que crescem nesse instante.
+                        let p=req.voxel_referencia;let corpo=ix.material_local(p).unwrap();
+                        assert!(corpo.unico().is_some_and(|v|v.unidade==req.fonte.ustr&&v.prolongamentos.contains(&req.fonte.prolongamento)));
+                        let id=(*catalogo.dados(req.sinal).as_ref().unwrap());
+                        let OrigemTransdutiva{utrd:lado,..}=match id.id.origem{crate::adam::pcrt::grupos_locais::OrigemPcrt::Utrd(o)=>o,_=>panic!()};
+                        let mut face=None;
+                        for (x,y,z) in [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]{
+                            let ext=p.deslocar(x,y,z).unwrap();let e=ix.material_local(ext).unwrap();
+                            if e.certos.is_empty()&&e.indeterminados.is_empty(){face=Some(FaceMaterial::nova(p,ext).unwrap());break;}
+                        }
+                        if let Some(face)=face{
+                            let pacote=catalogo.pacote_de_revezamento(req,RegiaoFuncional(1),face).unwrap();
+                            assert_eq!((pacote.marca_fonte,pacote.magnitude),(id.fonte,id.magnitude));
+                            revezadas+=1;
+                            // Sonda de marca local relativa a este
+                            // revezamento estático, não recepção Uint.
+                            let loc=Localidade::Ustr{id:req.fonte.ustr,ponta:req.fonte.prolongamento,voxel:p};
+                            let k=(req.fonte.ustr,req.fonte.prolongamento,[p.x,p.y,p.z]);
+                            let st=locais.entry(k).or_insert_with(||RegistroPcrtLocal::novo(loc));
+                            let marca=catalogo.marca_local(req.sinal,RegiaoFuncional(1),r.tempo).unwrap();
+                            st.receber_lote(loc,r.tempo,&[marca]).unwrap();
+                            let gs=crate::adam::pcrt::ril_marcas_locais::projetar_grupos_locais(st,r.tempo,BordaJanelaFonte::AteLimite,c.campo(lado),&esc).unwrap();
+                            grupos+=gs.len();estimativas_compativeis+=gs.iter().filter(|g|!g.relacoes_compativeis.is_empty()).count();
+                        }
+                    }
+                }
+            }
+            for (ustr,s,t,_) in espera{assert!(recebido.iter().any(|(u,q,v)|*u==ustr&&*q==s&&*v<=t));}
+            println!("S221 captacoes_diretas_instrumentais={} primeira_estacao={:?} revezamentos={} propostas_de_reliberacao={} grupos_locais={} compatibilidades_ril={} (observação 3s; sem outra matéria móvel, sem Uint)",captacoes.len(),primeira,recebido.len(),revezadas,grupos,estimativas_compativeis);
         }
         assert_eq!(pontas+barreiras+indeterminadas+sem_saida,primeiras.len());
         println!("S207 eventos primeira={} silêncio={} reapresentacao={} Upros_nascidas={} coorte={} reapresentadas={} pontas_axiais_guardadas={} barreiras={} indeterminadas={} antes_saida={} pacotes_controle={} testemunhos_captacao={} acesso_direto={} caixas={} (sem entrega efetiva, outras Upros móveis e Uint não incluídas)",n0,ns,n1,estado.quantidade(),coorte.len(),primeiras.len(),pontas,barreiras,indeterminadas,sem_saida,pacotes,cap,acessos,caixas);
