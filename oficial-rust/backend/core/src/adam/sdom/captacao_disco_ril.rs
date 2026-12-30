@@ -159,14 +159,37 @@ pub fn sementes_radiais(m:&MalhaRegionalIndexada,em:PacoteDiscoUpro,f:&FormaUstr
 /// esparsos. Se o orçamento não resolve o limite inferior, manter
 /// a pendência no relógio, não afirmar que o receptor não recebe.
 pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial])->Result<BuscaReceptor,ErroBuscaReceptor>{
+    buscar_receptores(m,emissao,id,upros,max_caixas,max_fonte,sementes,None)
+}
+/// S254: se a superfície do soma já foi pesquisada integralmente,
+/// resta EXCLUSIVAMENTE região de prolongamento fora da esfera.
+/// O testemunho do soma é limite superior; testar se qualquer
+/// outra parte exposta chega antes, sem confundir soma com Ustr toda.
+pub fn verificar_prolongamentos(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,soma:BuscaReceptor)->Result<BuscaReceptor,ErroBuscaReceptor>{
+    if !soma.provada||!soma.melhor.is_some_and(|w|w.ustr==id&&matches!(w.caminho.parte,SuperficieUstr::Soma)){return Err(ErroBuscaReceptor::Capacidade);}
+    buscar_receptores(m,emissao,id,upros,max_caixas,max_fonte,&[],soma.melhor)
+}
+fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial],soma_provada:Option<ReceptorPotencial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
-    let limite_global=limite_global_soma(emissao,soma)?;
+    let raio=i128::from(super::parametros::USTR_DIAMETRO_PM/2);
+    let r2=(raio*raio) as u128;let somente_prolong=soma_provada.is_some();
+    let limite_global=if somente_prolong{
+        let c=Caixa::nova(soma,soma).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+        let d2=limite_disco(emissao,c)?;let teto=raiz_inteira_teto(d2);let d0=teto-u128::from(teto*teto>d2);
+        emissao.liberado.somar(limite_triangulo(d0,raio as u128)?).ok_or(ErroBuscaReceptor::Capacidade)?
+    }else{limite_global_soma(emissao,soma)?};
     let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
     let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
     let (l,h)=(xyz(busca.min()),xyz(busca.max()));let s=xyz(soma);
     let ns=f.prolongamentos().iter().map(|p|match p.extremidade{Extremidade::Livre{ponta}=>d(soma,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>d(soma,vizinho)}).collect::<Vec<_>>();
     let chave=|face:usize,l:[i64;3],h:[i64;3]|->Result<Option<(Instante,[i64;3])>,ErroBuscaReceptor>{
-        if caixa_fora_soma(soma,v(l),v(h))&&ns.iter().all(|&n|caixa_fora_frusto(soma,n,v(l),v(h))){return Ok(None);}
+        let sem_frusto=ns.iter().all(|&n|caixa_fora_frusto(soma,n,v(l),v(h)));
+        if somente_prolong{
+            if sem_frusto{return Ok(None);}
+            let (dl,dh)=(d(soma,v(l)),d(soma,v(h)));
+            let maxr=(0..3).map(|i|dl[i].unsigned_abs().max(dh[i].unsigned_abs()).pow(2)).sum::<u128>();
+            if maxr<=r2{return Ok(None);}
+        }else if caixa_fora_soma(soma,v(l),v(h))&&sem_frusto{return Ok(None);}
         let ex=FACES[face];let ext=|p:[i64;3]|v(p).deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade);
         let cx=Caixa::nova(ext(l)?,ext(h)?).map_err(|_|ErroBuscaReceptor::Capacidade)?;
         if exterior_todo_material(&f,cx.min(),cx.max())?{return Ok(None);}
@@ -179,12 +202,12 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
         let dx=ex.into_iter().enumerate().map(|(i,x)|if x>0{i128::from(h[i])-i128::from(s[i])}else if x<0{i128::from(s[i])-i128::from(l[i])}else{0}).sum::<i128>();
         let rr=i128::from(super::parametros::USTR_DIAMETRO_PM/2);
         let lower=(rr*rr-2*dx).max(0) as u128;
-        let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower);
+        let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower).max(if somente_prolong{r2+1}else{0});
         let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
         let t=emissao.liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
         Ok(Some((t.max(limite_global),q)))
     };
-    let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(None::<ReceptorPotencial>,None::<Instante>,0);
+    let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(soma_provada,None::<Instante>,0);
     for &q in sementes{
         let (x,_)=avaliar_face(m,emissao,&f,id,q.corpo,q,upros,max_fonte)?;
         if let Some(x)=x{if melhor.is_none_or(|m|x.soma_em<m.soma_em){melhor=Some(x);}}
@@ -195,7 +218,7 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
         if caixas>=max_caixas{pendente=Some(pendente.map_or(t,|p|p.min(t)));break;}caixas+=1;
         let p=v(q);let ex=FACES[dir];let ext=p.deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
         let face=FaceMaterial::nova(p,ext).map_err(ErroBuscaReceptor::Dispersao)?;
-        let(x,inc)=avaliar_face(m,emissao,&f,id,p,face,upros,max_fonte)?;
+        let(x,inc)=if !somente_prolong||l==h{avaliar_face(m,emissao,&f,id,p,face,upros,max_fonte)?}else{(None,false)};
         if let Some(x)=x{
             if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}
             if x.soma_em==t{continue;}
@@ -393,13 +416,20 @@ mod tests{
                 println!("S245 Ustr={} {} sementes radiais, ainda sem eleger mínimo",id,novas.len());
                 seed.extend(novas);
             }
+            let mut soma_exata=None;
             if std::env::var_os("V21_BUSCA_SOMA_2D").is_some(){
                 let limite=std::env::var("V21_BUDGET_SUPERFICIE").ok().and_then(|v|v.parse::<u64>().ok()).unwrap_or(100000);
                 let s=buscar_superficie_soma(&m,disco,id,&[tubo],limite,100000,&seed).unwrap();
                 println!("S239 Ustr={} busca_soma_2D melhor={:?} provada={} caixas={} pendente={:?}",id,s.melhor.map(|x|x.soma_em.femtossegundos()),s.provada,s.caixas,s.menor_pendente);
-                if let Some(x)=s.melhor{seed.push(x.recepcao.receptor);}
+                if let Some(x)=s.melhor{seed.push(x.recepcao.receptor);if s.provada&&matches!(x.caminho.parte,SuperficieUstr::Soma){soma_exata=Some(s);}}
             }
-            let r=buscar_soma(&m,disco,id,&[tubo],5000,100000,&seed).unwrap();ns+=1;
+            let r=if std::env::var_os("V21_PROVAR_PROLONGAMENTOS").is_some(){
+                if let Some(soma)=soma_exata{
+                    let r=verificar_prolongamentos(&m,disco,id,&[tubo],5_000_000,100000,soma).unwrap();
+                    println!("S254 Ustr={} superfície integral? {} caixas={} instante={:?} pendente={:?}",id,r.provada,r.caixas,r.melhor.map(|x|x.soma_em.femtossegundos()),r.menor_pendente);
+                    r
+                }else{buscar_soma(&m,disco,id,&[tubo],5000,100000,&seed).unwrap()}
+            }else{buscar_soma(&m,disco,id,&[tubo],5000,100000,&seed).unwrap()};ns+=1;
             let limite=limite_global_soma(disco,m.snapshot().forma(id).unwrap().centro()).unwrap();
             println!("S243 Ustr={} limite_global_fs={}",id,limite.femtossegundos());
             if let Some(x)=r.melhor{assert!(limite<=x.soma_em);}
