@@ -190,3 +190,6 @@ pub mod upro_conflito_tempo;
 
 /// S207: controle de estímulo real após crescimento e captação candidata.
 #[cfg(test)] mod controle_estimulacao_8h;
+
+/// S208: onda candidata por trilhos estáticos, efeitos preservados.
+pub mod ustr_onda_trilhos;
