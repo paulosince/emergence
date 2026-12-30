@@ -5,7 +5,7 @@
 //! Mínimo abaixo é relativo a UM ponto receptor exterior fornecido,
 //! não afirma que toda a superfície receptora foi analisada.
 use std::{cmp::Reverse,collections::BinaryHeap};
-use crate::{Voxel,medidas::raiz_inteira_teto};
+use crate::{Voxel,medidas::{raiz_inteira_teto,proximo_plano_primitivo}};
 use crate::adam::sdom::upro_avanco_tempo::DirecaoLocal;
 use super::dispersao::{FaceMaterial,ErroDispersao};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -38,28 +38,6 @@ impl DiscoTerminal{
         Ok((e.map(|x|-x),e))
     }
 }
-/// Minimizador inteiro exato de ||x-alvo||² dentro da caixa e plano
-/// n·x=0, para normal primitiva de componentes −1/0/1. Depois da
-/// troca de sinal, restrição é soma inteira zero. A função separável
-/// convexa é minimizada por deslocamento comum saturado e os
-/// incrementos residuais de custo marginal igual. Não usa float.
-fn proximo_plano(n:[i8;3],l:[i128;3],h:[i128;3],alvo:[i128;3])->Option<[i128;3]>{
-    let mut v=[0i128;3];let mut a=[0;3];let mut b=[0;3];let mut t=[0;3];let mut ids=vec![];
-    for i in 0..3{
-        if n[i]==0{v[i]=alvo[i].clamp(l[i],h[i]);continue;}
-        let s=i128::from(n[i]);a[i]=(s*l[i]).min(s*h[i]);b[i]=(s*l[i]).max(s*h[i]);t[i]=s*alvo[i];ids.push(i);
-    }
-    if ids.is_empty()||ids.iter().map(|&i|a[i]).sum::<i128>()>0||ids.iter().map(|&i|b[i]).sum::<i128>()<0{return None;}
-    let soma=|d:i128|ids.iter().map(|&i|(t[i]+d).clamp(a[i],b[i])).sum::<i128>();
-    let(mut lo,mut hi)=(ids.iter().map(|&i|a[i]-t[i]).min()?,ids.iter().map(|&i|b[i]-t[i]).max()?);
-    while lo<hi{let mid=lo+(hi-lo)/2+(hi-lo)%2;if soma(mid)<=0{lo=mid;}else{hi=mid-1;}}
-    let mut resto=-soma(lo);
-    for &i in &ids{
-        let z=(t[i]+lo).clamp(a[i],b[i]);let prox=(t[i]+lo+1).clamp(a[i],b[i]);
-        let k=if resto>0&&prox>z{resto-=1;z+1}else{z};v[i]=k*i128::from(n[i]);
-    }
-    (resto==0).then_some(v)
-}
 const FACES:[[i128;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 /// Prova mínimo geométrico dentre faces expostas que o predicado
 /// fornecido certifica. Predicado pode incluir caminho extracelular
@@ -73,8 +51,8 @@ where F:FnMut(FaceMaterial)->Result<Exposicao,ErroDisco>{
     if disco.raio2_pm2>400_000u128.pow(2)||a.iter().any(|x|x.unsigned_abs()>1_000_000_000_000_000_000){return Err(ErroDisco::Capacidade);}
     let mut fila=BinaryHeap::new();let mut caixas=0;let mut melhor=None::<FaceMinima>;let mut pendente=None::<u128>;
     let chave=|f:usize,l:[i128;3],h:[i128;3]|{
-        let x=std::array::from_fn(|i|a[i]-FACES[f][i]);let p=proximo_plano(n,l,h,x)?;
-        let r=proximo_plano(n,l,h,[0;3])?;if norma2(r)?>disco.raio2_pm2{return None;}
+        let x=std::array::from_fn(|i|a[i]-FACES[f][i]);let p=proximo_plano_primitivo(n,l,h,x,0)?;
+        let r=proximo_plano_primitivo(n,l,h,[0;3],0)?;if norma2(r)?>disco.raio2_pm2{return None;}
         Some((norma2(std::array::from_fn(|i|p[i]-x[i]))?,p))
     };
     for f in 0..6{if let Some((d,p))=chave(f,l,h){fila.push(Reverse((d,f,l,h,p)));}}
