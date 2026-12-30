@@ -14,7 +14,7 @@ use super::{parametros::USTR_CREATION_RADIUS_PM,
 pub enum ErroMaterial{
     IdentidadeDuplicada, CentroDuplicado, LimiteEspacial,
     Geometria(ErroProlongamento), Indice(ErroIndice),
-    Ocupacao(ErroOcupacao), Contato(ErroContato),
+    Ocupacao(ErroOcupacao), Contato(ErroContato), RegistroInvalido,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct Atribuicao{
@@ -43,7 +43,7 @@ pub enum ResultadoContato{
 struct Unidade{centro:Voxel,pontas:Vec<ProlongamentoCandidato>}
 
 pub struct RedeMaterialCandidata{
-    unidades:BTreeMap<u64,Unidade>,indice:IndiceEspacial,fronteira:Fronteira,
+    unidades:BTreeMap<u64,Unidade>,indice:IndiceEspacial,fronteira:Fronteira,referencia:Vec<Voxel>,
 }
 impl RedeMaterialCandidata{
     /// Apenas os ids/corpos fornecidos em unidades entram no mapa de material.
@@ -51,6 +51,8 @@ impl RedeMaterialCandidata{
     /// implicam que uma Ustr correspondente exista ou esteja conectada.
     /// Esta construção é atômica por retorno: não expõe um mapa parcial.
     pub fn nova(referencia:&[Voxel],unidades:&[(u64,Voxel)],lado:i64,limite:u64,fronteira:Fronteira)->Result<Self,ErroMaterial>{
+        let mut ref_ordenada=referencia.to_vec();ref_ordenada.sort_by_key(|p|(p.x,p.y,p.z));
+        if ref_ordenada.windows(2).any(|v|v[0]==v[1]){return Err(ErroMaterial::CentroDuplicado);}
         let mut idx=IndiceEspacial::novo(lado,limite).map_err(ErroMaterial::Indice)?;
         let mut mapa=BTreeMap::new();let mut vistos=BTreeSet::new();
         for &(id,centro) in unidades{
@@ -61,8 +63,55 @@ impl RedeMaterialCandidata{
             idx.inserir_ou_atualizar(id,caixa).map_err(ErroMaterial::Indice)?;
             mapa.insert(id,Unidade{centro,pontas});
         }
-        Ok(Self{unidades:mapa,indice:idx,fronteira})
+        Ok(Self{unidades:mapa,indice:idx,fronteira,referencia:ref_ordenada})
     }
+
+    /// S105: estado candidato canônico, independente do índice e da ordem
+    /// de entrada. Centros reais, políticas, dimensões e eixos/dados dos
+    /// prolongamentos são registrados em texto inteiro, sem seed usada para
+    /// recuperar a forma. Este formato é inicial/analítico: outro schema
+    /// será necessário para deformação temporal e identidade persistente.
+    pub fn registro(&self)->String{
+        use std::fmt::Write;
+        use super::parametros::*;
+        let f=match self.fronteira{Fronteira::Vazia=>"V",Fronteira::Menor=>"M",Fronteira::Maior=>"A"};
+        let mut r=format!("USTR_REDE_MATERIAL/1\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",f,
+            USTR_DIAMETRO_PM,USTR_CREATION_RADIUS_PM,USTR_PONTA_DIST_MIN_S95_PM,
+            USTR_PROTUBERANCIA_BASE_DIAM_PM,USTR_PROTUBERANCIA_PONTA_DIAM_PM,USTR_PROTUBERANCIAS_N);
+        for p in &self.referencia{writeln!(r,"R\t{}\t{}\t{}",p.x,p.y,p.z).unwrap();}
+        for (&id,u) in &self.unidades{
+            let p=u.centro;writeln!(r,"U\t{}\t{}\t{}\t{}",id,p.x,p.y,p.z).unwrap();
+            for(i,t)in u.pontas.iter().enumerate(){
+                let v=t.vizinho;let q=t.centro_disco_duplo;let n=t.normal;
+                writeln!(r,"P\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",id,i,v.x,v.y,v.z,q[0],q[1],q[2],n[0],n[1],n[2]).unwrap();
+            }
+        }
+        r
+    }
+    /// Recupera centros do registro (SEM sortear). Reconstitui a geometria
+    /// da versão inicial para VALIDAR todos os campos persistidos; o texto
+    /// deve ser exatamente canônico. Não restaura ligações ou cronologia.
+    /// Um registro de geometria deformada NÃO pode ser aceito por este leitor.
+    pub fn ler_registro(s:&str,lado:i64,limite:u64)->Result<Self,ErroMaterial>{
+        fn num<T:std::str::FromStr>(s:&str)->Result<T,ErroMaterial>{s.parse().map_err(|_|ErroMaterial::RegistroInvalido)}
+        let mut l=s.lines();let h:Vec<_>=l.next().ok_or(ErroMaterial::RegistroInvalido)?.split('\t').collect();
+        if h.len()!=8||h[0]!="USTR_REDE_MATERIAL/1"{return Err(ErroMaterial::RegistroInvalido);}
+        let f=match h[1]{"V"=>Fronteira::Vazia,"M"=>Fronteira::Menor,"A"=>Fronteira::Maior,_=>return Err(ErroMaterial::RegistroInvalido)};
+        let mut refs=Vec::new();let mut us=Vec::new();
+        for linha in l{
+            let x:Vec<_>=linha.split('\t').collect();
+            match x.first().copied(){
+                Some("R") if x.len()==4=>refs.push(Voxel::novo(num(x[1])?,num(x[2])?,num(x[3])?)),
+                Some("U") if x.len()==5=>us.push((num(x[1])?,Voxel::novo(num(x[2])?,num(x[3])?,num(x[4])?))),
+                Some("P") if x.len()==12=>{}, // verificação integral por igualdade canônica abaixo
+                _=>return Err(ErroMaterial::RegistroInvalido),
+            }
+        }
+        let r=Self::nova(&refs,&us,lado,limite,f)?;
+        if r.registro()!=s{return Err(ErroMaterial::RegistroInvalido);}
+        Ok(r)
+    }
+
     fn avaliar(&self,p:Voxel,ids:impl IntoIterator<Item=u64>)->Result<ConsultaMaterial,ErroMaterial>{
         use OcupacaoCandidata::*;
         let mut r=ConsultaMaterial{certos:Vec::new(),indeterminados:Vec::new()};
@@ -157,6 +206,39 @@ mod tests {
         println!("S104 consultas={} contatos={} sem_par={} inconclusivos={}",consultas,contatos,sem_par,inconclusivos);
         assert_eq!(contatos+sem_par+inconclusivos,15*54*53/2);
     }
+
+    #[test]
+    fn registro_canonico_restaura_sem_ressorteio(){
+        let mut trace=String::new();
+        for seed in [0,1701,u64::MAX]{
+            // Maior que os inteiros exatos de Number JS.
+            let pts=semear(Voxel::novo(9_007_199_254_740_993,-9_007_199_254_740_993,101),[-2,-2,-2],[3,3,3],seed,250).unwrap();
+            let refs:Vec<_>=pts.iter().map(|p|p.centro).collect();
+            let us:Vec<_>=pts.iter().enumerate().filter(|(_,s)|[s.sitio.x,s.sitio.y,s.sitio.z].into_iter().all(|i|(-1..2).contains(&i))).map(|(i,s)|((1u64<<53)+1+i as u64,s.centro)).collect();
+            for f in [Fronteira::Vazia,Fronteira::Menor,Fronteira::Maior]{
+                let m=RedeMaterialCandidata::nova(&refs,&us,10_000_000,1000,f).unwrap();
+                let r=m.registro();
+                let mut rev=refs.clone();rev.reverse();let mut ur=us.clone();ur.reverse();
+                let m2=RedeMaterialCandidata::nova(&rev,&ur,25_000_000,1000,f).unwrap();
+                assert_eq!(r,m2.registro());
+                let l=RedeMaterialCandidata::ler_registro(&r,25_000_000,1000).unwrap();
+                assert_eq!(r,l.registro());
+                for &(id,p) in &us{
+                    assert_eq!(l.consultar(p).unwrap(),m.consultar(p).unwrap());
+                    for &(other,_) in us.iter().take(4){assert_eq!(m.contato_candidato(id,other).unwrap(),l.contato_candidato(id,other).unwrap());}
+                }
+                let mut linhas:Vec<_>=r.lines().map(str::to_owned).collect();
+                let p=linhas.iter().position(|x|x.starts_with("P\t")).unwrap();
+                linhas[p].push('0');
+                assert!(matches!(RedeMaterialCandidata::ler_registro(&(linhas.join("\n")+"\n"),25_000_000,1000),Err(ErroMaterial::RegistroInvalido)));
+                assert!(matches!(RedeMaterialCandidata::ler_registro(&r.replace("USTR_REDE_MATERIAL/1","USTR_REDE_MATERIAL/2"),25_000_000,1000),Err(ErroMaterial::RegistroInvalido)));
+                writeln!(trace,"seed\t{}\t{:?}",seed,f).unwrap();trace.push_str(&r);
+            }
+        }
+        if let Ok(path)=std::env::var("USTR_REDE_REGISTRO_TRACE"){std::fs::write(path,trace).unwrap();}
+        println!("S105 registros=9 unidades=486 prolongamentos=6804");
+    }
+
     #[test]
     fn cadastro_material_nao_inventa_unidade(){
         let pts=semear(Voxel::novo(0,0,0),[-2,-2,-2],[3,3,3],1,250).unwrap();
