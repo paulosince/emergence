@@ -44,6 +44,7 @@ impl MapaAvancosCandidato{
     pub fn novo(lado:i64,limite:u64)->Result<Self,ErroAtivos>{Ok(Self{prospectivo:IndiceEspacial::novo(lado,limite).map_err(ErroAtivos::Indice)?,
         efetivo:MaterialUprosCandidato::novo(lado,limite).map_err(ErroAtivos::Material)?,ativos:BTreeMap::new(),conflitos:BTreeMap::new(),historico:BTreeMap::new(),bloqueado:false,ultimo_confirmado:None})}
     pub fn efetivo(&self)->&MaterialUprosCandidato{&self.efetivo}
+    pub fn ativo(&self,id:u64)->Option<&AvancoAtivo>{self.ativos.get(&id)}
     pub fn proxima_fronteira(&self)->Option<Instante>{
         let a=self.ativos.values().filter_map(|a|a.avanco.fim().ok()).min();let b=self.conflitos.values().map(|x|x.instante).min();
         match(a,b){(Some(a),Some(b))=>Some(a.min(b)),(a,None)|(None,a)=>a}
