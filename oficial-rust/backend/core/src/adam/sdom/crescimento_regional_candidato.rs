@@ -11,17 +11,21 @@ use super::{malha_snapshot_indice::MalhaRegionalIndexada,upro_avanco_tempo::{Ava
     upro_avancos_ativos::{MapaAvancosCandidato,AvancoAtivo,FronteiraAvanco,ErroAtivos},
     upro_material_dinamico::{SegmentoMaterial,GuardaUpro},upro_crescimento_local_ril::{guardar_passo_refinado,GuardaTrecho,ErroGuarda},
     upro_direcao_local::{escolher_ou_manter,ChaveEmpate,EscolhaDirecao,Permissao,ErroDirecao},
-    upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial,ErroBarreira},upro_bloco_contorno::{bloco_ustr_estatico,ErroBlocoLocal}};
+    upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial,ErroBarreira},upro_bloco_contorno::{bloco_ustr_estatico,ErroBlocoLocal},
+    cpro_estado_candidato::{IncidenciaCpro,EncontroPonta,LugarPonta},upro_avanco_tempo::ResultadoEncontro};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroPrimario{Ativos(ErroAtivos),Avanco(ErroAvanco),Geometria(ErroUproGeom),Guarda(ErroGuarda),Direcao(ErroDirecao),Barreira(ErroBarreira),Bloco(ErroBlocoLocal),Capacidade,Causalidade,Identidade}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum PendentePrimario{DirecaoIndeterminada,SemPassoLocal,VolumeIndeterminado}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct NascimentoPrimario{pub upro:u64,pub origem:OrigemTransdutiva,pub saida:Voxel,pub sg:i8,pub instante:Instante}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct IncidenciaNaPontaRegional{pub upro:u64,pub plano:Option<u64>,pub incidencia:IncidenciaCpro,pub instante:Instante,pub voxel:Voxel,pub direcao_material:DirecaoLocal}
 struct RamoPrimario{
     origem:OrigemTransdutiva,ponta:Voxel,preferencia:[i64;3],atual:Option<DirecaoLocal>,impedida:Option<DirecaoLocal>,
     epoca:Instante,cre:[u64;3],con:[u64;3],cpro:LimitesComprimento,chave:ChaveEmpate,
-    plano:Option<u64>,inicio_plano:Voxel,pendente:Option<PendentePrimario>,
+    plano:Option<u64>,inicio_plano:Voxel,pendente:Option<PendentePrimario>,direcao_material:DirecaoLocal,
+    em_voo:BTreeMap<u64,IncidenciaCpro>,previsoes:BTreeMap<u64,IncidenciaNaPontaRegional>,
 }
 fn qs(n:[u64;3])->Vec<u128>{n.into_iter().enumerate().filter(|(_,x)|*x>0).map(|(i,x)|u128::from(x).pow(2)*(i as u128+1)).collect()}
 fn passos(a:Voxel,b:Voxel,d:DirecaoLocal)->Result<u64,ErroPrimario>{
@@ -46,7 +50,7 @@ impl CrescimentoRegionalCandidato{
             if self.ramos.contains_key(&n.upro){return Err(ErroPrimario::Identidade);}
             self.ramos.insert(n.upro,RamoPrimario{origem:n.origem,ponta:n.saida,preferencia:[0,i64::from(n.sg),0],atual:None,impedida:None,
                 epoca:t,cre:[0;3],con:[0;3],cpro,chave:ChaveEmpate{semente:self.semente,upro:n.upro,ramo:0,decisao:0},
-                plano:None,inicio_plano:n.saida,pendente:None});ids.push(n.upro);
+                plano:None,inicio_plano:n.saida,pendente:None,direcao_material:DirecaoLocal::nova([0,n.sg,0]).map_err(ErroPrimario::Avanco)?,em_voo:BTreeMap::new(),previsoes:BTreeMap::new()});ids.push(n.upro);
         }
         self.planejar(malha,t,&ids)
     }
@@ -125,6 +129,52 @@ impl CrescimentoRegionalCandidato{
         for (id,pid) in ativos{let r=self.ramos.get_mut(&id).unwrap();r.plano=Some(pid);r.inicio_plano=r.ponta;r.pendente=None;}
         Ok(())
     }
+    /// Incidência que de fato atravessou a Cpro. Não é um buffer
+    /// de incidências perdidas na ponta em crescimento dentro dela.
+    /// Preservar a fonte enquanto percorre a matéria já constituída.
+    pub fn admitir_incidencia(&mut self,upro:u64,e:EncontroPonta,t:Instante)->Result<(),ErroPrimario>{
+        if e.lugar!=LugarPonta::NaSaidaCpro||e.instante!=t{return Err(ErroPrimario::Causalidade);}
+        let r=self.ramos.get_mut(&upro).ok_or(ErroPrimario::Identidade)?;
+        if r.origem!=e.incidencia.origem||r.em_voo.contains_key(&e.incidencia.ordinal){return Err(ErroPrimario::Identidade);}
+        r.em_voo.insert(e.incidencia.ordinal,e.incidencia);Ok(())
+    }
+    /// Propostas temporais só dentro do plano físico corrente. A
+    /// fronteira obriga reavaliar; jamais estaciona a ponta por
+    /// conveniência de cálculo. Eventos antigos carregam plano ID.
+    pub fn prever_encontros(&mut self,upro:u64,agora:Instante)->Result<Vec<IncidenciaNaPontaRegional>,ErroPrimario>{
+        let r=self.ramos.get_mut(&upro).ok_or(ErroPrimario::Identidade)?;
+        let mut ret=vec![];
+        for &e in r.em_voo.values(){
+            let ev=if let Some(pid)=r.plano{
+                let a=self.mapa.ativo(pid).ok_or(ErroPrimario::Identidade)?;
+                match a.avanco.encontro(e.fonte).map_err(ErroPrimario::Avanco)?{
+                    ResultadoEncontro::Ponta{instante,voxel,passo}=>Some(IncidenciaNaPontaRegional{upro,plano:Some(pid),incidencia:e,instante,voxel,
+                        direcao_material:if passo==0{r.direcao_material}else{a.avanco.direcao()}}),
+                    ResultadoEncontro::ReavaliarNaFronteira{..}=>None,
+                }
+            }else{
+                // Ponta comprovada somente no instante da fronteira;
+                // não presumir que permanecerá parada na pendência.
+                let d=r.cpro.atraso_com(&qs(r.con),crate::espaco::influencia::VelocidadeLimite::CONDUCAO_UPRO).map_err(|e|ErroPrimario::Avanco(ErroAvanco::Tempo(e)))?.duracao;
+                let chegou=e.fonte.somar(d).ok_or(ErroPrimario::Capacidade)?;
+                if chegou==agora{Some(IncidenciaNaPontaRegional{upro,plano:None,incidencia:e,instante:agora,voxel:r.ponta,direcao_material:r.direcao_material})}else{None}
+            };
+            if let Some(x)=ev{
+                if x.instante<agora{return Err(ErroPrimario::Causalidade);}
+                if r.previsoes.get(&e.ordinal)!=Some(&x){r.previsoes.insert(e.ordinal,x);ret.push(x);}
+            }
+        }
+        ret.sort_by_key(|x|(x.instante,x.incidencia.ordinal));Ok(ret)
+    }
+    /// Confirma somente a previsão ainda atual no quantum. Um plano
+    /// reemplaçado não perde a incidência; agenda velha é inofensiva.
+    pub fn confirmar_encontro(&mut self,e:IncidenciaNaPontaRegional,t:Instante)->Result<Option<IncidenciaNaPontaRegional>,ErroPrimario>{
+        if t!=e.instante{return Err(ErroPrimario::Causalidade);}
+        let r=self.ramos.get_mut(&e.upro).ok_or(ErroPrimario::Identidade)?;
+        if r.previsoes.get(&e.incidencia.ordinal)!=Some(&e)||r.plano!=e.plano{return Ok(None);}
+        if r.em_voo.get(&e.incidencia.ordinal)!=Some(&e.incidencia){return Err(ErroPrimario::Identidade);}
+        r.previsoes.remove(&e.incidencia.ordinal);r.em_voo.remove(&e.incidencia.ordinal);Ok(Some(e))
+    }
     pub fn resolver_fronteira(&mut self,malha:&MalhaRegionalIndexada,t:Instante)->Result<Vec<FronteiraAvanco>,ErroPrimario>{
         let fronteiras=self.mapa.resolver_fronteira(t,100_000).map_err(ErroPrimario::Ativos)?;
         let mut ids=Vec::new();
@@ -139,7 +189,8 @@ impl CrescimentoRegionalCandidato{
                 // nova escolha parte do último prefixo real no agora.
                 r.impedida=Some(f.direcao);r.epoca=t;r.cre=[0;3];
             }
-            r.ponta=f.ponto;r.atual=Some(f.direcao);r.plano=None;ids.push(f.upro);
+            if k>0{r.direcao_material=f.direcao;}
+            r.ponta=f.ponto;r.atual=Some(f.direcao);r.plano=None;r.previsoes.clear();ids.push(f.upro);
         }
         self.planejar(malha,t,&ids)?;Ok(fronteiras)
     }
