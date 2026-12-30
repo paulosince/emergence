@@ -1,0 +1,44 @@
+name: V21 S106 enlaces candidatos
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-enlaces.yml','oficial-rust/backend/core/src/adam/sdom/ustr_enlaces_candidatos.rs']
+permissions:
+  contents: read
+jobs:
+  s106:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testes debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s106
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s106/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s106/release.log
+          grep '^S106 politica=' evidencias-s106/debug.log > evidencias-s106/debug.tsv
+          grep '^S106 politica=' evidencias-s106/release.log > evidencias-s106/release.tsv
+          cmp evidencias-s106/debug.tsv evidencias-s106/release.tsv
+      - name: Confere contagens com a topologia BCC de referencia
+        run: |
+          python3 - <<'PY'
+          from itertools import product,combinations
+          pts=[(2*x+b,2*y+b,2*z+b) for x,y,z,b in product(range(-1,2),range(-1,2),range(-1,2),range(2))]
+          # No BCC ideal as distancias ao quadrado dos 14 vizinhos são 3 e 4
+          # em unidades de meio passo; o jitter aprovado não altera esse grupo.
+          esperado=sum(sum((x-y)**2 for x,y in zip(a,b)) in (3,4) for a,b in combinations(pts,2))
+          assert esperado==233
+          linhas=open('evidencias-s106/debug.tsv').read().splitlines()
+          assert len(linhas)==3
+          for l in linhas:
+              assert f'enlaces={esperado} recusados={len(pts)*(len(pts)-1)//2-esperado}' in l,l
+          print('ORACLE_S106 enlaces_por_politica=',esperado)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s106
+          path: evidencias-s106
