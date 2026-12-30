@@ -20,7 +20,7 @@ fn duracao(m:MedidaSegmento,r:RegraTempo)->Duracao{
 pub enum ErroTransporte{
     Trilho(ErroTrilho),Mapa(ErroMapaFormas),Certificado(ErroCertificado),
     Atraso(ErroAtraso),Agenda(ErroAgenda),Recepcao(ErroRecepcao),
-    TerminalIndeterminado,MaterialNaoExclusivo,Capacidade,NoAusente,Bloqueado,
+    TerminalIndeterminado,MaterialNaoExclusivo,Capacidade,NoAusente,Bloqueado,PreparacaoObsoleta,
 }
 #[derive(Clone,Copy,Debug)]
 pub struct TrilhoMedido{pub ponta:PontaRef,pub terminal:Voxel,pub centro_soma:Voxel,pub geometria_terminal:Extremidade,pub duracao:Duracao,pub juncao:Option<(PontaRef,Duracao)>}
@@ -83,69 +83,86 @@ pub struct RegistroEvento{
     /// S119: pedido de liberação sem alvo nem quantidade; não é partícula.
     pub dispersao:Option<RequisicaoDispersao>,
 }
-pub struct TransporteCandidato{
-    plano:PlanoCandidato,agenda:Agenda<Evento>,esta: BTreeMap<u64,Encaminhamentos>,bloqueado:bool,
+/// S130: processador de eventos Ustr SEM relógio/agenda próprios.
+/// O coordenador global prepara e confirma efeitos de todos os mecanismos
+/// de um mesmo instante; a bancada isolada abaixo utiliza o mesmo contrato.
+pub struct ProcessadorUstrCandidato{
+    plano:PlanoCandidato,esta:BTreeMap<u64,Encaminhamentos>,geracao:u64,
 }
-impl TransporteCandidato{
+pub struct LoteUstrPreparado{
+    geracao:u64,estados:BTreeMap<u64,Encaminhamentos>,
+    futuros:Vec<(Instante,Evento)>,trace:Vec<RegistroEvento>,
+}
+impl LoteUstrPreparado{
+    pub fn futuros(&self)->&[(Instante,Evento)]{&self.futuros}
+}
+impl ProcessadorUstrCandidato{
     pub fn novo(plano:PlanoCandidato)->Self{
         let esta=plano.estacoes.keys().map(|&id|(id,Encaminhamentos::default())).collect();
-        Self{plano,agenda:Agenda::nova(),esta,bloqueado:false}
-    }
-    /// Instrumental: entrada externa já localizada no terminal material.
-    /// Não simula dispersão/recepção química nem constitui Upro/Uint.
-    pub fn entrada(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroTransporte>{
-        if self.bloqueado{return Err(ErroTransporte::Bloqueado);}
-        if self.plano.trilho(p).is_none(){return Err(ErroTransporte::NoAusente);}
-        self.agenda.agendar(t,Evento::EntradaPonta{p,s}).map_err(ErroTransporte::Agenda)
+        Self{plano,esta,geracao:0}
     }
     pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.plano.trilho(p)}
-    /// Processar lote simultâneo. A ordenação é apenas canônica para
-    /// observação; nenhuma taxa/estado depende da ordem de chegada
-    /// em um mesmo instante. Estágios locais e agenda futura são
-    /// preparados antes de publicar qualquer consequência. Em falha,
-    /// congelar a bancada explicitamente: nenhuma emissão parcial é
-    /// entregue ao chamador, não avançar novamente.
+    /// Preparar um lote completo, sem alterar estado publicado. A ordenação
+    /// é só canônica para observação, não critério de seleção causal.
+    pub fn preparar(&self,agora:Instante,mut eventos:Vec<Evento>)->Result<LoteUstrPreparado,ErroTransporte>{
+        self.geracao.checked_add(1).ok_or(ErroTransporte::Capacidade)?;
+        eventos.sort();
+        let mut estados=self.esta.clone();
+        let mut futuros=Vec::new();let mut trace=Vec::new();
+        let prazo=|d:Duracao|agora.somar(d).ok_or(ErroTransporte::Capacidade);
+        for evento in eventos{
+            let mut encaminhar=None;let mut dispersao=None;
+            match evento{
+                Evento::EntradaPonta{p,s}=>{
+                    let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                    futuros.push((prazo(r.duracao)?,Evento::ChegadaEstacao{ustr:p.ustr,s}));
+                },
+                Evento::ChegadaEstacao{ustr,s}=>{
+                    let u=estados.get_mut(&ustr).ok_or(ErroTransporte::NoAusente)?;
+                    let d=u.receber(s,agora).map_err(ErroTransporte::Recepcao)?;encaminhar=Some(d);
+                    if d==Recepcao::Encaminhar{
+                        for &p in self.plano.estacoes.get(&ustr).ok_or(ErroTransporte::NoAusente)?{
+                            let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                            futuros.push((prazo(r.duracao)?,Evento::SaidaPonta{p,s}));
+                        }
+                    }
+                },
+                Evento::SaidaPonta{p,s}=>{
+                    let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
+                    if let Some((q,d))=r.juncao{futuros.push((prazo(d)?,Evento::EntradaPonta{p:q,s}));}
+                    dispersao=Some(RequisicaoDispersao{fonte:p,sinal:s,instante:agora,centro_soma:r.centro_soma,geometria_terminal:r.geometria_terminal,voxel_referencia:r.terminal});
+                },
+            }
+            trace.push(RegistroEvento{tempo:agora,evento,encaminhar,dispersao});
+        }
+        Ok(LoteUstrPreparado{geracao:self.geracao,estados,futuros,trace})
+    }
+    pub fn confirmar(&mut self,p:LoteUstrPreparado)->Result<Vec<RegistroEvento>,ErroTransporte>{
+        if p.geracao!=self.geracao{return Err(ErroTransporte::PreparacaoObsoleta);}
+        self.geracao=self.geracao.checked_add(1).ok_or(ErroTransporte::Capacidade)?;
+        self.esta=p.estados;Ok(p.trace)
+    }
+}
+/// Wrapper isolado de auditoria; o processador acima é reutilizável
+/// na agenda única junto ao PCRT e às Uints.
+pub struct TransporteCandidato{
+    processador:ProcessadorUstrCandidato,agenda:Agenda<Evento>,bloqueado:bool,
+}
+impl TransporteCandidato{
+    pub fn novo(plano:PlanoCandidato)->Self{Self{processador:ProcessadorUstrCandidato::novo(plano),agenda:Agenda::nova(),bloqueado:false}}
+    pub fn entrada(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroTransporte>{
+        if self.bloqueado{return Err(ErroTransporte::Bloqueado);}
+        if self.processador.trilho(p).is_none(){return Err(ErroTransporte::NoAusente);}
+        self.agenda.agendar(t,Evento::EntradaPonta{p,s}).map_err(ErroTransporte::Agenda)
+    }
+    pub fn trilho(&self,p:PontaRef)->Option<&TrilhoMedido>{self.processador.trilho(p)}
     pub fn proximo(&mut self)->Result<Option<Vec<RegistroEvento>>,ErroTransporte>{
         if self.bloqueado{return Err(ErroTransporte::Bloqueado);}
-        let Some(mut lote)=self.agenda.abrir_proximo().map_err(ErroTransporte::Agenda)? else{return Ok(None);};
-        lote.eventos.sort();
-        let agora=lote.instante;
-        let preparado=(||->Result<_,ErroTransporte>{
-            let mut estados=self.esta.clone();
-            let mut futuros=Vec::new();let mut trace=Vec::new();
-            let prazo=|d:Duracao|agora.somar(d).ok_or(ErroTransporte::Capacidade);
-            for evento in lote.eventos{
-                let mut encaminhar=None;let mut dispersao=None;
-                match evento{
-                    Evento::EntradaPonta{p,s}=>{
-                        let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
-                        futuros.push((prazo(r.duracao)?,Evento::ChegadaEstacao{ustr:p.ustr,s}));
-                    },
-                    Evento::ChegadaEstacao{ustr,s}=>{
-                        let u=estados.get_mut(&ustr).ok_or(ErroTransporte::NoAusente)?;
-                        let d=u.receber(s,agora).map_err(ErroTransporte::Recepcao)?;encaminhar=Some(d);
-                        if d==Recepcao::Encaminhar{
-                            for &p in self.plano.estacoes.get(&ustr).ok_or(ErroTransporte::NoAusente)?{
-                                let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
-                                futuros.push((prazo(r.duracao)?,Evento::SaidaPonta{p,s}));
-                            }
-                        }
-                    },
-                    Evento::SaidaPonta{p,s}=>{
-                        let r=self.plano.trilho(p).ok_or(ErroTransporte::NoAusente)?;
-                        if let Some((q,d))=r.juncao{futuros.push((prazo(d)?,Evento::EntradaPonta{p:q,s}));}
-                        dispersao=Some(RequisicaoDispersao{fonte:p,sinal:s,instante:agora,centro_soma:r.centro_soma,geometria_terminal:r.geometria_terminal,voxel_referencia:r.terminal});
-                    },
-                }
-                trace.push(RegistroEvento{tempo:agora,evento,encaminhar,dispersao});
-            }
-            Ok((estados,futuros,trace))
-        })();
-        let (estados,futuros,trace)=match preparado{Ok(x)=>x,Err(e)=>{self.bloqueado=true;return Err(e);}};
-        for (t,e) in futuros{if let Err(e)=self.agenda.agendar(t,e){self.bloqueado=true;return Err(ErroTransporte::Agenda(e));}}
+        let Some(lote)=self.agenda.abrir_proximo().map_err(ErroTransporte::Agenda)? else{return Ok(None);};
+        let preparado=match self.processador.preparar(lote.instante,lote.eventos){Ok(p)=>p,Err(e)=>{self.bloqueado=true;return Err(e);}};
+        for &(t,e) in preparado.futuros(){if let Err(e)=self.agenda.agendar(t,e){self.bloqueado=true;return Err(ErroTransporte::Agenda(e));}}
         if let Err(e)=self.agenda.fechar(){self.bloqueado=true;return Err(ErroTransporte::Agenda(e));}
-        self.esta=estados;
-        Ok(Some(trace))
+        match self.processador.confirmar(preparado){Ok(t)=>Ok(Some(t)),Err(e)=>{self.bloqueado=true;Err(e)}}
     }
 }
 #[cfg(test)]
