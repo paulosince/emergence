@@ -1,0 +1,9 @@
+# S111–S112 — Guarda de nascimento e morfologia candidata
+
+## S111 — Demanda e cobertura
+[Run 52747811770](https://github.com/paulosince/emergence/actions/runs/52747811770), revisão 828a7598eb53437c63adc5306ffb232a848e2cab. Implementa guarda local, não nascimento: sem demanda, apoio efetivo, tentativa de expansão, insuficiência de capacidade, evidência ausente/indeterminada, lacuna radial e lacuna residual espacial são estados distintos. Somente centros participantes do mapa são consultados; centro de halo não mediará uma demanda. O controle de terceira Ustr fora do eixo impede concluir lacuna a partir de A e B isoladas. Cinco controles pareados BCC, evidência incompleta e capacidade distinta passaram, juntamente com regressão da rede material. Provar lacuna ainda não autoriza escolher posição ou nascer: faltam espaço físico, acomodação e cronologia.
+
+## S112 — Prolongamentos livres e rearranjo
+[Run 52748240883](https://github.com/paulosince/emergence/actions/runs/52748240883), revisão 7681d7197746ac72ba0ae1874032f755ab7319ef. A [forma candidata](https://github.com/paulosince/emergence/blob/auditoria/v21-t25-influencia/oficial-rust/backend/core/src/adam/sdom/ustr_morfologia.rs) contém exatamente 14 prolongamentos, cada qual com identidade, extremidade livre em voxel ou direção de contato candidata. Livre não inventa parceira. O soma e IDs permanecem sob rearranjo proposto; comprimento, separação angular e classificação de material são verificáveis; propostas incompatíveis retornam erro. O registro preserva o tipo da extremidade, sem ressorteio. Fixture mista de 7 livres e 7 orientados ao contato, sem decisão de comprimento inicial para livres: geometria deve provir do mecanismo efetivo. A regressão debug/release passou, inclusive extremo de coordenada em que construir um vizinho imaginário excederia i64. Nenhum registro de enlace decorre da forma.
+
+Ambos trabalham na branch de auditoria; nenhum run equivale a teste oficial V21.
