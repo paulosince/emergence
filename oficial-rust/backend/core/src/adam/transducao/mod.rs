@@ -8,3 +8,5 @@ pub mod coclea_v18;
 
 pub mod quanta;
 pub mod reflexo_v18;
+
+pub mod hardware_v18;
