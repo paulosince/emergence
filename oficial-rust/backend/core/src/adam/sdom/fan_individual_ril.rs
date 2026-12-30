@@ -16,11 +16,24 @@ fn caixas(a:&GuiaFan,b:&GuiaFan)->bool{
     (0..3).any(|i|i128::from(a.lo[i])-i128::from(b.hi[i])>i128::from(UPRO_DIAMETRO_INICIAL_PM)||
         i128::from(b.lo[i])-i128::from(a.hi[i])>i128::from(UPRO_DIAMETRO_INICIAL_PM))
 }
+// Projeção em normal inteira das duas retas. A distância entre
+// retas infinitas é limite inferior da distância entre segmentos.
+// ||n||₂ <= ||n||₁; se |w·n| > D||n||₁, as cápsulas são disjuntas.
+// Se não prova ou há overflow, recorrer ao predicado exato S154.
+fn separar_por_planos(a:EnvelopeSegmento,b:EnvelopeSegmento)->Option<bool>{
+    let d=|x:Voxel,y:Voxel|[i128::from(y.x)-i128::from(x.x),i128::from(y.y)-i128::from(x.y),i128::from(y.z)-i128::from(x.z)];
+    let u=d(a.inicio,a.fim);let v=d(b.inicio,b.fim);let w=d(a.inicio,b.inicio);
+    let mut n=[0i128;3];for (i,j,k) in [(0,1,2),(1,2,0),(2,0,1)]{n[i]=u[j].checked_mul(v[k])?.checked_sub(u[k].checked_mul(v[j])?)?;}
+    let dot=n.into_iter().zip(w).try_fold(0i128,|a,(b,c)|a.checked_add(b.checked_mul(c)?))?;
+    let l1=n.into_iter().try_fold(0u128,|a,b|a.checked_add(b.unsigned_abs()))?;
+    Some(dot.unsigned_abs()>l1.checked_mul(UPRO_DIAMETRO_INICIAL_PM as u128)?)
+}
 #[derive(Default,Clone,Debug,PartialEq,Eq)]
 struct Contagens{caixas:u64,capsulas:u64,proximos:u64,indeterminados:u64,proximos_mesma_faixa:u64}
 impl Contagens{
     fn comparar(&mut self,a:&GuiaFan,b:&GuiaFan){
         if caixas(a,b){self.caixas+=1;return;}
+        if separar_por_planos(a.seg,b.seg)==Some(true){self.capsulas+=1;return;}
         match separar(a.seg,b.seg){
             SeparacaoMaterial::SeparadaPorCaixas=>self.caixas+=1,
             SeparacaoMaterial::SeparadaPorCapsulas=>self.capsulas+=1,
@@ -62,6 +75,7 @@ mod tests{
             let n=rest.partition_point(|q|i128::from(q.lo[0])-i128::from(p.hi[0])<=i128::from(UPRO_DIAMETRO_INICIAL_PM));
             a.caixas+=(rest.len()-n) as u64;
             for q in &rest[..n]{a.comparar(p,q);}
+            if i%5000==0{println!("S165 fan-fan progresso {} de {}",i,v.len());}
         }
         assert_eq!(a.total(),43462u64*43461/2);
         // Junto ao tronco, testar a transição fan ↔ primeira seção
@@ -70,10 +84,11 @@ mod tests{
         let mut b=Contagens::default();
         let mut w=v.iter().map(|p|guia(p.origem,p.seg.fim,g.ponto(p.origem,1).unwrap())).collect::<Vec<_>>();
         w.sort_unstable_by_key(|p|(p.lo[0],p.origem));
-        for p in &v{
+        for (i,p) in v.iter().enumerate(){
             let n=w.partition_point(|q|i128::from(q.lo[0])-i128::from(p.hi[0])<=i128::from(UPRO_DIAMETRO_INICIAL_PM));
             b.caixas+=(w.len()-n) as u64;
             for q in &w[..n]{if q.origem!=p.origem{b.comparar(p,q);}}
+            if i%5000==0{println!("S165 fan-distal progresso {} de {}",i,v.len());}
         }
         assert_eq!(b.total(),43462u64*43461);
         println!("S162 raizes={} fan_nao_montante={} desvio_raiz_max_pm2={} fan_fan={:?} fan_distal_primeiro={:?}",v.len(),fora,rmax,a,b);
