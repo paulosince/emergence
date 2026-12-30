@@ -181,3 +181,6 @@ pub mod upro_avanco_tempo;
 
 /// S202: primeiro voxel impeditivo em aproximação axial.
 pub mod upro_barreira_axial;
+
+/// S203: menor desvio angular permissivo e desempate reprodutível.
+pub mod upro_direcao_local;
