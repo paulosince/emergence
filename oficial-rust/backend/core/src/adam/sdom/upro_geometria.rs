@@ -42,6 +42,25 @@ impl TrechoUpro{
     pub fn fim(self)->Voxel{self.fim}
     pub fn distancia(self)->DistanciaEntreVoxels{self.distancia}
     pub fn espessura(self)->Espessura{self.espessura}
+    /// S191: caixa de centros inteiros certamente fora do cilindro.
+    /// Limites de projeções e produto vetorial; overflow conservador
+    /// devolve false (refinar ou consultar voxel).
+    pub(crate) fn caixa_fora(self,a:Voxel,b:Voxel)->bool{
+        let f=(||->Option<bool>{
+            let n=delta(self.inicio,self.fim);let nn=dot(n,n).ok()?;
+            let a=delta(self.inicio,a);let b=delta(self.inicio,b);
+            let lo=std::array::from_fn::<_,3,_>(|i|a[i].min(b[i]));let hi=std::array::from_fn::<_,3,_>(|i|a[i].max(b[i]));
+            let intervalo=|coef:[i128;3]|->Option<(i128,i128)>{
+                let(mut l,mut h)=(0i128,0i128);for i in 0..3{let a=lo[i].checked_mul(coef[i])?;let b=hi[i].checked_mul(coef[i])?;l=l.checked_add(a.min(b))?;h=h.checked_add(a.max(b))?;}Some((l,h))
+            };
+            let (hlo,hhi)=intervalo(n)?;if hhi<0||hlo>nn{return Some(true);}
+            let mut p=0u128;for k in [[0,n[2],-n[1]],[-n[2],0,n[0]],[n[1],-n[0],0]]{
+                let(l,h)=intervalo(k)?;let m=if l<=0&&h>=0{0}else{l.unsigned_abs().min(h.unsigned_abs())};
+                p=p.checked_add(m.checked_pow(2)?)?;
+            }
+            Some(p>self.espessura.raio2_pm2.checked_mul(u128::try_from(nn).ok()?)?)
+        })();f.unwrap_or(false)
+    }
     /// Pertença do CENTRO de voxel ao cilindro fechado. Projeção axial
     /// 0<=h<=N e distância perpendicular ao quadrado <= raio².
     /// Não enumerar matéria; a célula inteira terá propriedade exclusiva
