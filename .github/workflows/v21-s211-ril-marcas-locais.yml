@@ -1,0 +1,28 @@
+name: V21 S211 grupos locais RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s211-ril-marcas-locais.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s211:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preservar ramos e precedência da marca no grupo
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s211
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s211 -- --nocapture | tee evidencias-s211/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s211 -- --nocapture | tee evidencias-s211/debug.log
+          diff <(grep '^S211' evidencias-s211/release.log) <(grep '^S211' evidencias-s211/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s211
+          path: evidencias-s211
