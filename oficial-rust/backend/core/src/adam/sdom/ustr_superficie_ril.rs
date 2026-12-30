@@ -128,6 +128,8 @@ mod tests{
         let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
         let s=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
         let(mut n,mut achou,mut soma,mut prolong,mut col,mut inc,mut nada,mut pendentes)=(0,0,0,0,0,0,0,0);
+        let(mut acessos,mut sem_acesso,mut raias_com_acesso,mut caixas)=(0,0,0,0u64);
+        let provar=std::env::var_os("V21_CERTIFICAR_ACESSO").is_some();
         for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{for faixa in 0..64{
             let o=OrigemTransdutiva{utrd:lado,faixa,ponto:0};let a=aproximacao(&c,&s,o).unwrap();let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};let mut p=a.primeiro_centro_no_nucleo;let mut finalizou=false;n+=1;
             for _ in 0..100{
@@ -136,7 +138,16 @@ mod tests{
                 let pacote=PacotePlasticidade::novo(SinalPlasticidade::Propagacao(Ida{upro:n,ramo:0,emissao:0}),Instante::ZERO,Instante::ZERO,1,f).unwrap();
                 match testemunhos_superficies(&m,lado,pacote){
                     Ok(r)=>{pendentes+=r.partes_pendentes;if !r.testemunhos.is_empty(){
-                        achou+=1;for t in r.testemunhos{match t.parte{SuperficieUstr::Soma=>soma+=1,SuperficieUstr::Prolongamento(_)=>prolong+=1}}
+                        achou+=1;let mut algum=false;for t in r.testemunhos{match t.parte{SuperficieUstr::Soma=>soma+=1,SuperficieUstr::Prolongamento(_)=>prolong+=1}
+                            if provar{
+                                use super::super::{acesso_extracelular_ril::{certificar_direto,AcessoExtracelular},upro_geometria::{TrechoUpro,Espessura}};
+                                let tubo=TrechoUpro::novo(p.deslocar(0,-sg*3_000_000,0).unwrap(),p,Espessura::inicial()).unwrap();
+                                match certificar_direto(&m,lado,pacote.face,t.recepcao.receptor,&[tubo]).unwrap(){
+                                    AcessoExtracelular::DiretoCertificado{caixas:c}=>{acessos+=1;caixas+=c;algum=true;},
+                                    AcessoExtracelular::DiretoNaoCertificado=>sem_acesso+=1,
+                                }
+                            }
+                        }if algum{raias_com_acesso+=1;}
                         finalizou=true;break; // só observar a primeira possibilidade, não dirigir a Upro
                     }},
                     Err(ErroSuperficieToda::EmissorOcupado)=>{col+=1;finalizou=true;break;},
@@ -152,5 +163,6 @@ mod tests{
         }}
         assert_eq!(n,achou+col+inc+nada);
         println!("S190 raias={} com_testemunho={} soma={} prolongamento={} colisoes={} indeterminadas={} sem_testemunho_100um={} partes_pendentes={} (NÃO entrega pacote)",n,achou,soma,prolong,col,inc,nada,pendentes);
+        if provar{assert_eq!(acessos+sem_acesso,soma+prolong);println!("S191 raias_com_acesso={} caminhos_diretos_certificados={} caminhos_nao_certificados={} caixas={} (matéria Ustr inicial e segmento emissor estático)",raias_com_acesso,acessos,sem_acesso,caixas);}
     }
 }
