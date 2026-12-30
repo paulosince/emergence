@@ -101,3 +101,8 @@ pub mod portas_ril;
 
 /// S148–S149: carta física candidata RIL, regiões sem Uints pré-instaladas.
 pub mod ril_campo;
+
+/// S150: configuração física RIL inscrita.
+pub mod ril_configuracao;
+/// S151: semeadura candidata de suporte Ustr no volume físico.
+pub mod sementes_ril;
