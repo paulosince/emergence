@@ -1,0 +1,28 @@
+name: V21 S259 insumo local exato da estação
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s259-marca-estacao.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s259:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preservar marca da fonte e pedidos posteriores
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s259
+          V21_TESTAR_TERMINAL_PENDENTE=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib uniao_de_mecanismos -- --nocapture | tee evidencias-s259/release.log
+          V21_TESTAR_TERMINAL_PENDENTE=1 cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib uniao_de_mecanismos -- --nocapture | tee evidencias-s259/debug.log
+          diff <(grep '^S259 ' evidencias-s259/release.log) <(grep '^S259 ' evidencias-s259/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s259
+          path: evidencias-s259

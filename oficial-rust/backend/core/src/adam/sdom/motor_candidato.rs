@@ -51,6 +51,14 @@ pub struct TerminalPendente{
     pub requisicao:super::ustr_dispersao::RequisicaoDispersao,
     pub dados:crate::adam::pcrt::catalogo_sinais::DadosSinal,
 }
+/// S259: insumo observável de PCRT, não decisão constitutiva.
+/// A chegada efetiva no centro da estação conserva ramo, emissão,
+/// grandeza e fonte. Não há grupo fabricado nem Uint instalada.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct MarcaEstacaoObservada{
+    pub ustr:u64,pub centro:crate::Voxel,pub sinal:Sinal,
+    pub marca:crate::adam::pcrt::grupos_locais::MarcaLocal,
+}
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
@@ -65,6 +73,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub detalhes_pendencias_regionais:Vec<(u64,crate::Voxel,[i64;3],Option<super::upro_avanco_tempo::DirecaoLocal>,PendentePrimario)>,
     pub spp_regionais:Vec<SppRegionalObservado>,
     pub terminais_pendentes:Vec<TerminalPendente>,
+    pub marcas_estacoes:Vec<MarcaEstacaoObservada>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
@@ -357,8 +366,18 @@ impl<'a> MotorCandidato<'a>{
         }else if fronteira_regional||!inicio_regional.is_empty()||!encontro_regional.is_empty(){return Err(ErroMotor::CrescimentoJaInstalado);}
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
         let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
-        let mut terminais_pendentes=vec![];
-        for e in &ustr{if let Some(req)=e.dispersao{
+        let mut terminais_pendentes=vec![];let mut marcas_estacoes=vec![];
+        for e in &ustr{
+            if let EventoUstr::ChegadaEstacao{ustr,s}=e.evento{
+                if e.encaminhar==Some(super::ustr_encaminhamento::Recepcao::Encaminhar){
+                    if let Some(d)=self.sinais.dados(s){
+                        let centro=self.ustrs.centro_estacao(ustr).map_err(ErroMotor::Ustr)?;
+                        let marca=self.sinais.marca_local(s,d.regiao,e.tempo).map_err(ErroMotor::Sinal)?;
+                        marcas_estacoes.push(MarcaEstacaoObservada{ustr,centro,sinal:s,marca});
+                    }else if self.regional.is_some()&&self.utrd_instalada{return Err(ErroMotor::Sinal(ErroSinal::Ausente));}
+                }
+            }
+            if let Some(req)=e.dispersao{
             // Entradas instrumentais S130 sem catálogo não são eventos
             // constitutivos. No caminho real, origem ausente é erro.
             if let Some(dados)=self.sinais.dados(req.sinal){
@@ -372,7 +391,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,terminais_pendentes,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,terminais_pendentes,marcas_estacoes,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
@@ -734,8 +753,15 @@ mod tests{
             let inc=IncidenciaCpro{origem,ordinal:1,fonte:Instante::ZERO,magnitude:31};
             let s=m.sinais.registrar_incidencia(2,1,inc,RegiaoFuncional(1)).unwrap();
             m.entrada_ustr_candidata(entrada,s,Instante::ZERO).unwrap();
+            let mut marca_estacao=false;
             loop{
                 let l=m.proximo().unwrap().unwrap();assert!(l.uints.is_empty());
+                if !l.marcas_estacoes.is_empty(){
+                    assert_eq!(l.marcas_estacoes.len(),1);let x=l.marcas_estacoes[0];
+                    assert_eq!((x.ustr,x.centro,x.sinal,x.marca.fonte,x.marca.chegou,x.marca.magnitude),(7,a,s,Instante::ZERO,l.instante,31));
+                    assert!(!marca_estacao);marca_estacao=true;
+                    println!("S259 marca de estação: origem/ramo/emissão preservados, magnitude={}, chegada_fs={}",x.marca.magnitude,x.marca.chegou.femtossegundos());
+                }
                 if !l.terminais_pendentes.is_empty(){
                     assert_eq!(l.terminais_pendentes,m.terminais_pendentes());
                     let tem=l.ustr.iter().filter_map(|e|e.dispersao).collect::<Vec<_>>();
@@ -743,6 +769,7 @@ mod tests{
                     assert!(l.terminais_pendentes.iter().all(|p|p.dados.magnitude==31&&p.dados.fonte==Instante::ZERO&&p.requisicao.sinal==s));
                     let t=m.instante();let pend=m.terminais_pendentes().to_vec();
                     for _ in 0..2{assert!(matches!(m.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(m.instante(),t);assert_eq!(m.terminais_pendentes(),pend);}
+                    assert!(marca_estacao);
                     println!("S258 pedidos terminais={} todos preservados no quantum {}, sem emissão ou receptor inventado",pend.len(),t.femtossegundos());
                     break;
                 }

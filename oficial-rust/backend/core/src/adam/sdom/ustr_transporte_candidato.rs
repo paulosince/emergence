@@ -119,6 +119,15 @@ impl ProcessadorUstrCandidato{
     }
     pub fn novo_regional(plano:PlanoRegionalCandidato)->Self{Self{plano:PlanoTransporte::Regional(plano),esta:BTreeMap::new(),geracao:0}}
     pub fn trilho(&self,p:PontaRef)->Option<TrilhoMedido>{self.plano.trilho(p).ok()}
+    /// A estação é o centro do soma persistido no trilho.
+    /// Consulta de posição, nunca escolha de alvo por direção.
+    pub fn centro_estacao(&self,ustr:u64)->Result<Voxel,ErroTransporte>{
+        if let PlanoTransporte::Regional(p)=&self.plano{
+            return p.material().snapshot().centro(ustr).ok_or(ErroTransporte::NoAusente);
+        }
+        let ponta=self.plano.pontas(ustr)?.into_iter().next().ok_or(ErroTransporte::NoAusente)?;
+        Ok(self.plano.trilho(ponta)?.centro_soma)
+    }
     pub fn quantidade_estacoes(&self)->usize{self.plano.quantidade()}
     pub fn quantidade_estados_ativos(&self)->usize{self.esta.len()}
     pub fn malha_regional(&self)->Option<&super::malha_snapshot_indice::MalhaRegionalIndexada>{match &self.plano{PlanoTransporte::Regional(p)=>Some(p.material()),_=>None}}
