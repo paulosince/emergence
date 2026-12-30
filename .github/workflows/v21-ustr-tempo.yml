@@ -1,0 +1,43 @@
+name: V21 S109 atrasos Ustr
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-tempo.yml','oficial-rust/backend/core/src/adam/sdom/ustr_tempo.rs']
+permissions:
+  contents: read
+jobs:
+  s109:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testes debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s109
+          USTR_ATRASO_TRACE="$PWD/evidencias-s109/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s109/debug.log
+          USTR_ATRASO_TRACE="$PWD/evidencias-s109/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s109/release.log
+          cmp evidencias-s109/debug.tsv evidencias-s109/release.tsv
+      - name: Oraculo racional
+        run: |
+          python3 - <<'PY'
+          from fractions import Fraction
+          from math import ceil
+          n=0
+          for l in open('evidencias-s109/debug.tsv'):
+              if l.startswith('USTR_ATRASO_REF/1'): continue
+              d,a,b=map(int,l.split())
+              v=Fraction(50_000_000,3)
+              assert a==d*ceil(v) and b==ceil(v*d)
+              assert a>=b>=v*d
+              n+=1
+          assert n==1005
+          print('ORACLE_S109 casos=',n)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s109
+          path: evidencias-s109
