@@ -1,0 +1,50 @@
+name: V21 S110 regua geometrica
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-regua.yml']
+permissions:
+  contents: read
+jobs:
+  s110:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Teste da regua debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s110
+          USTR_REGUA_TRACE="$PWD/evidencias-s110/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml regua_do_segmento_nao_e_contagem_de_faces -- --nocapture 2>&1 | tee evidencias-s110/debug.log
+          USTR_REGUA_TRACE="$PWD/evidencias-s110/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml regua_do_segmento_nao_e_contagem_de_faces -- --nocapture 2>&1 | tee evidencias-s110/release.log
+          cmp evidencias-s110/debug.tsv evidencias-s110/release.tsv
+      - name: Oraculo independente de distancias e atrasos
+        run: |
+          python3 - <<'PY'
+          from math import isqrt
+          from fractions import Fraction
+          n=0;max_rel=Fraction(0)
+          for l in open('evidencias-s110/debug.tsv'):
+              if l.startswith('USTR_REGUA_SEGMENTOS_REF/1'):continue
+              *v,q,lo,hi,m,g,t,o=map(int,l.split())
+              a,b=v[:3],v[3:]
+              d=[abs(x-y) for x,y in zip(a,b)]
+              assert q==sum(x*x for x in d) and lo==isqrt(q) and hi==lo+(lo*lo!=q)
+              assert m==sum(d)
+              # prova do menor fs inteiro que não ultrapassa 60 µm/s
+              r=q*50_000_000**2
+              assert (3*g)**2>=r
+              if g:assert (3*(g-1))**2<r
+              assert t==hi*16_666_667 and o==m*16_666_667
+              if g:max_rel=max(max_rel,Fraction(o,g))
+              n+=1
+          assert n==3495
+          print('ORACLE_S110 segmentos=',n,'max_razao_ortogonal_geometrico=',max_rel)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s110
+          path: evidencias-s110
