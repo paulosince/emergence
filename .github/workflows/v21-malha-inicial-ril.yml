@@ -1,0 +1,19 @@
+name: V21 S156 malha inicial RIL com consulta local
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-malha-inicial-ril.yml','oficial-rust/backend/core/src/adam/sdom/malha_inicial_ril.rs']
+permissions:
+  contents: read
+jobs:
+  s156:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Geometria de referência e vizinhança exata vs busca exaustiva
+        run: |
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s156 -- --nocapture
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s156 -- --nocapture
