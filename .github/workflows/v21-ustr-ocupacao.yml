@@ -1,0 +1,76 @@
+name: V21 S103 ocupacao candidata
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-ocupacao.yml','oficial-rust/backend/core/src/adam/sdom/ustr_ocupacao.rs']
+permissions:
+  contents: read
+jobs:
+  s103:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s103
+          USTR_OCUP_TRACE="$PWD/evidencias-s103/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s103/debug.log
+          USTR_OCUP_TRACE="$PWD/evidencias-s103/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s103/release.log
+          cmp evidencias-s103/debug.tsv evidencias-s103/release.tsv
+      - name: Oraculo de fracoes racionais e raiz com 80 bits
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee evidencias-s103/oracle.log
+          from fractions import Fraction as F
+          from math import isqrt
+          from collections import Counter
+          R=4000000;RB=800000;RT=125000;ALC=25000000;K=R*R-RB*RB
+          scale=1<<80
+          def dot(a,b): return sum(x*y for x,y in zip(a,b))
+          def sub(a,b): return tuple(x-y for x,y in zip(a,b))
+          def root(x):
+              y=x*scale*scale;r=isqrt(y)
+              return F(r,scale),F(r+(r*r!=y),scale)
+          def oracle(a,b,p,f):
+              n=sub(b,a);v=sub(p,a);nn=dot(n,n);vv=dot(v,v);h=dot(v,n)
+              if vv>ALC**2 or h<=0 or 2*h>nn or h*h<nn*K:return 0
+              pp=nn*vv-h*h
+              if 2*h==nn:return int((f==1 and a<b or f==2 and b<a) and pp<=RT*RT*nn)
+              if h*h==nn*K:return int(pp<=RB*RB*nn)
+              # Independente da expressao algebrica F do Rust:
+              # obter intervalos para distancia perpendicular, projecao axial e
+              # raio da secao por interpolacao linear em fracoes racionais.
+              nl,nu=root(nn);bl,bu=root(K);pl,pu=root(pp)
+              rho_lo,rho_hi=pl/nu,pu/nl
+              length_lo,length_hi=nl/2,nu/2
+              t_lo,t_hi=h/nu,h/nl
+              w1lo,w1hi=max(F(0),length_lo-t_hi),length_hi-t_lo
+              w2lo,w2hi=max(F(0),t_lo-bu),t_hi-bl
+              radius_lo=(RB*w1lo+RT*w2lo)/(length_hi-bl)
+              radius_hi=(RB*w1hi+RT*w2hi)/(length_lo-bu)
+              if rho_hi<=radius_lo:return 1
+              if rho_lo>radius_hi:return 0
+              return 2
+          total=Counter();unresolved=0
+          for line in open('evidencias-s103/debug.tsv'):
+              v=line.rstrip().split('\t')
+              if v[0]=='USTR_OCUPACAO_REF/1':continue
+              if v[0]=='RES':
+                  assert list(map(int,v[1:]))==[total[i] for i in range(3)];continue
+              *coords,f,r=map(int,v)
+              a,b,p=tuple(coords[:3]),tuple(coords[3:6]),tuple(coords[6:9])
+              ref=oracle(a,b,p,f)
+              if r!=2: assert ref==r,(a,b,p,f,r,ref)
+              elif ref!=2:unresolved+=1
+              total[r]+=1
+          print('ORACLE_S103',dict(total),'indeterminados_resolvidos_oraculo=',unresolved)
+          assert sum(total.values())>5000
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s103
+          path: evidencias-s103
