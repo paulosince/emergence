@@ -1,0 +1,45 @@
+name: V21 S125 geometria Upro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-upro-geometria.yml','oficial-rust/backend/core/src/adam/sdom/upro_geometria.rs']
+permissions:
+  contents: read
+jobs:
+  s125:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s125
+          UPRO_GEOMETRIA_TRACE="$PWD/evidencias-s125/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s125/debug.log
+          UPRO_GEOMETRIA_TRACE="$PWD/evidencias-s125/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s125/release.log
+          cmp evidencias-s125/debug.tsv evidencias-s125/release.tsv
+      - name: Oraculo independente por produto vetorial
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          def sub(a,b):return tuple(x-y for x,y in zip(a,b))
+          def dot(a,b):return sum(x*y for x,y in zip(a,b))
+          def cross(a,b):return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+          count=Counter()
+          for l in open('evidencias-s125/debug.tsv'):
+              if l.startswith('UPRO_GEOMETRIA_REF/1'):continue
+              *v,r2,sim=map(int,l.split());a,b,p=v[:3],v[3:6],v[6:]
+              n=sub(b,a);w=sub(p,a);h=dot(w,n);nn=dot(n,n);c=cross(n,w)
+              expected=0<=h<=nn and dot(c,c)<=r2*nn
+              assert sim==int(expected)
+              count[sim]+=1
+          assert sum(count.values())==3042
+          print('ORACLE_S125',dict(count))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s125
+          path: evidencias-s125
