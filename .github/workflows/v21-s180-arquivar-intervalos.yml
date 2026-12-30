@@ -1,0 +1,44 @@
+name: V21 S180 arquivar intervalos já aprovados
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s180-arquivar-intervalos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  arquivar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidencias-s180
+          path: entrada-s180
+          run-id: 52799508330
+          github-token: ${{ github.token }}
+      - name: Verificar evidência e versionar com tentativas sem force push
+        run: |
+          python3 - <<'PY'
+          import pathlib,hashlib,json
+          p=pathlib.Path('entrada-s180');m=json.loads((p/'comprimentos-s172-manifesto.json').read_text())
+          assert hashlib.sha256((p/'comprimentos-s172.bin').read_bytes()).hexdigest()==m['comprimentos_sha256']
+          assert 'refino_adicional=0' in (p/'release.log').read_text()
+          assert 'test result: ok.' in (p/'release.log').read_text()
+          PY
+          cp entrada-s180/{comprimentos-s172.bin,comprimentos-s172-manifesto.json} "$RUNNER_TEMP/"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          for i in 1 2 3 4 5; do
+            git fetch origin auditoria/v21-t25-influencia
+            git checkout -B auditoria/v21-t25-influencia origin/auditoria/v21-t25-influencia
+            cp "$RUNNER_TEMP/"{comprimentos-s172.bin,comprimentos-s172-manifesto.json} "$d/"
+            git add "$d/"{comprimentos-s172.bin,comprimentos-s172-manifesto.json}
+            git diff --cached --quiet || git commit -m "S180: arquivar os intervalos geométricos já auditados"
+            if git push origin HEAD:auditoria/v21-t25-influencia; then exit 0; fi
+            sleep 2
+          done
+          exit 1
