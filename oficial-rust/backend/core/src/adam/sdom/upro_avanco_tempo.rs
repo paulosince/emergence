@@ -23,6 +23,7 @@ impl DirecaoLocal{
 /// Comprimentos prefixo independentes: um começa na raiz para
 /// condução; outro no início da época de velocidade de crescimento.
 /// O trecho ativo só inclui a quantidade de passos já guardada.
+#[derive(Clone,Debug)]
 pub struct AvancoLocalGuardado{
     origem:Voxel,direcao:DirecaoLocal,passos:u64,epoca:Instante,
     crescimento:LimitesComprimento,conducao:LimitesComprimento,v:VelocidadeLimite,
@@ -36,6 +37,7 @@ impl AvancoLocalGuardado{
     pub fn inicio(&self)->Result<Instante,ErroAvanco>{self.nascimento(0)}
     pub fn fim(&self)->Result<Instante,ErroAvanco>{self.nascimento(self.passos)}
     pub fn origem(&self)->Voxel{self.origem}
+    pub fn passos(&self)->u64{self.passos}
     pub fn posicao(&self,k:u64)->Result<Voxel,ErroAvanco>{
         if k>self.passos{return Err(ErroAvanco::Direcao);}
         self.direcao.ponto(self.origem,k)
