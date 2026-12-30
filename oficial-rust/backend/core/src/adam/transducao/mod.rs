@@ -21,3 +21,8 @@ pub mod numerica_certificada;
 
 #[cfg(feature = "certificacao-numerica")]
 pub mod utrd_certificada;
+
+#[cfg(feature = "certificacao-numerica")]
+pub mod fir_certificada;
+#[cfg(feature = "certificacao-numerica")]
+pub mod coclea_certificada;
