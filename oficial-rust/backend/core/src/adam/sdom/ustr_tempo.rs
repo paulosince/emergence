@@ -40,6 +40,35 @@ impl PercursoCandidato{
         self.distancia_pm=total;self.agora=t;Ok(t)
     }
 }
+
+
+/// S110: alternativas de leitura da régua sobre um segmento entre
+/// posições efetivas. Não assegura que o sinal percorra esse segmento.
+/// A distância quadrática é exata; o teto em pm é uma leitura distinta
+/// do teto do tempo calculado diretamente da distância algébrica.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct MedidaSegmento{
+    pub distancia:crate::medidas::DistanciaEntreVoxels,
+    pub atraso_geometrico_direto:Duracao,
+    pub atraso_geometrico_teto_pm:Duracao,
+    pub atraso_ortogonal:Duracao,
+}
+pub fn medir_segmento(a:crate::Voxel,b:crate::Voxel)->Result<MedidaSegmento,ErroAtraso>{
+    use crate::medidas::{DistanciaEntreVoxels,raiz_inteira_teto};
+    let d=DistanciaEntreVoxels::medir(a,b).ok_or(ErroAtraso::Capacidade)?;
+    let (num,den)=VelocidadeLimite::SINAL_USTR.razao_pm_fs();
+    let (num,den)=(u128::from(num),u128::from(den));
+    // ceil(sqrt(D²)*den/num) = ceil(ceil(sqrt(D²*den²))/num).
+    // Se exceder capacidade, não inferir chegada a partir de truncamento.
+    let esc=d.quadrado_pm2().checked_mul(den.checked_mul(den).ok_or(ErroAtraso::Capacidade)?).ok_or(ErroAtraso::Capacidade)?;
+    let r=raiz_inteira_teto(esc);
+    let t=r/num+u128::from(r%num!=0);
+    let (_,hi)=d.limites_euclidianos_pm();
+    Ok(MedidaSegmento{distancia:d,atraso_geometrico_direto:Duracao::de_femtossegundos(t),
+        atraso_geometrico_teto_pm:atraso(hi,ConvencaoAtraso::PorQuantum)?,
+        atraso_ortogonal:atraso(d.ortogonal_pm(),ConvencaoAtraso::PorQuantum)?})
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -67,6 +96,43 @@ mod tests{
             let old=q;assert_eq!(q.avancar(1),Err(ErroAtraso::Capacidade));assert_eq!(q,old);
         }
     }
+
+    #[test]
+    fn regua_do_segmento_nao_e_contagem_de_faces(){
+        use super::super::{ustr_semeadura::semear,ustr_material_rede::{RedeMaterialCandidata,ResultadoContato}};
+        use crate::Voxel;
+        use std::fmt::Write;
+        let mut trace=String::from("USTR_REGUA_SEGMENTOS_REF/1\n");
+        let mut n=0usize;
+        for seed in [0,1,1701,1702,u64::MAX]{
+            let pts=semear(Voxel::novo(0,0,0),[-2,-2,-2],[3,3,3],seed,250).unwrap();
+            let refs:Vec<_>=pts.iter().map(|p|p.centro).collect();
+            let us:Vec<_>=pts.iter().enumerate().filter(|(_,s)|[s.sitio.x,s.sitio.y,s.sitio.z].into_iter().all(|i|(-1..2).contains(&i))).map(|(i,s)|(i as u64,s.centro)).collect();
+            let m=RedeMaterialCandidata::nova_inicial(&refs,&us,25_000_000,1000).unwrap();
+            for (i,&(a,ca)) in us.iter().enumerate(){for &(b,cb) in &us[i+1..]{
+                if let ResultadoContato::Candidato(w)=m.contato_candidato(a,b).unwrap(){
+                    let (ca,cb)=if w.menor==a{(ca,cb)}else{(cb,ca)};
+                    for (x,y) in [(ca,w.voxel_menor),(w.voxel_menor,w.voxel_maior),(w.voxel_maior,cb)]{
+                        let d=medir_segmento(x,y).unwrap();
+                        let q=d.distancia.quadrado_pm2();let (l,h)=d.distancia.limites_euclidianos_pm();
+                        assert_eq!(d,medir_segmento(y,x).unwrap());
+                        assert!(d.atraso_geometrico_direto<=d.atraso_geometrico_teto_pm);
+                        assert!(d.atraso_geometrico_teto_pm<=d.atraso_ortogonal);
+                        writeln!(trace,"{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                            x.x,x.y,x.z,y.x,y.y,y.z,q,l,h,d.distancia.ortogonal_pm(),
+                            d.atraso_geometrico_direto.femtossegundos(),d.atraso_geometrico_teto_pm.femtossegundos(),d.atraso_ortogonal.femtossegundos()).unwrap();n+=1;
+                    }
+                }
+            }}
+        }
+        let a=Voxel::novo(0,0,0);let b=Voxel::novo(21_000_000,21_000_000,21_000_000);
+        let d=medir_segmento(a,b).unwrap();assert_eq!(d.distancia.ortogonal_pm(),63_000_000);
+        assert_eq!(medir_segmento(Voxel::novo(i64::MIN,0,0),Voxel::novo(i64::MAX,0,0)),Err(ErroAtraso::Capacidade));
+        assert_eq!(n,3495);
+        if let Ok(path)=std::env::var("USTR_REGUA_TRACE"){std::fs::write(path,trace).unwrap();}
+        println!("S110 segmentos={}",n);
+    }
+
     #[test]
     fn traço_de_arredondamento(){
         use std::fmt::Write;
