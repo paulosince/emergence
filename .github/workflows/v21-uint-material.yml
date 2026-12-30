@@ -1,0 +1,29 @@
+name: V21 S121 somas Uint
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-uint-material.yml','oficial-rust/backend/core/src/adam/sdom/uint_material_candidato.rs']
+permissions:
+  contents: read
+jobs:
+  s121:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s121
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s121/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s121/release.log
+          grep '^S121 ' evidencias-s121/debug.log > evidencias-s121/debug.tsv
+          grep '^S121 ' evidencias-s121/release.log > evidencias-s121/release.tsv
+          cmp evidencias-s121/debug.tsv evidencias-s121/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s121
+          path: evidencias-s121
