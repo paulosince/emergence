@@ -4,13 +4,12 @@
 //! fronteiras pendentes, e aplicar o predicado material S120.
 //! Não escolhe Ustr criadora, posição, ownership nem cria Uint.
 use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva};
-use super::{malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_mapa_formas::{MapaFormasCandidato,ErroMapaFormas},
+use super::{malha_snapshot_indice::{FonteMaterialUstr,ErroFonteMaterial},malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_mapa_formas::{MapaFormasCandidato,ErroMapaFormas},
     ustr_volume_uint::{consultar_volume_uint,VolumeCandidato,ErroVolume},parametros::{UINT_DIAMETRO_PM,USTR_CREATION_RADIUS_PM}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroVolumeMalha{Malha(ErroMalha),Mapa(ErroMapaFormas),Volume(ErroVolume)}
-pub fn volume_uint_local(m:&MalhaInicialCandidata,lado:UtrdAuditiva,p:Voxel)->Result<VolumeCandidato,ErroVolumeMalha>{
-    let cs=m.centros_locais_para_esfera(lado,p,UINT_DIAMETRO_PM/2).map_err(ErroVolumeMalha::Malha)?;
-    let formas=cs.into_iter().map(|u|m.forma(u.id).map(|f|(u.id,f)).map_err(ErroVolumeMalha::Malha)).collect::<Result<Vec<_>,_>>()?;
+pub enum ErroVolumeMalha{Fonte(ErroFonteMaterial),Malha(ErroMalha),Mapa(ErroMapaFormas),Volume(ErroVolume)}
+pub fn volume_uint_local(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,p:Voxel)->Result<VolumeCandidato,ErroVolumeMalha>{
+    let formas=m.formas_relevantes(lado,p,UINT_DIAMETRO_PM/2).map_err(ErroVolumeMalha::Fonte)?;
     let mapa=MapaFormasCandidato::novo(formas,USTR_CREATION_RADIUS_PM,1024).map_err(ErroVolumeMalha::Mapa)?;
     consultar_volume_uint(&mapa,p).map_err(ErroVolumeMalha::Volume)
 }
@@ -47,7 +46,7 @@ mod tests{
                     d.iter().all(|x|x.abs()<=r)&&d.iter().map(|x|x*x).sum::<i128>()<=r*r
                 }).collect::<Vec<_>>();
                 b.sort_unstable_by_key(|u|u.id);assert_eq!(a,b);
-                let r=match volume_uint_local(&m,lado,p){Ok(r)=>r,Err(ErroVolumeMalha::Malha(ErroMalha::FronteiraPendente))=>{pendente+=1;continue;},Err(e)=>panic!("{e:?}")};
+                let r=match volume_uint_local(&m,lado,p){Ok(r)=>r,Err(ErroVolumeMalha::Fonte(ErroFonteMaterial::Referencia(ErroMalha::FronteiraPendente)))=>{pendente+=1;continue;},Err(e)=>panic!("{e:?}")};
                 let mapa=MapaFormasCandidato::novo(b.into_iter().map(|u|(u.id,m.forma(u.id).unwrap())).collect(),USTR_CREATION_RADIUS_PM,1024).unwrap();
                 assert_eq!(r,consultar_volume_uint(&mapa,p).unwrap());verificados+=1;
                 if p==u.centro{assert!(matches!(r,VolumeCandidato::ColisaoCertificada{..}));}
