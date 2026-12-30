@@ -79,7 +79,8 @@ impl CrescimentoRegionalCandidato{
                 EscolhaDirecao::Indeterminada=>{r.pendente=Some(PendentePrimario::DirecaoIndeterminada);continue;},
                 EscolhaDirecao::SemPassoLocal=>{r.pendente=Some(PendentePrimario::SemPassoLocal);continue;},
             };
-            if r.atual!=Some(d){r.chave.decisao=r.chave.decisao.checked_add(1).ok_or(ErroPrimario::Capacidade)?;}
+            let mudou=r.atual!=Some(d);
+            if mudou{r.chave.decisao=r.chave.decisao.checked_add(1).ok_or(ErroPrimario::Capacidade)?;}
             r.impedida=None;r.atual=Some(d);
             let comps=d.componentes();let em_preferida=comps.map(i64::from)==r.preferencia;
             let k=if em_preferida{
@@ -105,8 +106,15 @@ impl CrescimentoRegionalCandidato{
                 if self.mapa.guardar_em(seg,t,max).map_err(ErroPrimario::Ativos)?==GuardaUpro::LivreQuantoUpros{lo=mid;}else{hi=mid-1;}
             }
             if lo==0{r.pendente=Some(PendentePrimario::VolumeIndeterminado);continue;}
-            let av=AvancoLocalGuardado::novo(p,d,lo,r.epoca,LimitesComprimento::novo(&qs(r.cre)),r.cpro.com_prefixo(&qs(r.con)),FS_PM_BASAL).map_err(ErroPrimario::Avanco)?;
-            if av.inicio().map_err(ErroPrimario::Avanco)?!=t{return Err(ErroPrimario::Causalidade);}
+            let mut av=AvancoLocalGuardado::novo(p,d,lo,r.epoca,LimitesComprimento::novo(&qs(r.cre)),r.cpro.com_prefixo(&qs(r.con)),FS_PM_BASAL).map_err(ErroPrimario::Avanco)?;
+            if mudou&&av.inicio().map_err(ErroPrimario::Avanco)?<t{
+                // Direção alterada por evento físico antes do próximo
+                // centro: tempo já gasto não cria comprimento na nova
+                // direção. Checkpoint sem mudança preserva o resíduo.
+                r.epoca=t;r.cre=[0;3];
+                av=AvancoLocalGuardado::novo(p,d,lo,r.epoca,LimitesComprimento::novo(&[]),r.cpro.com_prefixo(&qs(r.con)),FS_PM_BASAL).map_err(ErroPrimario::Avanco)?;
+            }
+            if av.inicio().map_err(ErroPrimario::Avanco)?>t||av.nascimento(1).map_err(ErroPrimario::Avanco)?<=t{return Err(ErroPrimario::Causalidade);}
             let pid=self.proximo_id;self.proximo_id=self.proximo_id.checked_add(1).ok_or(ErroPrimario::Capacidade)?;
             propostas.push(AvancoAtivo{id:pid,upro:id,ramo:0,avanco:av,espessura:Espessura::inicial()});
         }
