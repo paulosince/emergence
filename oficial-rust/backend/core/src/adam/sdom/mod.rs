@@ -124,3 +124,6 @@ pub mod malha_inicial_ril;
 
 /// S158: testemunhos de trilhos em vizinhanças reais do catálogo RIL.
 pub mod malha_contatos_ril;
+
+/// S160: guias individuais distais condicionadas à inclinação e à separação.
+pub mod upro_distal_ril;
