@@ -140,6 +140,33 @@ impl DistanciaEntreVoxels{
     }
 }
 
+
+/// S231: ponto inteiro mais próximo de alvo em uma caixa e plano
+/// primitivo n·x=rhs, com coeficientes -1,0,1. Minimiza distância²
+/// exatamente por projeção separável: troca de sinal, saturação
+/// comum e acréscimos residuais de custo marginal igual.
+/// Domínio local de coordenadas cabe folgadamente em i128.
+pub(crate) fn proximo_plano_primitivo(n:[i8;3],l:[i128;3],h:[i128;3],alvo:[i128;3],rhs:i128)->Option<[i128;3]>{
+    let mut v=[0i128;3];let mut a=[0;3];let mut b=[0;3];let mut t=[0;3];let mut ids=[0usize;3];let mut nids=0;
+    for i in 0..3{
+        if l[i]>h[i]||!(-1..=1).contains(&n[i]){return None;}
+        if n[i]==0{v[i]=alvo[i].clamp(l[i],h[i]);continue;}
+        let s=i128::from(n[i]);a[i]=(s*l[i]).min(s*h[i]);b[i]=(s*l[i]).max(s*h[i]);t[i]=s*alvo[i];
+        ids[nids]=i;nids+=1;
+    }
+    let ids=&ids[..nids];
+    if ids.is_empty()||ids.iter().map(|&i|a[i]).sum::<i128>()>rhs||ids.iter().map(|&i|b[i]).sum::<i128>()<rhs{return None;}
+    let soma=|d:i128|ids.iter().map(|&i|(t[i]+d).clamp(a[i],b[i])).sum::<i128>();
+    let(mut lo,mut hi)=(ids.iter().map(|&i|a[i]-t[i]).min()?,ids.iter().map(|&i|b[i]-t[i]).max()?);
+    while lo<hi{let mid=lo+(hi-lo)/2+(hi-lo)%2;if soma(mid)<=rhs{lo=mid;}else{hi=mid-1;}}
+    let mut resto=rhs-soma(lo);
+    for &i in ids{
+        let z=(t[i]+lo).clamp(a[i],b[i]);let prox=(t[i]+lo+1).clamp(a[i],b[i]);
+        let k=if resto>0&&prox>z{resto-=1;z+1}else{z};v[i]=k*i128::from(n[i]);
+    }
+    (resto==0).then_some(v)
+}
+
 #[cfg(test)]
 mod distancia_testes{
     use super::*;
