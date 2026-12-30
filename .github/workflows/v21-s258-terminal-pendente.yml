@@ -1,0 +1,28 @@
+name: V21 S258 preservar pedidos de terminal da malha
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s258-terminal-pendente.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s258:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preservar pedidos sem fabricar emissão
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s258
+          V21_TESTAR_TERMINAL_PENDENTE=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib uniao_de_mecanismos -- --nocapture | tee evidencias-s258/release.log
+          V21_TESTAR_TERMINAL_PENDENTE=1 cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib uniao_de_mecanismos -- --nocapture | tee evidencias-s258/debug.log
+          diff <(grep '^S258 ' evidencias-s258/release.log) <(grep '^S258 ' evidencias-s258/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s258
+          path: evidencias-s258

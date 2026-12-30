@@ -43,6 +43,14 @@ pub struct SppRegionalObservado{
     /// existente. Caso contrário a dispersão ainda precisa resolver.
     pub sem_receptor_potencial:bool,
 }
+/// S258: solicitação material de terminal ainda NÃO é emissão.
+/// Preservar identidade, fonte e instante até comprovar exposição,
+/// dispersão e receptor; não transformar trilho em atalho extracelular.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct TerminalPendente{
+    pub requisicao:super::ustr_dispersao::RequisicaoDispersao,
+    pub dados:crate::adam::pcrt::catalogo_sinais::DadosSinal,
+}
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
@@ -56,6 +64,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub encontros_regionais:Vec<IncidenciaNaPontaRegional>,pub pendencias_regionais:Vec<(u64,PendentePrimario)>,
     pub detalhes_pendencias_regionais:Vec<(u64,crate::Voxel,[i64;3],Option<super::upro_avanco_tempo::DirecaoLocal>,PendentePrimario)>,
     pub spp_regionais:Vec<SppRegionalObservado>,
+    pub terminais_pendentes:Vec<TerminalPendente>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
@@ -71,6 +80,7 @@ pub struct MotorCandidato<'a>{
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
     sinais:CatalogoSinais,dispersoes_pendentes:Vec<SppRegionalObservado>,
     captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
+    terminais_pendentes:Vec<TerminalPendente>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -79,7 +89,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],
+            utrd_instalada:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
@@ -87,6 +97,7 @@ impl<'a> MotorCandidato<'a>{
     /// S244: preservar cada pacote de dispersão ainda não resolvido.
     /// Não há API de descarte nem autorização implícita de entrega.
     pub fn dispersoes_pendentes(&self)->&[SppRegionalObservado]{&self.dispersoes_pendentes}
+    pub fn terminais_pendentes(&self)->&[TerminalPendente]{&self.terminais_pendentes}
     /// S257: admissão somente da captação inicial integralmente
     /// certificada, sem Uint/estação antes desse primeiro lote.
     /// EntradaSuperficie possui efeito único: futuro ChegadaEstacao.
@@ -210,7 +221,7 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
-        if !self.dispersoes_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        if !self.dispersoes_pendentes.is_empty()||!self.terminais_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::CrescimentoPendente);}
         if let Some(p)=self.uints.proximo_prazo(){
             if self.agenda.proximo().is_none_or(|t|t>p){return Err(ErroMotor::PrazoNaoAgendado(p));}
@@ -346,12 +357,22 @@ impl<'a> MotorCandidato<'a>{
         }else if fronteira_regional||!inicio_regional.is_empty()||!encontro_regional.is_empty(){return Err(ErroMotor::CrescimentoJaInstalado);}
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
         let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
+        let mut terminais_pendentes=vec![];
+        for e in &ustr{if let Some(req)=e.dispersao{
+            // Entradas instrumentais S130 sem catálogo não são eventos
+            // constitutivos. No caminho real, origem ausente é erro.
+            if let Some(dados)=self.sinais.dados(req.sinal){
+                if dados.fonte>req.instante||req.instante!=t{return Err(ErroMotor::Sinal(ErroSinal::Causalidade));}
+                terminais_pendentes.push(TerminalPendente{requisicao:req,dados});
+            }else if self.regional.is_some()&&self.utrd_instalada{return Err(ErroMotor::Sinal(ErroSinal::Ausente));}
+        }}
+        self.terminais_pendentes.extend_from_slice(&terminais_pendentes);
         let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
         let cpro_inicios=if let Some(p)=pc{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,terminais_pendentes,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
@@ -700,5 +721,33 @@ mod tests{
         let e=vec![iso.step(t,&[x,y]).unwrap(),iso.step(t+100,&[z]).unwrap(),iso.step(fim,&[]).unwrap(),iso.step(fim2,&[]).unwrap()];
         assert_eq!(efeitos,e);assert!(efeitos[0].fired&&!efeitos[1].fired&&efeitos[2].fired&&!efeitos[3].fired);
         println!("S130 agenda unica: traço Ustr={} eventos, Uint={} lotes; simultaneidade e efeitos integrais preservados",rastros.len(),efeitos.len());
+        // S258: controle instrumental de transporte, agora com
+        // metadado de origem. Cada pedido de terminal permanece
+        // pendente até resolver disco/exposição/receptor. Não é
+        // captação de Utrd real nem rodada oficial.
+        if std::env::var_os("V21_TESTAR_TERMINAL_PENDENTE").is_some(){
+            use crate::adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva};
+            use super::super::cpro_estado_candidato::IncidenciaCpro;
+            let estado=EstadoUintsCandidato::novo(&mapa,&territorio,RegraOwnership::Centro,25_000_000,1000).unwrap();
+            let mut m=MotorCandidato::novo(ProcessadorUstrCandidato::novo(PlanoCandidato::novo(&mapa,&links,RegraTempo::TetoGeometricoDiretoFs).unwrap()),estado).unwrap();
+            let origem=OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:32,ponto:0};
+            let inc=IncidenciaCpro{origem,ordinal:1,fonte:Instante::ZERO,magnitude:31};
+            let s=m.sinais.registrar_incidencia(2,1,inc,RegiaoFuncional(1)).unwrap();
+            m.entrada_ustr_candidata(entrada,s,Instante::ZERO).unwrap();
+            loop{
+                let l=m.proximo().unwrap().unwrap();assert!(l.uints.is_empty());
+                if !l.terminais_pendentes.is_empty(){
+                    assert_eq!(l.terminais_pendentes,m.terminais_pendentes());
+                    let tem=l.ustr.iter().filter_map(|e|e.dispersao).collect::<Vec<_>>();
+                    assert_eq!(tem,l.terminais_pendentes.iter().map(|p|p.requisicao).collect::<Vec<_>>());
+                    assert!(l.terminais_pendentes.iter().all(|p|p.dados.magnitude==31&&p.dados.fonte==Instante::ZERO&&p.requisicao.sinal==s));
+                    let t=m.instante();let pend=m.terminais_pendentes().to_vec();
+                    for _ in 0..2{assert!(matches!(m.proximo(),Err(ErroMotor::DispersaoPendente)));assert_eq!(m.instante(),t);assert_eq!(m.terminais_pendentes(),pend);}
+                    println!("S258 pedidos terminais={} todos preservados no quantum {}, sem emissão ou receptor inventado",pend.len(),t.femtossegundos());
+                    break;
+                }
+            }
+        }
+
     }
 }
