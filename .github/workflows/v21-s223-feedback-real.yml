@@ -1,0 +1,28 @@
+name: V21 S223 SPI e confirmação por descarga real
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s223-feedback-real.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s223:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derivar SPI de contribuições realmente consumidas
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s223
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s223 -- --nocapture | tee evidencias-s223/release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s223 -- --nocapture | tee evidencias-s223/debug.log
+          diff <(grep '^S223' evidencias-s223/release.log) <(grep '^S223' evidencias-s223/debug.log)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s223
+          path: evidencias-s223
