@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use crate::{Instante,tempo::agenda::{Agenda,ErroAgenda}};
 #[cfg(feature="certificacao-numerica")]
-use crate::adam::transducao::transdutor_certificado::{EmissaoUtrdCertificada,LoteUtrdCertificado};
+use crate::adam::transducao::{transdutor_certificado::{EmissaoUtrdCertificada,LoteUtrdCertificado},origens_fisicas::{CatalogoRaizesCandidato,EmissaoNaRaizCandidata,ErroOrigemFisica}};
 use super::{ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento as EventoUstr,RegistroEvento,ErroTransporte},
     uint_estado_candidato::{EstadoUintsCandidato,ErroEstado},integracao::{Arrival,Effect},
     ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal};
@@ -16,6 +16,8 @@ pub enum EventoMotor{
     Ustr(EventoUstr),
     #[cfg(feature="certificacao-numerica")]
     Utrd(EmissaoUtrdCertificada),
+    #[cfg(feature="certificacao-numerica")]
+    UtrdNaRaiz(EmissaoNaRaizCandidata),
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
@@ -23,9 +25,11 @@ pub enum EventoMotor{
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
+    #[cfg(feature="certificacao-numerica")]
+    pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,#[cfg(feature="certificacao-numerica")] OrigemFisica(ErroOrigemFisica)}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     #[cfg(feature="certificacao-numerica")]
@@ -58,6 +62,22 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar_lote(lote.tomar_emissoes().into_iter().map(|e|(e.instante(),EventoMotor::Utrd(e))).collect()).map_err(ErroMotor::Agenda)?;
         self.utrd_instalada=true;Ok(())
     }
+    /// S143: entrada com raiz física conhecida pela identidade da Utrd.
+    /// Cada emissão entra uma única vez, na sua raiz local à cabeça.
+    /// Não duplica o evento na fronteira bruta, não cria material Upro
+    /// nem agendar chegada Uint. A posição de mundo dinâmica dependerá
+    /// da pose real de Adam no instante; aqui a raiz é local.
+    #[cfg(feature="certificacao-numerica")]
+    pub fn entrada_utrd_com_raizes(&mut self,lote:LoteUtrdCertificado,catalogo:&CatalogoRaizesCandidato)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
+        let eventos=lote.tomar_emissoes().into_iter().map(|e|{
+            let localizado=catalogo.localizar(e).map_err(ErroMotor::OrigemFisica)?;
+            Ok((e.instante(),EventoMotor::UtrdNaRaiz(localizado)))
+        }).collect::<Result<Vec<_>,ErroMotor>>()?;
+        self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
+        self.utrd_instalada=true;Ok(())
+    }
     /// APENAS bancada: a origem/destino de incidência não é deduzida
     /// da agenda nem do território. A versão oficial deve entregar
     /// chegadas verificadas pelo percurso e contato material da Upro.
@@ -75,6 +95,8 @@ impl<'a> MotorCandidato<'a>{
         let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
+        #[cfg(feature="certificacao-numerica")]
+        let mut utrd_nas_raizes=Vec::new();
         // Localidades com expiração/refratariedade neste instante entram
         // no mesmo lote das chegadas; wakes obsoletos não forçam integração.
         for id in self.uints.prazos_no(t){entradas.entry(id).or_default();}
@@ -83,6 +105,8 @@ impl<'a> MotorCandidato<'a>{
                 EventoMotor::Ustr(e)=>ue.push(e),
                 #[cfg(feature="certificacao-numerica")]
                 EventoMotor::Utrd(e)=>utrd_na_fronteira.push(e),
+                #[cfg(feature="certificacao-numerica")]
+                EventoMotor::UtrdNaRaiz(e)=>utrd_nas_raizes.push(e),
                 EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
                 EventoMotor::PrazoUint{uint}=>{
                     if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
@@ -103,6 +127,8 @@ impl<'a> MotorCandidato<'a>{
         Ok(Some(LoteMotor{instante:t,ustr,uints,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
+            #[cfg(feature="certificacao-numerica")]
+            utrd_nas_raizes,
         }))
     }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
