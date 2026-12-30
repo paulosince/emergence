@@ -174,7 +174,9 @@ impl<'a> MotorCandidato<'a>{
         if self.tem_dispersao_pendente()&&self.provar_horizonte_causal(fim).is_err(){return Ok(None);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        let Some((f,es))=reg.admitir_passo_seguinte(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        let pd=reg.pendentes_detalhe();
+        if pd.len()!=1||pd[0].4!=super::crescimento_regional_candidato::PendentePrimario::CurvaNecessaria{return Ok(None);}
+        let Some((f,es))=reg.admitir_passo_seguinte(malha,t,pd[0].0).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
     }
@@ -812,8 +814,8 @@ impl<'a> MotorCandidato<'a>{
         let Some((_,reg))=&self.regional else{return Ok(false);};
         let pd=reg.pendentes_detalhe();
         if pd.len()!=1||pd[0].4!=PendentePrimario::CurvaNecessaria{return Ok(false);}
-        if !reg.curvas_confirmadas().is_empty(){return Ok(self.admitir_passo_curvo_real()?.is_some());}
         let(upro,p,preferencia,_,_)=pd[0];
+        if reg.tem_curva(upro){return Ok(self.admitir_passo_curvo_real()?.is_some());}
         // As duas orelhas são fonte, não máscara de ocupação.
         // Plano original mantém identidade da raiz para consulta.
         let origem=reg.origem_da_upro(upro).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
