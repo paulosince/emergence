@@ -1,0 +1,45 @@
+name: V21 S126 atraso Upro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-upro-tempo.yml','oficial-rust/backend/core/src/adam/sdom/upro_tempo.rs']
+permissions:
+  contents: read
+jobs:
+  s126:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s126
+          UPRO_ATRASO_TRACE="$PWD/evidencias-s126/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s126/debug.log
+          UPRO_ATRASO_TRACE="$PWD/evidencias-s126/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s126/release.log
+          cmp evidencias-s126/debug.tsv evidencias-s126/release.tsv
+      - name: Oraculo de soma geometrica e teto fs
+        run: |
+          python3 - <<'PY'
+          from math import isqrt
+          from fractions import Fraction
+          from collections import Counter
+          S=1<<96;n=0;prec=Counter()
+          def ceil(r):return -(-r.numerator//r.denominator)
+          for l in open('evidencias-s126/debug.tsv'):
+              if l.startswith('UPRO_ATRASO_REF/1'):continue
+              t,b,*qs=map(int,l.split());lo=hi=0
+              for q in qs:
+                  x=q*S*S;r=isqrt(x);lo+=r;hi+=r+(r*r!=x)
+              assert ceil(Fraction(lo*100000,S*37))==ceil(Fraction(hi*100000,S*37))==t
+              n+=1;prec[b]+=1
+          assert n==300
+          print('ORACLE_S126 trajetos=',n,'refinamentos=',dict(prec))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s126
+          path: evidencias-s126
