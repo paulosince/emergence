@@ -10,7 +10,7 @@ use super::{malha_snapshot_indice::MalhaRegionalIndexada,upro_avanco_tempo::{Ava
     upro_tempo::LimitesComprimento,upro_geometria::{TrechoUpro,Espessura,ErroUproGeom},upro_crescimento_tempo::FS_PM_BASAL,
     upro_avancos_ativos::{MapaAvancosCandidato,AvancoAtivo,FronteiraAvanco,ErroAtivos},
     upro_material_dinamico::{SegmentoMaterial,GuardaUpro},upro_crescimento_local_ril::{guardar_passo_refinado,GuardaTrecho,ErroGuarda},
-    upro_direcao_local::{escolher_ou_manter,ChaveEmpate,EscolhaDirecao,Permissao,ErroDirecao},
+    upro_direcao_local::{escolher_refinando,ChaveEmpate,EscolhaDirecao,Permissao,ErroDirecao},
     upro_barreira_axial::{primeira_barreira_blocos,BarreiraAxial,ErroBarreira},upro_bloco_contorno::{bloco_ustr_estatico,ErroBlocoLocal},
     cpro_estado_candidato::{IncidenciaCpro,EncontroPonta,LugarPonta},upro_avanco_tempo::ResultadoEncontro};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -70,15 +70,11 @@ impl CrescimentoRegionalCandidato{
                 if matches!(u,GuardaTrecho::ColisaoCertificada{..})||matches!(g,GuardaUpro::Colisao{..}){Ok(Permissao::Impedida)}
                 else if u==GuardaTrecho::LivreQuantoUstr&&g==GuardaUpro::LivreQuantoUpros{Ok(Permissao::Livre)}else{Ok(Permissao::Indeterminada)}
             };
-            let mut falha=None;let mut escolha=EscolhaDirecao::Indeterminada;let mut max=100_000;
-            for capacidade in [100_000,1_000_000,5_000_000]{
-                max=capacidade;
-                escolha=escolher_ou_manter(r.preferencia,r.chave,r.atual,|d|{
-                    if r.impedida==Some(d){return Ok(Permissao::Impedida);}
-                    match verificar(d,1,max){Ok(x)=>Ok(x),Err(e)=>{falha=Some(e);Err(ErroDirecao::Capacidade)}}
-                }).map_err(|e|falha.unwrap_or(ErroPrimario::Direcao(e)))?;
-                if escolha!=EscolhaDirecao::Indeterminada{break;}
-            }
+            let mut falha=None;
+            let (escolha,max)=escolher_refinando(r.preferencia,r.chave,r.atual,&[100_000,1_000_000,5_000_000],|d,max|{
+                if r.impedida==Some(d){return Ok(Permissao::Impedida);}
+                match verificar(d,1,max){Ok(x)=>Ok(x),Err(e)=>{falha=Some(e);Err(ErroDirecao::Capacidade)}}
+            }).map_err(|e|falha.unwrap_or(ErroPrimario::Direcao(e)))?;
             let d=match escolha{
                 EscolhaDirecao::Escolhida{direcao,..}=>direcao,
                 EscolhaDirecao::Indeterminada=>{r.pendente=Some(PendentePrimario::DirecaoIndeterminada);continue;},

@@ -62,6 +62,27 @@ where F:FnMut(DirecaoLocal)->Result<Permissao,ErroDirecao>{
     }
     Ok(EscolhaDirecao::SemPassoLocal)
 }
+/// S256: refinar apenas consultas ainda indeterminadas no MESMO
+/// quantum e prefixo de matéria. Uma prova exata Livre/Impedida
+/// independe do orçamento posterior. Não cachear entre fronteiras,
+/// mudança de matéria ou identidade de Upro.
+pub fn escolher_refinando<F>(preferencia:[i64;3],chave:ChaveEmpate,atual:Option<DirecaoLocal>,orcamentos:&[u64],mut consultar:F)->Result<(EscolhaDirecao,u64),ErroDirecao>
+where F:FnMut(DirecaoLocal,u64)->Result<Permissao,ErroDirecao>{
+    if orcamentos.is_empty()||orcamentos.windows(2).any(|x|x[0]>=x[1]){return Err(ErroDirecao::Capacidade);}
+    let mut exatas=std::collections::BTreeMap::new();
+    for &max in orcamentos{
+        let escolha=escolher_ou_manter(preferencia,chave,atual,|d|{
+            let c=d.componentes();
+            if let Some(&p)=exatas.get(&c){return Ok(p);}
+            let p=consultar(d,max)?;
+            if p!=Permissao::Indeterminada{exatas.insert(c,p);}
+            Ok(p)
+        })?;
+        if escolha!=EscolhaDirecao::Indeterminada{return Ok((escolha,max));}
+    }
+    Ok((EscolhaDirecao::Indeterminada,*orcamentos.last().unwrap()))
+}
+
 /// Guarda no próximo centro inteiro: não refazer direção por bloco,
 /// não reservar o futuro, não tratar indeterminação como impedimento.
 pub fn escolher_material(m:&impl FonteMaterialUstr,upros:&MaterialUprosCandidato,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],chave:ChaveEmpate,max_caixas:u64)->Result<EscolhaDirecao,ErroDirecao>{
@@ -81,6 +102,24 @@ pub fn escolher_material_ou_manter(m:&impl FonteMaterialUstr,upros:&MaterialUpro
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn s256_cache_no_mesmo_quantum_equivale_a_repetir_consultas(){
+        let mut normal=0u64;let mut reduzido=0u64;let budgets=[100_000,1_000_000,5_000_000];
+        for k in 0..8192u64{
+            let chave=ChaveEmpate{semente:k,upro:42,ramo:0,decisao:k%29};
+            let consulta=|d:DirecaoLocal,max:u64|{
+                let v=d.componentes();let x=mix(k^(v[0]+1) as u64^((v[1]+1) as u64)<<2^((v[2]+1) as u64)<<4);
+                let b=budgets[(x%3) as usize];
+                if max<b{Permissao::Indeterminada}else if x%4==0{Permissao::Livre}else{Permissao::Impedida}
+            };
+            let atual=if k%2==0{Some(DirecaoLocal::nova([1,1,0]).unwrap())}else{None};
+            let preferencia=[0,1,0];let mut a=(EscolhaDirecao::Indeterminada,budgets[2]);
+            for max in budgets{a=(escolher_ou_manter(preferencia,chave,atual,|d|{normal+=1;Ok(consulta(d,max))}).unwrap(),max);if a.0!=EscolhaDirecao::Indeterminada{break;}}
+            let b=escolher_refinando(preferencia,chave,atual,&budgets,|d,max|{reduzido+=1;Ok(consulta(d,max))}).unwrap();assert_eq!(a,b);
+        }
+        assert!(reduzido<normal);
+        println!("S256 escolhas idênticas em 8192 cenários: consultas {} -> {}",normal,reduzido);
+    }
     #[test]
     fn s203_minimo_desvio_e_empate_exato(){
         let mut ch=ChaveEmpate{semente:123,upro:42,ramo:0,decisao:1};
