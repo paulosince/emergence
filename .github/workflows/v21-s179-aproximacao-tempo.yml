@@ -1,0 +1,27 @@
+name: V21 S179 aproximação basal e encontro da ponta discreta
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s179-aproximacao-tempo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s179:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir busca temporal e equivalência com comprimento certificado
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s179
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s179 -- --nocapture | tee evidencias-s179/debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s179 -- --nocapture | tee evidencias-s179/release.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s179
+          path: evidencias-s179
