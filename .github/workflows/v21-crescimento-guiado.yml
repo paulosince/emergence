@@ -1,0 +1,19 @@
+name: V21 S153 Cpro crescimento e conducao
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-crescimento-guiado.yml','oficial-rust/backend/core/src/adam/sdom/crescimento_guiado_cpro.rs','oficial-rust/backend/core/src/adam/sdom/upro_tempo.rs','oficial-rust/backend/core/src/adam/sdom/upro_geometria.rs']
+permissions:
+  contents: read
+jobs:
+  s153:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relógios separados, crescimento prefixado, regressão geométrica
+        run: |
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib -- --nocapture
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib -- --nocapture
