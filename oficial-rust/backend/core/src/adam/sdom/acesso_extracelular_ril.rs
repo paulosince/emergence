@@ -6,11 +6,11 @@
 //! iniciais e aos segmentos de Upro EXPLICITAMENTE fornecidos.
 use crate::{Voxel,adam::transducao::transdutor_candidato::UtrdAuditiva};
 use crate::adam::pcrt::dispersao::{FaceMaterial,RAIO_OPERACIONAL_PM};
-use super::{malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_morfologia::{FormaUstr,Extremidade,ErroForma},
+use super::{malha_snapshot_indice::{FonteMaterialUstr,ErroFonteMaterial},malha_inicial_ril::{MalhaInicialCandidata,ErroMalha},ustr_morfologia::{FormaUstr,Extremidade,ErroForma},
     ustr_ocupacao::{caixa_fora_soma,caixa_fora_frusto,OcupacaoCandidata},ustr_material_rede::USTR_FRONTEIRA_INICIAL,
     upro_geometria::{TrechoUpro,ErroUproGeom}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroAcesso{Malha(ErroMalha),Forma(ErroForma),Upro(ErroUproGeom),Capacidade,Raio}
+pub enum ErroAcesso{Material(ErroFonteMaterial),Malha(ErroMalha),Forma(ErroForma),Upro(ErroUproGeom),Capacidade,Raio}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum AcessoExtracelular{DiretoCertificado{caixas:u64},DiretoNaoCertificado}
 fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
@@ -39,14 +39,13 @@ fn folha(fs:&[FormaUstr],upros:&[TrechoUpro],a:Voxel,b:Voxel)->Result<bool,ErroA
         for &q in &pts{if !vistos.contains(&q)&&p.x.abs_diff(q.x)+p.y.abs_diff(q.y)+p.z.abs_diff(q.z)==1{vistos.push(q);}}
     }Ok(false)
 }
-pub fn certificar_direto(m:&MalhaInicialCandidata,lado:UtrdAuditiva,fonte:FaceMaterial,receptor:FaceMaterial,upros:&[TrechoUpro])->Result<AcessoExtracelular,ErroAcesso>{
+pub fn certificar_direto(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,fonte:FaceMaterial,receptor:FaceMaterial,upros:&[TrechoUpro])->Result<AcessoExtracelular,ErroAcesso>{
     let a=fonte.exterior;let b=receptor.exterior;
     let d=delta(a,b);if d.iter().map(|x|x*x).sum::<i128>()>(RAIO_OPERACIONAL_PM as i128).pow(2){return Err(ErroAcesso::Raio);}
     // Todo centro do caminho digital fica na caixa a..b, a <= r
     // da fonte (cada componente permanece entre extremos). Busca
     // de matéria conservadora, não uma região de influência.
-    let fs=m.centros_locais_para_esfera(lado,a,RAIO_OPERACIONAL_PM as i64+2).map_err(ErroAcesso::Malha)?.into_iter()
-        .map(|u|m.forma(u.id).map_err(ErroAcesso::Malha)).collect::<Result<Vec<_>,_>>()?;
+    let fs=m.formas_relevantes(lado,a,RAIO_OPERACIONAL_PM as i64+2).map_err(ErroAcesso::Material)?.into_iter().map(|(_,f)|f).collect::<Vec<_>>();
     if !livre(&fs,upros,a)?||!livre(&fs,upros,b)?{return Ok(AcessoExtracelular::DiretoNaoCertificado);}
     let mut pilha=vec![(a,b)];let mut caixas=0;
     while let Some((a,b))=pilha.pop(){
