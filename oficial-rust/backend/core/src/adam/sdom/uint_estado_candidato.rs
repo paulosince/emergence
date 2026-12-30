@@ -106,9 +106,9 @@ mod tests{
         assert!(!u.integrar_lote(42,Instante::de_femtossegundos(124),&[b]).unwrap().fired);
         assert_eq!(u.soma(42).unwrap().centro,p.centro);
         assert_eq!(u.owner(42).unwrap().ustr,1);
-        assert!(matches!(u.registrar_proposta(PropostaConstitutiva{uint:43,..p},data).unwrap(),ResultadoEstado::Recusado(_)));
+        assert!(matches!(u.registrar_proposta(PropostaConstitutiva{uint:43,evento_constituicao:8,..p},Instante::de_femtossegundos(124)).unwrap(),ResultadoEstado::Recusado(_)));
         assert!(u.soma(43).is_none()&&u.owner(43).is_none());
-        assert!(matches!(u.integrar_lote(43,data,&[]),Err(ErroEstado::Ausente)));
+        assert!(matches!(u.integrar_lote(43,Instante::de_femtossegundos(124),&[]),Err(ErroEstado::Ausente)));
         println!("S124 estado local preservado, referencia causal explicita, sem Uint duplicada");
     }
 }
