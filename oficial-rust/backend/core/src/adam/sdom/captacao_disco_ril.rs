@@ -100,3 +100,34 @@ pub fn buscar_soma(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros
     }
     Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|p|melhor.is_some_and(|a|p>=a.soma_em)),caixas,menor_pendente:pendente})
 }
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::adam::{pcrt::{disco_terminal::DiscoTerminal,dispersao::SinalPlasticidade},sdom::ustr_encaminhamento::Ida,transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
+    use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas,
+        upro_avanco_tempo::DirecaoLocal,upro_geometria::Espessura,ustr_superficie_ril::testemunhos_superficies};
+    #[test]
+    fn s237_receptor_real_observado_do_disco_s234(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let m=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        // Reproduzir exatamente o evento gerado pelo motor S234;
+        // aqui só geometria/exposição estática, sem declarar recepção.
+        let lado=UtrdAuditiva::Esquerda;let o=OrigemTransdutiva{utrd:lado,faixa:7,ponto:0};
+        let a=aproximacao(&c,&sa,o).unwrap();let p=Voxel::novo(-5577207194,6436010349,-67280366);
+        let tubo=TrechoUpro::novo(a.saida,p,Espessura::inicial()).unwrap();
+        let disco=PacoteDiscoUpro::novo(SinalPlasticidade::Propagacao(Ida{upro:1494,ramo:0,emissao:12}),Instante::de_femtossegundos(28800165634313302983),Instante::de_femtossegundos(28800270798711233672),1,
+            DiscoTerminal{centro:p,normal:DirecaoLocal::nova([0,-1,0]).unwrap(),raio2_pm2:160000000000}).unwrap();
+        let f=FaceMaterial::nova(p,p.deslocar(0,-1,0).unwrap()).unwrap();let seed=disco.testemunho_de_face(f).unwrap();
+        let antigos=testemunhos_superficies(&m,lado,seed).unwrap();let mut ns=0;let(mut candidatos,mut provadas,mut pendentes)=(0,0,0);
+        for (id,_) in m.centros_para_esfera(p,RAIO_OPERACIONAL_PM as i64+400_002).unwrap(){
+            let seed=antigos.testemunhos.iter().find(|x|x.ustr==id).map(|x|x.recepcao.receptor);
+            let r=buscar_soma(&m,disco,id,&[tubo],1000,10000,seed).unwrap();ns+=1;
+            if let Some(x)=r.melhor{candidatos+=1;println!("S237 Ustr={} soma_potencial_fs={} receptor={:?} fonte_minima={} mínimo_global_provado={} caixas={} limite_pendente={:?}",id,x.soma_em.femtossegundos(),x.recepcao.receptor,x.fonte_minima_provada,r.provada,r.caixas,r.menor_pendente);}
+            if r.provada{provadas+=1;}else{pendentes+=1;}
+        }
+        println!("S237 Ustrs_consultadas={} candidatos={} provas={} pendencias={} (geometria estática, não recepção efetiva)",ns,candidatos,provadas,pendentes);
+    }
+}
