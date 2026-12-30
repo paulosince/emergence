@@ -92,3 +92,6 @@ pub mod motor_candidato;
 
 /// S144: volume auditivo candidato e orientação R, sem criar unidades.
 pub mod nucleo_coclear;
+
+/// S146: relações temporais RIL de grupos locais; sem seleção de Uint.
+pub mod ril_temporal;
