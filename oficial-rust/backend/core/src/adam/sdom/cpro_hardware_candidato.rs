@@ -112,6 +112,7 @@ impl ComprimentosCproFixos{
     /// Tempo da MESMA condução com extensão adicional reta de k pm,
     /// antes de arredondar. Não saltar o trajeto nem assumir que foi
     /// constituído; o mecanismo de crescimento valida k.
+    pub(crate) fn limites_cpro(&self,o:OrigemTransdutiva)->Result<LimitesComprimento,ErroHardwareCpro>{self.m.get(&o).cloned().ok_or(ErroHardwareCpro::Identidade)}
     pub fn conducao_com_distancia(&self,o:OrigemTransdutiva,k:u64)->Result<Duracao,ErroHardwareCpro>{
         use crate::espaco::influencia::VelocidadeLimite as V;
         self.m.get(&o).ok_or(ErroHardwareCpro::Raiz)?.atraso_com(&[u128::from(k).pow(2)],V::CONDUCAO_UPRO).map(|a|a.duracao).map_err(|_|ErroHardwareCpro::Trajeto)
