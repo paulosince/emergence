@@ -1,0 +1,149 @@
+//! S148–S149: carta RIL candidata, preservando as escalas do ensaio
+//! observacional, mas sem importar seus clusters ou escolher endereço.
+//! O grupo local chega por mecanismo físico; esta régua apenas
+//! relaciona suas propriedades a uma REGIÃO preorganizada. Não é
+//! seleção de Uint, nem ordem de crescimento, nem disparo.
+use crate::Voxel;
+use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+use super::{nucleo_coclear::{NucleoCoclearCandidato,ErroNucleo},ril_temporal::{GrupoLocalMedido,MedidaRil}};
+#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
+pub struct CelulaRil{pub r:u8,pub i:u8,pub l:u8}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroCarta{Formato,Capacidade,Nucleo(ErroNucleo)}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum RegiaoRelacional{Ril(CelulaRil),SemIntervalo,IntervaloForaCalibracao,LagForaCalibracao,MesmaOrigem}
+#[derive(Clone,Debug)]
+pub struct EscalasRil{i:[u64;65],l:[i64;65]}
+impl EscalasRil{
+    pub fn ler(b:&[u8])->Result<Self,ErroCarta>{
+        if b.len()!=8+65*16||&b[..8]!=b"V21RIL01"{return Err(ErroCarta::Formato);}
+        let i=std::array::from_fn(|j|u64::from_le_bytes(b[8+j*8..16+j*8].try_into().unwrap()));
+        let l=std::array::from_fn(|j|i64::from_le_bytes(b[8+65*8+j*8..16+65*8+j*8].try_into().unwrap()));
+        if i[0]!=200_000_000_000||i[64]!=40_000_000_000_000||l[0]!=-1_000_000_000_000||l[64]!=1_000_000_000_000
+            ||i.windows(2).any(|x|x[0]>=x[1])||l.windows(2).any(|x|x[1]-x[0]!=31_250_000_000){return Err(ErroCarta::Formato);}
+        Ok(Self{i,l})
+    }
+    pub fn intervalo(&self,fs:u128)->Option<u8>{
+        let v=u64::try_from(fs).ok()?;
+        // Igual ao escopo experimental original: [0,2 ms,40 ms).
+        if v<self.i[0]||v>=self.i[64]{return None;}
+        Some((self.i.partition_point(|&x|x<=v)-1) as u8)
+    }
+    pub fn lag(&self,fs:i128)->Option<u8>{
+        let v=i64::try_from(fs).ok()?;
+        if v<self.l[0]||v>self.l[64]{return None;}
+        Some((self.l.partition_point(|&x|x<=v)-1).min(63) as u8)
+    }
+    /// Relação dirigida âncora→outra origem (mesma definição L=b-a
+    /// dos ensaios). O conjunto de relações pertence ao grupo inteiro;
+    /// não se cria uma Uint por par nem se seleciona vizinho futuro.
+    pub fn projetar(&self,a:&MedidaRil,b:&MedidaRil)->RegiaoRelacional{
+        if a.origem==b.origem{return RegiaoRelacional::MesmaOrigem;}
+        let Some(i)=a.i_fonte else{return RegiaoRelacional::SemIntervalo;};
+        let Some(i)=self.intervalo(i.femtossegundos())else{return RegiaoRelacional::IntervaloForaCalibracao;};
+        // offsets do grupo inteiro, ambos não negativos, diferença
+        // assinada preserva L. Nenhuma hipótese de futuro/passo de par.
+        let x=a.l_fonte.femtossegundos();let y=b.l_fonte.femtossegundos();
+        let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|d|-d)};
+        let Some(l)=lag.and_then(|d|self.lag(d))else{return RegiaoRelacional::LagForaCalibracao;};
+        RegiaoRelacional::Ril(CelulaRil{r:a.origem.faixa,i,l})
+    }
+    /// Iteração preguiçosa das relações do grupo local, sem alocar
+    /// matriz n², nem produzir estatística para a dinâmica sem demanda.
+    pub fn relacoes<'a>(&'a self,g:&'a GrupoLocalMedido)->impl Iterator<Item=(&'a MedidaRil,&'a MedidaRil,RegiaoRelacional)>+'a{
+        g.medidas.iter().flat_map(move |a|g.medidas.iter().filter(move |b|a.origem!=b.origem).map(move |b|(a,b,self.projetar(a,b))))
+    }
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum EncaixeRil{
+    /// Carta em todo cubo normalizado, recortada pelo volume físico:
+    /// há combinações de RIL sem volume (nunca clampa).
+    EnvolventeRecortada,
+    /// Maior cubo de eixos ortogonais NORMALIZADOS inscrito no
+    /// elipsoide, todas as combinações têm região não vazia.
+    Inscrita,
+}
+#[derive(Clone,Debug)]
+struct LimitesCampo{i:[i64;65],rl:[i64;65],i_max:i64,rl_max:i64}
+#[derive(Clone,Debug)]
+pub struct CampoRilCandidato{nucleo:NucleoCoclearCandidato,limites:LimitesCampo,pub modo:EncaixeRil}
+impl CampoRilCandidato{
+    pub fn ler(nucleo:NucleoCoclearCandidato,bytes:&[u8],modo:EncaixeRil)->Result<Self,ErroCarta>{
+        if bytes.len()!=8+2*(65*16+16)||&bytes[..8]!=b"V21RFG01"{return Err(ErroCarta::Formato);}
+        if nucleo.eixos()!=super::nucleo_coclear::NUCLEOS_SEMIEIXOS_V20_PM{return Err(ErroCarta::Formato);}
+        let off=8+match modo{EncaixeRil::EnvolventeRecortada=>0,EncaixeRil::Inscrita=>65*16+16};
+        let get=|j|i64::from_le_bytes(bytes[off+j*8..off+(j+1)*8].try_into().unwrap());
+        let i=std::array::from_fn(|j|get(j));let rl=std::array::from_fn(|j|get(65+j));
+        let i_max=get(130);let rl_max=get(131);
+        if i.windows(2).any(|x|x[0]>=x[1])||rl.windows(2).any(|x|x[0]>=x[1])
+            ||i[0]!=-i_max||rl[0]!=-rl_max||i[64]-i_max>1||rl[64]-rl_max>1{return Err(ErroCarta::Formato);}
+        Ok(Self{nucleo,limites:LimitesCampo{i,rl,i_max,rl_max},modo})
+    }
+    fn bin(x:i128,e:&[i64;65],max:i64)->Option<u8>{
+        if x<i128::from(e[0])||x>i128::from(max){return None;}
+        Some((e.partition_point(|&v|i128::from(v)<=x)-1).min(63) as u8)
+    }
+    /// Classificar o CENTRO de um voxel de matéria. A fronteira é
+    /// atributo de região, todo voxel continua inteiro e seu owner
+    /// material obedece a outros mecanismos. Fora da carta significa
+    /// sem preferência RIL nesta calibração, não exterior do Sdom.
+    pub fn localizar(&self,p:Voxel)->Result<Option<CelulaRil>,ErroCarta>{
+        if !self.nucleo.contem(p).map_err(ErroCarta::Nucleo)?{return Ok(None);}
+        let n=self.nucleo.centro();let[_,b,c]=self.nucleo.eixos();
+        let r=self.nucleo.gradiente_r(p).map_err(ErroCarta::Nucleo)?.numerador;
+        let i=i128::from(p.x)-i128::from(n.x);
+        let side=if self.nucleo.lado()==UtrdAuditiva::Esquerda{1i128}else{-1i128};
+        let l=(i128::from(p.z)-i128::from(n.z))*i128::from(b)+side*(i128::from(p.y)-i128::from(n.y))*i128::from(c);
+        let e=&self.limites;
+        Ok(match(Self::bin(r,&e.rl,e.rl_max),Self::bin(i,&e.i,e.i_max),Self::bin(l,&e.rl,e.rl_max)){
+            (Some(r),Some(i),Some(l))=>Some(CelulaRil{r,i,l}),_=>None
+        })
+    }
+    /// Correspondência no lugar fisicamente consultado. Não fornece
+    /// coordenada de destino nem busca por todo Sdom. O grupo continua
+    /// indivisível para a regra constitutiva: resultado retém índices
+    /// de ambas origens de cada relação compatível, sem fundi-las.
+    pub fn compatibilidades<'a>(&self,p:Voxel,g:&'a GrupoLocalMedido,esc:&'a EscalasRil)->Result<Vec<(&'a MedidaRil,&'a MedidaRil)>,ErroCarta>{
+        let Some(local)=self.localizar(p)?else{return Ok(vec![]);};
+        Ok(esc.relacoes(g).filter_map(|(a,b,r)|if r==RegiaoRelacional::Ril(local){Some((a,b))}else{None}).collect())
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use super::super::nucleo_coclear::NucleosCoclearesCandidatos;
+    #[test]
+    fn s148_escalas_exatas_historicas(){
+        let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let e=EscalasRil::ler(&std::fs::read(root.join("ril-escalas.bin")).unwrap()).unwrap();
+        for k in 0..64{
+            let i=e.i[k];assert_eq!(e.intervalo(u128::from(i)),Some(k as u8));
+            if k>0{assert_eq!(e.intervalo(u128::from(i-1)),Some(k as u8-1));}
+            assert_eq!(e.lag(i128::from(e.l[k])),Some(k as u8));
+        }
+        assert_eq!(e.intervalo(40_000_000_000_000),None);
+        assert_eq!(e.lag(1_000_000_000_000),Some(63));assert_eq!(e.lag(1_000_000_000_001),None);
+        println!("S148 65 arestas I/L exatas; fora do escopo explícito");
+    }
+    #[test]
+    fn s149_carta_consulta_voxels_e_compara_inscrito(){
+        let (Ok(cfg),Ok(centros))=(std::env::var("V21_RIL_CAMPO_BIN"),std::env::var("V21_RIL_CENTROS_BIN"))else{return;};
+        let b=std::fs::read(cfg).unwrap();let raw=std::fs::read(centros).unwrap();
+        let n=NucleosCoclearesCandidatos::referencia_v20().unwrap();
+        assert_eq!(raw.len(),64*64*64*24);
+        let (e,d)=(n.lado(UtrdAuditiva::Esquerda),n.lado(UtrdAuditiva::Direita));
+        let e_i=CampoRilCandidato::ler(e,&b,EncaixeRil::Inscrita).unwrap();
+        let d_i=CampoRilCandidato::ler(d,&b,EncaixeRil::Inscrita).unwrap();
+        let e_c=CampoRilCandidato::ler(e,&b,EncaixeRil::EnvolventeRecortada).unwrap();
+        assert_eq!(e_c.localizar(e.centro()).unwrap(),Some(CelulaRil{r:32,i:32,l:32}));
+        let mut k=0;
+        for r in 0..64{for i in 0..64{for l in 0..64{
+            let q:[i64;3]=std::array::from_fn(|j|i64::from_le_bytes(raw[k*24+j*8..k*24+j*8+8].try_into().unwrap()));k+=1;
+            let a=e.centro().deslocar(q[0],q[1],q[2]).unwrap();
+            let z=d.centro().deslocar(q[0],-q[1],q[2]).unwrap();
+            let c=Some(CelulaRil{r,i,l});
+            assert_eq!(e_i.localizar(a).unwrap(),c);assert_eq!(d_i.localizar(z).unwrap(),c);
+        }}}
+        println!("S149 {} regiões da carta inscrita com centros testemunhados em ambos os núcleos; sem criar unidades",k*2);
+    }
+}
