@@ -1,0 +1,42 @@
+name: V21 S155 auditoria dos corredores RIL
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-corredores-ril.yml','oficial-rust/backend/core/src/adam/sdom/corredores_ril.rs','oficial-rust/ensaios/transducao-v18-rust/exportar_corredores_ril.py']
+permissions:
+  contents: read
+jobs:
+  s155:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Linhas de referência e ajuste candidato R
+        run: |
+          node oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs evidencias-s155
+          python3 oficial-rust/ensaios/transducao-v18-rust/exportar_corredores_ril.py evidencias-s155
+      - name: Auditoria integral dos pares de segmentos e tempos de guia
+        run: |
+          set -euo pipefail
+          export V21_GUIAS_RIL_BIN="$PWD/evidencias-s155/corredores-candidatos.bin"
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s155/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s155 -- --nocapture | tee evidencias-s155/debug.log
+          V21_GUIAS_RIL_TRACE="$PWD/evidencias-s155/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s155 -- --nocapture | tee evidencias-s155/release.log
+          cmp evidencias-s155/debug.tsv evidencias-s155/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s155
+          path: evidencias-s155
