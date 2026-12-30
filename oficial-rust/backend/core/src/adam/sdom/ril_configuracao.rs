@@ -84,4 +84,32 @@ mod tests{
         }
         println!("S150 configuração inscrita: {} origens e 128 saídas potenciais vinculadas por faixa, sem instalar Upros",n);
     }
+    #[test]
+    fn s150_tamanhos_reais_nas_regioes_ril(){
+        let Ok(path)=std::env::var("V21_RIL_CENTROS_BIN")else{return;};
+        let raw=std::fs::read(path).unwrap();
+        assert_eq!(raw.len(),64*64*64*24);
+        let c=carregar_fixture();
+        let p_uint=super::super::parametros::UINT_DIAMETRO_PM/2;
+        let p_ustr=super::super::parametros::USTR_DIAMETRO_PM/2;
+        let (mut total,mut uint_cont,mut ustr_cont)=(0,0,0);
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+            let n=c.nucleo(lado);let centro=n.centro();
+            let side=if lado==UtrdAuditiva::Esquerda{1}else{-1};
+            for k in 0..64*64*64{
+                let q:[i64;3]=std::array::from_fn(|j|i64::from_le_bytes(raw[k*24+j*8..k*24+j*8+8].try_into().unwrap()));
+                let v=centro.deslocar(q[0],side*q[1],q[2]).unwrap();
+                assert!(c.regiao(lado,v).unwrap().is_some());
+                if n.caixa_soma_contida(v,p_uint).unwrap(){uint_cont+=1;}
+                if n.caixa_soma_contida(v,p_ustr).unwrap(){ustr_cont+=1;}
+                total+=1;
+            }
+        }
+        // Não exigimos todo soma dentro de uma célula RIL; a caixa
+        // contém o corpo inteiro no NÚCLEO, sem reduzi-lo. Não prova
+        // que a matéria foi ou possa ser simultaneamente ocupada.
+        println!("S150 dimensões: centros={} caixa_Uint_15um_contida={} caixa_soma_Ustr_8um_contida={}",total,uint_cont,ustr_cont);
+        assert_eq!(total,524288);
+    }
+
 }
