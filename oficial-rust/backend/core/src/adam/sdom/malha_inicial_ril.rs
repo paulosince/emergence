@@ -6,11 +6,11 @@
 use std::collections::{BTreeMap,BTreeSet};
 use crate::Voxel;
 use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
-use super::{ril_configuracao::ConfiguracaoRilCandidata,sementes_ril::{semear_nucleo,SementeNoNucleo,EncaixeSoma,ErroSementesRil},
+use super::{ril_configuracao::ConfiguracaoRilCandidata,sementes_ril::{semear_nucleo_regional,SementeNoNucleo,EncaixeSoma,ErroSementesRil},
     ustr_semeadura::{amostrar,dentro_alcance_maximo,SitioBcc,ErroSemeadura},
     ustr_prolongamentos::{certificar_interior,ErroProlongamento},
     ustr_morfologia::{FormaUstr,Prolongamento,Extremidade,ErroForma},
-    parametros::{USTR_INITIAL_BCC_STEP_PM,USTR_INITIAL_JITTER_MAX_PM,USTR_CREATION_RADIUS_PM}};
+    parametros::{USTR_INITIAL_BCC_STEP_PM,USTR_INITIAL_JITTER_MAX_PM,USTR_CREATION_RADIUS_PM,UINT_DIAMETRO_PM}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub struct ChaveUstrInicial{pub lado:UtrdAuditiva,pub sitio:SitioBcc}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -28,10 +28,19 @@ impl MalhaInicialCandidata{
     /// candidata. A fronteira permanece pendente explicitamente, não
     /// desclassificada como ausência material definitiva.
     pub fn nova(c:&ConfiguracaoRilCandidata,seeds:[u64;2],cap_por_ouvido:usize)->Result<Self,ErroMalha>{
+        Self::nova_com_padding(c,seeds,cap_por_ouvido,None)
+    }
+    /// S186 aprovado: fronteira é regional; padding de raio Uint
+    /// para distribuição de centros. Os prolongamentos podem ultrapassar
+    /// a região, a ausência fora da semeadura não é muro físico.
+    pub fn nova_regional(c:&ConfiguracaoRilCandidata,seeds:[u64;2],cap_por_ouvido:usize)->Result<Self,ErroMalha>{
+        Self::nova_com_padding(c,seeds,cap_por_ouvido,Some(UINT_DIAMETRO_PM/2))
+    }
+    fn nova_com_padding(c:&ConfiguracaoRilCandidata,seeds:[u64;2],cap_por_ouvido:usize,padding:Option<i64>)->Result<Self,ErroMalha>{
         let mut m=Self{centros:BTreeMap::new(),ids:vec![],pendentes_fronteira:vec![],pendentes_chaves:BTreeSet::new(),
             origens:[c.nucleo(UtrdAuditiva::Esquerda).centro(),c.nucleo(UtrdAuditiva::Direita).centro()],seeds};
         for (i,lado)in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().enumerate(){
-            let d=semear_nucleo(c,lado,seeds[i],cap_por_ouvido).map_err(ErroMalha::Semente)?;
+            let d=semear_nucleo_regional(c,lado,seeds[i],cap_por_ouvido,padding).map_err(ErroMalha::Semente)?;
             for s in d.sementes{
                 if s.encaixe==EncaixeSoma::InvestigarFronteira{
                     m.pendentes_chaves.insert(ChaveUstrInicial{lado,sitio:s.semente.sitio});m.pendentes_fronteira.push(s);continue;
@@ -150,6 +159,22 @@ impl MalhaInicialCandidata{
 mod tests{
     use super::*;
     use super::super::ril_configuracao::carregar_fixture;
+    #[test]
+    fn s186_regiao_com_padding_raio_uint(){
+        let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let mut n=[0usize;2];let r=UINT_DIAMETRO_PM/2;
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+            let nuc=c.nucleo(lado);let inset=nuc.com_padding_distribuicao(r).unwrap();
+            let d=semear_nucleo_regional(&c,lado,[0x53444f45,0x53444f44][MalhaInicialCandidata::ear(lado)],1_000_000,Some(r)).unwrap();
+            assert_eq!(d.fronteira,0);
+            println!("S186 {:?} centros={} padding_excluidos={} fora_regiao={} eixos_inset_pm={:?}",lado,d.contidas,d.rejeitadas_padding,d.rejeitadas_fora_nucleo,inset.eixos());
+            for u in m.centros().filter(|v|v.chave.lado==lado){
+                assert!(inset.contem(u.centro).unwrap());assert!(nuc.caixa_soma_contida(u.centro,super::super::parametros::USTR_DIAMETRO_PM/2).unwrap());n[MalhaInicialCandidata::ear(lado)]+=1;
+            }
+        }
+        assert_eq!(m.pendentes_fronteira().len(),0);assert_eq!(m.len(),n[0]+n[1]);assert!(m.len()<836057);
+        println!("S186 total={} fronteira_pendente=0 padding_pm={} (fronteira regional, não parede)",m.len(),r);
+    }
     #[test]
     fn s156_catalogo_e_formas_locais_sem_varrer_todo_nucleo(){
         let c=carregar_fixture();let m=MalhaInicialCandidata::nova(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
