@@ -139,3 +139,6 @@ pub mod malha_volume_ril;
 
 /// S175: hardware estático de guias e relógios Cpro candidatos.
 pub mod cpro_hardware_candidato;
+
+/// S177: primeira fronteira geométrica após saída da Cpro.
+pub mod aproximacao_nucleo_ril;
