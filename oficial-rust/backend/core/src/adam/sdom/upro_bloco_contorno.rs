@@ -121,6 +121,30 @@ mod tests{
         upro_direcao_local::{escolher_material_ou_manter,ChaveEmpate,EscolhaDirecao},upro_material_dinamico::MaterialUprosCandidato};
     use crate::adam::transducao::transdutor_candidato::OrigemTransdutiva;
     #[test]
+    fn s216_refina_pendencia_real_de_direcao(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let u=MaterialUprosCandidato::novo(25_000_000,1000).unwrap();
+        let lado=UtrdAuditiva::Esquerda;
+        // Reproduções específicas de S213 indeterminado, não amostra
+        // escolhida pela chance de gerar um resultado desejado.
+        for (faixa,pm,k,p) in [(9,340641925i64,186689i64,Voxel::novo(-6034761054,6479171387,25553485)),
+            (11,355327237,161264,Voxel::novo(-5432161835,6464511500,33028050))]{
+            let o=OrigemTransdutiva{utrd:lado,faixa,ponto:0};let a=aproximacao(&c,&sa,o).unwrap();
+            let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};let ant=a.saida.deslocar(0,sg*(pm-1),0).unwrap();
+            let d=DirecaoLocal::nova([(p.x-ant.x)/k,(p.y-ant.y)/k,(p.z-ant.z)/k].map(|x|x as i8)).unwrap();
+            assert_eq!(d.ponto(ant,k as u64).unwrap(),p);
+            let chave=ChaveEmpate{semente:0x53444f4d,upro:faixa as u64,ramo:0,decisao:1};
+            for max in [100_000,1_000_000,5_000_000]{
+                let x=escolher_material_ou_manter(&ix,&u,lado,p,[0,sg,0],chave,Some(d),max).unwrap();
+                println!("S216 faixa={} limite={} escolha={:?}",faixa,max,x);
+                if !matches!(x,EscolhaDirecao::Indeterminada){break;}
+            }
+        }
+    }
+    #[test]
     fn s212_contorno_com_blocos_certificados_versus_um_pm(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
         let ix=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
