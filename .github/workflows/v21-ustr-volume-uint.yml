@@ -1,0 +1,29 @@
+name: V21 S120 volume Uint
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-volume-uint.yml','oficial-rust/backend/core/src/adam/sdom/ustr_volume_uint.rs']
+permissions:
+  contents: read
+jobs:
+  s120:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s120
+          cargo test --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s120/debug.log
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture 2>&1 | tee evidencias-s120/release.log
+          grep '^S120 ' evidencias-s120/debug.log > evidencias-s120/debug.tsv
+          grep '^S120 ' evidencias-s120/release.log > evidencias-s120/release.tsv
+          cmp evidencias-s120/debug.tsv evidencias-s120/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s120
+          path: evidencias-s120
