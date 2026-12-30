@@ -1,0 +1,28 @@
+name: V21 S185 faces receptoras SPP/SPI
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s185-receptores.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s185:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir receptores localmente próximos das entradas físicas
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s185
+          V21_RECEPTORES_TRACE="$PWD/evidencias-s185/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s185 -- --nocapture | tee evidencias-s185/debug.log
+          V21_RECEPTORES_TRACE="$PWD/evidencias-s185/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s185 -- --nocapture | tee evidencias-s185/release.log
+          cmp evidencias-s185/debug.tsv evidencias-s185/release.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s185
+          path: evidencias-s185
