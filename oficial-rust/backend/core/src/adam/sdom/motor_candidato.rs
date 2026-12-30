@@ -11,7 +11,8 @@ use crate::adam::transducao::{transdutor_certificado::{EmissaoUtrdCertificada,Lo
 use crate::adam::transducao::{transdutor_candidato::LoteUtrdCandidato,origens_fisicas::{CatalogoRaizesCandidato,EmissaoNaRaizExecucao,ErroOrigemFisica},quanta::teto_fs};
 use super::{ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento as EventoUstr,RegistroEvento,ErroTransporte},
     uint_estado_candidato::{EstadoUintsCandidato,ErroEstado},integracao::{Arrival,Effect},
-    ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal};
+    ustr_trilhos::PontaRef,ustr_encaminhamento::Sinal,
+    cpro_estado_candidato::{EstadoCproCandidato,ErroCpro,InicioCproCandidato,EncontroPonta}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum EventoMotor{
     Ustr(EventoUstr),
@@ -20,22 +21,28 @@ pub enum EventoMotor{
     #[cfg(feature="certificacao-numerica")]
     UtrdNaRaiz(EmissaoNaRaizCandidata),
     UtrdExecucao(EmissaoNaRaizExecucao),
+    EncontroCpro(EncontroPonta),
     ChegadaUintInstrumental{uint:u64,entrada:Arrival},
     PrazoUint{uint:u64},
 }
 #[derive(Debug)]
 pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uints:Vec<(u64,Effect)>,
     pub utrd_execucao:Vec<EmissaoNaRaizExecucao>,
+    pub cpro_inicios:Vec<InicioCproCandidato>,
+    /// Eventos efetivos no quantum atual. Dentro da Cpro não gera
+    /// entrega futura; chegada à saída não equivale a chegada Uint.
+    pub cpro_encontros:Vec<EncontroPonta>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_na_fronteira:Vec<EmissaoUtrdCertificada>,
     #[cfg(feature="certificacao-numerica")]
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica)}
+pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
+    cpro:Option<EstadoCproCandidato>,
 }
 impl<'a> MotorCandidato<'a>{
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
@@ -44,10 +51,17 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,
+            utrd_instalada:false,cpro:None,
         })
     }
     pub fn instante(&self)->Instante{self.agenda.instante()}
+    /// Carregar apenas perfis estáticos de hardware, ainda sem Upros.
+    /// Não instalar depois de iniciar sessão, nem admitir Utrd sem raiz.
+    pub fn instalar_cpro_candidata(&mut self,cpro:EstadoCproCandidato)->Result<(),ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.cpro.is_some()||self.utrd_instalada||self.agenda.proximo().is_some()||self.instante()!=Instante::ZERO||cpro.quantidade()!=0{return Err(ErroMotor::CproJaInstalada);}
+        self.cpro=Some(cpro);Ok(())
+    }
     pub fn entrada_ustr_candidata(&mut self,p:PontaRef,s:Sinal,t:Instante)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.ustrs.trilho(p).is_none(){return Err(ErroMotor::Ustr(ErroTransporte::NoAusente));}
@@ -60,6 +74,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn entrada_utrd_certificada(&mut self,lote:LoteUtrdCertificado)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
+        if self.cpro.is_some(){return Err(ErroMotor::CproSemRaiz);}
         self.agenda.agendar_lote(lote.tomar_emissoes().into_iter().map(|e|(e.instante(),EventoMotor::Utrd(e))).collect()).map_err(ErroMotor::Agenda)?;
         self.utrd_instalada=true;Ok(())
     }
@@ -118,7 +133,7 @@ impl<'a> MotorCandidato<'a>{
         let Some(lote)=self.agenda.abrir_proximo().map_err(ErroMotor::Agenda)?else{return Ok(None);};
         let t=lote.instante;
         let mut ue=Vec::new();let mut entradas=BTreeMap::<u64,Vec<Arrival>>::new();
-        let mut utrd_execucao=Vec::new();
+        let mut utrd_execucao=Vec::new();let mut cpro_encontros=Vec::new();
         #[cfg(feature="certificacao-numerica")]
         let mut utrd_na_fronteira=Vec::new();
         #[cfg(feature="certificacao-numerica")]
@@ -134,6 +149,7 @@ impl<'a> MotorCandidato<'a>{
                 #[cfg(feature="certificacao-numerica")]
                 EventoMotor::UtrdNaRaiz(e)=>utrd_nas_raizes.push(e),
                 EventoMotor::UtrdExecucao(e)=>utrd_execucao.push(e),
+                EventoMotor::EncontroCpro(e)=>{if e.instante!=t{return Err(ErroMotor::Cpro(ErroCpro::ForaDeOrdem));}cpro_encontros.push(e);},
                 EventoMotor::ChegadaUintInstrumental{uint,entrada}=>entradas.entry(uint).or_default().push(entrada),
                 EventoMotor::PrazoUint{uint}=>{
                     if self.uints.prazo_de(uint).map_err(ErroMotor::Uint)?==Some(t){entradas.entry(uint).or_default();}
@@ -143,6 +159,16 @@ impl<'a> MotorCandidato<'a>{
         // Nenhuma consequência de um mecanismo é publicada antes que o
         // outro possa preparar o lote. A agenda e estado são congelados
         // em erro; não há recomposição silenciosa de um percurso.
+        let pc=if let Some(c)=self.cpro.as_ref(){
+            let mut es=utrd_execucao.iter().map(|e|(e.evento().origem,u64::from(e.evento().magnitude_bruta))).collect::<Vec<_>>();
+            #[cfg(feature="certificacao-numerica")]
+            es.extend(utrd_nas_raizes.iter().map(|e|(e.evento().origem(),u64::from(e.evento().magnitude_bruta()))));
+            if es.is_empty(){None}else{Some(c.preparar_lote(t,&es).map_err(ErroMotor::Cpro)?)}
+        }else{None};
+        if let Some(p)=pc.as_ref(){for &e in &p.encontros{
+            if e.instante<t{return Err(ErroMotor::Cpro(ErroCpro::ForaDeOrdem));}
+            if e.instante>t{self.agenda.agendar(e.instante,EventoMotor::EncontroCpro(e)).map_err(ErroMotor::Agenda)?;}
+        }}
         let pu=if ue.is_empty(){None}else{Some(self.ustrs.preparar(t,ue).map_err(ErroMotor::Ustr)?)};
         let lu:Vec<_>=entradas.into_iter().collect();
         let pi=if lu.is_empty(){None}else{Some(self.uints.preparar_lotes(t,&lu).map_err(ErroMotor::Uint)?)};
@@ -151,7 +177,11 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.fechar().map_err(ErroMotor::Agenda)?;
         let ustr=match pu{Some(p)=>self.ustrs.confirmar(p).map_err(ErroMotor::Ustr)?,None=>Vec::new()};
         let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,
+        let cpro_inicios=if let Some(p)=pc{
+            let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
+            cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
+        }else{vec![]};
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
