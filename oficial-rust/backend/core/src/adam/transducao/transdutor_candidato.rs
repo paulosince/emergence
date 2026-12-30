@@ -4,7 +4,7 @@
 //! A Utrd não simula Upros, nem cria uma ligação por conta própria.
 use crate::Instante;
 use super::{hardware_v18::{HardwareAuditivoV18,HardwareBordaV18},coclea_v18::{CocleaContinua,ErroCoclea},
-    reflexo_v18::{ReflexoV18,ErroReflexo},motor_v18::{BordaV18,ErroBorda},quanta::{teto_fs,ErroQuantizar}};
+    reflexo_v18::{ReflexoV18,ErroReflexo},motor_v18::{BordaV18,ErroBorda},quanta::{teto_fs,teto_amostra_fs,ErroQuantizar}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
 pub enum UtrdAuditiva{Esquerda,Direita}
 #[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
@@ -31,7 +31,7 @@ pub struct SilencioProcessado{
 }
 pub struct TransdutorAuditivoCandidato{
     reflexo:ReflexoV18,cocleas:[CocleaContinua;2],bordas:[BordaV18;2],
-    proxima_amostra:u64,bloqueado:bool,
+    proxima_amostra:u64,bloqueado:bool,relogio_amostral:bool,
 }
 impl TransdutorAuditivoCandidato{
     pub fn novo(hw:HardwareAuditivoV18,b:HardwareBordaV18)->Result<Self,ErroTransdutor>{
@@ -40,8 +40,15 @@ impl TransdutorAuditivoCandidato{
             reflexo:ReflexoV18::novo(hw.reflexo,2).map_err(ErroTransdutor::Reflexo)?,
             cocleas:[CocleaContinua::nova(hw.coclea.clone()).map_err(ErroTransdutor::Coclea)?,CocleaContinua::nova(hw.coclea).map_err(ErroTransdutor::Coclea)?],
             bordas:[BordaV18::nova_utrd(b.pontos.clone(),b.calibracao).map_err(ErroTransdutor::Borda)?,BordaV18::nova_utrd(b.pontos,b.calibracao).map_err(ErroTransdutor::Borda)?],
-            proxima_amostra:0,bloqueado:false,
+            proxima_amostra:0,bloqueado:false,relogio_amostral:false,
         })
+    }
+    /// S205: modo de execução candidato com cursor amostral inteiro
+    /// e primeira fração local não anterior em fs. O legado permanece
+    /// observador independente; o cálculo da fase ainda é aproximado
+    /// e requer a auditoria offline S141/S164.
+    pub fn novo_relogio_amostral(hw:HardwareAuditivoV18,b:HardwareBordaV18)->Result<Self,ErroTransdutor>{
+        let mut x=Self::novo(hw,b)?;x.relogio_amostral=true;Ok(x)
     }
     fn executar(&mut self,pre_microfone:&[Vec<f64>;2],microfone:&[Vec<f64>;2],cap_faixa:usize)->Result<LoteUtrdCandidato,ErroTransdutor>{
         let n=microfone[0].len();
@@ -56,12 +63,13 @@ impl TransdutorAuditivoCandidato{
         let mut emissoes=Vec::new();
         for ear in 0..2{
             let d=self.cocleas[ear].processar(&microfone[ear],&aten).map_err(ErroTransdutor::Coclea)?;
-            let es=self.bordas[ear].rodar(&d,t0,cap_faixa).map_err(ErroTransdutor::Borda)?;
+            let es=if self.relogio_amostral{self.bordas[ear].rodar_amostras(&d,ini,cap_faixa)}else{self.bordas[ear].rodar(&d,t0,cap_faixa)}.map_err(ErroTransdutor::Borda)?;
             let utrd=if ear==0{UtrdAuditiva::Esquerda}else{UtrdAuditiva::Direita};
             for(faixa,es)in es.into_iter().enumerate(){
                 emissoes.try_reserve(es.eventos.len()).map_err(|_|ErroTransdutor::Capacidade)?;
-                for e in es.eventos{
-                    let t=teto_fs(e.instante_bits).map_err(ErroTransdutor::Tempo)?;
+                if es.cruzamentos.len()!=es.eventos.len(){return Err(ErroTransdutor::Dados);}
+                for (e,(ig,fr)) in es.eventos.into_iter().zip(es.cruzamentos){
+                    let t=if self.relogio_amostral{teto_amostra_fs(ig,fr)}else{teto_fs(e.instante_bits)}.map_err(ErroTransdutor::Tempo)?;
                     emissoes.push(EmissaoUtrdCandidata{origem:OrigemTransdutiva{utrd,faixa:faixa as u8,ponto:e.ponto},
                         instante_bits_v18:e.instante_bits,instante_candidato:t.instante,quantizacao_necessaria:t.arredondado,magnitude_bruta:1});
                 }
