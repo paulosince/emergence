@@ -169,3 +169,6 @@ pub mod acesso_extracelular_ril;
 
 /// S194: trilhos regionais consultados do snapshot persistido.
 pub mod ustr_plano_regional;
+
+/// S196: consultas físicas usando os centros e formas congelados.
+pub mod malha_snapshot_indice;
