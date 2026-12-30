@@ -130,3 +130,6 @@ pub mod upro_distal_ril;
 
 /// S162: auditoria da hipótese de fan individual reto.
 pub mod fan_individual_ril;
+
+/// S171: encontro causal com a ponta móvel da Upro guiada, sem efeito automático.
+pub mod cpro_estado_candidato;
