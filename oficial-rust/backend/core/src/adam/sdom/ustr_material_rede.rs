@@ -10,6 +10,11 @@ use super::{parametros::USTR_CREATION_RADIUS_PM,
     ustr_ocupacao::{classificar_soma,classificar_frusto,OcupacaoCandidata,ErroOcupacao},
     ustr_contato_voxel::{testemunhar,Fronteira,ErroContato,Testemunho}};
 
+/// S108: no estado inicial, célula inteira com centro na interface
+/// é propriedade exclusiva de um lado (menor centro espacial). Não há
+/// divisão de voxel ou matéria semiaberta. Alternativas são só controle.
+pub const USTR_FRONTEIRA_INICIAL:Fronteira=Fronteira::Menor;
+
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroMaterial{
     IdentidadeDuplicada, CentroDuplicado, LimiteEspacial,
@@ -46,6 +51,16 @@ pub struct RedeMaterialCandidata{
     unidades:BTreeMap<u64,Unidade>,indice:IndiceEspacial,fronteira:Fronteira,referencia:Vec<Voxel>,
 }
 impl RedeMaterialCandidata{
+    /// Configuração candidata inicial com regra S108 declarada.
+    /// Não é regra para concorrência simultânea durante crescimento.
+    pub fn nova_inicial(referencia:&[Voxel],unidades:&[(u64,Voxel)],lado:i64,limite:u64)->Result<Self,ErroMaterial>{
+        Self::nova(referencia,unidades,lado,limite,USTR_FRONTEIRA_INICIAL)
+    }
+    pub fn ler_registro_inicial(s:&str,lado:i64,limite:u64)->Result<Self,ErroMaterial>{
+        let m=Self::ler_registro(s,lado,limite)?;
+        if m.fronteira!=USTR_FRONTEIRA_INICIAL{return Err(ErroMaterial::RegistroInvalido);}
+        Ok(m)
+    }
     /// Apenas os ids/corpos fornecidos em unidades entram no mapa de material.
     /// Todos os demais centros de referência servem à geometria inicial, não
     /// implicam que uma Ustr correspondente exista ou esteja conectada.
@@ -237,6 +252,29 @@ mod tests {
         }
         if let Ok(path)=std::env::var("USTR_REDE_REGISTRO_TRACE"){std::fs::write(path,trace).unwrap();}
         println!("S105 registros=9 unidades=486 prolongamentos=6804");
+    }
+
+
+    #[test]
+    fn s108_voxel_inteiro_dono_unico_na_inicializacao(){
+        let pts=semear(Voxel::novo(0,0,0),[-2,-2,-2],[3,3,3],1701,250).unwrap();
+        let refs:Vec<_>=pts.iter().map(|p|p.centro).collect();
+        let us:Vec<_>=pts.iter().enumerate().filter(|(_,s)|[s.sitio.x,s.sitio.y,s.sitio.z].into_iter().all(|i|(-1..2).contains(&i))).map(|(i,s)|(i as u64,s.centro)).collect();
+        let m=RedeMaterialCandidata::nova_inicial(&refs,&us,25_000_000,1000).unwrap();
+        let control=RedeMaterialCandidata::nova(&refs,&us,25_000_000,1000,Fronteira::Menor).unwrap();
+        assert_eq!(m.registro(),control.registro());
+        assert_eq!(m.registro(),RedeMaterialCandidata::ler_registro_inicial(&m.registro(),10_000_000,1000).unwrap().registro());
+        for alternativa in [Fronteira::Vazia,Fronteira::Maior]{
+            let m2=RedeMaterialCandidata::nova(&refs,&us,25_000_000,1000,alternativa).unwrap();
+            assert!(matches!(RedeMaterialCandidata::ler_registro_inicial(&m2.registro(),25_000_000,1000),Err(ErroMaterial::RegistroInvalido)));
+        }
+        let a=Voxel::novo(0,0,0);let b=Voxel::novo(42_000_000,0,0);let meio=Voxel::novo(21_000_000,0,0);
+        assert_eq!(classificar_frusto(a,b,meio,USTR_FRONTEIRA_INICIAL),Ok(OcupacaoCandidata::Dentro));
+        assert_eq!(classificar_frusto(b,a,meio,USTR_FRONTEIRA_INICIAL),Ok(OcupacaoCandidata::Fora));
+        let viz=Voxel::novo(21_000_001,0,0);
+        assert_eq!(classificar_frusto(b,a,viz,USTR_FRONTEIRA_INICIAL),Ok(OcupacaoCandidata::Dentro));
+        assert_eq!(classificar_frusto(a,b,viz,USTR_FRONTEIRA_INICIAL),Ok(OcupacaoCandidata::Fora));
+        println!("S108 voxel_inteiro_dono_unico contato_face_adjacente");
     }
 
     #[test]
