@@ -178,3 +178,6 @@ pub mod upro_material_dinamico;
 
 /// S201: relógio cumulativo de avanço local efetivamente guardado.
 pub mod upro_avanco_tempo;
+
+/// S202: primeiro voxel impeditivo em aproximação axial.
+pub mod upro_barreira_axial;
