@@ -59,3 +59,6 @@ pub mod ustr_ownership;
 
 /// S119: contrato de liberação exterior separado de transporte material.
 pub mod ustr_dispersao;
+
+/// S120: volume de Uint candidato contra matéria Ustr, sem ownership implícito.
+pub mod ustr_volume_uint;
