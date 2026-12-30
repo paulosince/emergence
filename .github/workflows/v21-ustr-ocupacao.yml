@@ -74,3 +74,5 @@ jobs:
         with:
           name: evidencias-s103
           path: evidencias-s103
+
+# Regressão após S287 e reversão conservadora S291.

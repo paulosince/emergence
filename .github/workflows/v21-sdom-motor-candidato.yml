@@ -28,3 +28,5 @@ jobs:
         with:
           name: evidencias-s130
           path: evidencias-s130
+
+# Regressão após S287 e reversão conservadora S291.
