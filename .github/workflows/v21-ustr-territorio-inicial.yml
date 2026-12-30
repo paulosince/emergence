@@ -1,0 +1,59 @@
+name: V21 S116 territorio inicial
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-ustr-territorio-inicial.yml']
+permissions:
+  contents: read
+jobs:
+  s116:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust debug e release
+        run: |
+          set -euo pipefail
+          mkdir -p evidencias-s116
+          USTR_TERRITORIO_TRACE="$PWD/evidencias-s116/debug.tsv" cargo test --manifest-path oficial-rust/backend/core/Cargo.toml pontos_de_consulta_para_oraculo -- --nocapture 2>&1 | tee evidencias-s116/debug.log
+          USTR_TERRITORIO_TRACE="$PWD/evidencias-s116/release.tsv" cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml pontos_de_consulta_para_oraculo -- --nocapture 2>&1 | tee evidencias-s116/release.log
+          cmp evidencias-s116/debug.tsv evidencias-s116/release.tsv
+      - name: Oraculo geometricamente exaustivo
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          def sub(a,b):return tuple(x-y for x,y in zip(a,b))
+          def dot(a,b):return sum(x*y for x,y in zip(a,b))
+          def n(a):return dot(a,a)
+          counts=Counter();cs={}
+          for l in open('evidencias-s116/debug.tsv'):
+              f=l.rstrip().split('\t')
+              if f[0]=='USTR_TERRITORIO_INICIAL_REF/1':continue
+              if f[0]=='seed':cs={};continue
+              if f[0]=='C':cs[int(f[1])]=tuple(map(int,f[2:]));continue
+              p=tuple(map(int,f[1:4]));d={i:n(sub(p,a)) for i,a in cs.items()}
+              minimum=min(d.values())
+              if minimum>25000000**2:assert f[4:] == ['L'];counts['lacuna']+=1;continue
+              ids=sorted(i for i,k in d.items() if k==minimum)
+              if len(ids)>1:assert f[4]=='F' and list(map(int,f[5:]))==ids;counts['fronteira']+=1;continue
+              a=ids[0];c=cs[a]
+              whole=minimum<=(25000000-7500000)**2
+              if whole:
+                  # A margem é a diferença de distâncias quadradas ao ponto;
+                  # todos os centros, inclusive os além de 50 µm, são checados.
+                  for b,v in cs.items():
+                      if a==b:continue
+                      m=d[b]-minimum
+                      if m<0 or m*m<4*7500000**2*n(sub(v,c)):whole=False;break
+              assert f[4]=='I' and int(f[5])==a and int(f[6])==whole
+              counts['soma_integral' if whole else 'soma_nao_integral']+=1
+          assert sum(counts.values())==2970
+          print('ORACLE_S116',dict(counts))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s116
+          path: evidencias-s116
