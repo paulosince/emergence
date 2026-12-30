@@ -1,5 +1,8 @@
 # S95 candidata — Comprimento de pontas após a deformação direcional
 
+> **Correção de 30/12 — S-96:** Paulo identificou um cenário causal inválido: a existência de uma ligação A–B não justifica o nascimento de C entre elas. A interposição imposta nesta bancada (e ilustrada no vídeo) é apenas uma construção geométrica condicional, não uma regra de expansão da rede. Os resultados numéricos são preservados para auditoria; não validam nascimento, substituição de contatos ou necessidade operacional dos comprimentos. Uma expansão legítima deve decorrer de necessidade funcional independente (S-59), não do contato existente. Ver [log experimental](LOG-EXPERIMENTAL.md).
+
+
 [Run 52640627594](https://github.com/paulosince/emergence/actions/runs/52640627594), revisão 1099a2df19217269fb8f16500b5b943f31038757. Referências e justificativa: [dossiê NB](../docs/literatura-comprimento-protuberancias-ustr-2026-12-29.md). Não altera S-83.
 
 Reaplicados os 13.638 candidatos S94. Adicionadas duas exigências: esfera soma C integralmente no frusto e face interna do frusto afastada do soma A, margem lateral na face de contato para raio terminal 0,125 µm. Os eixos das protuberâncias opostas são colineares e chegam ao mesmo ponto; teste de margem usa distância exata a retas das bordas para a projeção do disco. Não é prova de ausência de colisões com demais Uints/Upros/14 outros cones, nem de suporte funcional e transmissão.
