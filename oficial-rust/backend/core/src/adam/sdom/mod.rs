@@ -232,3 +232,6 @@ pub mod upro_setor_curvo;
 
 /// S304: guarda material do arco, referência certificada.
 #[cfg(feature="certificacao-numerica")] pub mod upro_guarda_curva;
+
+/// S305: pose analítica refinável por trajetória, referência certificada.
+#[cfg(feature="certificacao-numerica")] pub mod upro_pose_curva;
