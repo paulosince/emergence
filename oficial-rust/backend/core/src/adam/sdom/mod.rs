@@ -187,3 +187,6 @@ pub mod upro_direcao_local;
 
 /// S204: conflito material de prefixos simultâneos no relógio comum.
 pub mod upro_conflito_tempo;
+
+/// S207: controle de estímulo real após crescimento e captação candidata.
+#[cfg(test)] mod controle_estimulacao_8h;
