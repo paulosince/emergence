@@ -545,6 +545,47 @@ mod tests{
                 _=>ordem+=1,
             }
         }}
+        if std::env::var_os("V21_ONDA_INTERVALAR").is_some(){
+            // Prova condicional: cada sinal dispõe de UMA Ustr possível
+            // e caminho testemunhado. A rede estática é a mesma; um
+            // deslocamento de entrada é um deslocamento comum de todo
+            // prefixo de efeitos. Não fixa tempos físicos na agenda.
+            use crate::Duracao;
+            use super::super::{ustr_onda_trilhos::OndaTrilhosCandidata,ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::RegraTempo};
+            assert_eq!(resultados.len(),3);assert_eq!(pendentes,0);
+            assert!(resultados.iter().all(|x|x.1==resultados[0].1));
+            let id=resultados[0].1;let reg=PlanoRegionalCandidato::novo(motor.ustrs.malha_regional().unwrap().snapshot().clone(),RegraTempo::TetoGeometricoDiretoFs);
+            let h=Duracao::de_femtossegundos(3_000_000_000_000_000);
+            let executar=|inicio:Instante|{
+                let mut o=OndaTrilhosCandidata::nova();o.entrada(id,inicio).unwrap();
+                let fim=inicio.somar(h).unwrap();let mut r=vec![];
+                while o.proximo().is_some_and(|t|t<=fim){let (t,es)=o.passo(&reg).unwrap().unwrap();r.push((t,es));}
+                assert!(o.proximo().is_some());r
+            };
+            let base=executar(Instante::ZERO);
+            let mut ordens=0u64;let mut efeitos=0u64;
+            for &(_,_,a) in &resultados{
+                for t in [a.minimo,a.maximo]{
+                    let r=executar(t);assert_eq!(r.len(),base.len());
+                    for ((rel,e),(abs,f)) in base.iter().zip(r.iter()){
+                        assert_eq!(e,f);
+                        let i=a.somar(Duracao::de_femtossegundos(rel.femtossegundos())).unwrap();
+                        assert!(i.minimo<=*abs&&*abs<=i.maximo);
+                        assert_eq!(t.somar(Duracao::de_femtossegundos(rel.femtossegundos())).unwrap(),*abs);
+                        efeitos+=e.len() as u64;
+                    }
+                }
+            }
+            for (t,e) in &base{
+                let d=Duracao::de_femtossegundos(t.femtossegundos());
+                for j in 0..resultados.len(){for k in 0..j{
+                    let a=resultados[j].2;let b=resultados[k].2;
+                    assert_eq!(a.somar(d).unwrap().ordem(b.somar(d).unwrap()),a.ordem(b));
+                    ordens+=e.len() as u64;
+                }}
+            }
+            println!("S252 prefixo estático de trilhos em 3s: 6 extremos reais, {} efeitos exatos deslocados, {} ordens preservadas em estações/terminais; não agendados",efeitos,ordens);
+        }
         let ids=motor.dispersoes_pendentes().iter().map(|x|x.sinal).collect::<std::collections::BTreeSet<_>>();
         assert_eq!(ids.len(),motor.dispersoes_pendentes().len());
         println!("S251 SPPs preservados={} chegadas com limites={} pares de ordem provada={} pares indeterminados={} buscas pendentes={} (sem antecipar revezamento, sem Uint)",ids.len(),resultados.len(),ordem,indeterminadas,pendentes);
