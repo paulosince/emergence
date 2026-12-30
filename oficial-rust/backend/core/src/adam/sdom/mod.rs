@@ -41,3 +41,6 @@ pub mod ustr_morfologia;
 
 /// S113: consulta material de formas candidatas gerais e conflitos explícitos.
 pub mod ustr_mapa_formas;
+
+/// S114: topologia de soma-estação, prolongamento-trilho e junção material.
+pub mod ustr_trilhos;
