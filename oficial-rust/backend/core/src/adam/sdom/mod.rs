@@ -127,3 +127,6 @@ pub mod malha_contatos_ril;
 
 /// S160: guias individuais distais condicionadas à inclinação e à separação.
 pub mod upro_distal_ril;
+
+/// S162: auditoria da hipótese de fan individual reto.
+pub mod fan_individual_ril;
