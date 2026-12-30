@@ -19,7 +19,7 @@ fn ceil_div(n:u128,d:u128)->Option<u128>{
 /// Coordenada axial h/sqrt(nn); somar a extensão real dos trechos
 /// anteriores ANTES do teto temporal. Refinar limites, não arredondar
 /// distância ao pm para decidir a ocupação.
-fn tempo_prefixo(qs:&[u128],h:u128,nn:u128)->Result<Duracao,ErroGuiado>{
+pub(crate) fn tempo_prefixo(qs:&[u128],h:u128,nn:u128)->Result<Duracao,ErroGuiado>{
     if h>nn||nn==0{return Err(ErroGuiado::TrajetoInvalido);}
     let(num,den)=V::CRESCIMENTO_GUIADO_CPRO.razao_pm_fs();
     for b in [0,8,16,24,32,40,48,56,64]{
