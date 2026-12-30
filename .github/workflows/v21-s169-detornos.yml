@@ -41,3 +41,5 @@ jobs:
           path: evidencias-s169
 
 # Compilar com leitor S164 corrigido também.
+
+# Reexecutar com import do módulo de detorno corrigido.
