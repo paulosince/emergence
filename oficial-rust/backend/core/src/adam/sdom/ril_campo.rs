@@ -150,4 +150,36 @@ mod tests{
         }}}
         println!("S149 {} regiões da carta inscrita com centros testemunhados em ambos os núcleos; sem criar unidades",k*2);
     }
+    #[test]
+    fn s149_grupo_local_compativel_com_regiao_sem_fabricar_uint(){
+        use crate::{Instante,Duracao};
+        use crate::adam::transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva};
+        use crate::adam::sdom::ril_temporal::{medir_grupo,RegistroRil,IncidenciaLocalRil};
+        let (Ok(cfg),Ok(centros))=(std::env::var("V21_RIL_CAMPO_BIN"),std::env::var("V21_RIL_CENTROS_BIN"))else{return;};
+        let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(root.join("ril-escalas.bin")).unwrap()).unwrap();
+        let bytes=std::fs::read(cfg).unwrap();let raw=std::fs::read(centros).unwrap();
+        let n=NucleosCoclearesCandidatos::referencia_v20().unwrap().lado(UtrdAuditiva::Esquerda);
+        let campo=CampoRilCandidato::ler(n,&bytes,EncaixeRil::Inscrita).unwrap();
+        let ms=1_000_000_000_000_u128;
+        let t=|x|Instante::de_femtossegundos(x);
+        let e=|faixa,id,fonte,chegada|IncidenciaLocalRil{origem:OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa,ponto:0},emissao:id,fonte:t(fonte),chegada:t(chegada),duracao:Duracao::de_femtossegundos(ms)};
+        let a=RegistroRil{atual:e(10,2,2*ms,4*ms),anterior:Some(e(10,1,ms,3*ms))};
+        let b=RegistroRil{atual:e(12,3,5*ms/2,4*ms),anterior:None};
+        let c=RegistroRil{atual:e(13,4,7*ms/2,4*ms),anterior:None};
+        let g=medir_grupo(&[a,b,c]).unwrap();
+        let cel=CelulaRil{r:10,i:esc.intervalo(ms).unwrap(),l:48};
+        assert_eq!(cel.i,19);
+        let k=(cel.r as usize*64+cel.i as usize)*64+cel.l as usize;
+        let q:[i64;3]=std::array::from_fn(|j|i64::from_le_bytes(raw[k*24+j*8..k*24+j*8+8].try_into().unwrap()));
+        let p=n.centro().deslocar(q[0],q[1],q[2]).unwrap();
+        let comp=campo.compatibilidades(p,&g,&esc).unwrap().unwrap();
+        assert_eq!(comp.local,cel);assert_eq!(comp.grupo.medidas.len(),3);assert_eq!(comp.relacoes.len(),1);
+        assert_eq!(comp.relacoes[0].0.origem,a.atual.origem);assert_eq!(comp.relacoes[0].1.origem,b.atual.origem);
+        // C não encaixa na escala de L de A. Continua no grupo e não
+        // é descartada nem convertida em outra Uint pela consulta.
+        assert_eq!(esc.projetar(&g.medidas[0],&g.medidas[2]),RegiaoRelacional::LagForaCalibracao);
+        println!("S149 grupo ABC consultado na região RIL: relação AB compatível, C preservada, nenhum nascimento");
+    }
+
 }
