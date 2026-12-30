@@ -1,0 +1,55 @@
+name: V21 S180 intervalos fixos de comprimento
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s180-intervalos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s180:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar identidade dos três binários congelados
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          m=json.loads((h/'guias-s172-manifesto.json').read_text())
+          for n,v in m['arquivos'].items(): assert hashlib.sha256((h/n).read_bytes()).hexdigest()==v
+          PY
+      - name: Verificar limites geométricos de todos os trajetos finais
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s180
+          V21_CPRO_COMPRIMENTOS_BIN="$PWD/evidencias-s180/comprimentos-s172.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s180 -- --nocapture | tee evidencias-s180/release.log
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          e=pathlib.Path('evidencias-s180');m=json.loads((h/'guias-s172-manifesto.json').read_text())
+          m['comprimentos_sha256']=hashlib.sha256((e/'comprimentos-s172.bin').read_bytes()).hexdigest()
+          m['status_comprimentos']='limites dos comprimentos de todos os trajetos estáticos candidatos'
+          (e/'comprimentos-s172-manifesto.json').write_text(json.dumps(m,indent=2,ensure_ascii=False)+'\n')
+          print(m['relogios_sha256'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s180
+          path: evidencias-s180
+      - name: Versionar intervalos geométricos candidatos
+        run: |
+          cp evidencias-s180/{comprimentos-s172.bin,comprimentos-s172-manifesto.json} "$RUNNER_TEMP/"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git fetch origin auditoria/v21-t25-influencia
+          git checkout -B auditoria/v21-t25-influencia origin/auditoria/v21-t25-influencia
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          cp "$RUNNER_TEMP/"{comprimentos-s172.bin,comprimentos-s172-manifesto.json} "$d/"
+          git add "$d/"{comprimentos-s172.bin,comprimentos-s172-manifesto.json}
+          git diff --cached --quiet || git commit -m "S180: arquivar intervalos de comprimentos estáticos candidatos"
+          git push origin HEAD:auditoria/v21-t25-influencia
