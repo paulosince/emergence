@@ -1,0 +1,168 @@
+//! S225: índice PROSPECTIVO de avanços versus matéria cristalizada.
+//! Trajetos preparados não são ocupação. A agenda externa usa o
+//! primeiro conflito ou fronteira de plano como quantum obrigatório.
+//! No mesmo quantum, matéria preexistente conserva proprietário;
+//! tentativa nova simultânea impede AMBAS, conforme Paulo 15h45.
+//! Não escolher ganhador por ID ou sequência de chamadas.
+use std::collections::{BTreeMap,BTreeSet};
+use crate::{Instante,Voxel,espaco::{indice::{IndiceEspacial,ErroIndice},influencia::Caixa}};
+use super::{upro_avanco_tempo::{AvancoLocalGuardado,DirecaoLocal,ErroAvanco},
+    upro_material_dinamico::{MaterialUprosCandidato,SegmentoMaterial,GuardaUpro,ErroMapaUpro},
+    upro_geometria::{Espessura,TrechoUpro,ErroUproGeom},
+    upro_conflito_tempo::{primeiro_conflito,tipo_conflito,ConflitoTempo,TipoConflito,ErroConflitoTempo}};
+#[derive(Clone,Debug)]
+pub struct AvancoAtivo{pub id:u64,pub upro:u64,pub ramo:u64,pub avanco:AvancoLocalGuardado,pub espessura:Espessura}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct ConflitoPrevisto{pub a:u64,pub b:u64,pub instante:Instante,pub tipo:TipoConflito,pub voxel:Voxel}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct FronteiraAvanco{pub id:u64,pub upro:u64,pub ramo:u64,pub ponto:Voxel,pub instante:Instante,pub direcao:DirecaoLocal,pub impedido:bool}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ErroAtivos{Indice(ErroIndice),Material(ErroMapaUpro),Geometria(ErroUproGeom),Avanco(ErroAvanco),Conflito(ErroConflitoTempo),
+    Identidade,Causalidade,Indeterminado,ColisaoEstatica,Bloqueado}
+impl AvancoAtivo{
+    fn segmento(&self,t:Instante)->Result<Option<SegmentoMaterial>,ErroAtivos>{
+        let inicio=self.avanco.inicio().map_err(ErroAtivos::Avanco)?;
+        if t<inicio{return Ok(None);}
+        if t>self.avanco.fim().map_err(ErroAtivos::Avanco)?{return Err(ErroAtivos::Causalidade);}
+        let k=self.avanco.ponta_em(t).map_err(ErroAtivos::Avanco)?;
+        if k==0{return Ok(None);}
+        let p=self.avanco.posicao(k).map_err(ErroAtivos::Avanco)?;
+        let trecho=TrechoUpro::novo(self.avanco.origem(),p,self.espessura).map_err(ErroAtivos::Geometria)?;
+        Ok(Some(SegmentoMaterial{id:self.id,upro:self.upro,ramo:self.ramo,trecho}))
+    }
+    fn planejado(&self)->Result<SegmentoMaterial,ErroAtivos>{
+        self.segmento(self.avanco.fim().map_err(ErroAtivos::Avanco)?)?.ok_or(ErroAtivos::Causalidade)
+    }
+}
+pub struct MapaAvancosCandidato{
+    prospectivo:IndiceEspacial,efetivo:MaterialUprosCandidato,ativos:BTreeMap<u64,AvancoAtivo>,
+    conflitos:BTreeMap<(u64,u64),ConflitoPrevisto>,bloqueado:bool,
+}
+impl MapaAvancosCandidato{
+    pub fn novo(lado:i64,limite:u64)->Result<Self,ErroAtivos>{Ok(Self{prospectivo:IndiceEspacial::novo(lado,limite).map_err(ErroAtivos::Indice)?,
+        efetivo:MaterialUprosCandidato::novo(lado,limite).map_err(ErroAtivos::Material)?,ativos:BTreeMap::new(),conflitos:BTreeMap::new(),bloqueado:false})}
+    pub fn efetivo(&self)->&MaterialUprosCandidato{&self.efetivo}
+    pub fn proxima_fronteira(&self)->Option<Instante>{
+        let a=self.ativos.values().filter_map(|a|a.avanco.fim().ok()).min();let b=self.conflitos.values().map(|x|x.instante).min();
+        match(a,b){(Some(a),Some(b))=>Some(a.min(b)),(a,None)|(None,a)=>a}
+    }
+    pub fn conflitos(&self)->impl Iterator<Item=&ConflitoPrevisto>{self.conflitos.values()}
+    /// Inserir somente propostas já guardadas quanto a Ustr/Uint.
+    /// O índice provisório pode ser alterado na preparação interna,
+    /// mas não publica matéria. Se falhar, desfaz inserções do lote.
+    pub fn admitir_guardados(&mut self,agora:Instante,ps:Vec<AvancoAtivo>,max_caixas:u64)->Result<Vec<ConflitoPrevisto>,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        if self.proxima_fronteira().is_some_and(|t|t<=agora){return Err(ErroAtivos::Causalidade);}
+        let mut novos=BTreeMap::new();let mut pares=BTreeMap::new();let mut inseridos=Vec::new();
+        let res=(||->Result<(),ErroAtivos>{
+            for p in ps{
+                if p.avanco.inicio().map_err(ErroAtivos::Avanco)?!=agora{return Err(ErroAtivos::Causalidade);}
+                if self.ativos.contains_key(&p.id)||novos.contains_key(&p.id){return Err(ErroAtivos::Identidade);}
+                if self.ativos.values().chain(novos.values()).any(|x:&AvancoAtivo|x.upro==p.upro&&x.ramo==p.ramo){return Err(ErroAtivos::Identidade);}
+                let material=p.planejado()?;
+                match self.efetivo.guardar(material,max_caixas).map_err(ErroAtivos::Material)?{
+                    GuardaUpro::Colisao{..}=>return Err(ErroAtivos::ColisaoEstatica),GuardaUpro::Indeterminada{..}=>return Err(ErroAtivos::Indeterminado),_=>{}
+                }
+                let caixa=material.trecho.caixa_material().map_err(ErroAtivos::Geometria)?;
+                for id in self.prospectivo.consultar(caixa).map_err(ErroAtivos::Indice)?{
+                    let q=self.ativos.get(&id).or_else(||novos.get(&id)).ok_or(ErroAtivos::Identidade)?;
+                    if p.upro==q.upro{continue;}
+                    let(a,b)=if p.id<q.id{(&p,q)}else{(q,&p)};
+                    match primeiro_conflito(&a.avanco,&b.avanco,a.espessura,b.espessura,max_caixas).map_err(ErroAtivos::Conflito)?{
+                        ConflitoTempo::Primeiro{instante,voxel}=>{
+                            let tipo=tipo_conflito(&a.avanco,&b.avanco,instante,a.espessura,b.espessura,max_caixas).map_err(ErroAtivos::Conflito)?;
+                            if tipo==TipoConflito::Indeterminado{return Err(ErroAtivos::Indeterminado);}
+                            if instante<=agora{return Err(ErroAtivos::Causalidade);}
+                            pares.insert((a.id,b.id),ConflitoPrevisto{a:a.id,b:b.id,instante,tipo,voxel});
+                        },
+                        ConflitoTempo::Indeterminado{..}=>return Err(ErroAtivos::Indeterminado),_=>{}
+                    }
+                }
+                self.prospectivo.inserir_ou_atualizar(p.id,caixa).map_err(ErroAtivos::Indice)?;
+                inseridos.push(p.id);novos.insert(p.id,p);
+            }Ok(())
+        })();
+        if let Err(e)=res{
+            for id in inseridos{if self.prospectivo.remover(id).is_err(){self.bloqueado=true;return Err(ErroAtivos::Bloqueado);}}
+            return Err(e);
+        }
+        let ret=pares.values().copied().collect();self.conflitos.extend(pares);self.ativos.extend(novos);Ok(ret)
+    }
+    /// Matéria efetiva antes da próxima fronteira obrigatória.
+    /// Depois dela consultar sem resolver eventos seria antever
+    /// o que não nasceu (ou ocupar ambos os lados do conflito).
+    pub fn material_em(&self,p:Voxel,t:Instante)->Result<Vec<SegmentoMaterial>,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        if self.proxima_fronteira().is_some_and(|x|x<=t){return Err(ErroAtivos::Causalidade);}
+        let mut ret=Vec::new();
+        for s in self.efetivo.candidatos(Caixa::ponto(p)).map_err(ErroAtivos::Material)?{if s.trecho.contem(p).map_err(ErroAtivos::Geometria)?{ret.push(s);}}
+        for id in self.prospectivo.consultar(Caixa::ponto(p)).map_err(ErroAtivos::Indice)?{
+            let a=self.ativos.get(&id).ok_or(ErroAtivos::Identidade)?;
+            if let Some(s)=a.segmento(t)?{if s.trecho.contem(p).map_err(ErroAtivos::Geometria)?{ret.push(s);}}
+        }
+        if ret.iter().map(|s|s.upro).collect::<BTreeSet<_>>().len()>1{return Err(ErroAtivos::Causalidade);}
+        Ok(ret)
+    }
+    /// Resolver simultaneamente TODOS os fins/conflitos do primeiro
+    /// quantum. Reavaliar as direções impedidas com nova observação
+    /// de matéria; nunca desenhar uma trajetória futura como material.
+    pub fn resolver_fronteira(&mut self,t:Instante,max_caixas:u64)->Result<Vec<FronteiraAvanco>,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        if self.proxima_fronteira()!=Some(t){return Err(ErroAtivos::Causalidade);}
+        let mut impedidos=BTreeSet::new();
+        for x in self.conflitos.values().filter(|x|x.instante==t){
+            match x.tipo{
+                TipoConflito::AContraBExistente=>{impedidos.insert(x.a);},
+                TipoConflito::BContraAExistente=>{impedidos.insert(x.b);},
+                TipoConflito::AmbasContraExistente|TipoConflito::SimultaneoNovo=>{impedidos.insert(x.a);impedidos.insert(x.b);},
+                TipoConflito::Indeterminado=>return Err(ErroAtivos::Indeterminado),
+            }
+        }
+        let mut terminar=impedidos.clone();for a in self.ativos.values(){if a.avanco.fim().map_err(ErroAtivos::Avanco)?==t{terminar.insert(a.id);}}
+        let mut ps=Vec::new();let mut out=Vec::new();
+        for id in &terminar{
+            let a=self.ativos.get(id).ok_or(ErroAtivos::Identidade)?;let bloqueado=impedidos.contains(id);
+            let tempo=if bloqueado{Instante::de_femtossegundos(t.femtossegundos().checked_sub(1).ok_or(ErroAtivos::Causalidade)?)}else{t};
+            let k=a.avanco.ponta_em(tempo).map_err(ErroAtivos::Avanco)?;
+            let ponto=a.avanco.posicao(k).map_err(ErroAtivos::Avanco)?;
+            if let Some(s)=a.segmento(tempo)?{
+                if self.efetivo.guardar(s,max_caixas).map_err(ErroAtivos::Material)?!=GuardaUpro::LivreQuantoUpros{return Err(ErroAtivos::Causalidade);}
+                ps.push(s);
+            }
+            out.push(FronteiraAvanco{id:*id,upro:a.upro,ramo:a.ramo,ponto,instante:t,direcao:a.avanco.direcao(),impedido:bloqueado});
+        }
+        if !MaterialUprosCandidato::conflitos_lote(&ps,max_caixas).map_err(ErroAtivos::Material)?.is_empty(){return Err(ErroAtivos::Causalidade);}
+        let mut inseridos=vec![];
+        for s in ps{
+            match self.efetivo.inserir_confirmado(s,max_caixas){
+                Ok(GuardaUpro::LivreQuantoUpros)=>inseridos.push(s.id),
+                _=>{for id in inseridos{if self.efetivo.retirar(id).is_err(){self.bloqueado=true;return Err(ErroAtivos::Bloqueado);}}return Err(ErroAtivos::Material(ErroMapaUpro::Capacidade));}
+            }
+        }
+        // IDs existentes no índice foram validados no início; falha
+        // inesperada fecha a bancada sem expor continuação parcial.
+        for id in &terminar{if self.prospectivo.remover(*id).is_err(){self.bloqueado=true;return Err(ErroAtivos::Bloqueado);}self.ativos.remove(id);}
+        self.conflitos.retain(|(a,b),_|!terminar.contains(a)&&!terminar.contains(b));
+        Ok(out)
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;use super::super::{upro_tempo::LimitesComprimento,upro_crescimento_tempo::FS_PM_BASAL};
+    fn av(id:u64,a:Voxel,d:[i8;3])->AvancoAtivo{
+        AvancoAtivo{id,upro:id,ramo:0,avanco:AvancoLocalGuardado::novo(a,DirecaoLocal::nova(d).unwrap(),10,Instante::ZERO,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).unwrap(),espessura:Espessura::inicial()}
+    }
+    #[test]
+    fn s225_disputa_simultanea_ambas_reavaliam_sem_material_futuro(){
+        let a=av(1,Voxel::novo(-2,0,0),[1,0,0]);let b=av(2,Voxel::novo(2,0,0),[-1,0,0]);
+        let mut m=MapaAvancosCandidato::novo(25_000_000,1000).unwrap();
+        let x=m.admitir_guardados(Instante::ZERO,vec![b,a],100000).unwrap();assert_eq!(x.len(),1);assert_eq!(x[0].tipo,TipoConflito::SimultaneoNovo);
+        let t=Instante::de_femtossegundos(2*FS_PM_BASAL);assert_eq!(m.proxima_fronteira(),Some(t));let z=Voxel::novo(0,0,0);
+        assert_eq!(m.efetivo().quantidade(),0);assert!(m.material_em(z,Instante::de_femtossegundos(t.femtossegundos()-1)).unwrap().is_empty());
+        assert_eq!(m.material_em(z,t),Err(ErroAtivos::Causalidade));
+        let f=m.resolver_fronteira(t,100000).unwrap();assert_eq!(f.len(),2);assert!(f.iter().all(|x|x.impedido));
+        assert_eq!((f[0].ponto.x,f[1].ponto.x),(-1,1));assert_eq!(m.efetivo().quantidade(),2);
+        assert!(m.material_em(z,t).unwrap().is_empty());assert!(m.proxima_fronteira().is_none());
+        println!("S225 conflito simultâneo no quantum {}, ambas voltam à direção local; voxel nunca ocupado",t.femtossegundos());
+    }
+}
