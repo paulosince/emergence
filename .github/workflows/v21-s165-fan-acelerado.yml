@@ -39,3 +39,5 @@ jobs:
         with:
           name: evidencias-s165
           path: evidencias-s165
+
+# Compilar com leitor S164 corrigido também.
