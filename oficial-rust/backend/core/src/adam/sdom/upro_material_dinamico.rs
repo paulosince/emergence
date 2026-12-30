@@ -78,6 +78,11 @@ impl MaterialUprosCandidato{
         }}
         ret.sort_unstable_by_key(|v|(v.0,v.1));Ok(ret)
     }
+    /// Remoção explícita, inclusive rollback de lote; não é poda automática.
+    pub fn retirar(&mut self,id:u64)->Result<SegmentoMaterial,ErroMapaUpro>{
+        let p=*self.segmentos.get(&id).ok_or(ErroMapaUpro::Identidade)?;
+        self.indice.remover(id).map_err(ErroMapaUpro::Indice)?;self.segmentos.remove(&id);Ok(p)
+    }
     pub fn quantidade(&self)->usize{self.segmentos.len()}
 }
 #[cfg(test)]
