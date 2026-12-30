@@ -97,6 +97,37 @@ fn classificar_eixo(a:Voxel,n:[i128;3],p:Voxel,dono_terminal:bool)->Result<Ocupa
     }
     Ok(Indeterminado)
 }
+/// S191: prova conservadora de caixa sem matéria do frusto. Os
+/// intervalos de produto e produto vetorial são calculados sobre
+/// TODOS os centros da caixa, não apenas cantos fora. Indeterminado
+/// significa subdividir/verificar, nunca permitir passagem por matéria.
+pub(crate) fn caixa_fora_frusto(centro:Voxel,n:[i128;3],a:Voxel,b:Voxel)->bool{
+    let da=delta(centro,a);let db=delta(centro,b);
+    let lo=std::array::from_fn::<_,3,_>(|i|da[i].min(db[i]));
+    let hi=std::array::from_fn::<_,3,_>(|i|da[i].max(db[i]));
+    let intervalo=|coef:[i128;3]|->(i128,i128){
+        let(mut l,mut h)=(0,0);for i in 0..3{let a=lo[i]*coef[i];let b=hi[i]*coef[i];l+=a.min(b);h+=a.max(b);} (l,h)
+    };
+    let minimo_abs=|l:i128,h:i128|if l<=0&&h>=0{0}else{l.abs().min(h.abs())};
+    let mv=lo.into_iter().zip(hi).map(|(l,h)|minimo_abs(l,h).pow(2)).sum::<i128>();
+    if mv>ALC*ALC{return true;}
+    let nn=dot(n,n);let(hlo,hhi)=intervalo(n);
+    if hhi<=0||2*hlo>nn||hhi*hhi<nn*K{return true;}
+    let pp=[ [0,n[2],-n[1]],[-n[2],0,n[0]],[n[1],-n[0],0] ].into_iter().map(|v|{
+        let(a,b)=intervalo(v);minimo_abs(a,b).pow(2)
+    }).sum::<i128>();
+    if pp>RB*RB*nn{return true;}
+    // F decresce com h e P; h mínimo e produto vetorial mínimo
+    // dão limite superior de todo o frusto naquela caixa.
+    for bits in [0,8,16,24]{if let Some((_,hi))=limites_f(nn,hlo.max(0),pp,bits){if hi<0{return true;}}}
+    false
+}
+pub(crate) fn caixa_fora_soma(centro:Voxel,a:Voxel,b:Voxel)->bool{
+    let da=delta(centro,a);let db=delta(centro,b);
+    da.into_iter().zip(db).map(|(a,b)|{
+        let(l,h)=(a.min(b),a.max(b));if l<=0&&h>=0{0}else{l.abs().min(h.abs()).pow(2)}
+    }).sum::<i128>()>R*R
+}
 #[cfg(test)]
 mod tests{
     use super::*;
