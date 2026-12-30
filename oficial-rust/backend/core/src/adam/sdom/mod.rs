@@ -32,3 +32,6 @@ pub mod ustr_enlaces_candidatos;
 
 /// S109: contrato temporal candidato para comprimento efetivo em pm.
 pub mod ustr_tempo;
+
+/// S111: guarda de demanda/lacuna, sem criar Ustr.
+pub mod ustr_lacuna;
