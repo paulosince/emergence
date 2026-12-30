@@ -1,0 +1,35 @@
+name: V21 S270 separação no motor e subenvelopes auditados
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s270-separacao-motor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s270:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Comparar eixos com distância racional de cápsulas
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s270
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s267 -- --nocapture | tee evidencias-s270/certificado.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s268 -- --nocapture | tee evidencias-s270/subenvelopes.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s270
+          path: evidencias-s270

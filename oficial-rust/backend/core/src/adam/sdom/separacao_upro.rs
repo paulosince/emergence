@@ -66,6 +66,9 @@ pub fn separar(a:EnvelopeSegmento,b:EnvelopeSegmento)->SeparacaoMaterial{
         let gap=(i128::from(a0.min(a1))-i128::from(b0.max(b1))).max(i128::from(b0.min(b1))-i128::from(a0.max(a1)));
         if gap>r{return SeparacaoMaterial::SeparadaPorCaixas;}
     }
+    // S267: suporte estrito em eixo inteiro prova separação de
+    // cápsulas no motor enxuto. Inconclusivo mantém o caminho anterior.
+    if provar_separacao_projetada(a,b){return SeparacaoMaterial::SeparadaPorCapsulas;}
     #[cfg(feature="certificacao-numerica")]
     {return exato::separar_exato(a,b);}
     #[cfg(not(feature="certificacao-numerica"))]

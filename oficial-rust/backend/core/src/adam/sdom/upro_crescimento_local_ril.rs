@@ -24,6 +24,36 @@ fn soma_separado(a:Voxel,b:Voxel,c:Voxel,raio:i128)->bool{
 fn dobro(v:Voxel)->Result<Voxel,ErroGuarda>{
     Ok(Voxel::novo(v.x.checked_mul(2).ok_or(ErroGuarda::Capacidade)?,v.y.checked_mul(2).ok_or(ErroGuarda::Capacidade)?,v.z.checked_mul(2).ok_or(ErroGuarda::Capacidade)?))
 }
+/// S268: envelopes conservadores de oito trechos para o frusto,
+/// em coordenadas DOBRADAS (como S154). A seção diminui da base
+/// ao disco terminal. Usar a menor redução garantida pela norma
+/// inferior do eixo e pela maior posição possível da base (R).
+/// Os endpoints racionais são arredondados para baixo por eixo:
+/// acrescentar 2pm dobrados cobre erro euclidiano menor que sqrt(3).
+/// Não substituir a geometria: só prova separação se TODAS cápsulas
+/// forem separadas; contato continua exigindo prova material.
+pub(crate) fn subenvelopes_frusto(a:Voxel,b:Voxel)->Option<Vec<EnvelopeSegmento>>{
+    let n=delta(a,b);let nn=u128::try_from(dot(n,n)).ok()?;if nn==0{return None;}
+    let teto=crate::medidas::raiz_inteira_teto(nn);let len=teto-u128::from(teto*teto>nn);
+    let base2=USTR_PROTUBERANCIA_BASE_DIAM_PM as u128;
+    let ponta2=super::parametros::USTR_PROTUBERANCIA_PONTA_DIAM_PM as u128;
+    let ax_base=USTR_DIAMETRO_PM as u128; // 2*raio do soma, limite superior da base axial
+    let ponto=|j:i128|->Option<Voxel>{
+        a.deslocar(i64::try_from((n[0]*j).div_euclid(8)).ok()?,i64::try_from((n[1]*j).div_euclid(8)).ok()?,i64::try_from((n[2]*j).div_euclid(8)).ok()?)
+    };
+    let mut out=vec![];
+    for j in 0..8u128{
+        let red=if len>ax_base{
+            let num=(j*len).saturating_sub(8*ax_base);
+            (base2-ponta2).checked_mul(num)?/(8*(len-ax_base))
+        }else{0};
+        let r=base2.checked_sub(red)?.checked_add(2)?;
+        let inicio=ponto(j as i128)?;let fim=ponto(j as i128+1)?;
+        if inicio==fim{return None;}
+        out.push(EnvelopeSegmento{inicio,fim,raio2_pm2:r*r});
+    }
+    Some(out)
+}
 pub fn guardar_passo(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:Voxel,b:Voxel)->Result<GuardaTrecho,ErroGuarda>{
     let d=DistanciaEntreVoxels::medir(a,b).ok_or(ErroGuarda::Capacidade)?.quadrado_pm2();
     if d==0||d>2_000_000u128.pow(2){return Err(ErroGuarda::Passo);}
@@ -179,6 +209,30 @@ pub fn guardar_passo_primitivo_2d(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,a:
 mod tests{
     use super::*;
     use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas};
+    #[test]
+    fn s268_subenvelopes_preservam_frusto_real(){
+        use super::super::ustr_ocupacao::classificar_frusto_livre;
+        let c=Voxel::novo(-23,41,17);let mut cont=0;
+        for d in [[20_000_000,0,0],[0,-22_000_000,0],[10_000_000,10_000_000,10_000_000],[20_000_000,1_000_000,-200_000],[0,0,-5_000_000]]{
+            let fim=c.deslocar(d[0],d[1],d[2]).unwrap();let env=subenvelopes_frusto(dobro(c).unwrap(),dobro(fim).unwrap()).unwrap();
+            assert_eq!(env.len(),8);
+            for k in 0..=128{
+                let p=c.deslocar(d[0]*k/128,d[1]*k/128,d[2]*k/128).unwrap();
+                for r in [0,124_999,125_000,125_001,200_000,350_000,500_000,799_999,800_000,800_001]{
+                    for off in [[r,0,0],[-r,0,0],[0,r,0],[0,-r,0],[0,0,r],[0,0,-r]]{
+                        let q=p.deslocar(off[0],off[1],off[2]).unwrap();
+                        if classificar_frusto_livre(c,fim,q).unwrap()==OcupacaoCandidata::Dentro{
+                            let q=dobro(q).unwrap();
+                            assert!(env.iter().any(|e|!soma_separado(e.inicio,e.fim,q,crate::medidas::raiz_inteira_teto(e.raio2_pm2) as i128)));
+                            cont+=1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(cont>1000);
+        println!("S268 {} centros materiais reais contidos na união de cápsulas por seção",cont);
+    }
     #[test]
     fn s260_primitivos_2d_guardam_as_mesmas_materias(){
         use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
