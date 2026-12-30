@@ -24,16 +24,20 @@ impl PlanoEixos{
         let d=[p.x.checked_sub(self.origem.x),p.y.checked_sub(self.origem.y),p.z.checked_sub(self.origem.z)];let mut v=[0;3];
         for (j,&(i,s)) in self.eixos.iter().enumerate(){v[j]=d[i].and_then(|x|x.checked_mul(i64::from(s))).ok_or(ErroGuardaCurva::Capacidade)?;}Ok(v)
     }
+    fn mundo(&self,p:[i64;3])->Result<Voxel,ErroGuardaCurva>{
+        let mut d=[0i64;3];for(j,&(i,s))in self.eixos.iter().enumerate(){d[i]=p[j].checked_mul(i64::from(s)).ok_or(ErroGuardaCurva::Capacidade)?;}
+        self.origem.deslocar(d[0],d[1],d[2]).ok_or(ErroGuardaCurva::Capacidade)
+    }
     fn caixa(&self,l:Voxel,h:Voxel)->Result<([i64;3],[i64;3]),ErroGuardaCurva>{
         let a=self.local(l)?;let b=self.local(h)?;
         Ok((std::array::from_fn(|i|a[i].min(b[i])),std::array::from_fn(|i|a[i].max(b[i]))))
     }
 }
-fn caixa_total(p:Voxel,e:Espessura)->Result<(Voxel,Voxel),ErroGuardaCurva>{
-    // Toda seção normal está a no máximo r de seu centro;
-    // comprimento do arco de um pm limita distância da origem <=1.
-    let R=i64::try_from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())).map_err(|_|ErroGuardaCurva::Capacidade)?.checked_add(1).ok_or(ErroGuardaCurva::Capacidade)?;
-    Ok((p.deslocar(-R,-R,-R).ok_or(ErroGuardaCurva::Capacidade)?,p.deslocar(R,R,R).ok_or(ErroGuardaCurva::Capacidade)?))
+fn caixa_total(a:&ArcoMaterialCert,p:&PlanoEixos,e:Espessura)->Result<Option<(Voxel,Voxel)>,ErroGuardaCurva>{
+    let (l,h)=a.envolvente_local(e,true).map_err(ErroGuardaCurva::Curva)?;
+    if (0..3).any(|i|l[i]>h[i]){return Ok(None);}
+    let x=p.mundo(l)?;let y=p.mundo(h)?;
+    Ok(Some((Voxel::novo(x.x.min(y.x),x.y.min(y.y),x.z.min(y.z)),Voxel::novo(x.x.max(y.x),x.y.max(y.y),x.z.max(y.z)))))
 }
 fn inter_caixas(l:Voxel,h:Voxel,c:Caixa)->Option<(Voxel,Voxel)>{
     let a=c.min();let b=c.max();let l=Voxel::novo(l.x.max(a.x),l.y.max(a.y),l.z.max(a.z));
@@ -66,12 +70,12 @@ where F:Fn(Voxel,Voxel)->bool,G:Fn(Voxel)->Result<MateriaArco,ErroGuardaCurva>{
     Ok((if inc{GuardaCurva::Indeterminada}else{GuardaCurva::Livre},n))
 }
 pub fn curva_contra_cilindro(a:&ArcoMaterialCert,plano:&PlanoEixos,e:Espessura,b:TrechoUpro,max:u64)->Result<(GuardaCurva,u64),ErroGuardaCurva>{
-    let(l,h)=caixa_total(plano.origem,e)?;
+    let Some((l,h))=caixa_total(a,plano,e)?else{return Ok((GuardaCurva::Livre,0));};
     let Some(lim)=inter_caixas(l,h,b.caixa_material().map_err(ErroGuardaCurva::Geometria)?)else{return Ok((GuardaCurva::Livre,0));};
     buscar(a,plano,lim,max,|l,h|b.caixa_fora(l,h),|p|Ok(if b.contem(p).map_err(ErroGuardaCurva::Geometria)?{MateriaArco::Dentro}else{MateriaArco::Fora}))
 }
 pub fn curva_contra_ustr(a:&ArcoMaterialCert,plano:&PlanoEixos,e:Espessura,m:&impl FonteMaterialUstr,lado:UtrdAuditiva,max:u64)->Result<(GuardaCurva,u64,Option<u64>),ErroGuardaCurva>{
-    let lim=caixa_total(plano.origem,e)?;
+    let Some(lim)=caixa_total(a,plano,e)?else{return Ok((GuardaCurva::Livre,0,None));};
     let r=i64::try_from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())).map_err(|_|ErroGuardaCurva::Capacidade)?.checked_add(1).ok_or(ErroGuardaCurva::Capacidade)?;
     let mut n=0;let mut inc=None;
     let delta=|a:Voxel,b:Voxel|[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)];
@@ -109,6 +113,20 @@ mod tests{
         let GuardaCurva::Colisao{voxel}=g else{panic!("{g:?}")};
         assert!(outro.contem(voxel).unwrap());let p=plano.local(voxel).unwrap();assert_eq!(a.caixa_local(p,p,true).unwrap(),MateriaArco::Dentro);
         println!("S304 junção disco livre; interpenetração de trecho próprio ou alheio certificada {:?} em {} caixas",voxel,n);
+    }
+    #[test]
+    fn s306_envolvente_de_materia_nova(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let a=ArcoMaterialCert::novo(esc,0,1,e,FS_PM_BASAL,FS_PM_BASAL,128).unwrap();
+        let(l,h)=a.envolvente_local(e,true).unwrap();
+        assert_eq!(l[0],1);assert!(h[0]<=2);
+        let mut n=0;let mut dentro=0;
+        for x in -3..=3{for y in [-400001,-400000,-100000,0,100000,400000,400001]{for z in [-400001,-1,0,1,400001]{
+            let p=[x,y,z];if a.caixa_local(p,p,true).unwrap()==MateriaArco::Dentro{
+                assert!((0..3).all(|i|p[i]>=l[i]&&p[i]<=h[i]));dentro+=1;
+            }n+=1;
+        }}}
+        println!("S306 envolvente {:?}..{:?}, {} centros testados, {} dentro, nenhuma perda",l,h,n,dentro);
     }
     #[test]
     fn s304_ponto_real_antes_do_desvio(){

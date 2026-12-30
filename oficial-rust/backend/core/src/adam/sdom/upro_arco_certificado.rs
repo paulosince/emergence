@@ -163,6 +163,30 @@ impl ArcoMaterialCert{
         let dx=sg.mul(&r).mul(&se.sub(&s0));let dy=sg.mul(&r).mul(&c0.sub(&ce));
         Ok(Self{c0,s0,ce,se,sg,r,raio2:I::ex(Rational::from(rug::Integer::from(e.raio2_pm2()))),dx,dy,vazio:elapsed==0})
     }
+    /// Envolvente justa pelo maior componente do raio da seção
+    /// normal durante a curva. Centro da seção percorre <=1 pm
+    /// monotonicamente nos eixos preferência/lateral. Limites de
+    /// centros de voxel arredondados PARA DENTRO do intervalo já
+    /// provado (ceil do mínimo, floor do máximo). Nenhum voxel
+    /// fora desta caixa pode pertencer ao tubo.
+    pub fn envolvente_local(&self,e:Espessura,apenas_novo:bool)->Result<([i64;3],[i64;3]),ErroArcoCert>{
+        let r=crate::medidas::raiz_inteira_teto(e.raio2_pm2());let R=Rational::from(Integer::from(r));
+        if self.vazio&&apenas_novo{return Ok(([1,0,0],[0,0,0]));}
+        let max_s=self.s0.hi.clone().max(self.se.hi.clone());
+        let max_c=self.c0.hi.clone().max(self.ce.hi.clone());
+        let x=Rational::from(&R*&max_s);let y=Rational::from(&R*&max_c);
+        let mut lo=[-x.clone(),-y.clone(),-R.clone()];
+        if self.s0.lo==0&&self.s0.hi==0&&self.c0.lo==1&&self.c0.hi==1{
+            lo[0]=Rational::from(if apenas_novo{1}else{0});
+        }
+        let hi=[x+self.dx.hi.clone(),y+self.dy.hi.clone(),R];
+        let(mut a,mut b)=([0;3],[0;3]);
+        for i in 0..3{
+            a[i]=lo[i].clone().ceil().numer().to_i64().ok_or(ErroArcoCert::Capacidade)?;
+            b[i]=hi[i].clone().floor().numer().to_i64().ok_or(ErroArcoCert::Capacidade)?;
+        }
+        Ok((a,b))
+    }
     pub fn caixa_local(&self,lo:[i64;3],hi:[i64;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
         if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroArcoCert::Capacidade);}
         self.caixa_racional(lo.map(Rational::from),hi.map(Rational::from),apenas_novo)
