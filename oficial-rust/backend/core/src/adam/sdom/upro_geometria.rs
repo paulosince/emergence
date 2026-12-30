@@ -42,6 +42,23 @@ impl TrechoUpro{
     pub fn fim(self)->Voxel{self.fim}
     pub fn distancia(self)->DistanciaEntreVoxels{self.distancia}
     pub fn espessura(self)->Espessura{self.espessura}
+    /// S216: AABB conservadora EXATA do cilindro de discos planos.
+    /// A extensão perpendicular de cada coordenada é
+    /// ceil(sqrt(raio²*(||n||²-n_i²)/||n||²)), não raio em todos os
+    /// eixos. Conter o cilindro não atribui matéria a toda a caixa.
+    pub fn caixa_material(self)->Result<crate::espaco::influencia::Caixa,ErroUproGeom>{
+        let n=delta(self.inicio,self.fim);let nn=u128::try_from(dot(n,n)?).map_err(|_|ErroUproGeom::Capacidade)?;
+        let mut e=[0i64;3];
+        for i in 0..3{
+            let qi=n[i].unsigned_abs().checked_pow(2).ok_or(ErroUproGeom::Capacidade)?;
+            let num=self.espessura.raio2_pm2.checked_mul(nn.checked_sub(qi).ok_or(ErroUproGeom::Capacidade)?).ok_or(ErroUproGeom::Capacidade)?;
+            let c=num/nn+u128::from(num%nn!=0);e[i]=i64::try_from(raiz_inteira_teto(c)).map_err(|_|ErroUproGeom::Capacidade)?;
+        }
+        let (a,b)=(self.inicio,self.fim);
+        let lo=Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)).deslocar(-e[0],-e[1],-e[2]).ok_or(ErroUproGeom::Capacidade)?;
+        let hi=Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z)).deslocar(e[0],e[1],e[2]).ok_or(ErroUproGeom::Capacidade)?;
+        crate::espaco::influencia::Caixa::nova(lo,hi).map_err(|_|ErroUproGeom::Capacidade)
+    }
     /// S191: caixa de centros inteiros certamente fora do cilindro.
     /// Limites de projeções e produto vetorial; overflow conservador
     /// devolve false (refinar ou consultar voxel).
