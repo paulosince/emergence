@@ -1,0 +1,36 @@
+name: V21 S147 ordenacao tonotopica potencial
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-portas-ril.yml','oficial-rust/backend/core/src/adam/sdom/portas_ril.rs','oficial-rust/ensaios/transducao-v18-rust/exportar_portas_r.py']
+permissions:
+  contents: read
+jobs:
+  s147:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTFLAGS: "-C overflow-checks=yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node oficial-rust/ensaios/transducao-v18-rust/auditar_guias_ril.mjs evidencias-s147
+          python3 oficial-rust/ensaios/transducao-v18-rust/auditar_nucleos_ril.py evidencias-s147/nucleos
+          python3 oficial-rust/ensaios/transducao-v18-rust/exportar_portas_r.py evidencias-s147 evidencias-s147/nucleos
+      - name: R ordenado por posição física, conjunto de saídas preservado
+        run: |
+          set -euo pipefail
+          export V21_PORTAS_BIN="$PWD/evidencias-s147/slots-historicos.bin"
+          V21_PORTAS_TRACE="$PWD/evidencias-s147/debug.tsv" cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s147 -- --nocapture | tee evidencias-s147/debug.log
+          V21_PORTAS_TRACE="$PWD/evidencias-s147/release.tsv" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s147 -- --nocapture | tee evidencias-s147/release.log
+          cmp evidencias-s147/portas-oraculo.tsv evidencias-s147/debug.tsv
+          cmp evidencias-s147/debug.tsv evidencias-s147/release.tsv
+          sha256sum evidencias-s147/*.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s147
+          path: evidencias-s147
