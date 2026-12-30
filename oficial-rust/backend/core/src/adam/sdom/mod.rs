@@ -172,3 +172,6 @@ pub mod ustr_plano_regional;
 
 /// S196: consultas físicas usando os centros e formas congelados.
 pub mod malha_snapshot_indice;
+
+/// S200: consulta material dos segmentos de Upro efetivos.
+pub mod upro_material_dinamico;
