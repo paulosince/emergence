@@ -177,6 +177,59 @@ mod tests{
         if let Ok(path)=std::env::var("V21_ORIGENS_TRACE"){std::fs::write(path,trace).unwrap();}
         assert_eq!(mm_bits_para_pm(1.0f32.to_bits()),Ok(PM_MM));assert_eq!(mm_bits_para_pm((-0.5f32).to_bits()),Ok(-500_000_000));
     }
+    #[test]
+    fn s163_execucao_na_agenda_sem_certificador_com_trilha_offline(){
+        use crate::adam::{transducao::{hardware_v18::{HardwareAuditivoV18,Leitor},transdutor_candidato::{TransdutorAuditivoCandidato,LoteUtrdCandidato}},
+            sdom::{motor_candidato::{MotorCandidato,ErroMotor},
+            ustr_transporte_candidato::{ProcessadorUstrCandidato,PlanoCandidato,RegraTempo},
+            ustr_mapa_formas::MapaFormasCandidato,ustr_material_rede::RedeMaterialCandidata,
+            ustr_enlaces_candidatos::EnlacesCandidatos,ustr_territorio_inicial::TerritorioInicialCandidato,
+            uint_estado_candidato::EstadoUintsCandidato,ustr_ownership::RegraOwnership}};
+        let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let h=root.join("oficial-rust/ensaios/transducao-v18-rust/hardware");
+        let bytes=std::fs::read(root.join("bancada-v20/v19-origens.bin")).unwrap();
+        let borda=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();
+        let catalogo=CatalogoRaizesCandidato::ler_referencia_v20(&bytes,&borda).unwrap();
+        let p=std::fs::read(h.join("pressao-fixture.bin")).unwrap();let mut l=Leitor::novo(&p);
+        assert_eq!(&l.bytes::<8>().unwrap(),b"V18PRS01");assert_eq!(l.u32().unwrap(),2);
+        let n=l.u32().unwrap() as usize;let p=[l.f64s(n).unwrap(),l.f64s(n).unwrap()];assert!(l.fim());assert_eq!(n,7680);
+        let mut trans=TransdutorAuditivoCandidato::novo(hw,borda).unwrap();
+        let mut lotes=vec![];let mut esperado=vec![];
+        for (ini,fim) in [(0,1920),(1920,3840),(3840,7680)]{
+            let x=[p[0][ini..fim].to_vec(),p[1][ini..fim].to_vec()];
+            let lote=trans.processar(&x,&x,500000).unwrap();
+            for &e in &lote.emissoes{esperado.push(catalogo.localizar_execucao(e).unwrap());}
+            lotes.push(lote);
+        }
+        let formas=MapaFormasCandidato::novo(vec![],25_000_000,1000).unwrap();
+        let material=RedeMaterialCandidata::nova_inicial(&[],&[],25_000_000,1000).unwrap();
+        let enlaces=EnlacesCandidatos::novo(&material);
+        let territorio=TerritorioInicialCandidato::novo(vec![]).unwrap();
+        let uints=EstadoUintsCandidato::novo(&formas,&territorio,RegraOwnership::Centro,25_000_000,1000).unwrap();
+        let plano=PlanoCandidato::novo(&formas,&enlaces,RegraTempo::TetoGeometricoDiretoFs).unwrap();
+        let mut motor=MotorCandidato::novo(ProcessadorUstrCandidato::novo(plano),uints).unwrap();
+        assert_eq!(motor.entrada_utrd_execucao(vec![LoteUtrdCandidato{inicio_amostras:1,fim_amostras:2,emissoes:vec![]}],&catalogo),Err(ErroMotor::LoteUtrdInvalido));
+        motor.entrada_utrd_execucao(lotes,&catalogo).unwrap();
+        assert_eq!(motor.entrada_utrd_execucao(vec![],&catalogo),Err(ErroMotor::UtrdJaInstalada));
+        let mut obtido=Vec::new();
+        while let Some(l)=motor.proximo().unwrap(){
+            assert!(l.ustr.is_empty()&&l.uints.is_empty());
+            for e in l.utrd_execucao{assert_eq!(e.evento().instante_candidato,l.instante);obtido.push(e);}
+        }
+        let chave=|e:&EmissaoNaRaizExecucao|(e.evento().instante_candidato,e.evento().origem,e.evento().instante_bits_v18);
+        esperado.sort_by_key(chave);obtido.sort_by_key(chave);assert_eq!(esperado,obtido);assert_eq!(obtido.len(),349424);
+        if let Ok(path)=std::env::var("V21_EXECUCAO_UTRD_TRACE"){
+            use std::io::Write;
+            let mut f=std::io::BufWriter::new(std::fs::File::create(path).unwrap());writeln!(f,"V21_UTRD_EXECUCAO/1\t0\t1920\t3840\t7680").unwrap();
+            for e in &obtido{
+                let v=e.evento();let p=e.raiz().local_cabeca;
+                writeln!(f,"{:?}\t{}\t{}\t{}\t{:016x}\t{}\t{}\t{}\t{}\t{}",v.origem.utrd,v.origem.faixa,v.origem.ponto,v.instante_candidato.femtossegundos(),v.instante_bits_v18,u8::from(v.quantizacao_necessaria),v.magnitude_bruta,p.x,p.y,p.z).unwrap();
+            }
+            f.flush().unwrap();
+        }
+        println!("S163 {} emissões PROVISÓRIAS admitidas no relógio comum; auditoria certificada posterior necessária, não constitui Upro/Uint",obtido.len());
+    }
     #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s143_emissao_certificada_localizada_no_relogio_comum(){
