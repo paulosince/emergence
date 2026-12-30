@@ -65,3 +65,6 @@ pub mod ustr_volume_uint;
 
 /// S121: registro material candidato de somas Uint sem PCRT implícito.
 pub mod uint_material_candidato;
+
+/// S122: integração candidata entre registro material e ownership, sem gatilho PCRT.
+pub mod uint_constituicao_candidata;
