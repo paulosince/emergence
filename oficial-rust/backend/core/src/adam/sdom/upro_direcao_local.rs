@@ -27,7 +27,7 @@ fn empate(c:ChaveEmpate,n:usize)->(usize,u64){
         if x>=lim{return ((x%n) as usize,x);}i=i.wrapping_add(1);}
 }
 fn dot(p:[i64;3],d:DirecaoLocal)->i128{p.into_iter().zip(d.componentes()).map(|(x,y)|i128::from(x)*i128::from(y)).sum()}
-fn angular(p:[i64;3],a:DirecaoLocal,b:DirecaoLocal)->Result<Ordering,ErroDirecao>{
+pub(crate) fn angular(p:[i64;3],a:DirecaoLocal,b:DirecaoLocal)->Result<Ordering,ErroDirecao>{
     let (x,y)=(dot(p,a),dot(p,b));
     if x.signum()!=y.signum(){return Ok(x.signum().cmp(&y.signum()));}
     if x==0{return Ok(Ordering::Equal);}
@@ -35,7 +35,11 @@ fn angular(p:[i64;3],a:DirecaoLocal,b:DirecaoLocal)->Result<Ordering,ErroDirecao
     let bb=y.unsigned_abs().checked_pow(2).and_then(|v|v.checked_mul(a.norma2())).ok_or(ErroDirecao::Capacidade)?;
     Ok(if x>0{aa.cmp(&bb)}else{bb.cmp(&aa)})
 }
-pub fn escolher<F>(preferencia:[i64;3],chave:ChaveEmpate,mut consultar:F)->Result<EscolhaDirecao,ErroDirecao>
+pub fn escolher<F>(preferencia:[i64;3],chave:ChaveEmpate,consultar:F)->Result<EscolhaDirecao,ErroDirecao>
+where F:FnMut(DirecaoLocal)->Result<Permissao,ErroDirecao>{escolher_ou_manter(preferencia,chave,None,consultar)}
+/// Persistência da decisão anterior enquanto ainda minimiza o desvio.
+/// Não re-sortear devido à granularidade de um bloco de processamento.
+pub fn escolher_ou_manter<F>(preferencia:[i64;3],chave:ChaveEmpate,atual:Option<DirecaoLocal>,mut consultar:F)->Result<EscolhaDirecao,ErroDirecao>
 where F:FnMut(DirecaoLocal)->Result<Permissao,ErroDirecao>{
     if preferencia==[0;3]{return Err(ErroDirecao::Preferencia);}
     let mut dirs=vec![];
@@ -51,6 +55,7 @@ where F:FnMut(DirecaoLocal)->Result<Permissao,ErroDirecao>{
         // Um candidato de ângulo igual ou melhor ainda indecidido
         // impede sortear apenas a parte conhecida ou avançar num pior.
         if inc{return Ok(EscolhaDirecao::Indeterminada);}
+        if let Some(d)=atual{if livres.contains(&d){return Ok(EscolhaDirecao::Escolhida{direcao:d,empatadas:livres.len(),sorteio:None});}}
         if livres.len()==1{return Ok(EscolhaDirecao::Escolhida{direcao:livres[0],empatadas:1,sorteio:None});}
         if !livres.is_empty(){let (k,s)=empate(chave,livres.len());return Ok(EscolhaDirecao::Escolhida{direcao:livres[k],empatadas:livres.len(),sorteio:Some(s)});}
         dirs=resto;
@@ -60,7 +65,10 @@ where F:FnMut(DirecaoLocal)->Result<Permissao,ErroDirecao>{
 /// Guarda no próximo centro inteiro: não refazer direção por bloco,
 /// não reservar o futuro, não tratar indeterminação como impedimento.
 pub fn escolher_material(m:&impl FonteMaterialUstr,upros:&MaterialUprosCandidato,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],chave:ChaveEmpate,max_caixas:u64)->Result<EscolhaDirecao,ErroDirecao>{
-    escolher(preferencia,chave,|d|{
+    escolher_material_ou_manter(m,upros,lado,p,preferencia,chave,None,max_caixas)
+}
+pub fn escolher_material_ou_manter(m:&impl FonteMaterialUstr,upros:&MaterialUprosCandidato,lado:UtrdAuditiva,p:Voxel,preferencia:[i64;3],chave:ChaveEmpate,atual:Option<DirecaoLocal>,max_caixas:u64)->Result<EscolhaDirecao,ErroDirecao>{
+    escolher_ou_manter(preferencia,chave,atual,|d|{
         let q=d.ponto(p,1).map_err(ErroDirecao::Avanco)?;
         let u=guardar_passo_refinado(m,lado,p,q,max_caixas).map_err(ErroDirecao::Ustr)?.0;
         if matches!(u,GuardaTrecho::ColisaoCertificada{..}){return Ok(Permissao::Impedida);}
