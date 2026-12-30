@@ -100,11 +100,29 @@ impl MalhaInicialCandidata{
         }
         FormaUstr::nova(u.centro,ps).map_err(ErroMalha::Forma)
     }
+    pub fn vizinhos_reais(&self,id:u64)->Result<Vec<CentroInicial>,ErroMalha>{
+        let u=self.centro(id).ok_or(ErroMalha::Ausente)?;
+        let mut out=Vec::new();
+        for sitio in Self::sitios_vizinhos(u.chave.sitio)?{
+            let k=ChaveUstrInicial{lado:u.chave.lado,sitio};
+            if self.pendentes_chaves.contains(&k){return Err(ErroMalha::FronteiraPendente);}
+            if let Some(v)=self.centros.get(&k){out.push(*v);}
+        }
+        out.sort_by_key(|v|v.id);Ok(out)
+    }
     /// Rede inicial é fixa independentemente da consulta. Usa chaves
     /// espaciais locais para recuperar todos os centros que podem
     /// reivindicar p (raio máximo 25µm). Não inferir ocupação da área
     /// territorial. Consultar forma e material efetivo em seguida.
     pub fn centros_locais(&self,lado:UtrdAuditiva,p:Voxel)->Result<Vec<CentroInicial>,ErroMalha>{
+        self.centros_locais_impl(lado,p,false)
+    }
+    /// Consulta para decisão material: uma fronteira pendente dentro do
+    /// envelope físico impede declarar exclusividade ou espaço livre.
+    pub fn centros_locais_para_material(&self,lado:UtrdAuditiva,p:Voxel)->Result<Vec<CentroInicial>,ErroMalha>{
+        self.centros_locais_impl(lado,p,true)
+    }
+    fn centros_locais_impl(&self,lado:UtrdAuditiva,p:Voxel,verificar_pendentes:bool)->Result<Vec<CentroInicial>,ErroMalha>{
         let o=self.origens[Self::ear(lado)];let a=i128::from(USTR_INITIAL_BCC_STEP_PM);
         let base=[(i128::from(p.x)-i128::from(o.x)).div_euclid(a),(i128::from(p.y)-i128::from(o.y)).div_euclid(a),(i128::from(p.z)-i128::from(o.z)).div_euclid(a)];
         let ix=|v:i128|i64::try_from(v).map_err(|_|ErroMalha::Capacidade);
@@ -112,6 +130,10 @@ impl MalhaInicialCandidata{
         for x in -2..=2{for y in -2..=2{for z in -2..=2{for corpo in [false,true]{
             let k=ChaveUstrInicial{lado,sitio:SitioBcc{x:ix(base[0]+x)?,y:ix(base[1]+y)?,z:ix(base[2]+z)?,corpo}};
             if let Some(u)=self.centros.get(&k){if dentro_alcance_maximo(u.centro,p){out.push(*u);}}
+            if verificar_pendentes&&self.pendentes_chaves.contains(&k){
+                let u=amostrar(o,k.sitio,self.seeds[Self::ear(lado)]).map_err(ErroMalha::Referencia)?;
+                if dentro_alcance_maximo(u.centro,p){return Err(ErroMalha::FronteiraPendente);}
+            }
         }}}}
         out.sort_by_key(|u|u.id);Ok(out)
     }
