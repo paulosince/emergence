@@ -17,15 +17,25 @@ pub struct IncidenciaLocalRil{
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct RegistroRil{
     pub atual:IncidenciaLocalRil,
-    /// Incidência anterior da MESMA origem e do contexto efetivamente
-    /// observado. Ausência é desconhecido; não consultar log global.
+    /// Incidência imediatamente anterior na fonte, da MESMA origem,
+    /// cuja chegada já está no contexto local quando o grupo é medido.
+    /// Ausência é desconhecido; não consultar log global.
     pub anterior:Option<IncidenciaLocalRil>,
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum IntervaloChegada{
+    /// Ordem da fonte preservada na chegada.
+    Direto(Duracao),
+    Simultaneo,
+    /// A emissão anterior na fonte chegou depois da atual, mas ambas
+    /// são conhecidas no instante do grupo. Não reordenar nem esconder.
+    Invertido(Duracao),
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct MedidaRil{
     pub origem:OrigemTransdutiva,pub emissao:u64,
     pub fonte:Instante,pub chegada:Instante,
-    pub atraso:Duracao,pub i_fonte:Option<Duracao>,pub i_chegada:Option<Duracao>,
+    pub atraso:Duracao,pub i_fonte:Option<Duracao>,pub i_chegada:Option<IntervaloChegada>,
     /// Defasagem relativa ao primeiro instante do GRUPO. Preserva
     /// todas diferenças entre membros sem escolher pares ou direção
     /// causal pela identidade da linha.
@@ -56,8 +66,8 @@ pub fn medir_grupo(grupo:&[RegistroRil])->Result<GrupoLocalMedido,ErroRil>{
         let limite=e.chegada.somar(e.duracao).ok_or(ErroRil::Capacidade)?;
         fim=Some(fim.map_or(limite,|f:Instante|f.min(limite)));
         let(i_fonte,i_chegada)=if let Some(p)=x.anterior{
-            if p.origem!=e.origem||p.emissao==e.emissao||p.fonte>=e.fonte||p.chegada>=e.chegada||p.chegada<p.fonte{return Err(ErroRil::AnteriorIncompativel);}
-            (Some(delta(e.fonte,p.fonte)?),Some(delta(e.chegada,p.chegada)?))
+            if p.origem!=e.origem||p.emissao==e.emissao||p.fonte>=e.fonte||p.chegada>inicio||p.chegada<p.fonte{return Err(ErroRil::AnteriorIncompativel);}
+            (Some(delta(e.fonte,p.fonte)?),Some(if e.chegada>p.chegada{IntervaloChegada::Direto(delta(e.chegada,p.chegada)?)}else if e.chegada==p.chegada{IntervaloChegada::Simultaneo}else{IntervaloChegada::Invertido(delta(p.chegada,e.chegada)?) }))
         }else{(None,None)};
         medidas.push(MedidaRil{origem:e.origem,emissao:e.emissao,fonte:e.fonte,chegada:e.chegada,atraso,i_fonte,i_chegada,l_fonte:delta(e.fonte,a)?,l_chegada:delta(e.chegada,b)?});
     }
@@ -83,7 +93,7 @@ mod testes{
         let m=medir_grupo(&[a,b,c]).unwrap();
         assert_eq!(m,medir_grupo(&[c,a,b]).unwrap());
         assert_eq!(m.intersecao,Some((t(18),t(22))));
-        assert_eq!(m.medidas[0].i_fonte,m.medidas[0].i_chegada);
+        assert_eq!(m.medidas[0].i_chegada,m.medidas[0].i_fonte.map(IntervaloChegada::Direto));
         assert_eq!(m.medidas[1].l_fonte.femtossegundos(),3);
         assert_eq!(m.medidas[1].l_chegada.femtossegundos(),0);
         assert_eq!(m.medidas[2].l_fonte.femtossegundos(),6);
@@ -91,6 +101,11 @@ mod testes{
         assert_eq!(medir_grupo(&[a,b,a]),Err(ErroRil::EmissaoDuplicada));
         let d=RegistroRil{atual:e(3,40,20,22),anterior:None};
         assert!(medir_grupo(&[a,b,d]).unwrap().intersecao.is_none());
+        let a_invertido=RegistroRil{atual:a.atual,anterior:Some(e(0,11,5,18))};
+        let inv=medir_grupo(&[a_invertido,b,c]).unwrap();
+        assert_eq!(inv.medidas[0].i_chegada,Some(IntervaloChegada::Invertido(Duracao::de_femtossegundos(1))));
+        let a_futuro=RegistroRil{atual:a.atual,anterior:Some(e(0,11,5,19))};
+        assert_eq!(medir_grupo(&[a_futuro,b,c]),Err(ErroRil::AnteriorIncompativel));
         println!("S146 grupo ABC preserva L da fonte e da chegada; I invariante somente no atraso igual; nenhuma seleção de Uint");
     }
 }
