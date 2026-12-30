@@ -1,0 +1,16 @@
+{
+  "status": "geometria estática CANDIDATA, envelopes certificados, sem matéria instalada",
+  "run": 52795776355,
+  "artifact": 18259936443,
+  "raizes": 43462,
+  "segmentos_fan": 43963,
+  "faixas": 128,
+  "fonte_trace_sha256": "6c04d399e69efa5a5736dd0d9c772e556af88171ae58dffe3c53b8838ba404c9",
+  "arquivos": {
+    "fan-s172.bin": "25ecc330a53e93e90db553e2e8d6df8f779b64ab64e11d72adce185fde280e23",
+    "guias-distais-s159.bin": "49f6498ad55a11f43fa61ff9d4c9b2816bf759f146be053c9205d1d7ee604f7c",
+    "saidas-s172.bin": "4d543690796c440d251dd18af40b3ee20a35c66bd0ef689e014c353866cf84fe"
+  },
+  "relogios_sha256": "3f1bda7f27d54d5ec742b457ac7fb16876de55f81d6c87029d28b33cd6bf5af8",
+  "status_relogios": "certificados em todos os trajetos candidatos, sem nascimento nem efeito"
+}
