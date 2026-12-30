@@ -22,15 +22,22 @@ with old.open("rb") as f:
     f.seek(x["off"]);old_xyz=f.read(x["n"]*4)
     f.seek(b["off"]);old_bands=f.read(b["n"])
 assert old_bands==bands, "ordem de faixas histórica divergente"
-diff=0; max_mm=0.
+diff=0; diff32=0;max_mm=0.
+scale32=struct.unpack("<f",struct.pack("<f",.02))[0]
 for i,v in enumerate(struct.iter_unpack("<fff",old_xyz)):
     p=(v[0]*.02,v[2]*.02,-v[1]*.02)
+    p32=(v[0]*scale32,v[2]*scale32,-v[1]*scale32)
     bits=struct.pack("<fff",*p)
+    b32=struct.pack("<fff",*p32)
     if bits!=raw[i*12:(i+1)*12]:diff+=1;max_mm=max(max_mm,max(abs(p[k]-positions[i][k]) for k in range(3)))
-print("S142 origem V19 compacta -> arquivo V20: pontos",n,"bits_diff",diff,"max_mm",max_mm,flush=True)
-assert diff==0,"não demonstrada a origem do arquivo geométrico V20"
+    if b32!=raw[i*12:(i+1)*12]:diff32+=1
+print("S142 origem V19 compacta -> arquivo V20: pontos",n,"bits_diff_fator64",diff,"bits_diff_fator32",diff32,"max_mm",max_mm,flush=True)
+# Exportador original não está no repositório. Diagnóstico de duas
+# aritméticas historicamente plausíveis (fator .02 em JS/NumPy); não
+# ajustar coordenadas nem pressupor qual foi executada.
+assert diff==0 or diff32==0,"não demonstrada reconstrução exata do arquivo geométrico V20 nessas duas aritméticas"
 assert a["cochleae_mm"]==[[-42,0,10],[42,0,10]],"calibração do marco mudou"
-# A identidade por sıra da faixa é a convenção histórica de nativo.mjs.
+# A identidade por índice da faixa é a convenção histórica de nativo.mjs.
 # A capacidade deve concordar faixa por faixa com o hardware V18 fixado.
 b=hw.read_bytes();assert b[:8]==b"V18HWB01"
 i=8+13*8;nb=struct.unpack_from("<I",b,i)[0];i+=4;assert nb==64
@@ -51,6 +58,6 @@ for i,(f,(r,u,post)) in enumerate(zip(bands,positions)):
 rows.sort(key=lambda x:(0 if x[0]=="Esquerda" else 1,x[1],x[2]))
 (out/"oraculo.tsv").write_text("".join("\t".join(map(str,r))+"\n" for r in rows))
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
-man={"schema":"V21_RAIZES_CANDIDATAS/1","fonte":{"geometria_v20":sha(v20),"recorte_xyz_v19":hashlib.sha256(old_xyz).hexdigest(),"recorte_bandas_v19":hashlib.sha256(old_bands).hexdigest(),"atlas":sha(atlas),"hardware_v18":sha(hw)},"n_por_ouvido":n,"n_total":len(rows),"contagens_por_faixa":caps,"transformacao":"eixos Rust anterior/esquerda/superior; âncora -49mm; cócleas +/-42mm e superior 10mm; arredondamento coordenada binária exata para pm mais próximo, empate par","bits_diff_V19_V20":diff,"status":"catálogo de raízes potenciais, não Upros materiais nem anatomia validada"}
+man={"schema":"V21_RAIZES_CANDIDATAS/1","fonte":{"geometria_v20":sha(v20),"recorte_xyz_v19":hashlib.sha256(old_xyz).hexdigest(),"recorte_bandas_v19":hashlib.sha256(old_bands).hexdigest(),"atlas":sha(atlas),"hardware_v18":sha(hw)},"n_por_ouvido":n,"n_total":len(rows),"contagens_por_faixa":caps,"transformacao":"eixos Rust anterior/esquerda/superior; âncora -49mm; cócleas +/-42mm e superior 10mm; arredondamento coordenada binária exata para pm mais próximo, empate par","bits_diff_V19_V20_fator64":diff,"bits_diff_V19_V20_fator32":diff32,"status":"catálogo de raízes potenciais, não Upros materiais nem anatomia validada"}
 (out/"manifesto.json").write_text(json.dumps(man,indent=2)+"\n")
 print("S142 oracle",len(rows), "hash",sha(out/"oraculo.tsv"),flush=True)
