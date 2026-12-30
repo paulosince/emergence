@@ -83,3 +83,6 @@ pub mod upro_mapa_candidato;
 
 /// S128: consulta unificada das formas materiais candidatas, com domínio físico.
 pub mod ocupacao_candidata;
+
+/// S129: prazos e velocidades de crescimento, distintos da condução Upro.
+pub mod upro_crescimento_tempo;
