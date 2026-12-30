@@ -48,3 +48,91 @@ impl PlanoRegionalCandidato{
     }
     pub fn cache_len(&self)->usize{self.cache.borrow().len()}
 }
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use super::super::{ril_configuracao::carregar_fixture,aproximacao_nucleo_ril::aproximacao,saidas_upro_cpro::SaidasUprosCandidatas,
+        upro_crescimento_local_ril::{guardar_passo,GuardaTrecho},ustr_superficie_ril::testemunhos_superficies,
+        malha_inicial_ril::MalhaInicialCandidata,acesso_extracelular_ril::{certificar_direto,AcessoExtracelular},
+        upro_geometria::{TrechoUpro,Espessura},ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento},
+        ustr_encaminhamento::{Ida,Sinal,Recepcao}};
+    use crate::{Instante,tempo::agenda::Agenda,adam::{transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva},
+        pcrt::dispersao::{SinalPlasticidade,PacotePlasticidade,FaceMaterial}}};
+    #[test]
+    fn s194_superficie_e_revezamento_no_snapshot_real(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let snapshot=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let c=carregar_fixture();let m=MalhaInicialCandidata::nova_regional(&c,[0x53444f45,0x53444f44],1_000_000).unwrap();
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let plano=PlanoRegionalCandidato::novo(snapshot,RegraTempo::TetoGeometricoDiretoFs);
+        let mut testemunhos=Vec::new();
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{for faixa in 0..64{
+            if testemunhos.len()==2{break;}
+            let o=OrigemTransdutiva{utrd:lado,faixa,ponto:0};let a=aproximacao(&c,&sa,o).unwrap();
+            let sg=if a.primeiro_centro_no_nucleo.y>a.saida.y{1}else{-1};let mut p=a.primeiro_centro_no_nucleo;
+            for _ in 0..100{
+                let f=FaceMaterial::nova(p,p.deslocar(0,sg,0).unwrap()).unwrap();
+                let pacote=PacotePlasticidade::novo(SinalPlasticidade::Propagacao(Ida{upro:faixa as u64,ramo:0,emissao:0}),Instante::ZERO,Instante::ZERO,1,f).unwrap();
+                let Ok(r)=testemunhos_superficies(&m,lado,pacote)else{break;};
+                if !r.testemunhos.is_empty(){
+                    for t in r.testemunhos{
+                        let soma=matches!(t.parte,SuperficieUstr::Soma);
+                        if testemunhos.iter().any(|(a,_)|*a==soma){continue;}
+                        let tubo=TrechoUpro::novo(p.deslocar(0,-sg*3_000_000,0).unwrap(),p,Espessura::inicial()).unwrap();
+                        if matches!(certificar_direto(&m,lado,pacote.face,t.recepcao.receptor,&[tubo]).unwrap(),AcessoExtracelular::DiretoCertificado{..}){
+                            testemunhos.push((soma,t));
+                        }
+                    }break;
+                }
+                let q=p.deslocar(0,sg*1_000_000,0).unwrap();
+                if !matches!(guardar_passo(&m,lado,p,q).unwrap(),GuardaTrecho::LivreQuantoUstr){break;}p=q;
+            }
+        }}
+        assert_eq!(testemunhos.len(),2);
+        let mut esperados=Vec::new();
+        for (_,t) in &testemunhos{
+            let c=plano.caminho_captacao(t.ustr,t.recepcao.receptor.corpo,t.parte).unwrap();
+            assert_eq!(c,t.caminho);
+            let tempo=t.recepcao.quantum_caracteristico.somar(c.atraso).unwrap();
+            let mut menor=None;
+            for p in plano.pontas(t.ustr).unwrap(){
+                let r=plano.trilho(p).unwrap();
+                if let Some((q,d))=r.juncao{
+                    let rev=plano.trilho(q).unwrap();assert_eq!(rev.juncao.unwrap().0,p);
+                    let t=tempo.somar(r.duracao).unwrap().somar(d).unwrap().somar(rev.duracao).unwrap();
+                    menor=Some(menor.map_or(t,|a:Instante|a.min(t)));
+                }
+            }
+            esperados.push((tempo,menor.unwrap()));
+        }
+        let quantidade=plano.quantidade();let cache=plano.cache_len();
+        let mut process=ProcessadorUstrCandidato::novo_regional(plano);
+        assert_eq!(process.quantidade_estacoes(),quantidade);assert_eq!(process.quantidade_estados_ativos(),0);
+        // Processador idêntico ao da agenda do motor; observação
+        // termina após primeiro vizinho, sem cancelar o sinal.
+        for (i,(_,t)) in testemunhos.into_iter().enumerate(){
+            let p=t.recepcao.receptor.corpo;let s=Sinal::Ida(Ida{upro:9999,ramo:i as u64,emissao:0});
+            // Instantes devem ser monotônicos entre as duas sondas no
+            // processador compartilhado: deslocamento de 10 segundos.
+            let shift=Duracao::de_femtossegundos(i as u128*10_000_000_000_000_000);
+            let mut agenda=Agenda::nova();let t0=t.recepcao.quantum_caracteristico.somar(shift).unwrap();
+            agenda.agendar(t0,Evento::EntradaSuperficie{ustr:t.ustr,x:p.x,y:p.y,z:p.z,parte:t.parte,s}).unwrap();
+            let mut recebidos=Vec::new();
+            while let Some(l)=agenda.abrir_proximo().unwrap(){
+                let b=process.preparar(l.instante,l.eventos).unwrap();
+                for &(d,e) in b.futuros(){agenda.agendar(d,e).unwrap();}
+                agenda.fechar().unwrap();
+                for e in process.confirmar(b).unwrap(){if e.encaminhar==Some(Recepcao::Encaminhar){
+                    let Evento::ChegadaEstacao{ustr,..}=e.evento else{panic!()};recebidos.push((ustr,e.tempo));
+                }}
+                if recebidos.len()>=2{break;}
+            }
+            assert_eq!(recebidos[0],(t.ustr,esperados[i].0.somar(shift).unwrap()));
+            assert_ne!(recebidos[1].0,t.ustr);assert_eq!(recebidos[1].1,esperados[i].1.somar(shift).unwrap());
+            println!("S194 parte={:?} estação={} chegada_fs={} primeiro_vizinho={} chegada_fs={}",t.parte,t.ustr,recebidos[0].1.femtossegundos(),recebidos[1].0,recebidos[1].1.femtossegundos());
+        }
+        println!("S194 snapshot_estacoes={} cache_inicial={} estados_ativos={} sem canal de influência (sondas instrumentais, observação até primeiro vizinho)",quantidade,cache,process.quantidade_estados_ativos());
+    }
+}
