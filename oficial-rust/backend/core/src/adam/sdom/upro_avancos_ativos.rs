@@ -135,6 +135,20 @@ impl MapaAvancosCandidato{
     /// pelo relógio real (não armazenar uma célula por pm). Consulta
     /// retrospectiva permanece separada de matéria corrente. Só
     /// válida neste contrato monotônico, sem remoção por poda ainda.
+    pub fn segmentos_historicos_em_caixa(&self,c:Caixa,t:Instante)->Result<Vec<SegmentoMaterial>,ErroAtivos>{
+        if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
+        if self.proxima_fronteira().is_some_and(|x|x<=t){return Err(ErroAtivos::Causalidade);}
+        let mut ret=Vec::new();
+        for s in self.efetivo.candidatos(c).map_err(ErroAtivos::Material)?{
+            let h=self.historico.get(&s.id).ok_or(ErroAtivos::Identidade)?;
+            if let Some(a)=h.plano.segmento(t.min(h.ate))?{ret.push(a);}
+        }
+        for id in self.prospectivo.consultar(c).map_err(ErroAtivos::Indice)?{
+            let a=self.ativos.get(&id).ok_or(ErroAtivos::Identidade)?;
+            if let Some(s)=a.segmento(t)?{ret.push(s);}
+        }
+        Ok(ret)
+    }
     pub fn material_historico(&self,p:Voxel,t:Instante)->Result<Vec<SegmentoMaterial>,ErroAtivos>{
         if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
         if self.proxima_fronteira().is_some_and(|x|x<=t){return Err(ErroAtivos::Causalidade);}
