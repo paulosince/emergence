@@ -28,6 +28,11 @@ impl ReflexoV18{
         }
         Ok(Self{hw,ouvidos:os,y:None,bloqueado:false})
     }
+    /// S193: prefixos acumulados, fila e estado do reflexo íntegros.
+    pub(crate) fn estado_bits(&self)->Vec<u64>{
+        let mut ret=vec![u64::from(self.y.is_some()),self.y.unwrap_or(0.0).to_bits()];
+        for o in &self.ouvidos{ret.push(o.total.to_bits());ret.push(o.historico.len() as u64);ret.extend(o.historico.iter().map(|x|x.to_bits()));}ret
+    }
     fn executar(&mut self,pressao:&[Vec<f64>])->Result<(Vec<f64>,Vec<Vec<f64>>),ErroReflexo>{
         if pressao.len()!=self.ouvidos.len()||pressao.is_empty(){return Err(ErroReflexo::Invalido);}
         let n=pressao[0].len();
