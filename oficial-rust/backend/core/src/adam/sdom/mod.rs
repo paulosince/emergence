@@ -184,3 +184,6 @@ pub mod upro_barreira_axial;
 
 /// S203: menor desvio angular permissivo e desempate reprodutível.
 pub mod upro_direcao_local;
+
+/// S204: conflito material de prefixos simultâneos no relógio comum.
+pub mod upro_conflito_tempo;
