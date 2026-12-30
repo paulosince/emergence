@@ -150,16 +150,6 @@ mod tests{
     use super::*;
     use super::super::{ustr_morfologia::{FormaUstr,Prolongamento},ustr_material_rede::RedeMaterialCandidata,ustr_enlaces_candidatos::Constituicao,ustr_encaminhamento::Ida};
     use std::fmt::Write;
-    fn forma(c:Voxel,a_para_b:bool)->FormaUstr{
-        let mut d=vec![[21_000_000,0,0],[-21_000_000,0,0],[0,21_000_000,0],[0,-21_000_000,0],[0,0,21_000_000],[0,0,-21_000_000]];
-        for x in [-10_500_000,10_500_000]{for y in [-10_500_000,10_500_000]{for z in [-10_500_000,10_500_000]{d.push([x,y,z]);}}}
-        FormaUstr::nova(c,d.into_iter().enumerate().map(|(i,v)|{
-            let ext=if (a_para_b&&i==0)||(!a_para_b&&i==1){
-                Extremidade::ContatoCandidato{vizinho:c.deslocar(2*v[0],2*v[1],2*v[2]).unwrap()}
-            }else{Extremidade::Livre{ponta:c.deslocar(v[0],v[1],v[2]).unwrap()}};
-            Prolongamento{id:i as u8,extremidade:ext}
-        }).collect()).unwrap()
-    }
     #[test]
     fn primeiro_revezamento_material_com_estacoes(){
         let a=Voxel::novo(0,0,0);let b=Voxel::novo(42_000_000,0,0);
