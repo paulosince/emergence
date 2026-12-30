@@ -95,3 +95,6 @@ pub mod nucleo_coclear;
 
 /// S146: relações temporais RIL de grupos locais; sem seleção de Uint.
 pub mod ril_temporal;
+
+/// S147: saídas potenciais organizadas tonotopicamente.
+pub mod portas_ril;
