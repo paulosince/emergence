@@ -57,6 +57,9 @@ impl GuiasDistaisCandidatas{
         Ok(Self{guias,saidas,limites})
     }
     pub fn limite(&self,o:OrigemTransdutiva)->Option<LimiteDistal>{self.limites.get(&(o.utrd,o.faixa)).copied()}
+    pub fn centro_guia(&self,o:OrigemTransdutiva,i:usize)->Option<Voxel>{
+        self.guias.iter().find(|g|g.lado==o.utrd&&g.faixa==o.faixa)?.pontos.get(i).copied()
+    }
     pub fn pontos_n(&self,o:OrigemTransdutiva)->Option<usize>{
         self.guias.iter().find(|g|g.lado==o.utrd&&g.faixa==o.faixa).map(|g|g.pontos.len()-TRONCO)
     }
