@@ -3,7 +3,7 @@
 //! A política da fronteira continua explícita (S102), sem valor padrão.
 //! Raízes algébricas são limitadas por intervalos inteiros refináveis;
 //! se não se pode decidir sem arredondamento, devolve Indeterminado.
-use crate::Voxel;
+use crate::{Voxel,medidas::raiz_inteira};
 use super::parametros::*;
 use super::ustr_contato_voxel::Fronteira;
 
@@ -23,15 +23,10 @@ fn delta(a:Voxel,b:Voxel)->[i128;3]{
 }
 fn dot(a:[i128;3],b:[i128;3])->i128{a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
 fn chave(p:Voxel)->(i64,i64,i64){(p.x,p.y,p.z)}
-fn isqrt(x:u128)->u128{
-    let(mut lo,mut hi)=(0u128,1u128<<64);
-    while hi-lo>1{let m=lo+(hi-lo)/2;if m<=x/m{lo=m;}else{hi=m;}}
-    lo
-}
 /// Retorna [floor(sqrt(x)*2^bits), ceil(...)] via resto inteiro.
 /// Não materializa x*2^(2bits); nenhuma raiz ou conversão float.
 fn raiz_limites(x:u128,bits:u32)->Option<(i128,i128)>{
-    let mut r=isqrt(x);let mut rem=x-r*r;
+    let mut r=raiz_inteira(x);let mut rem=x-r*r;
     for _ in 0..bits{
         rem=rem.checked_mul(4)?;r=r.checked_mul(2)?;
         let candidato=r.checked_mul(2)?.checked_add(1)?;
