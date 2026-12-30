@@ -21,6 +21,7 @@ pub struct CorredoresRilCandidatos{por_faixa:BTreeMap<(UtrdAuditiva,u8),Corredor
 pub struct ProximidadesCorredores{
     pub separados_caixa:u64,pub separados_capsula:u64,pub envelopes_proximos:u64,pub indeterminados:u64,
     pub pares_faixas:BTreeSet<(UtrdAuditiva,u8,UtrdAuditiva,u8)>,
+    pub proximidades:Vec<(UtrdAuditiva,u8,usize,UtrdAuditiva,u8,usize)>,
 }
 impl CorredoresRilCandidatos{
     pub fn ler(b:&[u8],c:&ConfiguracaoRilCandidata,saidas:&SaidasUprosCandidatas)->Result<Self,ErroCorredor>{
@@ -60,17 +61,29 @@ impl CorredoresRilCandidatos{
     /// Não examina fan individual da raiz ao corredor. Nenhuma
     /// proximidade é convertida automaticamente em colisão ou contato.
     pub fn auditar_envelopes(&self)->Result<ProximidadesCorredores,ErroCorredor>{
-        let mut r=ProximidadesCorredores{separados_caixa:0,separados_capsula:0,envelopes_proximos:0,indeterminados:0,pares_faixas:BTreeSet::new()};
+        let mut r=ProximidadesCorredores{separados_caixa:0,separados_capsula:0,envelopes_proximos:0,indeterminados:0,pares_faixas:BTreeSet::new(),proximidades:Vec::new()};
         let guias=self.por_faixa.values().collect::<Vec<_>>();
         for(i,a)in guias.iter().enumerate(){for b in &guias[i+1..]{
             let ar=a.raio_envelope_pm.checked_mul(a.raio_envelope_pm).ok_or(ErroCorredor::Capacidade)?;
             let br=b.raio_envelope_pm.checked_mul(b.raio_envelope_pm).ok_or(ErroCorredor::Capacidade)?;
-            for x in a.pontos.windows(2){for y in b.pontos.windows(2){
+            // Índice conservador no eixo longitudinal, sem mudar o predicado.
+            let mut ys=b.pontos.windows(2).enumerate().map(|(j,p)|(p[0].y.min(p[1].y),p[0].y.max(p[1].y),j,p)).collect::<Vec<_>>();
+            ys.sort_unstable_by_key(|v|(v.0,v.1,v.2));
+            let monotono=ys.windows(2).all(|v|v[0].1<=v[1].1);
+            let soma=i128::try_from(a.raio_envelope_pm.checked_add(b.raio_envelope_pm).ok_or(ErroCorredor::Capacidade)?).map_err(|_|ErroCorredor::Capacidade)?;
+            for (ix,x) in a.pontos.windows(2).enumerate(){
+                let inf=i128::from(x[0].y.min(x[1].y))-soma;
+                let sup=i128::from(x[0].y.max(x[1].y))+soma;
+                let lo=if monotono{ys.partition_point(|v|i128::from(v.1)<inf)}else{0};
+                let hi=ys.partition_point(|v|i128::from(v.0)<=sup);
+                let lo=lo.min(hi);
+                r.separados_caixa+=(ys.len()-(hi-lo)) as u64;
+                for &(_,_,iy,y) in &ys[lo..hi]{
                 let s=separar(EnvelopeSegmento{inicio:x[0],fim:x[1],raio2_pm2:ar},EnvelopeSegmento{inicio:y[0],fim:y[1],raio2_pm2:br});
                 match s{
                     SeparacaoMaterial::SeparadaPorCaixas=>r.separados_caixa+=1,
                     SeparacaoMaterial::SeparadaPorCapsulas=>r.separados_capsula+=1,
-                    SeparacaoMaterial::EnvelopesTangentesOuSobrepostos=>{r.envelopes_proximos+=1;r.pares_faixas.insert((a.lado,a.faixa,b.lado,b.faixa));},
+                    SeparacaoMaterial::EnvelopesTangentesOuSobrepostos=>{r.envelopes_proximos+=1;r.proximidades.push((a.lado,a.faixa,ix,b.lado,b.faixa,iy));r.pares_faixas.insert((a.lado,a.faixa,b.lado,b.faixa));},
                     SeparacaoMaterial::Indeterminada=>{r.indeterminados+=1;r.pares_faixas.insert((a.lado,a.faixa,b.lado,b.faixa));}
                 }
             }}
@@ -94,11 +107,18 @@ mod tests{
         if let Ok(path)=std::env::var("V21_GUIAS_RIL_TRACE"){
             let mut tr=String::new();use std::fmt::Write;
             for g in v.iter(){writeln!(tr,"{:?}\t{}\t{}\t{}\t{}",g.lado,g.faixa,g.raio_envelope_pm,g.tempo_crescimento_guia.femtossegundos(),g.tempo_conducao_guia.femtossegundos()).unwrap();}
-            for (l,a,m,b) in r.pares_faixas{writeln!(tr,"P\t{:?}\t{}\t{:?}\t{}",l,a,m,b).unwrap();}
+            for &(l,a,m,b) in &r.pares_faixas{writeln!(tr,"P\t{:?}\t{}\t{:?}\t{}",l,a,m,b).unwrap();}
+            for &(l,a,i,m,b,j) in &r.proximidades{writeln!(tr,"X\t{:?}\t{}\t{}\t{:?}\t{}\t{}",l,a,i,m,b,j).unwrap();}
             std::fs::write(path,tr).unwrap();
         }
         // O resultado esperado é medir, não forçar que a proposta
         // seja disjunta mediante parâmetros ajustados.
-        assert_eq!(r.separados_caixa+r.separados_capsula+r.envelopes_proximos+r.indeterminados,8128*38*38);
+        let n=v.iter().map(|g|(g.pontos.len()-1) as u64).collect::<Vec<_>>();
+        let mut esperado=0u64;
+        for (i,a) in n.iter().enumerate(){for b in &n[i+1..]{esperado+=a*b;}}
+        assert_eq!(r.separados_caixa+r.separados_capsula+r.envelopes_proximos+r.indeterminados,esperado);
+        if std::env::var_os("V21_GUIAS_RIL_LEGADO").is_some(){
+            assert_eq!((r.separados_caixa,r.separados_capsula,r.envelopes_proximos,r.indeterminados),(11_660_888,75_642,302,0));
+        }
     }
 }
