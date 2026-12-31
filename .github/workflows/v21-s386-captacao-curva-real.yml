@@ -58,3 +58,5 @@ jobs:
 # S360b: ordenar coordenadas explícitas, Voxel não possui Ord.
 
 # S365b: qualificar tipo Voxel no Motor fora dos testes.
+
+# S386b: corrige grafia da variante de erro de crescimento.

@@ -1174,7 +1174,7 @@ impl<'a> MotorCandidato<'a>{
         }
         let gate=self.gate_ril.as_ref().unwrap();let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;let ix=p.material();
-        let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalada)?.1;
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1;
         let mut emissoes=vec![];let mut impedidos=vec![];
         for &q in &self.terminais_intervalares{
             if !matches!(q.sinal,Sinal::Ida(_))||!gate.autoriza(q.fonte.ustr,q.sinal)?{return Err(ErroMotor::CaptacaoInicialInconsistente);}
