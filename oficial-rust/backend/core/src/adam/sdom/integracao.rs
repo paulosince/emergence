@@ -214,4 +214,48 @@ mod calibracao_constitutiva{
         assert_eq!(outra.remaining(),0);
         assert!(outra.step(0,&[entrada(1,1,0,31)]).unwrap().fired);
     }
+    /// S418: contrafactuais da calibração já existente, não
+    /// escolha de referência. Testar o limiar observável no
+    /// substrato discreto sem alterar a dinâmica de uma Uint real.
+    #[test]
+    fn s418_resolucao_da_sensibilidade_inicial(){
+        for (r,menor) in [(1,1),(2,1),(3,1),(10,4),(16,5),(200,61),(8000,2401)]{
+            let mut u=Uint::nova_inicial_constitutiva(r).unwrap();
+            assert!(!u.step(0,&[entrada(1,1,0,menor-1)]).unwrap().fired);
+            let mut v=Uint::nova_inicial_constitutiva(r).unwrap();
+            assert!(v.step(0,&[entrada(1,1,0,menor)]).unwrap().fired);
+            println!("S418 referência={r}, menor magnitude inteira que dispara={menor}");
+        }
+        // As três referências possíveis de primeira relação (pico
+        // local 1; fonte 2; relação com predecessora 3) têm a
+        // mesma superfície de decisão para magnitude inteira, na
+        // calibração S79 atual. Não implica equivalência constitutiva.
+        for m in 0..=1000u64{
+            let fs=[1,2,3].map(|r|{let mut u=Uint::nova_inicial_constitutiva(r).unwrap();u.step(0,&[entrada(1,42,0,m)]).unwrap().fired});
+            assert_eq!(fs,[m>0;3]);
+        }
+    }
+    #[test]
+    fn s418_duracao_episodio_nao_e_capacidade_simultanea(){
+        let w=UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos();
+        // Dois insumos sintéticos: 200/8000 eventos unitários
+        // distribuídos em ondas de dez, iguais quanto ao pico.
+        // As referências são parâmetros de controles, não obtidas
+        // retrospectivamente pela Uint nem pelo observador oficial.
+        for total in [200u64,8000]{
+            for (r,esperado) in [(total,0),(10,total/10)]{
+                let mut u=Uint::nova_inicial_constitutiva(r).unwrap();let mut fires=0;
+                for k in 0..total/10{
+                    let t=u128::from(k)*2*w;
+                    while let Some(p)=u.next_wake(){if p>=t{break;}let e=u.step(p,&[]).unwrap();assert!(!e.fired);}
+                    let lote=(0..10).map(|i|entrada(1+k*10+i,1,t,1)).collect::<Vec<_>>();
+                    let e=u.step(t,&lote).unwrap();assert_eq!(e.integrated,10);
+                    if e.fired{fires+=1;assert_eq!(e.consumed.values().map(Vec::len).sum::<usize>(),10);}
+                }
+                assert_eq!(fires,esperado);
+                println!("S418 total={total}, referência instrumental={r}, pico 10, ondas={}, disparos={fires}; não define regra",total/10);
+            }
+        }
+    }
+
 }

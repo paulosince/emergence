@@ -1,0 +1,49 @@
+name: V21 S418 sensibilidade discreta e duração do episódio (controles)
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s418-captacao-curva-real.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s363:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Comparar referências sintéticas sem escolher limiar
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s418
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s418 -- --nocapture | tee evidencias-s418/controle-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s418 -- --nocapture | tee evidencias-s418/controle-debug.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s418
+          path: evidencias-s418
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+# S355b: observar pendência curva antes da saída genérica do ensaio.
+
+# S355b: prova ponto axial da esfera como testemunho antes da subdivisão.
+
+# S357b: corrigir tipo do raio de expansão, que já é u128.
+
+# S360b: ordenar coordenadas explícitas, Voxel não possui Ord.
+
+# S365b: qualificar tipo Voxel no Motor fora dos testes.
+
+# S386b: corrige grafia da variante de erro de crescimento.
