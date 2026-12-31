@@ -1995,7 +1995,7 @@ impl<'a> MotorCandidato<'a>{
     }
     #[cfg(feature="certificacao-numerica")]
     fn processar_trilhos_durante_broto(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
-        if self.brotos_em_curso.quantidade()!=1{return Err(ErroMotor::FronteiraProcuraPendente);}
+        if self.brotos_em_curso.vazio(){return Err(ErroMotor::FronteiraProcuraPendente);}
         self.processar_lote_intervalar_impl(true,true,true)
     }
     /// S509: a próxima demanda que não seja repetição NÃO
@@ -3511,11 +3511,22 @@ impl<'a> MotorCandidato<'a>{
             // efetivamente publicada. Nunca emitir por uma
             // ponta autorizada usando a geometria antiga.
             use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-            let b=self.brotamento_primeira().ok_or(ErroMotor::FronteiraProcuraPendente)?;
-            let t=b.camada(self.brotamento_camada()).ok_or(ErroMotor::FronteiraProcuraPendente)?;
             let gate=self.gate_ril.as_ref().ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            if self.ultimo_lote_intervalar.is_empty()||self.brotos_em_curso.vazio(){return Err(ErroMotor::FronteiraProcuraPendente);}
             for e in &lote{
-                if !matches!(o.ordem_tempos(e.tempo,t).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Err(ErroMotor::FronteiraProcuraPendente);}
+                // O lote diferido não pode antecipar nova ação;
+                // comparar a fronteira comum, não índice do broto0.
+                for &t in &self.ultimo_lote_intervalar{
+                    if !matches!(o.ordem_tempos(e.tempo,t).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Err(ErroMotor::FronteiraProcuraPendente);}
+                }
+                for (_,b,k) in self.brotos_em_curso.iter(){
+                    let t=b.camada(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+                    let prox=b.camada(k.checked_add(1).ok_or(ErroMotor::FronteiraProcuraPendente)?).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+                    if o.ordem_tempos(e.tempo,prox).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Antes{return Err(ErroMotor::FronteiraProcuraPendente);}
+                    // Any material-dependent step still has to
+                    // prove current shape; only soma/disabled tips.
+                    let _=t;
+                }
                 match e.efeito.efeito{
                     EfeitoOnda::Soma(_)=>{}, // trilhos preservados, centro do soma permanece
                     EfeitoOnda::Ponta(p)=>{if gate.autoriza(p.ustr,e.efeito.sinal)?{return Err(ErroMotor::FronteiraProcuraPendente);}}
@@ -3625,6 +3636,10 @@ impl<'a> MotorCandidato<'a>{
                         Ok(v)=>v,Err(bs)=>{refinar.extend(bs);continue;}
                     };
                     let sim=permitidos.contains(&m.id);
+                    // O consumidor de trilhos diferidos não autoriza
+                    // uma nova dispersão após a fronteira publicada.
+                    // Deixar a visita original pendente para exame.
+                    if prova_broto&&sim{return Err(ErroMotor::FronteiraProcuraPendente);}
                     #[cfg(feature="certificacao-numerica")]
                     if let Some((cu,cs,ct,_))=&certificado{
                         use crate::adam::pcrt::{grupos_locais::{Localidade,BordaJanelaFonte},intervalo_causal::certificar_registro_ril_dependente,busca_constitutiva::InsumosProcuraDependente};
@@ -5817,6 +5832,18 @@ mod tests{
                                                                                 if motor.avancar_prefixos_simultaneos().is_none(){break;}
                                                                             }
                                                                             println!("S520 controle duas formações: janelas={resolvidas}, repetidas={nr}, distintas={nd}, camadas={:?}",motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>());
+                                                                            if std::env::var_os("V21_TRILHOS_MULTIBROTOS").is_some(){
+                                                                                let antes=motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>();
+                                                                                let fronteira=motor.ultimo_intervalar;let (n,_)=motor.compactar_terminais_gate().unwrap();let mut lotes=0usize;let mut marcas=0usize;
+                                                                                for _ in 0..1024{match motor.processar_trilhos_durante_broto(){
+                                                                                    Ok(Some(l))=>{assert!(l.terminais.is_empty());lotes+=1;marcas+=l.marcas.len();},
+                                                                                    Ok(None)|Err(ErroMotor::FronteiraProcuraPendente)|Err(ErroMotor::RefinoIntervalarPendente)=>break,
+                                                                                    Err(e)=>panic!("S521 trilhos multibrotos: {e:?}"),
+                                                                                }}
+                                                                                assert_eq!(motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),antes);
+                                                                                assert!(motor.ultimo_intervalar>=fronteira);assert_eq!(motor.uints.quantidade(),0);
+                                                                                println!("S521 trilhos de todas as formações: compactados={n}, lotes={lotes}, marcas={marcas}; matéria preservada");
+                                                                            }
                                                                             assert_eq!(motor.uints.quantidade(),0);
                                                                         }
                                                                     }else{assert!(motor.brotos_em_curso.iter().all(|(id,_,k)|k==antes[&id]));println!("S519 fronteira conjunta ainda não decidível; nenhum broto avançado");}
