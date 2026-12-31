@@ -533,7 +533,11 @@ impl PesquisaCaptacaoInicial{
     /// exigir refino antes de produzir o conjunto de estações.
     pub(super) fn pesquisar_limites(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
         emissao:PacoteDiscoUpro,upro:u64)->Result<Self,ErroCertificarCaptacao>{
-        let buscas=captacoes_emissao_real(m,mapa,emissao,upro,5000,100000).map_err(ErroCertificarCaptacao::Busca)?;
+        Self::pesquisar_orcamento(m,mapa,emissao,upro,5000)
+    }
+    pub(super) fn pesquisar_orcamento(m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,
+        emissao:PacoteDiscoUpro,upro:u64,max_caixas:u64)->Result<Self,ErroCertificarCaptacao>{
+        let buscas=captacoes_emissao_real(m,mapa,emissao,upro,max_caixas,100000).map_err(ErroCertificarCaptacao::Busca)?;
         Ok(Self{emissao,upro,buscas})
     }
     pub(super) fn confirmar_limites(&self,m:&MalhaRegionalIndexada,mapa:&super::upro_avancos_ativos::MapaAvancosCandidato,agora:Instante)
@@ -574,7 +578,10 @@ impl PesquisaCaptacaoInicial{
             let r=certificar_temporal_misto(m,reg,w.recepcao.pacote,w.recepcao.receptor,agora,100000).map_err(ErroCertificarCaptacao::Acesso)?;
             let AcessoTemporal::DiretoCertificado{chegada,..}=r else{return Ok(None);};
             if chegada!=w.recepcao.quantum_caracteristico||chegada.somar(w.caminho.atraso)!=Some(w.soma_em){return Err(ErroCertificarCaptacao::Inconsistente);}
-            let lower=if c.busca.provada{w.soma_em}else{c.inferior};
+            // Toda caixa ainda não excluída tem limite inferior certificado.
+            // Uma busca incompleta pode estreitar o intervalo sem eleger
+            // um receptor; o testemunho temporal acima continua obrigatório.
+            let lower=if c.busca.provada{w.soma_em}else{c.inferior.max(c.busca.menor_pendente.unwrap_or(c.inferior).min(w.soma_em))};
             let soma=IntervaloInstante::novo(lower,w.soma_em).map_err(|_|ErroCertificarCaptacao::Inconsistente)?;
             recepcoes.push(RecepcaoInicialComLimite{ustr:c.ustr,soma,testemunho:w});
         }

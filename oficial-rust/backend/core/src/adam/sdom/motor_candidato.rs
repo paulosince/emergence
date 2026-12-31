@@ -498,18 +498,25 @@ impl<'a> MotorCandidato<'a>{
     /// emissão. Todos descendentes retêm a mesma base, portanto
     /// recebem o refino sem fabricar timestamps ou repetir ondas.
     pub(super) fn refinar_bases_exatas(&mut self,ids:&[crate::adam::pcrt::intervalo_causal::BaseTemporal])->Result<usize,ErroMotor>{
+        self.refinar_bases_com_orcamento(ids,None)
+    }
+    /// Um estágio incompleto é apenas uma prova de novos limites.
+    /// O chamador volta à agenda antes de exigir precisão adicional.
+    pub(super) fn refinar_bases_com_orcamento(&mut self,ids:&[crate::adam::pcrt::intervalo_causal::BaseTemporal],orcamento:Option<u64>)->Result<usize,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,IntervaloInstante};
         use super::captacao_disco_ril::PesquisaCaptacaoInicial;
         if self.bloqueado||self.uints.quantidade()!=0||self.regional.is_none(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         let mut sinais=std::collections::BTreeSet::new();let mut n=0;
         for &id in ids{
+            if orcamento.is_some()&&n>0{break;}
+            if orcamento.is_some(){println!("S356 refinar base {:?}, orçamento {:?}",id,orcamento);}
             #[cfg(feature="certificacao-numerica")]
             if let Some(&(_,sp,_))=self.bases_curvas_intervalares.iter().find(|x|x.0==id){
                 if !sinais.insert(sp.sinal){continue;}
                 let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
                 let reg=&self.regional.as_ref().unwrap().1;
                 let sementes=self.bases_curvas_intervalares.iter().filter(|x|x.1==sp).map(|x|(x.2.ustr,vec![x.2.testemunho.recepcao.receptor])).collect::<Vec<_>>();
-                let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,self.instante(),100_000,100_000,&sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{continue;};
+                let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,self.instante(),orcamento.unwrap_or(100_000),if orcamento.is_some(){3000}else{100_000},&sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{continue;};
                 let o=self.onda_intervalar.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
                 for &(base,sp0,w) in &self.bases_curvas_intervalares{
                     if sp0!=sp{continue;}
@@ -531,7 +538,10 @@ impl<'a> MotorCandidato<'a>{
             let Sinal::Ida(ida)=s else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
             let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
             let mapa=self.regional.as_ref().unwrap().1.mapa();
-            let p=PesquisaCaptacaoInicial::pesquisar(malha,mapa,disco,ida.upro,(5_000_000,5_000_000)).map_err(ErroMotor::CertificarCaptacao)?;
+            let p=match orcamento{
+                Some(q)=>PesquisaCaptacaoInicial::pesquisar_orcamento(malha,mapa,disco,ida.upro,q),
+                None=>PesquisaCaptacaoInicial::pesquisar(malha,mapa,disco,ida.upro,(5_000_000,5_000_000)),
+            }.map_err(ErroMotor::CertificarCaptacao)?;
             // S353: o refinamento também não pode esquecer a
             // matéria mista. Revalidar a trajetória temporal
             // pelo mesmo mapa antes de estreitar a base.
@@ -1947,7 +1957,9 @@ mod tests{
                         Err(ErroMotor::RefinoIntervalarPendente)=>{
                             let o=motor.onda_intervalar.as_ref().unwrap();
                             println!("S278 refino de ordem com próximo exato={:?}, próxima onda={:?}, estações={} SPPs admitidos={}",motor.proximo_instante(),o.proximo(),estações,admitidos);
-                            if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=motor.refinar_bases_exatas(&b).unwrap();println!("S279 bases refinadas agora={n}");if n>0{continue;}}
+                            if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
+                                let mut n=0;for q in [5000,20000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
+                            }else{motor.refinar_bases_exatas(&b).unwrap()};println!("S279 bases refinadas agora={n}");if n>0{continue;}}
                             break;
                         },
                         Err(ErroMotor::DispersaoPendente)=>{
@@ -1974,7 +1986,9 @@ mod tests{
                     println!("S278 dispersões não resolvidas={} relógio={:?} próxima agenda={:?}",motor.dispersoes_pendentes().len(),motor.instante(),motor.proximo_instante());break;
                 },
                 Err(ErroMotor::RefinoIntervalarPendente)=>{println!("S278 refino necessário para relógio comum");
-                    if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=motor.refinar_bases_exatas(&b).unwrap();println!("S279 bases refinadas agora={n}");if n>0{continue;}}break;},
+                    if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
+                                let mut n=0;for q in [5000,20000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
+                            }else{motor.refinar_bases_exatas(&b).unwrap()};println!("S279 bases refinadas agora={n}");if n>0{continue;}}break;},
                 Err(ErroMotor::CrescimentoPendente) if misto=>{println!("S352 crescimento ainda pendente no quantum {:?}",motor.instante());break;},
                 Err(e)=>panic!("{e:?}"),
                 Ok(None)=>break,
