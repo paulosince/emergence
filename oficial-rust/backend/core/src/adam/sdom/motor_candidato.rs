@@ -956,8 +956,17 @@ impl<'a> MotorCandidato<'a>{
             upro_geometria::Espessura,upro_crescimento_tempo::FS_PM_BASAL};
         use crate::espaco::influencia::Caixa;
         let t=self.instante();let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        if !self.horizonte_curvo_admissivel(fim){return Ok(false);}
         let Some((_,reg))=&self.regional else{return Ok(false);};
+        // A competição futura com uma peça que já tem incidência
+        // prevista exige o horizonte específico de substituição:
+        // o antigo evento será invalidado, não tratado como causa.
+        if !reg.tem_estado_fracionario(){
+            let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            if let Some((u,b,na,nb))=reg.descobrir_reavaliacao_dupla(malha,t).map_err(ErroMotor::Crescimento)?{
+                return Ok(self.admitir_reavaliacao_dupla_real(u,&b,na,nb)?.is_some());
+            }
+        }
+        if !self.horizonte_curvo_admissivel(fim){return Ok(false);}
         let pd=reg.pendentes_detalhe();
         if pd.is_empty()||pd.iter().any(|p|p.4!=PendentePrimario::CurvaNecessaria){return Ok(false);}
         if reg.tem_estado_fracionario(){return Ok(self.admitir_continuacao_fracionaria_real()?.is_some());}
@@ -1095,7 +1104,14 @@ mod tests{
                     upro_tateamento::{Tateador,ResultadoSonda},upro_direcao_local::Permissao};
                 let p=Voxel::novo(-5576482585,6770000000,-68535427);
                 let mut ps=ps;ps.sort_by_key(|p|p.upro);let b0=ps.pop().unwrap();let mut a0=ps.pop().unwrap();
+                let automatico=std::env::var_os("V21_CURVA_LOTE_ASYNC_AUTO").is_some();
                 let afull=a0.peca.trajeto_ao_fim().unwrap();let mut ap=afull.passos().last().unwrap().clone();ap.k1=0;
+                if automatico{
+                    // A reta de grau zero não escolheu lado. Usar
+                    // quadro lateral oposto para exigir verdadeira
+                    // mudança de quadro na reavaliação automática.
+                    ap.quadro=super::super::upro_pose_curva::QuadroCurvo::de_eixos([[0,-1,0],[1,0,0],[0,0,1]]).unwrap();
+                }
                 let(aid,u,ramo,_)=a0.peca.identidade();
                 a0.peca=PecaUniverso::nova(aid,u,ramo,t,a0.peca.prefixo().clone(),ap.clone()).unwrap();
                 let mut tat=Tateador::novo(afull.escala());let ResultadoSonda::Proposta(sonda)=tat.propor(||panic!("reta não sorteia"),|_|Permissao::Livre).unwrap()else{panic!()};
@@ -1114,10 +1130,18 @@ mod tests{
                 let bf=PecaFracionaria::de_inteira(&b).unwrap();let corte=af.interromper(agora).unwrap();
                 motor.regional.as_mut().unwrap().1.controle_pendencia_curva(v,true).unwrap();
                 let zero=AnguloAnalitico::grade(0);let um=AnguloAnalitico::grade(1);
-                let na=PecaFracionaria::nova(bid,u,0,t,corte.trajeto_ao_fim().unwrap(),PassoAngular{quadro:ap.quadro,inicio:zero.clone(),fim:um.clone(),fs:FS_PM_BASAL}).unwrap();
-                let nb=PecaFracionaria::nova(bid+1,v,0,agora,bf.prefixo().clone(),PassoAngular{quadro:bp.quadro,inicio:zero,fim:um,fs:FS_PM_BASAL}).unwrap();
                 let f2=agora.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap();
-                assert_eq!(motor.admitir_reavaliacao_dupla_real(u,&b,na,nb).unwrap(),Some(f2));
+                if automatico{
+                    // O motorista não recebe a proposta B nem as
+                    // substitutas; encontra a competição do estado.
+                    drop(b);drop(bf);
+                    assert!(motor.tentar_tateamento_automatico().unwrap());
+                    println!("S349 duas decisões automáticas a partir da pendência, sem passar propostas");
+                }else{
+                    let na=PecaFracionaria::nova(bid,u,0,t,corte.trajeto_ao_fim().unwrap(),PassoAngular{quadro:ap.quadro,inicio:zero.clone(),fim:um.clone(),fs:FS_PM_BASAL}).unwrap();
+                    let nb=PecaFracionaria::nova(bid+1,v,0,agora,bf.prefixo().clone(),PassoAngular{quadro:bp.quadro,inicio:zero,fim:um,fs:FS_PM_BASAL}).unwrap();
+                    assert_eq!(motor.admitir_reavaliacao_dupla_real(u,&b,na,nb).unwrap(),Some(f2));
+                }
                 assert_eq!(motor.instante(),agora);
                 let reg=&motor.regional.as_ref().unwrap().1;
                 assert_eq!(reg.quantidade_pecas_fracionarias(),(1,2,0));

@@ -678,6 +678,76 @@ impl CrescimentoRegionalCandidato{
             LoteCurvo::Pendente{..}=>Ok(None)
         }
     }
+    /// S349: descobrir, não impor, competição futura no planejador.
+    /// Escopo inicial: uma primeira reta axial já ativa, uma
+    /// primeira ponta axial pendente. A nova reta tem de estar
+    /// livre contra todo obstáculo EXISTENTE; a primeira colisão
+    /// prospectiva entre ambas é o motivo da reavaliação dupla.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn descobrir_reavaliacao_dupla(&self,malha:&MalhaRegionalIndexada,t:Instante)
+        ->Result<Option<(u64,super::upro_peca_universo::PecaUniverso,super::upro_peca_universo::PecaFracionaria,super::upro_peca_universo::PecaFracionaria)>,ErroPrimario>{
+        use super::{upro_peca_universo::{PecaUniverso,PecaFracionaria,guardar_contra_ativa,GuardaAssincrona,contra_peca,contra_ustr,contra_cilindro},
+            upro_pose_curva::{QuadroCurvo,TrajetoAnalitico,PassoPose,PassoAngular},upro_arco_certificado::AnguloAnalitico,
+            upro_tateamento::EscalaAngular,upro_guarda_curva::GuardaCurva,upro_direcao_local::sorteio_reprodutivel};
+        use crate::espaco::influencia::Caixa;
+        if self.tem_estado_fracionario()||self.curva_ativa.len()!=1{return Ok(None);}
+        let pd=self.pendentes();if pd.len()!=1||pd[0].1!=PendentePrimario::CurvaNecessaria{return Ok(None);}
+        let (&u,a)=self.curva_ativa.iter().next().ok_or(ErroPrimario::Identidade)?;
+        let v=pd[0].0;if u==v||self.tem_curva(v)||a.inicio().map_err(|_|ErroPrimario::Causalidade)?>=t||a.fim().map_err(|_|ErroPrimario::Causalidade)?<=t{return Ok(None);}
+        let ra=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;let rb=self.ramos.get(&v).ok_or(ErroPrimario::Identidade)?;
+        if a.prefixo().comprimento_pm()!=0||a.prefixo().origem()!=ra.ponta{return Ok(None);}
+        let full=a.trajeto_ao_fim().map_err(|_|ErroPrimario::Capacidade)?;
+        let pa=full.passos().last().ok_or(ErroPrimario::Identidade)?;
+        if pa.k0!=0||pa.k1!=0{return Ok(None);}
+        let sa=ra.preferencia[1];let sb=rb.preferencia[1];
+        if ra.preferencia!=[0,sa,0]||rb.preferencia!=[0,sb,0]||sa.abs()!=1||sb.abs()!=1{return Ok(None);}
+        let ta=pa.quadro.tangente(full.escala(),0).map_err(|_|ErroPrimario::Capacidade)?;
+        if !(0..3).all(|i|ta[i]==ra.preferencia[i]){return Ok(None);}
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).map_err(|_|ErroPrimario::Capacidade)?;
+        let quadro=|sg:i64,k:usize|->Result<QuadroCurvo,ErroPrimario>{
+            let e=[[[0,sg,0],[1,0,0],[0,0,1]],[[0,sg,0],[-1,0,0],[0,0,1]],[[0,sg,0],[0,0,1],[1,0,0]],[[0,sg,0],[0,0,-1],[1,0,0]]];
+            QuadroCurvo::de_eixos(e[k]).map_err(|_|ErroPrimario::Capacidade)
+        };
+        let bid=self.proximo_id;
+        let b=PecaUniverso::nova(bid,v,0,t,TrajetoAnalitico::novo(rb.ponta,esc,e),PassoPose{quadro:quadro(sb,0)?,k0:0,k1:0,pm:1}).map_err(|_|ErroPrimario::Capacidade)?;
+        let fim=b.fim().map_err(|_|ErroPrimario::Causalidade)?;
+        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim){return Ok(None);}
+        // Não mover A porque uma proposta B que já esbarra
+        // em outro obstáculo existente jamais chegaria ao conflito.
+        let mat=b.certificar(fim,192).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+        if contra_ustr(&mat,malha,rb.origem.utrd,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+        let(l,h)=mat.limites();let cx=Caixa::nova(l,h).map_err(|_|ErroPrimario::Capacidade)?;
+        for x in self.mapa.segmentos_historicos_em_caixa(cx,fim).map_err(ErroPrimario::Ativos)?.into_iter().chain(self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?){
+            if contra_cilindro(&mat,x.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+        }
+        for x in &self.curvas{
+            if contra_peca(&b,x,fim,192,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+        }
+        let GuardaAssincrona::Concorrencia{primeiro,voxel}=guardar_contra_ativa(&b,a,t,fim,100_000).map_err(|_|ErroPrimario::Capacidade)?else{return Ok(None);};
+        if primeiro<=t{return Ok(None);}
+        // O voxel testemunha a direção transversal do obstáculo
+        // em relação a cada ponta. Nessas retas axiais, x e z da
+        // âncora são exatamente x e z da ponta, mesmo em meio pm.
+        let lateral=|r:&RamoPrimario|->Result<usize,ErroPrimario>{
+            let dx=i128::from(voxel.x)-i128::from(r.ponta.x);let dz=i128::from(voxel.z)-i128::from(r.ponta.z);
+            if dx.abs()>dz.abs(){return Ok(if dx>0{1}else{0});}
+            if dz.abs()>dx.abs(){return Ok(if dz>0{3}else{2});}
+            Ok(sorteio_reprodutivel(r.chave,4).map_err(ErroPrimario::Direcao)?.0)
+        };
+        let af=PecaFracionaria::de_inteira(a).map_err(|_|ErroPrimario::Capacidade)?;
+        let bf=PecaFracionaria::de_inteira(&b).map_err(|_|ErroPrimario::Capacidade)?;
+        let clip=af.interromper(t).map_err(|_|ErroPrimario::Causalidade)?;
+        let zero=AnguloAnalitico::grade(0);let um=AnguloAnalitico::grade(1);
+        // Rejeição da sonda reta de AMBAS pelo mesmo testemunho.
+        // Próxima tentativa é o menor incremento, não escolher
+        // ângulos por resultado. Se ela não passar a transação
+        // regional, parar neste escopo; não confundir incerteza
+        // da prova com autorização para aumentar o desvio.
+        let na=PecaFracionaria::nova(bid,u,0,a.identidade().3,clip.trajeto_ao_fim().map_err(|_|ErroPrimario::Capacidade)?,PassoAngular{quadro:quadro(sa,lateral(ra)?)?,inicio:zero.clone(),fim:um.clone(),fs:FS_PM_BASAL}).map_err(|_|ErroPrimario::Capacidade)?;
+        let nb=PecaFracionaria::nova(bid.checked_add(1).ok_or(ErroPrimario::Capacidade)?,v,0,t,bf.prefixo().clone(),PassoAngular{quadro:quadro(sb,lateral(rb)?)?,inicio:zero,fim:um,fs:FS_PM_BASAL}).map_err(|_|ErroPrimario::Capacidade)?;
+        #[cfg(test)] println!("S349 conflito prospectivo encontrado pelo planejador, quantum {:?}, voxel {:?}; ambas retas rejeitadas",primeiro,voxel);
+        Ok(Some((u,b,na,nb)))
+    }
     /// S346: primeiro estágio da transação em estado regional.
     /// Não basta o certificado do par: testar a matéria da malha,
     /// cilindros existentes/prospectivos, todas as demais peças

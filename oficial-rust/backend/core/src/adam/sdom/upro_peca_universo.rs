@@ -143,7 +143,14 @@ impl PecaFracionaria{
         let fim=b.trajeto_ao_fim()?;
         let n=corte.passos().last().ok_or(ErroPeca::Geometria)?;
         for p in &fim.passos()[self.prefixo.passos().len()..]{
-            if p.quadro!=n.quadro{return Ok(false);}
+            if p.quadro!=n.quadro{
+                // S349: se a normal da junção é exatamente a
+                // preferência axial, trocar só a direção lateral
+                // conserva n·T=cos(theta) em qualquer novo quadro
+                // de mesma tangente longitudinal. Não estender
+                // essa prova a uma normal oblíqua/fracionária.
+                if n.fim.grau_exato()!=Some(0)||n.quadro.tangente(fim.escala(),0).map_err(|_|ErroPeca::Geometria)?!=p.quadro.tangente(fim.escala(),0).map_err(|_|ErroPeca::Geometria)?{return Ok(false);}
+            }
             for a in [&p.inicio,&p.fim]{
                 if !n.fim.produto_positivo(a,fim.escala(),bits).map_err(|_|ErroPeca::Geometria)?{return Ok(false);}
             }
