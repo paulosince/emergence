@@ -281,6 +281,46 @@ pub(super) fn varredura_mista_estavel_primeira(m:&MalhaRegionalIndexada,reg:&sup
     Ok(Some(out))
 }
 
+
+/// S446: sondar a camada subcortical do soma CAUSAL no intervalo
+/// estável da primeira janela vencida. Não autoriza brotamento:
+/// excluir a mãe da consulta a outros corpos só APÓS partição
+/// interna certificada (incluindo todos os seus trilhos).
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_semente_materna_real(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    mae:u64,li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)
+    ->Result<Option<(usize,usize,Vec<Voxel>)>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::{certificar_semente_soma,consultar_volume_uint_raio};
+    if li.minimo>li.maximo{return Err(ErroVolumeRegional::Capacidade);}
+    let o=m.snapshot().centro(mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let c=Caixa::ponto(o).expandir(4_000_000).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    if !reg.material_estavel_em_caixa(c,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+    let mut fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let i=fs.iter().position(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let (_,f)=fs.swap_remove(i);
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+        .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
+    let mut total=0;let mut particoes=0;let mut livres=vec![];
+    // Direções de sonda, NÃO espaço completo de direções,
+    // nem trajetória/destino escolhidos. Componente inteira
+    // conservadora de 3,5µm ao interior do soma.
+    for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
+        let n=[x,y,z].into_iter().filter(|&v|v!=0).count();
+        if n==0{continue;}
+        let d=[0,3_500_000,2_474_873,2_020_725][n];
+        let p=o.deslocar(x*d,y*d,z*d).ok_or(ErroVolumeRegional::Capacidade)?;
+        total+=1;
+        let s=certificar_semente_soma(&f,p,500_000,max).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))?;
+        if s.is_none(){continue;}particoes+=1;
+        let v=consultar_volume_uint_raio(&mapa,p,500_000,max).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))?;
+        if v!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{continue;}
+        if cache.consultar_raio(p,500_000,max)?!=VolumeUpro::LivreQuantoUpros{continue;}
+        livres.push(p);
+    }}}
+    Ok(Some((total,particoes,livres)))
+}
+
 /// S407: após selecionar uma soma livre no instante de
 /// nascimento, identificar planos de crescimento cuja futura
 /// execução deve ser reavaliada. Um plano NÃO é matéria e

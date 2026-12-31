@@ -4993,6 +4993,14 @@ mod tests{
                                     assert!(neg.is_none_or(|x|!x.0));
                                     assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
                                     println!("S442 varredura mista real de uma sonda de 1µm: {res:?}; curva que passa pelo soma não liberada {neg:?}; sem nascimento");
+                                    if std::env::var_os("V21_SEMENTE_MATERNA_REAL").is_some(){
+                                        let s=super::super::uint_volume_regional::sondar_semente_materna_real(malha,reg,k.0,li,100_000).unwrap();
+                                        if let Some((n,p,ls))=s{
+                                            assert_eq!(n,26);assert!(ls.len()<=p&&p<=n);
+                                            println!("S446 soma causal {}: {n} sondas, {p} partições maternas certificadas, {} sem outros corpos; centros instrumentais={ls:?}; sem nascimento",k.0,ls.len());
+                                        }else{println!("S446 matéria temporalmente indeterminada; não admite partição");}
+                                        assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.instante(),t);
+                                    }
                                 }
                                 if std::env::var_os("V21_CONCORRENCIA_NASCIMENTO").is_some(){
                                     let x=motor.observar_concorrencia_nascimento().expect("S437 inventário de todos concorrentes");
