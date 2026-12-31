@@ -22,7 +22,7 @@ jobs:
           node --check atlas-v21/atlas.js
           node --check atlas-v21/acesso.mjs
           node atlas-v21/validate.mjs
-          node --test atlas-v21/tests/
+          node --test atlas-v21/tests/*.test.mjs
       - name: Validar a experiência na página estática
         run: |
           npm install --prefix "$RUNNER_TEMP/atlas-browser" --no-save playwright@1.51.1

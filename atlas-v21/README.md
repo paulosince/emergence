@@ -19,4 +19,4 @@ Publicação estática independente do motor. Autoria do programa CLEAR: Paulo R
 - A pasta própria `atlas-v21/` não altera o motor, a página raiz ou branches de auditoria.
 
 ## Validação
-`node atlas-v21/validate.mjs` verifica o JSON, as referências das edições e links. `node --test atlas-v21/tests/` testa o acesso e a cópia para o banco. O workflow atlas-v21 valida código, login, acesso negado, renderização, busca, filtros e edições no GitHub Actions, com o SDK do Neon simulado; não executa o motor.
+`node atlas-v21/validate.mjs` verifica o JSON, as referências das edições e links. `node --test atlas-v21/tests/*.test.mjs` testa o acesso e a cópia para o banco. O workflow atlas-v21 valida código, login, acesso negado, renderização, busca, filtros e edições no GitHub Actions, com o SDK do Neon simulado; não executa o motor.
