@@ -85,6 +85,18 @@ pub struct TerminalIntervalarPendente{
     pub tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,
     pub limites:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
 }
+/// S386: emissão de disco Ustr materialmente demonstrada na
+/// agenda dependente. A face é SOMENTE testemunho de exposição:
+/// a fonte física é a geometria integral da extremidade.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(super) struct EmissaoDiscoUstrDependente{
+    pub(super) pedido:TerminalIntervalarPendente,
+    pub(super) dados:crate::adam::pcrt::catalogo_sinais::DadosSinal,
+    pub(super) forma:super::ustr_morfologia::FormaUstr,
+    pub(super) testemunho:crate::adam::pcrt::dispersao::FaceMaterial,
+    pub(super) fim_disponibilidade:crate::adam::pcrt::intervalo_causal::TempoDependente,
+}
 #[derive(Debug)]
 pub struct LoteIntervalar{pub marcas:Vec<MarcaEstacaoIntervalar>,pub terminais:Vec<TerminalIntervalarPendente>,pub terminais_inibidos_ril:Vec<TerminalIntervalarPendente>}
 /// S287 (contrato candidato, sem escolha padrão): delimitar
@@ -308,6 +320,12 @@ impl PrefixoRilCertificado<'_,'_>{
         let o=self.motor.onda_intervalar.as_ref()?;
         let p=self.motor.ustrs.plano_regional()?;
         let corte=self.registro.observado;
+        let crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:mediadora,..}=self.registro.local else{return None;};
+        let i=self.insumos_procura(0)?;
+        let ids=i.partidas_liberadas(|a,b|o.ordem_tempos(a,b)).ok()?;
+        if ids.len()!=1{return None;}
+        let mut ss=self.entradas.keys().filter(|&&s|self.motor.sinais.dados(s).is_some_and(|d|d.id==ids[0]));
+        let gatilho=*ss.next()?;if ss.next().is_some(){return None;}
         let mut vistos=BTreeMap::new();let mut registros:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
         let mut decisoes=BTreeMap::new();let mut limite=Instante::ZERO;let mut ultimos=vec![];
         for (&s,&(base,r)) in &self.entradas{
@@ -338,7 +356,7 @@ impl PrefixoRilCertificado<'_,'_>{
         if let Some(t)=self.motor.ultimo_intervalar{if t>limite{limite=t;ultimos=self.motor.ultimo_lote_intervalar.clone();}}
         let n=vistos.len();
         let (onda,terminais_abreviados,redundantes,pendentes_originais_preservados)=o.preparar_prefixo_inibido(p,&self.entradas,vistos,corte).ok()?;
-        Some((onda,registros,decisoes,ultimos,ResumoPrefixoGate{corte,limite,visitas:n,terminais_abreviados,redundantes,pendentes_originais_preservados}))
+        Some((onda,registros,decisoes,ultimos,ResumoPrefixoGate{corte,mediadora,gatilho,limite,visitas:n,terminais_abreviados,redundantes,pendentes_originais_preservados}))
     }
 
     /// S375: classificar exposição dos discos dos pedidos PRÉVIOS
@@ -569,6 +587,8 @@ impl GateRilLocal{
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) struct ResumoPrefixoGate{
     pub(super) corte:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    pub(super) mediadora:u64,
+    pub(super) gatilho:Sinal,
     pub(super) limite:Instante,
     pub(super) visitas:usize,
     pub(super) terminais_abreviados:usize,
@@ -598,6 +618,8 @@ pub struct MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,SppCurvoPendente,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     bases_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,Sinal,PacoteDiscoUpro,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     terminais_intervalares:Vec<TerminalIntervalarPendente>,
+    #[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:Vec<EmissaoDiscoUstrDependente>,
+    #[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:Vec<TerminalIntervalarPendente>,
     ultimo_intervalar:Option<Instante>,
     ultimo_lote_intervalar:Vec<crate::adam::pcrt::intervalo_causal::TempoDependente>,
     refinos_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,crate::adam::pcrt::intervalo_causal::IntervaloInstante,Instante)>,
@@ -830,7 +852,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -1078,6 +1100,8 @@ impl<'a> MotorCandidato<'a>{
         lado:crate::adam::transducao::transdutor_candidato::UtrdAuditiva,campo:&super::ril_campo::CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)
         ->Result<super::uint_constituicao_regional::ResultadoConstituicaoRegional,ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        #[cfg(feature="certificacao-numerica")]
+        if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|x|x>self.instante()){return Err(ErroMotor::RefinoIntervalarPendente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -1132,6 +1156,64 @@ impl<'a> MotorCandidato<'a>{
         self.terminais_sem_receptor_representacional.extend(self.terminais_intervalares.drain(..).map(TerminalSemReceptorRepresentacional::Dependente));
         Ok(n)
     }
+    /// S386: resolver a exposição APÓS uma saída de terminal
+    /// autorizada e efetivamente processada na agenda. Nenhuma
+    /// recepção é decidida por esta transação. Enquanto houver
+    /// pacote extracelular pendente, bloquear eventos que
+    /// poderiam depender dele. O estágio inicial só possui
+    /// matéria Ustr/Upro (não suportar Uints não é dizer que a
+    /// Ustr conhece número global de receptores).
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_emissoes_ustr_intervalares(&mut self,limite:u64)->Result<Option<(usize,usize)>,ErroMotor>{
+        use super::ustr_disco_terminal::{DiscoUstr,DiscoExposto,ErroDiscoUstr,caixa_exterior_ocupada};
+        use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::{FaceMaterial,DISPONIBILIDADE}};
+        use crate::espaco::influencia::Caixa;
+        if self.bloqueado||self.gate_ril.is_none()||self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)||
+            self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){
+            return Err(ErroMotor::DispersaoPendente);
+        }
+        let gate=self.gate_ril.as_ref().unwrap();let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;let ix=p.material();
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalada)?.1;
+        let mut emissoes=vec![];let mut impedidos=vec![];
+        for &q in &self.terminais_intervalares{
+            if !matches!(q.sinal,Sinal::Ida(_))||!gate.autoriza(q.fonte.ustr,q.sinal)?{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+            let li=o.limites(q.tempo).map_err(ErroMotor::OndaIntervalar)?;
+            if li.minimo<q.limites.minimo||li.maximo>q.limites.maximo||self.ultimo_intervalar.is_none_or(|t|li.maximo>t){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+            if self.proximo_instante().is_some_and(|t|t<=li.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=li.maximo){return Ok(None);}
+            let dados=self.sinais.dados(q.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+            if dados.fonte>li.minimo{return Err(ErroMotor::Sinal(ErroSinal::Causalidade));}
+            let forma=p.forma(q.fonte.ustr).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let disco=DiscoUstr::novo(&forma,q.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let (lo,hi)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let caixa=Caixa::nova(lo,hi).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            if !reg.material_estavel_em_caixa(caixa,li.minimo,li.maximo).map_err(ErroMotor::Crescimento)?||
+                !reg.caixa_material_mista_livre(caixa,li.maximo).map_err(ErroMotor::Crescimento)?{return Ok(None);}
+            let fs=ix.formas_para_caixa(lo,hi,1000).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?.into_iter().map(|x|x.1).collect::<Vec<_>>();
+            let ext=|face:FaceMaterial|{
+                let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                let b=ix.material_local(face.exterior).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                if !a.indeterminados.is_empty()||!b.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                if !a.unico().is_some_and(|v|v.unidade==q.fonte.ustr&&v.prolongamentos.contains(&q.fonte.prolongamento)){return Ok(Exposicao::Impedida);}
+                Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+            };
+            match disco.testar_exposicao(limite,ext,|a,b|caixa_exterior_ocupada(&fs,a,b)).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?{
+                DiscoExposto::Indeterminado=>return Ok(None),
+                DiscoExposto::Ausente=>impedidos.push(TerminalIntervalarPendente{limites:li,..q}),
+                DiscoExposto::Existe(w)=>{
+                    if disco.e_terminal(w).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?!=Exposicao::Livre||ext(w).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?!=Exposicao::Livre{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                    let fim_disponibilidade=q.tempo.somar(DISPONIBILIDADE).map_err(ErroMotor::Intervalo)?;
+                    emissoes.push(EmissaoDiscoUstrDependente{pedido:TerminalIntervalarPendente{limites:li,..q},dados,forma,testemunho:w,fim_disponibilidade});
+                }
+            }
+        }
+        let n=emissoes.len();let m=impedidos.len();
+        // Lote atômico: nenhum disco parcial se algum deles
+        // ainda exige refino. Conservar geometria e identidade.
+        self.emissoes_ustr_pendentes.extend(emissoes);self.terminais_ustr_sem_exposicao.extend(impedidos);
+        self.terminais_intervalares.clear();Ok(Some((n,m)))
+    }
+
     /// S276: admitir apenas base de captação comprovada em toda
     /// região de receptores, não transformar o testemunho superior
     /// em instante real. Não misturar estados de trilhos exatos
@@ -1350,6 +1432,8 @@ impl<'a> MotorCandidato<'a>{
     /// saídas nele forem comprovadamente não liberadoras.
     pub(super) fn processar_lote_intervalar_gate(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::ProximoDependente;
+        #[cfg(feature="certificacao-numerica")]
+        if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.gate_ril.is_none()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -1496,6 +1580,8 @@ impl<'a> MotorCandidato<'a>{
     fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
+        #[cfg(feature="certificacao-numerica")]
+        if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         // S383: não avançar após um terminal AUTORIZADO não
         // resolvido, nem no modo de observação de prefixo.
         if self.gate_ril.is_some()&&!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
@@ -1565,7 +1651,25 @@ impl<'a> MotorCandidato<'a>{
                         Ok(v)=>v,Err(bs)=>{refinar.extend(bs);continue;}
                     };
                     let sim=permitidos.contains(&m.id);
-                    if sim&&independentes{refinar.insert(t.base);continue;}
+                    if sim&&independentes{
+                        // S386: única primeira elegibilidade
+                        // certificada de antemão. O prefixo
+                        // fechado de estações já prova que
+                        // TODOS os filhos ficam depois de seu
+                        // teto; a emissão não ocorre no soma.
+                        // As outras chegadas independentes
+                        // não podem alterar esta decisão local
+                        // (grupo reavaliado acima). Não ordenar
+                        // efeitos irrelevantes para escolher um
+                        // quantum físico.
+                        #[cfg(feature="certificacao-numerica")]
+                        let permite=self.prefixo_gate.is_some_and(|r|r.mediadora==u&&r.gatilho==s&&
+                            !g.decisoes.values().any(|&v|v)&&o.ordem_tempos(t,r.corte).ok()==Some(OrdemProvada::MesmoQuantum));
+                        #[cfg(not(feature="certificacao-numerica"))]
+                        let permite=false;
+                        if !permite{refinar.insert(t.base);continue;}
+                        println!("S386 primeira elegibilidade invariável dentro do prefixo fechado: Ustr={u} sinal={s:?} tempo={t:?}");
+                    }
                     if g.decisoes.contains_key(&(u,s))||delta_gate.insert((u,s),sim).is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
                 }
             }
@@ -1743,6 +1847,8 @@ impl<'a> MotorCandidato<'a>{
         self.agenda.agendar(Instante::de_femtossegundos(entrada.at),EventoMotor::ChegadaUintInstrumental{uint,entrada}).map_err(ErroMotor::Agenda)
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        #[cfg(feature="certificacao-numerica")]
+        if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|a|self.agenda.proximo().is_some_and(|t|t<=a)){return Err(ErroMotor::RefinoIntervalarPendente);}
         let horizonte_intervalar=if let Some(o)=&self.onda_intervalar{
@@ -3200,7 +3306,9 @@ mod tests{
             // inibidos continuam rastreáveis; refinar ordem
             // quando necessária. Controle finito de observação.
             let mut n=0;let mut autorizadas=0;let mut terminais=0;
+            let fronteira_parede=std::time::Instant::now();
             for _ in 0..1000{
+                if fronteira_parede.elapsed().as_secs()>180{println!("S386 limite de observação da fronteira, sem concluir ausência");break;}
                 match motor.processar_lote_intervalar_gate(){
                     Ok(Some(l))=>{
                         n+=1;terminais+=l.terminais_inibidos_ril.len();
@@ -3213,14 +3321,28 @@ mod tests{
                         if !l.terminais.is_empty(){
                             println!("S385 primeiros pedidos materialmente autorizados pendentes: {:?}",l.terminais);
                             assert!(matches!(motor.processar_lote_intervalar_gate(),Err(ErroMotor::DispersaoPendente)));
+                            if std::env::var_os("V21_EMISSAO_DISCO_REAL").is_some(){
+                                if let Some((n,m))=motor.admitir_emissoes_ustr_intervalares(100000).unwrap(){
+                                    assert_eq!(n+m,l.terminais.len());
+                                    assert_eq!(motor.emissoes_ustr_pendentes.len(),n);
+                                    for e in &motor.emissoes_ustr_pendentes{
+                                        assert!(l.terminais.iter().any(|q|q.sinal==e.pedido.sinal&&q.fonte==e.pedido.fonte&&q.tempo==e.pedido.tempo));
+                                        let disco=super::super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).unwrap();
+                                        assert_eq!(disco.e_terminal(e.testemunho).unwrap(),crate::adam::pcrt::disco_terminal::Exposicao::Livre);
+                                        println!("S386 EMISSÃO DE DISCO USTR EFETIVA: pedido={:?}, testemunho={:?}, fim dependente={:?}; geometria integral, sem receptor",e.pedido,e.testemunho,e.fim_disponibilidade);
+                                    }
+                                    if n>0{assert!(matches!(motor.processar_lote_intervalar_gate(),Err(ErroMotor::DispersaoPendente)));}
+                                    println!("S386 terminal efetivo: {n} discos expostos, {m} integralmente impedidos, ainda sem resolução da recepção");
+                                }else{println!("S386 exposição efetiva não provada; terminal retido");}
+                            }
                             break;
                         }
-                        if autorizadas>0{break;}
+                        if autorizadas>0&&std::env::var_os("V21_EMISSAO_DISCO_REAL").is_none(){break;}
                     },
                     Err(ErroMotor::RefinoIntervalarPendente)=>{
                         let bs=motor.bases_para_refinar().unwrap();let mut m=0;
                         for q in [5000,20000,100000]{m=motor.refinar_bases_com_orcamento(&bs,Some(q)).unwrap();if m>0{break;}}
-                        println!("S385 refino de fronteira: {} bases estreitadas",m);if m==0{break;}
+                        println!("S385 refino de fronteira: {} bases estreitadas bases={:?} gate={:?}",m,bs,motor.bases_gate_refino);if m==0{break;}
                     },
                     Ok(None)=>break,
                     Err(e)=>panic!("S385 fronteira {e:?}"),
