@@ -395,6 +395,19 @@ impl<'a> MotorCandidato<'a>{
         }
         Ok(Some(xs.into_iter().filter(|x|!x.relacoes_compativeis.is_empty()).collect()))
     }
+    /// S354: consulta de volume de uma procura já efetiva, no
+    /// quantum atual do universo. Nenhuma publicação de corpo,
+    /// magnitude de referência ou integrador nesta operação.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn preparar_volume_constitutivo(&self,uint:u64,busca:&crate::adam::pcrt::busca_constitutiva::BuscaConstitutiva,
+        lado:crate::adam::transducao::transdutor_candidato::UtrdAuditiva,campo:&super::ril_campo::CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)
+        ->Result<super::uint_constituicao_regional::ResultadoConstituicaoRegional,ErroMotor>{
+        if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if self.ultimo_intervalar.is_some_and(|x|x>self.instante()){return Err(ErroMotor::RefinoIntervalarPendente);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1;
+        self.uints.preparar_busca_regional_mista(uint,self.instante(),busca,malha,reg,lado,campo,semente,limite,max_caixas).map_err(ErroMotor::Uint)
+    }
     /// S284: prova NEGATIVA exclusivamente da rede representacional
     /// no controle inicial RIL. Sessão fechada monoorigem, nenhuma
     /// Uint e nenhuma injeção instrumental. Nenhuma escolha de

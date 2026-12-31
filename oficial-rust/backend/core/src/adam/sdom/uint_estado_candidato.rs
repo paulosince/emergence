@@ -68,6 +68,19 @@ impl<'a> EstadoUintsCandidato<'a>{
             },outro=>Ok(ResultadoEstado::RegionalRecusado(outro)),
         }
     }
+    /// S354: seleção material candidata SEM construir integrador
+    /// ou publicar owner. O episódio de procura precisa estar
+    /// causalmente resolvido e o Motor decide quando a publicação
+    /// e reavaliação dos avanços poderão ser atômicas.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn preparar_busca_regional_mista(&self,uint:u64,agora:Instante,busca:&crate::adam::pcrt::busca_constitutiva::BuscaConstitutiva,
+        malha:&super::malha_snapshot_indice::MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+        lado:crate::adam::transducao::transdutor_candidato::UtrdAuditiva,campo:&super::ril_campo::CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)->Result<ResultadoConstituicaoRegional,ErroEstado>{
+        if self.bloqueado{return Err(ErroEstado::Bloqueado);}
+        if self.integradores.contains_key(&uint){return Err(ErroEstado::Identidade);}
+        let Constituicao::Regional(c)=&self.constituicao else{return Err(ErroEstado::Identidade);};
+        c.preparar_busca_mista(uint,agora,busca,malha,reg,lado,campo,semente,limite,max_caixas).map_err(ErroEstado::Regional)
+    }
     /// Valida a existência de referência e prepara integrador inicial
     /// antes de qualquer publicação de corpo e owner. Uma proposta
     /// duplicada não recria o integrador nem apaga seu histórico.

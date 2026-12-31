@@ -33,8 +33,11 @@ impl ConstituirUintRegional{
     pub fn owner(&self,id:u64)->Option<&Ownership>{self.owners.get(&id)}
     pub fn mediacao(&self,id:u64)->Option<&RegistroMediacao>{self.mediacoes.get(&id)}
     pub fn quantidade(&self)->usize{self.materia.len()}
-    pub fn registrar_busca(&mut self,id:u64,agora:Instante,busca:&mut BuscaConstitutiva,malha:&MalhaRegionalIndexada,upros:&MaterialUprosCandidato,
-        lado:UtrdAuditiva,campo:&CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)->Result<ResultadoConstituicaoRegional,ErroConstituicaoRegional>{
+    /// S354: escolha pura, partilhada pela referência antiga e
+    /// pela consulta mista. EmCurso/Resposta/Expirada nunca
+    /// consultam volume; nenhuma candidata é publicada aqui.
+    fn preparar_busca<F>(&self,id:u64,agora:Instante,busca:&BuscaConstitutiva,semente:u64,mut pesquisar:F)->Result<ResultadoConstituicaoRegional,ErroConstituicaoRegional>
+    where F:FnMut(u64,super::ril_campo::CelulaRil,&[SomaUintCandidata])->Result<super::uint_posicao_local::ResultadoPesquisaVolume,ErroPesquisaVolume>{
         if self.materia.contains_key(&id)||self.owners.contains_key(&id)||self.mediacoes.contains_key(&id){return Err(ErroConstituicaoRegional::Identidade);}
         let r=busca.resultado(agora).map_err(ErroConstituicaoRegional::Busca)?;
         let ResultadoBusca::ProntaParaVolume{ustrs}=r else{return Ok(ResultadoConstituicaoRegional::BuscaNaoPronta(r));};
@@ -44,7 +47,7 @@ impl ConstituirUintRegional{
             let cs=busca.celulas_elegiveis(u).ok_or(ErroConstituicaoRegional::Inconsistente)?;
             let mut melhores=Vec::<CentroLivre>::new();let mut menor=None;
             for cel in cs{
-                let p=pesquisar_ril(malha,upros,&somas,lado,u,campo,*cel,limite,max_caixas).map_err(ErroConstituicaoRegional::Pesquisa)?;
+                let p=pesquisar(u,*cel,&somas).map_err(ErroConstituicaoRegional::Pesquisa)?;
                 // Não escolher entre só parte das mediadoras se alguma
                 // elegibilidade ou distância mínima ainda é indecidida.
                 if !p.exato{return Ok(ResultadoConstituicaoRegional::VolumePendente);}
@@ -61,17 +64,46 @@ impl ConstituirUintRegional{
         let (mediadora,centros)=&validas[qual];let (k,sorteio_centro)=sorteio(centros.len(),mix(semente^0x677275706f));
         let q=centros[k];let m=SomaUintCandidata{id,centro:q.centro};
         let w=Ownership{uint:id,centro:q.centro,ustr:q.owner,desde:agora};
-        // A busca permanece aberta se qualquer prova falhar. Aqui não
-        // houve mutação concorrente de malha/upros/somas durante a consulta.
-        if !matches!(busca.fechar(agora).map_err(ErroConstituicaoRegional::Busca)?,ResultadoBusca::ProntaParaVolume{..}){return Err(ErroConstituicaoRegional::Inconsistente);}
-        self.materia.insert(id,m);self.owners.insert(id,w);
-        self.mediacoes.insert(id,RegistroMediacao{mediadora:*mediadora,semente,sorteio_mediadora,sorteio_centro});
         Ok(ResultadoConstituicaoRegional::Candidata{material:m,ownership:w,mediadora:*mediadora,semente,sorteio_mediadora,sorteio_centro})
+    }
+    /// Preparação mista no quantum vigente. Não fecha demanda nem
+    /// instala matéria/owner. Publicação requer revalidar o plano
+    /// causal e os crescimentos ativos contra o novo corpo.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn preparar_busca_mista(&self,id:u64,agora:Instante,busca:&BuscaConstitutiva,malha:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+        lado:UtrdAuditiva,campo:&CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)->Result<ResultadoConstituicaoRegional,ErroConstituicaoRegional>{
+        self.preparar_busca(id,agora,busca,semente,|u,cel,somas|super::uint_posicao_local::pesquisar_ril_misto(malha,reg,somas,lado,u,campo,cel,agora,limite,max_caixas))
+    }
+    pub fn registrar_busca(&mut self,id:u64,agora:Instante,busca:&mut BuscaConstitutiva,malha:&MalhaRegionalIndexada,upros:&MaterialUprosCandidato,
+        lado:UtrdAuditiva,campo:&CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)->Result<ResultadoConstituicaoRegional,ErroConstituicaoRegional>{
+        let p=self.preparar_busca(id,agora,busca,semente,|u,cel,somas|pesquisar_ril(malha,upros,somas,lado,u,campo,cel,limite,max_caixas))?;
+        let ResultadoConstituicaoRegional::Candidata{material,ownership,mediadora,semente,sorteio_mediadora,sorteio_centro}=p else{return Ok(p);};
+        // Caminho legado mantém o mesmo contrato de publicação.
+        if !matches!(busca.fechar(agora).map_err(ErroConstituicaoRegional::Busca)?,ResultadoBusca::ProntaParaVolume{..}){return Err(ErroConstituicaoRegional::Inconsistente);}
+        self.materia.insert(id,material);self.owners.insert(id,ownership);
+        self.mediacoes.insert(id,RegistroMediacao{mediadora,semente,sorteio_mediadora,sorteio_centro});
+        Ok(ResultadoConstituicaoRegional::Candidata{material,ownership,mediadora,semente,sorteio_mediadora,sorteio_centro})
     }
 }
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn s354_busca_pendente_nao_consulta_volume_nem_publica(){
+        use crate::{Voxel,adam::pcrt::grupos_locais::{GrupoLocalElegivel,Localidade,MarcaLocal,IdentidadeMarca,OrigemPcrt}};
+        let t=Instante::de_femtossegundos;
+        let m=MarcaLocal{id:IdentidadeMarca{origem:OrigemPcrt::Uint(7),ramo:0,emissao:0},fonte:t(1),magnitude:1,chegou:t(10)};
+        let g=GrupoLocalElegivel{local:Localidade::SomaUstr{id:3,voxel:Voxel::novo(0,0,0)},observado:t(10),marcas:vec![m],origens:std::collections::BTreeSet::from([m.id.origem])};
+        let mut b=BuscaConstitutiva::nova(&g,t(100),42).unwrap();
+        let estado=ConstituirUintRegional::novo();
+        let r=estado.preparar_busca(1,t(10),&b,7,|_,_,_|panic!("busca pendente não consulta volume")).unwrap();
+        assert_eq!(r,ResultadoConstituicaoRegional::BuscaNaoPronta(ResultadoBusca::EmCurso{pendencias:1}));
+        b.resolver_evento(42,t(11),&[]).unwrap();
+        let r=estado.preparar_busca(1,t(11),&b,7,|_,_,_|panic!("sem região observada não consulta volume")).unwrap();
+        assert_eq!(r,ResultadoConstituicaoRegional::BuscaNaoPronta(ResultadoBusca::SemRegiaoObservada));
+        assert_eq!(estado.quantidade(),0);assert!(estado.owner(1).is_none()&&estado.mediacao(1).is_none());
+        println!("S354 sem busca resolvida e região física não há consulta de volume, soma ou owner");
+    }
     #[test]
     fn s220_sorteio_entre_elegiveis_reprodutivel_sem_veto_densidade(){
         let mut n=[0;5];for s in 0..10000{let a=sorteio(5,s);assert_eq!(a,sorteio(5,s));n[a.0]+=1;}
