@@ -201,9 +201,17 @@ impl PrefixoRilCertificado<'_,'_>{
                 if t.z.abs_diff(lo.z)>t.z.abs_diff(hi.z){lo.z}else{hi.z});
             let d2=crate::medidas::DistanciaEntreVoxels::medir(t,canto)?.quadrado_pm2();
             let r=i64::try_from(crate::medidas::raiz_inteira_teto(d2)).ok()?.checked_add(resto)?;
-            let xs=p.material().centros_para_esfera(t,r).ok()?;
+            // centros_para_esfera inclui 25µm implícitos e
+            // limita a consulta local a 42µm. Aqui o raio já
+            // incorpora o corpo das captadoras; varredura exata
+            // de centros, sem somar o raio novamente nem truncar.
+            let rr=u128::try_from(r).ok()?;
+            let xs=p.material().snapshot().centros().filter_map(|(u,v)|{
+                let d=[t.x.abs_diff(v.x),t.y.abs_diff(v.y),t.z.abs_diff(v.z)];
+                (d.iter().all(|&x|u128::from(x)<=rr)&&d.iter().map(|&x|u128::from(x).pow(2)).sum::<u128>()<=rr*rr).then_some(u)
+            }).collect::<Vec<_>>();
             println!("S378 disco {:?} terminal {:?} cota {}pm, captadoras={}",ponta,t,r,xs.len());
-            captadoras.extend(xs.into_iter().map(|(u,_)|u));
+            captadoras.extend(xs);
         }
         if !captadoras.contains(&id){return None;}
         let retorno=atrasos_primeiras_visitas(p,id,orcamento_fs).ok()?;
