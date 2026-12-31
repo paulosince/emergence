@@ -1563,6 +1563,23 @@ impl RegistroBrotamentoMaterial{
     pub(super) fn quantidade_camadas(&self)->u128{self.geometria.camadas}
     pub(super) fn camada(&self,k:u128)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{let n=self.geometria.camadas;if k>=n{return None;}let a=super::parametros::UINT_FORMACAO_BROTO.femtossegundos().checked_mul(k+1)?;let dt=a/n+u128::from(a%n!=0);self.geometria.inicio.somar(crate::Duracao::de_femtossegundos(dt)).ok()}
     pub(super) fn semente_inteira_em(&self,c:crate::espaco::influencia::Caixa)->bool{let p=self.centro();let r=self.geometria.forma.rs;let a=c.min();let b=c.max();[p.x,p.y,p.z].into_iter().zip([a.x,a.y,a.z]).zip([b.x,b.y,b.z]).all(|((x,l),h)|i128::from(x)-r>=i128::from(l)&&i128::from(x)+r<=i128::from(h))}
+    /// S514: separação física comprovada de um candidato a
+    /// centro já deslocado. Usa o soma ORIGINAL como superconjunto
+    /// do soma debitado: disjunção de todos os seis vizinhos exclui
+    /// qualquer face de contato e independe de restaurar o débito.
+    /// Não prova ausência de prolongamentos/terceiros nem a varredura
+    /// do movimento; essas guardas são distintas e obrigatórias.
+    pub(super) fn certificar_separacao_soma(&self,centro:Voxel,raio:u64,max:u64)->Result<bool,ErroVolume>{
+        let f=&self.geometria.forma;
+        if raio==0||raio>RU as u64{return Err(ErroVolume::Limite);}
+        if !esferas_disjuntas_certificadas(f.mae,f.rm as u64,centro,raio,max)?{return Ok(false);}
+        for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+            let p=centro.deslocar(d[0],d[1],d[2]).ok_or(ErroVolume::Limite)?;
+            if !esferas_disjuntas_certificadas(f.mae,f.rm as u64,p,raio,max)?{return Ok(false);}
+        }
+        Ok(true)
+    }
+    pub(super) fn fim_formacao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.fim().ok()}
     pub(super) fn checkpoint(&self)->Vec<u8>{
         let f=&self.geometria.forma;let mut b=b"V21BRT01".to_vec();
         for n in [self.mae,self.broto,f.rm as u64,f.rs as u64,f.eixo as u64]{b.extend(n.to_le_bytes());}
@@ -1764,4 +1781,39 @@ fn s508_cadastro_brotos_sem_teto(){
     assert_eq!(x.quantidade(),33);let d=x.checkpoint(1<<20).unwrap();let y=BrotosEmCurso::restaurar_checkpoint(&d,1<<20,100).unwrap();
     assert_eq!(d,y.checkpoint(1<<20).unwrap());assert_eq!(y.camada(1),Some(1));assert_eq!(y.camada(2),Some(0));
     println!("S508 cadastro sem teto artificial, 33 brotos instrumentalmente disjuntos, refinamento requerido em envolvente sobreposta");
+}
+
+#[test]
+fn s514_separacao_voxel_face_soma(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    let o=Voxel::novo(0,0,0);let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let base=BaseTemporal(0);let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(t(100),t(900000000000)).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:dt(0)};
+    let f=BrotoRetiradaSuperficial::nova(o,8,Voxel::novo(10,0,0),1,Voxel::novo(9,0,0),Voxel::novo(8,0,0),Voxel::novo(-7,0,0),0).unwrap();
+    let br=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(f,ini).unwrap());
+    assert!(!br.certificar_separacao_soma(br.centro(),1,10000).unwrap());
+    assert!(!br.certificar_separacao_soma(Voxel::novo(8,0,0),1,10000).unwrap());
+    assert!(br.certificar_separacao_soma(Voxel::novo(11,0,0),1,10000).unwrap());
+    // Mesmo centro livre para r=1, ao crescer para r=2 volta
+    // a tocar a mãe. Nem maturidade nem separação são permanentes.
+    assert!(!br.certificar_separacao_soma(Voxel::novo(11,0,0),2,10000).unwrap());
+    let mut direcoes=0;let mut passos=0;
+    for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
+        let dir=[x,y,z];if dir.into_iter().filter(|&x|x!=0).count()!=2{continue;}
+        let (c,p,r,d,_)=broto_diagonal_debito_aberto(o,dir,300000).expect("geometria diagonal");
+        let eixo=[r.x!=p.x,r.y!=p.y,r.z!=p.z].into_iter().position(|x|x).unwrap();
+        let f=BrotoRetiradaSuperficial::nova(o,4_000_000,c,500_000,r,p,d,eixo).unwrap();
+        let b=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(f,ini).unwrap());
+        assert!(!b.certificar_separacao_soma(c,500_000,300000).unwrap());
+        // A primeira posição de prova é somente uma testemunha,
+        // não o caminho real, que ainda precisa ser testado.
+        let mut separou=false;
+        for k in 1..=4{
+            let centro=c.deslocar(x*k,y*k,z*k).unwrap();
+            if b.certificar_separacao_soma(centro,500_000,300000).unwrap(){passos+=k;separou=true;break;}
+        }
+        assert!(separou);direcoes+=1;
+    }}}
+    assert_eq!(direcoes,12);
+    println!("S514 separação discreta de soma: {direcoes} direções, {passos} passos testemunhados; crescimento e varredura ainda exigem guardas");
 }
