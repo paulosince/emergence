@@ -99,11 +99,25 @@ impl OndaDependenteCandidata{
         entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,
         vistos:BTreeMap<(Sinal,u64),TempoDependente>,corte:TempoDependente)
         ->Result<(Self,usize,usize,usize),ErroOndaDependente>{
+        self.preparar_prefixo_com_gate(p,entradas,vistos,corte,&BTreeMap::new(),|_,_|Some(false))
+    }
+    /// S394: mesma transação de prefixo, mas conserva decisões
+    /// positivas de gate. Qualquer terminal AUTORIZADO antes
+    /// do corte invalida a abreviação. Os pedidos autorizados
+    /// futuros ou simultâneos ao corte permanecem na agenda.
+    /// Terminais anteriormente abreviados com decisão falsa
+    /// não são reintroduzidos.
+    pub(super) fn preparar_prefixo_com_gate<F>(&self,p:&PlanoRegionalCandidato,
+        entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,
+        vistos:BTreeMap<(Sinal,u64),TempoDependente>,corte:TempoDependente,
+        compactados:&BTreeMap<(Sinal,u64),u16>,decisao:F)
+        ->Result<(Self,usize,usize,usize),ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let erro=||ErroOndaDependente::Agenda(ErroIntervalo::Causalidade);
         for (&k,&t) in &self.vistos{if vistos.get(&k)!=Some(&t){return Err(erro());}}
         for (&(s,u),&t) in &vistos{
-            if !entradas.contains_key(&s)||!p.existe(u)||self.agenda.ordem(t,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Antes{return Err(erro());}
+            if !entradas.contains_key(&s)||!p.existe(u)||decisao(s,u).is_none()||self.agenda.ordem(t,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Antes{return Err(erro());}
         }
         let chave=|e:EventoDependente<EfeitoDependente>|(e.efeito.sinal,e.efeito.efeito,e.tempo.base,e.tempo.atraso.femtossegundos());
         let mut antigos=BTreeMap::<_,Vec<_>>::new();
@@ -120,8 +134,12 @@ impl OndaDependenteCandidata{
                     }
                 },
                 EfeitoOnda::Ponta(pr)=>{
-                    if !vistos.contains_key(&(s,pr.ustr)){return Err(erro());}
-                    if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{continue;}
+                    if !vistos.contains_key(&(s,pr.ustr))||pr.prolongamento>=14{return Err(erro());}
+                    let sim=decisao(s,pr.ustr).ok_or_else(erro)?;
+                    if compactados.get(&(s,pr.ustr)).is_some_and(|v|v&(1<<pr.prolongamento)!=0){return Err(erro());}
+                    if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{
+                        if sim{return Err(erro());}continue;
+                    }
                 }
             }
             antigos.entry(chave(e)).or_default().push(e.id);
@@ -148,10 +166,14 @@ impl OndaDependenteCandidata{
             for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
                 let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
                 let saida=t.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                let sim=decisao(s,u).ok_or_else(erro)?;
+                if pr.prolongamento>=14{return Err(erro());}
+                let omitido=compactados.get(&(s,u)).is_some_and(|v|v&(1<<pr.prolongamento)!=0);
                 if self.agenda.ordem(saida,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{
-                    // Inibido sem efeito no Sdom; auditável a
-                    // partir de visita, trilho e decisão local.
+                    if sim{return Err(erro());}
                     terminais_abreviados+=1;
+                }else if omitido{
+                    if sim{return Err(erro());}
                 }else{agendar(saida,EfeitoDependente{sinal:s,efeito:EfeitoOnda::Ponta(pr)})?;}
                 if let Some((q,j))=r.juncao{
                     let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
@@ -433,6 +455,27 @@ mod tests{
     /// S388: verificação independente da transação de prefixo
     /// comprimido contra a agenda literal da mesma malha real.
     /// Controle de uma onda inibida, não uma rodada constitutiva.
+    #[test]
+    fn s394_prefixo_corta_antes_do_primeiro_terminal_autorizado(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);
+        let s=Sinal::Ida(Ida{upro:1495,ramo:0,emissao:14});
+        let base=BaseTemporal(0);let raiz=240057;
+        let t=Instante::de_femtossegundos;let d=Duracao::de_femtossegundos;
+        let inicio=t(1_000_000_000_000_000);let min=p.pontas(raiz).unwrap().into_iter().map(|q|p.trilho(q).unwrap().duracao.femtossegundos()).min().unwrap();
+        let corte=TempoDependente{base,atraso:d(min)};
+        let mut modelo=OndaDependenteCandidata::nova();
+        modelo.entrada(base,IntervaloInstante::novo(inicio,inicio).unwrap(),raiz,s).unwrap();
+        let entradas=BTreeMap::from([(s,(base,raiz))]);let vistos=BTreeMap::from([((s,raiz),TempoDependente{base,atraso:d(0)})]);
+        let (novo,n,_,_)=modelo.preparar_prefixo_com_gate(&p,&entradas,vistos.clone(),corte,&BTreeMap::new(),|ss,u|Some(ss==s&&u==raiz)).unwrap();
+        assert_eq!(n,0);
+        let ProximoDependente::LoteProvado(es)=novo.proximo().unwrap()else{panic!()};
+        assert!(es.iter().all(|e|matches!(e.efeito.efeito,EfeitoOnda::Ponta(p) if p.ustr==raiz)&&e.tempo==corte));
+        let tarde=TempoDependente{base,atraso:d(min+1)};
+        assert!(modelo.preparar_prefixo_com_gate(&p,&entradas,vistos,tarde,&BTreeMap::new(),|_,_|Some(true)).is_err());
+        println!("S394 prefixo com gate positivo preserva pedido no corte, rejeita corte um fs depois");
+    }
     #[test]
     fn s388_prefixo_inibido_equivalente_a_agenda_literal(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
