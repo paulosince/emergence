@@ -166,7 +166,7 @@ impl<'a> MotorCandidato<'a>{
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let (f,es)=reg.admitir_primeira_curva(malha,upro,t,sonda,tat,eixos).map_err(ErroMotor::Crescimento)?;
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
-        self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(f)
+        if !self.agenda.eventos_ate(f).any(|(t,e)|t==f&&matches!(e,EventoMotor::FronteiraRegional)){self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;}self.regional_agendada=Some(f);Ok(f)
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_passo_curvo_real(&mut self)->Result<Option<Instante>,ErroMotor>{
@@ -186,7 +186,7 @@ impl<'a> MotorCandidato<'a>{
             return Ok(None);
         };
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
-        self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
+        if !self.agenda.eventos_ate(f).any(|(t,e)|t==f&&matches!(e,EventoMotor::FronteiraRegional)){self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;}self.regional_agendada=Some(f);Ok(Some(f))
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_lote_curvo_real(&mut self,ps:Vec<super::upro_lote_curvo::PropostaLoteCurvo>)->Result<Option<Instante>,ErroMotor>{
@@ -196,7 +196,7 @@ impl<'a> MotorCandidato<'a>{
         let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CrescimentoJaInstalado)?;
         let Some((f,es))=reg.admitir_lote_curvo(malha,t,ps).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
-        self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(f);Ok(Some(f))
+        if !self.agenda.eventos_ate(f).any(|(t,e)|t==f&&matches!(e,EventoMotor::FronteiraRegional)){self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;}self.regional_agendada=Some(f);Ok(Some(f))
     }
     /// Testemunho de face do MESMO SPP, não uma segunda emissão.
     /// A consulta é ao quantum do encontro, não à matéria futura.
@@ -795,7 +795,7 @@ impl<'a> MotorCandidato<'a>{
                 }
             }
             if let Some(d)=reg.proxima_fronteira(){
-                if self.regional_agendada!=Some(d){self.agenda.agendar(d,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;self.regional_agendada=Some(d);}
+                if self.regional_agendada!=Some(d){if !self.agenda.eventos_ate(d).any(|(t,e)|t==d&&matches!(e,EventoMotor::FronteiraRegional)){self.agenda.agendar(d,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;}self.regional_agendada=Some(d);}
             }
             // S234: cada encontro efetivo origina um SPP, não um
             // pacote por voxel. Não desperdiçar pesquisa de superfícies
@@ -890,6 +890,7 @@ impl<'a> MotorCandidato<'a>{
             EventoMotor::EncontroCpro(e) if e.lugar==LugarPonta::NaSaidaCpro=>t<fim&&existente(e.incidencia.origem),
             EventoMotor::UtrdExecucao(e)=>sem_nascimento(t,e.evento().origem,u64::from(e.evento().magnitude_bruta)),
             EventoMotor::UtrdNaRaiz(e)=>sem_nascimento(t,e.evento().origem(),u64::from(e.evento().magnitude_bruta())),
+            EventoMotor::FronteiraRegional=>reg.fronteira_curva_conhecida(t),
             _=>false
         })
     }
@@ -1037,6 +1038,32 @@ mod tests{
             let reg=&mut motor.regional.as_mut().unwrap().1;reg.habilitar_curva_real().unwrap();
             let ps=reg.preparar_controle_lote_curvo(malha,Voxel::novo(-5576482585,6770000000,-68535427),t).unwrap();
             let fim=t.somar(crate::Duracao::de_femtossegundos(super::super::upro_crescimento_tempo::FS_PM_BASAL)).unwrap();
+            if std::env::var_os("V21_CURVA_LOTE_DEFASADO").is_some(){
+                use super::super::{upro_peca_universo::PecaUniverso,upro_crescimento_tempo::FS_PM_BASAL};
+                let mut ps=ps;ps.sort_by_key(|p|p.upro);let mut segunda=ps.pop().unwrap();assert_eq!(ps.len(),1);
+                let id=segunda.upro;
+                motor.regional.as_mut().unwrap().1.controle_pendencia_curva(id,false).unwrap();
+                assert_eq!(motor.admitir_lote_curvo_real(ps).unwrap(),Some(fim));
+                let t2=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+                motor.agenda.avancar_sem_eventos(t2).unwrap();
+                let (pid,u,r,_)=segunda.peca.identidade();
+                let full=segunda.peca.trajeto_ao_fim().unwrap();let passo=full.passos().last().unwrap().clone();
+                segunda.peca=PecaUniverso::nova(pid,u,r,t2,segunda.peca.prefixo().clone(),passo).unwrap();
+                motor.regional.as_mut().unwrap().1.controle_pendencia_curva(id,true).unwrap();
+                let f2=t2.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap();
+                assert!(fim<f2);
+                assert_eq!(motor.admitir_lote_curvo_real(vec![segunda]).unwrap(),Some(f2));
+                assert_eq!(motor.proximo_instante(),Some(fim));
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert_eq!(motor.regional.as_ref().unwrap().1.curvas_confirmadas().len(),1);
+                motor.tateamento_automatico=true;
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,f2);assert_eq!(motor.regional.as_ref().unwrap().1.curvas_confirmadas().len(),2);
+                assert!(l.uints.is_empty()&&l.spp_curvos.is_empty());
+                let f3=fim.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap();
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,f3);
+                assert_eq!(motor.regional.as_ref().unwrap().1.curvas_confirmadas().len(),3);
+                println!("S340 duas peças com início defasado {:?} {:?}; fronteiras {:?} {:?} e continuação automática independente {:?}, sem congelar o outro corpo",t,t2,fim,f2,f3);
+                return;
+            }
             if std::env::var_os("V21_CURVA_LOTE_AUTO_INICIO").is_some(){
                 motor.tateamento_automatico=true;
                 // ps foi só controle da prova anterior, não usado

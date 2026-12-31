@@ -498,6 +498,13 @@ impl CrescimentoRegionalCandidato{
         }
         ret.sort_by_key(|x|(x.instante,x.incidencia.ordinal));Ok(ret)
     }
+    /// Fronteira já admitida de curva, sem nascimento/replano
+    /// de cilindro na mesma data. Outra ponta pode atravessá-la
+    /// se seus prefixos independentes foram guardados.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn fronteira_curva_conhecida(&self,t:Instante)->bool{
+        !self.mapa.proxima_fronteira().is_some_and(|f|f<=t)&&self.curva_ativa.values().any(|a|a.fim().ok()==Some(t))
+    }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn grau_curvo(&self,u:u64)->Option<u64>{self.tateador.get(&u).map(|x|x.estado().grau)}
     /// S333: várias pontas reais já analíticas no mesmo quantum.
@@ -511,7 +518,7 @@ impl CrescimentoRegionalCandidato{
             upro_direcao_local::sorteio_reprodutivel};
         use crate::espaco::influencia::Caixa;
         let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroPrimario::Capacidade)?;
-        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=fim)){return Ok(None);}
+        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=t)){return Ok(None);}
         let pd=self.pendentes();if pd.is_empty()||pd.iter().any(|x|x.1!=PendentePrimario::CurvaNecessaria){return Ok(None);}
         let mut est=BTreeMap::new();let mut dados=BTreeMap::new();
         use super::{upro_tateamento::{Tateador,EscalaAngular},upro_pose_curva::TrajetoAnalitico,upro_peca_universo::{primeiro_conflito,ConflitoTemporal}};
@@ -615,7 +622,7 @@ impl CrescimentoRegionalCandidato{
         use crate::espaco::influencia::Caixa;
         if !self.modo_curva||ps.is_empty(){return Err(ErroPrimario::Causalidade);}
         let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroPrimario::Capacidade)?;
-        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=fim)){return Ok(None);}
+        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|x|x.fim().ok().is_some_and(|f|f<=t)){return Ok(None);}
         ps.sort_by_key(|p|p.upro);
         let mut ids=std::collections::BTreeSet::new();let mut us=std::collections::BTreeSet::new();let mut encontros=vec![];
         let total=u64::try_from(ps.len()).map_err(|_|ErroPrimario::Capacidade)?;
@@ -646,8 +653,12 @@ impl CrescimentoRegionalCandidato{
             for b in self.mapa.segmentos_historicos_em_caixa(cx,fim).map_err(ErroPrimario::Ativos)?.into_iter().chain(self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?){
                 if contra_cilindro(&mat,b.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
             }
-            for b in self.curvas.iter().chain(self.curva_ativa.values()){
+            for b in &self.curvas{
                 if contra_peca(&p.peca,b,fim,192,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{return Ok(None);}
+            }
+            use super::upro_peca_universo::{guardar_contra_ativa,GuardaAssincrona};
+            for b in self.curva_ativa.values(){
+                if guardar_contra_ativa(&p.peca,b,t,fim,100_000).map_err(|_|ErroPrimario::Capacidade)?!=GuardaAssincrona::Livre{return Ok(None);}
             }
             encontros.extend(Self::calcular_encontros_curvos(r,u,id,t)?);
         }
@@ -703,6 +714,16 @@ impl CrescimentoRegionalCandidato{
         println!("S330 controle dois corpos existentes; ambas propostas conflitantes foram rejeitadas, substitutas guardadas");
         Ok(propostas)
     }
+    /// Controle instrumental S340: uma das duas pontas de S330
+    /// é mantida imóvel até o próprio instante de lançamento.
+    /// O cilindro anterior permanece matéria, não reserva.
+    #[cfg(all(test,feature="certificacao-numerica"))]
+    pub(super) fn controle_pendencia_curva(&mut self,u:u64,pendente:bool)->Result<(),ErroPrimario>{
+        let r=self.ramos.get_mut(&u).ok_or(ErroPrimario::Identidade)?;
+        if r.plano.is_some()||self.curva_ativa.contains_key(&u)||self.curvas.iter().any(|a|a.identidade().1==u){return Err(ErroPrimario::Causalidade);}
+        if r.pendente!=if pendente{None}else{Some(PendentePrimario::CurvaNecessaria)}{return Err(ErroPrimario::Causalidade);}
+        r.pendente=if pendente{Some(PendentePrimario::CurvaNecessaria)}else{None};Ok(())
+    }
     /// S314: próxima sonda na MESMA pose e mesmo plano. Não usar
     /// r.ponta (âncora inicial) como ponta após desvio. Por enquanto
     /// a fronteira é admissível somente sob horizonte sem eventos.
@@ -717,7 +738,7 @@ impl CrescimentoRegionalCandidato{
         let (id_anterior,u,ramo,epoca)=anterior.identidade();
         if anterior.fim().map_err(|_|ErroPrimario::Causalidade)?!=t{return Err(ErroPrimario::Causalidade);}
         let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroPrimario::Capacidade)?;
-        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|b|b.fim().ok().is_some_and(|x|x<=fim)){return Ok(None);}
+        if self.mapa.proxima_fronteira().is_some_and(|x|x<=fim)||self.curva_ativa.values().any(|b|b.fim().ok().is_some_and(|x|x<=t)){return Ok(None);}
         let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
         if r.plano.is_some()||r.pendente!=Some(PendentePrimario::CurvaNecessaria){return Err(ErroPrimario::Causalidade);}
         let encontros=Self::calcular_encontros_curvos(r,u,self.proximo_id,t)?;
