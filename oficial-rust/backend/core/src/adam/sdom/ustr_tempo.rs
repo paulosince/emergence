@@ -75,9 +75,87 @@ pub fn medir_segmento(a:crate::Voxel,b:crate::Voxel)->Result<MedidaSegmento,Erro
         atraso_ortogonal:atraso(d.ortogonal_pm(),ConvencaoAtraso::PorQuantum)?})
 }
 
+/// S443: progresso material de uma frente em trilho que
+/// pode deformar. s é coordenada material normalizada, com
+/// orientação e identidade preservadas. Limites do fator
+/// métrico |∂X/∂s| devem ser certificados para o intervalo e
+/// para TODA posição possível da frente. Não confundir esse
+/// fator local com comprimento total de curva não uniforme.
+/// Se v é velocidade de condução relativa ao material,
+/// ds/dt=v/|∂X/∂s|. A ordem não depende de um reinício nem de
+/// recalcular o trajeto inteiro usando apenas a forma final.
+/// Este é somente um instrumento de prova, não lei de
+/// deformação adotada nem agenda de chegadas.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(crate) struct ProgressoMaterialIntervalar{
+    minimo:rug::Rational,maximo:rug::Rational,
+    decorrido:Duracao,
+}
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) enum EstadoFrente{NaoChegou,ChegouAte,Indeterminado}
+#[cfg(feature="certificacao-numerica")]
+impl ProgressoMaterialIntervalar{
+    pub(crate) fn novo()->Self{Self{minimo:rug::Rational::from(0),maximo:rug::Rational::from(0),decorrido:Duracao::de_femtossegundos(0)}}
+    pub(crate) fn estado(&self)->EstadoFrente{
+        if self.minimo>=1{EstadoFrente::ChegouAte}
+        else if self.maximo<1{EstadoFrente::NaoChegou}
+        else{EstadoFrente::Indeterminado}
+    }
+    pub(crate) fn decorrido(&self)->Duracao{self.decorrido}
+    /// Um bloco tem duração física e limites métricos em pm
+    /// por unidade material. Normalização não introduz
+    /// unidade de espaço adicional no universo. Se a chegada
+    /// é possível antes do fim do bloco, NÃO avançar mais;
+    /// o escalonador deve refinar/consumir seu próprio evento.
+    pub(crate) fn avancar(&mut self,dt:Duracao,metrica_min:u128,metrica_max:u128)
+        ->Result<EstadoFrente,ErroAtraso>{
+        use rug::{Integer,Rational};
+        if self.estado()!=EstadoFrente::NaoChegou||metrica_min==0||metrica_min>metrica_max{return Err(ErroAtraso::Capacidade);}
+        let t=self.decorrido.femtossegundos().checked_add(dt.femtossegundos()).ok_or(ErroAtraso::Capacidade)?;
+        let (num,den)=VelocidadeLimite::SINAL_USTR.razao_pm_fs();
+        let n=Integer::from(dt.femtossegundos())*num;
+        let qmin=Rational::from((n.clone(),Integer::from(metrica_max)*den));
+        let qmax=Rational::from((n,Integer::from(metrica_min)*den));
+        self.minimo+=qmin;self.maximo+=qmax;self.decorrido=Duracao::de_femtossegundos(t);
+        Ok(self.estado())
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s443_frente_material_preserva_progresso_ao_deformar(){
+        use EstadoFrente::*;
+        let d=Duracao::de_femtossegundos;
+        let mut n=0;
+        for dist in [1u128,2,3,4,21_000_000,25_000_000]{
+            let t=atraso(dist,ConvencaoAtraso::PorPercurso).unwrap().femtossegundos();
+            let mut p=ProgressoMaterialIntervalar::novo();
+            assert_eq!(p.avancar(d(t-1),dist,dist).unwrap(),NaoChegou);
+            assert_eq!(p.avancar(d(1),dist,dist).unwrap(),ChegouAte);
+            assert_eq!(p.decorrido().femtossegundos(),t);n+=1;
+        }
+        // Caso de dilatação métrica uniforme INSTRUMENTAL:
+        // após 3pm num trecho de 6pm, a frente está em s=1/2.
+        // Se fator métrico subsequente é 12pm, sobram 6pm.
+        // Nem reinício nem prazo antigo são corretos.
+        let mut p=ProgressoMaterialIntervalar::novo();
+        assert_eq!(p.avancar(d(50_000_000),6,6).unwrap(),NaoChegou);
+        assert_eq!(p.minimo,rug::Rational::from((1,2)));
+        assert_eq!(p.avancar(d(99_999_999),12,12).unwrap(),NaoChegou);
+        assert_eq!(p.avancar(d(1),12,12).unwrap(),ChegouAte);
+        assert_eq!(p.decorrido().femtossegundos(),150_000_000);
+        assert_eq!(p.avancar(d(1),12,12),Err(ErroAtraso::Capacidade));
+        let mut q=ProgressoMaterialIntervalar::novo();
+        assert_eq!(q.avancar(d(100_000_000),6,12).unwrap(),Indeterminado);
+        assert_eq!(q.minimo,rug::Rational::from((1,2)));assert_eq!(q.maximo,1);
+        let antes=q.clone();assert_eq!(q.avancar(d(1),6,12),Err(ErroAtraso::Capacidade));assert_eq!(q,antes);
+        println!("S443 {n} relógios estáticos iguais ao primeiro quantum; dilatação preserva frente e limite incerto bloqueia novo avanço");
+    }
     #[test]
     fn arredondamento_de_unitario_nao_e_equivalencia_de_percurso(){
         let d=|n,f|atraso(n,f).unwrap().femtossegundos();
