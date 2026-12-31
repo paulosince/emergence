@@ -175,6 +175,7 @@ impl MaterialUprosCandidato{
         self.indice.remover(id).map_err(ErroMapaUpro::Indice)?;self.segmentos.remove(&id);Ok(p)
     }
     pub fn quantidade(&self)->usize{self.segmentos.len()}
+    pub(crate) fn segmento_checkpoint(&self,id:u64)->Option<SegmentoMaterial>{self.segmentos.get(&id).copied()}
 }
 #[cfg(test)]
 mod tests{

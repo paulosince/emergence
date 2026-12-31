@@ -327,3 +327,126 @@ mod tests{
         println!("S225 conflito simultâneo no quantum {}, ambas voltam à direção local; voxel nunca ocupado",t.femtossegundos());
     }
 }
+
+/// S479: salvar matéria consolidada, planos ainda ativos,
+/// histórico de cada prefixo e conflitos que limitam avanço.
+/// Não cristalizar a parte futura para simplificar a retomada.
+/// Reconstruir índices e cotejar colisões previstas por pares.
+fn cod_avanco(p:&AvancoAtivo)->Option<Vec<u8>>{
+    let mut b=vec![];for x in [p.id,p.upro,p.ramo]{b.extend(x.to_le_bytes());}
+    b.extend(p.espessura.raio2_pm2().to_le_bytes());let a=p.avanco.checkpoint()?;
+    b.extend(a);Some(b)
+}
+fn dec_avanco(d:&[u8])->Option<AvancoAtivo>{
+    use super::ustr_encaminhamento::LeitorSinal;
+    let mut l=LeitorSinal::novo(d);let id=l.u64()?;let upro=l.u64()?;let ramo=l.u64()?;
+    let r=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
+    Some(AvancoAtivo{id,upro,ramo,espessura:Espessura::de_checkpoint(r)?,avanco:AvancoLocalGuardado::restaurar_checkpoint(d.get(40..)?)?})
+}
+impl MapaAvancosCandidato{
+    pub(crate) fn checkpoint(&self,agora:Instante,max:usize)->Option<Vec<u8>>{
+        if self.bloqueado||self.proxima_fronteira().is_some_and(|t|t<=agora)||self.ultimo_confirmado.is_some_and(|t|t>agora){return None;}
+        let(lado,limite)=self.prospectivo.parametros_checkpoint();
+        let mut b=b"V21MAP01".to_vec();b.extend(lado.to_le_bytes());b.extend(limite.to_le_bytes());b.extend(agora.femtossegundos().to_le_bytes());
+        match self.ultimo_confirmado{None=>b.push(0),Some(t)=>{b.push(1);b.extend(t.femtossegundos().to_le_bytes());}}
+        let put=|b:&mut Vec<u8>,p:&[u8]|->Option<()>{
+            if b.len().checked_add(8)?.checked_add(p.len())?>max{return None;}
+            b.extend((p.len()as u64).to_le_bytes());b.extend(p);Some(())
+        };
+        put(&mut b,&self.efetivo.checkpoint(max)?)?;
+        b.extend((self.ativos.len()as u64).to_le_bytes());for p in self.ativos.values(){put(&mut b,&cod_avanco(p)?)?;}
+        b.extend((self.historico.len()as u64).to_le_bytes());for p in self.historico.values(){b.extend(p.ate.femtossegundos().to_le_bytes());put(&mut b,&cod_avanco(&p.plano)?)?;}
+        b.extend((self.conflitos.len()as u64).to_le_bytes());
+        for p in self.conflitos.values(){
+            b.extend(p.a.to_le_bytes());b.extend(p.b.to_le_bytes());b.extend(p.instante.femtossegundos().to_le_bytes());
+            b.push(match p.tipo{TipoConflito::AContraBExistente=>0,TipoConflito::BContraAExistente=>1,TipoConflito::AmbasContraExistente=>2,TipoConflito::SimultaneoNovo=>3,TipoConflito::Indeterminado=>return None});
+            for x in [p.voxel.x,p.voxel.y,p.voxel.z]{b.extend(x.to_le_bytes());}
+        }
+        (b.len()<=max).then_some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],agora:Instante,max:usize,max_n:u64,max_caixas:u64,cfg:(i64,u64))->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MAP01"||(l.i64()?,l.u64()?)!=cfg||l.instante()?!=agora{return None;}
+        let ultimo=match l.u8()?{0=>None,1=>Some(l.instante()?),_=>return None};if ultimo.is_some_and(|t|t>agora){return None;}
+        let item=|l:&mut LeitorSinal<'_>|->Option<Vec<u8>>{let n=usize::try_from(l.u64()?).ok()?;Some(l.ler(n)?.to_vec())};
+        let mut m=Self::novo(cfg.0,cfg.1).ok()?;m.ultimo_confirmado=ultimo;
+        m.efetivo=MaterialUprosCandidato::restaurar_checkpoint(&item(&mut l)?,max,max_n,max_caixas,cfg)?;
+        let n=l.u64()?;if n>max_n{return None;}let mut ant=None;let mut ramos=BTreeSet::new();
+        for _ in 0..n{
+            let p=dec_avanco(&item(&mut l)?)?;
+            if ant.is_some_and(|x|p.id<=x)||p.avanco.inicio().ok()?>agora||p.avanco.fim().ok()?<=agora||!ramos.insert((p.upro,p.ramo))||m.efetivo.segmento_checkpoint(p.id).is_some(){return None;}
+            ant=Some(p.id);let c=p.planejado().ok()?.trecho.caixa_material().ok()?;
+            m.prospectivo.inserir_ou_atualizar(p.id,c).ok()?;m.ativos.insert(p.id,p);
+        }
+        let n=l.u64()?;if n>max_n||n!=m.efetivo.quantidade()as u64{return None;}let mut ant=None;
+        for _ in 0..n{let ate=l.instante()?;let p=dec_avanco(&item(&mut l)?)?;
+            if ant.is_some_and(|x|p.id<=x)||ultimo.is_none_or(|t|ate>t)||m.ativos.contains_key(&p.id)||p.segmento(ate).ok()??!=m.efetivo.segmento_checkpoint(p.id)?{return None;}
+            ant=Some(p.id);m.historico.insert(p.id,PrefixoHistorico{plano:p,ate});
+        }
+        let n=l.u64()?;if n>max_n{return None;}let mut ant=None;
+        for _ in 0..n{
+            let a=l.u64()?;let b=l.u64()?;let instante=l.instante()?;
+            let tipo=match l.u8()?{0=>TipoConflito::AContraBExistente,1=>TipoConflito::BContraAExistente,2=>TipoConflito::AmbasContraExistente,3=>TipoConflito::SimultaneoNovo,_=>return None};
+            let voxel=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);
+            if a>=b||ant.is_some_and(|x|(a,b)<=x)||instante<=agora||!m.ativos.contains_key(&a)||!m.ativos.contains_key(&b){return None;}ant=Some((a,b));m.conflitos.insert((a,b),ConflitoPrevisto{a,b,instante,tipo,voxel});
+        }
+        if !l.fim(){return None;}
+        // Independente da ordem serializada, reauditar os pares
+        // que podem se tocar, inclusive ausência de conflito salvo.
+        let mut prova=BTreeMap::new();let mut pares=0u64;
+        for (&id,a) in &m.ativos{
+            let c=a.planejado().ok()?.trecho.caixa_material().ok()?;
+            for j in m.prospectivo.consultar(c).ok()?{
+                if j<=id{continue;}let b=&m.ativos[&j];if a.upro==b.upro{continue;}
+                pares=pares.checked_add(1)?;if pares>max_n{return None;}
+                match primeiro_conflito(&a.avanco,&b.avanco,a.espessura,b.espessura,max_caixas).ok()?{
+                    ConflitoTempo::Primeiro{instante,voxel}=>{
+                        let tipo=tipo_conflito(&a.avanco,&b.avanco,instante,a.espessura,b.espessura,max_caixas).ok()?;
+                        if tipo==TipoConflito::Indeterminado||instante<=agora{return None;}
+                        prova.insert((id,j),ConflitoPrevisto{a:id,b:j,instante,tipo,voxel});
+                    },
+                    ConflitoTempo::Indeterminado{..}=>return None,_=>{}
+                }
+            }
+        }
+        if prova!=m.conflitos{return None;}Some(m)
+    }
+}
+#[cfg(test)]
+mod checkpoint_mapa{
+    use super::*;
+    use super::super::{upro_tempo::LimitesComprimento,upro_crescimento_tempo::FS_PM_BASAL};
+    const CFG:(i64,u64)=(25_000_000,1000);const L:usize=1<<20;
+    fn av(id:u64,a:Voxel,d:[i8;3],n:u64,epoca:Instante)->AvancoAtivo{
+        AvancoAtivo{id,upro:id,ramo:0,avanco:AvancoLocalGuardado::novo(a,DirecaoLocal::nova(d).unwrap(),n,epoca,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).unwrap(),espessura:Espessura::inicial()}
+    }
+    fn t(k:u128)->Instante{Instante::de_femtossegundos(k*FS_PM_BASAL)}
+    fn corte()->Instante{Instante::de_femtossegundos(3*FS_PM_BASAL/2)}
+    fn preparar()->MapaAvancosCandidato{
+        let mut m=MapaAvancosCandidato::novo(CFG.0,CFG.1).unwrap();
+        let c=av(3,Voxel::novo(0,10_000_000,0),[1,0,0],1,t(0));
+        let a=av(1,Voxel::novo(-2,0,0),[1,0,0],10,t(0));let b=av(2,Voxel::novo(2,0,0),[-1,0,0],10,t(0));
+        m.admitir_guardados(t(0),vec![c,b,a],100000).unwrap();assert_eq!(m.resolver_fronteira(t(1),100000).unwrap().len(),1);
+        assert_eq!(m.efetivo.quantidade(),1);assert_eq!(m.ativos.len(),2);assert_eq!(m.conflitos.len(),1);m
+    }
+    fn continuar(mut m:MapaAvancosCandidato)->Vec<u8>{
+        let mut tr=vec![];let z=Voxel::novo(0,0,0);
+        assert!(m.material_em(z,corte()).unwrap().is_empty());
+        let a=m.resolver_fronteira(t(2),100000).unwrap();assert_eq!(a.len(),2);assert!(a.iter().all(|x|x.impedido));
+        tr.extend(format!("{a:?}").into_bytes());
+        assert!(m.material_historico(z,t(2)).unwrap().is_empty());assert_eq!(m.efetivo.quantidade(),3);
+        tr.extend(m.checkpoint(t(2),L).unwrap());tr
+    }
+    #[test]
+    fn s479_checkpoint_mapa(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        let dec=|d:&[u8]|MapaAvancosCandidato::restaurar_checkpoint(d,corte(),L,100,100000,CFG);
+        if modo=="retomar"{let p=pasta.unwrap();let d=std::fs::read(p.join("agenda.bin")).unwrap();assert_eq!(continuar(dec(&d).unwrap()),std::fs::read(p.join("continuo.bin")).unwrap());println!("S479 mapa retomado, conflitos e histórico preservados");return;}
+        let a=preparar();let d=a.checkpoint(corte(),L).unwrap();let b=dec(&d).unwrap();
+        assert_eq!(b.checkpoint(corte(),L).unwrap(),d);
+        for n in 0..d.len(){assert!(dec(&d[..n]).is_none());}
+        let e=continuar(a);assert_eq!(continuar(b),e);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),d).unwrap();std::fs::write(p.join("continuo.bin"),e).unwrap();}
+        println!("S479 mapa ativo: história, matéria e conflito simultâneo sem ganhar por ID");
+    }
+}
