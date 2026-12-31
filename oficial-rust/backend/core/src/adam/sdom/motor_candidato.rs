@@ -120,6 +120,24 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
+/// S373: condição necessária, nunca suficiente, de acesso à
+/// superfície de uma futura soma Uint. Todo voxel material Ustr
+/// está a ≤25µm de seu centro (S103, não distância pelo território).
+/// A esfera Uint tem raio 7,5µm. As duas faces exteriores podem
+/// deslocar cada voxel corporal 1pm, e o alcance aceito é ≤2µm.
+/// Logo a desigualdade triangular dá um limite de 34.500.002pm.
+/// Usa a distância mínima até AABB externa da célula, NÃO
+/// presume que todo ponto da caixa pertença à célula.
+#[cfg(feature="certificacao-numerica")]
+fn pode_alcancar_soma_em_caixa(fonte:crate::Voxel,c:crate::espaco::influencia::Caixa)->bool{
+    use super::parametros::{USTR_CREATION_RADIUS_PM,UINT_DIAMETRO_PM};
+    let r=(USTR_CREATION_RADIUS_PM as u128)+(UINT_DIAMETRO_PM/2) as u128+RAIO_OPERACIONAL_PM+2;
+    let lo=c.min();let hi=c.max();
+    let d=[fonte.x.abs_diff(fonte.x.clamp(lo.x,hi.x)),fonte.y.abs_diff(fonte.y.clamp(lo.y,hi.y)),fonte.z.abs_diff(fonte.z.clamp(lo.z,hi.z))];
+    // Evitar overflow da soma para coordenadas extremas: se
+    // qualquer componente já ultrapassa o limite, prova completa.
+    d.iter().all(|&x|u128::from(x)<=r)&&d.into_iter().map(|x|u128::from(x).pow(2)).sum::<u128>()<=r*r
+}
 /// S371: prova consultável vinculada ao estado físico que a
 /// originou. O empréstimo impede avançar/mutar o motor enquanto
 /// o certificado for usado. Nenhuma chegada exata é publicada.
@@ -135,6 +153,38 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
 }
 #[cfg(feature="certificacao-numerica")]
 impl PrefixoRilCertificado<'_,'_>{
+    /// S373: crivo de alcance para auditoria da primeira célula
+    /// efetivamente elegível. O corpo receptor seria uma esfera
+    /// inicial de Uint, NÃO seus possíveis prolongamentos futuros.
+    /// Não consulta volume, não seleciona centro, não cria receptor,
+    /// não apaga pedidos excluídos DESTA caixa. Todos continuam no
+    /// inventário. Nem uma face emissora é presumida exposta.
+    pub(super) fn pedidos_possiveis_na_celula(&self,c:&super::ril_configuracao::ConfiguracaoRilCandidata)->Option<(usize,Vec<TerminalIntervalarPendente>)>{
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        use crate::adam::pcrt::grupos_locais::Localidade;
+        let Localidade::SomaUstr{voxel,..}=self.registro.local else{return None;};
+        let mut caixas=vec![];
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+            let f=c.campo(lado);
+            if f.localizar(voxel).ok()?==Some(self.registro.celula){
+                caixas.push(f.caixa_celula(self.registro.celula).ok()??);
+            }
+        }
+        if caixas.is_empty(){return None;}
+        let p=self.motor.ustrs.plano_regional()?;
+        let(mut excluidos,mut possiveis)=(0,vec![]);
+        for t in self.pedidos_nao_excluidos(){
+            let centro=p.material().snapshot().centro(t.fonte.ustr)?;
+            // Somente exclui se todo o corpo Ustr, toda possível
+            // face externa e toda possível esfera Uint são distantes.
+            // Não usa o território de influência como veículo.
+            if caixas.iter().any(|&caixa|pode_alcancar_soma_em_caixa(centro,caixa)){
+                possiveis.push(t);
+            }else{excluidos+=1;}
+        }
+        Some((excluidos,possiveis))
+    }
+
     /// S372: demanda elegível ainda sem prazo de procura validado.
     /// A consulta conserva as primeiras fontes físicas e TODAS
     /// as marcas do grupo sem transformar o limite em deadline.
@@ -1565,6 +1615,36 @@ mod tests{
         ustr_territorio_inicial::TerritorioInicialCandidato,ustr_lacuna::UstrPresente,
         ustr_ownership::RegraOwnership,uint_estado_candidato::{PropostaConstitutiva,ResultadoEstado},
         ustr_encaminhamento::Ida,integracao::Uint,parametros::*};
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s373_limite_material_externo_soma_sem_overflow(){
+        use crate::espaco::influencia::Caixa;
+        let r=super::super::parametros::USTR_CREATION_RADIUS_PM+super::super::parametros::UINT_DIAMETRO_PM/2+RAIO_OPERACIONAL_PM as i64+2;
+        let c=Caixa::nova(Voxel::novo(0,0,0),Voxel::novo(10,10,10)).unwrap();
+        assert!(pode_alcancar_soma_em_caixa(Voxel::novo(-r,0,0),c));
+        assert!(!pode_alcancar_soma_em_caixa(Voxel::novo(-r-1,0,0),c));
+        assert!(!pode_alcancar_soma_em_caixa(Voxel::novo(-r,11,10),c));
+        assert!(pode_alcancar_soma_em_caixa(Voxel::novo(r+10,2,5),c));
+        assert!(!pode_alcancar_soma_em_caixa(Voxel::novo(i64::MIN,i64::MAX,i64::MAX),c));
+        assert!(pode_alcancar_soma_em_caixa(Voxel::novo(0,0,0),c));
+        // Oráculo independente: distância mínima até cada ponto inteiro
+        // de uma caixa pequena, incluindo a faixa de fronteira de 1pm.
+        let mut n=0;
+        for i in [-r-1,-r,-r+1,0,r+9,r+10,r+11]{
+            for j in [-r-1,-r,0,10,r+10,r+11]{
+                for k in [-1,0,10,11]{
+                    let q=Voxel::novo(i,j,k);
+                    let mut existe=false;
+                    for x in 0..=10{for y in 0..=10{for z in 0..=10{
+                        let d=(i128::from(i)-x).pow(2)+(i128::from(j)-y).pow(2)+(i128::from(k)-z).pow(2);
+                        existe|=d<=i128::from(r).pow(2);
+                    }}}
+                    assert_eq!(pode_alcancar_soma_em_caixa(q,c),existe);n+=1;
+                }
+            }
+        }
+        println!("S373 {n} caixas/centros contra enumeração integral, igualdade e 1pm preservados");
+    }
     #[test]
     fn s229_motor_regional_real_cpro_crescimento_incidencia_mesma_agenda(){
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ril_configuracao::carregar_fixture,
@@ -2540,6 +2620,12 @@ mod tests{
                 n+=1;
             }
             assert_eq!(n,p.vivos+p.terminais_incertos);
+            let (fora,possiveis)=p.pedidos_possiveis_na_celula(c).expect("crivo só da célula elegível");
+            assert_eq!(fora+possiveis.len(),n as usize);
+            for q in &possiveis{assert_eq!(p.pedido(q.sinal,q.fonte),Some(*q));}
+            println!("S373 crivo de alcance na célula {:?}: {} fora mesmo considerando toda matéria Ustr, {} pedidos conservados para possível soma (não recepção)",p.registro.celula,fora,possiveis.len());
+            println!("S373 pedidos possivelmente locais: {:?}",possiveis.iter().take(20).map(|x|(x.sinal,x.fonte,x.tempo)).collect::<Vec<_>>());
+
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
         }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}
         assert_eq!(antes,(motor.instante(),motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>(),motor.terminais_intervalares.len()));
