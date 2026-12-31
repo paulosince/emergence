@@ -221,6 +221,37 @@ pub(crate) fn consultar_volume_uint_raio(mapa:&MapaFormasCandidato,centro:Voxel,
     }
     Ok(if pendentes.is_empty(){VolumeCandidato::LivreQuantoAsUstrsCandidatas}else{VolumeCandidato::Indeterminado{ustrs:pendentes}})
 }
+/// S439: prova suficiente de que o CORPO INTEIRO permanece
+/// separado de Ustrs estáticas para todo o segmento Bézier cúbico.
+/// O fecho convexo dos quatro controles contém o percurso; a
+/// caixa dos controles contém também os centros arredondados
+/// a voxel inteiro (as fronteiras da caixa são inteiras).
+/// A esfera envolvente contém cada esfera efetiva de raio <=
+/// raio_max; sua colisão NÃO prova colisão da curva verdadeira.
+/// Sem decidir o percurso, o relógio, a elasticidade ou a
+/// constituição. Pendência requer subdividir/verificar, nunca
+/// autoriza uma passagem. Certificado apenas da matéria Ustr.
+#[cfg(feature="certificacao-numerica")]
+pub(crate) fn varredura_uint_ustr(mapa:&MapaFormasCandidato,controles:[Voxel;4],raio_max:u64,max:u64)
+    ->Result<bool,ErroVolume>{
+    if raio_max==0||i128::from(raio_max)>RU{return Err(ErroVolume::Limite);}
+    let ps=controles.map(coords);
+    let a=std::array::from_fn::<_,3,_>(|i|ps.iter().map(|p|p[i]).min().unwrap());
+    let b=std::array::from_fn::<_,3,_>(|i|ps.iter().map(|p|p[i]).max().unwrap());
+    let mid=std::array::from_fn::<_,3,_>(|i|a[i]+(b[i]-a[i])/2);
+    let c=Voxel::novo(i64::try_from(mid[0]).map_err(|_|ErroVolume::Limite)?,i64::try_from(mid[1]).map_err(|_|ErroVolume::Limite)?,i64::try_from(mid[2]).map_err(|_|ErroVolume::Limite)?);
+    let d=std::array::from_fn::<_,3,_>(|i|(mid[i]-a[i]).max(b[i]-mid[i]));
+    // A prova opcional usa apenas a faixa segura do crivo S438.
+    // Se a envolvente ultrapassa o raio suportado, não decide.
+    let margem=RU-i128::from(raio_max);
+    if d.iter().any(|&x|x>margem){return Ok(false);}
+    let d2=dot(d,d);
+    let Some((_,sup))=crate::medidas::raiz_limites_escalada(d2 as u128,0)else{return Ok(false);};
+    let r=u128::from(raio_max).checked_add(sup).ok_or(ErroVolume::Limite)?;
+    if r>RU as u128{return Ok(false);}
+    Ok(consultar_volume_uint_raio(mapa,c,r as u64,max)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -250,6 +281,34 @@ mod tests{
         // disjunção da cápsula de RAIO BASE; a forma real pode estar livre.
         let (w,inc)=colisao_forma(&f,c).unwrap();
         assert!(w.is_none()&&inc);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s439_varredura_bezier_nao_e_teste_das_extremidades(){
+        let f=forma(Voxel::novo(0,0,0));let mapa=MapaFormasCandidato::novo(vec![(7,f)],25_000_000,1000).unwrap();
+        let a=Voxel::novo(10_000_000,-2_000_000,0);let b=Voxel::novo(10_000_000,2_000_000,0);
+        let c=Voxel::novo(10_000_000,0,0);
+        let r=500_000;
+        for p in [a,b]{assert_eq!(consultar_volume_uint_raio(&mapa,p,r,512).unwrap(),VolumeCandidato::LivreQuantoAsUstrsCandidatas);}
+        assert!(matches!(consultar_volume_uint_raio(&mapa,c,r,512).unwrap(),VolumeCandidato::ColisaoCertificada{..}));
+        assert!(!varredura_uint_ustr(&mapa,[a,a,b,b],r,512).unwrap());
+        // Percurso curvo livre, raios variando até 1µm. A
+        // prova não depende de amostra. O controle adicional
+        // coteja 257 centros por Bernstein racional arredondado.
+        let ps=[Voxel::novo(30_000_000,-1_000_000,0),Voxel::novo(31_000_000,-500_000,1_000_000),
+                Voxel::novo(31_000_000,500_000,-1_000_000),Voxel::novo(30_000_000,1_000_000,0)];
+        assert!(varredura_uint_ustr(&mapa,ps,1_000_000,512).unwrap());
+        for i in 0..=256i128{
+            let j=256-i;let w=[j*j*j,3*j*j*i,3*j*i*i,i*i*i];let den=256i128.pow(3);
+            let qs=ps.map(coords);let x=std::array::from_fn::<_,3,_>(|k|i64::try_from((0..4).map(|n|qs[n][k]*w[n]).sum::<i128>().div_euclid(den)).unwrap());
+            let r=500_000+u64::try_from(i*500_000/256).unwrap();
+            assert_eq!(consultar_volume_uint_raio(&mapa,Voxel::novo(x[0],x[1],x[2]),r,512).unwrap(),VolumeCandidato::LivreQuantoAsUstrsCandidatas);
+        }
+        // Envelope de curva grande ou de raio maduro móvel
+        // pode ser inconclusivo; isso jamais libera o caminho.
+        assert!(!varredura_uint_ustr(&mapa,ps,RU as u64,0).unwrap());
+        println!("S439 corpo Bézier inteiro certificado por envolvente, 257 centros de controle conferidos, extremos livres não bastam, sem simular movimento");
     }
 
     #[test]
