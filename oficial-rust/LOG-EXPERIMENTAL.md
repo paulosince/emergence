@@ -1657,3 +1657,7 @@ S430 enviado à validação: escala inteira 1/10^6 já usada pela confiança S22
 ### S432 — tentativa de refinamento da base temporal (31/12/26, 14h38 BRT)
 
 - [Actions 53005432487](https://github.com/paulosince/emergence/actions/runs/53005432487) foi **CANCELLED** por timeout de 30min. S411/S415 e S430 reproduzidos antes do refinamento; 17/17 idas resolvidas e janela física dependente vencida sem SPI, nenhuma Uint. Base6 intervalo [28800352914751956746,28800353024058566631]fs, pedido de orçamento500000 iniciou mas não concluiu. Nenhuma redução ou quantum novo demonstrado. Não arredondar; conforme regra aprovada, avaliar se a ordem materialmente relevante admite nascimento dependente preservado antes de forçar resolução numérica; caso haja efeito concorrente que possa mudar o resultado, resolver antes de executar.
+
+### 31/12/26 14h46 — questão física de nascimento (aberta)
+
+Paulo: “Você se lembra que uma Uint nova ‘sai’ da Ustr, né?” e “Como se uma desse à luz à outra”. Recuperada P02: nascimento junto à Ustr mediadora no volume livre mais próximo dentro da região de convergência, sem sobreposição ou direção privilegiada. A analogia explicita uma possível restrição adicional: trajetória de formação/brotamento progressivo desde a Ustr, distinta de mera colocação final. Perguntado se corpo cresce da superfície ou nasce já completo em contato; não presumir regra nem criar corpo enquanto esclarece. Ensaios geométricos são provas de volume final, não provas de processo de nascimento.
