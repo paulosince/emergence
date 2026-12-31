@@ -24,9 +24,11 @@ pub enum VolumeCandidato{
 pub enum ErroVolume{Forma(ErroForma),Limite}
 fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
 fn dot(a:[i128;3],b:[i128;3])->i128{a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
-fn uint_ocupa(c:Voxel,p:Voxel)->bool{
-    let d=delta(c,p);d.iter().all(|x|x.abs()<=RU)&&dot(d,d)<=RU*RU
+fn uint_ocupa_raio(c:Voxel,p:Voxel,ru:i128)->bool{
+    let d=delta(c,p);d.iter().all(|x|x.abs()<=ru)&&dot(d,d)<=ru*ru
 }
+#[cfg(test)]
+fn uint_ocupa(c:Voxel,p:Voxel)->bool{uint_ocupa_raio(c,p,RU)}
 fn vizinhanca(base:[i128;3])->impl Iterator<Item=Voxel>{
     (-1i128..=1).flat_map(move|x|(-1i128..=1).flat_map(move|y|(-1i128..=1).filter_map(move|z|{
         Some(Voxel::novo(i64::try_from(base[0]+x).ok()?,i64::try_from(base[1]+y).ok()?,i64::try_from(base[2]+z).ok()?))
@@ -48,23 +50,23 @@ fn segmento(w:[i128;3],n:[i128;3])->(i128,i128,i128){
     else if h>=nn{let d=std::array::from_fn::<_,3,_>(|i|w[i]-n[i]);(dot(d,d),1,nn)}
     else{(dot(w,w)*nn-h*h,nn,h)}
 }
-fn colisao_forma(f:&FormaUstr,c:Voxel)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
+fn colisao_forma_raio(f:&FormaUstr,c:Voxel,ru:i128)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
     let a=f.centro();let d=delta(a,c);
-    if d.iter().any(|x|x.abs()>AL+RU)||dot(d,d)>(AL+RU)*(AL+RU){return Ok((None,false));}
+    if d.iter().any(|x|x.abs()>AL+ru)||dot(d,d)>(AL+ru)*(AL+ru){return Ok((None,false));}
     let mut inc=false;
-    if dot(d,d)<=(RS+RU)*(RS+RU){
+    if dot(d,d)<=(RS+ru)*(RS+ru){
         // Ponto ponderado entre centros + pequena vizinhança, depois
         // pertença EXATA ao voxel de ambas as esferas. Não usar ponto
         // fracionário como célula material.
-        let base=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(d[i]*RS).div_euclid(RS+RU));
+        let base=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(d[i]*RS).div_euclid(RS+ru));
         for v in vizinhanca(base){
-            if uint_ocupa(c,v)&&classificar_soma(a,v)==OcupacaoCandidata::Dentro{return Ok((Some((ParteUstr::Soma,v)),false));}
+            if uint_ocupa_raio(c,v,ru)&&classificar_soma(a,v)==OcupacaoCandidata::Dentro{return Ok((Some((ParteUstr::Soma,v)),false));}
         }
         inc=true;
     }
     let w=d.map(|x|2*x);
     let ocupa=|p:&super::ustr_morfologia::Prolongamento,v:Voxel|->Result<bool,ErroVolume>{
-        if !uint_ocupa(c,v){return Ok(false);}
+        if !uint_ocupa_raio(c,v,ru){return Ok(false);}
         use super::ustr_ocupacao::{classificar_frusto,classificar_frusto_livre};
         let r=match p.extremidade{
             Extremidade::Livre{ponta}=>classificar_frusto_livre(a,ponta,v),
@@ -76,7 +78,7 @@ fn colisao_forma(f:&FormaUstr,c:Voxel)->Result<(Option<(ParteUstr,Voxel)>,bool),
     for p in f.prolongamentos(){
         let n=eixo(a,p.extremidade);let nn=dot(n,n);
         let (num,den,h)=segmento(w,n);
-        if num>4*(RU+RB)*(RU+RB)*den{continue;}
+        if num>4*(ru+RB)*(ru+RB)*den{continue;}
         // Mesmo testemunho axial anterior, mesmo classificador
         // da identidade relevante, sem recalcular 13 outros frustos.
         let base=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(n[i]*h).div_euclid(2*nn));
@@ -93,11 +95,11 @@ fn colisao_forma(f:&FormaUstr,c:Voxel)->Result<(Option<(ParteUstr,Voxel)>,bool),
     for (p,base) in radiais{
         let d=std::array::from_fn::<_,3,_>(|i|cc[i]-base[i]);
         let d2=dot(d,d);
-        if d2>RU*RU{
+        if d2>ru*ru{
             if let Some((_,sup))=crate::medidas::raiz_limites_escalada(d2 as u128,0){
                 if let Ok(sup)=i128::try_from(sup){
                     if sup>0{
-                        let q=std::array::from_fn::<_,3,_>(|i|cc[i]-(d[i]*RU)/sup);
+                        let q=std::array::from_fn::<_,3,_>(|i|cc[i]-(d[i]*ru)/sup);
                         for v in vizinhanca(q){
                             if ocupa(p,v)?{return Ok((Some((ParteUstr::Prolongamento(p.id),v)),false));}
                         }
@@ -107,6 +109,9 @@ fn colisao_forma(f:&FormaUstr,c:Voxel)->Result<(Option<(ParteUstr,Voxel)>,bool),
         }
     }
     Ok((None,inc))
+}
+fn colisao_forma(f:&FormaUstr,c:Voxel)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
+    colisao_forma_raio(f,c,RU)
 }
 /// Verificar todas as formas presentes no mapa candidato. O retorno livre
 /// é relativo APENAS às Ustrs incluídas; outros Uints, Upros, fronteiras
@@ -125,16 +130,16 @@ pub fn consultar_volume_uint(mapa:&MapaFormasCandidato,centro:Voxel)->Result<Vol
 //// S426: refina uma interseção incerta DEPOIS do predicado
 /// conservador S120. A mesma esfera e o mesmo frusto de voxel
 /// inteiro: nada nasce por esse teste, orçamento não libera volume.
-fn caixa_fora_uint(c:Voxel,l:Voxel,h:Voxel)->bool{
+fn caixa_fora_uint(c:Voxel,l:Voxel,h:Voxel,ru:i128)->bool{
     let d=delta(c,Voxel::novo(c.x.clamp(l.x,h.x),c.y.clamp(l.y,h.y),c.z.clamp(l.z,h.z)));
-    d.iter().any(|x|x.abs()>RU)||dot(d,d)>RU*RU
+    d.iter().any(|x|x.abs()>ru)||dot(d,d)>ru*ru
 }
-fn refino_intersecao<F,G>(c:Voxel,a:Voxel,raio:i128,mut fora:F,mut classificar:G,max:u64)
+fn refino_intersecao<F,G>(c:Voxel,a:Voxel,raio:i128,ru:i128,mut fora:F,mut classificar:G,max:u64)
     ->Result<(Option<Voxel>,bool),ErroVolume>
 where F:FnMut(Voxel,Voxel)->bool,G:FnMut(Voxel)->Result<OcupacaoCandidata,ErroVolume>{
     let aa=coords(a);let cc=coords(c);
-    let lo=std::array::from_fn::<_,3,_>(|i|(aa[i]-raio).max(cc[i]-RU).max(i128::from(i64::MIN)));
-    let hi=std::array::from_fn::<_,3,_>(|i|(aa[i]+raio).min(cc[i]+RU).min(i128::from(i64::MAX)));
+    let lo=std::array::from_fn::<_,3,_>(|i|(aa[i]-raio).max(cc[i]-ru).max(i128::from(i64::MIN)));
+    let hi=std::array::from_fn::<_,3,_>(|i|(aa[i]+raio).min(cc[i]+ru).min(i128::from(i64::MAX)));
     if (0..3).any(|i|lo[i]>hi[i]){return Ok((None,false));}
     let p=|q:[i128;3]|->Result<Voxel,ErroVolume>{Ok(Voxel::novo(
         i64::try_from(q[0]).map_err(|_|ErroVolume::Limite)?,
@@ -143,10 +148,10 @@ where F:FnMut(Voxel,Voxel)->bool,G:FnMut(Voxel)->Result<OcupacaoCandidata,ErroVo
     let mut fila=vec![(lo,hi)];let mut caixas=0;let mut inc=false;
     while let Some((l,h))=fila.pop(){
         if caixas>=max{return Ok((None,true));}caixas+=1;
-        if caixa_fora_uint(c,p(l)?,p(h)?)||fora(p(l)?,p(h)?){continue;}
+        if caixa_fora_uint(c,p(l)?,p(h)?,ru)||fora(p(l)?,p(h)?){continue;}
         let m=std::array::from_fn::<_,3,_>(|i|l[i]+(h[i]-l[i])/2);
         let q=p(m)?;
-        if uint_ocupa(c,q){
+        if uint_ocupa_raio(c,q,ru){
             match classificar(q)?{
                 OcupacaoCandidata::Dentro=>return Ok((Some(q),false)),
                 OcupacaoCandidata::Indeterminado if l==h=>inc=true,
@@ -160,19 +165,19 @@ where F:FnMut(Voxel,Voxel)->bool,G:FnMut(Voxel)->Result<OcupacaoCandidata,ErroVo
     }
     Ok((None,inc))
 }
-fn colisao_forma_refinada(f:&FormaUstr,c:Voxel,max:u64)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
+fn colisao_forma_refinada_raio(f:&FormaUstr,c:Voxel,ru:i128,max:u64)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
     use super::ustr_ocupacao::{caixa_fora_soma,caixa_fora_frusto,classificar_frusto,classificar_frusto_livre};
-    let (w,inc)=colisao_forma(f,c)?;
+    let (w,inc)=colisao_forma_raio(f,c,ru)?;
     if w.is_some()||!inc||max==0{return Ok((w,inc));}
     let a=f.centro();
-    let (w,mut pendente)=refino_intersecao(c,a,RS,|l,h|caixa_fora_soma(a,l,h),|q|Ok(classificar_soma(a,q)),max)?;
+    let (w,mut pendente)=refino_intersecao(c,a,RS,ru,|l,h|caixa_fora_soma(a,l,h),|q|Ok(classificar_soma(a,q)),max)?;
     if let Some(w)=w{return Ok((Some((ParteUstr::Soma,w)),false));}
     // Cápsula externa é filtro barato e seguro já usado em S120.
     let t=delta(a,c).map(|v|2*v);
     for p in f.prolongamentos(){
         let n=eixo(a,p.extremidade);let (num,den,_)=segmento(t,n);
-        if num>4*(RU+RB)*(RU+RB)*den{continue;}
-        let (w,inc)=refino_intersecao(c,a,AL,|l,h|caixa_fora_frusto(a,n,l,h),|q|{
+        if num>4*(ru+RB)*(ru+RB)*den{continue;}
+        let (w,inc)=refino_intersecao(c,a,AL,ru,|l,h|caixa_fora_frusto(a,n,l,h),|q|{
             match p.extremidade{
                 Extremidade::Livre{ponta}=>classificar_frusto_livre(a,ponta,q),
                 Extremidade::ContatoCandidato{vizinho}=>classificar_frusto(a,vizinho,q,USTR_FRONTEIRA_INICIAL)
@@ -182,6 +187,9 @@ fn colisao_forma_refinada(f:&FormaUstr,c:Voxel,max:u64)->Result<(Option<(ParteUs
         pendente|=inc;
     }
     Ok((None,pendente))
+}
+fn colisao_forma_refinada(f:&FormaUstr,c:Voxel,max:u64)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
+    colisao_forma_refinada_raio(f,c,RU,max)
 }
 /// Candidato de refinamento; só transforma Indeterminado em
 /// resultado decidido se houver prova material. Não integrado
@@ -197,6 +205,22 @@ pub(crate) fn consultar_volume_uint_refinado(mapa:&MapaFormasCandidato,centro:Vo
     Ok(if pendentes.is_empty(){VolumeCandidato::LivreQuantoAsUstrsCandidatas}else{VolumeCandidato::Indeterminado{ustrs:pendentes}})
 }
 
+/// S438: ler esfera de raio variável contra as mesmas formas
+/// Ustr. Não criar matéria, mover, nem autorizar crescimento.
+/// A escala é pm e a esfera madura preserva a regra de 15µm.
+/// Raio inválido não vira volume livre.
+pub(crate) fn consultar_volume_uint_raio(mapa:&MapaFormasCandidato,centro:Voxel,raio_pm:u64,max:u64)->Result<VolumeCandidato,ErroVolume>{
+    let ru=i128::from(raio_pm);
+    if ru==0||ru>RU{return Err(ErroVolume::Limite);}
+    let mut pendentes=vec![];
+    for id in mapa.ids(){
+        let f=mapa.forma(id).ok_or(ErroVolume::Limite)?;
+        let (col,inc)=colisao_forma_refinada_raio(f,centro,ru,max)?;
+        if let Some((parte,voxel))=col{return Ok(VolumeCandidato::ColisaoCertificada{ustr:id,parte,voxel});}
+        if inc{pendentes.push(id);}
+    }
+    Ok(if pendentes.is_empty(){VolumeCandidato::LivreQuantoAsUstrsCandidatas}else{VolumeCandidato::Indeterminado{ustrs:pendentes}})
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -226,6 +250,34 @@ mod tests{
         // disjunção da cápsula de RAIO BASE; a forma real pode estar livre.
         let (w,inc)=colisao_forma(&f,c).unwrap();
         assert!(w.is_none()&&inc);
+    }
+
+    #[test]
+    fn s438_raio_variavel_do_corpo_sem_criar_materia(){
+        let f=forma(Voxel::novo(0,0,0));let mapa=MapaFormasCandidato::novo(vec![(7,f.clone())],25_000_000,1000).unwrap();
+        let mut n=0;
+        for x in [0,4_000_000,4_500_000,5_000_000,10_000_000,20_000_000,28_600_000]{
+            for y in [0,200_000,500_000,1_000_000,2_000_000,7_600_000]{
+                let c=Voxel::novo(x,y,0);
+                for raio in [500_000u64,1_000_000,3_000_000,RU as u64]{
+                    let v=consultar_volume_uint_raio(&mapa,c,raio,512).unwrap();
+                    if raio==RU as u64{assert_eq!(v,consultar_volume_uint_refinado(&mapa,c,512).unwrap());}
+                    if let VolumeCandidato::ColisaoCertificada{parte,voxel,..}=v{
+                        assert!(uint_ocupa_raio(c,voxel,i128::from(raio)));
+                        let (ss,ps)=f.material(voxel,USTR_FRONTEIRA_INICIAL).unwrap();
+                        assert!(match parte{ParteUstr::Soma=>ss==OcupacaoCandidata::Dentro,
+                            ParteUstr::Prolongamento(id)=>ps.contains(&(id,OcupacaoCandidata::Dentro))});
+                    }
+                    n+=1;
+                }
+            }
+        }
+        let c=Voxel::novo(10_000_000,2_000_000,0);
+        assert_eq!(consultar_volume_uint_raio(&mapa,c,500_000,512).unwrap(),VolumeCandidato::LivreQuantoAsUstrsCandidatas);
+        assert!(matches!(consultar_volume_uint_raio(&mapa,c,RU as u64,512).unwrap(),VolumeCandidato::ColisaoCertificada{..}));
+        assert_eq!(consultar_volume_uint_raio(&mapa,c,0,512),Err(ErroVolume::Limite));
+        assert_eq!(consultar_volume_uint_raio(&mapa,c,RU as u64+1,512),Err(ErroVolume::Limite));
+        println!("S438 {n} consultas de raios variáveis, raio maduro reproduz decisão e testemunha, todos conflitos conferidos no material original; semente não é esfera pronta");
     }
 
     #[test]
