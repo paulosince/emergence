@@ -768,6 +768,58 @@ impl RelogioBrotoCandidato{
     }
 }
 
+
+/// S473: retirar na superfície da mãe, por coluna, a
+/// MESMA quantidade de voxels que a camada da filha ocupa.
+/// A mãe não perde uma esfera interna. Cada coluna afetada
+/// conserva o intervalo do centro x=0 para o lado oposto.
+/// Isto é uma hipótese de deformação/ocupação, não trajetória
+/// microscópica das partículas nem autorização de revezamento.
+struct BrotoRetiradaSuperficial{
+    mae:Voxel,rm:i128,centro:Voxel,rs:i128,raiz:Voxel,eixo:usize,sg:i128,doador:Voxel,
+}
+impl BrotoRetiradaSuperficial{
+    fn proj(&self,p:Voxel)->[i128;3]{let a=delta(self.mae,p);[a[self.eixo]*self.sg,a[(self.eixo+1)%3],a[(self.eixo+2)%3]]}
+    fn raiz_i(n:i128)->i128{let k=crate::medidas::raiz_inteira_teto(n as u128)as i128;if k*k>n{k-1}else{k}}
+    fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face:Voxel,doador:Voxel,eixo:usize)->Option<Self>{
+        if eixo>=3||rs==0||rs>=rm||rm>RS as u64||!esfera_inteira(mae,face,rm)||!esfera_inteira(centro,raiz,rs)||!esferas_disjuntas_certificadas(mae,rm,centro,rs,300000).ok()?{return None;}
+        crate::adam::pcrt::dispersao::FaceMaterial::nova(face,raiz).ok()?;
+        let sg=delta(mae,centro)[eixo].signum();if sg==0{return None;}
+        let s=Self{mae,rm:i128::from(rm),centro,rs:i128::from(rs),raiz,eixo,sg,doador};
+        let d=s.proj(doador);
+        // Para toda coluna do quadrado transversal da semente
+        // há pelo menos 2r+1 voxels no semieixo antes de x=0.
+        // Nenhuma camada pode retirar mais que isso.
+        let a=s.rm*s.rm-(d[1].abs()+s.rs).pow(2)-(d[2].abs()+s.rs).pow(2);
+        if a<0||Self::raiz_i(a)<2*s.rs+1{return None;}
+        // Região de retirada fica no semiespaço oposto;
+        // verificar a face inicial não pertence a ele.
+        if s.proj(face)[0]<0{return None;}
+        Some(s)
+    }
+    fn conta_coluna_filha(&self,y:i128,z:i128,passo:u128)->i128{
+        let c=self.proj(self.centro);let r=self.proj(self.raiz);
+        let h=self.rs*self.rs-(y-c[1]).pow(2)-(z-c[2]).pow(2);
+        if h<0{return 0;}
+        let p=passo.min(i128::MAX as u128)as i128;
+        let Some(k)=p.checked_sub((y-r[1]).abs()).and_then(|p|p.checked_sub((z-r[2]).abs()))else{return 0;};
+        if k<0{return 0;}
+        let h=Self::raiz_i(h);let lo=(c[0]-h).max(r[0].saturating_sub(k));let hi=(c[0]+h).min(r[0].saturating_add(k));(hi-lo+1).max(0)
+    }
+    fn propriedade(&self,p:Voxel,passo:Option<u128>)->PropriedadeSemente{
+        let [x,y,z]=self.proj(p);let c=self.proj(self.centro);let d=self.proj(self.doador);
+        if let Some(k)=passo{
+            if esfera_inteira(self.centro,p,self.rs as u64)&&crate::medidas::DistanciaEntreVoxels::medir(self.raiz,p).is_some_and(|d|d.ortogonal_pm()<=k){return PropriedadeSemente::Semente;}
+            if x<0&&esfera_inteira(self.mae,p,self.rm as u64){
+                let h=Self::raiz_i(self.rm*self.rm-y*y-z*z);
+                let n=self.conta_coluna_filha(y-d[1]+c[1],z-d[2]+c[2],k);
+                if x< -h+n{return PropriedadeSemente::Exterior;}
+            }
+        }
+        if esfera_inteira(self.mae,p,self.rm as u64){PropriedadeSemente::Materna}else{PropriedadeSemente::Exterior}
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -844,6 +896,41 @@ mod tests{
     }
 
 
+    #[test]
+    fn s473_retirada_surface_conserva_conexao(){
+        use std::collections::{BTreeSet,VecDeque};
+        let o=Voxel::novo(0,0,0);let mut controles=0;
+        let conexo=|set:&BTreeSet<(i64,i64,i64)>|{
+            let Some(&a)=set.iter().next()else{return true;};let mut seen=BTreeSet::from([a]);let mut q=VecDeque::from([a]);
+            while let Some((x,y,z))=q.pop_front(){for(a,b,c)in[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]{
+                let p=(x+a,y+b,z+c);if set.contains(&p)&&seen.insert(p){q.push_back(p);}
+            }}seen.len()==set.len()
+        };
+        for rs in 1..=4i64{
+            let rm=8*rs;let p=Voxel::novo(rm+rs+1,0,0);let f=Voxel::novo(rm,0,0);let r=Voxel::novo(rm+1,0,0);
+            for dy in [0,rm/2,-rm/2]{
+                let d=Voxel::novo(-rm+rs,dy,0);let b=BrotoRetiradaSuperficial::nova(o,rm as u64,p,rs as u64,r,f,d,0).unwrap();
+                for k in 0..=4*rs{
+                    let(mut orig,mut m,mut filho)=(0usize,BTreeSet::new(),BTreeSet::new());
+                    for x in -rm..=rm+2*rs+1{for y in -rm..=rm{for z in -rm..=rm{
+                        let q=Voxel::novo(x,y,z);orig+=usize::from(esfera_inteira(o,q,rm as u64));
+                        match b.propriedade(q,Some(k as u128)){PropriedadeSemente::Materna=>{m.insert((x,y,z));},PropriedadeSemente::Semente=>{filho.insert((x,y,z));},_=>{}}
+                    }}}
+                    assert_eq!(orig,m.len()+filho.len());assert!(m.is_disjoint(&filho)&&conexo(&m)&&conexo(&filho));
+                    assert!(m.contains(&(rm,0,0))&&filho.contains(&(rm+1,0,0)));
+                    for &(x,y,z) in &m{if x<0{assert!(m.contains(&(x+1,y,z)));}else if x>0{assert!(m.contains(&(x-1,y,z)));}}
+                    controles+=1;
+                }
+            }
+        }
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        let p=Voxel::novo(k-1,k,0);let(f,r)=testemunhar_face_broto_refinada(o,4_000_000,p,500_000,300000).unwrap().unwrap();
+        let d=Voxel::novo(-2_474_873,-2_474_873,0);
+        let b=BrotoRetiradaSuperficial::nova(o,4_000_000,p,500_000,r,f,d,0).unwrap();
+        assert_eq!(b.propriedade(r,Some(0)),PropriedadeSemente::Semente);assert_eq!(b.propriedade(f,Some(0)),PropriedadeSemente::Materna);
+        assert_eq!(b.propriedade(r,None),PropriedadeSemente::Exterior);
+        println!("S473 {controles} controles: retirada sempre da superfície, contagem e conectividade preservadas; candidato não é fluxo real");
+    }
     #[test]
     fn s472_relogio_broto_camadas_exatas(){
         let o=Voxel::novo(0,0,0);let mut n=0u64;
