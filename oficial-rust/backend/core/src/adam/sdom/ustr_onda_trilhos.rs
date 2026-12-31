@@ -108,14 +108,26 @@ impl OndaDependenteCandidata{
     /// não é escolhida. Nenhum filho pode alcançar o prefixo.
     /// Não consumir qualquer evento nesta consulta.
     pub(super) fn prefixo_somas_separadas(&self,p:&PlanoRegionalCandidato)->Result<Option<(Vec<EventoDependente<EfeitoDependente>>,Instante)>,ErroOndaDependente>{
+        self.prefixo_chaves_separadas(p,false)
+    }
+    /// S366: efeitos de sinais diferentes no mesmo soma
+    /// são independentes apenas se o consumidor demonstrar
+    /// a inelegibilidade de TODAS as chegadas desse soma.
+    pub(super) fn prefixo_chaves_separadas(&self,p:&PlanoRegionalCandidato,mesma_ustr:bool)->Result<Option<(Vec<EventoDependente<EfeitoDependente>>,Instante)>,ErroOndaDependente>{
         let l=self.agenda.prefixo_sobreposto().map_err(ErroOndaDependente::Agenda)?;
         if l.is_empty(){return Ok(None);}
         let mut teto=Instante::ZERO;
         for e in &l{teto=teto.max(self.agenda.limites(e.tempo).map_err(ErroOndaDependente::Agenda)?.maximo);}
-        let mut us=std::collections::BTreeSet::new();
+        let mut us=std::collections::BTreeSet::new();let mut chaves=std::collections::BTreeSet::new();
         for e in &l{
             let EfeitoOnda::Soma(u)=e.efeito.efeito else{continue;};
-            if !us.insert(u)||self.vistos.contains_key(&(e.efeito.sinal,u)){return Ok(None);}
+            if !mesma_ustr&&!us.insert(u){return Ok(None);}
+            if let Some(&v)=self.vistos.get(&(e.efeito.sinal,u)){
+                use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+                if mesma_ustr&&matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){continue;}
+                return Ok(None);
+            }
+            if !chaves.insert((e.efeito.sinal,u)){return Ok(None);}
             for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
                 let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
                 let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
@@ -157,10 +169,11 @@ impl OndaDependenteCandidata{
         };
         self.passo_lote(p,lote,false)
     }
+    pub(super) fn visita_confirmada(&self,sinal:Sinal,ustr:u64)->bool{self.vistos.contains_key(&(sinal,ustr))}
     /// S365: o Motor já provou que cada soma do componente
     /// é constitutivamente inelegível neste prefixo.
     pub(super) fn passo_prefixo_separado(&mut self,p:&PlanoRegionalCandidato,lote:&[EventoDependente<EfeitoDependente>])->Result<PassoDependente,ErroOndaDependente>{
-        if !matches!(self.prefixo_somas_separadas(p)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
+        if !matches!(self.prefixo_chaves_separadas(p,true)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
         self.passo_lote(p,lote.to_vec(),true)
     }
     fn passo_lote(&mut self,p:&PlanoRegionalCandidato,lote:Vec<EventoDependente<EfeitoDependente>>,indep:bool)->Result<PassoDependente,ErroOndaDependente>{

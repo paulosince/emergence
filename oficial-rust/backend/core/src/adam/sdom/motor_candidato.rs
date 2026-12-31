@@ -770,17 +770,26 @@ impl<'a> MotorCandidato<'a>{
         let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if matches!(o.proximo().map_err(ErroMotor::OndaIntervalar)?,ProximoDependente::Refinar(_)){
-            if let Some((l,teto))=o.prefixo_somas_separadas(p).map_err(ErroMotor::OndaIntervalar)?{
+            if let Some((l,teto))=o.prefixo_chaves_separadas(p,true).map_err(ErroMotor::OndaIntervalar)?{
                 if self.agenda.proximo().is_some_and(|t|t<=teto){return Err(ErroMotor::RefinoIntervalarPendente);}
+                // Reunir TODAS as visitas novas da mesma estação,
+                // não provar cada uma isolada das demais.
+                let mut novas=BTreeMap::<u64,Vec<_>>::new();let mut duplicatas=0;
                 for e in &l{
                     let EfeitoOnda::Soma(ustr)=e.efeito.efeito else{continue;};
+                    if o.visita_confirmada(e.efeito.sinal,ustr){duplicatas+=1;continue;}
                     let d=self.sinais.dados(e.efeito.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
-                    let centro=p.material().snapshot().centro(ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-                    let mut ms=self.registros_intervalares_estacao.get(&ustr).map(|v|v.iter().map(|x|(x.marca,x.tempo)).collect::<Vec<_>>()).unwrap_or_default();
                     let chegou=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
-                    ms.push((MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou},e.tempo));
-                    if !self.grupo_ril_inelegivel(centro,&ms,e.tempo,c,esc)?{return Err(ErroMotor::DispersaoPendente);}
+                    novas.entry(ustr).or_default().push((MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou},e.tempo));
                 }
+                for (ustr,ns) in &novas{
+                    let centro=p.material().snapshot().centro(*ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                    let mut ms=self.registros_intervalares_estacao.get(ustr).map(|v|v.iter().map(|x|(x.marca,x.tempo)).collect::<Vec<_>>()).unwrap_or_default();
+                    ms.extend_from_slice(ns);
+                    for (_,t) in ns{if !self.grupo_ril_inelegivel(centro,&ms,*t,c,esc)?{return Err(ErroMotor::DispersaoPendente);}}
+                    if ns.len()>1{println!("S366 {} sinais novos no mesmo soma {}, inelegíveis mesmo sem ordem global",ns.len(),ustr);}
+                }
+                if duplicatas>0{println!("S366 {duplicatas} visitas redundantes com precedência já provada");}
                 println!("S365 componente demonstrado inelegível: {} efeitos, teto={:?}",l.len(),teto);
                 return self.processar_lote_intervalar_impl(true,true);
             }
@@ -796,7 +805,7 @@ impl<'a> MotorCandidato<'a>{
             ProximoDependente::Vazia=>return Ok(None),
             ProximoDependente::Refinar(_) if somas_inelegiveis=>{
                 let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-                let Some((l,_))=o.prefixo_somas_separadas(p).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
+                let Some((l,_))=o.prefixo_chaves_separadas(p,true).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
                 (l,true)
             },
             ProximoDependente::Refinar(_) if reter_terminais=>{
@@ -2137,6 +2146,17 @@ mod tests{
                                 if std::env::var_os("V21_REVEZAMENTO_SO_TRILHOS").is_some()&&m.ustr!=234232{
                                     println!("S287 SEGUNDA Ustr REAL via trilho: {:?}; pedidos sem receptor representacional preservados={}",m,motor.terminais_sem_receptor_representacional.len());return;
                                 }
+                                if std::env::var_os("V21_PREFIXO_RIL_INELEGIVEL").is_some(){
+                                    let (c,_)=contexto.as_ref().unwrap();
+                                    use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+                                    if [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().all(|&lado|c.campo(lado).localizar(m.centro).unwrap().is_none()){
+                                        // Não declarar um grupo local ordenado
+                                        // quando só se provou inelegibilidade
+                                        // espacial. A marca segue intacta.
+                                        continue;
+                                    }
+                                    println!("S366 marca NO campo RIL, Ustr={} centro={:?}",m.ustr,m.centro);
+                                }
                                 match motor.grupos_intervalares_estacao(m.ustr,m.tempo,BordaJanelaFonte::AteLimite).unwrap(){
                                     GruposCorrelacionados::Provados(gs)=>{
                                         for g in &gs{
@@ -2245,7 +2265,7 @@ mod tests{
                 Ok(None)=>break,
             }
         }
-        println!("S278 prefixo interrompido, exatos={} estações={} grupos_de_uma_origem={} SPPs admitidos={} ainda pendentes={} sem Uint",exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len());
+        println!("S278 prefixo interrompido, exatos={} estações={} grupos_observados={} SPPs admitidos={} ainda pendentes={} terminais_retidos={} sem Uint",exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len(),motor.terminais_intervalares.len());
     }
 
     /// S273: três SPPs reais, prova breve de TODOS receptores
