@@ -1429,8 +1429,8 @@ mod checkpoint_ramo{
     fn get_o(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<OrigemTransdutiva>{
         let utrd=match l.u8()?{0=>UtrdAuditiva::Esquerda,1=>UtrdAuditiva::Direita,_=>return None};let faixa=l.u8()?;let ponto=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);let o=OrigemTransdutiva{utrd,faixa,ponto};c.consultar(o).ok()?;Some(o)
     }
-    fn put_i(b:&mut Vec<u8>,a:IncidenciaCpro){put_o(b,a.origem);b.extend(a.ordinal.to_le_bytes());b.extend(a.fonte.femtossegundos().to_le_bytes());b.extend(a.magnitude.to_le_bytes());}
-    fn get_i(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<IncidenciaCpro>{
+    pub(super) fn put_i(b:&mut Vec<u8>,a:IncidenciaCpro){put_o(b,a.origem);b.extend(a.ordinal.to_le_bytes());b.extend(a.fonte.femtossegundos().to_le_bytes());b.extend(a.magnitude.to_le_bytes());}
+    pub(super) fn get_i(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<IncidenciaCpro>{
         let i=IncidenciaCpro{origem:get_o(l,c)?,ordinal:l.u64()?,fonte:l.instante()?,magnitude:l.u64()?};(i.magnitude!=0).then_some(i)
     }
     fn put_dir(b:&mut Vec<u8>,d:DirecaoLocal){for x in d.componentes(){b.push(x as u8);}}
@@ -1492,5 +1492,95 @@ mod checkpoint_ramo{
         assert!(decodificar(&b,c,1<<20,100,56,7).is_none());
         for n in 0..b.len(){assert!(decodificar(&b[..n],c,1<<20,100,55,7).is_none());}
         println!("S485 ramo e incidências em trânsito: chave de sorteio, relógios, comprimentos e previsões intactos");
+    }
+}
+
+#[cfg(feature="certificacao-numerica")]
+mod checkpoint_regional{
+    use super::*;
+    use super::super::{ustr_encaminhamento::LeitorSinal,upro_peca_universo::{PecaUniverso,PecaInterrompida,PecaFracionaria},upro_tateamento::{Tateador,Sonda}};
+    use crate::adam::transducao::origens_fisicas::CatalogoRaizesCandidato;
+    fn num(b:&mut Vec<u8>,n:u64){b.extend(n.to_le_bytes());}
+    fn tempo(b:&mut Vec<u8>,t:Instante){b.extend(t.femtossegundos().to_le_bytes());}
+    fn blob(b:&mut Vec<u8>,v:Vec<u8>,max:usize)->Option<()>{if b.len().checked_add(8)?.checked_add(v.len())?>max{return None;}num(b,v.len()as u64);b.extend(v);Some(())}
+    fn ler_blob<'a>(l:&mut LeitorSinal<'a>,max:usize)->Option<&'a[u8]>{let n=usize::try_from(l.u64()?).ok()?;if n>max{return None;}l.ler(n)}
+    fn quant(l:&mut LeitorSinal<'_>,max:u64)->Option<u64>{let n=l.u64()?;(n<=max).then_some(n)}
+    fn booleano(l:&mut LeitorSinal<'_>)->Option<bool>{match l.u8()?{0=>Some(false),1=>Some(true),_=>None}}
+    impl CrescimentoRegionalCandidato{
+        /// Snapshot somente em fronteira fechada da agenda. Nenhuma
+        /// nova decisão de crescimento, sorteio ou liberação ao ler.
+        pub(crate) fn checkpoint(&self,agora:Instante,max:usize)->Option<Vec<u8>>{
+            let mut b=b"V21REG01".to_vec();tempo(&mut b,agora);num(&mut b,self.semente);num(&mut b,self.proximo_id);
+            b.push(u8::from(self.modo_curva));b.push(u8::from(self.imobilidade_curva_ativa));
+            blob(&mut b,self.mapa.checkpoint(agora,max)?,max)?;
+            num(&mut b,self.ramos.len()as u64);
+            for (&k,r) in &self.ramos{num(&mut b,k);blob(&mut b,checkpoint_ramo::codificar(r,max)?,max)?;}
+            macro_rules! mapa_peca{($m:expr)=>{num(&mut b,$m.len()as u64);for (&k,v) in $m{num(&mut b,k);blob(&mut b,v.checkpoint(max)?,max)?;}}}
+            macro_rules! lista_peca{($m:expr)=>{num(&mut b,$m.len()as u64);for v in $m{blob(&mut b,v.checkpoint(max)?,max)?;}}}
+            mapa_peca!(&self.curva_ativa);lista_peca!(&self.curvas);lista_peca!(&self.interrompidas);
+            mapa_peca!(&self.fracionarias_ativas);lista_peca!(&self.fracionarias);
+            num(&mut b,self.bases_fracionarias.len()as u64);for (&k,v) in &self.bases_fracionarias{num(&mut b,k);for a in v{num(&mut b,*a);}}
+            num(&mut b,self.tateador.len()as u64);for (&k,v) in &self.tateador{num(&mut b,k);blob(&mut b,v.checkpoint(),max)?;}
+            num(&mut b,self.sonda_ativa.len()as u64);for (&k,v) in &self.sonda_ativa{num(&mut b,k);num(&mut b,v.grau);match v.lado{None=>b.push(0),Some(x)=>{b.push(1);num(&mut b,x);}}}
+            num(&mut b,self.previsoes_curvas.len()as u64);
+            for v in self.previsoes_curvas.values(){num(&mut b,v.upro);num(&mut b,v.peca);checkpoint_ramo::put_i(&mut b,v.incidencia);tempo(&mut b,v.instante);tempo(&mut b,v.pose_em);b.extend(v.elapsed.to_le_bytes());}
+            num(&mut b,self.imoveis_curvos.len()as u64);for (&k,&(id,t)) in &self.imoveis_curvos{num(&mut b,k);num(&mut b,id);tempo(&mut b,t);}
+            (b.len()<=max).then_some(b)
+        }
+        pub(crate) fn restaurar_checkpoint(d:&[u8],agora:Instante,c:&CatalogoRaizesCandidato,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21REG01"||l.instante()?!=agora{return None;}
+            let semente=l.u64()?;let proximo_id=l.u64()?;if proximo_id==0{return None;}
+            let modo_curva=booleano(&mut l)?;let imobilidade_curva_ativa=booleano(&mut l)?;
+            let mapa=MapaAvancosCandidato::restaurar_checkpoint(ler_blob(&mut l,max)?,agora,max,max_n,max_caixas,(25_000_000,10000))?;
+            let mut ramos=BTreeMap::new();
+            for _ in 0..quant(&mut l,max_n)?{let k=l.u64()?;let r=checkpoint_ramo::decodificar(ler_blob(&mut l,max)?,c,max,max_n,semente,k)?;if r.epoca>agora||ramos.insert(k,r).is_some(){return None;}}
+            macro_rules! mapa_peca{($ty:ty)=>{{let mut m=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let k=l.u64()?;let v=<$ty>::restaurar_checkpoint(ler_blob(&mut l,max)?,max,max_n)?;if v.identidade().1!=k||!ramos.contains_key(&k)||m.insert(k,v).is_some(){return None;}}m}}}
+            macro_rules! lista_peca{($ty:ty)=>{{let mut v=vec![];for _ in 0..quant(&mut l,max_n)?{let x=<$ty>::restaurar_checkpoint(ler_blob(&mut l,max)?,max,max_n)?;if !ramos.contains_key(&x.identidade().1){return None;}v.push(x);}v}}}
+            let curva_ativa=mapa_peca!(PecaUniverso);let curvas=lista_peca!(PecaUniverso);let interrompidas=lista_peca!(PecaInterrompida);
+            let fracionarias_ativas=mapa_peca!(PecaFracionaria);let fracionarias=lista_peca!(PecaFracionaria);
+            let mut bases_fracionarias=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let k=l.u64()?;let v=[l.u64()?,l.u64()?,l.u64()?];if !ramos.contains_key(&k)||bases_fracionarias.insert(k,v).is_some(){return None;}}
+            let mut tateador=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let k=l.u64()?;let v=Tateador::restaurar_checkpoint(ler_blob(&mut l,max)?)?;if !ramos.contains_key(&k)||tateador.insert(k,v).is_some(){return None;}}
+            let mut sonda_ativa=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let k=l.u64()?;let grau=l.u64()?;let lado=if booleano(&mut l)?{Some(l.u64()?)}else{None};let v=Sonda{grau,lado};let mut tat=*tateador.get(&k)?;tat.confirmar_avanco(v).ok()?;if !curva_ativa.contains_key(&k)||sonda_ativa.insert(k,v).is_some(){return None;}}
+            let mut previsoes_curvas=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{
+                let upro=l.u64()?;let peca=l.u64()?;let incidencia=checkpoint_ramo::get_i(&mut l,c)?;let instante=l.instante()?;let pose_em=l.instante()?;let elapsed=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
+                let v=IncidenciaNaPontaCurva{upro,peca,incidencia,instante,pose_em,elapsed};if instante<agora||pose_em>instante||incidencia.fonte>instante||ramos.get(&upro)?.em_voo.get(&incidencia.ordinal)!=Some(&incidencia)||previsoes_curvas.insert((upro,incidencia.ordinal),v).is_some(){return None;}
+            }
+            let mut imoveis_curvos=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let k=l.u64()?;let id=l.u64()?;let t=l.instante()?;if !ramos.contains_key(&k)||t>agora||id>=proximo_id||imoveis_curvos.insert(k,(id,t)).is_some(){return None;}}
+            let out=Self{mapa,ramos,proximo_id,semente,modo_curva,curva_ativa,curvas,interrompidas,fracionarias_ativas,fracionarias,bases_fracionarias,tateador,sonda_ativa,previsoes_curvas,imoveis_curvos,imobilidade_curva_ativa};
+            if !l.fim(){return None;}let mut ids=std::collections::BTreeSet::new();
+            for p in out.pecas_materiais(){let(id,_,ramo,_)=p.identidade();if ramo!=0||id>=proximo_id||id==0||!ids.insert(id){return None;}}
+            for (&u,r) in &out.ramos{if let Some(id)=r.plano{let a=out.mapa.ativo(id)?;if id>=proximo_id||a.upro!=u||a.ramo!=0{return None;}}}
+            for e in out.previsoes_curvas.values(){let p=out.pecas_materiais().find(|p|p.identidade().0==e.peca&&p.identidade().1==e.upro)?;
+                if e.pose_em>p.fim().ok()?||e.pose_em.femtossegundos().checked_sub(p.inicio().ok()?.femtossegundos())?!=e.elapsed{return None;}}
+            // Verificar representação canônica, inclusive ordem das
+            // listas históricas; não reajustar nem completar o estado.
+            if out.checkpoint(agora,max)?.as_slice()!=d{return None;}Some(out)
+        }
+    }
+    #[test]
+    fn s487_checkpoint_regional(){
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,upro_tateamento::ResultadoSonda};
+        let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();
+        let malha=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let fixture=super::super::ril_configuracao::carregar_fixture();let c=fixture.raizes();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();
+        let t=Instante::de_femtossegundos(10*FS_PM_BASAL);let agora=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+        let p=Voxel::novo(-5576482585,6770000000,-68535427);let max=16<<20;
+        let mut reg=if std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir"{
+            let mut r=CrescimentoRegionalCandidato::novo(0x53444f4d).unwrap();r.habilitar_curva_real().unwrap();
+            let mut ps=r.preparar_controle_lote_curvo(&malha,p,t).unwrap();ps.sort_by_key(|x|x.upro);
+            let _b=ps.pop().unwrap();let mut a=ps.pop().unwrap();let af=a.peca.trajeto_ao_fim().unwrap();let mut ap=af.passos().last().unwrap().clone();ap.k1=0;
+            let(id,u,ramo,_)=a.peca.identidade();a.peca=PecaUniverso::nova(id,u,ramo,t,a.peca.prefixo().clone(),ap).unwrap();
+            let mut tat=Tateador::novo(af.escala());let ResultadoSonda::Proposta(sonda)=tat.propor(||panic!("reta não sorteia"),|_|Permissao::Livre).unwrap()else{panic!()};
+            a.tat=tat;a.sonda=sonda;r.controle_pendencia_curva(11,false).unwrap();r.inserir_controle_incidencia_curva(u,t).unwrap();
+            let (_,ev)=r.admitir_lote_curvo(&malha,t,vec![a]).unwrap().unwrap();assert_eq!(ev.len(),1);assert!(ev[0].instante>agora);
+            let b=r.checkpoint(agora,max).unwrap();std::fs::write(dir.join("regional.bin"),&b).unwrap();
+            assert!(CrescimentoRegionalCandidato::restaurar_checkpoint(&b[..b.len()-1],agora,c,max,1000,100000).is_none());r
+        }else{let b=std::fs::read(dir.join("regional.bin")).unwrap();CrescimentoRegionalCandidato::restaurar_checkpoint(&b,agora,c,max,1000,100000).unwrap()};
+        let e=*reg.previsoes_curvas.values().next().unwrap();let antes=reg.material_historico_misto(p,agora).unwrap();
+        assert!(reg.confirmar_encontro_curvo(e,e.instante).unwrap());assert!(!reg.confirmar_encontro_curvo(e,e.instante).unwrap());
+        let dados=format!("{:?}|{:?}|{:?}",e,antes,reg.material_historico_misto(p,e.instante).unwrap());let finalizado=reg.checkpoint(e.instante,max).unwrap();
+        if std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir"{std::fs::write(dir.join("continuo.bin"),finalizado).unwrap();std::fs::write(dir.join("eventos.txt"),dados).unwrap();println!("S487 referência regional: peça ativa, incidência em voo e material confirmado");}
+        else{assert_eq!(std::fs::read(dir.join("continuo.bin")).unwrap(),finalizado);assert_eq!(std::fs::read_to_string(dir.join("eventos.txt")).unwrap(),dados);println!("S487 retomada regional: material e encontro posterior idênticos, sem duplicação");}
     }
 }
