@@ -146,7 +146,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{GateRil(crate::adam::pcrt::ril_marcas_locais::ErroMarcaRil),Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
+pub enum ErroMotor{GateRil(crate::adam::pcrt::ril_marcas_locais::ErroMarcaRil),Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,FronteiraProcuraPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
 /// S373: condição necessária, nunca suficiente, de acesso à
 /// superfície de uma futura soma Uint. Todo voxel material Ustr
 /// está a ≤25µm de seu centro (S103, não distância pelo território).
@@ -2189,6 +2189,41 @@ impl<'a> MotorCandidato<'a>{
         let max=max.ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if self.agenda.proximo().is_some_and(|t|t<=max){return Err(ErroMotor::RefinoIntervalarPendente);}
         if self.tem_dispersao_pendente(){self.provar_horizonte_causal(max)?;}
+        // S403: não ultrapassar a PRIMEIRA fronteira em que
+        // uma demanda poderia concluir sua ida sem resposta.
+        // Guardar TODAS as partidas, inclusive as de outras
+        // mediadoras. Se falta um terminal do próprio lote
+        // de ordem/simultaneidade provada, ele pode ocorrer
+        // naquele quantum, mas não um componente incerto
+        // capaz de atravessar o fim de disponibilidade.
+        #[cfg(feature="certificacao-numerica")]
+        if self.corte_prefixo_terminal.is_some()&&std::env::var_os("V21_GUARDAR_FRONTEIRA_PROCURA").is_some(){
+            if let Some(g)=&self.gate_ril{
+                let ks=g.decisoes.iter().filter_map(|(&k,&v)|v.then_some(k)).collect::<std::collections::BTreeSet<_>>();
+                let posteriores=o.partidas_com_pedido_posterior(max,&ks).map_err(ErroMotor::OndaIntervalar)?;
+                if posteriores!=ks{
+                    let xs=self.limites_ida_partidas_gate().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                    if xs.len()!=ks.len(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                    let mut bloqueios=vec![];
+                    for (k,x) in &xs{
+                        if posteriores.contains(k){continue;}
+                        if x.ida_resolvida||x.limite_inferior_ausencia<=max{
+                            let terminal_neste_quantum=!independentes&&!x.ida_resolvida&&lote.iter().any(|e|{
+                                let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{return false;};
+                                (pr.ustr,e.efeito.sinal)==*k&&x.estados.contains(&(pr.prolongamento,EstadoPedidoProcura::Agendado))
+                            });
+                            if !terminal_neste_quantum{
+                                bloqueios.push((*k,x.limite_inferior_ausencia,x.ida_resolvida));
+                            }
+                        }
+                    }
+                    if !bloqueios.is_empty(){
+                        println!("S403 FRONTEIRA FÍSICA DE PROCURA PRESERVADA: teto={max:?}, partidas={bloqueios:?}; resolver ida/retorno antes de avançar");
+                        return Err(ErroMotor::FronteiraProcuraPendente);
+                    }
+                }
+            }
+        }
         #[cfg(feature="certificacao-numerica")]
         let expiracoes_ustr=self.preparar_expiracoes_ustr(&lote.iter().map(|e|e.tempo).collect::<Vec<_>>(),max)?;
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -3966,6 +4001,10 @@ mod tests{
             let mut abreviados=0usize;let mut compactar=true;
             for _ in 0..1000{
                 if std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
+                    motor.limites_ida_partidas_gate().is_some_and(|xs|xs.values().any(|x|x.ida_resolvida)){
+                    println!("S401 alguma ida já resolvida; preservar primeira fronteira da procura");break;
+                }
+                if std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
                     !motor.emissoes_ustr_ativas_sem_candidato.is_empty(){
                     let t=motor.instante();
                     if let Some(n)=motor.expirar_ustr_antes_fronteira().unwrap(){
@@ -3975,10 +4014,6 @@ mod tests{
                             println!("S401 há ida resolvida; parar antes de qualquer nascimento ou conclusão do retorno");break;
                         }
                     }
-                }
-                if std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
-                    motor.limites_ida_partidas_gate().is_some_and(|xs|xs.values().any(|x|x.ida_resolvida)){
-                    println!("S401 alguma ida já resolvida; preservar primeira fronteira da procura");break;
                 }
                 if autorizadas==1&&motor.plano_prefixo_terminal.is_some()&&std::env::var_os("V21_MATERIALIZAR_TERMINAL_GATE").is_some(){
                     let exato=motor.instante();
@@ -4056,6 +4091,9 @@ mod tests{
                         println!("S385 refino de fronteira: {} bases estreitadas bases={:?} gate={:?}",m,bs,motor.bases_gate_refino);if m==0{break;}
                     },
                     Ok(None)=>break,
+                    Err(ErroMotor::FronteiraProcuraPendente)=>{
+                        println!("S403 fronteira da procura retida sem avançar a agenda");break;
+                    },
                     Err(e)=>panic!("S385 fronteira {e:?}"),
                 }
             }
