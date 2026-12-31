@@ -1556,6 +1556,7 @@ impl RegistroBrotamentoMaterial{
     pub(super) fn centro(&self)->Voxel{self.geometria.forma.centro}
     pub(super) fn raiz(&self)->Voxel{self.geometria.forma.raiz}
     pub(super) fn eixo(&self)->usize{self.geometria.forma.eixo}
+    pub(super) fn identidade_broto(&self)->u64{self.broto}
     pub(super) fn mae_centro(&self)->Voxel{self.geometria.forma.mae}
     pub(super) fn quantidade_camadas(&self)->u128{self.geometria.camadas}
     pub(super) fn camada(&self,k:u128)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{let n=self.geometria.camadas;if k>=n{return None;}let a=super::parametros::UINT_FORMACAO_BROTO.femtossegundos().checked_mul(k+1)?;let dt=a/n+u128::from(a%n!=0);self.geometria.inicio.somar(crate::Duracao::de_femtossegundos(dt)).ok()}
