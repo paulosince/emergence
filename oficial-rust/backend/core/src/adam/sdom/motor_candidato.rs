@@ -4511,6 +4511,9 @@ mod tests{
             Some((c,esc))
         }else{None};
         let misto=std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some();
+        let robustez=std::env::var_os("V21_ROBUSTEZ_CRESCIMENTO").is_some();
+        let (mut r_brutas,mut r_nasc,mut r_internas,mut r_saidas,mut r_pontas,mut r_curvas,mut r_pend_lotes)=(0usize,0usize,0usize,0usize,0usize,0usize,0usize);
+        let mut r_motivos=std::collections::BTreeMap::<String,usize>::new();
         let reter=std::env::var_os("V21_TERMINAIS_RETIDOS").is_some();
         let gate=motor.gate_ril.is_some();let(mut inibidos,mut partidas_autorizadas)=(0usize,0usize);
         let mut amostra_inibida=Vec::<TerminalIntervalarPendente>::new();
@@ -4531,7 +4534,7 @@ mod tests{
                     // coorte. É só testemunho inicial, TODOS
                     // receptores continuam no enumerador S326.
                     let mut sementes=vec![];
-                    if sp.encontro.upro==1495{
+                    if sp.encontro.upro==1495&&!robustez{
                         let q=Voxel::novo(-5576755241,6483410814,-68828102);
                         let mut faces=vec![];for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{faces.push(FaceMaterial::nova(q,q.deslocar(d[0],d[1],d[2]).unwrap()).unwrap());}
                         sementes.push((234315,faces));
@@ -4572,6 +4575,13 @@ mod tests{
             match proximo{
                 Ok(Some(l))=>{
                     assert!(l.ustr.is_empty()&&l.uints.is_empty());exatos+=1;
+                    if robustez{
+                        r_brutas+=l.utrd_execucao.len();r_nasc+=l.nascimentos_regionais.len();
+                        for x in &l.cpro_encontros{match x.lugar{LugarPonta::DentroCpro=>r_internas+=1,LugarPonta::NaSaidaCpro=>r_saidas+=1}}
+                        r_pontas+=l.encontros_regionais.len();
+                        #[cfg(feature="certificacao-numerica")] {r_curvas+=l.spp_curvos.len();}
+                        if !l.pendencias_regionais.is_empty(){r_pend_lotes+=1;for det in &l.detalhes_pendencias_regionais{*r_motivos.entry(format!("{:?}",det.4)).or_default()+=1;}}
+                    }
                     if !l.pendencias_regionais.is_empty(){println!("S278 pendência crescimento {:?}",l.detalhes_pendencias_regionais);if !misto{break;}}
                 },
                 Err(ErroMotor::EventoIntervalarPendente)=>{
@@ -4732,6 +4742,16 @@ mod tests{
                 Err(e)=>panic!("{e:?}"),
                 Ok(None)=>break,
             }
+        }
+        #[cfg(feature="certificacao-numerica")]
+        if robustez{
+            use super::super::upro_crescimento_tempo::{FS_PM_BASAL,FS_PM_MAIS_RAPIDO};
+            use super::super::parametros::VIDA_MARCA;
+            let reg=&motor.regional.as_ref().unwrap().1;
+            assert_eq!(motor.uints.quantidade(),0);
+            println!("S451 PREFIXO instrumento: fs_pm_basal={FS_PM_BASAL} fs_pm_teto={FS_PM_MAIS_RAPIDO} marca_fs={} relogio_fs={} entradas={} nascimentos={} dentro_cpro={} saida_cpro={} encontros_retos={} spp_curvos={} spp_admitidos={} estacoes={} pedidos_inibidos={} partidas_autorizadas={} terminais_pendentes={} dispersoes_pendentes={} curvas_pendentes={} lotes_pendentes={} motivos={:?} ramos={} pecas={:?} parede_s={:.3}; sem Uint, aceite ou perda final",
+                VIDA_MARCA.femtossegundos(),motor.instante().femtossegundos(),r_brutas,r_nasc,r_internas,r_saidas,r_pontas,r_curvas,admitidos,estações,inibidos,partidas_autorizadas,motor.terminais_intervalares.len(),motor.dispersoes_pendentes().len(),motor.spp_curvos_pendentes.len(),r_pend_lotes,r_motivos,reg.quantidade(),reg.quantidade_pecas_fracionarias(),observacao.elapsed().as_secs_f64());
+            return;
         }
         if gate{
             println!("S384 prefixo real: {} estações, {} pedidos inibidos e preserváveis, {} partidas autorizadas, {} terminais autorizados pendentes, {} SPPs admitidos, zero Uint",estações,inibidos,partidas_autorizadas,motor.terminais_intervalares.len(),admitidos);
