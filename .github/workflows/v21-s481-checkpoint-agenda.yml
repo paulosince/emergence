@@ -1,0 +1,54 @@
+name: V21 S481 checkpoint da onda astrocitária dependente
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s481-checkpoint-agenda.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar referência e salvar agenda sintética
+        env:
+          V21_CHECKPOINT_MODO: produzir
+          V21_CHECKPOINT_DIR: ${{ github.workspace }}/checkpoint-s481
+        run: |
+          set -o pipefail
+          gzip -dc oficial-rust/ensaios/transducao-v18-rust/hardware/malha-regional.bin.gz > "$RUNNER_TEMP/malha-regional.bin"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s481_checkpoint_onda -- --nocapture | tee s481.log
+          grep -q 'S481 memória de visitas' s481.log
+          cd checkpoint-s481
+          sha256sum agenda.bin continuo.bin > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-s481-sintetico
+          path: checkpoint-s481
+          retention-days: 3
+  retomar:
+    needs: produzir
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: checkpoint-s481-sintetico
+          path: checkpoint-s481
+      - name: Restaurar em VM nova e comparar sequência integral
+        env:
+          V21_CHECKPOINT_MODO: retomar
+          V21_CHECKPOINT_DIR: ${{ github.workspace }}/checkpoint-s481
+        run: |
+          set -o pipefail
+          (cd checkpoint-s481 && sha256sum -c SHA256SUMS)
+          gzip -dc oficial-rust/ensaios/transducao-v18-rust/hardware/malha-regional.bin.gz > "$RUNNER_TEMP/malha-regional.bin"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s481_checkpoint_onda -- --nocapture | tee s481-retomada.log
+          grep -q 'S481 onda dependente retomada' s481-retomada.log

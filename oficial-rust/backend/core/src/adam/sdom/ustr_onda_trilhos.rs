@@ -848,3 +848,93 @@ mod tests{
         println!("S208 horizonte=3s entradas=3 estações={} efeitos_exatos={} eventos_literais={} sem encerrar onda (somente trilhos estáticos)",o.quantidade_estacoes(),r.len(),eventos_literais);
     }
 }
+
+/// S481: sinal/efeito dependente, bases e visitas preservados.
+/// Uma visita já efetiva não pode desaparecer nem ser refeita
+/// por perda da memória entre máquinas. Hash do plano é
+/// responsabilidade do coordenador científico.
+fn cod_efeito_dep(e:&EfeitoDependente)->Result<Vec<u8>,ErroIntervalo>{
+    use super::ustr_encaminhamento::codificar_sinal;
+    let mut b=vec![];codificar_sinal(&mut b,e.sinal);
+    match e.efeito{EfeitoOnda::Soma(u)=>{b.push(0);b.extend(u.to_le_bytes());},EfeitoOnda::Ponta(p)=>{b.push(1);b.extend(p.ustr.to_le_bytes());b.push(p.prolongamento);}}
+    Ok(b)
+}
+fn dec_efeito_dep(d:&[u8])->Result<EfeitoDependente,ErroIntervalo>{
+    use super::ustr_encaminhamento::LeitorSinal;
+    let mut l=LeitorSinal::novo(d);
+    let sinal=l.sinal().ok_or(ErroIntervalo::Identidade)?;let tag=l.u8().ok_or(ErroIntervalo::Identidade)?;let u=l.u64().ok_or(ErroIntervalo::Identidade)?;
+    let efeito=match tag{0=>EfeitoOnda::Soma(u),1=>{let p=l.u8().ok_or(ErroIntervalo::Identidade)?;if p>=14{return Err(ErroIntervalo::Identidade);}EfeitoOnda::Ponta(PontaRef{ustr:u,prolongamento:p})},_=>return Err(ErroIntervalo::Identidade)};
+    if !l.fim(){return Err(ErroIntervalo::Identidade);}Ok(EfeitoDependente{sinal,efeito})
+}
+impl OndaDependenteCandidata{
+    pub(crate) fn checkpoint(&self,config:[u8;32],max:usize,max_n:u64)->Option<Vec<u8>>{
+        use super::ustr_encaminhamento::codificar_sinal;
+        let mut b=b"V21OND01".to_vec();b.extend(config);b.extend(self.proximo_id.to_le_bytes());
+        let a=self.agenda.checkpoint(max,max_n,cod_efeito_dep).ok()?;
+        if b.len().checked_add(16)?.checked_add(a.len())?>max||self.vistos.len()as u64>max_n{return None;}
+        b.extend((a.len()as u64).to_le_bytes());b.extend(a);b.extend((self.vistos.len()as u64).to_le_bytes());
+        for (&(s,u),&t) in &self.vistos{
+            self.agenda.limites(t).ok()?;let mut p=vec![];codificar_sinal(&mut p,s);p.extend(u.to_le_bytes());p.extend(t.base.0.to_le_bytes());p.extend(t.atraso.femtossegundos().to_le_bytes());
+            if b.len().checked_add(p.len())?>max{return None;}b.extend(p);
+        }Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],config:[u8;32],max:usize,max_n:u64,p:&PlanoRegionalCandidato)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21OND01"||l.ler(32)?!=config{return None;}
+        let proximo_id=l.u64()?;let n=usize::try_from(l.u64()?).ok()?;
+        let agenda=AgendaDependente::retomar(l.ler(n)?,max,max_n,dec_efeito_dep).ok()?;
+        for e in agenda.eventos_pendentes(){
+            if e.id>=proximo_id{return None;}
+            match e.efeito.efeito{EfeitoOnda::Soma(u)=>{if !p.existe(u){return None;}},EfeitoOnda::Ponta(r)=>{p.trilho(r).ok()?;}}
+        }
+        let n=l.u64()?;if n>max_n{return None;}let mut vistos=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{let s=l.sinal()?;let u=l.u64()?;let t=TempoDependente{base:BaseTemporal(l.u64()?),atraso:Duracao::de_femtossegundos(u128::from_le_bytes(l.ler(16)?.try_into().ok()?))};
+            if ant.is_some_and(|x|(s,u)<=x)||!p.existe(u){return None;}ant=Some((s,u));agenda.limites(t).ok()?;vistos.insert((s,u),t);
+        }
+        l.fim().then_some(Self{agenda,vistos,proximo_id})
+    }
+}
+#[cfg(test)]
+mod checkpoint_onda{
+    use super::*;
+    use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_transporte_candidato::RegraTempo,ustr_encaminhamento::Ida};
+    const CFG:[u8;32]=[17;32];const L:usize=32<<20;const N:u64=200000;
+    fn plano()->PlanoRegionalCandidato{
+        let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs)
+    }
+    fn preparar(p:&PlanoRegionalCandidato)->OndaDependenteCandidata{
+        let mut a=OndaDependenteCandidata::nova();let i=IntervaloInstante::novo(Instante::de_femtossegundos(10000),Instante::de_femtossegundos(20000)).unwrap();
+        // Insumo instrumental, mesma malha fixa de bancada pública.
+        let s=Sinal::Ida(Ida{upro:77,ramo:1,emissao:8});
+        a.entrada(BaseTemporal(0),i,234232,s).unwrap();
+        for _ in 0..10{assert!(matches!(a.passo(p).unwrap(),PassoDependente::Efeitos(_)));}
+        assert!(!a.vistos.is_empty());a
+    }
+    fn continuar(mut a:OndaDependenteCandidata,p:&PlanoRegionalCandidato)->Vec<u8>{
+        let mut tr=vec![];let mut efeitos=0;
+        for _ in 0..100{
+            match a.passo(p).unwrap(){
+                PassoDependente::Efeitos(es)=>{efeitos+=es.len();for e in es{
+                    tr.extend(e.id.to_le_bytes());tr.extend(e.tempo.base.0.to_le_bytes());tr.extend(e.tempo.atraso.femtossegundos().to_le_bytes());tr.extend(cod_efeito_dep(&e.efeito).unwrap());
+                }},
+                PassoDependente::Vazio=>break,
+                PassoDependente::Refinar(_)=>panic!("base única"),
+            }
+        }
+        assert!(efeitos>20);tr.extend(a.checkpoint(CFG,L,N).unwrap());println!("S481 {efeitos} efeitos dependentes no prefixo posterior");tr
+    }
+    #[test]
+    fn s481_checkpoint_onda(){
+        if std::env::var_os("V21_MALHA_SNAPSHOT_LEITURA").is_none(){return;}
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);let p=plano();
+        let dec=|d:&[u8]|OndaDependenteCandidata::restaurar_checkpoint(d,CFG,L,N,&p);
+        if modo=="retomar"{let path=pasta.unwrap();let d=std::fs::read(path.join("agenda.bin")).unwrap();assert_eq!(continuar(dec(&d).unwrap(),&p),std::fs::read(path.join("continuo.bin")).unwrap());println!("S481 onda dependente retomada com memória e fila idênticas");return;}
+        let a=preparar(&p);let d=a.checkpoint(CFG,L,N).unwrap();let b=dec(&d).unwrap();
+        assert_eq!(b.checkpoint(CFG,L,N).unwrap(),d);assert_eq!(a.vistos,b.vistos);assert_eq!(a.proximo().unwrap(),b.proximo().unwrap());
+        for i in [0,8,d.len()/2,d.len()-1]{assert!(dec(&d[..i]).is_none());}
+        let e=continuar(a,&p);assert_eq!(continuar(b,&p),e);
+        if modo=="produzir"{let path=pasta.unwrap();std::fs::create_dir_all(&path).unwrap();std::fs::write(path.join("agenda.bin"),d).unwrap();std::fs::write(path.join("continuo.bin"),e).unwrap();}
+        println!("S481 memória de visitas e agenda de onda preservadas, malha de bancada, sem emissão física exterior");
+    }
+}
