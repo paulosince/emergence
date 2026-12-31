@@ -153,6 +153,55 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
 }
 #[cfg(feature="certificacao-numerica")]
 impl PrefixoRilCertificado<'_,'_>{
+    /// S375: classificar exposição dos discos dos pedidos PRÉVIOS
+    /// do grupo. Não usa um único voxel de referência como fonte;
+    /// a face encontrada é testemunho, não emissão pontual. Se
+    /// caixa Ustr não for completamente livre/estável quanto às
+    /// Upros no intervalo, esta redução não é aplicável.
+    pub(super) fn exposicao_pedidos_anteriores(&self,indice:usize,limite:u64)->Option<(usize,usize,Vec<(PontaRef,super::ustr_disco_terminal::DiscoExposto)>)>{
+        use super::ustr_disco_terminal::{DiscoUstr,ErroDiscoUstr,caixa_exterior_ocupada};
+        use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::FaceMaterial,intervalo_causal::OrdemProvada,grupos_locais::Localidade};
+        use crate::espaco::influencia::Caixa;
+        let Localidade::SomaUstr{id,voxel}=self.registro.local else{return None;};
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let pedidos=self.projetar_pedidos_do_grupo(indice)?;
+        let mut n=0usize;let(mut de,mut ate)=(Instante::de_femtossegundos(u128::MAX),Instante::ZERO);
+        let mut pontas=std::collections::BTreeSet::new();
+        for q in pedidos{
+            if matches!(o.ordem_tempos(q.tempo,self.registro.observado).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)&&q.limites.maximo<=self.registro.limites_observado.maximo{
+                de=de.min(q.limites.minimo);ate=ate.max(q.limites.maximo);n+=1;pontas.insert(q.fonte);
+            }
+        }
+        if n==0{return Some((0,0,vec![]));}
+        let reg=&self.motor.regional.as_ref()?.1;
+        let raio=super::parametros::USTR_CREATION_RADIUS_PM+2;
+        let caixa=Caixa::nova(voxel.deslocar(-raio,-raio,-raio)?,voxel.deslocar(raio,raio,raio)?).ok()?;
+        if !reg.material_estavel_em_caixa(caixa,de,ate).ok()?||!reg.caixa_material_mista_livre(caixa,ate).ok()?{return None;}
+        let p=self.motor.ustrs.plano_regional()?;
+        let ix=p.material();let forma=ix.snapshot().forma(id).ok()?;
+        let mut out=vec![];
+        for fonte in pontas{
+            let disco=DiscoUstr::novo(&forma,fonte.prolongamento).ok()?;
+            let t=p.trilho(fonte).ok()?;
+            let fs=ix.formas_para_esfera(t.terminal,super::parametros::USTR_PROTUBERANCIA_BASE_DIAM_PM/2+4).ok()?.into_iter().map(|x|x.1).collect::<Vec<_>>();
+            let ext=|face:FaceMaterial|{
+                let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                let b=ix.material_local(face.exterior).map_err(|_|ErroDiscoUstr::Capacidade)?;
+                if !a.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                if !a.unico().is_some_and(|v|v.unidade==id&&v.prolongamentos.contains(&fonte.prolongamento)){return Ok(Exposicao::Impedida);}
+                if !b.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+                Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+            };
+            let x=disco.testar_exposicao(limite,ext,|lo,hi|caixa_exterior_ocupada(&fs,lo,hi)).ok()?;
+            if let super::ustr_disco_terminal::DiscoExposto::Existe(face)=x{
+                if disco.e_terminal(face).ok()?!=Exposicao::Livre||ext(face).ok()?!=Exposicao::Livre{return None;}
+            }
+            out.push((fonte,x));
+        }
+        println!("S375 intervalo de matéria Upro estável e ausente em caixa integral {:?}..{:?}",de,ate);
+        Some((n,out.len(),out))
+    }
+
     /// S374: pedidos que decorrem das chegadas comprovadas do
     /// grupo à própria estação mediadora, não comandos novos.
     /// Os pedidos depois da elegibilidade são PREVISÕES
@@ -2680,6 +2729,15 @@ mod tests{
                 assert_eq!(n[0],n[1]+n[2]);
             }
             println!("S374 primeira liberação posterior condicional={primeiro_futuro:?}, último fim de disponibilidade condicional={ultimo_fim:?}, próximo evento exato={:?}; não é relógio de procura nem prova de resposta",motor.proximo_instante());
+            if let Some((n,ps,ex))=p.exposicao_pedidos_anteriores(0,10000){
+                use super::super::ustr_disco_terminal::DiscoExposto;
+                assert_eq!(n,168);assert_eq!(ps,14);
+                let(m,aus,inc)=(ex.iter().filter(|x|matches!(x.1,DiscoExposto::Existe(_))).count(),
+                    ex.iter().filter(|x|x.1==DiscoExposto::Ausente).count(),ex.iter().filter(|x|x.1==DiscoExposto::Indeterminado).count());
+                assert_eq!(m+aus+inc,ps);
+                println!("S375 pedidos prévios={n}, discos expostos={m}, inteiramente impedidos={aus}, indeterminados={inc}; nenhuma emissão pontual: {ex:?}");
+            }else{println!("S375 caixa dinâmica não certificada, nenhuma conclusão de exposição");}
+
 
 
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
