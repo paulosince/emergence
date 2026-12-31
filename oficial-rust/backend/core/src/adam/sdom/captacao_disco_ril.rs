@@ -295,29 +295,37 @@ pub(super) fn receptores_curvos(m:&MalhaRegionalIndexada,reg:&super::crescimento
     ret.sort_by_key(|x|x.0);Ok(ret)
 }
 
-/// S335: se fonte e receptor expõem o MESMO voxel extracelular,
-/// a distância característica é zero e não existe caminho externo
-/// futuro a certificar. O acesso é no quantum de liberação; o
-/// trilho interno permanece certificado pela forma real. Para
-/// recepção a distância positiva, exigir prova temporal própria.
+/// S335/S337: o voxel extracelular compartilhado admite acesso
+/// no quantum de liberação. Distância positiva exige caminho
+/// temporal certificado pela matéria mista e horizonte alcançado;
+/// jamais admitir base por uma previsão geométrica estática.
 #[cfg(feature="certificacao-numerica")]
-pub(super) fn confirmar_curvos_com_limites(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<FaceMaterial>)])->Result<Option<Vec<RecepcaoInicialComLimite>>,ErroBuscaReceptor>{
+pub(super) fn confirmar_curvos_com_limites(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,agora:Instante,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<FaceMaterial>)])->Result<Option<Vec<RecepcaoInicialComLimite>>,ErroBuscaReceptor>{
     use crate::adam::pcrt::{intervalo_causal::IntervaloInstante,disco_terminal::Exposicao,dispersao::SinalPlasticidade};
     let e=sp.encontro;let mut ret=vec![];
     for(id,b)in receptores_curvos(m,reg,sp,max_caixas,max_fonte,sementes)?{
         let Some(w)=b.melhor else{if b.provada{continue;}else{return Ok(None);}};
         let rec=w.recepcao;let f=rec.pacote.face;
-        if rec.distancia2_pm!=0||rec.quantum_caracteristico!=e.instante||f.exterior!=rec.receptor.exterior{return Ok(None);}
+        if rec.quantum_caracteristico>agora{return Ok(None);}
         if rec.pacote.sinal!=SinalPlasticidade::from(sp.sinal)||rec.pacote.marca_fonte!=e.incidencia.fonte||rec.pacote.liberado!=e.instante||rec.pacote.magnitude!=e.incidencia.magnitude{return Err(ErroBuscaReceptor::Capacidade);}
         if reg.face_exposta_curva(m,e,f).map_err(|_|ErroBuscaReceptor::Capacidade)?!=Exposicao::Livre{return Ok(None);}
         let corpo=m.material_local(rec.receptor.corpo).map_err(ErroBuscaReceptor::Indice)?;
         let ext=m.material_local(rec.receptor.exterior).map_err(ErroBuscaReceptor::Indice)?;
         if !corpo.unico().is_some_and(|a|a.unidade==id)||!ext.certos.is_empty()||!ext.indeterminados.is_empty(){return Ok(None);}
-        let u=reg.material_historico_misto(rec.receptor.exterior,e.instante).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+        let u=reg.material_historico_misto(rec.receptor.exterior,rec.quantum_caracteristico).map_err(|_|ErroBuscaReceptor::Capacidade)?;
         if !u.certos.is_empty()||!u.refinar.is_empty(){return Ok(None);}
+        if rec.distancia2_pm==0{
+            if rec.quantum_caracteristico!=e.instante||f.exterior!=rec.receptor.exterior{return Err(ErroBuscaReceptor::Capacidade);}
+        }else{
+            use super::acesso_extracelular_temporal::{certificar_temporal_misto,AcessoTemporal};
+            match certificar_temporal_misto(m,reg,rec.pacote,rec.receptor,agora,100_000).map_err(|_|ErroBuscaReceptor::Capacidade)?{
+                AcessoTemporal::DiretoCertificado{chegada,..} if chegada==rec.quantum_caracteristico=>{},
+                _=>return Ok(None),
+            }
+        }
         let forma=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;
         let interno=certificar(&forma,rec.receptor.corpo,w.caminho.parte).map_err(|_|ErroBuscaReceptor::Capacidade)?;
-        if interno!=w.caminho||e.instante.somar(interno.atraso)!=Some(w.soma_em){return Err(ErroBuscaReceptor::Capacidade);}
+        if interno!=w.caminho||rec.quantum_caracteristico.somar(interno.atraso)!=Some(w.soma_em){return Err(ErroBuscaReceptor::Capacidade);}
         let lower=if b.provada{w.soma_em}else{b.menor_pendente.ok_or(ErroBuscaReceptor::Capacidade)?.min(w.soma_em)};
         let soma=IntervaloInstante::novo(lower,w.soma_em).map_err(|_|ErroBuscaReceptor::Capacidade)?;
         ret.push(RecepcaoInicialComLimite{ustr:id,soma,testemunho:w});

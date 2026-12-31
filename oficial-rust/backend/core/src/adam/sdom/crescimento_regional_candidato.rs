@@ -114,6 +114,24 @@ impl CrescimentoRegionalCandidato{
         if certos.iter().map(|s|s.upro).collect::<std::collections::BTreeSet<_>>().len()>1{return Err(ErroPrimario::Causalidade);}
         Ok(ConsultaMaterialUpro{certos,refinar})
     }
+    /// S337: certificado conservador de ausência de matéria em
+    /// caixa no quantum consultado. A matéria é monotônica neste
+    /// motor sem poda; não confundir Refinar com caixa livre.
+    pub(super) fn caixa_material_mista_livre(&self,c:crate::espaco::influencia::Caixa,t:Instante)->Result<bool,ErroPrimario>{
+        let l=c.min();let h=c.max();
+        for x in self.mapa.segmentos_historicos_em_caixa(c,t).map_err(ErroPrimario::Ativos)?{
+            if !x.trecho.caixa_fora(l,h){return Ok(false);}
+        }
+        #[cfg(feature="certificacao-numerica")]
+        for a in self.curvas.iter().chain(self.curva_ativa.values()){
+            use super::upro_arco_certificado::MateriaArco;
+            let Some(p)=a.certificar(t,128).map_err(|_|ErroPrimario::Capacidade)?else{continue;};
+            let(ml,mh)=p.limites();
+            if h.x<ml.x||h.y<ml.y||h.z<ml.z||l.x>mh.x||l.y>mh.y||l.z>mh.z{continue;}
+            if p.caixa(l,h,true).map_err(|_|ErroPrimario::Capacidade)?!=MateriaArco::Fora{return Ok(false);}
+        }
+        Ok(true)
+    }
     pub fn proxima_fronteira(&self)->Option<Instante>{
         let t=self.mapa.proxima_fronteira();
         #[cfg(feature="certificacao-numerica")] if let Some(f)=self.curva_ativa.values().map(|a|a.fim().expect("arco já certificado")).min(){return Some(t.map_or(f,|t|t.min(f)));}

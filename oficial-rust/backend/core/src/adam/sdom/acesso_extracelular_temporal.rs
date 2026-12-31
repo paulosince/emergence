@@ -11,7 +11,7 @@ use super::{malha_snapshot_indice::{MalhaRegionalIndexada,ErroIndiceMaterial},us
     ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::{OcupacaoCandidata,caixa_fora_soma,caixa_fora_frusto},
     upro_avancos_ativos::{MapaAvancosCandidato,ErroAtivos},upro_geometria::ErroUproGeom};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroAcessoTemporal{Indice(ErroIndiceMaterial),Forma(ErroForma),Ativos(ErroAtivos),Upro(ErroUproGeom),Dispersao(ErroDispersao),Capacidade}
+pub enum ErroAcessoTemporal{Indice(ErroIndiceMaterial),Forma(ErroForma),Ativos(ErroAtivos),Upro(ErroUproGeom),Dispersao(ErroDispersao),MaterialMisto(super::crescimento_regional_candidato::ErroPrimario),Capacidade}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum AcessoTemporal{DiretoCertificado{caixas:u64,chegada:Instante},DiretoNaoCertificado,TempoPendente}
 fn delta(a:Voxel,b:Voxel)->[i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]}
@@ -23,7 +23,37 @@ fn instante(p:PacotePlasticidade,q:Voxel)->Result<Instante,ErroAcessoTemporal>{
 fn caixa(a:Voxel,b:Voxel)->Result<Caixa,ErroAcessoTemporal>{
     Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroAcessoTemporal::Capacidade)
 }
-fn caixa_livre(fs:&[(u64,FormaUstr)],u:&MapaAvancosCandidato,p:PacotePlasticidade,a:Voxel,b:Voxel)->Result<bool,ErroAcessoTemporal>{
+// Fonte de matéria temporal: o mapa antigo permanece como
+// referência independente para retas; o motor misto inclui os
+// prefixos analíticos realmente existentes no instante consultado.
+trait FonteMaterialTemporal{
+    fn fronteira(&self)->Option<Instante>;
+    fn sem_materia(&self,c:Caixa,t:Instante)->Result<bool,ErroAcessoTemporal>;
+    fn ponto_livre(&self,q:Voxel,t:Instante)->Result<bool,ErroAcessoTemporal>;
+}
+impl FonteMaterialTemporal for MapaAvancosCandidato{
+    fn fronteira(&self)->Option<Instante>{self.proxima_fronteira()}
+    fn sem_materia(&self,c:Caixa,t:Instante)->Result<bool,ErroAcessoTemporal>{
+        let l=c.min();let h=c.max();
+        for x in self.segmentos_historicos_em_caixa(c,t).map_err(ErroAcessoTemporal::Ativos)?{
+            if !x.trecho.caixa_fora(l,h){return Ok(false);}
+        }Ok(true)
+    }
+    fn ponto_livre(&self,q:Voxel,t:Instante)->Result<bool,ErroAcessoTemporal>{
+        Ok(self.material_historico(q,t).map_err(ErroAcessoTemporal::Ativos)?.is_empty())
+    }
+}
+impl FonteMaterialTemporal for super::crescimento_regional_candidato::CrescimentoRegionalCandidato{
+    fn fronteira(&self)->Option<Instante>{self.proxima_fronteira()}
+    fn sem_materia(&self,c:Caixa,t:Instante)->Result<bool,ErroAcessoTemporal>{
+        self.caixa_material_mista_livre(c,t).map_err(ErroAcessoTemporal::MaterialMisto)
+    }
+    fn ponto_livre(&self,q:Voxel,t:Instante)->Result<bool,ErroAcessoTemporal>{
+        let x=self.material_historico_misto(q,t).map_err(ErroAcessoTemporal::MaterialMisto)?;
+        Ok(x.certos.is_empty()&&x.refinar.is_empty())
+    }
+}
+fn caixa_livre(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidade,a:Voxel,b:Voxel)->Result<bool,ErroAcessoTemporal>{
     let c=caixa(a,b)?;let l=c.min();let h=c.max();
     for (_,f) in fs{
         let c=f.centro();if !caixa_fora_soma(c,l,h){return Ok(false);}
@@ -39,18 +69,16 @@ fn caixa_livre(fs:&[(u64,FormaUstr)],u:&MapaAvancosCandidato,p:PacotePlasticidad
         if l.y.abs_diff(s.y)>h.y.abs_diff(s.y){l.y}else{h.y},
         if l.z.abs_diff(s.z)>h.z.abs_diff(s.z){l.z}else{h.z});
     let t=instante(p,q)?;
-    for x in u.segmentos_historicos_em_caixa(c,t).map_err(ErroAcessoTemporal::Ativos)?{
-        if !x.trecho.caixa_fora(l,h){return Ok(false);}
-    }Ok(true)
+    u.sem_materia(c,t)
 }
-fn livre(fs:&[(u64,FormaUstr)],u:&MapaAvancosCandidato,p:PacotePlasticidade,q:Voxel)->Result<bool,ErroAcessoTemporal>{
+fn livre(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidade,q:Voxel)->Result<bool,ErroAcessoTemporal>{
     for (_,f) in fs{
         let(s,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).map_err(ErroAcessoTemporal::Forma)?;
         if s!=OcupacaoCandidata::Fora||ps.iter().any(|x|x.1!=OcupacaoCandidata::Fora){return Ok(false);}
     }
-    Ok(u.material_historico(q,instante(p,q)?).map_err(ErroAcessoTemporal::Ativos)?.is_empty())
+    u.ponto_livre(q,instante(p,q)?)
 }
-fn folha(fs:&[(u64,FormaUstr)],u:&MapaAvancosCandidato,p:PacotePlasticidade,a:Voxel,b:Voxel)->Result<bool,ErroAcessoTemporal>{
+fn folha(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidade,a:Voxel,b:Voxel)->Result<bool,ErroAcessoTemporal>{
     let mut pts=vec![];for x in a.x.min(b.x)..=a.x.max(b.x){for y in a.y.min(b.y)..=a.y.max(b.y){for z in a.z.min(b.z)..=a.z.max(b.z){
         let q=Voxel::novo(x,y,z);if livre(fs,u,p,q)?{pts.push((q,instante(p,q)?));}
     }}}
@@ -60,12 +88,12 @@ fn folha(fs:&[(u64,FormaUstr)],u:&MapaAvancosCandidato,p:PacotePlasticidade,a:Vo
         for &(v,w) in &pts{if w>=t&&!vistos.iter().any(|x|x.0==v)&&v.x.abs_diff(q.x)+v.y.abs_diff(q.y)+v.z.abs_diff(q.z)==1{vistos.push((v,w));}}
     }Ok(false)
 }
-pub fn certificar_temporal(m:&MalhaRegionalIndexada,u:&MapaAvancosCandidato,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
+fn certificar_fonte_temporal(m:&MalhaRegionalIndexada,u:&impl FonteMaterialTemporal,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
     let Some(r)=p.propor_recepcao(receptor).map_err(ErroAcessoTemporal::Dispersao)?else{return Ok(AcessoTemporal::DiretoNaoCertificado);};
     let a=p.face.exterior;let b=receptor.exterior;
     // A agenda deve ter alcançado o instante proposto; não usar
     // previsão de matéria futura como prova de recepção efetiva.
-    if agora<r.quantum_caracteristico||u.proxima_fronteira().is_some_and(|t|t<=r.quantum_caracteristico){return Ok(AcessoTemporal::TempoPendente);}
+    if agora<r.quantum_caracteristico||u.fronteira().is_some_and(|t|t<=r.quantum_caracteristico){return Ok(AcessoTemporal::TempoPendente);}
     let fs=m.formas_para_esfera(a,RAIO_OPERACIONAL_PM as i64+2).map_err(ErroAcessoTemporal::Indice)?;
     if !livre(&fs,u,p,a)?||!livre(&fs,u,p,b)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}
     let mut pilha=vec![(a,b)];let mut caixas=0;
@@ -81,6 +109,14 @@ pub fn certificar_temporal(m:&MalhaRegionalIndexada,u:&MapaAvancosCandidato,p:Pa
         pilha.push((a,q));pilha.push((q,b));
     }
     Ok(AcessoTemporal::DiretoCertificado{caixas,chegada:r.quantum_caracteristico})
+}
+pub fn certificar_temporal(m:&MalhaRegionalIndexada,u:&MapaAvancosCandidato,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
+    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas)
+}
+/// S337: o chamador deve fornecer quantum já alcançado ou
+/// horizonte material explicitamente provado na agenda do Motor.
+pub fn certificar_temporal_misto(m:&MalhaRegionalIndexada,u:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
+    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas)
 }
 #[cfg(test)]
 mod tests{

@@ -391,7 +391,7 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||!self.captacoes_iniciais.is_empty()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.spp_curvos_pendentes.contains(&sp){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let reg=&self.regional.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
-        let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,max_caixas,max_fonte,sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{return Ok(false);};
+        let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,self.instante(),max_caixas,max_fonte,sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{return Ok(false);};
         for x in &rs{if x.soma.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|a|x.soma.minimo<=a){return Err(ErroMotor::CaptacaoInicialInconsistente);}}
         let mut n=self.proxima_base;
         let onda=self.onda_intervalar.get_or_insert_with(super::ustr_onda_trilhos::OndaDependenteCandidata::nova);
@@ -418,7 +418,7 @@ impl<'a> MotorCandidato<'a>{
                 let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
                 let reg=&self.regional.as_ref().unwrap().1;
                 let sementes=self.bases_curvas_intervalares.iter().filter(|x|x.1==sp).map(|x|(x.2.ustr,vec![x.2.testemunho.recepcao.receptor])).collect::<Vec<_>>();
-                let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,100_000,100_000,&sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{continue;};
+                let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,self.instante(),100_000,100_000,&sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{continue;};
                 let o=self.onda_intervalar.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
                 for &(base,sp0,w) in &self.bases_curvas_intervalares{
                     if sp0!=sp{continue;}
@@ -1098,6 +1098,39 @@ mod tests{
                                         assert!(b.provada);let face=b.melhor.expect("fonte do SPP real").face;
                                         assert!(motor.testemunho_curvo(*x,face).unwrap().is_some());
                                         println!("S331 SPP CURVO DE TRANSDUÇÃO REAL: {:?}, face {:?}, matéria estacionária consultada no instante da passagem",x,face);
+                                        if std::env::var_os("V21_ACESSO_TEMPORAL_MISTO").is_some(){
+                                            use crate::adam::pcrt::dispersao::{PacotePlasticidade,FaceMaterial,SinalPlasticidade};
+                                            use crate::espaco::influencia::Caixa;
+                                            use super::super::acesso_extracelular_temporal::{certificar_temporal_misto,AcessoTemporal};
+                                            let ocupado=Voxel::novo(-5576482585,6483410814,-68435427);
+                                            assert!(!reg.material_historico_misto(ocupado,x.encontro.instante).unwrap().certos.is_empty());
+                                            assert!(reg.mapa().material_historico(ocupado,x.encontro.instante).unwrap().is_empty(),"controle exige matéria exclusivamente curvada");
+                                            assert!(!reg.caixa_material_mista_livre(Caixa::nova(ocupado,ocupado).unwrap(),x.encontro.instante).unwrap());
+                                            let fase=Instante::de_femtossegundos(x.encontro.instante.femtossegundos()-1_000_000_000_000);
+                                            // Controle instrumental de PERCURSO, não receptor real.
+                                            // Durante pose estacionária, ambos os extremos e o
+                                            // quantum de recepção ficam no histórico observado.
+                                            assert!(fase>x.encontro.pose_em);
+                                            let pkt=PacotePlasticidade::novo(SinalPlasticidade::Propagacao(super::super::ustr_encaminhamento::Ida{upro:1495,ramo:0,emissao:1_000_000_337}),fase,fase,1,face).unwrap();
+                                            let mut livre=None;
+                                            for dir in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+                                                let q=face.exterior.deslocar(dir[0],dir[1],dir[2]).unwrap();
+                                                let rec=FaceMaterial::nova(face.exterior,q).unwrap();
+                                                let r=pkt.propor_recepcao(rec).unwrap().unwrap();
+                                                if let AcessoTemporal::DiretoCertificado{chegada,caixas}=certificar_temporal_misto(malha,reg,pkt,rec,x.encontro.instante,1000).unwrap(){
+                                                    assert_eq!(chegada,r.quantum_caracteristico);
+                                                    assert!(chegada>fase&&chegada<x.encontro.instante);
+                                                    assert_eq!(certificar_temporal_misto(malha,reg,pkt,rec,fase,1000).unwrap(),AcessoTemporal::TempoPendente);
+                                                    livre=Some((rec,chegada,caixas));break;
+                                                }
+                                            }
+                                            let livre=livre.expect("ao menos um vizinho extracelular na face física real");
+                                            let rec=FaceMaterial::nova(ocupado.deslocar(1,0,0).unwrap(),ocupado).unwrap();
+                                            let r=pkt.propor_recepcao(rec).unwrap().unwrap();
+                                            assert!(r.quantum_caracteristico<x.encontro.instante);
+                                            assert_eq!(certificar_temporal_misto(malha,reg,pkt,rec,x.encontro.instante,1000).unwrap(),AcessoTemporal::DiretoNaoCertificado);
+                                            println!("S337 caminho positivo instrumental {:?}, matéria curvada exclusiva bloqueia ponto {:?}, preservada espera temporal, nenhum receptor/entrega inventado",livre,ocupado);
+                                        }
                                         if std::env::var_os("V21_CURVA_CAPTACAO_REAL").is_some(){
                                             use crate::adam::pcrt::dispersao::FaceMaterial;
                                             let q=Voxel::novo(-5576755241,6483410814,-68828102);
