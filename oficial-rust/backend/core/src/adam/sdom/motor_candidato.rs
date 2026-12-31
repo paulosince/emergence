@@ -4036,6 +4036,47 @@ mod tests{
         ustr_territorio_inicial::TerritorioInicialCandidato,ustr_lacuna::UstrPresente,
         ustr_ownership::RegraOwnership,uint_estado_candidato::{PropostaConstitutiva,ResultadoEstado},
         ustr_encaminhamento::Ida,integracao::Uint,parametros::*};
+    #[cfg(feature="certificacao-numerica")]
+    fn identidade_s512()->super::checkpoint_motor_composto::IdentidadeSessao{
+        fn hex<const N:usize>(key:&str)->[u8;N]{
+            let s=std::env::var(key).unwrap();assert_eq!(s.len(),2*N);
+            std::array::from_fn(|i|u8::from_str_radix(&s[i*2..i*2+2],16).unwrap())
+        }
+        super::checkpoint_motor_composto::IdentidadeSessao{rodada:hex("V21_SESSAO_RODADA"),versao:hex("GITHUB_SHA"),cfg:hex("V21_SESSAO_CFG"),estimulo:hex("V21_SESSAO_ESTIMULO"),trecho:0,anterior:[0;32]}
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn continuar_s512(m:&mut MotorCandidato<'_>){
+        let (k,_)=m.avancar_brotamento_sem_interacao().expect("S512 camada seguinte");assert!(k>0);
+        let (janela,_)=m.resolver_repeticao_durante_brotamento().expect("S512 primeira repetição");
+        assert_eq!(m.repeticoes_brotamento.get(&janela),Some(&0));
+        let (k2,_)=m.avancar_brotamento_sem_interacao().expect("S512 prefixo após repetição");
+        assert!(k2>k);assert_eq!(m.uints.quantidade(),0);
+        println!("S512 continuidade física: camada={}, próxima camada={}, uma repetição, zero Uint",k+1,k2+1);
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s512_retomar_coorte_real_de_sessao(){
+        if std::env::var_os("V21_RESTAURAR_SESSAO_REAL").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let id=identidade_s512();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("agenda.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),512usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap(),d);
+        continuar_s512(&mut m);
+        let x=m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join("retomado.bin"),&x).unwrap();
+        println!("S512 sessão restaurada e continuada; comparar SHA e bytes fora do processo");
+    }
+
     /// Controle de entrada no soma (não é uma execução física
     /// da cóclea). A malha e a célula são reais, os instantes
     /// abaixo são escolhidos para exercitar a agenda exata.
@@ -4456,7 +4497,7 @@ mod tests{
         #[cfg(feature="certificacao-numerica")]
         if std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some(){
             motor.habilitar_horizonte_causal_inicial().unwrap();
-            continuar_malha_intervalar(&mut motor,false,false);return;
+            continuar_malha_intervalar(&mut motor,false,false,Some(&tr));return;
         }
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
         let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
@@ -4592,7 +4633,7 @@ mod tests{
             println!("S244 pacote real preservado, espera repetida não altera relógio nem bloqueia permanentemente");
         }
         if std::env::var_os("V21_COORTE_CONTIGUA").is_some(){
-            if !motor.dispersoes_pendentes().is_empty(){motor.habilitar_horizonte_causal_inicial().unwrap();continuar_malha_intervalar(&mut motor,false,false);}
+            if !motor.dispersoes_pendentes().is_empty(){motor.habilitar_horizonte_causal_inicial().unwrap();continuar_malha_intervalar(&mut motor,false,false,Some(&tr));}
             else{println!("S280 ainda sem SPP regional de qualquer origem da coorte; sem criar receptor");}
         }
         if std::env::var_os("V21_ESTACAO_INTERVALAR_REAL").is_some(){
@@ -4685,7 +4726,7 @@ mod tests{
                     assert_eq!(g,crate::adam::pcrt::intervalo_causal::GruposCorrelacionados::Provados(vec![vec![m.marca.id]]));
                     println!("S277 grupo local real de uma única marca efetiva; sem compatibilidade interorigem ou nascimento");
                     println!("S276 PRIMEIRA ESTAÇÃO INTERVALAR NO MOTOR {:?}, relógio exato não alterado {:?}, eventos exatos antes={}, SPPs pendentes={}",m,antes,exatos,motor.dispersoes_pendentes().len());
-                    if std::env::var_os("V21_CONTINUAR_MALHA_INTERVALAR").is_some(){continuar_malha_intervalar(motor,true,true);}
+                    if std::env::var_os("V21_CONTINUAR_MALHA_INTERVALAR").is_some(){continuar_malha_intervalar(motor,true,true,None);}
                     break;
                 },
                 Err(ErroMotor::DispersaoPendente)=>{println!("S276 precisa de refino físico anterior");break;},
@@ -4896,7 +4937,7 @@ mod tests{
             }
         }else if std::env::var_os("V21_CURVA_REAL_ADMITIR").is_some(){panic!("S312 não encontrou proposta física");}
     }
-    fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>,primeira_ja_observada:bool,uma_origem:bool){
+    fn continuar_malha_intervalar(motor:&mut MotorCandidato<'_>,primeira_ja_observada:bool,uma_origem:bool,tr:Option<&crate::adam::transducao::transdutor_candidato::TransdutorAuditivoCandidato>){
         use super::super::captacao_disco_ril::PesquisaCaptacaoInicial;
         use crate::adam::pcrt::{intervalo_causal::{GruposCorrelacionados,ProximoDependente},grupos_locais::BordaJanelaFonte};
         let mut pesquisas=BTreeMap::<Sinal,PesquisaCaptacaoInicial>::new();let mut refinadas_pendentes=std::collections::BTreeSet::<Sinal>::new();
@@ -5428,6 +5469,20 @@ mod tests{
                                     assert_eq!(motor.uints.quantidade(),0);assert!(matches!(motor.proximo(),Err(ErroMotor::FronteiraProcuraPendente)));
                                     assert!(matches!(motor.processar_lote_intervalar_gate(),Err(ErroMotor::FronteiraProcuraPendente)));
                                     println!("S494 primeira camada efetiva consultada na agenda física; fila preservada e avanço posterior protegido");
+                                    if std::env::var_os("V21_CHECKPOINT_SESSAO_REAL").is_some(){
+                                        let tr=tr.expect("S512 cóclea real disponível");let id=identidade_s512();
+                                        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+                                        std::fs::create_dir_all(&dir).unwrap();
+                                        let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("S512 sessão real");
+                                        std::fs::write(dir.join("agenda.bin"),&d).unwrap();
+                                        println!("S512 sessão real salva transitoriamente: {} bytes",d.len());
+                                        continuar_s512(motor);
+                                        let x=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("S512 continuidade real");
+                                        std::fs::write(dir.join("continuo.bin"),&x).unwrap();
+                                        println!("S512 referência de continuidade salva, sem publicar estado bruto");
+                                        return;
+                                    }
+
                                     if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){
                                         // Ensaio de restauração integral do estado REAL
                                         // deste prefixo. Somente RAM da mesma VM:
