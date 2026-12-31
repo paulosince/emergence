@@ -182,6 +182,57 @@ pub fn primeiro_quantum_material(esc:EscalaAngular,k0:u64,k1:u64,e:Espessura,p:[
     }}
     Ok(Some(lo))
 }
+/// S342: expressão angular exata numa base fixa, como combinação
+/// convexa de ângulos da escala. Um corte preserva sua fração
+/// racional de arco; cortes sucessivos não arredondam k e não
+/// acumulam ângulos em float. Pesos canônicos tornam explícita
+/// a igualdade estrutural entre expressões.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct AnguloAnalitico{pesos:std::collections::BTreeMap<u64,Rational>}
+impl AnguloAnalitico{
+    pub fn grade(k:u64)->Self{Self{pesos:std::collections::BTreeMap::from([(k,Rational::from(1))])}}
+    pub fn interpolar(&self,b:&Self,elapsed:u128,total:u128)->Result<Self,ErroArcoCert>{
+        if total==0||elapsed>total{return Err(ErroArcoCert::Capacidade);}
+        let f=rat(elapsed,total);let a=Rational::from(1)-&f;
+        let mut pesos=std::collections::BTreeMap::<u64,Rational>::new();
+        for (&k,p) in &self.pesos{*pesos.entry(k).or_default()+=Rational::from(p*&a);}
+        for (&k,p) in &b.pesos{*pesos.entry(k).or_default()+=Rational::from(p*&f);}
+        pesos.retain(|_,p|*p!=0);Ok(Self{pesos})
+    }
+    fn theta(&self,esc:EscalaAngular,bits:u32)->Result<I,ErroArcoCert>{
+        if bits<32{return Err(ErroArcoCert::Precisao);}
+        let mut v=I::ini(0);
+        for (&k,p) in &self.pesos{
+            if k>esc.max()||*p<0{return Err(ErroArcoCert::Angulo);}
+            if k==0{continue;}
+            let x=rat(u128::from(k),u128::from(esc.max()));
+            let mut lo=Float::with_val_round(bits,&x,Round::Down).0;lo.atan_round(Round::Down);
+            let mut hi=Float::with_val_round(bits,&x,Round::Up).0;hi.atan_round(Round::Up);
+            let a=I::limites((lo.to_rational().ok_or(ErroArcoCert::Precisao)?*2,hi.to_rational().ok_or(ErroArcoCert::Precisao)?*2));
+            v=v.soma(&a.mul(&I::ex(p.clone())));
+        }
+        Ok(v)
+    }
+    fn trig(&self,esc:EscalaAngular,bits:u32)->Result<(I,I),ErroArcoCert>{
+        // Preservar os extremos racionais exatos já conhecidos.
+        if self.pesos.len()==1{
+            let (&k,p)=self.pesos.first_key_value().ok_or(ErroArcoCert::Angulo)?;
+            if *p!=1{return Err(ErroArcoCert::Angulo);}
+            let t=esc.tangente(k).map_err(|_|ErroArcoCert::Angulo)?;
+            return Ok((I::ex(rat(t.lateral,t.den)),I::ex(rat(t.longitudinal,t.den))));
+        }
+        trig_prefixo(&self.theta(esc,bits)?,bits)
+    }
+    fn delta(&self,b:&Self,esc:EscalaAngular,bits:u32)->Result<I,ErroArcoCert>{
+        // Subtrair pesos antes de avaliar os intervalos evita
+        // dependência artificial do mesmo ângulo simbólico.
+        let mut p=b.pesos.clone();
+        for (&k,x) in &self.pesos{*p.entry(k).or_default()-=x;}
+        let mut d=I::ini(0);
+        for (k,x) in p{if x!=0{d=d.soma(&Self::grade(k).theta(esc,bits)?.mul(&I::ex(x)));}}
+        Ok(d)
+    }
+}
 /// S303: cache de geometria intervalar de um prefixo e classificação
 /// de CAIXAS de centros. Se uma caixa cruza fronteira, subdividir.
 /// ApenasNovo exclui o disco inicial da NOVA matéria, sem abrir
@@ -201,6 +252,30 @@ impl ArcoMaterialCert{
             (c0.mul(&cos).sub(&sg.mul(&s0).mul(&sen)),s0.mul(&cos).soma(&sg.mul(&c0).mul(&sen)))};
         let dx=sg.mul(&r).mul(&se.sub(&s0));let dy=sg.mul(&r).mul(&c0.sub(&ce));
         Ok(Self{c0,s0,ce,se,sg,r,raio2:I::ex(Rational::from(rug::Integer::from(e.raio2_pm2()))),dx,dy,vazio:elapsed==0})
+    }
+    /// S342: arco de comprimento racional correspondente a
+    /// total fs, em regime basal. O raio mantém R=L/|Δθ| e
+    /// R>raio da seção. Não usar se giro zero (reta distinta)
+    /// nem se o sinal de giro/raio exige refinamento.
+    pub fn novo_angular(esc:EscalaAngular,a:&AnguloAnalitico,b:&AnguloAnalitico,e:Espessura,elapsed:u128,total:u128,bits:u32)->Result<Self,ErroArcoCert>{
+        use super::upro_crescimento_tempo::FS_PM_BASAL;
+        if total==0||elapsed>total{return Err(ErroArcoCert::Capacidade);}
+        if a==b{return Err(ErroArcoCert::Angulo);}
+        let delta=a.delta(b,esc,bits)?;
+        let (sg,d)=if delta.lo>0{(I::ini(1),delta)}
+            else if delta.hi<0{(I::ini(-1),I::limites((-delta.hi,-delta.lo)))}
+            else{return Err(ErroArcoCert::Precisao);};
+        let l=rat(total,FS_PM_BASAL);
+        let r=I::limites((Rational::from(&l/&d.hi),Rational::from(&l/&d.lo)));
+        let raio2=I::ex(Rational::from(Integer::from(e.raio2_pm2())));
+        let r2=r.quadrado();
+        if r2.hi<=raio2.lo{return Err(ErroArcoCert::Angulo);}
+        if r2.lo<=raio2.hi{return Err(ErroArcoCert::Precisao);}
+        let(s0,c0)=a.trig(esc,bits)?;
+        let fim=a.interpolar(b,elapsed,total)?;
+        let(se,ce)=fim.trig(esc,bits)?;
+        let dx=sg.mul(&r).mul(&se.sub(&s0));let dy=sg.mul(&r).mul(&c0.sub(&ce));
+        Ok(Self{c0,s0,ce,se,sg,r,raio2,dx,dy,vazio:elapsed==0})
     }
     /// S341: posição e tangente do MESMO disco terminal
     /// analítico, não estimativa independente ou centro arredondado.
@@ -283,6 +358,44 @@ impl ArcoMaterialCert{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn s342_arco_continua_angulo_fracionario_sem_arredondar(){
+        use super::super::upro_crescimento_tempo::FS_PM_BASAL;
+        use MateriaArco::*;
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let total=FS_PM_BASAL;
+        let a=AnguloAnalitico::grade(0);let b=AnguloAnalitico::grade(1);
+        let m=a.interpolar(&b,total/2,total).unwrap();
+        assert_eq!(m,a.interpolar(&b,1,2).unwrap());
+        assert_ne!(m,a);assert_ne!(m,b);
+        let q=m.interpolar(&b,1,2).unwrap();
+        assert_eq!(q,a.interpolar(&b,3,4).unwrap());
+        let d0=a.delta(&m,esc,192).unwrap();let d1=m.delta(&b,esc,192).unwrap();
+        assert_eq!((d0.lo,d0.hi),(d1.lo,d1.hi));
+        let old=ArcoMaterialCert::novo(esc,0,1,e,total,total,192).unwrap();
+        let ini=ArcoMaterialCert::novo_angular(esc,&a,&m,e,total/2,total/2,192).unwrap();
+        let seg=ArcoMaterialCert::novo_angular(esc,&m,&b,e,total/2,total/2,192).unwrap();
+        let prefixo=ArcoMaterialCert::novo(esc,0,1,e,total/2,total,192).unwrap();
+        for (x,y) in [(&ini.ce,&seg.c0),(&ini.se,&seg.s0)]{assert_eq!((&x.lo,&x.hi),(&y.lo,&y.hi));}
+        for (x,y) in [(&ini.dx,&prefixo.dx),(&ini.dy,&prefixo.dy),(&ini.r,&seg.r),(&old.r,&seg.r)]{assert!(x.lo<=y.hi&&y.lo<=x.hi);}
+        let x=ini.dx.soma(&seg.dx);let y=ini.dy.soma(&seg.dy);
+        assert!(x.lo<=old.dx.hi&&old.dx.lo<=x.hi&&y.lo<=old.dy.hi&&old.dy.lo<=y.hi);
+        let mut iguais=0;let mut refinar=0;
+        for x in [-2,-1,0,1,2]{for y in [-400001,-400000,-100000,0,100000,400000,400001]{for z in [-1,0,1]{
+            let p=[x,y,z];let a=old.caixa_local(p,p,true).unwrap();
+            let c=ini.caixa_local(p,p,true).unwrap();
+            let (lo,hi)=([Rational::from(x)-&ini.dx.hi,Rational::from(y)-&ini.dy.hi,Rational::from(z)],[Rational::from(x)-&ini.dx.lo,Rational::from(y)-&ini.dy.lo,Rational::from(z)]);
+            let d=seg.caixa_racional(lo,hi,true).unwrap();
+            let uniao=if c==Dentro||d==Dentro{Dentro}else if c==Fora&&d==Fora{Fora}else{Refinar};
+            if a!=Refinar&&uniao!=Refinar{assert_eq!(a,uniao,"{p:?}");iguais+=1;}else{refinar+=1;}
+        }}}
+        assert!(iguais>50);assert!(seg.ce.lo<1);
+        println!("S342 corte e continuação exatos da mesma curva: {} consultas materiais decisivas iguais, {} exigem refino; continuidade simbólica de tangentes, raio preservado",iguais,refinar);
+        // Novo arco para retornar da metade ao grau zero, com a
+        // mesma seção e comprimento de um pm completo.
+        let retorno=ArcoMaterialCert::novo_angular(esc,&m,&a,e,total,total,192).unwrap();
+        assert_eq!(retorno.c0.lo,ini.ce.lo);assert_eq!(retorno.s0.hi,ini.se.hi);
+        assert_eq!(retorno.ce.lo,1);assert_eq!(retorno.se.hi,0);
+    }
     #[test]
     fn s302_prefixos_material_primeiro_fs(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
