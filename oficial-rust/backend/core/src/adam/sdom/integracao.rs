@@ -55,6 +55,35 @@ pub struct Effect {
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum LimiarLocal { Instrumental(Magnitude), ConstitutivoInicial { referencia:Magnitude } }
 
+
+/// Prova de auditoria pós-execução (não faz parte da dinâmica).
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ReferenciaAuditada {
+    Instrumental(Magnitude),
+    ConstitutivaInicial { referencia:Magnitude },
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum MotivoDecisao {
+    SemContribuicaoViva,
+    AbaixoLimiar,
+    IgualLimiar,
+    RefratariaComLimiarSuperado,
+    Disparou,
+}
+#[derive(Debug,PartialEq,Eq)]
+pub struct ProvaIntegracao {
+    pub instante:Tick,
+    pub referencia:ReferenciaAuditada,
+    /// Operandos inteiros da comparação estrita; nunca limiar arredondado.
+    pub lhs:u128,
+    pub rhs:u128,
+    pub refratariedade_anterior:Option<Tick>,
+    pub refratariedade_na_decisao:Option<Tick>,
+    /// Contribuições efetivamente vivas, com identidade intacta.
+    pub vivas:Vec<Arrival>,
+    pub motivo:MotivoDecisao,
+}
+
 #[derive(Debug,Clone)]
 pub struct Uint {
     refractory:Tick,
@@ -99,6 +128,38 @@ impl Uint {
                 u128::from(UINT_LIMIAR_INICIAL_DEN)*u128::from(m)>u128::from(UINT_LIMIAR_INICIAL_NUM)*u128::from(referencia)
             }
         }
+    }
+
+
+    /// Reexecuta o mesmo passo sobre uma cópia do estado e produz
+    /// testemunho independente da soma e comparação. Não executado
+    /// pela agenda normal; não autoriza emissão, nem modifica a Uint.
+    /// Arrival conserva identidade e magnitude recebida, não infere
+    /// confiança, modulação ou Upro constituinte sem registro externo.
+    pub fn auditar_passo(&self,t:Tick,arrivals:&[Arrival])->Result<(Effect,ProvaIntegracao),Fault>{
+        use super::parametros::{UINT_LIMIAR_INICIAL_NUM,UINT_LIMIAR_INICIAL_DEN};
+        let mut copia=self.clone();
+        let efeito=copia.step(t,arrivals)?;
+        let mut vivas=self.expiry.iter().filter(|(fim,_)|**fim>t)
+            .flat_map(|(_,v)|v.iter().copied()).chain(arrivals.iter().copied()).collect::<Vec<_>>();
+        vivas.sort_unstable_by_key(|a|(a.at,a.id));
+        let soma=vivas.iter().try_fold(0u64,|s,a|s.checked_add(a.magnitude).ok_or(Fault::Overflow))?;
+        if soma!=efeito.integrated{return Err(Fault::Invariant);}
+        let (referencia,lhs,rhs)=match self.limiar {
+            LimiarLocal::Instrumental(m)=>(ReferenciaAuditada::Instrumental(m),u128::from(soma),u128::from(m)),
+            LimiarLocal::ConstitutivoInicial{referencia}=>(ReferenciaAuditada::ConstitutivaInicial{referencia},
+                u128::from(UINT_LIMIAR_INICIAL_DEN)*u128::from(soma),
+                u128::from(UINT_LIMIAR_INICIAL_NUM)*u128::from(referencia)),
+        };
+        let ref_decisao=self.refractory_until.filter(|&fim|fim!=t);
+        if efeito.fired!=(lhs>rhs&&ref_decisao.is_none()){return Err(Fault::Invariant);}
+        let motivo=if efeito.fired{MotivoDecisao::Disparou}
+            else if lhs>rhs{MotivoDecisao::RefratariaComLimiarSuperado}
+            else if vivas.is_empty(){MotivoDecisao::SemContribuicaoViva}
+            else if lhs==rhs{MotivoDecisao::IgualLimiar}
+            else{MotivoDecisao::AbaixoLimiar};
+        Ok((efeito,ProvaIntegracao{instante:t,referencia,lhs,rhs,refratariedade_anterior:self.refractory_until,
+            refratariedade_na_decisao:ref_decisao,vivas,motivo}))
     }
 
     pub fn remaining(&self) -> Magnitude { self.sum }
@@ -256,6 +317,46 @@ mod calibracao_constitutiva{
                 println!("S418 total={total}, referência instrumental={r}, pico 10, ondas={}, disparos={fires}; não define regra",total/10);
             }
         }
+    }
+
+
+    #[test]
+    fn s424_auditoria_nao_muda_dinamica_e_desvela_motivo(){
+        use MotivoDecisao::*;
+        let mut u=Uint::nova_inicial_constitutiva(100).unwrap();
+        let fim=1+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
+        let lotes=[(0,vec![entrada(1,10,0,30)],IgualLimiar,30,1),
+            (1,vec![entrada(2,11,1,1)],Disparou,31,2),
+            (2,vec![entrada(3,10,2,100)],RefratariaComLimiarSuperado,100,1),
+            (fim,vec![],Disparou,100,1)];
+        for (t,lote,motivo,soma,n) in lotes{
+            let anterior=(u.remaining(),u.refractory_until(),u.next_wake(),u.last,u.expiry.clone(),u.live_ids.clone());
+            let (e,p)=u.auditar_passo(t,&lote).unwrap();
+            assert_eq!((u.remaining(),u.refractory_until(),u.next_wake(),u.last,u.expiry.clone(),u.live_ids.clone()),anterior);
+            assert_eq!(p.motivo,motivo);
+            assert_eq!(p.referencia,ReferenciaAuditada::ConstitutivaInicial{referencia:100});
+            assert_eq!((p.lhs,p.rhs),(10*soma as u128,300));
+            assert_eq!(p.vivas.len(),n);
+            assert_eq!(e.integrated,soma);
+            assert_eq!(u.step(t,&lote).unwrap(),e);
+            if t==1{
+                assert_eq!(p.vivas.iter().map(|a|a.id).collect::<Vec<_>>(),vec![1,2]);
+                assert_eq!(e.consumed.values().flatten().map(|a|a.id).collect::<Vec<_>>(),vec![1,2]);
+            }
+            println!("S424 t={t} motivo={motivo:?} soma={soma} vivas={n} lhs={} rhs={}",p.lhs,p.rhs);
+        }
+        let mut v=Uint::nova_inicial_constitutiva(100).unwrap();
+        let lote=[entrada(4,12,0,29)];
+        let (e,p)=v.auditar_passo(0,&lote).unwrap();
+        assert_eq!(p.motivo,AbaixoLimiar);assert_eq!(v.step(0,&lote).unwrap(),e);
+        let t=UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos();
+        let (e,p)=v.auditar_passo(t,&[]).unwrap();
+        assert_eq!(p.motivo,SemContribuicaoViva);assert!(p.vivas.is_empty());
+        assert_eq!(e.expired,lote.to_vec());assert_eq!(v.step(t,&[]).unwrap(),e);
+        let mut x=Uint::new(Config{threshold:0,refractory:1},None).unwrap();
+        let (e,p)=x.auditar_passo(0,&[]).unwrap();
+        assert_eq!(p.motivo,SemContribuicaoViva);assert_eq!((p.lhs,p.rhs),(0,0));assert_eq!(x.step(0,&[]).unwrap(),e);
+        println!("S424 expiração, vazio e abaixo preservados; nenhuma mudança de estado por auditoria");
     }
 
 }
