@@ -1,0 +1,29 @@
+name: Atlas V21 · verificar privacidade no Pages
+on:
+  push:
+    branches: [atlas-v21-login-neon]
+    paths: ['.github/workflows/atlas-v21-verificar-pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir publicação real sem sessão
+        run: |
+          node --input-type=module <<'JS'
+          const base='https://paulosince.github.io/emergence/atlas-v21/';
+          const suffix='?v='+Date.now();
+          const page=await fetch(base+suffix,{headers:{'Cache-Control':'no-cache'}});
+          const html=await page.text();
+          if(!page.ok||!html.includes('data-acesso="verificando"')||!html.includes('Entrar com Google')) throw new Error('Página fechada não foi encontrada: '+page.status);
+          console.log('Página protegida presente, HTTP '+page.status);
+          const data=await fetch(base+'dados.json'+suffix,{headers:{'Cache-Control':'no-cache'}});
+          if(data.status!==404) throw new Error('Arquivo editorial antigo ainda acessível, HTTP '+data.status);
+          console.log('JSON editorial não servido: HTTP 404');
+          const js=await fetch(base+'atlas.js'+suffix);
+          if(!js.ok||!(await js.text()).includes('import {carregar,entrarComGoogle,sair}')) throw new Error('JS de login não encontrado');
+          console.log('Frontend carrega acesso autenticado');
+          JS
