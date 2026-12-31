@@ -685,3 +685,125 @@ mod tests{
         println!("S241 efeito local de grupo comprovado em 16 realizacoes de limites; sobreposição exige refino, sem inserir tempo inventado");
     }
 }
+
+/// S461: checkpoint canônico dos relógios dependentes. Salvar as
+/// bases ORIGINAIS e aliases, não apenas os limites de cada efeito:
+/// intervalos que se sobrepõem podem ter precedência exata por correlação.
+/// Cabe ao coordenador garantir um corte entre transformações.
+impl<E:Copy+Eq> AgendaDependente<E>{
+    pub(crate) fn checkpoint<F>(&self,bytes:usize,max:u64,mut cod:F)->Result<Vec<u8>,ErroIntervalo>
+    where F:FnMut(&E)->Result<Vec<u8>,ErroIntervalo>{
+        let mut b=Vec::new();
+        let put=|v:&mut Vec<u8>,p:&[u8]|->Result<(),ErroIntervalo>{
+            if v.len().checked_add(p.len()).is_none_or(|n|n>bytes){return Err(ErroIntervalo::Capacidade);}
+            v.extend_from_slice(p);Ok(())
+        };
+        let n=|v:&mut Vec<u8>,n:usize|->Result<(),ErroIntervalo>{
+            let n=u64::try_from(n).map_err(|_|ErroIntervalo::Capacidade)?;
+            if n>max{return Err(ErroIntervalo::Capacidade);}
+            put(v,&n.to_le_bytes())
+        };
+        put(&mut b,b"V21DEP01")?;n(&mut b,self.bases.len())?;
+        for (id,i) in &self.bases{
+            put(&mut b,&id.0.to_le_bytes())?;put(&mut b,&i.minimo.femtossegundos().to_le_bytes())?;put(&mut b,&i.maximo.femtossegundos().to_le_bytes())?;
+        }
+        n(&mut b,self.correlacoes.len())?;
+        for (id,t) in &self.correlacoes{
+            put(&mut b,&id.0.to_le_bytes())?;put(&mut b,&t.base.0.to_le_bytes())?;put(&mut b,&t.atraso.femtossegundos().to_le_bytes())?;
+        }
+        n(&mut b,self.eventos.len())?;
+        for (id,e) in &self.eventos{
+            self.limites(e.tempo)?;
+            put(&mut b,&id.to_le_bytes())?;put(&mut b,&e.tempo.base.0.to_le_bytes())?;put(&mut b,&e.tempo.atraso.femtossegundos().to_le_bytes())?;
+            let p=cod(&e.efeito)?;put(&mut b,&u64::try_from(p.len()).map_err(|_|ErroIntervalo::Capacidade)?.to_le_bytes())?;put(&mut b,&p)?;
+        }
+        Ok(b)
+    }
+    pub(crate) fn retomar<F>(d:&[u8],bytes:usize,max:u64,mut dec:F)->Result<Self,ErroIntervalo>
+    where F:FnMut(&[u8])->Result<E,ErroIntervalo>{
+        use ErroIntervalo::*;
+        if d.len()>bytes{return Err(Capacidade);}
+        let mut pos=0usize;
+        let ler=|pos:&mut usize,n:usize|->Result<&[u8],ErroIntervalo>{
+            let f=pos.checked_add(n).ok_or(Capacidade)?;let b=d.get(*pos..f).ok_or(Identidade)?;*pos=f;Ok(b)
+        };
+        let u=|p:&mut usize|->Result<u64,ErroIntervalo>{Ok(u64::from_le_bytes(ler(p,8)?.try_into().map_err(|_|Identidade)?))};
+        let t=|p:&mut usize|->Result<u128,ErroIntervalo>{Ok(u128::from_le_bytes(ler(p,16)?.try_into().map_err(|_|Identidade)?))};
+        let tempo=|p:&mut usize|->Result<TempoDependente,ErroIntervalo>{Ok(TempoDependente{base:BaseTemporal(u(p)?),atraso:crate::Duracao::de_femtossegundos(t(p)?)})};
+        let n=|p:&mut usize|->Result<u64,ErroIntervalo>{let n=u(p)?;if n>max{Err(Capacidade)}else{Ok(n)}};
+        if ler(&mut pos,8)?!=b"V21DEP01"{return Err(Identidade);}
+        let mut a=Self::nova();let mut last=None;
+        for _ in 0..n(&mut pos)?{
+            let id=BaseTemporal(u(&mut pos)?);
+            if last.is_some_and(|x|id<=x){return Err(Ordem);}last=Some(id);
+            let i=IntervaloInstante::novo(Instante::de_femtossegundos(t(&mut pos)?),Instante::de_femtossegundos(t(&mut pos)?))?;
+            a.base(id,i)?;
+        }
+        last=None;
+        for _ in 0..n(&mut pos)?{
+            let id=BaseTemporal(u(&mut pos)?);let b=tempo(&mut pos)?;
+            if last.is_some_and(|x|id<=x)||id==b.base||!a.bases.contains_key(&id)||!a.bases.contains_key(&b.base){return Err(Identidade);}
+            last=Some(id);a.correlacoes.insert(id,b);
+        }
+        for (&id,&b) in &a.correlacoes{
+            if a.correlacoes.contains_key(&b.base){return Err(Causalidade);}
+            let original=a.bases[&id];let real=a.bases[&b.base].somar(b.atraso)?;
+            if real.minimo<original.minimo||real.maximo>original.maximo{return Err(Causalidade);}
+        }
+        let mut last=None;
+        for _ in 0..n(&mut pos)?{
+            let id=u(&mut pos)?;if last.is_some_and(|x|id<=x){return Err(Ordem);}last=Some(id);
+            let tempo=tempo(&mut pos)?;let len=usize::try_from(u(&mut pos)?).map_err(|_|Capacidade)?;
+            let efeito=dec(ler(&mut pos,len)?)?;
+            a.agendar(EventoDependente{id,tempo,efeito})?;
+        }
+        if pos!=d.len(){return Err(Identidade);}Ok(a)
+    }
+}
+#[cfg(test)]
+mod checkpoint_dependente{
+    use super::*;
+    fn d(x:u128)->crate::Duracao{crate::Duracao::de_femtossegundos(x)}
+    fn i(l:u128,h:u128)->IntervaloInstante{IntervaloInstante::novo(Instante::de_femtossegundos(l),Instante::de_femtossegundos(h)).unwrap()}
+    fn t(b:u64,a:u128)->TempoDependente{TempoDependente{base:BaseTemporal(b),atraso:d(a)}}
+    fn enc(x:&u64)->Result<Vec<u8>,ErroIntervalo>{Ok(x.to_le_bytes().to_vec())}
+    fn dec(x:&[u8])->Result<u64,ErroIntervalo>{Ok(u64::from_le_bytes(x.try_into().map_err(|_|ErroIntervalo::Identidade)?))}
+    fn continuar(mut a:AgendaDependente<u64>)->Vec<u8>{
+        assert_eq!(a.ordem(t(0,7),t(1,0)).unwrap(),OrdemProvada::MesmoQuantum);
+        assert!(matches!(a.proximo().unwrap(),ProximoDependente::Refinar(_)));
+        a.refinar(BaseTemporal(2),i(150,150)).unwrap();
+        a.refinar(BaseTemporal(1),i(107,107)).unwrap();
+        let mut b=vec![];
+        loop{match a.proximo().unwrap(){
+            ProximoDependente::Vazia=>break,
+            ProximoDependente::LoteProvado(es)=>{
+                b.extend_from_slice(&(es.len() as u64).to_le_bytes());
+                for e in &es{b.extend_from_slice(&e.id.to_le_bytes());let l=a.limites(e.tempo).unwrap();b.extend_from_slice(&l.minimo.femtossegundos().to_le_bytes());b.extend_from_slice(&l.maximo.femtossegundos().to_le_bytes());b.extend_from_slice(&e.efeito.to_le_bytes());}
+                a.remover_lote_provado(&es).unwrap();
+            },
+            ProximoDependente::Refinar(_)=>panic!("refino faltante"),
+        }}
+        b.extend(a.checkpoint(1<<20,100,enc).unwrap());b
+    }
+    #[test]
+    fn s461_checkpoint_dependente(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();
+        let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        if modo=="retomar"{
+            let p=pasta.unwrap();let a=AgendaDependente::retomar(&std::fs::read(p.join("agenda.bin")).unwrap(),1<<20,100,dec).unwrap();
+            assert_eq!(continuar(a),std::fs::read(p.join("continuo.bin")).unwrap());
+            println!("S461 agenda dependente retomada com correlações e traço idênticos");return;
+        }
+        let mut a=AgendaDependente::nova();
+        for (k,l,h) in [(0,100,120),(1,107,127),(2,105,150)]{a.base(BaseTemporal(k),i(l,h)).unwrap();}
+        assert!(a.correlacionar(BaseTemporal(0),BaseTemporal(1),d(7)).unwrap());
+        for (id,b,atraso) in [(8,1,0),(9,0,7),(10,2,0),(11,0,20)]{a.agendar(EventoDependente{id,tempo:t(b,atraso),efeito:id+100}).unwrap();}
+        let bin=a.checkpoint(1<<20,100,enc).unwrap();
+        for j in 0..bin.len(){assert!(AgendaDependente::retomar(&bin[..j],1<<20,100,dec).is_err());}
+        assert!(AgendaDependente::retomar(&bin,1<<20,1,dec).is_err());
+        let c=continuar(a);let b=AgendaDependente::retomar(&bin,1<<20,100,dec).unwrap();
+        assert_eq!(b.checkpoint(1<<20,100,enc).unwrap(),bin);assert_eq!(continuar(b),c);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),bin).unwrap();std::fs::write(p.join("continuo.bin"),c).unwrap();}
+        println!("S461 agenda dependente: alias, precedência, simultaneidade, refino e efeitos preservados; não checkpoint integral");
+    }
+}
