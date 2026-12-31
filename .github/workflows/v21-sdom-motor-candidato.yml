@@ -8,11 +8,18 @@ permissions:
 jobs:
   s130:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     env:
       RUSTFLAGS: "-C overflow-checks=yes"
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s130-cargo-${{ hashFiles('oficial-rust/backend/core/Cargo.lock') }}
       - name: Regressão integral debug e release
         run: |
           set -euo pipefail
