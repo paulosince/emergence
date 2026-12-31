@@ -48,3 +48,5 @@ jobs:
 # S355b: observar pendência curva antes da saída genérica do ensaio.
 
 # S355b: prova ponto axial da esfera como testemunho antes da subdivisão.
+
+# S357b: corrigir tipo do raio de expansão, que já é u128.

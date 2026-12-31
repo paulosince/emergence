@@ -507,7 +507,7 @@ impl<'a> MotorCandidato<'a>{
         let ate=aa.max(bb);
         if self.horizonte_material_verificado(ate).is_none(){return Ok(false);}
         let reg=&self.regional.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
-        let c=c.expandir(i64::try_from(RAIO_OPERACIONAL_PM+2).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        let c=c.expandir(RAIO_OPERACIONAL_PM+2).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
         reg.material_estavel_em_caixa(c,a.min(b),ate).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)
     }
     #[cfg(feature="certificacao-numerica")]
