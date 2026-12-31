@@ -31,30 +31,36 @@ pub fn owner_centro(m:&MalhaRegionalIndexada,p:Voxel)->Result<OwnerCentro,ErroVo
     }
     Ok(match ids.len(){0=>OwnerCentro::Lacuna,1=>OwnerCentro::Unico{ustr:ids[0]},_=>OwnerCentro::Fronteira(ids)})
 }
-fn esfera_contem(c:Voxel,p:Voxel)->bool{q(c,p).is_some_and(|v|v<=(R as u128).pow(2))}
-fn esfera_fora(c:Voxel,l:[i64;3],h:[i64;3])->bool{
+fn esfera_contem_raio(c:Voxel,p:Voxel,r:i64)->bool{q(c,p).is_some_and(|v|v<=(r as u128).pow(2))}
+#[cfg(test)]
+fn esfera_contem(c:Voxel,p:Voxel)->bool{esfera_contem_raio(c,p,R)}
+fn esfera_fora_raio(c:Voxel,l:[i64;3],h:[i64;3],r:i64)->bool{
     let v=[c.x,c.y,c.z];let d=std::array::from_fn::<_,3,_>(|k|if v[k]<l[k]{v[k].abs_diff(l[k])}else if v[k]>h[k]{v[k].abs_diff(h[k])}else{0});
-    d.iter().any(|&x|x>R as u64)||d.into_iter().map(|x|u128::from(x).pow(2)).sum::<u128>()>(R as u128).pow(2)
+    d.iter().any(|&x|x>r as u64)||d.into_iter().map(|x|u128::from(x).pow(2)).sum::<u128>()>(r as u128).pow(2)
+}
+fn validar_raio(r:i64)->Result<(),ErroVolumeRegional>{
+    if r<=0||r>R{return Err(ErroVolumeRegional::Capacidade);}Ok(())
 }
 fn vox(x:[i64;3])->Voxel{Voxel::novo(x[0],x[1],x[2])}
 fn coords(x:Voxel)->[i64;3]{[x.x,x.y,x.z]}
 /// Prova exata dos centros de voxel compartilhados com o cilindro.
-fn intersecao(c:Voxel,t:TrechoUpro,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{
+fn intersecao_raio(c:Voxel,t:TrechoUpro,r:i64,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{
     let cx=t.caixa_material().map_err(ErroVolumeRegional::Geometria)?;let l=coords(cx.min());let h=coords(cx.max());
-    let c0=coords(c.deslocar(-R,-R,-R).ok_or(ErroVolumeRegional::Capacidade)?);let c1=coords(c.deslocar(R,R,R).ok_or(ErroVolumeRegional::Capacidade)?);
+    let c0=coords(c.deslocar(-r,-r,-r).ok_or(ErroVolumeRegional::Capacidade)?);let c1=coords(c.deslocar(r,r,r).ok_or(ErroVolumeRegional::Capacidade)?);
     let l=std::array::from_fn::<_,3,_>(|i|l[i].max(c0[i]));let h=std::array::from_fn::<_,3,_>(|i|h[i].min(c1[i]));
     if (0..3).any(|i|l[i]>h[i]){return Ok((None,false));}
     let mut pilha=vec![(l,h)];let mut n=0;
     while let Some((l,h))=pilha.pop(){
         if n>=max{return Ok((None,true));}n+=1;
-        if esfera_fora(c,l,h)||t.caixa_fora(vox(l),vox(h)){continue;}
+        if esfera_fora_raio(c,l,h,r)||t.caixa_fora(vox(l),vox(h)){continue;}
         let ds=std::array::from_fn::<_,3,_>(|i|h[i].abs_diff(l[i]));
         let m=std::array::from_fn::<_,3,_>(|i|i64::try_from(i128::from(l[i])+i128::from(ds[i]/2)).unwrap());let p=vox(m);
-        if esfera_contem(c,p)&&t.contem(p).map_err(ErroVolumeRegional::Geometria)?{return Ok((Some(p),false));}
+        if esfera_contem_raio(c,p,r)&&t.contem(p).map_err(ErroVolumeRegional::Geometria)?{return Ok((Some(p),false));}
         if l==h{continue;}
         let k=(0..3).max_by_key(|&i|ds[i]).unwrap();let mut he=h;he[k]=m[k];let mut ld=l;ld[k]=m[k]+1;pilha.push((ld,h));pilha.push((l,he));
     }Ok((None,false))
 }
+fn intersecao(c:Voxel,t:TrechoUpro,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{intersecao_raio(c,t,R,max)}
 /// S407: a mesma interseção física é simétrica: uma Upro
 /// que propõe matéria também tem de respeitar a esfera Uint
 /// já constituída. Não inferir conexão pela sobreposição,
@@ -70,45 +76,47 @@ pub(super) fn guardar_trecho_contra_uints(t:TrechoUpro,uints:&[super::uint_mater
     }
     Ok(pendente.map_or(GuardaSomaUint::Livre,|uint|GuardaSomaUint::Indeterminada{uint}))
 }
-pub fn volume_upros(m:&MaterialUprosCandidato,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
-    let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+pub(super) fn volume_upros_raio(m:&MaterialUprosCandidato,p:Voxel,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+    validar_raio(r)?;
+    let c=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
     let mut pendente=None;
     for t in m.candidatos(c).map_err(ErroVolumeRegional::Upro)?{
-        let (v,inc)=intersecao(p,t.trecho,max)?;
+        let (v,inc)=intersecao_raio(p,t.trecho,r,max)?;
         if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:t.id,voxel});}
         if inc&&pendente.is_none(){pendente=Some(t.id);}
     }
     Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
 }
+pub fn volume_upros(m:&MaterialUprosCandidato,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{volume_upros_raio(m,p,R,max)}
 /// S351: interseção da esfera com peça realmente constituída no
 /// quantum solicitado. Usar a mesma expressão/corte da consulta
 /// de matéria, sem converter a envolvente em volume. Um voxel
 /// certo compartilhado basta; ausência só após excluir todas as
 /// caixas. Refinamento ou orçamento nunca autoriza a soma.
 #[cfg(feature="certificacao-numerica")]
-fn intersecao_curva(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{
+fn intersecao_curva_raio(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,r:i64,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{
     use super::upro_arco_certificado::MateriaArco;
     let(lo,hi)=t.limites();let l=coords(lo);let h=coords(hi);
-    let c0=coords(c.deslocar(-R,-R,-R).ok_or(ErroVolumeRegional::Capacidade)?);
-    let c1=coords(c.deslocar(R,R,R).ok_or(ErroVolumeRegional::Capacidade)?);
+    let c0=coords(c.deslocar(-r,-r,-r).ok_or(ErroVolumeRegional::Capacidade)?);
+    let c1=coords(c.deslocar(r,r,r).ok_or(ErroVolumeRegional::Capacidade)?);
     let l=std::array::from_fn::<_,3,_>(|i|l[i].max(c0[i]));let h=std::array::from_fn::<_,3,_>(|i|h[i].min(c1[i]));
     if (0..3).any(|i|l[i]>h[i]){return Ok((None,false));}
     // Testemunhos nos extremos axiais da esfera permitem
     // resolver tangência exata sem varrer primeiro milhares de
     // caixas tangentes. Todos são voxels verificados na matéria.
     if max>0{
-        for d in [[R,0,0],[-R,0,0],[0,R,0],[0,-R,0],[0,0,R],[0,0,-R],[0,0,0]]{
+        for d in [[r,0,0],[-r,0,0],[0,r,0],[0,-r,0],[0,0,r],[0,0,-r],[0,0,0]]{
             let p=c.deslocar(d[0],d[1],d[2]).ok_or(ErroVolumeRegional::Capacidade)?;
-            let x=coords(p);if (0..3).all(|k|l[k]<=x[k]&&x[k]<=h[k])&&esfera_contem(c,p)&&t.material_novo(p).map_err(|_|ErroVolumeRegional::Capacidade)?==MateriaArco::Dentro{return Ok((Some(p),false));}
+            let x=coords(p);if (0..3).all(|k|l[k]<=x[k]&&x[k]<=h[k])&&esfera_contem_raio(c,p,r)&&t.material_novo(p).map_err(|_|ErroVolumeRegional::Capacidade)?==MateriaArco::Dentro{return Ok((Some(p),false));}
         }
     }
     let mut pilha=vec![(l,h)];let mut n=0;let mut inc=false;
     while let Some((l,h))=pilha.pop(){
         if n>=max{return Ok((None,true));}n+=1;
-        if esfera_fora(c,l,h)||t.caixa(vox(l),vox(h),true).map_err(|_|ErroVolumeRegional::Capacidade)?==MateriaArco::Fora{continue;}
+        if esfera_fora_raio(c,l,h,r)||t.caixa(vox(l),vox(h),true).map_err(|_|ErroVolumeRegional::Capacidade)?==MateriaArco::Fora{continue;}
         let ds=std::array::from_fn::<_,3,_>(|i|h[i].abs_diff(l[i]));
         let m=std::array::from_fn::<_,3,_>(|i|i64::try_from(i128::from(l[i])+i128::from(ds[i]/2)).unwrap());let p=vox(m);
-        if esfera_contem(c,p){
+        if esfera_contem_raio(c,p,r){
             let mat=t.material_novo(p).map_err(|_|ErroVolumeRegional::Capacidade)?;
             if mat==MateriaArco::Dentro{return Ok((Some(p),false));}
             if l==h&&mat==MateriaArco::Refinar{inc=true;}
@@ -119,6 +127,8 @@ fn intersecao_curva(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,max:u64)->
     }
     Ok((None,inc))
 }
+#[cfg(feature="certificacao-numerica")]
+fn intersecao_curva(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{intersecao_curva_raio(c,t,R,max)}
 /// S407: guarda simétrica da peça curva analítica contra
 /// somas reais. Usar o prefixo certificado inteiro, inclusive
 /// o volume próprio até seu corte; a caixa só exclui candidatos.
@@ -133,11 +143,12 @@ pub(super) fn guardar_prefixo_curvo_contra_uints(t:&super::upro_peca_universo::P
     Ok(pendente.map_or(GuardaSomaUint::Livre,|uint|GuardaSomaUint::Indeterminada{uint}))
 }
 #[cfg(feature="certificacao-numerica")]
-pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:Voxel,t:crate::Instante,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
-    let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+pub(super) fn volume_upros_misto_raio(reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:Voxel,t:crate::Instante,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+    validar_raio(r)?;
+    let c=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
     let mut pendente=None;
     for s in reg.mapa().segmentos_historicos_em_caixa(c,t).map_err(|e|ErroVolumeRegional::Crescimento(super::crescimento_regional_candidato::ErroPrimario::Ativos(e)))?{
-        let(v,inc)=intersecao(p,s.trecho,max)?;
+        let(v,inc)=intersecao_raio(p,s.trecho,r,max)?;
         if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:s.id,voxel});}
         if inc&&pendente.is_none(){pendente=Some(s.id);}
     }
@@ -145,7 +156,7 @@ pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::Cresciment
         let id=a.identidade().0;let mut inc=false;
         for bits in [96,192,384]{
             let Some(x)=a.certificar(t,bits).map_err(|_|ErroVolumeRegional::Capacidade)?else{break;};
-            let(v,i)=intersecao_curva(p,&x,max)?;
+            let(v,i)=intersecao_curva_raio(p,&x,r,max)?;
             if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:id,voxel});}
             inc=i;if !inc{break;}
         }
@@ -154,6 +165,8 @@ pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::Cresciment
     Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
 }
 
+#[cfg(feature="certificacao-numerica")]
+pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:Voxel,t:crate::Instante,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{volume_upros_misto_raio(reg,p,t,R,max)}
 //// S429: cache LOCAL somente para leitura em instante fixo
 /// coberto pela envolvente de todos os corpos candidatos.
 /// Pré-certifica cada peça na MESMA precisão inicial (96 bits)
@@ -182,25 +195,26 @@ impl<'a> CacheUprosJanela<'a>{
         Ok(Self{reg,t,caixa,pecas,totais})
     }
     pub(super) fn contagens(&self)->(usize,usize){(self.totais,self.pecas.len())}
-    pub(super) fn consultar(&self,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
-        let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    pub(super) fn consultar_raio(&self,p:Voxel,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+        validar_raio(r)?;
+        let c=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
         let(a,b,l,h)=(c.min(),c.max(),self.caixa.min(),self.caixa.max());
         if a.x<l.x||a.y<l.y||a.z<l.z||b.x>h.x||b.y>h.y||b.z>h.z{return Err(ErroVolumeRegional::Capacidade);}
         let mut pendente=None;
         // Os cilindros conservam a consulta e ordem originais.
         for s in self.reg.mapa().segmentos_historicos_em_caixa(c,self.t).map_err(|e|ErroVolumeRegional::Crescimento(super::crescimento_regional_candidato::ErroPrimario::Ativos(e)))?{
-            let(v,inc)=intersecao(p,s.trecho,max)?;
+            let(v,inc)=intersecao_raio(p,s.trecho,r,max)?;
             if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:s.id,voxel});}
             if inc&&pendente.is_none(){pendente=Some(s.id);}
         }
         for (a,x) in &self.pecas{
             let id=a.identidade().0;
-            let(v,mut inc)=intersecao_curva(p,x,max)?;
+            let(v,mut inc)=intersecao_curva_raio(p,x,r,max)?;
             if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:id,voxel});}
             if inc{
                 for bits in [192,384]{
                     let Some(x)=a.certificar(self.t,bits).map_err(|_|ErroVolumeRegional::Capacidade)?else{break;};
-                    let(v,i)=intersecao_curva(p,&x,max)?;
+                    let(v,i)=intersecao_curva_raio(p,&x,r,max)?;
                     if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:id,voxel});}
                     inc=i;if !inc{break;}
                 }
@@ -209,6 +223,7 @@ impl<'a> CacheUprosJanela<'a>{
         }
         Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
     }
+    pub(super) fn consultar(&self,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{self.consultar_raio(p,R,max)}
 }
 
 /// S407: após selecionar uma soma livre no instante de
@@ -269,6 +284,30 @@ mod tests{
         assert_eq!(volume_upros(&m,Voxel::novo(0,7_900_001,0),100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
         assert_eq!(volume_upros(&m,p,0).unwrap(),VolumeUpro::Indeterminado{segmento:1});
         println!("S210 esfera Uint não ocupa volume da Upro; indeterminação não libera nascimento");
+    }
+    #[test]
+    fn s440_volume_de_upro_contra_raio_variavel(){
+        let mut m=MaterialUprosCandidato::novo(25_000_000,1000).unwrap();
+        let tr=TrechoUpro::novo(Voxel::novo(-1_000_000,0,0),Voxel::novo(1_000_000,0,0),Espessura::inicial()).unwrap();
+        m.inserir_confirmado(SegmentoMaterial{id:1,upro:2,ramo:0,trecho:tr},100_000).unwrap();
+        let mut n=0;
+        for r in [500_000,1_000_000,3_000_000,R]{
+            // raio inicial de Upro 0,4µm: fronteira da esfera com
+            // cilindro em voxel compartilhado e 1pm além.
+            let c=Voxel::novo(0,r+400_000,0);
+            let e=volume_upros_raio(&m,c,r,100_000).unwrap();
+            let VolumeUpro::Colisao{segmento:1,voxel}=e else{panic!("interseção faltante {r}")};
+            assert!(esfera_contem_raio(c,voxel,r)&&tr.contem(voxel).unwrap());
+            assert_eq!(volume_upros_raio(&m,c.deslocar(0,1,0).unwrap(),r,100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
+            assert_eq!(volume_upros_raio(&m,c,r,0).unwrap(),VolumeUpro::Indeterminado{segmento:1});
+            if r==R{assert_eq!(volume_upros(&m,c,100_000).unwrap(),e);}
+            n+=3;
+        }
+        let p=Voxel::novo(0,1_000_000,0);
+        assert_eq!(volume_upros_raio(&m,p,500_000,100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
+        assert!(matches!(volume_upros(&m,p,100_000).unwrap(),VolumeUpro::Colisao{..}));
+        assert_eq!(volume_upros_raio(&m,p,0,1),Err(ErroVolumeRegional::Capacidade));
+        println!("S440 {n} crivos de raio variável em cilindro real, igualdade e 1pm além; decisão, testemunho e orçamento preservados");
     }
     #[test]
     fn s407_guarda_simetrica_nao_ignora_soma_uint(){

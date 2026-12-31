@@ -484,9 +484,18 @@ pub(super) fn pesquisar_ril_misto_intervalar(
         let old=super::uint_volume_regional::volume_upros_misto(reg,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
         let new=cache.consultar(p,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
         if old!=new{return Err(ErroPesquisaVolume::Capacidade);}
+        // S440: a mesma cache cobre a semente e raios em
+        // desenvolvimento, no mesmo intervalo de matéria estável.
+        // Comparar com consulta integral de identidade e testemunho.
+        for r in [500_000i64,3_000_000i64]{
+            let original=super::uint_volume_regional::volume_upros_misto_raio(reg,p,li.minimo,r,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
+            let cached=cache.consultar_raio(p,r,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
+            if original!=cached{return Err(ErroPesquisaVolume::Capacidade);}
+        }
         comparadas+=1;
     }
     println!("S429 cache local Upros: peças {total}, relevantes {relevantes}, {comparadas} consultas inteiramente iguais às originais");
+    println!("S440 cache local também cotejada contra volume misto integral em {} crivos de dois raios menores",comparadas*2);
     let(mut refinadas,mut livres_refinadas)=(0u64,0u64);
     let result=buscar_por_cota(origem,c,r,limite,piso,&sondas,4096,
         |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_segmentos(b,&segmentos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
