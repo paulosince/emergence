@@ -2164,6 +2164,10 @@ mod tests{
         let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
         let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
         let mut motor=MotorCandidato::novo(ustr,EstadoUintsCandidato::novo_regional()).unwrap();
+        if std::env::var_os("V21_GATE_RIL_REAL").is_some(){
+            let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+            motor.configurar_gate_liberacao_ril(&c,&esc).unwrap();
+        }
         motor.instalar_cpro_candidata(EstadoCproCandidato::novo(tempos).unwrap()).unwrap();
         motor.instalar_crescimento_regional(plano,0x53444f4d).unwrap();
         #[cfg(feature="certificacao-numerica")]
@@ -2860,6 +2864,7 @@ mod tests{
         }else{None};
         let misto=std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some();
         let reter=std::env::var_os("V21_TERMINAIS_RETIDOS").is_some();
+        let gate=motor.gate_ril.is_some();let(mut inibidos,mut partidas_autorizadas)=(0usize,0usize);
         if reter{motor.configurar_escopo_dispersao_ustr(EscopoDispersaoUstr::RedeRepresentacional).unwrap();}
         let observacao=std::time::Instant::now();
         let limite_parede=std::env::var("V21_DIAGNOSTICO_PAREDE_S").ok().and_then(|s|s.parse::<u64>().ok());
@@ -2923,13 +2928,32 @@ mod tests{
                 Err(ErroMotor::EventoIntervalarPendente)=>{
                     let anteriores=motor.terminais_intervalares.clone();
                     let t_exato=motor.instante();
-                    let resultado=if suspenso{
+                    let resultado=if gate{motor.processar_lote_intervalar_gate()}else if suspenso{
                         if std::env::var_os("V21_PREFIXO_RIL_INELEGIVEL").is_some(){
                             let (c,esc)=contexto.as_ref().unwrap();motor.observar_trilhos_ril_inelegiveis(c,esc)
                         }else{motor.observar_trilhos_com_terminais_retidos()}
                     }else{motor.processar_lote_intervalar()};
                     match resultado{
                         Ok(Some(l))=>{
+                            if gate{
+                                assert_eq!(motor.instante(),t_exato);assert_eq!(motor.uints.quantidade(),0);
+                                estações+=l.marcas.len() as u64;inibidos+=l.terminais_inibidos_ril.len();
+                                let g=motor.gate_ril.as_ref().unwrap();
+                                for m in &l.marcas{
+                                    if g.autoriza(m.ustr,m.sinal).unwrap(){
+                                        partidas_autorizadas+=1;
+                                        println!("S384 partida LOCAL autorizada na coorte real: {:?}; inibidos prévios={inibidos}, nenhuma Uint",m);
+                                    }
+                                }
+                                assert!(l.terminais_inibidos_ril.iter().all(|q|!g.autoriza(q.fonte.ustr,q.sinal).unwrap()));
+                                assert!(l.terminais.iter().all(|q|g.autoriza(q.fonte.ustr,q.sinal).unwrap()));
+                                if !l.terminais.is_empty(){
+                                    println!("S384 PRIMEIROS pedidos autorizados na agenda dependente: {:?}; inibidos={inibidos}, estações={estações}, partidas autorizadas={partidas_autorizadas}",l.terminais);
+                                    assert!(matches!(motor.processar_lote_intervalar_gate(),Err(ErroMotor::DispersaoPendente)));
+                                    break;
+                                }
+                                continue;
+                            }
                             if suspenso{
                                 assert_eq!(motor.instante(),t_exato);assert_eq!(motor.uints.quantidade(),0);
                                 assert!(motor.terminais_intervalares.starts_with(&anteriores));
@@ -3058,6 +3082,10 @@ mod tests{
                 Err(e)=>panic!("{e:?}"),
                 Ok(None)=>break,
             }
+        }
+        if gate{
+            println!("S384 prefixo real: {} estações, {} pedidos inibidos e preserváveis, {} partidas autorizadas, {} terminais autorizados pendentes, {} SPPs admitidos, zero Uint",estações,inibidos,partidas_autorizadas,motor.terminais_intervalares.len(),admitidos);
+            assert!(inibidos>0&&estações>0,"gate real precisa processar matéria na agenda, não só inicializar");
         }
         println!("S278 prefixo interrompido, exatos={} estações={} grupos_observados={} SPPs admitidos={} ainda pendentes={} terminais_retidos={} sem Uint",exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len(),motor.terminais_intervalares.len());
         #[cfg(feature="certificacao-numerica")]
