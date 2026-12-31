@@ -89,6 +89,85 @@ pub struct OndaDependenteCandidata{
     proximo_id:u64,
 }
 impl OndaDependenteCandidata{
+    /// S385: reconstrução transacional de um prefixo estático
+    /// cujo consumidor já certificou todas as primeiras visitas
+    /// estritamente anteriores ao corte e inibiu suas liberações
+    /// locais. Não escolhe instante, não fabrica visita elegível.
+    /// Agenda antiga fica intacta; os relógios/correlações e IDs
+    /// dos pedidos pendentes ainda relevantes são conservados.
+    pub(super) fn preparar_prefixo_inibido(&self,p:&PlanoRegionalCandidato,
+        entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,
+        vistos:BTreeMap<(Sinal,u64),TempoDependente>,corte:TempoDependente)
+        ->Result<(Self,usize,usize,usize),ErroOndaDependente>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let erro=||ErroOndaDependente::Agenda(ErroIntervalo::Causalidade);
+        for (&k,&t) in &self.vistos{if vistos.get(&k)!=Some(&t){return Err(erro());}}
+        for (&(s,u),&t) in &vistos{
+            if !entradas.contains_key(&s)||!p.existe(u)||self.agenda.ordem(t,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Antes{return Err(erro());}
+        }
+        let chave=|e:EventoDependente<EfeitoDependente>|(e.efeito.sinal,e.efeito.efeito,e.tempo.base,e.tempo.atraso.femtossegundos());
+        let mut antigos=BTreeMap::<_,Vec<_>>::new();
+        for e in self.agenda.eventos_pendentes(){
+            let s=e.efeito.sinal;
+            if !entradas.contains_key(&s){return Err(erro());}
+            match e.efeito.efeito{
+                EfeitoOnda::Soma(u)=>{
+                    if let Some(&t)=vistos.get(&(s,u)){
+                        // Uma chegada redundante não pode ser
+                        // anterior à primeira visita certificada.
+                        if self.agenda.ordem(e.tempo,t).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{return Err(erro());}
+                        continue;
+                    }
+                },
+                EfeitoOnda::Ponta(pr)=>{
+                    if !vistos.contains_key(&(s,pr.ustr)){return Err(erro());}
+                    if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{continue;}
+                }
+            }
+            antigos.entry(chave(e)).or_default().push(e.id);
+        }
+        let mut agenda=self.agenda.copia_relogios();
+        let(mut id,mut preservados)=(self.proximo_id,0usize);
+        let mut agendar=|tempo:TempoDependente,efeito:EfeitoDependente|->Result<(),ErroOndaDependente>{
+            let k=(efeito.sinal,efeito.efeito,tempo.base,tempo.atraso.femtossegundos());
+            let n=if let Some(n)=antigos.get_mut(&k).and_then(|v|v.pop()){preservados+=1;n}else{
+                let n=id;id=id.checked_add(1).ok_or(ErroOndaDependente::Capacidade)?;n
+            };
+            agenda.agendar(EventoDependente{id:n,tempo,efeito}).map_err(ErroOndaDependente::Agenda)
+        };
+        for (&s,&(base,u)) in entradas{
+            let t=TempoDependente{base,atraso:Duracao::de_femtossegundos(0)};
+            if let Some(&v)=vistos.get(&(s,u)){if v!=t{return Err(erro());}}
+            else{
+                if self.agenda.ordem(t,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{return Err(erro());}
+                agendar(t,EfeitoDependente{sinal:s,efeito:EfeitoOnda::Soma(u)})?;
+            }
+        }
+        let(mut terminais_abreviados,mut redundantes)=(0usize,0usize);
+        for (&(s,u),&t) in &vistos{
+            for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
+                let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                let saida=t.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                if self.agenda.ordem(saida,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{
+                    // Inibido sem efeito no Sdom; auditável a
+                    // partir de visita, trilho e decisão local.
+                    terminais_abreviados+=1;
+                }else{agendar(saida,EfeitoDependente{sinal:s,efeito:EfeitoOnda::Ponta(pr)})?;}
+                if let Some((q,j))=r.juncao{
+                    let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                    let filho=saida.somar(j).and_then(|v|v.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                    if let Some(&v)=vistos.get(&(s,q.ustr)){
+                        if self.agenda.ordem(filho,v).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{return Err(erro());}
+                        redundantes+=1;continue;
+                    }
+                    if self.agenda.ordem(filho,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{return Err(erro());}
+                    agendar(filho,EfeitoDependente{sinal:s,efeito:EfeitoOnda::Soma(q.ustr)})?;
+                }
+            }
+        }
+        if antigos.values().any(|x|!x.is_empty()){return Err(erro());}
+        Ok((Self{agenda,vistos,proximo_id:id},terminais_abreviados,redundantes,preservados))
+    }
     pub fn nova()->Self{Self{agenda:AgendaDependente::nova(),vistos:BTreeMap::new(),proximo_id:0}}
     pub fn entrada(&mut self,base:BaseTemporal,intervalo:IntervaloInstante,ustr:u64,sinal:Sinal)->Result<(),ErroOndaDependente>{
         self.agenda.base(base,intervalo).map_err(ErroOndaDependente::Agenda)?;

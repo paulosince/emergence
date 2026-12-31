@@ -142,6 +142,16 @@ impl<E:Copy+Eq> Default for AgendaDependente<E>{
     fn default()->Self{Self{bases:Default::default(),eventos:Default::default(),correlacoes:Default::default()}}
 }
 impl<E:Copy+Eq> AgendaDependente<E>{
+    /// S385: conservar exatamente o sistema de relógios e suas
+    /// correlações ao preparar uma substituição de eventos já
+    /// certificada. Não expor mutação dos relógios nem remover
+    /// eventos da agenda original.
+    pub(crate) fn copia_relogios(&self)->Self{
+        Self{bases:self.bases.clone(),correlacoes:self.correlacoes.clone(),eventos:std::collections::BTreeMap::new()}
+    }
+    pub(crate) fn eventos_pendentes(&self)->impl Iterator<Item=EventoDependente<E>>+'_{
+        self.eventos.values().copied()
+    }
     pub fn nova()->Self{Self::default()}
     pub fn base(&mut self,id:BaseTemporal,i:IntervaloInstante)->Result<(),ErroIntervalo>{
         if i.minimo>i.maximo||self.bases.contains_key(&id){return Err(ErroIntervalo::Identidade);}
