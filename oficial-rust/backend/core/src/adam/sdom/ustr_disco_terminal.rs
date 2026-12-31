@@ -158,6 +158,10 @@ impl<'a> DiscoUstr<'a>{
         // testes exatos, sem adotar outra definição de terminal.
         // Bisseção aqui é só busca de testemunho, não prova de
         // ausência (discretização pode quebrar a monotonicidade).
+        // S382: o disco quase axial pode ter poucas faces no
+        // bordo. Trocar os dois eixos do plano e usar linhas
+        // intercaladas mais finas apenas se não houve testemunho.
+        for (u,amostras) in [(u,32i128),([u[1],u[0]],256i128),(u,256i128)]{
         for f in 0..6{
             let min=self.altura_minima(FACES[f])?;
             let faces=|x:i128,y:i128|->Result<Vec<FaceMaterial>,ErroDiscoUstr>{
@@ -173,8 +177,8 @@ impl<'a> DiscoUstr<'a>{
                 }
                 Ok(out)
             };
-            for a in -32i128..=32{
-                let x=a*r/32;
+            for a in -amostras..=amostras{
+                let x=a*r/amostras;
                 for lado in [-1i128,1]{
                     if faces(x,0)?.is_empty(){continue;}
                     let(mut l,mut h)=(0i128,2*r+4);
@@ -190,6 +194,7 @@ impl<'a> DiscoUstr<'a>{
                     }
                 }
             }
+        }
         }
         let ret=self.face_mais_proxima_2d_com_exclusao(p(c,centro)?,max,&mut exposicao,exterior_ocupado)?;
         Ok(if let Some(w)=ret.melhor{DiscoExposto::Existe(w.face)}else if ret.provada{DiscoExposto::Ausente}else{DiscoExposto::Indeterminado})
