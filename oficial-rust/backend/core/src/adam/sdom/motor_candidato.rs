@@ -766,8 +766,8 @@ pub struct MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap<u64,(usize,crate::Duracao,crate::Duracao)>,
     #[cfg(feature="certificacao-numerica")] instante_exato_janelas:Option<Instante>,
     #[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>,
-    #[cfg(feature="certificacao-numerica")] brotamento_primeira:Option<super::ustr_volume_uint::RegistroBrotamentoMaterial>,
-    #[cfg(feature="certificacao-numerica")] brotamento_camada:u128,
+    #[cfg(feature="certificacao-numerica")] brotos_em_curso:super::ustr_volume_uint::BrotosEmCurso,
+    #[cfg(feature="certificacao-numerica")] primeiro_broto:Option<u64>,
     #[cfg(feature="certificacao-numerica")] repeticoes_brotamento:BTreeMap<(u64,Sinal),u64>,
     #[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap<(Sinal,u64),u16>,
     bases_gate_refino:Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,
@@ -1586,6 +1586,10 @@ impl<'a> MotorCandidato<'a>{
         Some(out)
     }
 
+    #[cfg(feature="certificacao-numerica")]
+    fn brotamento_primeira(&self)->Option<&super::ustr_volume_uint::RegistroBrotamentoMaterial>{self.brotos_em_curso.get(self.primeiro_broto?)}
+    #[cfg(feature="certificacao-numerica")]
+    fn brotamento_camada(&self)->u128{self.primeiro_broto.and_then(|id|self.brotos_em_curso.camada(id)).unwrap_or(0)}
     /// S494: usar a regra local aprovada em 31/12 18h53. A
     /// posição de parada não é calculada nesta transação. Preferir
     /// semente dentro da região, quando houver alternativa física;
@@ -1595,7 +1599,7 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn publicar_primeira_camada_broto(&mut self,broto:u64,semente:u64,max:u64)->Option<(crate::Voxel,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::grupos_locais::Localidade;
-        if self.brotamento_primeira.is_some(){return None;}
+        if !self.brotos_em_curso.vazio(){return None;}
         let mut ps=self.preparar_brotamento_primeira_janela(broto,max)?;
         let d=self.demanda_prefixo_gate.as_ref()?;let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
         let g=self.gate_ril.as_ref()?;
@@ -1614,7 +1618,7 @@ impl<'a> MotorCandidato<'a>{
         // futura será consultável como matéria efetiva até avançar
         // a fronteira com guardas atuais. Fila concorrente intacta.
         if self.ultimo_intervalar.is_some_and(|t|t>li.maximo){return None;}
-        self.brotamento_primeira=Some(b);
+        self.brotos_em_curso.admitir(b).ok()?;self.primeiro_broto=Some(broto);
         if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.push(primeiro);}
         else{self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![primeiro];}
         println!("S494 primeira camada publicada: mae={id} broto={broto}, dentro={tem} chave={chave}, amostras={amostra:?}/{amostra_debito:?}, raiz={raiz:?}, tempo={primeiro:?}/{li:?}; nenhuma Uint madura criada");
@@ -1623,9 +1627,9 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn consultar_primeira_camada_broto(&self,p:crate::Voxel,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<super::ustr_volume_uint::ConsultaBrotamentoMaterial>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-        let b=self.brotamento_primeira.as_ref()?;let o=self.onda_intervalar.as_ref()?;
-        if !matches!(o.ordem_tempos(t,b.camada(self.brotamento_camada)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
-        b.consultar(o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?).ok()
+        let o=self.onda_intervalar.as_ref()?;
+        if self.brotos_em_curso.vazio(){return None;}
+        self.brotos_em_curso.consultar(o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?)
     }
 
     /// S497: avançar somente um prefixo de camadas que tenha
@@ -1636,7 +1640,7 @@ impl<'a> MotorCandidato<'a>{
     fn avancar_brotamento_sem_interacao(&mut self)->Option<(u128,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         use super::ustr_onda_trilhos::EfeitoOnda;
-        let b=self.brotamento_primeira.as_ref()?;let atual=self.brotamento_camada;
+        let b=self.brotamento_primeira()?;let atual=self.brotamento_camada();
         let onda=self.onda_intervalar.as_ref()?;let t0=b.camada(atual)?;let li=onda.limites(t0).ok()?;
         let reg=&self.regional.as_ref()?.1;let p=self.ustrs.plano_regional()?;let gate=self.gate_ril.as_ref()?;
         if self.bloqueado||self.tem_dispersao_pendente()||!reg.pendentes().is_empty()||!self.terminais_pendentes.is_empty()||
@@ -1673,7 +1677,7 @@ impl<'a> MotorCandidato<'a>{
         while lo<hi{let mid=lo+(hi-lo+1)/2;if prova(mid)?{lo=mid;}else{hi=mid-1;}}
         if lo==atual{return None;}let fim=b.camada(lo)?;let i=onda.limites(fim).ok()?;
         if self.ultimo_intervalar.is_some_and(|t|t>i.maximo){return None;}
-        self.brotamento_camada=lo;self.ultimo_intervalar=Some(i.maximo);self.ultimo_lote_intervalar=vec![fim];
+        self.brotos_em_curso.publicar_prefixo(self.primeiro_broto?,lo).ok()?;self.ultimo_intervalar=Some(i.maximo);self.ultimo_lote_intervalar=vec![fim];
         println!("S497 camadas efetivas {}→{} (teto por janelas/exato {}), intervalo {:?}; concorrentes preservados",atual+1,lo+1,teto+1,i);
         Some((lo,fim))
     }
@@ -1684,13 +1688,13 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn auditar_proxima_procura_durante_broto(&self)->Option<(u64,Sinal,usize,usize)>{
         use crate::adam::pcrt::{grupos_locais::{Localidade,BordaJanelaFonte},intervalo_causal::{OrdemProvada,certificar_registro_ril_dependente},busca_constitutiva::InsumosProcuraDependente};
-        let broto=self.brotamento_primeira.as_ref()?;let primeiro=self.demanda_prefixo_gate.as_ref()?;let onda=self.onda_intervalar.as_ref()?;let gate=self.gate_ril.as_ref()?;
+        let broto=self.brotamento_primeira()?;let primeiro=self.demanda_prefixo_gate.as_ref()?;let onda=self.onda_intervalar.as_ref()?;let gate=self.gate_ril.as_ref()?;
         let js=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).collect::<Vec<_>>();
         let (&mut_k,&mut_j)=*js.first()?;let (mut k,mut j)=(mut_k,mut_j);
         for &(&a,&v) in &js{if onda.ordem_tempos(v.fim_resposta,j.fim_resposta).ok()?==OrdemProvada::Antes{k=a;j=v;}}
         let mut empatadas=0;for &(_,v) in &js{match onda.ordem_tempos(v.fim_resposta,j.fim_resposta).ok()?{OrdemProvada::MesmoQuantum=>empatadas+=1,OrdemProvada::Depois=>{},_=>return None}}
         if empatadas!=1{return None;}
-        let atual=broto.camada(self.brotamento_camada)?;if onda.ordem_tempos(atual,j.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
+        let atual=broto.camada(self.brotamento_camada())?;if onda.ordem_tempos(atual,j.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
         let rs=self.registros_intervalares_estacao.get(&k.0)?;let x=rs.iter().find(|m|m.sinal==k.1)?;
         let ms=rs.iter().map(|r|(r.marca,r.tempo)).collect::<Vec<_>>();
         let ids0=primeiro.marcas.iter().map(|(m,_)|m.id).collect::<std::collections::BTreeSet<_>>();
@@ -1726,7 +1730,7 @@ impl<'a> MotorCandidato<'a>{
     fn resolver_repeticao_durante_brotamento(&mut self)->Option<((u64,Sinal),crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::{grupos_locais::{Localidade,BordaJanelaFonte,IdentidadeMarca},intervalo_causal::{OrdemProvada,certificar_registro_ril_dependente},busca_constitutiva::InsumosProcuraDependente};
         use super::ustr_onda_trilhos::EfeitoOnda;
-        let b=self.brotamento_primeira.as_ref()?;let d0=self.demanda_prefixo_gate.as_ref()?;let o=self.onda_intervalar.as_ref()?;let g=self.gate_ril.as_ref()?;
+        let b=self.brotamento_primeira()?;let d0=self.demanda_prefixo_gate.as_ref()?;let o=self.onda_intervalar.as_ref()?;let g=self.gate_ril.as_ref()?;
         let Localidade::SomaUstr{id,..}=d0.local else{return None;};
         let js=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).collect::<Vec<_>>();
         let (&aa,&bb)=*js.first()?;let(mut k,mut j)=(aa,bb);
@@ -1736,8 +1740,8 @@ impl<'a> MotorCandidato<'a>{
         let fim=j.fim_resposta;let li=o.limites(fim).ok()?;
         // S497 deve ter avançado até a última camada anterior
         // à janela, sem saltar sua ocorrência.
-        if o.ordem_tempos(b.camada(self.brotamento_camada)?,fim).ok()?!=OrdemProvada::Antes||
-            o.ordem_tempos(b.camada(self.brotamento_camada+1)?,fim).ok()?!=OrdemProvada::Depois{return None;}
+        if o.ordem_tempos(b.camada(self.brotamento_camada())?,fim).ok()?!=OrdemProvada::Antes||
+            o.ordem_tempos(b.camada(self.brotamento_camada()+1)?,fim).ok()?!=OrdemProvada::Depois{return None;}
         if self.bloqueado||self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
             !self.emissoes_ustr_ativas_sem_candidato.is_empty()||self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
             self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo)){return None;}
@@ -1790,7 +1794,7 @@ impl<'a> MotorCandidato<'a>{
     }
     #[cfg(feature="certificacao-numerica")]
     fn processar_trilhos_durante_broto(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
-        if self.brotamento_primeira.is_none(){return Err(ErroMotor::FronteiraProcuraPendente);}
+        if self.brotos_em_curso.vazio(){return Err(ErroMotor::FronteiraProcuraPendente);}
         self.processar_lote_intervalar_impl(true,true,true)
     }
     /// S417: leitura de volume da primeira ausência comprovada
@@ -2160,7 +2164,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,utrd_amostras:None,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotamento_primeira:None,#[cfg(feature="certificacao-numerica")] brotamento_camada:0,#[cfg(feature="certificacao-numerica")] repeticoes_brotamento:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,utrd_amostras:None,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotos_em_curso:super::ustr_volume_uint::BrotosEmCurso::novo(),#[cfg(feature="certificacao-numerica")] primeiro_broto:None,#[cfg(feature="certificacao-numerica")] repeticoes_brotamento:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -3105,7 +3109,7 @@ impl<'a> MotorCandidato<'a>{
         self.processar_lote_intervalar_impl(true,false,false)
     }
     fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool,prova_broto:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
-        #[cfg(feature="certificacao-numerica")] if self.brotamento_primeira.is_some()&&!prova_broto{return Err(ErroMotor::FronteiraProcuraPendente);}
+        #[cfg(feature="certificacao-numerica")] if !self.brotos_em_curso.vazio()&&!prova_broto{return Err(ErroMotor::FronteiraProcuraPendente);}
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
         #[cfg(feature="certificacao-numerica")]
@@ -3159,8 +3163,8 @@ impl<'a> MotorCandidato<'a>{
             // efetivamente publicada. Nunca emitir por uma
             // ponta autorizada usando a geometria antiga.
             use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-            let b=self.brotamento_primeira.as_ref().ok_or(ErroMotor::FronteiraProcuraPendente)?;
-            let t=b.camada(self.brotamento_camada).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            let b=self.brotamento_primeira().ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            let t=b.camada(self.brotamento_camada()).ok_or(ErroMotor::FronteiraProcuraPendente)?;
             let gate=self.gate_ril.as_ref().ok_or(ErroMotor::FronteiraProcuraPendente)?;
             for e in &lote{
                 if !matches!(o.ordem_tempos(e.tempo,t).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Err(ErroMotor::FronteiraProcuraPendente);}
@@ -3906,7 +3910,7 @@ impl<'a> MotorCandidato<'a>{
         self.admitir_primeira_curva_real(upro,sonda,tat,planos[lado])?;Ok(true)
     }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
-        #[cfg(feature="certificacao-numerica")] if self.brotamento_primeira.is_some(){return Err(ErroMotor::FronteiraProcuraPendente);}
+        #[cfg(feature="certificacao-numerica")] if !self.brotos_em_curso.vazio(){return Err(ErroMotor::FronteiraProcuraPendente);}
         #[cfg(feature="certificacao-numerica")]
         if self.tateamento_automatico&&!self.bloqueado&&self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){
             match self.tentar_tateamento_automatico(){Ok(_)=>{},Err(ErroMotor::CrescimentoPendente)=>{},Err(e)=>return Err(e)}
@@ -5367,10 +5371,10 @@ mod tests{
                                                     if motor.resolver_repeticao_durante_brotamento().is_none(){break;}repetidas+=1;
                                                 }
                                                 let (u,s,g,estritas)=motor.auditar_proxima_procura_durante_broto().expect("S506 próxima janela ainda preservada");
-                                                println!("S506 avanço da constituição: camadas={}, repetidas={}, prefixos={}, próxima demanda ustr={} sinal={:?} grupos={} estritas={} zero Uint",motor.brotamento_camada+1,repetidas,prefixos,u,s,g,estritas);
-                                                assert!(motor.brotamento_camada+1>15);assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.repeticoes_brotamento.len(),repetidas);
+                                                println!("S506 avanço da constituição: camadas={}, repetidas={}, prefixos={}, próxima demanda ustr={} sinal={:?} grupos={} estritas={} zero Uint",motor.brotamento_camada()+1,repetidas,prefixos,u,s,g,estritas);
+                                                assert!(motor.brotamento_camada()+1>15);assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.repeticoes_brotamento.len(),repetidas);
                                                 if std::env::var_os("V21_TRILHOS_DURANTE_BROTO").is_some(){
-                                                    let camada=motor.brotamento_camada;let(n,_)=motor.compactar_terminais_gate().unwrap();let mut lotes=0;let mut marcas=0;let mut terminais=0;
+                                                    let camada=motor.brotamento_camada();let(n,_)=motor.compactar_terminais_gate().unwrap();let mut lotes=0;let mut marcas=0;let mut terminais=0;
                                                     for _ in 0..1024{
                                                         match motor.processar_trilhos_durante_broto(){
                                                             Ok(Some(l))=>{lotes+=1;marcas+=l.marcas.len();terminais+=l.terminais_inibidos_ril.len();assert!(l.terminais.is_empty());},
@@ -5378,7 +5382,7 @@ mod tests{
                                                             Err(e)=>panic!("S507 erro trilho: {e:?}"),
                                                         }
                                                     }
-                                                    assert_eq!(motor.brotamento_camada,camada);assert_eq!(motor.uints.quantidade(),0);
+                                                    assert_eq!(motor.brotamento_camada(),camada);assert_eq!(motor.uints.quantidade(),0);
                                                     println!("S507 trilhos durante formação: compactados={n}, lotes={lotes}, marcas={marcas}, terminais_inibidos={terminais}, camada preservada={}",camada+1);
                                                 }
 
@@ -6408,7 +6412,7 @@ pub(crate) mod checkpoint_motor_composto{
         /// sem codec, em vez de apagar material/eventos ao salvar.
         pub(crate) fn checkpoint_motor(&self,cfg:[u8;32],max:usize,max_n:u64)->Option<Vec<u8>>{
             if self.aproximacao.is_some(){return None;} // contrato legado não utilizado em V21
-            let mut b=b"V21MOT05".to_vec();b.extend(cfg);t(&mut b,self.instante());
+            let mut b=b"V21MOT06".to_vec();b.extend(cfg);t(&mut b,self.instante());
             for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
             b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
             n(&mut b,self.proxima_base);opt(&mut b,self.utrd_amostras,|b,x|{n(b,x);Some(())})?;
@@ -6421,7 +6425,7 @@ pub(crate) mod checkpoint_motor_composto{
             blob(&mut b,&self.sinais.checkpoint(max)?,max)?;
             opt(&mut b,self.onda_intervalar.as_ref(),|b,x|blob(b,&x.checkpoint(cfg,max,max_n)?,max))?;
             blob(&mut b,&self.checkpoint_gate_intervalar(max)?,max)?;
-            opt(&mut b,self.brotamento_primeira.as_ref(),|b,x|blob(b,&x.checkpoint(),max))?;b.extend(self.brotamento_camada.to_le_bytes());n(&mut b,self.repeticoes_brotamento.len()as u64);for (&(u,s),&broto) in &self.repeticoes_brotamento{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,broto);}
+            blob(&mut b,&self.brotos_em_curso.checkpoint(max)?,max)?;opt(&mut b,self.primeiro_broto,|b,id|{n(b,id);Some(())})?;n(&mut b,self.repeticoes_brotamento.len()as u64);for (&(u,s),&broto) in &self.repeticoes_brotamento{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,broto);}
             opt(&mut b,self.ultimo_intervalar,|b,x|{t(b,x);Some(())})?;
             n(&mut b,self.ultimo_lote_intervalar.len()as u64);for &x in &self.ultimo_lote_intervalar{put_t(&mut b,x);}
             n(&mut b,self.refinos_intervalares.len()as u64);for &(x,l,y) in &self.refinos_intervalares{n(&mut b,x.0);put_l(&mut b,l);t(&mut b,y);}
@@ -6452,7 +6456,7 @@ pub(crate) mod checkpoint_motor_composto{
         /// entregar após todas as partes se validarem.
         pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
             perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MOT05"||l.ler(32)?!=cfg{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MOT06"||l.ler(32)?!=cfg{return None;}
             let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
             m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
             m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
@@ -6477,7 +6481,7 @@ pub(crate) mod checkpoint_motor_composto{
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: gate");}
             m.restaurar_gate_intervalar(gb(&mut l,max)?,c,esc,max,max_n)?;
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: broto");}
-            m.brotamento_primeira=go(&mut l,|l|RegistroBrotamentoMaterial::restaurar_checkpoint(gb(l,max)?))?;m.brotamento_camada=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);if m.brotamento_primeira.is_none()&&m.brotamento_camada!=0{return None;}
+            m.brotos_em_curso=super::super::ustr_volume_uint::BrotosEmCurso::restaurar_checkpoint(gb(&mut l,max)?,max,max_n)?;m.primeiro_broto=go(&mut l,|l|l.u64())?;if m.primeiro_broto.is_some_and(|x|m.brotos_em_curso.get(x).is_none())||m.primeiro_broto.is_none()&&!m.brotos_em_curso.vazio(){return None;}
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let s=l.sinal()?;let b=l.u64()?;if !m.janelas_vencidas_sem_resposta.contains_key(&(u,s))||m.repeticoes_brotamento.insert((u,s),b).is_some(){return None;}}
             m.ultimo_intervalar=go(&mut l,|l|l.instante())?;
             for _ in 0..quant(&mut l,max_n)?{let x=get_t(&mut l)?;let i=m.onda_intervalar.as_ref()?.limites(x).ok()?;if m.ultimo_intervalar.is_none_or(|t|i.maximo>t){return None;}m.ultimo_lote_intervalar.push(x);}
@@ -6514,7 +6518,7 @@ pub(crate) mod checkpoint_motor_composto{
             for _ in 0..quant(&mut l,max_n)?{let b=BaseTemporal(l.u64()?);let s=l.sinal()?;let p=gpack(&mut l)?;let r=grlim(&mut l,malha,cat)?;if Sinal::from(p.sinal)!=s||Sinal::from(r.testemunho.recepcao.pacote.sinal)!=s||!base_ok(b,&r){return None;}m.bases_intervalares.push((b,s,p,r));}
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: fechamento");}
             if !l.fim(){return None;}
-            if let Some(b)=&m.brotamento_primeira{let t=b.camada(m.brotamento_camada)?;let o=m.onda_intervalar.as_ref()?;let i=o.limites(t).ok()?;if m.ultimo_intervalar.is_none_or(|z|z<i.maximo){return None;}if !m.ultimo_lote_intervalar.contains(&t)&&!m.repeticoes_brotamento.iter().any(|(k,&id)|id==b.identidade_broto()&&m.janelas_vencidas_sem_resposta.get(k).is_some_and(|x|m.ultimo_lote_intervalar.contains(x))){return None;}}
+            if let Some(b)=&m.brotamento_primeira(){let t=b.camada(m.brotamento_camada())?;let o=m.onda_intervalar.as_ref()?;let i=o.limites(t).ok()?;if m.ultimo_intervalar.is_none_or(|z|z<i.maximo){return None;}if !m.ultimo_lote_intervalar.contains(&t)&&!m.repeticoes_brotamento.iter().any(|(k,&id)|id==b.identidade_broto()&&m.janelas_vencidas_sem_resposta.get(k).is_some_and(|x|m.ultimo_lote_intervalar.contains(x))){return None;}}
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: canonicidade");}
             if m.prefixo_gate.is_some_and(|p|m.ultimo_intervalar.is_none_or(|x|x<p.limite)){return None;}
             if m.checkpoint_motor(cfg,max,max_n)?.as_slice()!=d{return None;}Some(m)

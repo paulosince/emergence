@@ -1557,6 +1557,8 @@ impl RegistroBrotamentoMaterial{
     pub(super) fn raiz(&self)->Voxel{self.geometria.forma.raiz}
     pub(super) fn eixo(&self)->usize{self.geometria.forma.eixo}
     pub(super) fn identidade_broto(&self)->u64{self.broto}
+    pub(super) fn mae_id(&self)->u64{self.mae}
+    pub(super) fn envolvente(&self)->Option<crate::espaco::influencia::Caixa>{crate::espaco::influencia::Caixa::ponto(self.mae_centro()).expandir(6_000_000).ok()}
     pub(super) fn mae_centro(&self)->Voxel{self.geometria.forma.mae}
     pub(super) fn quantidade_camadas(&self)->u128{self.geometria.camadas}
     pub(super) fn camada(&self,k:u128)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{let n=self.geometria.camadas;if k>=n{return None;}let a=super::parametros::UINT_FORMACAO_BROTO.femtossegundos().checked_mul(k+1)?;let dt=a/n+u128::from(a%n!=0);self.geometria.inicio.somar(crate::Duracao::de_femtossegundos(dt)).ok()}
@@ -1689,4 +1691,77 @@ fn s499_recuperacao_materna(){
     assert!(r.confirmar(&a,fim_rec,n,|_,x,y|x==0&&y==n));
     assert!(r.materna(Voxel::novo(-8,0,0)).unwrap());let d=r.checkpoint();let rr=RecuperacaoMaterna::restaurar_checkpoint(&d,&a).unwrap();assert_eq!(rr.checkpoint(),d);
     println!("S499 recuperação materna nominal 60s, repõe os 7 voxels debitados do controle, guarda física obrigatória");
+}
+
+/// S508: registro ÚNICO de brotos em formação. Cada um
+/// tem relógio próprio e camada efetiva, não modelo global
+/// pré-preenchido. A prova suficiente de envolventes disjuntas
+/// não transforma sobreposição de CAIXAS em colisão física:
+/// nesse caso conservar proposta para refinamento local.
+#[derive(Default)]
+pub(super) struct BrotosEmCurso{estados:std::collections::BTreeMap<u64,(RegistroBrotamentoMaterial,u128)>}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(super) enum ErroCadastroBroto{Identidade,RefinarVolume,Capacidade,Causalidade}
+impl BrotosEmCurso{
+    pub(super) fn novo()->Self{Self::default()}
+    pub(super) fn vazio(&self)->bool{self.estados.is_empty()}
+    pub(super) fn quantidade(&self)->usize{self.estados.len()}
+    pub(super) fn get(&self,id:u64)->Option<&RegistroBrotamentoMaterial>{self.estados.get(&id).map(|x|&x.0)}
+    pub(super) fn camada(&self,id:u64)->Option<u128>{self.estados.get(&id).map(|x|x.1)}
+    pub(super) fn iter(&self)->impl Iterator<Item=(u64,&RegistroBrotamentoMaterial,u128)>{self.estados.iter().map(|(&id,(r,k))|(id,r,*k))}
+    fn separadas(a:crate::espaco::influencia::Caixa,b:crate::espaco::influencia::Caixa)->bool{
+        let x=a.min();let y=a.max();let z=b.min();let w=b.max();
+        y.x<z.x||w.x<x.x||y.y<z.y||w.y<x.y||y.z<z.z||w.z<x.z
+    }
+    pub(super) fn admitir(&mut self,b:RegistroBrotamentoMaterial)->Result<(),(ErroCadastroBroto,RegistroBrotamentoMaterial)>{
+        let id=b.identidade_broto();if self.estados.contains_key(&id){return Err((ErroCadastroBroto::Identidade,b));}
+        let Some(c)=b.envolvente()else{return Err((ErroCadastroBroto::Capacidade,b));};
+        for (_,r,_) in self.iter(){if !r.envolvente().is_some_and(|x|Self::separadas(c,x)){return Err((ErroCadastroBroto::RefinarVolume,b));}}
+        self.estados.insert(id,(b,0));Ok(())
+    }
+    /// Somente o Motor pode provar a guarda causal/material
+    /// do prefixo. O registro nunca avança autonomamente.
+    pub(super) fn publicar_prefixo(&mut self,id:u64,k:u128)->Result<(),ErroCadastroBroto>{
+        let (b,atual)=self.estados.get_mut(&id).ok_or(ErroCadastroBroto::Identidade)?;
+        if k<*atual||b.camada(k).is_none(){return Err(ErroCadastroBroto::Causalidade);}*atual=k;Ok(())
+    }
+    /// Consulta a união da matéria nos brotos efetivos; cada
+    /// ponto pode pertencer no máximo a uma envolvente admitida.
+    /// A geometria futura não é matéria, mesmo se conhecida.
+    pub(super) fn consultar<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,estatico:super::ustr_material_rede::ConsultaMaterial)->Option<ConsultaBrotamentoMaterial>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut hit=None;for (_,b,k) in self.iter(){let c=b.envolvente()?;let x=c.min();let y=c.max();
+            if (x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z){if hit.is_some(){return Some(ConsultaBrotamentoMaterial::Conflito);}hit=Some((b,k));}
+        }
+        if let Some((b,k))=hit{
+            if !matches!(a.ordem(t,b.camada(k)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            b.consultar(a,t,p,estatico).ok()
+        }else{Some(ConsultaBrotamentoMaterial::Definida{ustrs:estatico,broto:None})}
+    }
+    pub(super) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=b"V21BRM01".to_vec();b.extend((self.estados.len()as u64).to_le_bytes());
+        for (_,r,k) in self.iter(){let d=r.checkpoint();if b.len().checked_add(24)?.checked_add(d.len())?>max{return None;}b.extend((d.len()as u64).to_le_bytes());b.extend(d);b.extend(k.to_le_bytes());}
+        (b.len()<=max).then_some(b)
+    }
+    pub(super) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21BRM01"{return None;}let n=l.u64()?;if n>max_n{return None;}
+        let mut m=Self::novo();for _ in 0..n{let k=usize::try_from(l.u64()?).ok()?;if k>max{return None;}let r=RegistroBrotamentoMaterial::restaurar_checkpoint(l.ler(k)?)?;let id=r.identidade_broto();
+            let camada=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);m.admitir(r).ok()?;m.publicar_prefixo(id,camada).ok()?;}
+        if !l.fim()||m.checkpoint(max)?.as_slice()!=d{return None;}Some(m)
+    }
+}
+#[test]
+fn s508_cadastro_brotos_sem_teto(){
+    use crate::adam::pcrt::intervalo_causal::{TempoDependente,BaseTemporal};
+    let t=TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)};
+    let novo=|id,x:i64|{let o=Voxel::novo(x,0,0);let f=BrotoRetiradaSuperficial::nova(o,8,Voxel::novo(x+10,0,0),1,Voxel::novo(x+9,0,0),Voxel::novo(x+8,0,0),Voxel::novo(x-7,0,0),0).unwrap();RegistroBrotamentoMaterial::novo(id,id,BrotoDependenteCandidato::novo(f,t).unwrap())};
+    let mut x=BrotosEmCurso::novo();
+    for id in 0..33{x.admitir(novo(id,id as i64*13_000_000)).ok().unwrap();}
+    assert_eq!(x.quantidade(),33);x.publicar_prefixo(1,1).unwrap();
+    assert!(matches!(x.admitir(novo(34,1)),Err((ErroCadastroBroto::RefinarVolume,_))));
+    assert_eq!(x.quantidade(),33);let d=x.checkpoint(1<<20).unwrap();let y=BrotosEmCurso::restaurar_checkpoint(&d,1<<20,100).unwrap();
+    assert_eq!(d,y.checkpoint(1<<20).unwrap());assert_eq!(y.camada(1),Some(1));assert_eq!(y.camada(2),Some(0));
+    println!("S508 cadastro sem teto artificial, 33 brotos instrumentalmente disjuntos, refinamento requerido em envolvente sobreposta");
 }

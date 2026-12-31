@@ -1,0 +1,27 @@
+name: V21 S508 cadastro simultaneo de brotos
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s508-brotos.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  materia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir registro sem teto
+        run: |
+          set -o pipefail
+          flag=""
+          if [ "${{ matrix.profile }}" = release ]; then flag=--release; fi
+          cargo test --locked $flag --manifest-path oficial-rust/backend/core/Cargo.toml --lib s508_cadastro_brotos -- --nocapture | tee s508.log
+          grep -q 'S508 cadastro sem teto' s508.log
