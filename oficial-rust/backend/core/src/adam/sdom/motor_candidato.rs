@@ -89,6 +89,16 @@ pub struct TerminalIntervalarPendente{
 #[cfg(feature="certificacao-numerica")]
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum EstadoPedidoProcura{Agendado,TerminalPendente,EmissaoPendente,Disponivel,Expirado,Impedido}
+/// S400: limites por partida, para auditoria causal. Não
+/// é a duração da busca (a composição/retorno ficam pendentes).
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+struct LimitesIdaPartida{
+    estados:Vec<(u8,EstadoPedidoProcura)>,
+    limite_inferior_ausencia:Instante,
+    cota_superior_ida:Instante,
+    ida_resolvida:bool,
+}
 /// S386: emissão de disco Ustr materialmente demonstrada na
 /// agenda dependente. A face é SOMENTE testemunho de exposição:
 /// a fonte física é a geometria integral da extremidade.
@@ -1176,6 +1186,67 @@ impl<'a> MotorCandidato<'a>{
         }
         if !estados.is_empty()||horizonte>=d.teto_estrito_prazo{return None;}
         Some((out,horizonte))
+    }
+
+    /// S400: auditar TODAS as partidas efetivas da coorte, não
+    /// somente a primeira mediadora. Cada filho tem exatamente
+    /// um estado físico e identidade preservados. O limite de
+    /// ausência é um limite INFERIOR, não data de nascimento:
+    /// uma busca não pode concluir ausência antes de todos
+    /// terminais e, se emitidos, suas disponibilidades acabarem.
+    /// Retorno SPI e grupo integral ainda são obrigações próprias.
+    #[cfg(feature="certificacao-numerica")]
+    fn limites_ida_partidas_gate(&self)->Option<BTreeMap<(u64,Sinal),LimitesIdaPartida>>{
+        use crate::adam::pcrt::{intervalo_causal::TempoDependente,dispersao::DISPONIBILIDADE};
+        let g=self.gate_ril.as_ref()?;
+        let o=self.onda_intervalar.as_ref()?;
+        let p=self.ustrs.plano_regional()?;
+        let ks=g.decisoes.iter().filter_map(|(&k,&v)|v.then_some(k)).collect::<std::collections::BTreeSet<_>>();
+        let mut estados=BTreeMap::<(Sinal,PontaRef),(TempoDependente,EstadoPedidoProcura)>::new();
+        let mut add=|s:Sinal,pr:PontaRef,t:TempoDependente,e:EstadoPedidoProcura|->Option<()>{
+            if !ks.contains(&(pr.ustr,s))||estados.insert((s,pr),(t,e)).is_some(){return None;}Some(())
+        };
+        for (s,pr,t) in o.pedidos_de_partidas(&ks){add(s,pr,t,EstadoPedidoProcura::Agendado)?;}
+        for (xs,st) in [(&self.terminais_intervalares,EstadoPedidoProcura::TerminalPendente),(&self.terminais_ustr_sem_exposicao,EstadoPedidoProcura::Impedido)]{
+            for q in xs{
+                let li=o.limites(q.tempo).ok()?;
+                if li.minimo<q.limites.minimo||li.maximo>q.limites.maximo{return None;}
+                add(q.sinal,q.fonte,q.tempo,st)?;
+            }
+        }
+        for (xs,st) in [(&self.emissoes_ustr_pendentes,EstadoPedidoProcura::EmissaoPendente),
+            (&self.emissoes_ustr_ativas_sem_candidato,EstadoPedidoProcura::Disponivel),
+            (&self.emissoes_ustr_expiradas_sem_receptor,EstadoPedidoProcura::Expirado)]{
+            for e in xs{
+                let q=e.pedido;let li=o.limites(q.tempo).ok()?;
+                if li.minimo<q.limites.minimo||li.maximo>q.limites.maximo||
+                    e.dados!=self.sinais.dados(q.sinal)?||e.fim_disponibilidade!=q.tempo.somar(DISPONIBILIDADE).ok()?{return None;}
+                add(q.sinal,q.fonte,q.tempo,st)?;
+            }
+        }
+        let mut out=BTreeMap::new();
+        for &(u,s) in &ks{
+            let dados=self.sinais.dados(s)?;
+            let m=self.registros_intervalares_estacao.get(&u)?.iter().find(|x|x.sinal==s)?;
+            if (m.marca.id,m.marca.fonte,m.marca.magnitude)!=(dados.id,dados.fonte,dados.magnitude){return None;}
+            let lm=o.limites(m.tempo).ok()?;
+            let(mut inferior,mut superior)=(lm.minimo,lm.maximo);
+            let mut v=vec![];
+            for pr in p.pontas(u).ok()?{
+                let t=m.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                let (a,st)=estados.remove(&(s,pr))?;if a!=t{return None;}
+                let fim=match st{EstadoPedidoProcura::EmissaoPendente|EstadoPedidoProcura::Disponivel|EstadoPedidoProcura::Expirado=>t.somar(DISPONIBILIDADE).ok()?,_=>t};
+                inferior=inferior.max(o.limites(fim).ok()?.minimo);
+                let fim=if st==EstadoPedidoProcura::Impedido{t}else{t.somar(DISPONIBILIDADE).ok()?};
+                superior=superior.max(o.limites(fim).ok()?.maximo);
+                v.push((pr.prolongamento,st));
+            }
+            if v.is_empty()||inferior>superior{return None;}
+            let ida_resolvida=v.iter().all(|(_,e)|matches!(e,EstadoPedidoProcura::Expirado|EstadoPedidoProcura::Impedido));
+            out.insert((u,s),LimitesIdaPartida{estados:v,limite_inferior_ausencia:inferior,cota_superior_ida:superior,ida_resolvida});
+        }
+        if !estados.is_empty(){return None;}
+        Some(out)
     }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
@@ -3924,6 +3995,18 @@ mod tests{
             if std::env::var_os("V21_INVENTARIO_PROCURA_GATE").is_some()&&motor.gate_ril.as_ref().unwrap().decisoes.values().any(|&v|v){
                 let (xs,fim)=motor.inventario_primeira_procura().expect("S398 inventário final sem filho perdido");
                 println!("S398 inventário final da primeira partida: {:?}; cota ida={fim:?}; sem conclusão de ausência",xs.iter().map(|(q,e)|(q.fonte.prolongamento,*e)).collect::<Vec<_>>());
+            }
+            if std::env::var_os("V21_AUDITAR_TODAS_PROCURA").is_some()&&motor.gate_ril.as_ref().unwrap().decisoes.values().any(|&v|v){
+                let xs=motor.limites_ida_partidas_gate().expect("S400 inventário integral das partidas");
+                assert_eq!(xs.len(),motor.gate_ril.as_ref().unwrap().decisoes.values().filter(|&&v|v).count());
+                let r=motor.prefixo_gate.unwrap();
+                let primeira=xs.get(&(r.mediadora,r.gatilho)).unwrap();
+                let (ys,fim)=motor.inventario_primeira_procura().unwrap();
+                assert_eq!(primeira.estados,ys.iter().map(|(q,e)|(q.fonte.prolongamento,*e)).collect::<Vec<_>>());
+                assert_eq!(primeira.cota_superior_ida,fim);
+                let mut ls=xs.iter().map(|(k,x)|(*k,x.limite_inferior_ausencia,x.cota_superior_ida,x.ida_resolvida)).collect::<Vec<_>>();
+                ls.sort_by_key(|x|x.1);
+                println!("S400 inventário de {} partidas, {} filhos, {} idas resolvidas; primeiras cotas inferiores de ausência (não prazo): {:?}",ls.len(),xs.values().map(|x|x.estados.len()).sum::<usize>(),ls.iter().filter(|x|x.3).count(),ls.iter().take(8).collect::<Vec<_>>());
             }
             println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, abreviados={abreviados}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
         }

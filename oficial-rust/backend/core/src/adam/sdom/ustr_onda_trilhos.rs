@@ -378,6 +378,13 @@ impl OndaDependenteCandidata{
         }
         Ok(out)
     }
+    /// S400: uma única varredura de pedidos de partidas
+    /// efetivamente autorizadas, sem inferir filhos inexistentes.
+    pub(super) fn pedidos_de_partidas(&self,partidas:&std::collections::BTreeSet<(u64,Sinal)>)->Vec<(Sinal,PontaRef,TempoDependente)>{
+        self.agenda.eventos_pendentes().filter_map(|e|{
+            match e.efeito.efeito{EfeitoOnda::Ponta(pr) if partidas.contains(&(pr.ustr,e.efeito.sinal))=>Some((e.efeito.sinal,pr,e.tempo)),_=>None}
+        }).collect()
+    }
     /// Inventário S398: apenas pedidos efetivamente na agenda.
     pub(super) fn pedidos_de_partida(&self,s:Sinal,u:u64)->Vec<(PontaRef,TempoDependente)>{
         self.agenda.eventos_pendentes().filter_map(|e|{
