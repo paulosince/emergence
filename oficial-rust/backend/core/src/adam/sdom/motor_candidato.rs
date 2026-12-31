@@ -621,6 +621,8 @@ pub struct MotorCandidato<'a>{
     bases_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,Sinal,PacoteDiscoUpro,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
     terminais_intervalares:Vec<TerminalIntervalarPendente>,
     #[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:Vec<EmissaoDiscoUstrDependente>,
+    #[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:Vec<EmissaoDiscoUstrDependente>,
+    #[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:Vec<EmissaoDiscoUstrDependente>,
     #[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:Vec<TerminalIntervalarPendente>,
     ultimo_intervalar:Option<Instante>,
     ultimo_lote_intervalar:Vec<crate::adam::pcrt::intervalo_causal::TempoDependente>,
@@ -854,7 +856,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -1103,7 +1105,7 @@ impl<'a> MotorCandidato<'a>{
         ->Result<super::uint_constituicao_regional::ResultadoConstituicaoRegional,ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         #[cfg(feature="certificacao-numerica")]
-        if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        if !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|x|x>self.instante()){return Err(ErroMotor::RefinoIntervalarPendente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -1185,6 +1187,7 @@ impl<'a> MotorCandidato<'a>{
             if self.proximo_instante().is_some_and(|t|t<=li.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=li.maximo){return Ok(None);}
             let dados=self.sinais.dados(q.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
             if dados.fonte>li.minimo{return Err(ErroMotor::Sinal(ErroSinal::Causalidade));}
+            if dados.fonte.somar(super::parametros::VIDA_MARCA).is_none_or(|t|t<=li.maximo){return Ok(None);}
             let forma=p.forma(q.fonte.ustr).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let disco=DiscoUstr::novo(&forma,q.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let (lo,hi)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
@@ -1233,6 +1236,54 @@ impl<'a> MotorCandidato<'a>{
             // ausência de recepção durante toda disponibilidade.
             let xs=self.uints.somas_possiveis_na_caixa(c,RAIO_OPERACIONAL_PM,e.pedido.limites.maximo).map_err(ErroMotor::Uint)?;
             out.push((e.pedido.fonte,e.pedido.sinal,xs));
+        }
+        Ok(out)
+    }
+
+    /// S391: a emissão cujo crivo material local está vazio
+    /// ainda existe e fica disponível. Não equivale a resultado
+    /// de procura, não informa à Ustr ausência de Uint. O
+    /// consumidor terá de revalidar antes de qualquer efeito
+    /// material que possa produzir um receptor.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn ativar_emissoes_ustr_sem_candidato(&mut self)->Result<Option<usize>,ErroMotor>{
+        if self.emissoes_ustr_pendentes.is_empty(){return Ok(None);}
+        let xs=self.receptores_possiveis_emissoes_ustr()?;
+        if xs.len()!=self.emissoes_ustr_pendentes.len()||xs.iter().any(|(_,_,v)|!v.is_empty()){return Ok(None);}
+        let n=self.emissoes_ustr_pendentes.len();
+        self.emissoes_ustr_ativas_sem_candidato.append(&mut self.emissoes_ustr_pendentes);
+        Ok(Some(n))
+    }
+    /// Antes de processar lote dependente neste estágio sem
+    /// crescimento de corpos Uint, comprovar que os pacotes
+    /// ativos não encontram soma material no estado corrente.
+    /// Se nenhuma candidata, só expirar quando o fim físico
+    /// é demonstravelmente anterior/simultâneo a TODO o lote.
+    /// Não avança o relógio nem encerra procura; a expiração
+    /// retém seu próprio TempoDependente no inventário.
+    #[cfg(feature="certificacao-numerica")]
+    fn preparar_expiracoes_ustr(&self,tempos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],max:Instante)->Result<Vec<usize>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use crate::espaco::influencia::Caixa;
+        let mut out=vec![];
+        if self.emissoes_ustr_ativas_sem_candidato.is_empty(){return Ok(out);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        // Este estágio não contém eventos de publicação de
+        // Uint. O motor exato e a constituição permanecem
+        // bloqueados enquanto pacote ativo; não pressupor
+        // estabilidade através de fronteira material.
+        if self.proximo_instante().is_some_and(|t|t<=max)||self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1.proxima_fronteira().is_some_and(|t|t<=max){return Err(ErroMotor::DispersaoPendente);}
+        for (i,e) in self.emissoes_ustr_ativas_sem_candidato.iter().enumerate(){
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let (a,b)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let c=Caixa::nova(a,b).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            if !self.uints.somas_possiveis_na_caixa(c,RAIO_OPERACIONAL_PM,max).map_err(ErroMotor::Uint)?.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+            let mut expira=!tempos.is_empty();
+            for &t in tempos{
+                let ordem=o.ordem_tempos(e.fim_disponibilidade,t).map_err(ErroMotor::Intervalo)?;
+                if !matches!(ordem,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){expira=false;}
+            }
+            if expira{out.push(i);}
         }
         Ok(out)
     }
@@ -1684,6 +1735,8 @@ impl<'a> MotorCandidato<'a>{
         let max=max.ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if self.agenda.proximo().is_some_and(|t|t<=max){return Err(ErroMotor::RefinoIntervalarPendente);}
         if self.tem_dispersao_pendente(){self.provar_horizonte_causal(max)?;}
+        #[cfg(feature="certificacao-numerica")]
+        let expiracoes_ustr=self.preparar_expiracoes_ustr(&lote.iter().map(|e|e.tempo).collect::<Vec<_>>(),max)?;
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         // S383: preparar decisão de cada primeira visita ANTES
         // de consumir lote ou agendar seus filhos. Se a regra
@@ -1806,6 +1859,11 @@ impl<'a> MotorCandidato<'a>{
             terminais=autorizados;
         }
         self.terminais_intervalares.extend_from_slice(&terminais);
+        #[cfg(feature="certificacao-numerica")]
+        for i in expiracoes_ustr.into_iter().rev(){
+            let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);
+            self.emissoes_ustr_expiradas_sem_receptor.push(e);
+        }
         if self.ultimo_intervalar.is_none_or(|t|t<max){self.ultimo_intervalar=Some(max);self.ultimo_lote_intervalar=lote.iter().map(|e|e.tempo).collect();}
         else if self.ultimo_intervalar==Some(max){self.ultimo_lote_intervalar.extend(lote.iter().map(|e|e.tempo));}
         Ok(Some(LoteIntervalar{marcas,terminais,terminais_inibidos_ril}))
@@ -1938,7 +1996,7 @@ impl<'a> MotorCandidato<'a>{
     }
     fn processar(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
         #[cfg(feature="certificacao-numerica")]
-        if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        if !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|a|self.agenda.proximo().is_some_and(|t|t<=a)){return Err(ErroMotor::RefinoIntervalarPendente);}
         let horizonte_intervalar=if let Some(o)=&self.onda_intervalar{
@@ -3433,6 +3491,14 @@ mod tests{
                                         println!("S387 receptores de soma possíveis no estado material de emissão: {:?}; não é prova de ausência durante disponibilidade",xs.iter().map(|(p,s,x)|(*p,*s,x.len())).collect::<Vec<_>>());
                                     }
                                     println!("S386 terminal efetivo: {n} discos expostos, {m} integralmente impedidos, ainda sem resolução da recepção");
+                                    if std::env::var_os("V21_ATIVAR_SPP_SEM_RECEPTOR").is_some(){
+                                        if n>0{
+                                            let k=motor.ativar_emissoes_ustr_sem_candidato().unwrap().expect("crivo local vazio da coorte inicial");
+                                            assert_eq!(k,n);assert!(motor.emissoes_ustr_pendentes.is_empty());
+                                        }
+                                        println!("S391 emissões ativas={}, expiradas fisicamente sem receptor={}; não é fechamento da procura",motor.emissoes_ustr_ativas_sem_candidato.len(),motor.emissoes_ustr_expiradas_sem_receptor.len());
+                                        compactar=true;continue;
+                                    }
                                 }else{println!("S386 exposição efetiva não provada; terminal retido");}
                             }
                             break;
