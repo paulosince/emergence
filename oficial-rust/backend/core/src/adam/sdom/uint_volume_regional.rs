@@ -321,6 +321,49 @@ pub(super) fn sondar_semente_materna_real(m:&MalhaRegionalIndexada,reg:&super::c
     Ok(Some((total,particoes,livres)))
 }
 
+
+/// S448: prova de envolvente para as direções instrumentais
+/// admitidas em S446, de uma fronteira do soma à oposta e
+/// exterior. O eixo atravessa a própria matéria a deformar:
+/// é uma ENvolvente de possível transporte do material,
+/// NÃO trajetória de uma filha que passa pelo soma.
+/// Guardar todas as demais matérias e cada trilho da mãe.
+/// Não prova a lei de extrusão, a forma final ou a direção
+/// efetiva, e não autoriza um nascimento.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_envolventes_brotamento(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    mae:u64,ls:&[Voxel],li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)
+    ->Result<Option<Vec<(Voxel,u64)>>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::{esfera_livre_trilhos_maternos,varrer_bezier_com,consultar_esfera_auxiliar};
+    if li.minimo>li.maximo{return Err(ErroVolumeRegional::Capacidade);}
+    let o=m.snapshot().centro(mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let corpo=Caixa::ponto(o).expandir(6_000_000).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    if !reg.material_estavel_em_caixa(corpo,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+    let c=Caixa::ponto(o).expandir(15_000_000).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let mut fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let i=fs.iter().position(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let (_,f)=fs.swap_remove(i);
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
+    let erro=|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e));
+    let mut livres=vec![];
+    for &p in ls{
+        let d=[i128::from(p.x)-i128::from(o.x),i128::from(p.y)-i128::from(o.y),i128::from(p.z)-i128::from(o.z)];
+        if d.iter().any(|&x|x.abs()>3_500_000)||d==[0;3]{return Err(ErroVolumeRegional::Capacidade);}
+        let ponto=|s:i128|o.deslocar(i64::try_from(d[0]*s/3_500_000).ok()?,i64::try_from(d[1]*s/3_500_000).ok()?,i64::try_from(d[2]*s/3_500_000).ok()?);
+        let a=ponto(-4_500_010).ok_or(ErroVolumeRegional::Capacidade)?;
+        let b=ponto(4_500_010).ok_or(ErroVolumeRegional::Capacidade)?;
+        if q(o,a).is_none_or(|x|x<4_500_001u128.pow(2))||q(o,b).is_none_or(|x|x<4_500_001u128.pow(2)){continue;}
+        let (ok,n)=varrer_bezier_com([a,a,b,b],500_000,1024,max,|c,r,max|{
+            if !esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?{return Ok(false);}
+            if consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
+            Ok(cache.consultar_esfera_auxiliar(c,r as i64,max)?==VolumeUpro::LivreQuantoUpros)
+        },erro)?;
+        if ok{livres.push((p,n));}
+    }
+    Ok(Some(livres))
+}
+
 /// S407: após selecionar uma soma livre no instante de
 /// nascimento, identificar planos de crescimento cuja futura
 /// execução deve ser reavaliada. Um plano NÃO é matéria e

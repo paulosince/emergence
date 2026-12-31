@@ -4998,6 +4998,11 @@ mod tests{
                                         if let Some((n,p,ls))=s{
                                             assert_eq!(n,26);assert!(ls.len()<=p&&p<=n);
                                             println!("S446 soma causal {}: {n} sondas, {p} partições maternas certificadas, {} sem outros corpos; centros instrumentais={ls:?}; sem nascimento",k.0,ls.len());
+                                            if std::env::var_os("V21_ENVOLVENTE_BROTAMENTO").is_some(){
+                                                let es=super::super::uint_volume_regional::sondar_envolventes_brotamento(malha,reg,k.0,&ls,li,100000).unwrap();
+                                                assert!(es.as_ref().is_none_or(|e|e.len()<=ls.len()&&e.iter().all(|(p,_)|ls.contains(p))));
+                                                println!("S448 envolventes materiais no soma causal {}: {:?}; nenhuma deformação ou Uint efetuada",k.0,es);
+                                            }
                                         }else{println!("S446 matéria temporalmente indeterminada; não admite partição");}
                                         assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.instante(),t);
                                     }

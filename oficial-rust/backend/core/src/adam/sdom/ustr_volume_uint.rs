@@ -357,8 +357,17 @@ impl SementeMaterialCandidata{
 /// nunca autoriza transferência.
 pub(crate) fn certificar_semente_soma(f:&FormaUstr,centro:Voxel,raio:u64,max:u64)
     ->Result<Option<SementeMaterialCandidata>,ErroVolume>{
-    use super::ustr_ocupacao::{caixa_fora_frusto,classificar_frusto,classificar_frusto_livre};
     let Some(s)=SementeMaterialCandidata::nova(f.centro(),RS as u64,centro,raio)else{return Ok(None);};
+    if !esfera_livre_trilhos_maternos(f,centro,raio,max)?{return Ok(None);}
+    Ok(Some(s))
+}
+/// S448: guarda a matéria dos prolongamentos da mãe
+/// independentemente de seu soma, que é a própria matéria a
+/// deformar. Usada APENAS para envolvente de deformação,
+/// jamais para autorizar uma esfera atravessando o soma.
+pub(super) fn esfera_livre_trilhos_maternos(f:&FormaUstr,centro:Voxel,raio:u64,max:u64)->Result<bool,ErroVolume>{
+    use super::ustr_ocupacao::{caixa_fora_frusto,classificar_frusto,classificar_frusto_livre};
+    if raio==0||i128::from(raio)>2*RU{return Err(ErroVolume::Limite);}
     let a=f.centro();let ru=i128::from(raio);let t=delta(a,centro).map(|v|2*v);
     for p in f.prolongamentos(){
         let n=eixo(a,p.extremidade);
@@ -370,9 +379,9 @@ pub(crate) fn certificar_semente_soma(f:&FormaUstr,centro:Voxel,raio:u64,max:u64
                 Extremidade::ContatoCandidato{vizinho}=>classificar_frusto(a,vizinho,q,USTR_FRONTEIRA_INICIAL)
             }.map_err(|e|ErroVolume::Forma(ErroForma::Geometria(e)))
         },max)?;
-        if w.is_some()||inc{return Ok(None);}
+        if w.is_some()||inc{return Ok(false);}
     }
-    Ok(Some(s))
+    Ok(true)
 }
 
 
@@ -462,6 +471,23 @@ mod tests{
         assert!(w.is_none()&&inc);
     }
 
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s448_envolvente_materna_preserva_trilhos(){
+        let f=forma(Voxel::novo(0,0,0));
+        let o=f.centro();let r=500_000u64;
+        assert!(!esfera_livre_trilhos_maternos(&f,Voxel::novo(4_500_000,0,0),r,10000).unwrap());
+        let a=Voxel::novo(-3_181_990,-3_181_990,0);
+        let b=Voxel::novo(3_181_990,3_181_990,0);
+        let v=varrer_bezier_com([a,a,b,b],r,1024,100000,|c,r,m|esfera_livre_trilhos_maternos(&f,c,r,m),|e|e).unwrap();
+        assert!(v.0);
+        let c=Voxel::novo(4_500_010,0,0);
+        let neg=varrer_bezier_com([o,o,c,c],r,1024,100000,|c,r,m|esfera_livre_trilhos_maternos(&f,c,r,m),|e|e).unwrap();
+        assert!(!neg.0);
+        println!("S448 controle de envolvente: diagonal livre {v:?}, eixo que toca trilho recusado {neg:?}");
+    }
 
     #[test]
     fn s447_extrusao_colunas_conservacao_e_reposicao_independente(){
