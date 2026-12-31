@@ -153,6 +153,69 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
 }
 #[cfg(feature="certificacao-numerica")]
 impl PrefixoRilCertificado<'_,'_>{
+    /// S378: cota da janela para a primeira liberação LOCAL
+    /// autorizada. Uma Uint alcançada fora da célula também
+    /// pode responder (Paulo 31/12 09h23). Não usamos a célula
+    /// para excluir receptores. Para soma Uint inicial, qualquer
+    /// captação SPI em outra Ustr fica no raio
+    /// 25µm (emissora) + 2µm (SPP) + 15µm (diâmetro Uint)
+    /// + 2µm (SPI) + 25µm (captadora) + 4pm (faces exteriores).
+    /// A desigualdade triangular é só cota conservadora, não
+    /// trajetória nem prova de recepção/ausência. Geometria
+    /// estática; não se aplica a outros corpos ou à rede dinâmica.
+    pub(super) fn limites_resposta_liberacao_local(&self,indice:usize,orcamento_fs:u128)
+        ->Option<(usize,usize,Instante,crate::Duracao,Instante)>{
+        use crate::adam::pcrt::{grupos_locais::Localidade,dispersao::DISPONIBILIDADE};
+        use super::{ustr_onda_trilhos::atrasos_primeiras_visitas,ustr_tempo::{atraso,ConvencaoAtraso}};
+        let Localidade::SomaUstr{id,..}=self.registro.local else{return None;};
+        let insumos=self.insumos_procura(indice)?;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let p=self.motor.ustrs.plano_regional()?;
+        let ids=insumos.partidas_liberadas(|a,b|o.ordem_tempos(a,b)).ok()?;
+        let ss=self.entradas.keys().filter(|&&s|self.motor.sinais.dados(s).is_some_and(|d|ids.contains(&d.id))).copied().collect::<std::collections::BTreeSet<_>>();
+        if ss.len()!=ids.len(){return None;}
+        let filhos=self.projetar_pedidos_do_grupo(indice)?;
+        let pedidos=filhos.iter().filter(|q|ss.contains(&q.sinal)).collect::<Vec<_>>();
+        if pedidos.len()!=ss.len()*p.pontas(id).ok()?.len(){return None;}
+        let mut fim_ida=insumos.limites.maximo;
+        for q in &pedidos{
+            let fim=o.limites(q.tempo.somar(DISPONIBILIDADE).ok()?).ok()?.maximo;
+            fim_ida=fim_ida.max(fim);
+        }
+        // Usar a caixa do disco orientado, e não uma origem
+        // pontual ou um halo de influência. O raio de consulta
+        // cobre TODAS as faces do disco, inclusive as incertas.
+        // Depois de chegar à Uint, o SPI pode sair pelo outro
+        // lado da soma; nenhuma fronteira RIL é filtro.
+        let resto=super::parametros::USTR_CREATION_RADIUS_PM+super::parametros::UINT_DIAMETRO_PM+2*i64::try_from(RAIO_OPERACIONAL_PM).ok()?+3;
+        let forma=p.forma(id).ok()?;
+        let mut captadoras=std::collections::BTreeSet::new();
+        let mut pontas=std::collections::BTreeSet::new();
+        for q in &pedidos{pontas.insert(q.fonte);}
+        for ponta in pontas{
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,ponta.prolongamento).ok()?;
+            let (lo,hi)=disco.caixa_faces_exteriores().ok()?;
+            let t=p.trilho(ponta).ok()?.terminal;
+            let canto=crate::Voxel::novo(if t.x.abs_diff(lo.x)>t.x.abs_diff(hi.x){lo.x}else{hi.x},
+                if t.y.abs_diff(lo.y)>t.y.abs_diff(hi.y){lo.y}else{hi.y},
+                if t.z.abs_diff(lo.z)>t.z.abs_diff(hi.z){lo.z}else{hi.z});
+            let d2=crate::medidas::DistanciaEntreVoxels::medir(t,canto)?.quadrado_pm2();
+            let r=i64::try_from(crate::medidas::raiz_inteira_teto(d2)).ok()?.checked_add(resto)?;
+            let xs=p.material().centros_para_esfera(t,r).ok()?;
+            println!("S378 disco {:?} terminal {:?} cota {}pm, captadoras={}",ponta,t,r,xs.len());
+            captadoras.extend(xs.into_iter().map(|(u,_)|u));
+        }
+        if !captadoras.contains(&id){return None;}
+        let retorno=atrasos_primeiras_visitas(p,id,orcamento_fs).ok()?;
+        let mut d=0u128;
+        for u in &captadoras{d=d.max(*retorno.get(u)?);}
+        let interno=atraso(super::parametros::USTR_CREATION_RADIUS_PM as u128,ConvencaoAtraso::PorQuantum).ok()?;
+        let volta=crate::Duracao::de_femtossegundos(d.checked_add(interno.femtossegundos())?.checked_add(DISPONIBILIDADE.femtossegundos())?);
+        let fim=fim_ida.somar(volta)?;
+        if fim>=insumos.teto_estrito_prazo{return None;}
+        Some((pedidos.len(),captadoras.len(),fim_ida,volta,fim))
+    }
+
     /// S376: limites físicos externos da procura na região RIL
     /// desta demanda, sob geometria estática e captação de SPI
     /// pela rede de trilhos. Não são um evento publicado, um
@@ -2834,6 +2897,12 @@ mod tests{
                     assert_eq!(ids.contains(&m.id),o.ordem_tempos(*t,procura.observado).unwrap()==OrdemProvada::MesmoQuantum);
                 }
                 println!("S377 Ustr {:?}, célula {:?}: {} partidas do lote elegível, {} solicitações terminais autorizadas ao chegarem, {} partidas anteriores sem autorização retroativa; trilhos e sinal preservados, nenhuma emissão confirmada",procura.local,procura.celula,ids.len(),autorizados.len(),procura.marcas.len()-ids.len());
+            }
+            if std::env::var_os("V21_JANELA_LIBERACAO_LOCAL").is_some(){
+                let j=p.limites_resposta_liberacao_local(0,ate).expect("cota física local, sem barreira RIL");
+                assert!(j.0>0&&j.1>0&&j.2>p.registro.limites_observado.maximo&&j.4==j.2.somar(j.3).unwrap());
+                assert!(p.limites_resposta_liberacao_local(1,ate).is_none());
+                println!("S378 pedidos autorizados={}, Ustrs potencialmente captadoras de SPI={}, fim limite ida={:?}, cota retorno={:?}, fim limite condicional={:?}; fronteira RIL não exclui receptores, sem afirmar janela encerrada",j.0,j.1,j.2,j.3,j.4);
             }
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
         }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}

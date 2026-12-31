@@ -54,6 +54,14 @@ impl<'a> DiscoUstr<'a>{
         let r=i128::from(USTR_PROTUBERANCIA_BASE_DIAM_PM/2+2);
         (self.n.map(|x|x.div_euclid(2)-r),self.n.map(|x|x.div_euclid(2)+1+r))
     }
+    /// S378: caixa externa de todas as faces possíveis do
+    /// disco terminal orientado. A caixa não presume que esteja
+    /// exposta nem que a emissão seja pontual. Inclui os voxels
+    /// externos de todas as seis orientações de face.
+    pub(crate) fn caixa_faces_exteriores(&self)->Result<(Voxel,Voxel),ErroDiscoUstr>{
+        let (lo,hi)=self.limites();let c=self.f.centro();
+        Ok((p(c,lo.map(|x|x-1))?,p(c,hi.map(|x|x+1))?))
+    }
     /// Menor distância² a um ponto receptor fixo, se provada, por
     /// busca em caixas. Lower bound do plano terminal mais caixa;
     /// nenhum ponto a priori privilegiado.
