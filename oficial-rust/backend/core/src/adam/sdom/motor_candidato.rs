@@ -4983,13 +4983,13 @@ mod tests{
                                     let li=motor.onda_intervalar.as_ref().unwrap().limites(fim).unwrap();
                                     let w=crate::Voxel::novo(-5542316019,5840681732,-106866447);
                                     let ps=[w,w.deslocar(1_000_000,0,0).unwrap(),w.deslocar(500_000,500_000,0).unwrap(),w.deslocar(0,500_000,500_000).unwrap()];
-                                    let res=super::super::uint_volume_regional::varredura_mista_estavel_primeira(malha,reg,ps,500_000,1000,10000).unwrap().expect("S442 matéria estável");
+                                    let res=super::super::uint_volume_regional::varredura_mista_estavel_primeira(malha,reg,ps,500_000,li,1000,10000).unwrap().expect("S442 matéria estável");
                                     assert!(res.0);
                                     // Outra curva INSTRUMENTAL sai e retorna à
                                     // mesma testemunha passando pelo soma. Não
                                     // fabricar incidência nem executar essa rota.
                                     let o=malha.snapshot().centro(k.0).unwrap();
-                                    let neg=super::super::uint_volume_regional::varredura_mista_estavel_primeira(malha,reg,[w,o,o,w],500_000,1000,10000).unwrap();
+                                    let neg=super::super::uint_volume_regional::varredura_mista_estavel_primeira(malha,reg,[w,o,o,w],500_000,li,1000,10000).unwrap();
                                     assert!(neg.is_none_or(|x|!x.0));
                                     assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
                                     println!("S442 varredura mista real de uma sonda de 1µm: {res:?}; curva que passa pelo soma não liberada {neg:?}; sem nascimento");

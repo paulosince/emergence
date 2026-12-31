@@ -69,3 +69,5 @@ jobs:
 # S365b: qualificar tipo Voxel no Motor fora dos testes.
 
 # S386b: corrige grafia da variante de erro de crescimento.
+
+# S442b: teste real repassa o intervalo certificado da janela.
