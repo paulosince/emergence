@@ -73,9 +73,9 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
 /// A busca posterior cobre todas caixas que podem empatar ou
 /// melhorar o testemunho. Empate de prioridade não é escolha.
 #[cfg(feature="certificacao-numerica")]
-fn buscar_por_cota<F,G,H>(origem:Voxel,dominio:Caixa,r:u64,limite:u64,piso:u128,sondas:&[Voxel],
+fn buscar_por_cota<F,G,H>(origem:Voxel,dominio:Caixa,r:u64,limite:u64,piso:u128,sondas:&[Voxel],max_sondas_locais:u64,
     mut pode:F,mut dentro:G,mut material:H)->Result<ResultadoPesquisaVolume,ErroPesquisaVolume>
-where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<bool,ErroPesquisaVolume>,H:FnMut(Voxel)->Result<AvaliacaoCentro,ErroPesquisaVolume>{
+where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<bool,ErroPesquisaVolume>,H:FnMut(Voxel,bool)->Result<AvaliacaoCentro,ErroPesquisaVolume>{
     let(l,h)=(xyz(dominio.min()),xyz(dominio.max()));
     let(mut melhor,mut mais)=(None::<u128>,Vec::<CentroLivre>::new());
     // Cada sonda é só testemunho. A posição é real, consistente
@@ -83,11 +83,44 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
     for &q in sondas{
         let a=xyz(q);if (0..3).any(|i|a[i]<l[i]||a[i]>h[i])||!dentro(q)?{continue;}
         let d=dist2(origem,q)?;if d<piso||melhor.is_some_and(|m|d>m)||!pode(Caixa::ponto(q))?{continue;}
-        if let AvaliacaoCentro::Livre{owner}=material(q)?{
+        if let AvaliacaoCentro::Livre{owner}=material(q,true)?{
             if melhor.is_none_or(|x|d<x){melhor=Some(d);mais.clear();}
             mais.push(CentroLivre{centro:q,owner,distancia2_pm:d});
         }
     }
+
+    // S434: melhorar somente a testemunha superior, por
+    // vizinhanças inteiras de tamanho decrescente. Nenhum
+    // caminho aqui é crescimento material: não avança relógio.
+    // Cada candidato revalida carta e TODOS corpos; aceitar
+    // exclusivamente centro certificado Livre e d² menor.
+    // Busca exata posterior ainda cobre todos os concorrentes.
+    let mut sondas_locais=0u64;let mut melhorias=0u64;
+    if let Some(mut atual)=mais.first().copied(){
+        let mut passo=1_000_000i64;
+        while passo>0&&sondas_locais<max_sondas_locais{
+            let mut cs=vec![];
+            for dx in -1i64..=1{for dy in -1i64..=1{for dz in -1i64..=1{
+                if [dx,dy,dz]==[0;3]{continue;}
+                let Some(q)=atual.centro.deslocar(dx*passo,dy*passo,dz*passo)else{continue;};
+                let a=xyz(q);if (0..3).any(|i|a[i]<l[i]||a[i]>h[i]){continue;}
+                let d=dist2(origem,q)?;if d>=atual.distancia2_pm||d<piso{continue;}
+                cs.push((d,a));
+            }}}
+            cs.sort_unstable();cs.dedup();let mut mudou=false;
+            for (d,a) in cs{
+                if sondas_locais>=max_sondas_locais{break;}sondas_locais+=1;
+                let q=v(a);if !pode(Caixa::ponto(q))?||!dentro(q)?{continue;}
+                if let AvaliacaoCentro::Livre{owner}=material(q,true)?{
+                    atual=CentroLivre{centro:q,owner,distancia2_pm:d};melhor=Some(d);mais.clear();mais.push(atual);
+                    melhorias+=1;mudou=true;break;
+                }
+            }
+            if !mudou{passo/=2;}
+        }
+    }
+    if max_sondas_locais>0{println!("S434 sondas locais {sondas_locais}, melhorias comprovadas {melhorias}, limite superior d²={melhor:?}; sem decisão final");}
+
     let mut fila=BinaryHeap::new();
     let chave=|l:[i64;3],h:[i64;3]|->Result<_,ErroPesquisaVolume>{
         let d=dist2(origem,vizinho(origem,l,h))?;
@@ -109,7 +142,7 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
         if (l,h)!=original&&!pode(Caixa::nova(v(l),v(h)).map_err(|_|ErroPesquisaVolume::Capacidade)?)?{continue;}
         let q=vizinho(origem,l,h);
         if crua>=piso&&dentro(q)?{
-            match material(q)?{
+            match material(q,l==h)?{
                 AvaliacaoCentro::Livre{owner}=>{
                     if melhor.is_none_or(|x|crua<x){melhor=Some(crua);mais.clear();}
                     mais.push(CentroLivre{centro:q,owner,distancia2_pm:crua});continue;
@@ -455,22 +488,22 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     }
     println!("S429 cache local Upros: peças {total}, relevantes {relevantes}, {comparadas} consultas inteiramente iguais às originais");
     let(mut refinadas,mut livres_refinadas)=(0u64,0u64);
-    let result=buscar_por_cota(origem,c,r,limite,piso,&sondas,
+    let result=buscar_por_cota(origem,c,r,limite,piso,&sondas,4096,
         |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_segmentos(b,&segmentos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
-        |p|{
+        |p,refinar|{
             let mut q=ConsultaRegional{
                 owner:super::uint_volume_regional::owner_centro(m,p).map_err(ErroPesquisaVolume::Volume)?,
                 ustr:super::malha_volume_ril::volume_uint_local(m,lado,p).map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?,
                 upro:cache.consultar(p,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,
             };
-            // S428: refinar apenas sondas (testemunho superior),
+            // S434: refinar sondas (testemunho superior) ou folha exata,
             // e só se o resto do crivo material está resolvido.
             // Todas as caixas potencialmente melhores/empatadas
             // continuam na busca; pendências não viram ausência.
             if matches!(q.ustr,VolumeCandidato::Indeterminado{..})
                 &&matches!(q.upro,VolumeUpro::LivreQuantoUpros)&&matches!(q.owner,OwnerCentro::Unico{..})
-                &&sondas.binary_search_by_key(&xyz(p),|q|xyz(*q)).is_ok(){
+                &&refinar{
                 refinadas+=1;
                 q.ustr=super::malha_volume_ril::volume_uint_local_refinado(m,lado,p,max_caixas_material.min(512))
                     .map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?;
@@ -478,7 +511,7 @@ pub(super) fn pesquisar_ril_misto_intervalar(
             }
             Ok(avaliar(q,p,&[]))
         })?;
-    println!("S428 sondas refinadas={refinadas} livres comprovadas={livres_refinadas}; nenhum testemunho escolhe posição");
+    println!("S434 crivos refinados={refinadas} livres comprovadas={livres_refinadas}; nenhum testemunho escolhe posição");
     Ok(Some(result))
 }
 #[cfg(test)]
@@ -545,11 +578,11 @@ mod tests{
         let o=Voxel::novo(0,0,0);let d=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();let r=3u64;
         let mat=|q|if dist2(o,q).unwrap()<=9{Ok(AvaliacaoCentro::Ocupado{voxel:o})}else{Ok(AvaliacaoCentro::Livre{owner:1})};
         let refi=buscar(o,d,r,10000,|_|Ok(true),|_|Ok(true),mat).unwrap();
-        let x=buscar_por_cota(o,d,r,10000,10,&[Voxel::novo(3,1,0)],|_|Ok(true),|_|Ok(true),mat).unwrap();
+        let x=buscar_por_cota(o,d,r,10000,10,&[Voxel::novo(3,1,0)],0,|_|Ok(true),|_|Ok(true),|p,_|mat(p)).unwrap();
         assert!(x.exato&&refi.exato);assert_eq!(x.mais_proximos,refi.mais_proximos);
-        let y=buscar_por_cota(o,d,r,0,10,&[Voxel::novo(3,1,0)],|_|Ok(true),|_|Ok(true),mat).unwrap();
+        let y=buscar_por_cota(o,d,r,0,10,&[Voxel::novo(3,1,0)],0,|_|Ok(true),|_|Ok(true),|p,_|mat(p)).unwrap();
         assert!(!y.exato&&y.menor_pendente==Some(10)&&y.mais_proximos.len()==1);
-        let z=buscar_por_cota(o,d,r,10000,10,&[],|b|Ok(!exclui_por_voxel(xyz(b.min()),xyz(b.max()),o,r)),|_|Ok(true),mat).unwrap();
+        let z=buscar_por_cota(o,d,r,10000,10,&[],0,|b|Ok(!exclui_por_voxel(xyz(b.min()),xyz(b.max()),o,r)),|_|Ok(true),|p,_|mat(p)).unwrap();
         assert!(z.exato);assert_eq!(z.mais_proximos,refi.mais_proximos);
         println!("S423 {} centros empatados preservados; testemunho isolado não autoriza escolha; piso e prioridade apenas provas",x.mais_proximos.len());
     }
@@ -565,7 +598,7 @@ mod tests{
         let mat=|q|{for w in ws{if dist2(w,q)?<=u128::from(r).pow(2){return Ok(AvaliacaoCentro::Ocupado{voxel:w});}}
             Ok(AvaliacaoCentro::Livre{owner:1})};
         let refi=buscar(o,d,r,10000,|_|Ok(true),|_|Ok(true),mat).unwrap();
-        let x=buscar_por_cota(o,d,r,10000,10,&[],|b|Ok(!caixa_impedida_por_testemunhos(b,&ws,r)),|_|Ok(true),mat).unwrap();
+        let x=buscar_por_cota(o,d,r,10000,10,&[],0,|b|Ok(!caixa_impedida_por_testemunhos(b,&ws,r)),|_|Ok(true),|p,_|mat(p)).unwrap();
         assert!(x.exato&&refi.exato);assert_eq!(x.mais_proximos,refi.mais_proximos);
         let mut n=0;
         for x in -5..=5{for y in -5..=5{for z in -5..=5{
@@ -688,6 +721,22 @@ mod tests{
             let q=Voxel::novo(x,y,z);assert_eq!(perto_segmento(q,s,r),perto_segmento(q,inv,r));
         }}}
         println!("S433 {n} centros provados no oráculo de voxels do fecho convexo de cubos, {a_mais} adicionais sobre raio constante mínimo; orientação invariável");
+    }
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s434_refino_de_testemunha_nao_substitui_busca_exata(){
+        let o=Voxel::novo(0,0,0);let d=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();let r=3u64;
+        let mat=|p|if dist2(o,p).unwrap()<=9{Ok(AvaliacaoCentro::Ocupado{voxel:o})}else{Ok(AvaliacaoCentro::Livre{owner:1})};
+        let q=Voxel::novo(5,5,5);
+        let inicial=buscar_por_cota(o,d,r,0,10,&[q],0,|_|Ok(true),|_|Ok(true),|p,_|mat(p)).unwrap();
+        let melhor=buscar_por_cota(o,d,r,0,10,&[q],4096,|_|Ok(true),|_|Ok(true),|p,_|mat(p)).unwrap();
+        assert!(!inicial.exato&&!melhor.exato);assert!(melhor.mais_proximos[0].distancia2_pm<inicial.mais_proximos[0].distancia2_pm);
+        let x=buscar_por_cota(o,d,r,10000,10,&[q],4096,|_|Ok(true),|_|Ok(true),|p,_|mat(p)).unwrap();
+        let refi=buscar(o,d,r,10000,|_|Ok(true),|_|Ok(true),mat).unwrap();
+        assert!(x.exato&&refi.exato);assert_eq!(x.mais_proximos,refi.mais_proximos);
+        println!("S434 testemunha melhorada sem escolher a posição, {} empates reais preservados contra oráculo",x.mais_proximos.len());
     }
 
 }
