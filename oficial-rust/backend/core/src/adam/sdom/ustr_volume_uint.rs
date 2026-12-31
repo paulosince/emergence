@@ -674,6 +674,60 @@ pub(crate) fn testemunhar_face_broto_refinada(mae:Voxel,rm:u64,centro:Voxel,rs:u
     Ok(None)
 }
 
+
+/// S470: a primeira face externa da filha deve corresponder
+/// a uma primeira retirada na superfície materna oposta.
+/// Examina o conjunto inteiro de testemunhos coplanares na
+/// faixa de tangência (paridade t,d), não só o primeiro
+/// testemunho S460. Cada doador continua inteiramente interno;
+/// nenhuma tolerância de contato nem buraco interno inicial.
+/// Ainda candidato de débito geográfico, não fluxo material.
+pub(super) fn broto_diagonal_debito_aberto(mae:Voxel,s:[i64;3],max:u64)->Option<(Voxel,Voxel,Voxel,Voxel,Voxel)>{
+    let eixos=s.iter().enumerate().filter(|(_,x)|**x!=0).map(|(i,_)|i).collect::<Vec<_>>();
+    if eixos.len()!=2||s.iter().any(|&x|!(-1..=1).contains(&x)){return None;}
+    let(i,j)=(eixos[0],eixos[1]);let rm=4_000_000u64;let rs=500_000u64;
+    let raiz=|n:i128|{let k=crate::medidas::raiz_inteira_teto(n as u128) as i128;if k*k>n{k-1}else{k}};
+    let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+    let mut visitados=0;
+    for(u,w)in[(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+        let mut p=s.map(|x|x*k);p[i]+=s[i]*u;p[j]+=s[j]*w;
+        let centro=mae.deslocar(p[0],p[1],p[2])?;
+        if !esferas_disjuntas_certificadas(mae,rm,centro,rs,300000).ok()?{continue;}
+        for eixo in [i,j]{
+            // Reduzir centro da filha em um quantum ao longo
+            // da normal externa, para obter a face de contato.
+            let mut q=p;q[eixo]-=s[eixo];
+            let (a,b)=(i128::from(q[i]*s[i]),i128::from(q[j]*s[j]));
+            let(t0,d0)=(a+b,a-b);
+            let(r2,s2)=(2*i128::from(rm).pow(2),2*i128::from(rs).pow(2));
+            let(lo,hi)=((-raiz(r2)).max(t0-raiz(s2)),raiz(r2).min(t0+raiz(s2)));
+            for t in lo..=hi{
+                let h=raiz(r2-t*t);let g=raiz(s2-(t-t0)*(t-t0));
+                let mut d=(-h).max(d0-g);let fim=h.min(d0+g);if (d-t).rem_euclid(2)!=0{d+=1;}
+                while d<=fim{
+                    visitados+=1;if visitados>max{return None;}
+                    let mut xyz=[0i64;3];xyz[i]=i64::try_from((t+d)/2).ok()?*s[i];xyz[j]=i64::try_from((t-d)/2).ok()?*s[j];d+=2;
+                    let face=mae.deslocar(xyz[0],xyz[1],xyz[2])?;xyz[eixo]+=s[eixo];
+                    let r=mae.deslocar(xyz[0],xyz[1],xyz[2])?;
+                    if !esfera_inteira(mae,face,rm)||!esfera_inteira(centro,r,rs)||esfera_inteira(mae,r,rm){continue;}
+                    let off=delta(centro,r);
+                    for (du,dw) in [(0,0),(1,0),(0,1),(1,-1),(-1,1),(0,-1),(-1,0)]{
+                        let mut dd=s.map(|x|-2_474_873*x);dd[i]-=s[i]*du;dd[j]-=s[j]*dw;
+                        let doadora=mae.deslocar(dd[0],dd[1],dd[2])?;
+                        if !esfera_inteira(mae,doadora,rm-rs){continue;}
+                        let deb=doadora.deslocar(i64::try_from(off[0]).ok()?,i64::try_from(off[1]).ok()?,i64::try_from(off[2]).ok()?)?;
+                        if !esfera_inteira(doadora,deb,rs)||!esfera_inteira(mae,deb,rm){continue;}
+                        let Some(ext)=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].into_iter().filter_map(|d|deb.deslocar(d[0],d[1],d[2])).find(|&e|!esfera_inteira(mae,e,rm))else{continue;};
+                        let b=BrotoCapasCandidato::nova(mae,rm,centro,rs,r,face,doadora)?;
+                        if b.debito_aberto()==Some((deb,ext)){return Some((centro,face,r,doadora,deb));}
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -750,6 +804,20 @@ mod tests{
     }
 
 
+    #[test]
+    fn s470_buscar_face_com_debito_aberto(){
+        let o=Voxel::novo(0,0,0);let mut xs=vec![];
+        for x in -1..=1{for y in -1..=1{for z in -1..=1{
+            let d=[x,y,z];if d.into_iter().filter(|&v|v!=0).count()!=2{continue;}
+            if let Some((p,f,r,de,deb))=broto_diagonal_debito_aberto(o,d,100000){
+                let b=BrotoCapasCandidato::nova(o,4_000_000,p,500_000,r,f,de).unwrap();
+                assert_eq!(b.raiz_debito(),Some(deb));assert!(b.debito_aberto().is_some());
+                assert_eq!(b.propriedade(deb,0),PropriedadeSemente::Exterior);
+                assert_eq!(b.propriedade(r,0),PropriedadeSemente::Semente);xs.push((d,p,f,r,de,deb));
+            }
+        }}}
+        println!("S470 {}/12 testemunhos de broto e retirada superficial compatíveis, não fluxo: {:?}",xs.len(),xs);
+    }
     #[test]
     fn s469_debito_superficial_nao_cavidade(){
         let o=Voxel::novo(0,0,0);
