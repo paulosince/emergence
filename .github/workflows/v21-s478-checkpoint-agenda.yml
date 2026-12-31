@@ -1,0 +1,50 @@
+name: V21 S478 checkpoint de avanço local em relógio inteiro
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s478-checkpoint-agenda.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar referência e salvar agenda sintética
+        env:
+          V21_CHECKPOINT_MODO: produzir
+          V21_CHECKPOINT_DIR: ${{ github.workspace }}/checkpoint-s478
+        run: |
+          set -o pipefail
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s478_checkpoint_avanco -- --nocapture | tee s478.log
+          grep -q 'S478 relógios distintos' s478.log
+          cd checkpoint-s478
+          sha256sum agenda.bin continuo.bin > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-s478-sintetico
+          path: checkpoint-s478
+          retention-days: 3
+  retomar:
+    needs: produzir
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: checkpoint-s478-sintetico
+          path: checkpoint-s478
+      - name: Restaurar em VM nova e comparar sequência integral
+        env:
+          V21_CHECKPOINT_MODO: retomar
+          V21_CHECKPOINT_DIR: ${{ github.workspace }}/checkpoint-s478
+        run: |
+          set -o pipefail
+          (cd checkpoint-s478 && sha256sum -c SHA256SUMS)
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --lib s478_checkpoint_avanco -- --nocapture | tee s478-retomada.log
+          grep -q 'S478 avanço retomado' s478-retomada.log

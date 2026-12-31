@@ -101,3 +101,60 @@ mod tests{
         println!("S201 encontros={} geometria axial/diagonal e partição não alteram tempo; fronteira exige novo trecho",n);
     }
 }
+
+/// S478: relógio de avanço guarda os limites de comprimento,
+/// não a soma de atrasos já arredondados. Crescimento e condução
+/// continuam dois caches distintos, com precisão explicitada.
+impl AvancoLocalGuardado{
+    pub(crate) fn checkpoint(&self)->Option<Vec<u8>>{
+        let mut b=b"V21AVN01".to_vec();
+        for x in [self.origem.x,self.origem.y,self.origem.z]{b.extend(x.to_le_bytes());}
+        for x in self.direcao.componentes(){b.push(x as u8);}
+        b.extend(self.passos.to_le_bytes());b.extend(self.epoca.femtossegundos().to_le_bytes());
+        let(n,d)=self.v.razao_pm_fs();if n!=1{return None;}b.extend(d.to_le_bytes());
+        for l in [&self.crescimento,&self.conducao]{
+            b.push(u8::try_from(l.intervalos().len()).ok()?);
+            for &(bits,a,z) in l.intervalos(){b.extend(bits.to_le_bytes());b.extend(a.to_le_bytes());b.extend(z.to_le_bytes());}
+        }Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8])->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21AVN01"{return None;}
+        let origem=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);let direcao=DirecaoLocal::nova([l.u8()? as i8,l.u8()? as i8,l.u8()? as i8]).ok()?;
+        let passos=l.u64()?;let epoca=l.instante()?;let fs_pm=u128::from(l.u64()?);
+        let mut compr=||->Option<LimitesComprimento>{
+            let n=l.u8()?;if n==0||n>7{return None;}let mut e=vec![];
+            for _ in 0..n{let b=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let z=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);e.push((b,a,z));}
+            LimitesComprimento::de_intervalos(e).ok()
+        };
+        let crescimento=compr()?;let conducao=compr()?;if !l.fim(){return None;}
+        Self::novo(origem,direcao,passos,epoca,crescimento,conducao,fs_pm).ok()
+    }
+}
+#[cfg(test)]
+mod checkpoint_avanco{
+    use super::*;
+    fn preparar()->AvancoLocalGuardado{
+        let a=Voxel::novo(-91,23,7);let dir=DirecaoLocal::nova([1,-1,1]).unwrap();
+        AvancoLocalGuardado::novo(a,dir,200,Instante::de_femtossegundos(1u128<<70),
+            LimitesComprimento::novo(&[2,3,37]),LimitesComprimento::novo(&[37_000u128.pow(2),2,3,37]),FS_PM_MAIS_RAPIDO).unwrap()
+    }
+    fn continuar(a:AvancoLocalGuardado)->Vec<u8>{
+        let mut b=vec![];let ini=a.inicio().unwrap();let fim=a.fim().unwrap();
+        for k in 0..=a.passos(){let t=a.nascimento(k).unwrap();assert_eq!(a.ponta_em(t).unwrap(),k);
+            if k>0{assert_eq!(a.ponta_em(Instante::de_femtossegundos(t.femtossegundos()-1)).unwrap(),k-1);}
+            let v=a.posicao(k).unwrap();for x in [v.x,v.y,v.z]{b.extend(x.to_le_bytes());}
+            b.extend(t.femtossegundos().to_le_bytes());b.extend(a.chegada(ini,k).unwrap().femtossegundos().to_le_bytes());
+        }b.extend(fim.femtossegundos().to_le_bytes());b.extend(a.checkpoint().unwrap());b
+    }
+    #[test]
+    fn s478_checkpoint_avanco(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        if modo=="retomar"{let p=pasta.unwrap();let d=std::fs::read(p.join("agenda.bin")).unwrap();assert_eq!(continuar(AvancoLocalGuardado::restaurar_checkpoint(&d).unwrap()),std::fs::read(p.join("continuo.bin")).unwrap());println!("S478 avanço retomado: dois relógios e 201 posições idênticos");return;}
+        let a=preparar();let d=a.checkpoint().unwrap();for i in 0..d.len(){assert!(AvancoLocalGuardado::restaurar_checkpoint(&d[..i]).is_none());}
+        let r=AvancoLocalGuardado::restaurar_checkpoint(&d).unwrap();assert_eq!(r.checkpoint().unwrap(),d);
+        let c=continuar(a);assert_eq!(continuar(r),c);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),d).unwrap();std::fs::write(p.join("continuo.bin"),c).unwrap();}
+        println!("S478 relógios distintos, direção e limites de comprimento preservados");
+    }
+}
