@@ -1279,6 +1279,26 @@ mod tests{
     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ril_configuracao::carregar_fixture,cpro_hardware_candidato::{GeometriaCproCandidata,ler_tempos},aproximacao_nucleo_ril::aproximacao};
     #[derive(Clone,Copy,Debug)]
     enum Evento{Nascimento(usize),Fronteira}
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s407_soma_livre_hoje_requer_reavaliar_futuro(){
+        use super::super::{uint_volume_regional::{guardar_nascimento_vs_planos,GuardaNascimentoVsPlanos,VolumeUpro},uint_material_candidato::SomaUintCandidata};
+        let mut reg=CrescimentoRegionalCandidato::novo(1).unwrap();
+        let a=AvancoAtivo{id:1,upro:1,ramo:0,avanco:AvancoLocalGuardado::novo(Voxel::novo(0,0,0),DirecaoLocal::nova([1,0,0]).unwrap(),20_000_000,Instante::ZERO,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).unwrap(),espessura:Espessura::inicial()};
+        reg.mapa.admitir_guardados(Instante::ZERO,vec![a],100_000).unwrap();
+        let t=Instante::de_femtossegundos(FS_PM_BASAL);
+        let soma=SomaUintCandidata{id:41,centro:Voxel::novo(10_000_000,0,0)};
+        let antes=reg.material_historico_misto(Voxel::novo(10_000_000,0,0),t).unwrap();
+        assert!(antes.certos.is_empty());
+        assert_eq!(guardar_nascimento_vs_planos(&reg,soma,t,100_000).unwrap(),GuardaNascimentoVsPlanos::Reavaliar{planos:vec![1]});
+        let atual=SomaUintCandidata{id:42,centro:Voxel::novo(0,0,0)};
+        assert!(matches!(guardar_nascimento_vs_planos(&reg,atual,t,100_000).unwrap(),GuardaNascimentoVsPlanos::VolumeAtual(VolumeUpro::Colisao{..})));
+        let longe=SomaUintCandidata{id:43,centro:Voxel::novo(10_000_000,9_000_000,0)};
+        assert_eq!(guardar_nascimento_vs_planos(&reg,longe,t,100_000).unwrap(),GuardaNascimentoVsPlanos::LivreSemReavaliacao);
+        assert!(reg.material_historico_misto(Voxel::novo(10_000_000,0,0),t).unwrap().certos.is_empty());
+        assert!(reg.mapa.ativo(1).is_some());assert_eq!(reg.mapa.efetivo().quantidade(),0);
+        println!("S407 soma livre no quantum mas intersecta plano futuro: requer reavaliação, nenhuma matéria nova ou plano cortado");
+    }
     #[test]
     fn s228_incidencia_em_voo_sem_duplicar_encontro(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};

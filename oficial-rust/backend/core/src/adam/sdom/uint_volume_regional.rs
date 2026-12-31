@@ -55,6 +55,21 @@ fn intersecao(c:Voxel,t:TrechoUpro,max:u64)->Result<(Option<Voxel>,bool),ErroVol
         let k=(0..3).max_by_key(|&i|ds[i]).unwrap();let mut he=h;he[k]=m[k];let mut ld=l;ld[k]=m[k]+1;pilha.push((ld,h));pilha.push((l,he));
     }Ok((None,false))
 }
+/// S407: a mesma interseção física é simétrica: uma Upro
+/// que propõe matéria também tem de respeitar a esfera Uint
+/// já constituída. Não inferir conexão pela sobreposição,
+/// nem chamar envelopamento geométrico de ocupação.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum GuardaSomaUint{Livre,Colisao{uint:u64,voxel:Voxel},Indeterminada{uint:u64}}
+pub(super) fn guardar_trecho_contra_uints(t:TrechoUpro,uints:&[super::uint_material_candidato::SomaUintCandidata],max:u64)->Result<GuardaSomaUint,ErroVolumeRegional>{
+    let mut pendente=None;
+    for u in uints{
+        let (v,inc)=intersecao(u.centro,t,max)?;
+        if let Some(voxel)=v{return Ok(GuardaSomaUint::Colisao{uint:u.id,voxel});}
+        if inc&&pendente.is_none(){pendente=Some(u.id);}
+    }
+    Ok(pendente.map_or(GuardaSomaUint::Livre,|uint|GuardaSomaUint::Indeterminada{uint}))
+}
 pub fn volume_upros(m:&MaterialUprosCandidato,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
     let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
     let mut pendente=None;
@@ -104,6 +119,19 @@ fn intersecao_curva(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,max:u64)->
     }
     Ok((None,inc))
 }
+/// S407: guarda simétrica da peça curva analítica contra
+/// somas reais. Usar o prefixo certificado inteiro, inclusive
+/// o volume próprio até seu corte; a caixa só exclui candidatos.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn guardar_prefixo_curvo_contra_uints(t:&super::upro_peca_universo::PrefixoPeca,uints:&[super::uint_material_candidato::SomaUintCandidata],max:u64)->Result<GuardaSomaUint,ErroVolumeRegional>{
+    let mut pendente=None;
+    for u in uints{
+        let(v,inc)=intersecao_curva(u.centro,t,max)?;
+        if let Some(voxel)=v{return Ok(GuardaSomaUint::Colisao{uint:u.id,voxel});}
+        if inc&&pendente.is_none(){pendente=Some(u.id);}
+    }
+    Ok(pendente.map_or(GuardaSomaUint::Livre,|uint|GuardaSomaUint::Indeterminada{uint}))
+}
 #[cfg(feature="certificacao-numerica")]
 pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:Voxel,t:crate::Instante,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
     let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
@@ -124,6 +152,42 @@ pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::Cresciment
         if inc&&pendente.is_none(){pendente=Some(id);}
     }
     Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
+}
+/// S407: após selecionar uma soma livre no instante de
+/// nascimento, identificar planos de crescimento cuja futura
+/// execução deve ser reavaliada. Um plano NÃO é matéria e
+/// sua interseção futura não invalida a posição de nascimento.
+/// Não publicar soma nem cortar planos aqui.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(super) enum GuardaNascimentoVsPlanos{
+    VolumeAtual(VolumeUpro),
+    LivreSemReavaliacao,
+    Reavaliar{planos:Vec<u64>},
+}
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn guardar_nascimento_vs_planos(reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    soma:super::uint_material_candidato::SomaUintCandidata,t:crate::Instante,max:u64)->Result<GuardaNascimentoVsPlanos,ErroVolumeRegional>{
+    let atual=volume_upros_misto(reg,soma.centro,t,max)?;
+    if atual!=VolumeUpro::LivreQuantoUpros{return Ok(GuardaNascimentoVsPlanos::VolumeAtual(atual));}
+    let c=Caixa::ponto(soma.centro).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let mut ps=std::collections::BTreeSet::new();
+    for a in reg.mapa().prospectivos_em_caixa(c).map_err(|e|ErroVolumeRegional::Crescimento(super::crescimento_regional_candidato::ErroPrimario::Ativos(e)))?{
+        if guardar_trecho_contra_uints(a.trecho,&[soma],max)?!=GuardaSomaUint::Livre{ps.insert(a.id);}
+    }
+    for a in reg.pecas_materiais(){
+        let fim=a.fim().map_err(|_|ErroVolumeRegional::Capacidade)?;
+        if fim<=t{continue;}
+        let id=a.identidade().0;
+        let mut g=GuardaSomaUint::Indeterminada{uint:soma.id};
+        for bits in [96,192,384]{
+            let x=a.certificar(fim,bits).map_err(|_|ErroVolumeRegional::Capacidade)?.ok_or(ErroVolumeRegional::Capacidade)?;
+            g=guardar_prefixo_curvo_contra_uints(&x,&[soma],max)?;
+            if !matches!(g,GuardaSomaUint::Indeterminada{..}){break;}
+        }
+        if g!=GuardaSomaUint::Livre{ps.insert(id);}
+    }
+    Ok(if ps.is_empty(){GuardaNascimentoVsPlanos::LivreSemReavaliacao}else{GuardaNascimentoVsPlanos::Reavaliar{planos:ps.into_iter().collect()}})
 }
 #[cfg(feature="certificacao-numerica")]
 pub fn consultar_misto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,lado:UtrdAuditiva,p:Voxel,t:crate::Instante,max:u64)->Result<ConsultaRegional,ErroVolumeRegional>{
@@ -147,6 +211,24 @@ mod tests{
         assert_eq!(volume_upros(&m,Voxel::novo(0,7_900_001,0),100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
         assert_eq!(volume_upros(&m,p,0).unwrap(),VolumeUpro::Indeterminado{segmento:1});
         println!("S210 esfera Uint não ocupa volume da Upro; indeterminação não libera nascimento");
+    }
+    #[test]
+    fn s407_guarda_simetrica_nao_ignora_soma_uint(){
+        use super::super::uint_material_candidato::SomaUintCandidata;
+        let t=TrechoUpro::novo(Voxel::novo(-1_000_000,0,0),Voxel::novo(1_000_000,0,0),Espessura::inicial()).unwrap();
+        let s=SomaUintCandidata{id:41,centro:Voxel::novo(0,7_900_000,0)};
+        assert_eq!(guardar_trecho_contra_uints(t,&[],0).unwrap(),GuardaSomaUint::Livre);
+        let GuardaSomaUint::Colisao{uint,voxel}=guardar_trecho_contra_uints(t,&[s],100_000).unwrap()else{panic!("contato material compartilhado");};
+        assert_eq!(uint,41);assert!(esfera_contem(s.centro,voxel)&&t.contem(voxel).unwrap());
+        assert_eq!(guardar_trecho_contra_uints(t,&[s],0).unwrap(),GuardaSomaUint::Indeterminada{uint:41});
+        let livre=SomaUintCandidata{id:42,centro:Voxel::novo(0,7_900_001,0)};
+        assert_eq!(guardar_trecho_contra_uints(t,&[livre],100_000).unwrap(),GuardaSomaUint::Livre);
+        // Prova inversa na mesma matéria, sem criar Uint real.
+        let mut m=MaterialUprosCandidato::novo(25_000_000,1000).unwrap();
+        m.inserir_confirmado(SegmentoMaterial{id:1,upro:2,ramo:0,trecho:t},100_000).unwrap();
+        assert!(matches!(volume_upros(&m,s.centro,100_000).unwrap(),VolumeUpro::Colisao{voxel:v,..} if v==voxel));
+        assert_eq!(volume_upros(&m,livre.centro,100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
+        println!("S407 guarda de soma simétrica, voxel compartilhado impedido, adjacente 1pm livre, orçamento zero indeterminado; sem Uint na coorte");
     }
     #[test]
     fn s210_owner_centro_snapshot_contra_territorio(){
