@@ -83,6 +83,18 @@ pub fn pesquisar_ril(m:&MalhaRegionalIndexada,upros:&MaterialUprosCandidato,uint
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
         |p|Ok(avaliar(consultar(m,upros,lado,p,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,uints)))
 }
+/// S351: volumes de busca constitutiva leem o mesmo relógio e
+/// mapa material misto. Não liberar soma só porque espaço está
+/// vazio no índice legado de cilindros confirmados.
+#[cfg(feature="certificacao-numerica")]
+pub fn pesquisar_ril_misto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,uints:&[SomaUintCandidata],lado:UtrdAuditiva,mediadora:u64,campo:&CampoRilCandidato,celula:CelulaRil,t:crate::Instante,limite:u64,max_caixas_material:u64)->Result<ResultadoPesquisaVolume,ErroPesquisaVolume>{
+    let origem=m.snapshot().centro(mediadora).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let Some(dominio)=campo.caixa_celula(celula).map_err(ErroPesquisaVolume::Carta)?else{return Ok(ResultadoPesquisaVolume{mais_proximos:vec![],exato:true,caixas:0,menor_pendente:None});};
+    buscar(origem,dominio,(UINT_DIAMETRO_PM/2) as u64,limite,
+        |b|campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta),
+        |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
+        |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,uints)))
+}
 #[cfg(test)]
 mod tests{
     use super::*;

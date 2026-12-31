@@ -1,0 +1,55 @@
+name: V21 S351 volume constitutivo PCRT contra matéria mista
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s351-captacao-curva-real.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s351:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Consultar esfera Uint sem publicar corpo nem ignorar peças curvas
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s351
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          V21_CURVA_LOTE_CONTROLE=1 V21_CURVA_LOTE_REAVALIACAO=1 V21_CURVA_LOTE_ASYNC_AUTO=1 V21_CURVA_LOTE_FRACIONARIO_AUTO=1 V21_CURVA_LOTE_NASCIMENTO_REAL=1 V21_PCRT_VOLUME_MISTO=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s351/auditoria.log
+          V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s346 -- --nocapture | tee evidencias-s351/s346.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s345 -- --nocapture | tee evidencias-s351/s345.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s311 -- --nocapture | tee evidencias-s351/s311.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s339 -- --nocapture | tee evidencias-s351/s339.log
+          V21_COORTE_CONTIGUA=1 V21_CURVA_LOTE_CONTROLE=1 V21_CURVA_LOTE_AUTO_INICIO=1 V21_CURVA_LOTE_RETORNO=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s351/s334.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s210 -- --nocapture | tee evidencias-s351/s210.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s218 -- --nocapture | tee evidencias-s351/s218.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s214 -- --nocapture | tee evidencias-s351/s214.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s351
+          path: evidencias-s351
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+# S351b: observar pendência curva antes da saída genérica do ensaio.

@@ -67,7 +67,10 @@ impl BuscaConstitutiva{
             let a=self.marcas.get(&m.id).ok_or(ErroBusca::Grupo)?;
             if a.fonte!=m.fonte||a.magnitude!=m.magnitude{return Err(ErroBusca::Grupo);}
         }
-        let Localidade::Ustr{id,..}=g.grupo.local else{return Err(ErroBusca::Grupo);};
+        // Estações dos trilhos são os centros dos somas. O
+        // mesmo registro de SPP físico pode ser observado na
+        // superfície ou no soma, sem converter marca em descarga.
+        let id=match g.grupo.local{Localidade::Ustr{id,..}|Localidade::SomaUstr{id,..}=>id,_=>return Err(ErroBusca::Grupo)};
         self.elegiveis.entry(id).or_default().insert(celula);self.agora=t;Ok(())
     }
     /// Aceite validado pelo mecanismo de resposta da Uint (SPI,

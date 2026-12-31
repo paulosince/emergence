@@ -112,7 +112,7 @@ impl CrescimentoRegionalCandidato{
         #[cfg(feature="certificacao-numerica")] imobilidade_curva_ativa:false,})}
     pub fn mapa(&self)->&MapaAvancosCandidato{&self.mapa}
     #[cfg(feature="certificacao-numerica")]
-    fn pecas_materiais(&self)->impl Iterator<Item=super::upro_peca_universo::PecaMaterialRef<'_>>{
+    pub(super) fn pecas_materiais(&self)->impl Iterator<Item=super::upro_peca_universo::PecaMaterialRef<'_>>{
         use super::upro_peca_universo::PecaMaterialRef::*;
         self.curvas.iter().chain(self.curva_ativa.values()).map(Inteira)
             .chain(self.interrompidas.iter().map(Cortada))

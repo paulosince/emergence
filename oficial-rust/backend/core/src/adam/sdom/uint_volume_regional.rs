@@ -9,7 +9,7 @@ use super::{malha_snapshot_indice::{MalhaRegionalIndexada,ErroIndiceMaterial},ma
     upro_geometria::{TrechoUpro,ErroUproGeom},parametros::{UINT_DIAMETRO_PM,USTR_CREATION_RADIUS_PM}};
 const R:i64=UINT_DIAMETRO_PM/2;
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroVolumeRegional{Indice(ErroIndiceMaterial),Ustr(ErroVolumeMalha),Upro(ErroMapaUpro),Geometria(ErroUproGeom),Capacidade}
+pub enum ErroVolumeRegional{Indice(ErroIndiceMaterial),Ustr(ErroVolumeMalha),Upro(ErroMapaUpro),Geometria(ErroUproGeom),Crescimento(super::crescimento_regional_candidato::ErroPrimario),Capacidade}
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum OwnerCentro{Lacuna,Unico{ustr:u64},Fronteira(Vec<u64>)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -64,6 +64,61 @@ pub fn volume_upros(m:&MaterialUprosCandidato,p:Voxel,max:u64)->Result<VolumeUpr
         if inc&&pendente.is_none(){pendente=Some(t.id);}
     }
     Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
+}
+/// S351: interseção da esfera com peça realmente constituída no
+/// quantum solicitado. Usar a mesma expressão/corte da consulta
+/// de matéria, sem converter a envolvente em volume. Um voxel
+/// certo compartilhado basta; ausência só após excluir todas as
+/// caixas. Refinamento ou orçamento nunca autoriza a soma.
+#[cfg(feature="certificacao-numerica")]
+fn intersecao_curva(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,max:u64)->Result<(Option<Voxel>,bool),ErroVolumeRegional>{
+    use super::upro_arco_certificado::MateriaArco;
+    let(lo,hi)=t.limites();let l=coords(lo);let h=coords(hi);
+    let c0=coords(c.deslocar(-R,-R,-R).ok_or(ErroVolumeRegional::Capacidade)?);
+    let c1=coords(c.deslocar(R,R,R).ok_or(ErroVolumeRegional::Capacidade)?);
+    let l=std::array::from_fn::<_,3,_>(|i|l[i].max(c0[i]));let h=std::array::from_fn::<_,3,_>(|i|h[i].min(c1[i]));
+    if (0..3).any(|i|l[i]>h[i]){return Ok((None,false));}
+    let mut pilha=vec![(l,h)];let mut n=0;let mut inc=false;
+    while let Some((l,h))=pilha.pop(){
+        if n>=max{return Ok((None,true));}n+=1;
+        if esfera_fora(c,l,h)||t.caixa(vox(l),vox(h),true).map_err(|_|ErroVolumeRegional::Capacidade)?==MateriaArco::Fora{continue;}
+        let ds=std::array::from_fn::<_,3,_>(|i|h[i].abs_diff(l[i]));
+        let m=std::array::from_fn::<_,3,_>(|i|i64::try_from(i128::from(l[i])+i128::from(ds[i]/2)).unwrap());let p=vox(m);
+        if esfera_contem(c,p){
+            let mat=t.material_novo(p).map_err(|_|ErroVolumeRegional::Capacidade)?;
+            if mat==MateriaArco::Dentro{return Ok((Some(p),false));}
+            if l==h&&mat==MateriaArco::Refinar{inc=true;}
+        }
+        if l==h{continue;}
+        let k=(0..3).max_by_key(|&i|ds[i]).unwrap();let mut he=h;he[k]=m[k];let mut ld=l;ld[k]=m[k]+1;
+        pilha.push((ld,h));pilha.push((l,he));
+    }
+    Ok((None,inc))
+}
+#[cfg(feature="certificacao-numerica")]
+pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:Voxel,t:crate::Instante,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+    let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let mut pendente=None;
+    for s in reg.mapa().segmentos_historicos_em_caixa(c,t).map_err(|e|ErroVolumeRegional::Crescimento(super::crescimento_regional_candidato::ErroPrimario::Ativos(e)))?{
+        let(v,inc)=intersecao(p,s.trecho,max)?;
+        if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:s.id,voxel});}
+        if inc&&pendente.is_none(){pendente=Some(s.id);}
+    }
+    for a in reg.pecas_materiais(){
+        let id=a.identidade().0;let mut inc=false;
+        for bits in [96,192,384]{
+            let Some(x)=a.certificar(t,bits).map_err(|_|ErroVolumeRegional::Capacidade)?else{break;};
+            let(v,i)=intersecao_curva(p,&x,max)?;
+            if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:id,voxel});}
+            inc=i;if !inc{break;}
+        }
+        if inc&&pendente.is_none(){pendente=Some(id);}
+    }
+    Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
+}
+#[cfg(feature="certificacao-numerica")]
+pub fn consultar_misto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,lado:UtrdAuditiva,p:Voxel,t:crate::Instante,max:u64)->Result<ConsultaRegional,ErroVolumeRegional>{
+    Ok(ConsultaRegional{owner:owner_centro(m,p)?,ustr:volume_uint_local(m,lado,p).map_err(ErroVolumeRegional::Ustr)?,upro:volume_upros_misto(reg,p,t,max)?})
 }
 pub fn consultar(m:&MalhaRegionalIndexada,upros:&MaterialUprosCandidato,lado:UtrdAuditiva,p:Voxel,max:u64)->Result<ConsultaRegional,ErroVolumeRegional>{
     Ok(ConsultaRegional{owner:owner_centro(m,p)?,ustr:volume_uint_local(m,lado,p).map_err(ErroVolumeRegional::Ustr)?,upro:volume_upros(upros,p,max)?})

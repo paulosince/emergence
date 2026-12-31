@@ -1187,6 +1187,20 @@ mod tests{
                 let x=reg.material_historico_misto(futuro,f2).unwrap();assert!(x.certos.iter().any(|r|r.id==bid&&r.upro==u));
                 assert!(!x.certos.iter().any(|r|r.id==aid));
                 assert!(reg.material_historico_misto(futuro,agora).unwrap().certos.is_empty());
+                if std::env::var_os("V21_PCRT_VOLUME_MISTO").is_some(){
+                    use super::super::uint_volume_regional::{volume_upros_misto,VolumeUpro};
+                    // Centro instrumental: esfera tangente ao
+                    // primeiro voxel futuro, que só pertence à
+                    // substituta após o avanço. Não escolher este
+                    // endereço para constituir uma Uint.
+                    let centro=p.deslocar(0,-(UINT_DIAMETRO_PM/2+1),0).unwrap();
+                    assert_eq!(volume_upros_misto(reg,centro,agora,100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
+                    let VolumeUpro::Colisao{segmento,voxel}=volume_upros_misto(reg,centro,f2,100_000).unwrap()else{panic!("S351 volume histórico ainda sem testemunho");};
+                    assert_eq!(segmento,bid);assert_eq!(voxel,futuro);
+                    assert!(reg.material_historico_misto(voxel,f2).unwrap().certos.iter().any(|x|x.id==segmento));
+                    assert!(matches!(volume_upros_misto(reg,centro,f2,0).unwrap(),VolumeUpro::Indeterminado{..}));
+                    println!("S351 esfera Uint instrumental livre quanto Upros em {:?}, colisão com peça {} no voxel {:?} em {:?}; orçamento zero não libera",agora,segmento,voxel,f2);
+                }
                 assert_eq!(motor.spp_curvos_pendentes,vec![sp]);assert_eq!(reg.pendentes().len(),2);
                 println!("S347 corte {:?}, incidente único {:?} peça {}, fronteira antiga {:?} inócua, duas novas peças confirmadas {:?}, histórico original sem matéria futura",agora,previsto,bid,fim,f2);
                 if std::env::var_os("V21_CURVA_LOTE_FRACIONARIO_AUTO").is_some(){
