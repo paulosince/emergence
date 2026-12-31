@@ -5057,6 +5057,34 @@ mod tests{
                                                     if std::env::var_os("V21_RETIRADA_SUPERFICIAL_REAL").is_some(){
                                                         let xs=super::super::uint_volume_regional::sondar_retiradas_superficiais_reais(malha,k.0,&bs,100000).unwrap();
                                                         println!("S475 {} retiradas superficiais completas livres dos trilhos do soma causal; candidatos={xs:?}; nenhuma deformação publicada",xs.len());
+                                                        if std::env::var_os("V21_BROTAMENTO_HORIZONTE_REAL").is_some(){
+                                                            use super::super::ustr_volume_uint::{BrotoRetiradaSuperficial,BrotoDependenteCandidato,PropriedadeSemente};
+                                                            let o=malha.snapshot().centro(k.0).unwrap();
+                                                            let onda=motor.onda_intervalar.as_ref().unwrap();
+                                                            let mut n=0;let mut livres_primeira=0;
+                                                            let caixa=crate::espaco::influencia::Caixa::ponto(o).expandir(6_000_000).unwrap();
+                                                            for &(p,eixo,_) in &xs{
+                                                                let &(_,face,raiz,d)=bs.iter().find(|x|x.0==p).unwrap();
+                                                                let b=BrotoRetiradaSuperficial::nova(o,4_000_000,p,500_000,raiz,face,d,eixo).unwrap();
+                                                                let b=BrotoDependenteCandidato::novo(b,fim).unwrap();
+                                                                let primeiro=b.primeira().unwrap();let ultimo=b.fim().unwrap();
+                                                                let lp=onda.limites(primeiro).unwrap();let lu=onda.limites(ultimo).unwrap();
+                                                                // Não escolher um quantum de início. A propriedade
+                                                                // candidata muda só depois do primeiro atraso exato.
+                                                                assert_eq!(b.propriedade_em(onda.relogios_para_prova(),fim,raiz).unwrap(),Some(PropriedadeSemente::Exterior));
+                                                                assert_eq!(b.propriedade_em(onda.relogios_para_prova(),primeiro,raiz).unwrap(),Some(PropriedadeSemente::Semente));
+                                                                assert_eq!(b.propriedade_em(onda.relogios_para_prova(),ultimo,p).unwrap(),Some(PropriedadeSemente::Semente));
+                                                                let estavel1=reg.material_estavel_em_caixa(caixa,li.minimo,lp.maximo).unwrap();
+                                                                let estavel120=reg.material_estavel_em_caixa(caixa,li.minimo,lu.maximo).unwrap();
+                                                                let conc1=onda.efeitos_podem_preceder(primeiro).unwrap().len();
+                                                                let conc120=onda.efeitos_podem_preceder(ultimo).unwrap().len();
+                                                                let exato1=motor.agenda.proximo().is_some_and(|t|t<=lp.maximo);
+                                                                if estavel1&&conc1==0&&!exato1{livres_primeira+=1;}
+                                                                println!("S480 candidato {:?} eixo={eixo} primeira={lp:?} final={lu:?} estável_primeira={estavel1} estável_120s={estavel120} concorrentes_1={conc1} concorrentes_120={conc120} exato_1={exato1}",p);
+                                                                n+=1;
+                                                            }
+                                                            println!("S480 {n} geometrias consultadas em relógio dependente, {livres_primeira} sem concorrência bruta antes da primeira camada; sem publicação");
+                                                        }
                                                     }
                                                 }
                                             }

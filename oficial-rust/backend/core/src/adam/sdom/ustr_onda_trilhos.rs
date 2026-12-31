@@ -89,6 +89,7 @@ pub struct OndaDependenteCandidata{
     proximo_id:u64,
 }
 impl OndaDependenteCandidata{
+    pub(super) fn relogios_para_prova(&self)->&AgendaDependente<EfeitoDependente>{&self.agenda}
     /// S385: reconstrução transacional de um prefixo estático
     /// cujo consumidor já certificou todas as primeiras visitas
     /// estritamente anteriores ao corte e inibiu suas liberações

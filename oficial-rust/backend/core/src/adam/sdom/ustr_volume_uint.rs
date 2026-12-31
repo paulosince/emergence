@@ -865,7 +865,7 @@ pub(super) struct BrotoDependenteCandidato{
     inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
 }
 impl BrotoDependenteCandidato{
-    fn novo(forma:BrotoRetiradaSuperficial,inicio:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Self>{
+    pub(super) fn novo(forma:BrotoRetiradaSuperficial,inicio:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Self>{
         let r=RelogioBrotoCandidato::novo(crate::Instante::ZERO,forma.centro,forma.raiz,forma.rs as u64)?;
         Some(Self{forma,camadas:r.camadas,inicio})
     }
@@ -879,6 +879,10 @@ impl BrotoDependenteCandidato{
         ->Result<Option<PropriedadeSemente>,crate::adam::pcrt::intervalo_causal::ErroIntervalo>{
         let(l,h)=a.diferenca_limites(self.inicio,agora)?;
         let x=self.forma.propriedade(p,self.passo(l));let y=self.forma.propriedade(p,self.passo(h));Ok((x==y).then_some(x))
+    }
+    pub(super) fn primeira(&self)->Result<crate::adam::pcrt::intervalo_causal::TempoDependente,crate::adam::pcrt::intervalo_causal::ErroIntervalo>{
+        let dt=super::parametros::UINT_FORMACAO_BROTO.femtossegundos();
+        let q=dt/self.camadas+u128::from(dt%self.camadas!=0);self.inicio.somar(crate::Duracao::de_femtossegundos(q))
     }
     pub(super) fn fim(&self)->Result<crate::adam::pcrt::intervalo_causal::TempoDependente,crate::adam::pcrt::intervalo_causal::ErroIntervalo>{
         self.inicio.somar(super::parametros::UINT_FORMACAO_BROTO)
