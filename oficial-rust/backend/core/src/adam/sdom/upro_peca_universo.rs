@@ -155,6 +155,31 @@ pub fn primeiro_conflito(a:&PecaUniverso,b:&PecaUniverso,fim:Instante,max:u64)->
         _=>{let _=w;Err(ErroPeca::Geometria)}
     }
 }
+/// S339: não confundir o prefixo já materializado no instante
+/// da nova proposta com a matéria que outra ponta ainda poderá
+/// constituir. Colisão contra o primeiro é obstáculo existente;
+/// interpenetração apenas em futuro exige reavaliação de ambas,
+/// jamais premiar quem apresentou a proposta mais cedo.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum GuardaAssincrona{Livre,ObstaculoExistente{voxel:Voxel},Concorrencia{primeiro:Instante,voxel:Voxel},Refinar}
+pub fn guardar_contra_ativa(a:&PecaUniverso,b:&PecaUniverso,t:Instante,fim:Instante,max:u64)->Result<GuardaAssincrona,ErroPeca>{
+    if a.inicio()?!=t||a.fim()?!=fim||b.inicio()?>t||b.fim()?<=t||a.identidade().1==b.identidade().1{return Err(ErroPeca::Tempo);}
+    let mut prefixo_livre=false;
+    for bits in [96,192,384]{
+        let novo=a.certificar(fim,bits)?.ok_or(ErroPeca::Tempo)?;
+        let Some(velho)=b.certificar(t,bits)?else{prefixo_livre=true;break;};
+        match buscar(&novo,velho.limites(),max,|l,h|velho.caixa(l,h,false))?.0{
+            GuardaCurva::Livre=>{prefixo_livre=true;break;},
+            GuardaCurva::Colisao{voxel}=>return Ok(GuardaAssincrona::ObstaculoExistente{voxel}),
+            GuardaCurva::Indeterminada=>{}
+        }
+    }
+    match primeiro_conflito(a,b,fim,max)?{
+        ConflitoTemporal::LivreAte(_)=>Ok(GuardaAssincrona::Livre),
+        ConflitoTemporal::Colisao{primeiro,voxel} if prefixo_livre=>Ok(GuardaAssincrona::Concorrencia{primeiro,voxel}),
+        _=>Ok(GuardaAssincrona::Refinar)
+    }
+}
 pub fn contra_cilindro(a:&PrefixoPeca,b:TrechoUpro,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
     let c=b.caixa_material().map_err(|_|ErroPeca::Geometria)?;
     buscar(a,(c.min(),c.max()),max,|l,h|{
@@ -208,6 +233,25 @@ mod tests{
         assert_eq!(p.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert_eq!(q.material_novo(voxel).unwrap(),MateriaArco::Dentro);
         let d=primeiro_conflito(&b,&a,f,100000).unwrap();assert!(matches!(d,ConflitoTemporal::Colisao{primeiro,..} if primeiro==f));
         println!("S322 conflito simultâneo {} fs, anterior livre, os dois IDs reavaliam; voxel {:?}",primeiro.femtossegundos(),voxel);
+    }
+    #[test]
+    fn s339_concorrencia_assincrona_nao_vira_obstaculo_presente(){
+        use super::super::upro_crescimento_tempo::FS_PM_BASAL;
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let r=QuadroCurvo::de_eixos([[-1,0,0],[0,1,0],[0,0,1]]).unwrap();let t=Instante::de_femtossegundos(100);
+        let meio=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+        let b=PecaUniverso::nova(1,10,0,t,TrajetoAnalitico::novo(v(0,0,0),esc,e),PassoPose{quadro:q,k0:0,k1:1,pm:1}).unwrap();
+        let a=PecaUniverso::nova(2,11,0,meio,TrajetoAnalitico::novo(v(2,0,0),esc,e),PassoPose{quadro:r.clone(),k0:0,k1:0,pm:1}).unwrap();
+        let f=a.fim().unwrap();
+        let g=guardar_contra_ativa(&a,&b,meio,f,100000).unwrap();
+        let GuardaAssincrona::Concorrencia{primeiro,voxel}=g else{panic!("{g:?}")};
+        assert!(primeiro>meio&&primeiro<=f);
+        assert_eq!(primeiro_conflito(&a,&b,Instante::de_femtossegundos(primeiro.femtossegundos()-1),100000).unwrap(),ConflitoTemporal::LivreAte(Instante::de_femtossegundos(primeiro.femtossegundos()-1)));
+        assert!(matches!(primeiro_conflito(&b,&a,primeiro,100000).unwrap(),ConflitoTemporal::Colisao{primeiro:p,..} if p==primeiro));
+        let bom=PecaUniverso::nova(3,12,0,meio,TrajetoAnalitico::novo(v(3,0,0),esc,e),PassoPose{quadro:r,k0:0,k1:0,pm:1}).unwrap();
+        assert_eq!(guardar_contra_ativa(&bom,&b,meio,bom.fim().unwrap(),100000).unwrap(),GuardaAssincrona::Livre);
+        println!("S339 relógios defasados: decisão {:?}, primeiro quantum compartilhado {:?}, voxel {:?}; outro avanço livre; não atribuir colisão à matéria ainda inexistente",meio,primeiro,voxel);
     }
     #[test]
     fn s321_tateamento_retorna_direcao_com_corpo_real(){

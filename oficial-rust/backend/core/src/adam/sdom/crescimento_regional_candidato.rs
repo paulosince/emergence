@@ -582,8 +582,19 @@ impl CrescimentoRegionalCandidato{
             for b in self.mapa.prospectivos_em_caixa(cx).map_err(|_|ErroPeca::Material)?{
                 if contra_cilindro(&p,b.trecho,100_000)?.0!=GuardaCurva::Livre{return Ok((Permissao::Indeterminada,None));}
             }
-            for b in self.curvas.iter().chain(self.curva_ativa.values()){
+            for b in &self.curvas{
                 let(g,_)=contra_peca(&a,b,fim,192,100_000)?;if g!=GuardaCurva::Livre{return Ok((cls(g),None));}
+            }
+            use super::upro_peca_universo::{guardar_contra_ativa,GuardaAssincrona};
+            for b in self.curva_ativa.values(){
+                match guardar_contra_ativa(&a,b,t,fim,100_000)?{
+                    GuardaAssincrona::Livre=>{},
+                    GuardaAssincrona::ObstaculoExistente{..}=>return Ok((Permissao::Impedida,None)),
+                    // Não jogar a responsabilidade na ponta que
+                    // propôs depois. Falta transação de prefixo
+                    // parcial com reavaliação das duas.
+                    GuardaAssincrona::Concorrencia{..}|GuardaAssincrona::Refinar=>return Ok((Permissao::Indeterminada,None)),
+                }
             }
             Ok((Permissao::Livre,Some(a)))
         }).map_err(|_|ErroPrimario::Capacidade)?;
@@ -747,15 +758,18 @@ impl CrescimentoRegionalCandidato{
                             if contra_cilindro(&p,b.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0!=GuardaCurva::Livre{ind=true;}
                         }
                     }
-                    for b in self.curvas.iter().chain(self.curva_ativa.values()){
+                    for b in &self.curvas{
                         let(g,n)=contra_peca(&a,b,fim,bits,100_000).map_err(|_|ErroPrimario::Capacidade)?;
                         #[cfg(test)] println!("S314 sonda={:?} peça anterior {:?} guarda={:?} caixas={}",s,b.identidade(),g,n);
                         if matches!(g,GuardaCurva::Colisao{..}){return Ok((Permissao::Impedida,None));}
                         ind|=g==GuardaCurva::Indeterminada;
-                        if b.identidade().1!=u&&self.curva_ativa.contains_key(&b.identidade().1){
-                            let(g,_)=contra_peca(b,&a,fim,bits,100_000).map_err(|_|ErroPrimario::Capacidade)?;
-                            if matches!(g,GuardaCurva::Colisao{..}){return Ok((Permissao::Impedida,None));}
-                            ind|=g==GuardaCurva::Indeterminada;
+                    }
+                    use super::upro_peca_universo::{guardar_contra_ativa,GuardaAssincrona};
+                    for b in self.curva_ativa.values(){
+                        match guardar_contra_ativa(&a,b,t,fim,100_000).map_err(|_|ErroPrimario::Capacidade)?{
+                            GuardaAssincrona::Livre=>{},
+                            GuardaAssincrona::ObstaculoExistente{..}=>return Ok((Permissao::Impedida,None)),
+                            GuardaAssincrona::Concorrencia{..}|GuardaAssincrona::Refinar=>ind=true,
                         }
                     }
                     if !ind{return Ok((Permissao::Livre,Some(a)));}
