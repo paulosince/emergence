@@ -741,6 +741,7 @@ pub struct MotorCandidato<'a>{
     gate_ril:Option<GateRilLocal>,
     #[cfg(feature="certificacao-numerica")] prefixo_gate:Option<ResumoPrefixoGate>,
     #[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:Option<PlanoPrefixoTerminalGate>,
+    #[cfg(feature="certificacao-numerica")] plano_coorte_estatica:Option<PlanoPrefixoTerminalGate>,
     #[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
     #[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:Vec<TerminalIntervalarPendente>,
     #[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap<(u64,Sinal),CotaRespostaPartida>,
@@ -1100,7 +1101,7 @@ impl<'a> MotorCandidato<'a>{
         self.gate_ril.as_mut()?.decisoes=decisoes;
         self.ultimo_intervalar=Some(limite);self.ultimo_lote_intervalar=ultimos;
         self.corte_prefixo_terminal=Some(corte);self.primeiros_terminais_gate=primeiros;
-        self.plano_prefixo_terminal=None;
+        self.plano_coorte_estatica=self.plano_prefixo_terminal.take();
         Some((n,sim,inibidos,preservados))
     }
     /// S396: executar a fronteira física real da onda reconstruída.
@@ -1277,10 +1278,48 @@ impl<'a> MotorCandidato<'a>{
         self.cotas_resposta_partidas_com_cache(orcamento,&mut BTreeMap::new())
     }
     #[cfg(feature="certificacao-numerica")]
-    fn cotas_resposta_partidas_com_cache(&self,orcamento:u128,cache:&mut BTreeMap<u64,(usize,crate::Duracao,crate::Duracao)>)->Option<BTreeMap<(u64,Sinal),CotaRespostaPartida>>{
+    /// S412: duração física local por geometria e trilhos,
+    /// independente da existência real de receptor. Mesma
+    /// conta S404, reutilizável sem inventar uma partida.
+    #[cfg(feature="certificacao-numerica")]
+    fn duracao_resposta_mediadora(&self,u:u64,orcamento:u128)->Option<(usize,crate::Duracao,crate::Duracao)>{
         use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
         use super::{ustr_onda_trilhos::atrasos_primeiras_visitas,ustr_tempo::{atraso,ConvencaoAtraso}};
         let p=self.ustrs.plano_regional()?;
+        let resto=super::parametros::USTR_CREATION_RADIUS_PM+super::parametros::UINT_DIAMETRO_PM+2*i64::try_from(RAIO_OPERACIONAL_PM).ok()?+3;
+        let forma=p.forma(u).ok()?;
+        let mut captadoras=std::collections::BTreeSet::new();
+        let mut maior=0u128;
+        for pr in p.pontas(u).ok()?{
+            let tr=p.trilho(pr).ok()?;
+            maior=maior.max(tr.duracao.femtossegundos());
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).ok()?;
+            let (lo,hi)=disco.caixa_faces_exteriores().ok()?;
+            let t=tr.terminal;
+            let canto=crate::Voxel::novo(if t.x.abs_diff(lo.x)>t.x.abs_diff(hi.x){lo.x}else{hi.x},
+                if t.y.abs_diff(lo.y)>t.y.abs_diff(hi.y){lo.y}else{hi.y},
+                if t.z.abs_diff(lo.z)>t.z.abs_diff(hi.z){lo.z}else{hi.z});
+            let d2=crate::medidas::DistanciaEntreVoxels::medir(t,canto)?.quadrado_pm2();
+            let r=i64::try_from(crate::medidas::raiz_inteira_teto(d2)).ok()?.checked_add(resto)?;
+            let rr=u128::try_from(r).ok()?;
+            captadoras.extend(p.material().snapshot().centros().filter_map(|(id,v)|{
+                let d=[t.x.abs_diff(v.x),t.y.abs_diff(v.y),t.z.abs_diff(v.z)];
+                (d.iter().all(|&x|u128::from(x)<=rr)&&d.iter().map(|&x|u128::from(x).pow(2)).sum::<u128>()<=rr*rr).then_some(id)
+            }));
+        }
+        if maior==0||!captadoras.contains(&u){return None;}
+        let mapa=atrasos_primeiras_visitas(p,u,orcamento).ok()?;
+        let mut maior_retorno=0u128;
+        for x in &captadoras{maior_retorno=maior_retorno.max(*mapa.get(x)?);}
+        let interno=atraso(super::parametros::USTR_CREATION_RADIUS_PM as u128,ConvencaoAtraso::PorQuantum).ok()?;
+        let volta=crate::Duracao::de_femtossegundos(maior_retorno.checked_add(interno.femtossegundos())?.checked_add(DISPONIBILIDADE.femtossegundos())?);
+        let d=crate::Duracao::de_femtossegundos(maior.checked_add(DISPONIBILIDADE.femtossegundos())?);
+
+        Some((captadoras.len(),d,volta))
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    fn cotas_resposta_partidas_com_cache(&self,orcamento:u128,cache:&mut BTreeMap<u64,(usize,crate::Duracao,crate::Duracao)>)->Option<BTreeMap<(u64,Sinal),CotaRespostaPartida>>{
         let o=self.onda_intervalar.as_ref()?;
         let g=self.gate_ril.as_ref()?;
         if self.bloqueado||!self.horizonte_causal_ativo||self.entrada_instrumental_usada||
@@ -1290,35 +1329,7 @@ impl<'a> MotorCandidato<'a>{
         let mut out=BTreeMap::new();
         for &(u,s) in &ks{
             let (n,d,volta)=if let Some(&v)=cache.get(&u){v}else{
-                let resto=super::parametros::USTR_CREATION_RADIUS_PM+super::parametros::UINT_DIAMETRO_PM+2*i64::try_from(RAIO_OPERACIONAL_PM).ok()?+3;
-                let forma=p.forma(u).ok()?;
-                let mut captadoras=std::collections::BTreeSet::new();
-                let mut maior=0u128;
-                for pr in p.pontas(u).ok()?{
-                    let tr=p.trilho(pr).ok()?;
-                    maior=maior.max(tr.duracao.femtossegundos());
-                    let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).ok()?;
-                    let (lo,hi)=disco.caixa_faces_exteriores().ok()?;
-                    let t=tr.terminal;
-                    let canto=crate::Voxel::novo(if t.x.abs_diff(lo.x)>t.x.abs_diff(hi.x){lo.x}else{hi.x},
-                        if t.y.abs_diff(lo.y)>t.y.abs_diff(hi.y){lo.y}else{hi.y},
-                        if t.z.abs_diff(lo.z)>t.z.abs_diff(hi.z){lo.z}else{hi.z});
-                    let d2=crate::medidas::DistanciaEntreVoxels::medir(t,canto)?.quadrado_pm2();
-                    let r=i64::try_from(crate::medidas::raiz_inteira_teto(d2)).ok()?.checked_add(resto)?;
-                    let rr=u128::try_from(r).ok()?;
-                    captadoras.extend(p.material().snapshot().centros().filter_map(|(id,v)|{
-                        let d=[t.x.abs_diff(v.x),t.y.abs_diff(v.y),t.z.abs_diff(v.z)];
-                        (d.iter().all(|&x|u128::from(x)<=rr)&&d.iter().map(|&x|u128::from(x).pow(2)).sum::<u128>()<=rr*rr).then_some(id)
-                    }));
-                }
-                if maior==0||!captadoras.contains(&u){return None;}
-                let mapa=atrasos_primeiras_visitas(p,u,orcamento).ok()?;
-                let mut maior_retorno=0u128;
-                for x in &captadoras{maior_retorno=maior_retorno.max(*mapa.get(x)?);}
-                let interno=atraso(super::parametros::USTR_CREATION_RADIUS_PM as u128,ConvencaoAtraso::PorQuantum).ok()?;
-                let volta=crate::Duracao::de_femtossegundos(maior_retorno.checked_add(interno.femtossegundos())?.checked_add(DISPONIBILIDADE.femtossegundos())?);
-                let d=crate::Duracao::de_femtossegundos(maior.checked_add(DISPONIBILIDADE.femtossegundos())?);
-                let v=(captadoras.len(),d,volta);cache.insert(u,v);v
+                let v=self.duracao_resposta_mediadora(u,orcamento)?;cache.insert(u,v);v
             };
             let dados=self.sinais.dados(s)?;
             let m=self.registros_intervalares_estacao.get(&u)?.iter().find(|x|x.sinal==s)?;
@@ -1438,6 +1449,82 @@ impl<'a> MotorCandidato<'a>{
         println!("S411 JANELA LOCAL DE IDA E VOLTA VENCIDA SEM SPI: {k:?}, fim={fim:?}, limites={li:?}, concorrentes preservados {somas} somas/{terminais} terminais; nenhuma Uint publicada");
         Ok(Some((k,fim)))
     }
+    /// S412: MINIMO PROSPECTIVO das janelas locais da coorte
+    /// estática inteira, inclusive partidas ainda não processadas.
+    /// Não publica chegada, gate, timer nem SPP; se uma possível
+    /// autorização antes da fronteira é incerta, falha fechada.
+    /// Testar precedência dependente, não ordenar pelo mínimo.
+    #[cfg(feature="certificacao-numerica")]
+    fn planejar_primeira_janela_estatica(&self)->Option<(Vec<((u64,Sinal),CotaRespostaPartida)>,usize,usize)>{
+        use crate::adam::pcrt::{intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada},dispersao::DISPONIBILIDADE};
+        let plano=self.plano_coorte_estatica.as_ref()?;
+        if self.instante()!=plano.instante||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||self.bloqueado||self.entrada_instrumental_usada||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return None;}
+        let p=self.ustrs.plano_regional()?;
+        let o=self.onda_intervalar.as_ref()?;
+        let g=self.gate_ril.as_ref()?;
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        let mut teto=*self.primeira_janela_resposta_gate()?.first()?;
+        let mut candidatos=BTreeMap::new();let mut cache=self.cache_geometria_resposta.clone();
+        let(mut avaliadas,mut autorizadas)=(0usize,0usize);
+        for &u in &plano.alvos_ril{
+            let centro=p.material().snapshot().centro(u)?;
+            let maior=p.pontas(u).ok()?.iter().map(|&pr|p.trilho(pr).ok().map(|r|r.duracao.femtossegundos())).collect::<Option<Vec<_>>>()?.into_iter().max()?;
+            let ida_min=crate::Duracao::de_femtossegundos(maior.checked_add(DISPONIBILIDADE.femtossegundos())?);
+            let mut ms=vec![];let mut visitas=vec![];
+            for (&s,&(base,r)) in &entradas{
+                let Some(&d)=plano.mapas.get(&r)?.get(&u)else{continue;};
+                let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(t).ok()?;
+                if chegou.minimo>teto.1.limites.maximo{continue;}
+                let dados=self.sinais.dados(s)?;
+                let m=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                ms.push((m,t));visitas.push((s,m,t));
+            }
+            let mut relevantes=vec![];
+            for (s,m,t) in visitas{
+                if o.ordem_tempos(t.somar(ida_min).ok()?,teto.1.fim_resposta).ok()?==OrdemProvada::Depois{continue;}
+                relevantes.push((s,m,t));
+            }
+            if relevantes.is_empty(){continue;}
+            let (n,d,volta)=if let Some(&v)=cache.get(&u){v}else{
+                let v=self.duracao_resposta_mediadora(u,30_000_000_000_000_000)?;cache.insert(u,v);v
+            };
+            for (s,m,t) in relevantes{
+                let fim_ida=t.somar(d).ok()?;let fim_resposta=fim_ida.somar(volta).ok()?;
+                if o.ordem_tempos(fim_resposta,teto.1.fim_resposta).ok()?==OrdemProvada::Depois{continue;}
+                avaliadas+=1;
+                let sim=match g.autoriza_grupo_intervalar(centro,&ms,t,m.id,o).ok()?{
+                    Ok(ids)=>ids.contains(&m.id),
+                    Err(bs)=>{println!("S412 gate prospectivo capaz de alterar primeira janela ainda incerto: {u} {s:?} bases={bs:?}");return None;}
+                };
+                if let Some(&velho)=g.decisoes.get(&(u,s)){if velho!=sim{return None;}}
+                if !sim{continue;}
+                autorizadas+=1;
+                let limites=o.limites(fim_resposta).ok()?;
+                if limites.maximo>=m.fonte.somar(super::parametros::VIDA_MARCA)?{return None;}
+                let v=CotaRespostaPartida{captadoras:n,fim_ida,retorno:volta,fim_resposta,limites};
+                if candidatos.insert((u,s),v).is_some(){return None;}
+                if o.ordem_tempos(v.fim_resposta,teto.1.fim_resposta).ok()?==OrdemProvada::Antes{teto=((u,s),v);}
+            }
+        }
+        if teto.1.limites.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|t|t<=teto.1.limites.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=teto.1.limites.maximo)){return None;}
+        let mut primeiros=vec![];
+        for (&k,&v) in &candidatos{
+            match o.ordem_tempos(v.fim_resposta,teto.1.fim_resposta).ok()?{
+                OrdemProvada::MesmoQuantum=>primeiros.push((k,v)),
+                OrdemProvada::Depois=>{},
+                _=>return None,
+            }
+        }
+        if primeiros.is_empty(){return None;}
+        Some((primeiros,avaliadas,autorizadas))
+    }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
     #[cfg(feature="certificacao-numerica")]
@@ -1458,7 +1545,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -4458,6 +4545,11 @@ mod tests{
                         println!("S406 primeira convergência observada: grupo={} magnitude={}, participantes de relações={} magnitude={}, com predecessoras={} magnitude={:?}, predecessoras externas={:?}; nenhuma escolha de referência",v.grupo.len(),v.magnitude_grupo,v.relacoes.len(),v.magnitude_relacoes,v.relacoes_e_predecessoras.len(),v.magnitude_relacoes_e_predecessoras,v.predecessoras_fora_do_grupo);
                     }
                 }else{println!("S404 cota física de resposta ainda não provada para algum local; não escolher prazo");}
+            }
+            if std::env::var_os("V21_PLANEJAR_JANELA_ESTATICA").is_some()&&motor.corte_prefixo_terminal.is_some(){
+                if let Some((js,n,a))=motor.planejar_primeira_janela_estatica(){
+                    println!("S412 PRIMEIRA JANELA PROSPECTIVA DA COORTE ESTÁTICA: {js:?}, {n} partidas relevantes avaliadas, {a} autorizáveis; não é execução");
+                }else{println!("S412 primeira janela prospectiva não provada; sem salto causal");}
             }
             if avancar_janela&&motor.corte_prefixo_terminal.is_some(){
                 let js=motor.primeira_janela_resposta_gate();
