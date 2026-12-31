@@ -1528,6 +1528,60 @@ impl<'a> MotorCandidato<'a>{
         if conc!=(somas,inibidos+distantes+potencial){return None;}
         Some((somas,inibidos,distantes,potencial))
     }
+    /// S492: preparar a transação MATERIAL da primeira camada,
+    /// usando apenas a busca física encerrada, não o centro livre
+    /// selecionado por um teste. Todas as direções admissíveis
+    /// permanecem propostas. Não instalar Uint nem escolher uma
+    /// orientação antes da regra local de deslocamento.
+    #[cfg(feature="certificacao-numerica")]
+    fn preparar_brotamento_primeira_janela(&self,broto:u64,max:u64)->Option<Vec<super::ustr_volume_uint::RegistroBrotamentoMaterial>>{
+        use super::{ustr_volume_uint::{RegistroBrotamentoMaterial,BrotoRetiradaSuperficial,BrotoDependenteCandidato,ConsultaBrotamentoMaterial},ustr_onda_trilhos::EfeitoOnda};
+        use crate::adam::pcrt::{grupos_locais::Localidade,intervalo_causal::OrdemProvada};
+        let (_,_,_,potencial)=self.observar_concorrencia_nascimento()?;if potencial!=0{return None;}
+        let d=self.demanda_prefixo_gate.as_ref()?;let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
+        let (&k,&fim)=self.janelas_vencidas_sem_resposta.iter().next()?;
+        let janela=self.janelas_resposta_gate.get(&k)?;let prefixo=self.prefixo_gate?;
+        let onda=self.onda_intervalar.as_ref()?;let li=onda.limites(fim).ok()?;
+        if self.entrada_instrumental_usada||self.uints.quantidade()!=0||id!=k.0||prefixo.mediadora!=id||
+            prefixo.gatilho!=k.1||d.observado!=prefixo.corte||janela.fim_resposta!=fim||
+            li.maximo>=d.teto_estrito_prazo||onda.ordem_tempos(d.observado,fim).ok()?!=OrdemProvada::Antes{return None;}
+        let (_,reg)=self.regional.as_ref()?;if !reg.pendentes().is_empty(){return None;}
+        let malha=self.ustrs.malha_regional()?;if malha.snapshot().centro(id)!=Some(voxel){return None;}
+        let g=self.gate_ril.as_ref()?;let p=self.ustrs.plano_regional()?;
+        let (_,_,ls)=super::uint_volume_regional::sondar_semente_materna_real(malha,reg,id,li,max).ok()??;
+        let es=super::uint_volume_regional::sondar_envolventes_brotamento(malha,reg,id,&ls,li,max,true).ok()??;
+        let bs=super::uint_volume_regional::sondar_brotos_conexos_reais(malha,reg,id,&es,li,max).ok()??;
+        let xs=super::uint_volume_regional::sondar_retiradas_superficiais_reais(malha,id,&bs,max).ok()?;
+        let caixa=crate::espaco::influencia::Caixa::ponto(voxel).expandir(6_000_000).ok()?;
+        let mut out=vec![];
+        for (c,eixo,_) in xs{
+            let &(_,face,raiz,doador)=bs.iter().find(|x|x.0==c)?;
+            let forma=BrotoRetiradaSuperficial::nova(voxel,4_000_000,c,500_000,raiz,face,doador,eixo)?;
+            let b=RegistroBrotamentoMaterial::novo(id,broto,BrotoDependenteCandidato::novo(forma,fim)?);
+            let primeiro=b.primeira()?;let lp=onda.limites(primeiro).ok()?;
+            if !reg.material_estavel_em_caixa(caixa,li.minimo,lp.maximo).ok()?||
+                self.agenda.proximo().is_some_and(|t|t<=lp.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=lp.maximo)||
+                onda.voltas_podem_preceder(primeiro).ok()?{continue;}
+            let mut seguro=BTreeMap::new();
+            for e in onda.efeitos_podem_preceder(primeiro).ok()?{
+                if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
+                    let s=e.efeito.sinal;let ind=if !g.autoriza(pr.ustr,s).ok()?{true}else{
+                        let f=p.forma(pr.ustr).ok()?;let dr=super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).ok()?;
+                        let(a,z)=dr.caixa_faces_exteriores().ok()?;let dc=crate::espaco::influencia::Caixa::nova(a,z).ok()?;
+                        !caixas_podem_alcancar(dc,caixa,RAIO_OPERACIONAL_PM+1)};
+                    seguro.entry((s,pr.ustr)).and_modify(|v|*v&=ind).or_insert(ind);
+                }
+            }
+            if onda.concorrentes_independentes_do_fim(p,primeiro,|s,u|seguro.get(&(s,u)).copied().unwrap_or(false)).ok()?.is_none()||seguro.values().any(|v|!*v){continue;}
+            let x=b.consultar(onda.relogios_para_prova(),fim,raiz,malha.material_local(raiz).ok()?).ok()?;
+            let y=b.consultar(onda.relogios_para_prova(),primeiro,raiz,malha.material_local(raiz).ok()?).ok()?;
+            if !matches!(x,ConsultaBrotamentoMaterial::Definida{broto:None,..})||
+                !matches!(y,ConsultaBrotamentoMaterial::Definida{broto:Some(v),..}if v==broto){continue;}
+            out.push(b);
+        }
+        Some(out)
+    }
+
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
@@ -5019,6 +5073,12 @@ mod tests{
                             println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                if std::env::var_os("V21_PREPARAR_BROTO_MOTOR").is_some(){
+                                    let xs=motor.preparar_brotamento_primeira_janela(0,300000).expect("S492 pré-condições causais");
+                                    assert_eq!(xs.len(),24);assert_eq!(motor.uints.quantidade(),0);
+                                    assert_eq!(xs.iter().map(|b|{let p=b.centro();(p.x,p.y,p.z)}).collect::<std::collections::BTreeSet<_>>().len(),12);
+                                    println!("S492 Motor preparou {} transações de primeira camada com propriedade material real, nenhuma publicada",xs.len());
+                                }
                                 if std::env::var_os("V21_VARREDURA_NASCIMENTO").is_some(){
                                     // S442: controle observacional na matéria real,
                                     // não escolher o centro da futura Uint. Usar a

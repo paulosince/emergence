@@ -1552,6 +1552,9 @@ impl RegistroBrotamentoMaterial{
         }else{None};
         Ok(Definida{ustrs:estatico,broto})
     }
+    pub(super) fn primeira(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.primeira().ok()}
+    pub(super) fn centro(&self)->Voxel{self.geometria.forma.centro}
+    pub(super) fn raiz(&self)->Voxel{self.geometria.forma.raiz}
     pub(super) fn checkpoint(&self)->Vec<u8>{
         let f=&self.geometria.forma;let mut b=b"V21BRT01".to_vec();
         for n in [self.mae,self.broto,f.rm as u64,f.rs as u64,f.eixo as u64]{b.extend(n.to_le_bytes());}
