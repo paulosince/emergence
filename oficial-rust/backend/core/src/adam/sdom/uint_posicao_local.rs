@@ -195,6 +195,39 @@ fn soma_ustr_impossibilita_caixa(ustr:Voxel,c:Caixa,r_ustr:u64,r_uint:u64)->bool
     if r_ustr<1||r_uint<1{return false;}
     exclui_por_voxel(xyz(c.min()),xyz(c.max()),ustr,r)
 }
+
+/// S425: material já presente na mediadora. Pontos de 32
+/// subdivisões do eixo não são uma aproximação da forma: só
+/// retidos quando o próprio classificador certifica o voxel.
+/// Cada voxel pode excluir uma caixa inteira de centros se
+/// a esfera de qualquer centro da caixa o ocupar.
+#[cfg(feature="certificacao-numerica")]
+fn testemunhos_prolongamentos(f:&super::ustr_morfologia::FormaUstr)->Result<Vec<Voxel>,ErroPesquisaVolume>{
+    use super::{ustr_morfologia::Extremidade,ustr_material_rede::USTR_FRONTEIRA_INICIAL,ustr_ocupacao::OcupacaoCandidata};
+    let c=f.centro();let a=xyz(c);let mut ws=vec![];
+    for p in f.prolongamentos(){
+        let (e,den)=match p.extremidade{
+            Extremidade::Livre{ponta}=>(ponta,32i128),
+            Extremidade::ContatoCandidato{vizinho}=>(vizinho,64i128),
+        };
+        let b=xyz(e);
+        for k in 1..=32i128{
+            let mut q=[0i64;3];
+            for j in 0..3{q[j]=i64::try_from(i128::from(a[j])+((i128::from(b[j])-i128::from(a[j]))*k).div_euclid(den))
+                .map_err(|_|ErroPesquisaVolume::Capacidade)?;}
+            let w=v(q);
+            let (_,ps)=f.material(w,USTR_FRONTEIRA_INICIAL).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+            if ps.iter().any(|(id,x)|*id==p.id&&*x==OcupacaoCandidata::Dentro){ws.push(w);}
+        }
+    }
+    ws.sort_unstable_by_key(|w|xyz(*w));ws.dedup();Ok(ws)
+}
+#[cfg(feature="certificacao-numerica")]
+fn caixa_impedida_por_testemunhos(c:Caixa,ws:&[Voxel],r:u64)->bool{
+    let(l,h)=(xyz(c.min()),xyz(c.max()));
+    ws.iter().any(|&w|exclui_por_voxel(l,h,w,r))
+}
+
 /// S417: consulta exclusivamente material na célula da demanda
 /// cujo relógio dependente venceu. O instante inferior é só ponto
 /// de LEITURA de matéria, autorizado pela prova de estabilidade de
@@ -231,9 +264,12 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     let raio_colisao=ru.checked_add(r).and_then(|v|v.checked_sub(2)).ok_or(ErroPesquisaVolume::Capacidade)?;
     let piso=u128::from(raio_colisao).pow(2).checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;
     let sondas=sondas_radiais(origem,c,ru.checked_add(r).and_then(|v|v.checked_add(1)).ok_or(ErroPesquisaVolume::Capacidade)?)?;
+    let forma=m.snapshot().forma(mediadora).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    let testemunhos=testemunhos_prolongamentos(&forma)?;
+    println!("S425 {} voxels do corpo dos prolongamentos da mediadora certificados; só poda de caixas com interseção necessária",testemunhos.len());
     println!("S423 domínio real {:?}, origem {:?}, piso de distância² {piso}, {} sondas não decisórias",c,origem,sondas.len());
     buscar_por_cota(origem,c,r,limite,piso,&sondas,
-        |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
+        |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_por_testemunhos(b,&testemunhos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
         |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,&[]))).map(Some)
 }
@@ -295,7 +331,7 @@ mod tests{
         let z=buscar(o,dominio,r,10000,|_|Ok(true),|_|Ok(true),|p|if p==o{Ok(AvaliacaoCentro::Indeterminado)}else{Ok(AvaliacaoCentro::Livre{owner:1})}).unwrap();assert!(!z.exato);
         println!("S218 {} centros mais próximos empatados, caixa exclui por voxel real, orçamento ou indeterminação não autoriza nascimento",b.len());
     }
-}    #[cfg(feature="certificacao_numerica")]
+    #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s423_cota_e_sondas_nao_eliminam_empates(){
         let o=Voxel::novo(0,0,0);let d=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();let r=3u64;
@@ -310,3 +346,29 @@ mod tests{
         println!("S423 {} centros empatados preservados; testemunho isolado não autoriza escolha; piso e prioridade apenas provas",x.mais_proximos.len());
     }
 
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s425_testemunhos_preservam_todos_centros_e_empates(){
+        let o=Voxel::novo(0,0,0);
+        let d=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();
+        let r=3u64;let ws=[o,Voxel::novo(3,0,0),Voxel::novo(-3,0,0),Voxel::novo(0,3,0)];
+        let mat=|q|{for w in ws{if dist2(w,q)?<=u128::from(r).pow(2){return Ok(AvaliacaoCentro::Ocupado{voxel:w});}}
+            Ok(AvaliacaoCentro::Livre{owner:1})};
+        let refi=buscar(o,d,r,10000,|_|Ok(true),|_|Ok(true),mat).unwrap();
+        let x=buscar_por_cota(o,d,r,10000,10,&[],|b|Ok(!caixa_impedida_por_testemunhos(b,&ws,r)),|_|Ok(true),mat).unwrap();
+        assert!(x.exato&&refi.exato);assert_eq!(x.mais_proximos,refi.mais_proximos);
+        let mut n=0;
+        for x in -5..=5{for y in -5..=5{for z in -5..=5{
+            let b=Caixa::nova(Voxel::novo(x,y,z),Voxel::novo(x+1,y+1,z+1)).unwrap();
+            if caixa_impedida_por_testemunhos(b,&ws,r){
+                for i in x..=x+1{for j in y..=y+1{for k in z..=z+1{
+                    assert!(matches!(mat(Voxel::novo(i,j,k)).unwrap(),AvaliacaoCentro::Ocupado{..}));n+=1;
+                }}}
+            }
+        }}}
+        println!("S425 {n} centros excluídos confirmados por varredura, {} empates preservados, {} caixas contra {}",x.mais_proximos.len(),x.caixas,refi.caixas);
+    }
+
+}
