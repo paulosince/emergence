@@ -404,6 +404,7 @@ impl<'a> MotorCandidato<'a>{
         lado:crate::adam::transducao::transdutor_candidato::UtrdAuditiva,campo:&super::ril_campo::CampoRilCandidato,semente:u64,limite:u64,max_caixas:u64)
         ->Result<super::uint_constituicao_regional::ResultadoConstituicaoRegional,ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
+        if !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.ultimo_intervalar.is_some_and(|x|x>self.instante()){return Err(ErroMotor::RefinoIntervalarPendente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1;
@@ -661,9 +662,33 @@ impl<'a> MotorCandidato<'a>{
     /// Se qualquer terminal surgir, preservar e parar: dispersão
     /// extrarrede e matéria móvel precisam de prova própria.
     pub(super) fn processar_lote_intervalar(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        self.processar_lote_intervalar_impl(false)
+    }
+    /// S362: prefixo dos trilhos com pedidos extracelulares preservados.
+    /// Sem Uint, nenhum pedido pode afetar uma estação pela dispersão
+    /// (escopo autorizado). Não resolver a dispersão, não avançar
+    /// relógio exato e não admitir outra constituição enquanto houver
+    /// pedido pendente. Parar no primeiro ponto em que uma estação
+    /// possa ter relações interorigem, mesmo antes de verificar RIL.
+    pub(super) fn observar_trilhos_com_terminais_retidos(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        if self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)
+            ||self.entrada_instrumental_usada||self.fontes_sessao_fechada.is_none()
+            ||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()
+            ||!self.terminais_pendentes.is_empty()||self.terminais_intervalares.is_empty(){
+            return Err(ErroMotor::DispersaoPendente);
+        }
+        for ms in self.registros_intervalares_estacao.values(){
+            if let Some(m)=ms.first(){if ms.iter().any(|x|x.marca.id.origem!=m.marca.id.origem){
+                return Err(ErroMotor::DispersaoPendente);
+            }}
+        }
+        if self.registros_estacao.values().next().is_some(){return Err(ErroMotor::DispersaoPendente);}
+        self.processar_lote_intervalar_impl(true)
+    }
+    fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
-        if self.bloqueado||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::DispersaoPendente);}
+        if self.bloqueado||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||(!reter_terminais&&!self.terminais_intervalares.is_empty())||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::DispersaoPendente);}
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let lote=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
             ProximoDependente::Vazia=>return Ok(None),
@@ -1911,6 +1936,8 @@ mod tests{
             Some((c,esc))
         }else{None};
         let misto=std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some();
+        let reter=std::env::var_os("V21_TERMINAIS_RETIDOS").is_some();
+        if reter{motor.configurar_escopo_dispersao_ustr(EscopoDispersaoUstr::RedeRepresentacional).unwrap();}
         let observacao=std::time::Instant::now();
         let limite_parede=std::env::var("V21_DIAGNOSTICO_PAREDE_S").ok().and_then(|s|s.parse::<u64>().ok());
         for passo in 0..10000{
@@ -1958,14 +1985,29 @@ mod tests{
                     pesquisas.remove(&pkt.sinal);admitidos+=1;
                 }
             }
-            match motor.proximo(){
+            let suspenso=reter&&!motor.terminais_intervalares.is_empty();
+            let proximo=if suspenso{
+                // O relógio exato permanece bloqueado. Só observar
+                // o trilho cuja precedência já é provada.
+                assert!(matches!(motor.proximo(),Err(ErroMotor::DispersaoPendente)));
+                Err(ErroMotor::EventoIntervalarPendente)
+            }else{motor.proximo()};
+            match proximo{
                 Ok(Some(l))=>{
                     assert!(l.ustr.is_empty()&&l.uints.is_empty());exatos+=1;
                     if !l.pendencias_regionais.is_empty(){println!("S278 pendência crescimento {:?}",l.detalhes_pendencias_regionais);if !misto{break;}}
                 },
                 Err(ErroMotor::EventoIntervalarPendente)=>{
-                    match motor.processar_lote_intervalar(){
+                    let anteriores=motor.terminais_intervalares.clone();
+                    let t_exato=motor.instante();
+                    let resultado=if suspenso{motor.observar_trilhos_com_terminais_retidos()}else{motor.processar_lote_intervalar()};
+                    match resultado{
                         Ok(Some(l))=>{
+                            if suspenso{
+                                assert_eq!(motor.instante(),t_exato);assert_eq!(motor.uints.quantidade(),0);
+                                assert!(motor.terminais_intervalares.starts_with(&anteriores));
+                                if !l.marcas.is_empty(){println!("S362 avanço de trilho com {} pedidos conservados, estações novas {:?}",anteriores.len(),l.marcas);}
+                            }
                             for m in l.marcas{
                                 estações+=1;
                                 if std::env::var_os("V21_REVEZAMENTO_SO_TRILHOS").is_some()&&m.ustr!=234232{
@@ -2013,6 +2055,7 @@ mod tests{
                                     let n=motor.resolver_terminais_sem_receptor_representacional().unwrap();
                                     println!("S287 {} pedidos sem receptor representacional, todos preservados para auditoria",n);continue;
                                 }
+                                if reter{continue;}
                                 return;
                             }
                         },
@@ -2027,6 +2070,7 @@ mod tests{
                             break;
                         },
                         Err(ErroMotor::DispersaoPendente)=>{
+                            if suspenso{println!("S362 parar prefixo: possibilidade constitutiva ou condição não provada; {} terminais intactos",motor.terminais_intervalares.len());break;}
                             println!("S279 dispersões anteriores à onda: {:?}, limites provados={:?}",motor.dispersoes_pendentes(),motor.limites_pendentes);
                             let t=pesquisas.values().flat_map(|p|p.buscas()).filter_map(|c|c.busca.melhor.map(|w|w.recepcao.quantum_caracteristico)).filter(|&t|t>motor.instante()).min();
                             if let Some(t)=t{if motor.avancar_inativo_com_prova(t).is_ok(){continue;}}
