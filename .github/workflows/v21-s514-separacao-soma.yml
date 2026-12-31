@@ -31,3 +31,5 @@ jobs:
           if [ "${{ matrix.modo }}" = release ]; then modo="--release"; fi
           cargo test --locked $modo --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s514_separacao_voxel_face_soma -- --nocapture | tee s514.log
           grep -q 'S514 separação discreta de soma' s514.log
+
+# S515: geometria vigente S475 no controle, não antiga S470.

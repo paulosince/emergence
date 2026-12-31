@@ -1800,9 +1800,20 @@ fn s514_separacao_voxel_face_soma(){
     let mut direcoes=0;let mut passos=0;
     for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
         let dir=[x,y,z];if dir.into_iter().filter(|&x|x!=0).count()!=2{continue;}
-        let (c,p,r,d,_)=broto_diagonal_debito_aberto(o,dir,300000).expect("geometria diagonal");
-        let eixo=[r.x!=p.x,r.y!=p.y,r.z!=p.z].into_iter().position(|x|x).unwrap();
-        let f=BrotoRetiradaSuperficial::nova(o,4_000_000,c,500_000,r,p,d,eixo).unwrap();
+        // Empregar a geometria vigente S475, não o antigo
+        // modelo de débito aberto S470 (rejeitado depois).
+        let eixos=dir.iter().enumerate().filter(|(_,x)|**x!=0).map(|(i,_)|i).collect::<Vec<_>>();
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        let d=o.deslocar(-x*2_474_873,-y*2_474_873,-z*2_474_873).unwrap();
+        let mut geo=None;
+        for (u,w) in [(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+            let mut p=dir.map(|x|x*k);p[eixos[0]]+=dir[eixos[0]]*u;p[eixos[1]]+=dir[eixos[1]]*w;
+            let c=o.deslocar(p[0],p[1],p[2]).unwrap();
+            let Some((face,raiz))=testemunhar_face_broto_refinada(o,4_000_000,c,500_000,300000).unwrap()else{continue;};
+            let eixo=[raiz.x!=face.x,raiz.y!=face.y,raiz.z!=face.z].into_iter().position(|x|x).unwrap();
+            if let Some(f)=BrotoRetiradaSuperficial::nova(o,4_000_000,c,500_000,raiz,face,d,eixo){geo=Some((c,f));break;}
+        }
+        let (c,f)=geo.expect("geometria S475");
         let b=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(f,ini).unwrap());
         assert!(!b.certificar_separacao_soma(c,500_000,300000).unwrap());
         // A primeira posição de prova é somente uma testemunha,
