@@ -39,3 +39,5 @@ jobs:
           grep -q 'S498 estado composto da coorte real' evidencias-s498/auditoria.log
 
 # Diagnóstico por seção sem expor conteúdo do snapshot.
+
+# S505: limite histórico do prefixo precede o gatilho; diagnosticar subseções e medir compressão.

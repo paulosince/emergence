@@ -5303,6 +5303,15 @@ mod tests{
                                         let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
                                         let limite=512usize<<20;let eventos=10_000_000u64;let cfg=[0x98;32];
                                         let d=motor.checkpoint_motor(cfg,limite,eventos).expect("S498 salvar coorte real sem omitir pesquisa");println!("S498 checkpoint da coorte em RAM: {} bytes",d.len());
+                                        // Medir somente tamanho em arquivo transitório do
+                                        // runner GitHub; não publicar bytes nem artefato.
+                                        if let Some(dir)=std::env::var_os("RUNNER_TEMP"){
+                                            let p=std::path::PathBuf::from(dir).join("s505-medida-transitoria.bin");
+                                            std::fs::write(&p,&d).unwrap();
+                                            let z=std::process::Command::new("gzip").arg("-n").arg("-c").arg(&p).output();
+                                            std::fs::remove_file(&p).unwrap();let z=z.unwrap();assert!(z.status.success());
+                                            println!("S505 checkpoint comprimido: {} bytes de {} originais; nada publicado",z.stdout.len(),d.len());
+                                        }
                                         let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
                                         let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
                                         let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
@@ -6160,27 +6169,39 @@ mod checkpoint_gate{
             let rel=|t:TempoDependente|onda?.limites(t).ok();
             let lim=|t:TempoDependente,i:IntervaloInstante|rel(t).is_some_and(|v|v.minimo>=i.minimo&&v.maximo<=i.maximo);
             let term_ok=|e:&TerminalIntervalarPendente|u_val(e.fonte.ustr)&&s_val(e.sinal)&&lim(e.tempo,e.limites);
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: decisoes");}
             let gate=read_opt(&mut l,|l|{let mut g=GateRilLocal::novo(c,esc);for _ in 0..quant(l,max_n)?{
                 let u=l.u64()?;let s=l.sinal()?;let d=match l.u8()?{0=>false,1=>true,_=>return None};if !u_val(u)||!s_val(s)||g.decisoes.insert((u,s),d).is_some(){return None;}}Some(g)})?;
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: prefixo");}
             let prefixo=read_opt(&mut l,|l|{let corte=get_t(l)?;let mediadora=l.u64()?;let gatilho=l.sinal()?;let limite=l.instante()?;
                 let p=ResumoPrefixoGate{corte,mediadora,gatilho,limite,visitas:usize::try_from(l.u64()?).ok()?,terminais_abreviados:usize::try_from(l.u64()?).ok()?,redundantes:usize::try_from(l.u64()?).ok()?,pendentes_originais_preservados:usize::try_from(l.u64()?).ok()?};
-                if !u_val(mediadora)||!s_val(gatilho)||rel(corte)?.maximo>limite{return None;}Some(p)})?;
+                // limite é o máximo histórico das VISITAS anteriores, não o máximo do corte de elegibilidade.
+                if !u_val(mediadora)||!s_val(gatilho){return None;}rel(corte)?;Some(p)})?;
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: planos");}
             let plano=read_opt(&mut l,|l|get_plano(l,max_n))?;let coorte=read_opt(&mut l,|l|get_plano(l,max_n))?;
             for p in [&plano,&coorte].into_iter().flatten(){
                 if p.entradas.iter().any(|(&s,&(b,u))|!s_val(s)||!u_val(u)||rel(TempoDependente{base:b,atraso:crate::Duracao::de_femtossegundos(0)}).is_none())||
                     p.mapas.iter().any(|(&u,m)|!u_val(u)||m.keys().any(|&v|!u_val(v)))||p.alvos_ril.iter().any(|&u|!u_val(u))||p.primeiros.iter().any(|e|!term_ok(e)){return None;}
             }
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: cortes");}
             let ct=read_opt(&mut l,get_t)?;let cj=read_opt(&mut l,get_t)?;for t in [ct,cj].into_iter().flatten(){rel(t)?;}
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: terminais");}
             let primeiros=gt(&mut l,max_n)?;if primeiros.iter().any(|e|!term_ok(e)){return None;}
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: janelas");}
             let mut janelas=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{
                 let u=l.u64()?;let s=l.sinal()?;let captadoras=usize::try_from(l.u64()?).ok()?;let fim_ida=get_t(&mut l)?;let retorno=gd(&mut l)?;let fim_resposta=get_t(&mut l)?;let limites=get_l(&mut l)?;
                 if !u_val(u)||!s_val(s)||fim_ida.somar(retorno).ok()?!=fim_resposta||!lim(fim_resposta,limites)||janelas.insert((u,s),CotaRespostaPartida{captadoras,fim_ida,retorno,fim_resposta,limites}).is_some(){return None;}
             }
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: vencidas");}
             let mut vencidas=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let s=l.sinal()?;let t=get_t(&mut l)?;if janelas.get(&(u,s))?.fim_resposta!=t||vencidas.insert((u,s),t).is_some(){return None;}}
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: cache");}
             let mut cache=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let v=(usize::try_from(l.u64()?).ok()?,gd(&mut l)?,gd(&mut l)?);if !u_val(u)||cache.insert(u,v).is_some(){return None;}}
             let instante_exato=read_opt(&mut l,|l|l.instante())?;
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: demanda");}
             let demanda=read_opt(&mut l,|l|{let n=usize::try_from(l.u64()?).ok()?;if n>max{return None;}InsumosProcuraDependente::restaurar_checkpoint(l.ler(n)?,onda?.relogios_para_prova(),c.raizes(),max,max_n)})?;
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: mascaras");}
             let mut abreviados=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let s=l.sinal()?;let u=l.u64()?;let bits=u16::from_le_bytes(l.ler(2)?.try_into().ok()?);if !u_val(u)||!s_val(s)||bits>>14!=0||abreviados.insert((s,u),bits).is_some(){return None;}}
+            if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: bases");}
             let mut bases=vec![];for _ in 0..quant(&mut l,max_n)?{let b=BaseTemporal(l.u64()?);rel(TempoDependente{base:b,atraso:crate::Duracao::de_femtossegundos(0)})?;bases.push(b);}
             if !l.fim(){return None;}
             let z=GateGuardado{gate,prefixo,plano,coorte,corte_terminal:ct,corte_janela:cj,primeiros,janelas,vencidas,cache,instante_exato,demanda,abreviados,bases};
@@ -6445,6 +6466,7 @@ pub(crate) mod checkpoint_motor_composto{
             if !l.fim(){return None;}
             if let Some(b)=&m.brotamento_primeira{let t=b.camada(m.brotamento_camada)?;let o=m.onda_intervalar.as_ref()?;let i=o.limites(t).ok()?;if m.ultimo_intervalar.is_none_or(|z|z<i.maximo){return None;}if !m.ultimo_lote_intervalar.contains(&t)&&!m.repeticoes_brotamento.iter().any(|(k,&id)|id==b.identidade_broto()&&m.janelas_vencidas_sem_resposta.get(k).is_some_and(|x|m.ultimo_lote_intervalar.contains(x))){return None;}}
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: canonicidade");}
+            if m.prefixo_gate.is_some_and(|p|m.ultimo_intervalar.is_none_or(|x|x<p.limite)){return None;}
             if m.checkpoint_motor(cfg,max,max_n)?.as_slice()!=d{return None;}Some(m)
         }
     }
