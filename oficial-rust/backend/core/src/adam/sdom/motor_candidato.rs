@@ -1626,6 +1626,68 @@ impl<'a> MotorCandidato<'a>{
         Some(out)
     }
 
+    /// S513: plano do próximo nascimento, incluindo TODAS as camadas
+    /// imediatamente anteriores/simultâneas de brotos existentes.
+    /// Nenhuma publicação se há precedência indeterminada, procura
+    /// concorrente, matéria mutável ou liberação possivelmente relevante.
+    #[cfg(feature="certificacao-numerica")]
+    fn planejar_novo_broto_e_prefixos(&self,broto:u64,semente:u64,max:u64)->Option<(super::ustr_volume_uint::RegistroBrotamentoMaterial,Vec<(u64,u128)>)>{
+        use crate::adam::pcrt::{grupos_locais::Localidade,intervalo_causal::OrdemProvada};
+        use super::ustr_onda_trilhos::EfeitoOnda;
+        let mut ps=self.preparar_brotamento_demanda_distinta(broto,max)?;
+        let (_,ds)=self.demandas_nascimento_pendentes.iter().next()?;
+        let d=&ds[0];let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
+        let g=self.gate_ril.as_ref()?;let p=self.ustrs.plano_regional()?;
+        let mut cs=vec![];for c in &g.campos{if c.localizar(voxel).ok()?==Some(d.celula){cs.push(c.caixa_celula(d.celula).ok()??);}}
+        if cs.len()!=1{return None;}let caixa=cs[0];
+        let tem=ps.iter().any(|b|b.semente_inteira_em(caixa));
+        if tem{ps.retain(|b|b.semente_inteira_em(caixa));}
+        let mut direcoes=BTreeMap::<(i64,i64,i64),Vec<_>>::new();for p in ps{let c=p.centro();direcoes.entry((c.x,c.y,c.z)).or_default().push(p);}
+        if direcoes.is_empty(){return None;}
+        let chave=semente^id.rotate_left(19)^broto.rotate_left(37);
+        let (k,_)=super::uint_constituicao_regional::sorteio(direcoes.len(),chave);
+        let (_,mut bs)=direcoes.into_iter().nth(k)?;bs.sort_by_key(|b|b.eixo());
+        let (i,_)=super::uint_constituicao_regional::sorteio(bs.len(),chave^0x62726f746f);
+        let b=bs.swap_remove(i);
+        let o=self.onda_intervalar.as_ref()?;let t=b.primeira()?;let li=o.limites(t).ok()?;
+        let reg=&self.regional.as_ref()?.1;
+        if self.bloqueado||self.tem_dispersao_pendente()||!reg.pendentes().is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            self.ultimo_intervalar.is_some_and(|x|x>li.maximo)||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
+            reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||o.voltas_podem_preceder(t).ok()?{return None;}
+        for (k,w) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}}
+        let nova=b.envolvente()?;let fim=*self.janelas_vencidas_sem_resposta.get(self.demandas_nascimento_pendentes.keys().next()?)?;
+        if !reg.material_estavel_em_caixa(nova,o.limites(fim).ok()?.minimo,li.maximo).ok()?{return None;}
+        let mut caixas=vec![nova];let mut prefixos=vec![];
+        for (id,r,atual) in self.brotos_em_curso.iter(){
+            let c=r.envolvente()?;if c.distancia_minima_pm(nova)==0{return None;}
+            if !reg.material_estavel_em_caixa(c,o.limites(r.camada(atual)?).ok()?.minimo,li.maximo).ok()?{return None;}
+            let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
+            while lo<hi{let mid=lo+(hi-lo+1)/2;
+                match o.ordem_tempos(r.camada(mid)?,t).ok()?{
+                    OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>lo=mid,
+                    OrdemProvada::Depois=>hi=mid-1,OrdemProvada::Indeterminada=>return None
+                }
+            }
+            if !matches!(o.ordem_tempos(r.camada(lo)?,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            // Não avançar para desprendimento ainda não implementado.
+            let prox=r.camada(lo.checked_add(1)?)?;
+            if o.ordem_tempos(prox,t).ok()?!=OrdemProvada::Depois{return None;}
+            caixas.push(c);prefixos.push((id,lo));
+        }
+        let mut seguros=BTreeMap::new();for e in o.efeitos_podem_preceder(t).ok()?{if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
+            let s=e.efeito.sinal;let segura=if !g.autoriza(pr.ustr,s).ok()?{true}else{
+                let f=p.forma(pr.ustr).ok()?;let dr=super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).ok()?;
+                let(a,z)=dr.caixa_faces_exteriores().ok()?;let dc=crate::espaco::influencia::Caixa::nova(a,z).ok()?;
+                caixas.iter().all(|&c|!caixas_podem_alcancar(dc,c,RAIO_OPERACIONAL_PM+1))&&self.janelas_resposta_gate.get(&(pr.ustr,s)).is_some_and(|j|o.ordem_tempos(j.fim_resposta,t).is_ok_and(|ord|ord==OrdemProvada::Depois))
+            };seguros.entry((s,pr.ustr)).and_modify(|v|*v&=segura).or_insert(segura);
+        }}
+        if seguros.values().any(|v|!*v)||o.concorrentes_independentes_do_fim(p,t,|s,u|seguros.get(&(s,u)).copied().unwrap_or(false)).ok()?.is_none(){return None;}
+        let malha=self.ustrs.malha_regional()?;let raiz=b.raiz();
+        if !matches!(b.consultar(o.relogios_para_prova(),t,raiz,malha.material_local(raiz).ok()?).ok()?,super::ustr_volume_uint::ConsultaBrotamentoMaterial::Definida{broto:Some(x),..}if x==broto){return None;}
+        Some((b,prefixos))
+    }
+
     #[cfg(feature="certificacao-numerica")]
     fn brotamento_primeira(&self)->Option<&super::ustr_volume_uint::RegistroBrotamentoMaterial>{self.brotos_em_curso.get(self.primeiro_broto?)}
     #[cfg(feature="certificacao-numerica")]
@@ -5547,6 +5609,13 @@ mod tests{
                                                                 println!("S511 geometrias candidatas da segunda mãe: {}; separação mínima entre envelopes pm={separacao:?}; camada primeira={}; nenhuma publicação",ps.len(),camada+1);
                                                             }else{println!("S511 geometria demanda distinta indeterminada; demanda mantida");}
                                                             assert_eq!(motor.brotamento_camada(),camada);assert_eq!(motor.brotos_em_curso.quantidade(),n);assert_eq!(motor.ultimo_intervalar,t);assert_eq!(motor.uints.quantidade(),0);assert!(motor.demandas_nascimento_pendentes.contains_key(&k));
+                                                            if std::env::var_os("V21_PLANO_PREFIXOS_SIMULTANEOS").is_some(){
+                                                                if let Some((b,ps))=motor.planejar_novo_broto_e_prefixos(1,0x53444f4d,300000){
+                                                                    println!("S513 plano certificado antes da nova camada: prefixos={ps:?}, raiz={:?}, tempo={:?}; sem publicação",b.raiz(),b.primeira());
+                                                                    assert_eq!(ps.len(),n);assert!(ps.iter().all(|(id,k)|*k>=motor.brotos_em_curso.camada(*id).unwrap()));
+                                                                }else{println!("S513 plano simultâneo ainda não decidível; demanda preservada");}
+                                                                assert_eq!(motor.brotamento_camada(),camada);assert_eq!(motor.brotos_em_curso.quantidade(),n);assert_eq!(motor.ultimo_intervalar,t);
+                                                            }
                                                         }
                                                     }else{
                                                         assert_eq!(motor.janelas_vencidas_sem_resposta.len(),n);println!("S509 fronteira distinta ainda não decidível; nenhuma procura omitida");
