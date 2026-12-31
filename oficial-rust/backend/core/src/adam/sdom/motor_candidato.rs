@@ -1587,6 +1587,45 @@ impl<'a> MotorCandidato<'a>{
         Some(out)
     }
 
+    /// S511: prepara todas as geometrias da nova demanda causal, sem adiantar o relógio.
+    #[cfg(feature="certificacao-numerica")]
+    fn preparar_brotamento_demanda_distinta(&self,broto:u64,max:u64)->Option<Vec<super::ustr_volume_uint::RegistroBrotamentoMaterial>>{
+        use super::ustr_volume_uint::{RegistroBrotamentoMaterial,BrotoRetiradaSuperficial,BrotoDependenteCandidato,ConsultaBrotamentoMaterial};
+        use crate::adam::pcrt::{grupos_locais::Localidade,intervalo_causal::OrdemProvada};
+        if self.demandas_nascimento_pendentes.len()!=1 || self.brotos_em_curso.get(broto).is_some(){return None;}
+        let (&k,ds)=self.demandas_nascimento_pendentes.iter().next()?;
+        if ds.len()!=1{return None;}
+        let d=&ds[0];let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
+        let &fim=self.janelas_vencidas_sem_resposta.get(&k)?;
+        let janela=self.janelas_resposta_gate.get(&k)?;
+        let onda=self.onda_intervalar.as_ref()?;let li=onda.limites(fim).ok()?;
+        if self.entrada_instrumental_usada||id!=k.0||janela.fim_resposta!=fim||
+            li.maximo>=d.teto_estrito_prazo||onda.ordem_tempos(d.observado,fim).ok()?!=OrdemProvada::Antes{return None;}
+        let (_,reg)=self.regional.as_ref()?;if !reg.pendentes().is_empty(){return None;}
+        let malha=self.ustrs.malha_regional()?;if malha.snapshot().centro(id)!=Some(voxel){return None;}
+        let (_,_,ls)=super::uint_volume_regional::sondar_semente_materna_real(malha,reg,id,li,max).ok()??;
+        let es=super::uint_volume_regional::sondar_envolventes_brotamento(malha,reg,id,&ls,li,max,true).ok()??;
+        let bs=super::uint_volume_regional::sondar_brotos_conexos_reais(malha,reg,id,&es,li,max).ok()??;
+        let xs=super::uint_volume_regional::sondar_retiradas_superficiais_reais(malha,id,&bs,max).ok()?;
+        let caixa=crate::espaco::influencia::Caixa::ponto(voxel).expandir(6_000_000).ok()?;
+        let mut out=vec![];
+        for (c,eixo,_) in xs{
+            let &(_,face,raiz,doador)=bs.iter().find(|x|x.0==c)?;
+            let forma=BrotoRetiradaSuperficial::nova(voxel,4_000_000,c,500_000,raiz,face,doador,eixo)?;
+            let b=RegistroBrotamentoMaterial::novo(id,broto,BrotoDependenteCandidato::novo(forma,fim)?);
+            // Apenas crivo de geometria local da proposta. Não autoriza
+            // o relógio do novo broto: todas as camadas e efeitos
+            // precedentes de todos os brotos ainda devem ser ordenados.
+            for (_,r,_) in self.brotos_em_curso.iter(){
+                if r.envolvente()?.distancia_minima_pm(caixa)==0{return None;}
+            }
+            let x=b.consultar(onda.relogios_para_prova(),fim,raiz,malha.material_local(raiz).ok()?).ok()?;
+            if !matches!(x,ConsultaBrotamentoMaterial::Definida{broto:None,..}){continue;}
+            out.push(b);
+        }
+        Some(out)
+    }
+
     #[cfg(feature="certificacao-numerica")]
     fn brotamento_primeira(&self)->Option<&super::ustr_volume_uint::RegistroBrotamentoMaterial>{self.brotos_em_curso.get(self.primeiro_broto?)}
     #[cfg(feature="certificacao-numerica")]
@@ -5446,6 +5485,14 @@ mod tests{
                                                     if let Some((k,q))=motor.vencer_demanda_distinta_durante_broto(){
                                                         assert_eq!(motor.janelas_vencidas_sem_resposta.len(),n+1);assert_eq!(motor.demandas_nascimento_pendentes.get(&k).unwrap().len(),q);assert!(motor.avancar_brotamento_sem_interacao().is_none());
                                                         println!("S509 demanda distinta efetivamente registrada, não suprimida");
+                                                        if std::env::var_os("V21_GEOMETRIA_DEMANDA_DISTINTA").is_some(){
+                                                            let camada=motor.brotamento_camada();let n=motor.brotos_em_curso.quantidade();let t=motor.ultimo_intervalar;
+                                                            if let Some(ps)=motor.preparar_brotamento_demanda_distinta(1,300000){
+                                                                let separacao=ps.iter().filter_map(|b|b.envolvente()).map(|c|motor.brotamento_primeira().unwrap().envolvente().unwrap().distancia_minima_pm(c)).min();
+                                                                println!("S511 geometrias candidatas da segunda mãe: {}; separação mínima entre envelopes pm={separacao:?}; camada primeira={}; nenhuma publicação",ps.len(),camada+1);
+                                                            }else{println!("S511 geometria demanda distinta indeterminada; demanda mantida");}
+                                                            assert_eq!(motor.brotamento_camada(),camada);assert_eq!(motor.brotos_em_curso.quantidade(),n);assert_eq!(motor.ultimo_intervalar,t);assert_eq!(motor.uints.quantidade(),0);assert!(motor.demandas_nascimento_pendentes.contains_key(&k));
+                                                        }
                                                     }else{
                                                         assert_eq!(motor.janelas_vencidas_sem_resposta.len(),n);println!("S509 fronteira distinta ainda não decidível; nenhuma procura omitida");
                                                     }
