@@ -4850,9 +4850,10 @@ mod tests{
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
                                 if std::env::var_os("V21_VOLUME_JANELA_REAL").is_some(){
-                                    let v=motor.consultar_volume_primeira_janela(4096,10000);
+                                    let orcamento=std::env::var("V21_VOLUME_JANELA_CAIXAS").ok().map(|x|x.parse::<u64>().expect("orçamento inteiro de caixas")).unwrap_or(4096);
+                                    let v=motor.consultar_volume_primeira_janela(orcamento,10000);
                                     if v.is_none(){println!("S417 consulta de volume não determinada no estado real; nenhuma permissão de nascer");}
-                                    if let Some(v)=v{assert!(v.caixas<=4096);if v.exato{assert!(v.menor_pendente.is_none_or(|p|v.mais_proximos.first().is_some_and(|x|x.distancia2_pm<p)));}}
+                                    if let Some(v)=v{assert!(v.caixas<=orcamento);if v.exato{assert!(v.menor_pendente.is_none_or(|p|v.mais_proximos.first().is_some_and(|x|x.distancia2_pm<p)));}}
                                     assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
                                 }
                             }
