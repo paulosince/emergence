@@ -4973,6 +4973,27 @@ mod tests{
                             println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                if std::env::var_os("V21_VARREDURA_NASCIMENTO").is_some(){
+                                    // S442: controle observacional na matéria real,
+                                    // não escolher o centro da futura Uint. Usar a
+                                    // testemunha livre do ensaio anterior S436 para
+                                    // sondar a mesma vizinhança com corpo de 1µm.
+                                    let malha=motor.ustrs.malha_regional().unwrap();
+                                    let reg=&motor.regional.as_ref().unwrap().1;
+                                    let li=motor.onda_intervalar.as_ref().unwrap().limites(fim).unwrap();
+                                    let w=crate::Voxel::novo(-5542316019,5840681732,-106866447);
+                                    let ps=[w,w.deslocar(1_000_000,0,0).unwrap(),w.deslocar(500_000,500_000,0).unwrap(),w.deslocar(0,500_000,500_000).unwrap()];
+                                    let res=super::super::uint_volume_regional::varredura_mista_estavel_primeira(malha,reg,ps,500_000,1000,10000).unwrap().expect("S442 matéria estável");
+                                    assert!(res.0);
+                                    // Outra curva INSTRUMENTAL sai e retorna à
+                                    // mesma testemunha passando pelo soma. Não
+                                    // fabricar incidência nem executar essa rota.
+                                    let o=malha.snapshot().centro(k.0).unwrap();
+                                    let neg=super::super::uint_volume_regional::varredura_mista_estavel_primeira(malha,reg,[w,o,o,w],500_000,1000,10000).unwrap();
+                                    assert!(neg.is_none_or(|x|!x.0));
+                                    assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                    println!("S442 varredura mista real de uma sonda de 1µm: {res:?}; curva que passa pelo soma não liberada {neg:?}; sem nascimento");
+                                }
                                 if std::env::var_os("V21_CONCORRENCIA_NASCIMENTO").is_some(){
                                     let x=motor.observar_concorrencia_nascimento().expect("S437 inventário de todos concorrentes");
                                     assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);

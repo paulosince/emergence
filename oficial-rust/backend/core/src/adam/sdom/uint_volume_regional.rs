@@ -78,6 +78,11 @@ pub(super) fn guardar_trecho_contra_uints(t:TrechoUpro,uints:&[super::uint_mater
 }
 pub(super) fn volume_upros_raio(m:&MaterialUprosCandidato,p:Voxel,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
     validar_raio(r)?;
+    volume_upros_esfera_auxiliar(m,p,r,max)
+}
+#[cfg_attr(not(feature="certificacao-numerica"),allow(dead_code))]
+fn volume_upros_esfera_auxiliar(m:&MaterialUprosCandidato,p:Voxel,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+    if r<=0||r>2*R{return Err(ErroVolumeRegional::Capacidade);}
     let c=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
     let mut pendente=None;
     for t in m.candidatos(c).map_err(ErroVolumeRegional::Upro)?{
@@ -197,6 +202,10 @@ impl<'a> CacheUprosJanela<'a>{
     pub(super) fn contagens(&self)->(usize,usize){(self.totais,self.pecas.len())}
     pub(super) fn consultar_raio(&self,p:Voxel,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
         validar_raio(r)?;
+        self.consultar_esfera_auxiliar(p,r,max)
+    }
+    fn consultar_esfera_auxiliar(&self,p:Voxel,r:i64,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+        if r<=0||r>2*R{return Err(ErroVolumeRegional::Capacidade);}
         let c=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
         let(a,b,l,h)=(c.min(),c.max(),self.caixa.min(),self.caixa.max());
         if a.x<l.x||a.y<l.y||a.z<l.z||b.x>h.x||b.y>h.y||b.z>h.z{return Err(ErroVolumeRegional::Capacidade);}
@@ -224,6 +233,52 @@ impl<'a> CacheUprosJanela<'a>{
         Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
     }
     pub(super) fn consultar(&self,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{self.consultar_raio(p,R,max)}
+}
+
+/// S442: consulta estática independente de varredura contra
+/// TODA matéria Ustr/Upro de mapas explicitamente fornecidos.
+/// Sem Uint existente nesta modalidade; não usar em universo
+/// arbitrário sem consultar outros corpos.
+#[cfg(feature="certificacao-numerica")]
+fn varredura_ustr_upro_estatica(mapa:&super::ustr_mapa_formas::MapaFormasCandidato,
+    upro:&MaterialUprosCandidato,ps:[Voxel;4],r:u64,caixas:u64,max:u64)->Result<(bool,u64),ErroVolumeRegional>{
+    use super::ustr_volume_uint::{varrer_bezier_com,consultar_esfera_auxiliar};
+    varrer_bezier_com(ps,r,caixas,max,|c,r,max|{
+        let a=consultar_esfera_auxiliar(mapa,c,r,max).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))?;
+        if a!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
+        Ok(volume_upros_esfera_auxiliar(upro,c,r as i64,max)?==VolumeUpro::LivreQuantoUpros)
+    },|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))
+}
+/// S442: varredura de corpo candidato na malha/snapshot real.
+/// Toda a envolvente dos corpos EFETIVOS deve
+/// permanecer estável durante o intervalo. Usa índice regional,
+/// cache de peças materiais no instante de leitura e raios
+/// auxiliares só como superconjuntos. Válida apenas ANTES de
+/// qualquer Uint publicada e sem deformação Ustr concorrente;
+/// essas duas guardas pertencem ao motor chamador.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn varredura_mista_estavel_primeira(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    ps:[Voxel;4],r:u64,li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,caixas:u64,max:u64)
+    ->Result<Option<(bool,u64)>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::{varrer_bezier_com,consultar_esfera_auxiliar};
+    if li.minimo>li.maximo{return Err(ErroVolumeRegional::Capacidade);}
+    let a=Voxel::novo(ps.iter().map(|p|p.x).min().unwrap(),ps.iter().map(|p|p.y).min().unwrap(),ps.iter().map(|p|p.z).min().unwrap());
+    let b=Voxel::novo(ps.iter().map(|p|p.x).max().unwrap(),ps.iter().map(|p|p.y).max().unwrap(),ps.iter().map(|p|p.z).max().unwrap());
+    if r==0||r>R as u64{return Err(ErroVolumeRegional::Capacidade);}
+    let dominio=Caixa::nova(a,b).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let corpo=dominio.expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let c=dominio.expandir((2*R) as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    if !reg.material_estavel_em_caixa(corpo,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+    let fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+        .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
+    let out=varrer_bezier_com(ps,r,caixas,max,|c,r,max|{
+        let a=consultar_esfera_auxiliar(&mapa,c,r,max).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))?;
+        if a!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
+        Ok(cache.consultar_esfera_auxiliar(c,r as i64,max)?==VolumeUpro::LivreQuantoUpros)
+    },|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))?;
+    Ok(Some(out))
 }
 
 /// S407: após selecionar uma soma livre no instante de
@@ -284,6 +339,22 @@ mod tests{
         assert_eq!(volume_upros(&m,Voxel::novo(0,7_900_001,0),100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
         assert_eq!(volume_upros(&m,p,0).unwrap(),VolumeUpro::Indeterminado{segmento:1});
         println!("S210 esfera Uint não ocupa volume da Upro; indeterminação não libera nascimento");
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s442_varredura_contra_ustr_e_upro_sem_confundir_extremos(){
+        let ustr=super::super::ustr_mapa_formas::MapaFormasCandidato::novo(vec![],25_000_000,1024).unwrap();
+        let mut upro=MaterialUprosCandidato::novo(25_000_000,1000).unwrap();
+        let tr=TrechoUpro::novo(Voxel::novo(-1_000_000,0,0),Voxel::novo(1_000_000,0,0),Espessura::inicial()).unwrap();
+        upro.inserir_confirmado(SegmentoMaterial{id:1,upro:2,ramo:0,trecho:tr},100_000).unwrap();
+        let a=Voxel::novo(0,-2_000_000,0);let b=Voxel::novo(0,2_000_000,0);
+        for p in [a,b]{assert_eq!(volume_upros_raio(&upro,p,500_000,512).unwrap(),VolumeUpro::LivreQuantoUpros);}
+        assert!(!varredura_ustr_upro_estatica(&ustr,&upro,[a,a,b,b],500_000,512,512).unwrap().0);
+        let ps=[Voxel::novo(4_000_000,-2_000_000,0),Voxel::novo(5_000_000,-1_000_000,0),
+                Voxel::novo(5_000_000,1_000_000,0),Voxel::novo(4_000_000,2_000_000,0)];
+        assert!(varredura_ustr_upro_estatica(&ustr,&upro,ps,500_000,512,512).unwrap().0);
+        assert!(!varredura_ustr_upro_estatica(&ustr,&upro,ps,500_000,0,512).unwrap().0);
+        println!("S442 varredura combinada recusa cruzar Upro mesmo com extremos livres e sem Ustr; outra curva livre");
     }
     #[test]
     fn s440_volume_de_upro_contra_raio_variavel(){

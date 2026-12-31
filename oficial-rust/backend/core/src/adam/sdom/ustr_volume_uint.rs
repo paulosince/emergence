@@ -215,7 +215,7 @@ pub(crate) fn consultar_volume_uint_raio(mapa:&MapaFormasCandidato,centro:Voxel,
 }
 // S441: esfera auxiliar só para PROVA de disjunção de corpos
 // menores; o raio de uma Uint efetiva continua limitado a RU.
-fn consultar_esfera_auxiliar(mapa:&MapaFormasCandidato,centro:Voxel,raio_pm:u64,max:u64)->Result<VolumeCandidato,ErroVolume>{
+pub(super) fn consultar_esfera_auxiliar(mapa:&MapaFormasCandidato,centro:Voxel,raio_pm:u64,max:u64)->Result<VolumeCandidato,ErroVolume>{
     let ru=i128::from(raio_pm);
     if ru==0||ru>2*RU{return Err(ErroVolume::Limite);}
     let mut pendentes=vec![];
@@ -281,7 +281,19 @@ fn dividir_bezier_diadico(p:[[i128;3];4])->([[i128;3];4],[[i128;3];4]){
 #[cfg(feature="certificacao-numerica")]
 pub(crate) fn varredura_uint_subdividida(mapa:&MapaFormasCandidato,controles:[Voxel;4],raio_max:u64,max_caixas:u64,max_material:u64)
     ->Result<(bool,u64),ErroVolume>{
-    if raio_max==0||i128::from(raio_max)>RU{return Err(ErroVolume::Limite);}
+    varrer_bezier_com(controles,raio_max,max_caixas,max_material,|c,r,m|{
+        Ok(consultar_esfera_auxiliar(mapa,c,r,m)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas)
+    },|e|e)
+}
+/// S442: mesmo algoritmo de envolventes, mas o crivo da
+/// esfera auxiliar pode exigir TODAS as classes de matéria
+/// relevantes. Nenhuma classe pode ser omitida por equivalência
+/// presumida. O chamador comprova estabilidade no intervalo.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn varrer_bezier_com<E,F,G>(controles:[Voxel;4],raio_max:u64,max_caixas:u64,max_material:u64,
+    mut crivo:F,erro:G)->Result<(bool,u64),E>
+where F:FnMut(Voxel,u64,u64)->Result<bool,E>,G:Fn(ErroVolume)->E{
+    if raio_max==0||i128::from(raio_max)>RU{return Err(erro(ErroVolume::Limite));}
     let mut fila=vec![(controles.map(coords),1i128,0u8)];
     let mut n=0;
     while let Some((p,den,depth))=fila.pop(){
@@ -289,14 +301,14 @@ pub(crate) fn varredura_uint_subdividida(mapa:&MapaFormasCandidato,controles:[Vo
         let a=std::array::from_fn::<_,3,_>(|i|p.iter().map(|p|p[i]).min().unwrap().div_euclid(den));
         let b=std::array::from_fn::<_,3,_>(|i|{let x=p.iter().map(|p|p[i]).max().unwrap();x.div_euclid(den)+(if x.rem_euclid(den)>0{1}else{0})});
         let mid=std::array::from_fn::<_,3,_>(|i|a[i]+(b[i]-a[i])/2);
-        let c=Voxel::novo(i64::try_from(mid[0]).map_err(|_|ErroVolume::Limite)?,i64::try_from(mid[1]).map_err(|_|ErroVolume::Limite)?,i64::try_from(mid[2]).map_err(|_|ErroVolume::Limite)?);
+        let c=Voxel::novo(i64::try_from(mid[0]).map_err(|_|erro(ErroVolume::Limite))?,i64::try_from(mid[1]).map_err(|_|erro(ErroVolume::Limite))?,i64::try_from(mid[2]).map_err(|_|erro(ErroVolume::Limite))?);
         let d=std::array::from_fn::<_,3,_>(|i|(mid[i]-a[i]).max(b[i]-mid[i]));
         let margem=2*RU-i128::from(raio_max);
         if d.iter().all(|&x|x<=margem){
             let d2=dot(d,d);
             if let Some((_,sup))=crate::medidas::raiz_limites_escalada(d2 as u128,0){
                 if let Some(r)=u128::from(raio_max).checked_add(sup){
-                    if r<=(2*RU) as u128&&consultar_esfera_auxiliar(mapa,c,r as u64,max_material)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas{continue;}
+                    if r<=(2*RU) as u128&&crivo(c,r as u64,max_material)?{continue;}
                 }
             }
         }
