@@ -741,6 +741,7 @@ struct PlanoPrefixoTerminalGate{
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
+    utrd_amostras:Option<u64>,
     #[cfg(feature="certificacao-numerica")] tateamento_automatico:bool,
     cpro:Option<EstadoCproCandidato>,
     aproximacao:Option<PlanoAproximacaoVaziaCandidato>,
@@ -2080,7 +2081,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotamento_primeira:None,#[cfg(feature="certificacao-numerica")] brotamento_camada:0,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,utrd_amostras:None,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotamento_primeira:None,#[cfg(feature="certificacao-numerica")] brotamento_camada:0,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -3400,8 +3401,9 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
         if self.cpro.is_some(){return Err(ErroMotor::CproSemRaiz);}
+        let amostras=u64::try_from(lote.n_amostras).map_err(|_|ErroMotor::LoteUtrdInvalido)?;
         self.agenda.agendar_lote(lote.tomar_emissoes().into_iter().map(|e|(e.instante(),EventoMotor::Utrd(e))).collect()).map_err(ErroMotor::Agenda)?;
-        self.utrd_instalada=true;Ok(())
+        self.utrd_instalada=true;self.utrd_amostras=Some(amostras);Ok(())
     }
     /// S143: entrada com raiz física conhecida pela identidade da Utrd.
     /// Cada emissão entra uma única vez, na sua raiz local à cabeça.
@@ -3412,12 +3414,13 @@ impl<'a> MotorCandidato<'a>{
     pub fn entrada_utrd_com_raizes(&mut self,lote:LoteUtrdCertificado,catalogo:&CatalogoRaizesCandidato)->Result<(),ErroMotor>{
         if self.bloqueado{return Err(ErroMotor::Bloqueado);}
         if self.utrd_instalada{return Err(ErroMotor::UtrdJaInstalada);}
+        let amostras=u64::try_from(lote.n_amostras).map_err(|_|ErroMotor::LoteUtrdInvalido)?;
         let eventos=lote.tomar_emissoes().into_iter().map(|e|{
             let localizado=catalogo.localizar(e).map_err(ErroMotor::OrigemFisica)?;
             Ok((e.instante(),EventoMotor::UtrdNaRaiz(localizado)))
         }).collect::<Result<Vec<_>,ErroMotor>>()?;
         self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
-        self.utrd_instalada=true;Ok(())
+        self.utrd_instalada=true;self.utrd_amostras=Some(amostras);Ok(())
     }
     /// S163: caminho de EXECUÇÃO provisória, separado da referência
     /// certificada. Uma sessão de estímulo fixo, blocos contíguos
@@ -3446,7 +3449,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
-        self.fontes_sessao_fechada=Some(origens);self.utrd_instalada=true;Ok(())
+        self.fontes_sessao_fechada=Some(origens);self.utrd_instalada=true;self.utrd_amostras=Some(prox);Ok(())
     }
     /// APENAS bancada: a origem/destino de incidência não é deduzida
     /// da agenda nem do território. A versão oficial deve entregar
@@ -6143,7 +6146,7 @@ mod checkpoint_gate{
 }
 
 #[cfg(feature="certificacao-numerica")]
-mod checkpoint_motor_composto{
+pub(crate) mod checkpoint_motor_composto{
     use super::*;
     use super::super::{ustr_encaminhamento::{LeitorSinal,codificar_sinal},ustr_onda_trilhos::OndaDependenteCandidata,
         ustr_morfologia::{FormaUstr,Extremidade},ustr_dispersao::RequisicaoDispersao,ril_configuracao::ConfiguracaoRilCandidata,ril_campo::EscalasRil,
@@ -6258,10 +6261,10 @@ mod checkpoint_motor_composto{
         /// sem codec, em vez de apagar material/eventos ao salvar.
         pub(crate) fn checkpoint_motor(&self,cfg:[u8;32],max:usize,max_n:u64)->Option<Vec<u8>>{
             if self.aproximacao.is_some(){return None;} // contrato legado não utilizado em V21
-            let mut b=b"V21MOT03".to_vec();b.extend(cfg);t(&mut b,self.instante());
+            let mut b=b"V21MOT04".to_vec();b.extend(cfg);t(&mut b,self.instante());
             for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
             b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
-            n(&mut b,self.proxima_base);
+            n(&mut b,self.proxima_base);opt(&mut b,self.utrd_amostras,|b,x|{n(b,x);Some(())})?;
             blob(&mut b,&self.agenda.checkpoint(max,max_n,|e|Ok(checkpoint_eventos::codificar(*e))).ok()?,max)?;
             blob(&mut b,&self.ustrs.checkpoint(cfg,max)?,max)?;blob(&mut b,&self.uints.checkpoint(self.instante(),max)?,max)?;
             let max_u=usize::try_from(max_n).ok()?;
@@ -6302,11 +6305,12 @@ mod checkpoint_motor_composto{
         /// entregar após todas as partes se validarem.
         pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
             perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MOT03"||l.ler(32)?!=cfg{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MOT04"||l.ler(32)?!=cfg{return None;}
             let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
             m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
             m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
-            m.proxima_base=l.u64()?;
+            m.proxima_base=l.u64()?;m.utrd_amostras=go(&mut l,|l|l.u64())?;
+            if m.utrd_instalada!=m.utrd_amostras.is_some(){return None;}
             m.agenda=Agenda::restaurar(gb(&mut l,max)?,max,max_n,|z|checkpoint_eventos::decodificar(z,c.raizes()).ok_or(ErroCheckpointAgenda::Evento)).ok()?;
             if m.instante()!=agora{return None;}
             m.ustrs.restaurar_checkpoint(gb(&mut l,max)?,cfg,max,max_n,max_n)?;
@@ -6352,6 +6356,72 @@ mod checkpoint_motor_composto{
             if let Some(b)=&m.brotamento_primeira{let t=b.camada(m.brotamento_camada)?;if !m.ultimo_lote_intervalar.contains(&t){return None;}m.onda_intervalar.as_ref()?.limites(t).ok()?;}
             if m.checkpoint_motor(cfg,max,max_n)?.as_slice()!=d{return None;}Some(m)
         }
+    }
+    /// S501: envelope da sessão; liga a identidade experimental
+    /// e os insumos imutáveis ao estado da cóclea E do Sdom.
+    /// Três horas reais são limite operacional de cada trecho,
+    /// jamais uma duração da física do Sdom.
+    #[derive(Clone,Copy,Debug,PartialEq,Eq)]
+    pub(crate) struct IdentidadeSessao{
+        pub rodada:[u8;16],pub versao:[u8;20],pub cfg:[u8;32],pub estimulo:[u8;32],
+        pub trecho:u64,pub anterior:[u8;32],
+    }
+    impl IdentidadeSessao{
+        pub(crate) fn seguinte(self,sha_validado:[u8;32])->Option<Self>{
+            if sha_validado==[0;32]{return None;}
+            Some(Self{trecho:self.trecho.checked_add(1)?,anterior:sha_validado,..self})
+        }
+        fn valida(self)->bool{self.rodada!=[0;16]&&self.versao!=[0;20]&&self.cfg!=[0;32]&&self.estimulo!=[0;32]&&(self.trecho==0)==(self.anterior==[0;32])}
+    }
+    pub(crate) const LIMITE_TRECHO_REAL:std::time::Duration=std::time::Duration::from_secs(3*3600);
+    pub(crate) fn solicitar_pausa_trecho(decorrido:std::time::Duration)->bool{decorrido>=LIMITE_TRECHO_REAL}
+    fn put_sessao(b:&mut Vec<u8>,i:IdentidadeSessao){b.extend(i.rodada);b.extend(i.versao);b.extend(i.cfg);b.extend(i.estimulo);n(b,i.trecho);b.extend(i.anterior);}
+    fn get_sessao(l:&mut LeitorSinal<'_>)->Option<IdentidadeSessao>{Some(IdentidadeSessao{rodada:l.ler(16)?.try_into().ok()?,versao:l.ler(20)?.try_into().ok()?,cfg:l.ler(32)?.try_into().ok()?,estimulo:l.ler(32)?.try_into().ok()?,trecho:l.u64()?,anterior:l.ler(32)?.try_into().ok()?})}
+    use crate::adam::transducao::{transdutor_candidato::TransdutorAuditivoCandidato,hardware_v18::{HardwareAuditivoV18,HardwareBordaV18}};
+    impl<'a> MotorCandidato<'a>{
+        pub(crate) fn checkpoint_sessao(&self,tr:&TransdutorAuditivoCandidato,i:IdentidadeSessao,max:usize,max_n:u64)->Option<Vec<u8>>{
+            if !i.valida()||self.utrd_amostras!=Some(tr.cursor_checkpoint())||!self.utrd_instalada{return None;}
+            let mut b=b"V21SES01".to_vec();put_sessao(&mut b,i);n(&mut b,LIMITE_TRECHO_REAL.as_secs());n(&mut b,tr.cursor_checkpoint());t(&mut b,self.instante());
+            blob(&mut b,&tr.checkpoint(max)?,max)?;blob(&mut b,&self.checkpoint_motor(i.cfg,max,max_n)?,max)?;Some(b)
+        }
+        pub(crate) fn restaurar_sessao(d:&[u8],esperado:IdentidadeSessao,hw:HardwareAuditivoV18,bd:HardwareBordaV18,
+            ustr:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,
+            plano:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<(TransdutorAuditivoCandidato,Self)>{
+            if d.len()>max||!esperado.valida(){return None;}let mut l=LeitorSinal::novo(d);
+            if l.ler(8)?!=b"V21SES01"||get_sessao(&mut l)?!=esperado||l.u64()?!=LIMITE_TRECHO_REAL.as_secs(){return None;}
+            let cursor=l.u64()?;let agora=l.instante()?;let tr=TransdutorAuditivoCandidato::restaurar_checkpoint(hw,bd,gb(&mut l,max)?,max)?;
+            let m=Self::restaurar_motor(gb(&mut l,max)?,esperado.cfg,ustr,c,esc,perfis,plano,max,max_n,max_caixas)?;
+            if !l.fim()||tr.cursor_checkpoint()!=cursor||m.utrd_amostras!=Some(cursor)||m.instante()!=agora{return None;}
+            Some((tr,m))
+        }
+    }
+    #[test]
+    fn s501_checkpoint_sessao(){
+        if std::env::var_os("V21_CHECKPOINT_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::RegraTempo};
+        let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();
+        let c=super::super::ril_configuracao::carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let cfg=[0x51;32];let id=IdentidadeSessao{rodada:[1;16],versao:[2;20],cfg,estimulo:[3;32],trecho:0,anterior:[0;32]};
+        assert!(!solicitar_pausa_trecho(std::time::Duration::from_secs(10799)));assert!(solicitar_pausa_trecho(std::time::Duration::from_secs(10800)));assert_eq!(id.seguinte([9;32]).unwrap().trecho,1);assert!(id.seguinte([0;32]).is_none());
+        let max=64<<20;let max_n=100000;
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap(),RegraTempo::TetoGeometricoDiretoFs);let ustr=ProcessadorUstrCandidato::novo_regional(p);
+        let produzir=std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir";
+        let (tr,mut m)=if produzir{
+            let mut tr=TransdutorAuditivoCandidato::novo_relogio_amostral(hw,bd).unwrap();
+            let p:[Vec<f64>;2]=std::array::from_fn(|ear|(0..512).map(|i|((i+ear*17)%97)as f64*0.01-0.48).collect());
+            let mut lote=tr.processar(&p,&p,500000).unwrap();assert!(lote.emissoes.len()>20);
+            // Coorte instrumental fixa antes de qualquer dinâmica:
+            // não é uma rodada oficial nem seleção de representação.
+            lote.emissoes.truncate(20);
+            let mut m=MotorCandidato::novo(ustr,EstadoUintsCandidato::novo_regional()).unwrap();m.entrada_utrd_execucao(vec![lote],c.raizes()).unwrap();
+            let l=m.proximo().unwrap().unwrap();assert!(!l.utrd_execucao.is_empty());
+            let x=m.checkpoint_sessao(&tr,id,max,max_n).unwrap();std::fs::write(dir.join("agenda.bin"),&x).unwrap();(tr,m)
+        }else{let x=std::fs::read(dir.join("agenda.bin")).unwrap();MotorCandidato::restaurar_sessao(&x,id,hw,bd,ustr,&c,&esc,None,None,max,max_n,100000).unwrap()};
+        let mut trace=String::new();let mut qtd=0;while let Some(l)=m.proximo().unwrap(){qtd+=l.utrd_execucao.len();trace.push_str(&format!("{:?} {:?}\n",l.instante,l.utrd_execucao));}
+        assert!(qtd>0);let mut x=trace.into_bytes();x.extend(m.checkpoint_sessao(&tr,id,max,max_n).unwrap());
+        if produzir{std::fs::write(dir.join("continuo.bin"),x).unwrap();println!("S501 referência sessão, cursor e eventos");}
+        else{assert_eq!(x,std::fs::read(dir.join("continuo.bin")).unwrap());println!("S501 sessão retomada em VM separada, cursor e efeitos iguais; pausa operacional 3h");}
     }
     #[test]
     fn s496_checkpoint_motor_composto(){

@@ -291,3 +291,5 @@ mod checkpoint_transdutor{
         println!("S471 checkpoint acústico bilateral: hardware e estado íntegros");
     }
 }
+
+impl TransdutorAuditivoCandidato{pub(crate) fn cursor_checkpoint(&self)->u64{self.proxima_amostra}}
