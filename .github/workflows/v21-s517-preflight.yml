@@ -1,0 +1,15 @@
+name: V21 S517 orçamento de checkpoints
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['oficial-rust/checkpoint/preflight.py','.github/workflows/v21-s517-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 oficial-rust/checkpoint/preflight.py --controle
