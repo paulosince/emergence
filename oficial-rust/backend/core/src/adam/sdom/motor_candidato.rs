@@ -1788,6 +1788,11 @@ impl<'a> MotorCandidato<'a>{
         println!("S502 janela repetida resolvida na mesma constituição {:?}, broto={broto}, grupos={n}, limites={li:?}; sem SPI e sem novo broto",k);
         Some((k,fim))
     }
+    #[cfg(feature="certificacao-numerica")]
+    fn processar_trilhos_durante_broto(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        if self.brotamento_primeira.is_none(){return Err(ErroMotor::FronteiraProcuraPendente);}
+        self.processar_lote_intervalar_impl(true,true,true)
+    }
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
@@ -2914,7 +2919,7 @@ impl<'a> MotorCandidato<'a>{
     /// Se qualquer terminal surgir, preservar e parar: dispersão
     /// extrarrede e matéria móvel precisam de prova própria.
     pub(super) fn processar_lote_intervalar(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
-        self.processar_lote_intervalar_impl(false,false)
+        self.processar_lote_intervalar_impl(false,false,false)
     }
     /// S390: retirar da fila os pedidos de terminais cuja
     /// partida já foi inibida, sob horizonte material/exato
@@ -2961,11 +2966,11 @@ impl<'a> MotorCandidato<'a>{
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if matches!(o.proximo().map_err(ErroMotor::OndaIntervalar)?,ProximoDependente::Refinar(_)){
             if o.prefixo_chaves_separadas(p,true).map_err(ErroMotor::OndaIntervalar)?.is_some(){
-                return self.processar_lote_intervalar_impl(true,true);
+                return self.processar_lote_intervalar_impl(true,true,false);
             }
-            return self.processar_lote_intervalar_impl(true,false);
+            return self.processar_lote_intervalar_impl(true,false,false);
         }
-        self.processar_lote_intervalar_impl(false,false)
+        self.processar_lote_intervalar_impl(false,false,false)
     }
     /// S362: prefixo dos trilhos com pedidos extracelulares preservados.
     /// Sem Uint, nenhum pedido pode afetar uma estação pela dispersão
@@ -2986,7 +2991,7 @@ impl<'a> MotorCandidato<'a>{
             }}
         }
         if self.registros_estacao.values().next().is_some(){return Err(ErroMotor::DispersaoPendente);}
-        self.processar_lote_intervalar_impl(true,false)
+        self.processar_lote_intervalar_impl(true,false,false)
     }
     /// S364: consulta causal sem publicação de um possível grupo
     /// interorigem antes de escolher a ordem global irrelevante.
@@ -3094,13 +3099,13 @@ impl<'a> MotorCandidato<'a>{
                 }
                 if duplicatas>0{println!("S366 {duplicatas} visitas redundantes com precedência já provada");}
                 println!("S365 componente demonstrado inelegível: {} efeitos, teto={:?}",l.len(),teto);
-                return self.processar_lote_intervalar_impl(true,true);
+                return self.processar_lote_intervalar_impl(true,true,false);
             }
         }
-        self.processar_lote_intervalar_impl(true,false)
+        self.processar_lote_intervalar_impl(true,false,false)
     }
-    fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
-        #[cfg(feature="certificacao-numerica")] if self.brotamento_primeira.is_some(){return Err(ErroMotor::FronteiraProcuraPendente);}
+    fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool,prova_broto:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
+        #[cfg(feature="certificacao-numerica")] if self.brotamento_primeira.is_some()&&!prova_broto{return Err(ErroMotor::FronteiraProcuraPendente);}
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
         #[cfg(feature="certificacao-numerica")]
@@ -3147,6 +3152,24 @@ impl<'a> MotorCandidato<'a>{
             ProximoDependente::Refinar(_)=>return Err(ErroMotor::RefinoIntervalarPendente),
             ProximoDependente::LoteProvado(l)=>(l,false),
         }};
+        #[cfg(feature="certificacao-numerica")]
+        if prova_broto{
+            // S507: exclusivamente efeitos de trilho cuja
+            // precedência já foi certificada até a matéria
+            // efetivamente publicada. Nunca emitir por uma
+            // ponta autorizada usando a geometria antiga.
+            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+            let b=self.brotamento_primeira.as_ref().ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            let t=b.camada(self.brotamento_camada).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            let gate=self.gate_ril.as_ref().ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            for e in &lote{
+                if !matches!(o.ordem_tempos(e.tempo,t).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Err(ErroMotor::FronteiraProcuraPendente);}
+                match e.efeito.efeito{
+                    EfeitoOnda::Soma(_)=>{}, // trilhos preservados, centro do soma permanece
+                    EfeitoOnda::Ponta(p)=>{if gate.autoriza(p.ustr,e.efeito.sinal)?{return Err(ErroMotor::FronteiraProcuraPendente);}}
+                }
+            }
+        }
         let mut max=None;
         for e in &lote{
             let t=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
@@ -3172,7 +3195,7 @@ impl<'a> MotorCandidato<'a>{
             let mut bloqueios=vec![];
             let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
             for (&k,&sim) in &g.decisoes{
-                if !sim{continue;}
+                if !sim||self.janelas_vencidas_sem_resposta.contains_key(&k){continue;}
                 let j=self.janelas_resposta_gate.get(&k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
                 let li=o.limites(j.fim_resposta).map_err(ErroMotor::OndaIntervalar)?;
                 if li.minimo<=max&&lote.iter().any(|e|o.ordem_tempos(e.tempo,j.fim_resposta).map_or(true,|ord|ord!=crate::adam::pcrt::intervalo_causal::OrdemProvada::Antes)){bloqueios.push((k,j.fim_resposta,li));}
@@ -5346,6 +5369,19 @@ mod tests{
                                                 let (u,s,g,estritas)=motor.auditar_proxima_procura_durante_broto().expect("S506 próxima janela ainda preservada");
                                                 println!("S506 avanço da constituição: camadas={}, repetidas={}, prefixos={}, próxima demanda ustr={} sinal={:?} grupos={} estritas={} zero Uint",motor.brotamento_camada+1,repetidas,prefixos,u,s,g,estritas);
                                                 assert!(motor.brotamento_camada+1>15);assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.repeticoes_brotamento.len(),repetidas);
+                                                if std::env::var_os("V21_TRILHOS_DURANTE_BROTO").is_some(){
+                                                    let camada=motor.brotamento_camada;let(n,_)=motor.compactar_terminais_gate().unwrap();let mut lotes=0;let mut marcas=0;let mut terminais=0;
+                                                    for _ in 0..1024{
+                                                        match motor.processar_trilhos_durante_broto(){
+                                                            Ok(Some(l))=>{lotes+=1;marcas+=l.marcas.len();terminais+=l.terminais_inibidos_ril.len();assert!(l.terminais.is_empty());},
+                                                            Ok(None)|Err(ErroMotor::FronteiraProcuraPendente)|Err(ErroMotor::RefinoIntervalarPendente)=>break,
+                                                            Err(e)=>panic!("S507 erro trilho: {e:?}"),
+                                                        }
+                                                    }
+                                                    assert_eq!(motor.brotamento_camada,camada);assert_eq!(motor.uints.quantidade(),0);
+                                                    println!("S507 trilhos durante formação: compactados={n}, lotes={lotes}, marcas={marcas}, terminais_inibidos={terminais}, camada preservada={}",camada+1);
+                                                }
+
                                             }
                                         }
                                     }
