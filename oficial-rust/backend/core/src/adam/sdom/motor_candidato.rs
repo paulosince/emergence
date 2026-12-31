@@ -2339,7 +2339,7 @@ mod tests{
         }
         println!("S367 equivalência no prefixo real: marcas={n}, pedidos={nt}, teto comum={:?}",teto);
         let us=mapas.values().flat_map(|m|m.keys().copied()).collect::<std::collections::BTreeSet<_>>();
-        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;let mut alvos_atingidos=0usize;let mut alvos_duas=0usize;let mut duvida_mais_cedo=None;
+        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;let mut alvos_atingidos=0usize;let mut alvos_duas=0usize;let mut duvida_mais_cedo=None;let mut elegiveis=vec![];
         for u in us{
             let centro=p.material().snapshot().centro(u).unwrap();
             let celulas=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().filter_map(|&lado|c.campo(lado).localizar(centro).unwrap()).collect::<Vec<_>>();
@@ -2364,6 +2364,7 @@ mod tests{
                             let g=projetar_grupos_de_fontes(&bruto,&gs,cel,esc).unwrap();
                             if g.iter().any(|x|!x.is_empty()){
                                 let k=m.chegou.minimo;
+                                elegiveis.push((k,u,t,cel,g.clone()));
                                 if primeiro.as_ref().is_none_or(|(a,_,_,_,_)|k<*a){primeiro=Some((k,u,t,cel,g));}
                             }
                         }
@@ -2374,6 +2375,68 @@ mod tests{
         }
         println!("S368 alcance ESTÁTICO prospectivo: centros no campo={dentro}, somas-alvo atingidos={alvos_atingidos}, alvos com duas origens={alvos_duas}, observações relevantes indeterminadas={duvidas}, dúvida mais cedo={duvida_mais_cedo:?}; menor testemunho compatível (não publicação/não sequência total)={primeiro:?}");
         let _=ambos;
+        // S369: uma relação prospectiva não é a primeira só por
+        // ter menor limite inferior. Demonstrar precedência de
+        // todas as possibilidades relevantes, e que o relógio
+        // comum/material não contém outro evento antes do teto.
+        use crate::adam::pcrt::{intervalo_causal::OrdemProvada,dispersao::DISPONIBILIDADE};
+        let Some((_,u,t,cel,g))=primeiro else{return;};
+        let li=o.limites(t).unwrap();
+        let mut empatados=0;let mut incertos=0;
+        for (_,_,a,_,_) in &elegiveis{
+            match o.ordem_tempos(t,*a).unwrap(){
+                OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>empatados+=1,
+                OrdemProvada::Indeterminada=>incertos+=1,
+                OrdemProvada::Depois=>panic!("limite inferior não basta para ordenar"),
+            }
+        }
+        let fisico=motor.proximo_instante().is_none_or(|a|a>li.maximo)&&
+            motor.regional.as_ref().is_some_and(|(_,r)|r.pendentes().is_empty()&&r.proxima_fronteira().is_none_or(|x|x>li.maximo))&&
+            motor.ustrs.quantidade_estados_ativos()==0&&motor.uints.quantidade()==0&&!motor.tem_dispersao_pendente();
+        println!("S369 candidatos constitutivos={} empatados={} ordem indeterminada={} dúvida anterior={:?}, horizonte físico={fisico}, primeiro intervalo={:?}",elegiveis.len(),empatados,incertos,duvida_mais_cedo,li);
+        if incertos!=0||empatados!=1||duvida_mais_cedo.is_some_and(|d|d<=li.maximo)||!fisico{return;}
+        // 30s garante todos os percursos possíveis antes deste
+        // prefixo, não há aproximação do tempo de chegada.
+        assert!(li.maximo<teto);
+        let centro=p.material().snapshot().centro(u).unwrap();
+        let mut ms=vec![];
+        for (&s,&(base,r)) in &entradas{
+            let Some(&d)=mapas[&r].get(&u)else{continue;};
+            let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+            let chegou=o.limites(tempo).unwrap();let dados=motor.sinais.dados(s).unwrap();
+            ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+        }
+        let GruposCorrelacionados::Provados(gs)=provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap()else{panic!("grupo deixou de ser provado");};
+        println!("S369 PRIMEIRA ELEGIBILIDADE INVARIANTE DO PREFIXO ESTÁTICO: Ustr={u} centro={centro:?} célula={cel:?} tempo={t:?} limites={li:?} relações={g:?} grupo={gs:?}");
+        for &(m,a) in &ms{if gs.iter().flatten().any(|&id|id==m.id){println!("S369 marca constitutiva {:?} tempo={:?}",m,a);}}
+        // Inventário simbólico dos pedidos de terminal que podem
+        // anteceder ou coincidir com a primeira elegibilidade.
+        // Não se descarta nenhum: separa os que certamente expiram
+        // antes de qualquer possível nascimento de receptor dos
+        // que ainda podem estar disponíveis. Não admitir Uint aqui.
+        let(mut visitas,mut visitas_incertas,mut expirados,mut vivos,mut terminais_incertos)=(0u64,0u64,0u64,0u64,0u64);
+        for (&_s,&(base,r)) in &entradas{
+            for (&id,&d) in &mapas[&r]{
+                let a=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                match o.ordem_tempos(a,t).unwrap(){
+                    OrdemProvada::Depois=>continue,
+                    OrdemProvada::Indeterminada=>visitas_incertas+=1,
+                    _=>visitas+=1,
+                }
+                for pr in p.pontas(id).unwrap(){
+                    let e=a.somar(p.trilho(pr).unwrap().duracao).unwrap();
+                    match o.ordem_tempos(e,t).unwrap(){
+                        OrdemProvada::Depois=>continue,
+                        OrdemProvada::Indeterminada=>terminais_incertos+=1,
+                        _=>{
+                            let fim=e.somar(DISPONIBILIDADE).unwrap();
+                            if matches!(o.ordem_tempos(fim,t).unwrap(),OrdemProvada::Antes){expirados+=1;}else{vivos+=1;}
+                        }
+                    }
+                }
+            }
+        }
+        println!("S369 inventário de prefixo: visitas certas={visitas} visitas cruzam limite={visitas_incertas} terminais certamente expirados={expirados} possivelmente disponíveis={vivos} cruzam limite={terminais_incertos}; nenhum pedido apagado");
     }
     /// S273: três SPPs reais, prova breve de TODOS receptores
     /// possíveis e limites superiores testemunhados no histórico.
