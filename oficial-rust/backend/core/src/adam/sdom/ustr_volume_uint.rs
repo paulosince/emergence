@@ -63,22 +63,48 @@ fn colisao_forma(f:&FormaUstr,c:Voxel)->Result<(Option<(ParteUstr,Voxel)>,bool),
         inc=true;
     }
     let w=d.map(|x|2*x);
+    let ocupa=|p:&super::ustr_morfologia::Prolongamento,v:Voxel|->Result<bool,ErroVolume>{
+        if !uint_ocupa(c,v){return Ok(false);}
+        use super::ustr_ocupacao::{classificar_frusto,classificar_frusto_livre};
+        let r=match p.extremidade{
+            Extremidade::Livre{ponta}=>classificar_frusto_livre(a,ponta,v),
+            Extremidade::ContatoCandidato{vizinho}=>classificar_frusto(a,vizinho,v,USTR_FRONTEIRA_INICIAL),
+        }.map_err(|e|ErroVolume::Forma(ErroForma::Geometria(e)))?;
+        Ok(r==OcupacaoCandidata::Dentro)
+    };
+    let mut radiais=Vec::new();
     for p in f.prolongamentos(){
         let n=eixo(a,p.extremidade);let nn=dot(n,n);
         let (num,den,h)=segmento(w,n);
         if num>4*(RU+RB)*(RU+RB)*den{continue;}
-        // Procurar célula da forma perto do ponto mais próximo do eixo
-        // (a forma interna radial inclui soma/frusto). Só se classificador
-        // confirmar ESTA identidade de prolongamento há testemunho.
+        // Mesmo testemunho axial anterior, mesmo classificador
+        // da identidade relevante, sem recalcular 13 outros frustos.
         let base=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(n[i]*h).div_euclid(2*nn));
         for v in vizinhanca(base){
-            if !uint_ocupa(c,v){continue;}
-            let (_,ps)=f.material(v,USTR_FRONTEIRA_INICIAL).map_err(ErroVolume::Forma)?;
-            if ps.iter().any(|(id,r)|*id==p.id&&*r==OcupacaoCandidata::Dentro){
-                return Ok((Some((ParteUstr::Prolongamento(p.id),v)),false));
+            if ocupa(p,v)?{return Ok((Some((ParteUstr::Prolongamento(p.id),v)),false));}
+        }
+        radiais.push((p,base));inc=true;
+    }
+    // S436: NOVA procura só após a anterior não ter decidido
+    // colisão, preservando as testemunhas anteriores da mesma forma.
+    // O ponto aproximado é apenas uma sonda; ambos classificadores
+    // exatos confirmam todo voxel de interseção radial.
+    let cc=coords(c);
+    for (p,base) in radiais{
+        let d=std::array::from_fn::<_,3,_>(|i|cc[i]-base[i]);
+        let d2=dot(d,d);
+        if d2>RU*RU{
+            if let Some((_,sup))=crate::medidas::raiz_limites_escalada(d2 as u128,0){
+                if let Ok(sup)=i128::try_from(sup){
+                    if sup>0{
+                        let q=std::array::from_fn::<_,3,_>(|i|cc[i]-(d[i]*RU)/sup);
+                        for v in vizinhanca(q){
+                            if ocupa(p,v)?{return Ok((Some((ParteUstr::Prolongamento(p.id),v)),false));}
+                        }
+                    }
+                }
             }
         }
-        inc=true;
     }
     Ok((None,inc))
 }
@@ -200,6 +226,32 @@ mod tests{
         // disjunção da cápsula de RAIO BASE; a forma real pode estar livre.
         let (w,inc)=colisao_forma(&f,c).unwrap();
         assert!(w.is_none()&&inc);
+    }
+
+    #[test]
+    fn s436_testemunha_radial_sem_presumir_colisao(){
+        let f=forma(Voxel::novo(0,0,0));
+        // A esfera não toca eixo nem soma; toca a faixa radial do
+        // prolongamento em x=10µm. Comprovar pelo material original
+        // de TODA forma e pela esfera, não pelo seletor otimizado.
+        let mut novos=0;
+        for x in [9_000_000,10_000_000,12_000_000,15_000_000]{
+            for dy in [10_000,25_000,50_000,100_000]{
+                let c=Voxel::novo(x,RU as i64+dy,0);
+                let (w,inc)=colisao_forma(&f,c).unwrap();
+                let Some((ParteUstr::Prolongamento(id),q))=w else{panic!("sem testemunha radial: {c:?}, {inc}");};
+                assert!(uint_ocupa(c,q));
+                let (_,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).unwrap();
+                assert!(ps.contains(&(id,OcupacaoCandidata::Dentro)));
+                novos+=1;
+            }
+        }
+        // Distância fora de toda cápsula continua livre; além
+        // do terminal, apenas aproximação externa não autoriza colisão.
+        assert_eq!(colisao_forma(&f,Voxel::novo(100_000_000,0,0)).unwrap(),(None,false));
+        let c=Voxel::novo(28_600_000,0,0);
+        assert_eq!(colisao_forma(&f,c).unwrap(),(None,true));
+        println!("S436 {novos} testemunhas de interseção radial verificadas pelo material original e esfera, sem inferir ausência");
     }
 
     #[test]
