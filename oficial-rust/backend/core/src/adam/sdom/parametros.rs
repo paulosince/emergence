@@ -17,6 +17,10 @@ pub const UINT_SEMENTE_DIAMETRO_PM: i64 = 1_000_000;
 /// Calibração aprovada, 1µm/min em cruzeiro. NÃO duração da aceleração
 /// ou do brotamento; fs/pm exatos.
 pub const UINT_MIGRACAO_CRUZEIRO_FS_PM:u128=60_000_000_000;
+/// S495: 1µm/min de DIÂMETRO, parâmetro escolhido pelo responsável 31/12 19h01; não medida NB.
+pub const UINT_EXPANSAO_DIAMETRO_FS_PM:u128=60_000_000_000;
+/// Em uma esfera na grade, um pm radial acrescenta dois pm ao diâmetro.
+pub const UINT_EXPANSAO_RAIO_FS_PM:u128=2*UINT_EXPANSAO_DIAMETRO_FS_PM;
 /// Hipótese de recuperação de matéria independente da migração.
 /// S472: Paulo, 31/12 17h55 BRT: 2 min de formação do broto.
 /// Escolha explícita de MODELAGEM, não constante neurobiológica.

@@ -182,3 +182,77 @@ mod tests{
         println!("S121 corpos_candidatos_sem_sobreposicao; registracao_explicita");
     }
 }
+
+/// S495: motor do relógio de expansão RADIAL independente do
+/// deslocamento. O tempo do primeiro pm não é anterior à
+/// fronteira de desprendimento + 120e9 fs. A matéria só cresce
+/// se a guarda do volume temporal inteiro for confirmada.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(super) struct RelogioExpansaoUint{
+    epoca:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    raio_base:u64,raio:u64,pausado:bool,
+}
+impl RelogioExpansaoUint{
+    pub(super) fn novo(desprendimento:crate::adam::pcrt::intervalo_causal::TempoDependente)->Self{
+        let r=(super::parametros::UINT_SEMENTE_DIAMETRO_PM/2)as u64;
+        Self{epoca:desprendimento,raio_base:r,raio:r,pausado:false}
+    }
+    pub(super) fn raio(self)->u64{self.raio}
+    pub(super) fn proximo(self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        if self.pausado||self.raio>=super::parametros::UINT_DIAMETRO_PM as u64/2{return None;}
+        let passo=(self.raio.checked_sub(self.raio_base)?.checked_add(1)? as u128).checked_mul(super::parametros::UINT_EXPANSAO_RAIO_FS_PM)?;
+        self.epoca.somar(crate::Duracao::de_femtossegundos(passo)).ok()
+    }
+    /// Não contabilizar expansão durante bloqueio. Um salto em
+    /// várias camadas é somente uma PROPOSTA, sujeita à prova
+    /// material do volume varrido em todo o intervalo.
+    pub(super) fn limite_proposto<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<u64>{
+        if self.pausado{return Some(self.raio);}let (l,h)=a.diferenca_limites(self.epoca,t).ok()?;
+        let taxa=super::parametros::UINT_EXPANSAO_RAIO_FS_PM;let max=(super::parametros::UINT_DIAMETRO_PM/2)as u128;
+        let cap=|d:i128|((self.raio_base as u128).checked_add(d.max(0)as u128/taxa)?).min(max).try_into().ok();
+        let x:u64=cap(l)?;let y:u64=cap(h)?;if x==y&&x>=self.raio{Some(x)}else{None}
+    }
+    pub(super) fn confirmar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,r:u64,mut guarda:impl FnMut(u64,u64)->bool)->bool{
+        if self.pausado||self.limite_proposto(a,t)!=Some(r)||r<self.raio||!guarda(self.raio,r){return false;}
+        self.raio=r;true
+    }
+    /// Pausar apenas no próximo passo impedido, sem inventar
+    /// matéria na espera. A retomada reinicia o relógio desse
+    /// passo a partir da liberação física, não recupera backlog.
+    pub(super) fn pausar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let Some(p)=self.proximo()else{return false;};if a.ordem(p,t).ok()!=Some(OrdemProvada::MesmoQuantum){return false;}
+        self.pausado=true;self.epoca=t;self.raio_base=self.raio;true
+    }
+    pub(super) fn retomar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if !self.pausado||!matches!(a.ordem(self.epoca,t).ok(),Some(OrdemProvada::Antes|OrdemProvada::MesmoQuantum)){return false;}self.epoca=t;self.raio_base=self.raio;self.pausado=false;true
+    }
+    pub(super) fn checkpoint(self)->Vec<u8>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
+        let mut b=b"V21EXP01".to_vec();put_t(&mut b,self.epoca);b.extend(self.raio_base.to_le_bytes());b.extend(self.raio.to_le_bytes());b.push(u8::from(self.pausado));b
+    }
+    pub(super) fn restaurar_checkpoint(d:&[u8])->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21EXP01"{return None;}
+        let epoca=get_t(&mut l)?;let raio_base=l.u64()?;let raio=l.u64()?;let pausado=match l.u8()?{0=>false,1=>true,_=>return None};
+        if raio_base<super::parametros::UINT_SEMENTE_DIAMETRO_PM as u64/2||raio_base>raio||raio>super::parametros::UINT_DIAMETRO_PM as u64/2||pausado&&raio!=raio_base{return None;}
+        l.fim().then_some(Self{epoca,raio_base,raio,pausado})
+    }
+}
+#[test]
+fn s495_relogio_expansao_uint(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use super::parametros::{UINT_EXPANSAO_RAIO_FS_PM,UINT_DIAMETRO_PM};
+    let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let a0=BaseTemporal(0);let mut a=AgendaDependente::<u64>::nova();a.base(a0,IntervaloInstante::novo(t(1),t(800000000000)).unwrap()).unwrap();
+    let ini=TempoDependente{base:a0,atraso:dt(0)};let mut r=RelogioExpansaoUint::novo(ini);
+    let first=r.proximo().unwrap();assert_eq!(first.atraso.femtossegundos(),UINT_EXPANSAO_RAIO_FS_PM);
+    let before=ini.somar(dt(UINT_EXPANSAO_RAIO_FS_PM-1)).unwrap();assert_eq!(r.limite_proposto(&a,before),Some(500000));assert_eq!(r.limite_proposto(&a,first),Some(500001));
+    let end=ini.somar(dt(840_000_000_000_000_000)).unwrap();assert_eq!(r.limite_proposto(&a,end),Some(UINT_DIAMETRO_PM as u64/2));
+    assert!(!r.confirmar(&a,first,500001,|_,_|false));assert_eq!(r.raio(),500000);
+    assert!(r.pausar(&a,first));assert_eq!(r.limite_proposto(&a,end),Some(500000));assert!(r.proximo().is_none());
+    r=RelogioExpansaoUint::restaurar_checkpoint(&r.checkpoint()).unwrap();assert!(r.retomar(&a,end));let next=r.proximo().unwrap();assert_eq!(next.atraso.femtossegundos(),end.atraso.femtossegundos()+UINT_EXPANSAO_RAIO_FS_PM);
+    assert!(r.confirmar(&a,next,500001,|a,b|(a,b)==(500000,500001)));assert_eq!(r.raio(),500001);
+    println!("S495 expansão do diâmetro em 14 minutos sem obstáculos, pausa preserva raio e não acumula crescimento");
+}
