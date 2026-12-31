@@ -685,6 +685,51 @@ impl<'a> MotorCandidato<'a>{
         if self.registros_estacao.values().next().is_some(){return Err(ErroMotor::DispersaoPendente);}
         self.processar_lote_intervalar_impl(true)
     }
+    /// S364: consulta causal sem publicação de um possível grupo
+    /// interorigem antes de escolher a ordem global irrelevante.
+    /// O outro soma só recebe uma origem, nenhum filho ou evento
+    /// material pode chegar antes do teto, nenhum terminal tem
+    /// receptor atual. A chegada local é inevitável nesse prefixo,
+    /// mas a constituição e os pedidos continuam suspensos.
+    pub(super) fn testemunhar_prefixo_interorigem(&self)->Result<Option<(MarcaEstacaoIntervalar,Vec<crate::adam::pcrt::intervalo_causal::MarcaIntervalar>,crate::adam::pcrt::intervalo_causal::GruposCorrelacionados)>,ErroMotor>{
+        use crate::adam::pcrt::{grupos_locais::BordaJanelaFonte,intervalo_causal::{MarcaIntervalar,provar_grupos_correlacionados}};
+        use super::ustr_onda_trilhos::EfeitoOnda;
+        if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)||
+            self.entrada_instrumental_usada||self.fontes_sessao_fechada.is_none()||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||self.terminais_intervalares.is_empty()||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty())||!self.registros_estacao.is_empty(){return Ok(None);}
+        for ms in self.registros_intervalares_estacao.values(){
+            if let Some(m)=ms.first(){if ms.iter().any(|x|x.marca.id.origem!=m.marca.id.origem){return Ok(None);}}
+        }
+        let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let Some((l,teto))=o.prefixo_somas_separadas(p).map_err(ErroMotor::OndaIntervalar)?else{return Ok(None);};
+        if self.agenda.proximo().is_some_and(|x|x<=teto){return Ok(None);}
+        let mut candidato=None;
+        for e in l{
+            let EfeitoOnda::Soma(ustr)=e.efeito.efeito else{return Ok(None);};
+            let sinal=e.efeito.sinal;
+            let d=self.sinais.dados(sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+            let chegou=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
+            if chegou.minimo<=self.instante()||d.fonte>chegou.minimo{return Ok(None);}
+            let ms=self.registros_intervalares_estacao.get(&ustr).map(|v|v.iter().map(|x|(x.marca,x.tempo)).collect::<Vec<_>>()).unwrap_or_default();
+            if ms.iter().any(|(x,_)|x.id==d.id){return Ok(None);}
+            if !ms.iter().any(|(x,_)|x.id.origem!=d.id.origem){continue;}
+            // Mais de uma estação com potencial constitutivo no
+            // prefixo não satisfaz a hipótese deste testemunho.
+            if candidato.is_some(){return Ok(None);}
+            let centro=p.material().snapshot().centro(ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            let marca=MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou};
+            let m=MarcaEstacaoIntervalar{ustr,centro,sinal,marca,tempo:e.tempo};
+            let mut ms=ms;ms.push((marca,e.tempo));
+            let g=provar_grupos_correlacionados(&ms,e.tempo,BordaJanelaFonte::AteLimite,
+                |a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?;
+            candidato=Some((m,ms.into_iter().map(|x|x.0).collect(),g));
+        }
+        Ok(candidato)
+    }
     fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
@@ -2070,6 +2115,23 @@ mod tests{
                             }
                         },
                         Err(ErroMotor::RefinoIntervalarPendente)=>{
+                            if suspenso&&std::env::var_os("V21_TESTEMUNHAR_PREFIXO").is_some(){
+                                let antes=motor.terminais_intervalares.clone();let t=motor.instante();
+                                if let Some((m,ms,g))=motor.testemunhar_prefixo_interorigem().unwrap(){
+                                    assert_eq!(motor.instante(),t);assert_eq!(motor.terminais_intervalares,antes);assert_eq!(motor.uints.quantidade(),0);
+                                    println!("S364 testemunho de primeira visita interorigem sem publicar: {:?}, grupos={:?}, terminais retidos={}",m,g,antes.len());
+                                    if let (GruposCorrelacionados::Provados(gs),Some((c,esc)))=(g,&contexto){
+                                        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+                                        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+                                            if let Some(cel)=c.campo(lado).localizar(m.centro).unwrap(){
+                                                let compat=crate::adam::pcrt::intervalo_causal::projetar_grupos_de_fontes(&ms,&gs,cel,esc).unwrap();
+                                                println!("S364 estação={} célula={:?} relações RIL provadas={} {:?}",m.ustr,cel,compat.iter().map(|g|g.len()).sum::<usize>(),compat);
+                                            }
+                                        }
+                                    }
+                                    return;
+                                }
+                            }
                             let o=motor.onda_intervalar.as_ref().unwrap();
                             println!("S278 refino de ordem com próximo exato={:?}, próxima onda={:?}, estações={} SPPs admitidos={}",motor.proximo_instante(),o.proximo(),estações,admitidos);
                             if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){#[cfg(feature="certificacao-numerica")]

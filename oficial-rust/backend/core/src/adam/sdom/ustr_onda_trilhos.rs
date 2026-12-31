@@ -103,6 +103,32 @@ impl OndaDependenteCandidata{
     pub(super) fn limites_tempos(&self,t:TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{self.agenda.limites(t)}
     pub fn limite_minimo(&self)->Result<Option<Instante>,ErroOndaDependente>{self.agenda.limite_minimo().map_err(ErroOndaDependente::Agenda)}
     pub fn proximo(&self)->Result<ProximoDependente<EfeitoDependente>,ErroOndaDependente>{self.agenda.proximo().map_err(ErroOndaDependente::Agenda)}
+    /// S364: testemunhar as primeiras visitas em estações
+    /// distintas de um prefixo fechado. A ordem entre estações
+    /// não é escolhida. Nenhum filho pode alcançar o prefixo.
+    /// Não consumir qualquer evento nesta consulta.
+    pub(super) fn prefixo_somas_separadas(&self,p:&PlanoRegionalCandidato)->Result<Option<(Vec<EventoDependente<EfeitoDependente>>,Instante)>,ErroOndaDependente>{
+        let l=self.agenda.prefixo_sobreposto().map_err(ErroOndaDependente::Agenda)?;
+        if l.is_empty(){return Ok(None);}
+        let mut teto=Instante::ZERO;
+        for e in &l{teto=teto.max(self.agenda.limites(e.tempo).map_err(ErroOndaDependente::Agenda)?.maximo);}
+        let mut us=std::collections::BTreeSet::new();
+        for e in &l{
+            let EfeitoOnda::Soma(u)=e.efeito.efeito else{return Ok(None);};
+            if !us.insert(u)||self.vistos.contains_key(&(e.efeito.sinal,u)){return Ok(None);}
+            for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
+                let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                if let Some((q,j))=r.juncao{
+                    let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                    let t=t.somar(j).and_then(|x|x.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                    if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                }
+            }
+        }
+        Ok(Some((l,teto)))
+    }
     /// S363: observar apenas solicitações de pontas, sem ordem
     /// relativa escolhida. Não há novos filhos nem mudança de
     /// vistos: cada solicitação permanece com seu TempoDependente.
