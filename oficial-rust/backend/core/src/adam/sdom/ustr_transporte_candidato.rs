@@ -295,3 +295,117 @@ mod tests{
         println!("S117 duas estacoes, 28 pontas atingidas por modalidade, sem segundo encaminhamento");
     }
 }
+
+/// S463 codec de cada evento do transporte, inclusive superfície,
+/// face terminal e identidade completa da ida/volta. O motor
+/// ainda precisa validar a geometria contra o plano restaurado.
+pub(crate) fn codificar_evento_ustr(e:Evento)->Vec<u8>{
+    use super::ustr_encaminhamento::codificar_sinal;
+    let mut b=vec![];
+    let s=match e{
+        Evento::EntradaPonta{p,s}|Evento::SaidaPonta{p,s}=>{
+            b.push(if matches!(e,Evento::EntradaPonta{..}){0}else{3});b.extend(p.ustr.to_le_bytes());b.push(p.prolongamento);s
+        },
+        Evento::EntradaSuperficie{ustr,x,y,z,parte,s}=>{
+            b.push(1);b.extend(ustr.to_le_bytes());for v in [x,y,z]{b.extend(v.to_le_bytes());}
+            match parte{SuperficieUstr::Soma=>b.push(0),SuperficieUstr::Prolongamento(p)=>{b.push(1);b.push(p);}}s
+        },
+        Evento::ChegadaEstacao{ustr,s}=>{b.push(2);b.extend(ustr.to_le_bytes());s},
+    };
+    codificar_sinal(&mut b,s);b
+}
+pub(crate) fn decodificar_evento_ustr(d:&[u8])->Option<Evento>{
+    use super::ustr_encaminhamento::LeitorSinal;
+    let mut l=LeitorSinal::novo(d);let tag=l.u8()?;let ustr=l.u64()?;
+    let e=match tag{
+        0|3=>{let p=PontaRef{ustr,prolongamento:l.u8()?};if p.prolongamento>=14{return None;}let s=l.sinal()?;
+            if tag==0{Evento::EntradaPonta{p,s}}else{Evento::SaidaPonta{p,s}}},
+        1=>{let(x,y,z)=(l.i64()?,l.i64()?,l.i64()?);let parte=match l.u8()?{0=>SuperficieUstr::Soma,1=>{let p=l.u8()?;if p>=14{return None;}SuperficieUstr::Prolongamento(p)},_=>return None};
+            Evento::EntradaSuperficie{ustr,x,y,z,parte,s:l.sinal()?}},
+        2=>Evento::ChegadaEstacao{ustr,s:l.sinal()?},_=>return None
+    };l.fim().then_some(e)
+}
+impl ProcessadorUstrCandidato{
+    /// Identidade da configuração/material estático deve ser
+    /// calculada e verificada pelo coordenador externo. Aqui ela
+    /// vincula a memória ao plano; não substitui auditoria do hash.
+    pub(crate) fn checkpoint(&self,config:[u8;32],max_bytes:usize)->Option<Vec<u8>>{
+        let mut b=b"V21UST01".to_vec();b.extend(config);b.extend(self.geracao.to_le_bytes());b.extend((self.esta.len() as u64).to_le_bytes());
+        if b.len()>max_bytes{return None;}
+        for (&id,e) in &self.esta{
+            let x=e.checkpoint();
+            if b.len().checked_add(16)?.checked_add(x.len())?>max_bytes{return None;}
+            b.extend(id.to_le_bytes());b.extend((x.len() as u64).to_le_bytes());b.extend(x);
+        }Some(b)
+    }
+    /// Restaurar somente em processador novo, preparado com o
+    /// MESMO plano previamente verificado. Nenhuma estação
+    /// desconhecida ou identidade de configuração distinta entra.
+    pub(crate) fn restaurar_checkpoint(&mut self,d:&[u8],config:[u8;32],max_bytes:usize,max_estacoes:u64,max_sinais:u64)->Option<()>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        if self.geracao!=0||d.len()>max_bytes{return None;}
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21UST01"||l.ler(32)?!=config{return None;}
+        let geracao=l.u64()?;let n=l.u64()?;if n>max_estacoes{return None;}
+        let mut esta=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{
+            let id=l.u64()?;if ant.is_some_and(|v|id<=v)||!self.plano.existe(id){return None;}ant=Some(id);
+            let len=usize::try_from(l.u64()?).ok()?;
+            let e=Encaminhamentos::retomar(l.ler(len)?,max_sinais)?;esta.insert(id,e);
+        }
+        if !l.fim(){return None;}
+        if let PlanoTransporte::Materializado(p)=&self.plano{if !p.estacoes.keys().eq(esta.keys()){return None;}}
+        self.esta=esta;self.geracao=geracao;Some(())
+    }
+}
+#[cfg(test)]
+mod checkpoint_ustr{
+    use super::*;
+    use super::super::ustr_encaminhamento::Ida;
+    use crate::tempo::agenda::ErroCheckpointAgenda;
+    const CFG:[u8;32]=[7;32];
+    fn t(n:u128)->Instante{Instante::de_femtossegundos(n)}
+    // Plano instrumental de duas estações, só para executar o
+    // processador real: não é a malha do experimento científico.
+    fn plano()->PlanoCandidato{
+        let pa=PontaRef{ustr:7,prolongamento:0};let pb=PontaRef{ustr:9,prolongamento:0};
+        let fa=Voxel::novo(0,0,0);let fb=Voxel::novo(42,0,0);let a=Voxel::novo(20,0,0);let b=Voxel::novo(21,0,0);
+        let mk=|p,terminal,centro_soma,j|TrilhoMedido{ponta:p,terminal,centro_soma,geometria_terminal:Extremidade::Livre{ponta:terminal},duracao:Duracao::de_femtossegundos(20),juncao:Some((j,Duracao::de_femtossegundos(1)))};
+        PlanoCandidato{trilhos:BTreeMap::from([(pa,mk(pa,a,fa,pb)),(pb,mk(pb,b,fb,pa))]),estacoes:BTreeMap::from([(7,vec![pa]),(9,vec![pb])])}
+    }
+    fn s(n:u64)->Sinal{Sinal::Ida(Ida{upro:1,ramo:2,emissao:n})}
+    fn enc(e:&Evento)->Result<Vec<u8>,ErroCheckpointAgenda>{Ok(codificar_evento_ustr(*e))}
+    fn dec(d:&[u8])->Result<Evento,ErroCheckpointAgenda>{decodificar_evento_ustr(d).ok_or(ErroCheckpointAgenda::Evento)}
+    fn estado(m:&TransporteCandidato)->(Vec<u8>,Vec<u8>){
+        (m.processador.checkpoint(CFG,1<<20).unwrap(),m.agenda.checkpoint(1<<20,1000,enc).unwrap())
+    }
+    fn retomar(u:&[u8],a:&[u8])->TransporteCandidato{
+        let mut m=TransporteCandidato::novo(plano());assert!(m.processador.restaurar_checkpoint(u,[8;32],1<<20,100,100).is_none());
+        m.processador.restaurar_checkpoint(u,CFG,1<<20,100,100).unwrap();
+        m.agenda=Agenda::restaurar(a,1<<20,1000,dec).unwrap();m
+    }
+    fn continuar(mut m:TransporteCandidato)->Vec<u8>{
+        let mut out=String::new();let mut n=0;
+        while let Some(l)=m.proximo().unwrap(){n+=1;assert!(n<100);out.push_str(&format!("{l:?}\n"));}
+        let (u,a)=estado(&m);let mut v=out.into_bytes();v.extend(u);v.extend(a);v
+    }
+    #[test]
+    fn s463_checkpoint_ustr(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        if modo=="retomar"{let p=pasta.unwrap();let u=std::fs::read(p.join("ustr.bin")).unwrap();let a=std::fs::read(p.join("agenda.bin")).unwrap();
+            assert_eq!(continuar(retomar(&u,&a)),std::fs::read(p.join("continuo.bin")).unwrap());println!("S463 transporte retomado sem repetir revezamento");return;}
+        let mut m=TransporteCandidato::novo(plano());let p=PontaRef{ustr:7,prolongamento:0};
+        m.entrada(p,s(3),t(0)).unwrap();m.entrada(p,s(3),t(100)).unwrap();m.entrada(p,s(4),t(100)).unwrap();
+        let Sinal::Ida(resp)=s(3)else{panic!()};m.entrada(p,Sinal::Volta{uint:8,emissao:5,responde_a:resp},t(130)).unwrap();
+        // Corte após primeiro encaminhamento: ainda existem
+        // saída e retornos pendentes; a repetição deve ser suprimida.
+        m.proximo().unwrap().unwrap();m.proximo().unwrap().unwrap();
+        let (u,a)=estado(&m);let mut x=TransporteCandidato::novo(plano());
+        for n in 0..u.len(){assert!(x.processador.restaurar_checkpoint(&u[..n],CFG,1<<20,100,100).is_none());}
+        let r=retomar(&u,&a);assert_eq!(estado(&r),(u.clone(),a.clone()));
+        let esperado=continuar(m);assert_eq!(continuar(r),esperado);
+        let v=Evento::EntradaSuperficie{ustr:7,x:-99,y:2,z:7,parte:SuperficieUstr::Prolongamento(13),s:s(9)};
+        assert_eq!(dec(&enc(&v).unwrap()).unwrap(),v);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("ustr.bin"),u).unwrap();std::fs::write(p.join("agenda.bin"),a).unwrap();std::fs::write(p.join("continuo.bin"),esperado).unwrap();}
+        println!("S463 memória e eventos reais do componente; traço restante e estado final idênticos, sem reemitir por perda de memória");
+    }
+}
