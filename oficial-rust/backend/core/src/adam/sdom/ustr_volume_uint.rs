@@ -440,6 +440,56 @@ pub(crate) fn cota_reposicao_linear(deficit:u128,decorrido:u128)->Option<u128>{
     a.checked_add(b)
 }
 
+
+/// S450: coluna discreta na direção primitiva (1,1,0).
+/// Cada ponto local é (t,t+d,z), com (d,z) identificando a
+/// coluna univocamente. Permutar/refletir eixos dá as doze
+/// direções diagonais observadas em S446, sem rotação de
+/// float ou mudança na contagem da esfera. A translação de
+/// todos os voxels da coluna por k passos antes de separar
+/// o broto conserva a matéria, mas ainda não é uma lei
+/// temporal/elástica nem prova de desprendimento esférico.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct ColunaDiagonalCandidata{lo:i64,hi:i64,k:i64,capacidade:i64}
+fn intervalo_coluna_diagonal(r:i64,d:i64,z:i64)->Option<(i64,i64)>{
+    if r<0||r>RS as i64||d.abs_diff(0)>2*r as u64||z.abs_diff(0)>r as u64{return None;}
+    let q=2*(i128::from(r).pow(2)-i128::from(z).pow(2))-i128::from(d).pow(2);
+    if q<0{return None;}
+    let h=crate::medidas::raiz_inteira(q as u128) as i64;
+    // ||(t,t+d,z)||²<=r² iff |2t+d|<=floor(sqrt(q)).
+    let lo=-((h+d).div_euclid(2));
+    let hi=(h-d).div_euclid(2);
+    (lo<=hi).then_some((lo,hi))
+}
+impl ColunaDiagonalCandidata{
+    pub(crate) fn nova(r_mae:i64,r_semente:i64,d:i64,z:i64,progresso:i64)->Option<Self>{
+        if r_semente<=0||r_semente>=r_mae||progresso<0{return None;}
+        let(slo,shi)=intervalo_coluna_diagonal(r_semente,d,z)?;
+        let(lo,hi)=intervalo_coluna_diagonal(r_mae,d,z)?;
+        let capacidade=shi-slo+1;let k=capacidade.min(progresso);
+        if k>hi-lo+1{return None;}
+        Some(Self{lo,hi,k,capacidade})
+    }
+    pub(crate) fn propriedade(&self,t:i64)->PropriedadeSemente{
+        if t>self.hi&&t<=self.hi+self.k{PropriedadeSemente::Semente}
+        else if t>=self.lo+self.k&&t<=self.hi{PropriedadeSemente::Materna}
+        else{PropriedadeSemente::Exterior}
+    }
+    pub(crate) fn mapear(&self,t:i64)->Option<i64>{(self.lo..=self.hi).contains(&t).then(||t+self.k)}
+    pub(crate) fn transferidos(&self)->u64{self.k as u64}
+    pub(crate) fn capacidade(&self)->u64{self.capacidade as u64}
+    /// Limite da extensão axial (pm) sobre a fronteira mãe:
+    /// no máximo 2r+sqrt(2) < 2r+2. Toda coluna da semente
+    /// fica a distância perpendicular <=r. Portanto um
+    /// segmento central até R+2r+2 em cada sentido, com raio
+    /// r, envolve toda matéria deslocada em todo k. Para
+    /// extremidades discretas arredondadas usar margem
+    /// conservadora separada. Não infere ausência real.
+    pub(crate) fn extensao_eixo_max_pm(r_mae:u64,r_semente:u64)->Option<u64>{
+        r_mae.checked_add(r_semente.checked_mul(2)?)?.checked_add(2)
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -472,6 +522,50 @@ mod tests{
     }
 
 
+
+
+    #[test]
+    fn s450_extrusao_diagonal_conserva_contagem_e_envolvente(){
+        let mut n=0u64;
+        for rm in 2i64..=7{for rs in 1i64..rm{for k in 0..=2*rs+1{
+            let(mut original,mut mae,mut broto,mut esfera)=(0u64,0u64,0u64,0u64);
+            for d in -2*rm..=2*rm{for z in -rm..=rm{
+                let col=ColunaDiagonalCandidata::nova(rm,rs,d,z,k);
+                let mut mov=std::collections::BTreeSet::new();
+                for t in -rm..=rm{
+                    let q=t*t+(t+d)*(t+d)+z*z;
+                    if q<=rm*rm{original+=1;let a=col.map_or(t,|c|c.mapear(t).unwrap());assert!(mov.insert(a));}
+                    esfera+=u64::from(q<=rs*rs);
+                }
+                for t in -rm-1..=rm+2*rs+2{
+                    let q=t*t+(t+d)*(t+d)+z*z;
+                    let prop=col.map_or(if q<=rm*rm{PropriedadeSemente::Materna}else{PropriedadeSemente::Exterior},|c|c.propriedade(t));
+                    assert_eq!(prop!=PropriedadeSemente::Exterior,mov.contains(&t));
+                    mae+=u64::from(prop==PropriedadeSemente::Materna);broto+=u64::from(prop==PropriedadeSemente::Semente);n+=1;
+                    if col.is_some()&&prop!=PropriedadeSemente::Exterior{
+                        // Distância perpendicular²=(d²+2z²)/2.
+                        assert!(d*d+2*z*z<=2*rs*rs);
+                        let lim=ColunaDiagonalCandidata::extensao_eixo_max_pm(rm as u64,rs as u64).unwrap() as i64;
+                        assert!((2*t+d).pow(2)<=2*lim*lim);
+                    }
+                }
+            }}
+            assert_eq!(original,mae+broto);
+            assert!(broto<=esfera);
+            if k==2*rs+1{assert_eq!(broto,esfera);}
+        }}}
+        // Escala real: não contar ~10^18 voxels para decidir
+        // uma propriedade. Prova geral por coluna, amostras
+        // de borda e centro conferidas.
+        for (d,z) in [(0,0),(707106,0),(0,500000),(424264,400000)]{
+            let c=ColunaDiagonalCandidata::nova(4_000_000,500_000,d,z,1_000_001).unwrap();
+            assert_eq!(c.transferidos(),c.capacidade());
+            assert_eq!(c.propriedade(c.hi+1),PropriedadeSemente::Semente);
+            assert_eq!(c.propriedade(c.lo+c.k-1),PropriedadeSemente::Exterior);
+        }
+        assert_eq!(ColunaDiagonalCandidata::extensao_eixo_max_pm(4_000_000,500_000),Some(5_000_002));
+        println!("S450 {n} voxels cotejados: colunas diagonais conservam volume e limite de cilindro do material deslocado; sem executar deformação");
+    }
 
     #[cfg(feature="certificacao-numerica")]
     #[test]

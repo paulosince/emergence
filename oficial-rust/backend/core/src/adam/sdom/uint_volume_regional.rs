@@ -332,7 +332,7 @@ pub(super) fn sondar_semente_materna_real(m:&MalhaRegionalIndexada,reg:&super::c
 /// efetiva, e não autoriza um nascimento.
 #[cfg(feature="certificacao-numerica")]
 pub(super) fn sondar_envolventes_brotamento(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
-    mae:u64,ls:&[Voxel],li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)
+    mae:u64,ls:&[Voxel],li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64,diagonal:bool)
     ->Result<Option<Vec<(Voxel,u64)>>,ErroVolumeRegional>{
     use super::ustr_volume_uint::{esfera_livre_trilhos_maternos,varrer_bezier_com,consultar_esfera_auxiliar};
     if li.minimo>li.maximo{return Err(ErroVolumeRegional::Capacidade);}
@@ -351,9 +351,15 @@ pub(super) fn sondar_envolventes_brotamento(m:&MalhaRegionalIndexada,reg:&super:
         let d=[i128::from(p.x)-i128::from(o.x),i128::from(p.y)-i128::from(o.y),i128::from(p.z)-i128::from(o.z)];
         if d.iter().any(|&x|x.abs()>3_500_000)||d==[0;3]{return Err(ErroVolumeRegional::Capacidade);}
         let ponto=|s:i128|o.deslocar(i64::try_from(d[0]*s/3_500_000).ok()?,i64::try_from(d[1]*s/3_500_000).ok()?,i64::try_from(d[2]*s/3_500_000).ok()?);
-        let a=ponto(-4_500_010).ok_or(ErroVolumeRegional::Capacidade)?;
-        let b=ponto(4_500_010).ok_or(ErroVolumeRegional::Capacidade)?;
-        if q(o,a).is_none_or(|x|x<4_500_001u128.pow(2))||q(o,b).is_none_or(|x|x<4_500_001u128.pow(2)){continue;}
+        let (ext,lim)=if diagonal{
+            // S450: somente as 12 primitivas diagonais; o
+            // comprimento físico do cilindro cobre R+2r+2pm.
+            if d.iter().filter(|&&x|x!=0).count()!=2||d.iter().any(|x|x.abs()!=0&&x.abs()!=2_474_873){continue;}
+            (5_000_020i128,5_000_002u128)
+        }else{(4_500_010,4_500_001)};
+        let a=ponto(-ext).ok_or(ErroVolumeRegional::Capacidade)?;
+        let b=ponto(ext).ok_or(ErroVolumeRegional::Capacidade)?;
+        if q(o,a).is_none_or(|x|x<lim.pow(2))||q(o,b).is_none_or(|x|x<lim.pow(2)){continue;}
         let (ok,n)=varrer_bezier_com([a,a,b,b],500_000,1024,max,|c,r,max|{
             if !esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?{return Ok(false);}
             if consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
