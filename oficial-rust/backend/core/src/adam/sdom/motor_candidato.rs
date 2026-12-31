@@ -119,7 +119,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub utrd_nas_raizes:Vec<EmissaoNaRaizCandidata>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
+pub enum ErroMotor{GateRil(crate::adam::pcrt::ril_marcas_locais::ErroMarcaRil),Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
 /// S373: condição necessária, nunca suficiente, de acesso à
 /// superfície de uma futura soma Uint. Todo voxel material Ustr
 /// está a ≤25µm de seu centro (S103, não distância pelo território).
@@ -455,6 +455,41 @@ impl PrefixoRilCertificado<'_,'_>{
         })
     }
 }
+/// S381: decisão local de liberação de SPP, distinta da
+/// propagação pelos trilhos. Configuração da carta é imutável.
+/// Cada partida no soma recebe uma decisão; o terminal não
+/// reavalia posteriormente nem ganha autorização retroativa.
+struct GateRilLocal{
+    campos:[super::ril_campo::CampoRilCandidato;2],
+    escalas:super::ril_campo::EscalasRil,
+    decisoes:BTreeMap<(u64,Sinal),bool>,
+}
+impl GateRilLocal{
+    fn novo(c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil)->Self{
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        Self{campos:[c.campo(UtrdAuditiva::Esquerda).clone(),c.campo(UtrdAuditiva::Direita).clone()],escalas:esc.clone(),decisoes:BTreeMap::new()}
+    }
+    fn avaliar_exato(&mut self,ustr:u64,r:&crate::adam::pcrt::grupos_locais::RegistroPcrtLocal,agora:Instante,lote:&[(Sinal,crate::adam::pcrt::grupos_locais::MarcaLocal,crate::adam::pcrt::grupos_locais::ResultadoMarca)])->Result<(),ErroMotor>{
+        use crate::adam::pcrt::{grupos_locais::{BordaJanelaFonte,ResultadoMarca},ril_marcas_locais::liberar_spps_locais};
+        let ids=lote.iter().filter_map(|(s,m,d)|(matches!(s,Sinal::Ida(_))&&*d==ResultadoMarca::Nova).then_some(m.id)).collect::<Vec<_>>();
+        let mut autorizados=std::collections::BTreeSet::new();
+        if !ids.is_empty(){
+            for campo in &self.campos{
+                autorizados.extend(liberar_spps_locais(r,agora,BordaJanelaFonte::AteLimite,campo,&self.escalas,&ids).map_err(ErroMotor::GateRil)?);
+            }
+        }
+        let mut delta=BTreeMap::new();
+        for &(s,m,_) in lote{
+            if !matches!(s,Sinal::Ida(_)){continue;}
+            let k=(ustr,s);if self.decisoes.contains_key(&k)||delta.insert(k,autorizados.contains(&m.id)).is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        }
+        self.decisoes.extend(delta);Ok(())
+    }
+    fn autoriza(&self,ustr:u64,s:Sinal)->Result<bool,ErroMotor>{
+        if !matches!(s,Sinal::Ida(_)){return Ok(true);}
+        self.decisoes.get(&(ustr,s)).copied().ok_or(ErroMotor::CaptacaoInicialInconsistente)
+    }
+}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -470,6 +505,7 @@ pub struct MotorCandidato<'a>{
     horizonte_causal_ativo:bool,
     limites_pendentes:BTreeMap<Sinal,Instante>,
     registros_estacao: BTreeMap<u64,crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>,
+    gate_ril:Option<GateRilLocal>,
     onda_intervalar:Option<super::ustr_onda_trilhos::OndaDependenteCandidata>,
     proxima_base: u64,
     #[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,SppCurvoPendente,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
@@ -675,7 +711,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -950,6 +986,13 @@ impl<'a> MotorCandidato<'a>{
     }
     /// Configuração funcional explícita. Sem escolha não se
     /// assume nem atalho nem ausência de dispersão Ustr→Ustr.
+    /// S381: configuração explícita do caminho candidato RIL
+    /// antes de qualquer evento. Os controles históricos sem
+    /// carta permanecem separados; não se alterna em execução.
+    pub fn configurar_gate_liberacao_ril(&mut self,c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil)->Result<(),ErroMotor>{
+        if self.bloqueado||self.gate_ril.is_some()||self.instante()!=Instante::ZERO||self.utrd_instalada||self.agenda.proximo().is_some()||self.onda_intervalar.is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        self.gate_ril=Some(GateRilLocal::novo(c,esc));Ok(())
+    }
     pub fn configurar_escopo_dispersao_ustr(&mut self,escopo:EscopoDispersaoUstr)->Result<(),ErroMotor>{
         if self.bloqueado||self.escopo_dispersao_ustr.is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         self.escopo_dispersao_ustr=Some(escopo);Ok(())
@@ -1318,6 +1361,8 @@ impl<'a> MotorCandidato<'a>{
     fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
+        // S381: o gate exato ainda não autoriza ignorar decisão no caminho intervalar.
+        if self.gate_ril.is_some(){return Err(ErroMotor::DispersaoPendente);}
         if self.bloqueado||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||(!reter_terminais&&!self.terminais_intervalares.is_empty())||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::DispersaoPendente);}
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let (lote,independentes)=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
@@ -1690,21 +1735,36 @@ impl<'a> MotorCandidato<'a>{
                 terminais_pendentes.push(TerminalPendente{requisicao:req,dados});
             }else if self.regional.is_some()&&self.utrd_instalada{return Err(ErroMotor::Sinal(ErroSinal::Ausente));}
         }}
-        self.terminais_pendentes.extend_from_slice(&terminais_pendentes);
         {
             use crate::adam::pcrt::grupos_locais::{Localidade,RegistroPcrtLocal,MarcaLocal,ErroGrupoLocal};
-            let mut locais=BTreeMap::<u64,(crate::Voxel,Vec<MarcaLocal>)>::new();
+            let mut locais=BTreeMap::<u64,(crate::Voxel,Vec<(Sinal,MarcaLocal)>)>::new();
             for x in &marcas_estacoes{
                 let e=locais.entry(x.ustr).or_insert_with(||(x.centro,vec![]));
                 if e.0!=x.centro{return Err(ErroMotor::GrupoLocal(ErroGrupoLocal::Localidade));}
-                e.1.push(x.marca);
+                e.1.push((x.sinal,x.marca));
             }
             for (id,(voxel,marcas)) in locais{
                 let local=Localidade::SomaUstr{id,voxel};
                 let r=self.registros_estacao.entry(id).or_insert_with(||RegistroPcrtLocal::novo(local));
-                r.receber_lote(local,t,&marcas).map_err(ErroMotor::GrupoLocal)?;
+                let ms=marcas.iter().map(|x|x.1).collect::<Vec<_>>();
+                let ds=r.receber_lote(local,t,&ms).map_err(ErroMotor::GrupoLocal)?;
+                if let Some(g)=self.gate_ril.as_mut(){
+                    let lote=marcas.into_iter().zip(ds).map(|((s,m),d)|(s,m,d)).collect::<Vec<_>>();
+                    g.avaliar_exato(id,r,t,&lote)?;
+                }
             }
         }
+        // A saída de ponta ainda está registrada em ustr; só a
+        // decisão causal no soma autoriza pedido de dispersão.
+        // Não bloquear trilhos, não reemitar uma marca antiga.
+        if let Some(g)=&self.gate_ril{
+            let mut autorizados=vec![];
+            for q in terminais_pendentes{
+                if g.autoriza(q.requisicao.fonte.ustr,q.requisicao.sinal)?{autorizados.push(q);}
+            }
+            terminais_pendentes=autorizados;
+        }
+        self.terminais_pendentes.extend_from_slice(&terminais_pendentes);
         let uints=match pi{Some(p)=>self.uints.confirmar_lotes(p).map_err(ErroMotor::Uint)?,None=>Vec::new()};
         let cpro_inicios=if let Some(p)=pc{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
@@ -1852,6 +1912,46 @@ mod tests{
         ustr_territorio_inicial::TerritorioInicialCandidato,ustr_lacuna::UstrPresente,
         ustr_ownership::RegraOwnership,uint_estado_candidato::{PropostaConstitutiva,ResultadoEstado},
         ustr_encaminhamento::Ida,integracao::Uint,parametros::*};
+    /// Controle de entrada no soma (não é uma execução física
+    /// da cóclea). A malha e a célula são reais, os instantes
+    /// abaixo são escolhidos para exercitar a agenda exata.
+    #[test]
+    fn s381_gate_ril_em_agenda_exata_nao_bloqueia_trilhos(){
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ril_configuracao::carregar_fixture,ril_campo::EscalasRil};
+        use crate::adam::{transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva},sdom::cpro_estado_candidato::IncidenciaCpro};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);let u=240057u64;
+        assert_eq!(c.campo(UtrdAuditiva::Esquerda).localizar(p.material().snapshot().centro(u).unwrap()).unwrap(),Some(super::super::ril_campo::CelulaRil{r:7,i:38,l:34}));
+        let dt=p.pontas(u).unwrap().iter().map(|&x|p.trilho(x).unwrap().duracao).min().unwrap();
+        let mut m=MotorCandidato::novo(ProcessadorUstrCandidato::novo_regional(p),EstadoUintsCandidato::novo_regional()).unwrap();
+        m.configurar_gate_liberacao_ril(&c,&esc).unwrap();
+        let t=Instante::de_femtossegundos;let inicio=t(28811347604313378784);let grupo=t(inicio.femtossegundos()+1);
+        let mut ss=vec![];
+        for (ponto,e,fonte,chegada) in [(0,13,28800165869862637861,inicio),(0,14,28800166186404492297,grupo),(0,15,28800170842256579096,grupo),(1,14,28800170927822967480,grupo)]{
+            let s=m.sinais.registrar_incidencia(ponto as u64+500,0,IncidenciaCpro{origem:OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:7,ponto},ordinal:e,fonte:t(fonte),magnitude:1},RegiaoFuncional(1)).unwrap();
+            m.agenda.agendar(chegada,EventoMotor::Ustr(EventoUstr::ChegadaEstacao{ustr:u,s})).unwrap();ss.push(s);
+        }
+        m.entrada_instrumental_usada=true;
+        let l=m.proximo().unwrap().unwrap();assert_eq!(l.instante,inicio);assert_eq!(l.marcas_estacoes.len(),1);
+        assert_eq!(m.gate_ril.as_ref().unwrap().autoriza(u,ss[0]),Ok(false));
+        let l=m.proximo().unwrap().unwrap();assert_eq!(l.instante,grupo);assert_eq!(l.marcas_estacoes.len(),3);
+        for &s in &ss[1..]{assert_eq!(m.gate_ril.as_ref().unwrap().autoriza(u,s),Ok(true));}
+        assert_eq!(m.gate_ril.as_ref().unwrap().autoriza(u,ss[0]),Ok(false));
+        assert!(m.configurar_gate_liberacao_ril(&c,&esc).is_err());
+        // Primeiro terminal do sinal anterior continua como
+        // evento de trilho mas não vira pedido extracelular.
+        let l=m.proximo().unwrap().unwrap();assert_eq!(l.instante,inicio.somar(dt).unwrap());
+        assert!(l.ustr.iter().any(|x|x.dispersao.is_some_and(|q|q.sinal==ss[0]&&q.fonte.ustr==u)));
+        assert!(l.terminais_pendentes.is_empty());
+        let l=m.proximo().unwrap().unwrap();assert_eq!(l.instante,grupo.somar(dt).unwrap());
+        assert!(!l.terminais_pendentes.is_empty());
+        assert!(l.terminais_pendentes.iter().all(|q|q.requisicao.fonte.ustr==u&&ss[1..].contains(&q.requisicao.sinal)));
+        assert_eq!(m.uints.quantidade(),0);assert!(l.uints.is_empty());
+        println!("S381 controle exato: primeira partida sem liberação, lote simultâneo elegível, ponta anterior preservada no trilho, pedidos físicos dos três sinais novos, zero Uint");
+    }
     #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s373_limite_material_externo_soma_sem_overflow(){
