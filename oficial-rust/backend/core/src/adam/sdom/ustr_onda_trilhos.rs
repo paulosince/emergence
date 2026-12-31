@@ -113,6 +113,29 @@ impl OndaDependenteCandidata{
         compactados:&BTreeMap<(Sinal,u64),u16>,decisao:F)
         ->Result<(Self,usize,usize,usize),ErroOndaDependente>
     where F:Fn(Sinal,u64)->Option<bool>{
+        self.preparar_prefixo_com_gate_interno(p,entradas,vistos,corte,compactados,&BTreeMap::new(),false,decisao)
+    }
+    /// S413: preparar visitas de prefixo sem eliminar nem
+    /// antecipar a emissão de terminal autorizado. Os já
+    /// consumidos têm identidade e relógio provados pelo
+    /// consumidor físico; os não consumidos permanecem na
+    /// agenda mesmo se sua ordem precede o corte. Chamada
+    /// só admissível quando o Motor certificou independência
+    /// física até a janela. Não consome nem emite nada.
+    pub(super) fn preparar_prefixo_com_gate_retendo<F>(&self,p:&PlanoRegionalCandidato,
+        entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,vistos:BTreeMap<(Sinal,u64),TempoDependente>,
+        corte:TempoDependente,compactados:&BTreeMap<(Sinal,u64),u16>,
+        consumidos:&BTreeMap<(Sinal,PontaRef),TempoDependente>,decisao:F)
+        ->Result<(Self,usize,usize,usize),ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
+        self.preparar_prefixo_com_gate_interno(p,entradas,vistos,corte,compactados,consumidos,true,decisao)
+    }
+    fn preparar_prefixo_com_gate_interno<F>(&self,p:&PlanoRegionalCandidato,
+        entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,vistos:BTreeMap<(Sinal,u64),TempoDependente>,
+        corte:TempoDependente,compactados:&BTreeMap<(Sinal,u64),u16>,
+        consumidos:&BTreeMap<(Sinal,PontaRef),TempoDependente>,reter_autorizados:bool,decisao:F)
+        ->Result<(Self,usize,usize,usize),ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let erro=||ErroOndaDependente::Agenda(ErroIntervalo::Causalidade);
         for (&k,&t) in &self.vistos{if vistos.get(&k)!=Some(&t){return Err(erro());}}
@@ -136,9 +159,9 @@ impl OndaDependenteCandidata{
                 EfeitoOnda::Ponta(pr)=>{
                     if !vistos.contains_key(&(s,pr.ustr))||pr.prolongamento>=14{return Err(erro());}
                     let sim=decisao(s,pr.ustr).ok_or_else(erro)?;
-                    if compactados.get(&(s,pr.ustr)).is_some_and(|v|v&(1<<pr.prolongamento)!=0){return Err(erro());}
+                    if compactados.get(&(s,pr.ustr)).is_some_and(|v|v&(1<<pr.prolongamento)!=0)||consumidos.contains_key(&(s,pr)){return Err(erro());}
                     if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{
-                        if sim{return Err(erro());}continue;
+                        if sim{if !reter_autorizados{return Err(erro());}}else{continue;}
                     }
                 }
             }
@@ -162,6 +185,7 @@ impl OndaDependenteCandidata{
             }
         }
         let(mut terminais_abreviados,mut redundantes)=(0usize,0usize);
+        let mut consumidos_conferidos=std::collections::BTreeSet::new();
         for (&(s,u),&t) in &vistos{
             for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
                 let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
@@ -169,9 +193,14 @@ impl OndaDependenteCandidata{
                 let sim=decisao(s,u).ok_or_else(erro)?;
                 if pr.prolongamento>=14{return Err(erro());}
                 let omitido=compactados.get(&(s,u)).is_some_and(|v|v&(1<<pr.prolongamento)!=0);
-                if self.agenda.ordem(saida,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes{
-                    if sim{return Err(erro());}
-                    terminais_abreviados+=1;
+                let antes=self.agenda.ordem(saida,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Antes;
+                if let Some(&v)=consumidos.get(&(s,pr)){
+                    if !sim||omitido||v!=saida||!antes||!consumidos_conferidos.insert((s,pr)){return Err(erro());}
+                }else if antes{
+                    if sim{
+                        if !reter_autorizados{return Err(erro());}
+                        agendar(saida,EfeitoDependente{sinal:s,efeito:EfeitoOnda::Ponta(pr)})?;
+                    }else{terminais_abreviados+=1;}
                 }else if omitido{
                     if sim{return Err(erro());}
                 }else{agendar(saida,EfeitoDependente{sinal:s,efeito:EfeitoOnda::Ponta(pr)})?;}
@@ -187,7 +216,7 @@ impl OndaDependenteCandidata{
                 }
             }
         }
-        if antigos.values().any(|x|!x.is_empty()){return Err(erro());}
+        if antigos.values().any(|x|!x.is_empty())||consumidos_conferidos.len()!=consumidos.len(){return Err(erro());}
         Ok((Self{agenda,vistos,proximo_id:id},terminais_abreviados,redundantes,preservados))
     }
     pub fn nova()->Self{Self{agenda:AgendaDependente::nova(),vistos:BTreeMap::new(),proximo_id:0}}
@@ -636,7 +665,15 @@ mod tests{
         assert_eq!(real,es);
         println!("S396 primeiro terminal da agenda preservou evento e id originais");
         let tarde=TempoDependente{base,atraso:d(min+1)};
-        assert!(modelo.preparar_prefixo_com_gate(&p,&entradas,vistos,tarde,&BTreeMap::new(),|_,_|Some(true)).is_err());
+        assert!(modelo.preparar_prefixo_com_gate(&p,&entradas,vistos.clone(),tarde,&BTreeMap::new(),|_,_|Some(true)).is_err());
+        let (retendo,_,_,_)=modelo.preparar_prefixo_com_gate_retendo(&p,&entradas,vistos.clone(),tarde,&BTreeMap::new(),&BTreeMap::new(),|ss,u|Some(ss==s&&u==raiz)).unwrap();
+        let ProximoDependente::LoteProvado(earlier)=retendo.proximo().unwrap()else{panic!("S413 pedidos anteriores retidos");};
+        assert_eq!(earlier,es);
+        let consumidos=esperados.iter().map(|(s,pr,t)|((*s,*pr),*t)).collect::<BTreeMap<_,_>>();
+        assert!(retendo.preparar_prefixo_com_gate_retendo(&p,&entradas,vistos.clone(),tarde,&BTreeMap::new(),&consumidos,|_,_|Some(true)).is_err());
+        let (depois,_,_,_)=novo.preparar_prefixo_com_gate_retendo(&p,&entradas,vistos,tarde,&BTreeMap::new(),&consumidos,|_,_|Some(true)).unwrap();
+        assert!(depois.pedidos_de_partida(s,raiz).iter().all(|(pr,t)|consumidos.get(&(s,*pr))!=Some(t)));
+        println!("S413 terminal anterior retido até consumo físico, terminal já consumido não retorna; duplicação recusada");
         println!("S394 prefixo com gate positivo preserva pedido no corte, rejeita corte um fs depois");
     }
     #[test]
