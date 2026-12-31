@@ -65,6 +65,26 @@ impl PecaUniverso{
         Ok(i!=j&&u==v&&r==s&&e==f&&self.fim()?==b.inicio()?&&self.trajeto_ao_fim()?==*b.prefixo())
     }
 }
+/// S341: testemunho de peça encerrada antecipadamente. Conserva
+/// a expressão original e seu último quantum permitido; todas as
+/// consultas históricas anteriores seguem a peça original e as
+/// posteriores consultam o mesmo prefixo sem matéria futura.
+/// Ainda não é transação do Motor nem autorização de novo avanço.
+#[derive(Clone,Debug)]
+pub struct PecaInterrompida{original:PecaUniverso,ate:Instante,pose:super::upro_pose_curva::PoseParcial}
+impl PecaInterrompida{
+    pub fn nova(original:PecaUniverso,ate:Instante)->Result<Self,ErroPeca>{
+        let inicio=original.inicio()?;if ate<inicio||ate>=original.fim()?{return Err(ErroPeca::Tempo);}
+        let full=original.trajeto_ao_fim()?;
+        let passo=full.passos().last().ok_or(ErroPeca::Geometria)?.clone();
+        let pose=super::upro_pose_curva::PoseParcial::nova(original.prefixo().clone(),passo,ate.femtossegundos()-inicio.femtossegundos()).map_err(|_|ErroPeca::Geometria)?;
+        Ok(Self{original,ate,pose})
+    }
+    pub fn identidade(&self)->(u64,u64,u64,Instante){self.original.identidade()}
+    pub fn fim(&self)->Instante{self.ate}
+    pub fn pose(&self)->&super::upro_pose_curva::PoseParcial{&self.pose}
+    pub fn certificar(&self,t:Instante,bits:u32)->Result<Option<PrefixoPeca>,ErroPeca>{self.original.certificar(t.min(self.ate),bits)}
+}
 pub enum PrefixoPeca{Arco(PrefixoCurvo),Reta(PrefixoReta)}
 impl PrefixoPeca{
     pub fn limites(&self)->(Voxel,Voxel){match self{Self::Arco(a)=>a.limites(),Self::Reta(a)=>a.limites()}}
@@ -233,6 +253,45 @@ mod tests{
         assert_eq!(p.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert_eq!(q.material_novo(voxel).unwrap(),MateriaArco::Dentro);
         let d=primeiro_conflito(&b,&a,f,100000).unwrap();assert!(matches!(d,ConflitoTemporal::Colisao{primeiro,..} if primeiro==f));
         println!("S322 conflito simultâneo {} fs, anterior livre, os dois IDs reavaliam; voxel {:?}",primeiro.femtossegundos(),voxel);
+    }
+    #[test]
+    fn s341_interrupcao_preserva_pose_fracionaria_e_materia(){
+        use super::super::upro_crescimento_tempo::FS_PM_BASAL;
+        use rug::Rational;
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let t=Instante::de_femtossegundos(100);let meio=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+        for k in [0,1]{
+            let a=PecaUniverso::nova(1,10,0,t,TrajetoAnalitico::novo(v(0,0,0),esc,e),PassoPose{quadro:q.clone(),k0:0,k1:k,pm:1}).unwrap();
+            let fim=a.fim().unwrap();
+            let inteira=a.certificar(fim,192).unwrap().unwrap();
+            let cap=PecaInterrompida::nova(a.clone(),meio).unwrap();
+            assert_eq!(cap.identidade(),a.identidade());assert_eq!(cap.fim(),meio);assert_eq!(cap.pose().comprimento_pm(),Rational::from((1,2)));
+            let lo=cap.pose().certificar(96).unwrap();let hi=cap.pose().certificar(192).unwrap();
+            for i in 0..3{
+                assert!(lo.centro.coords[i].lo<=hi.centro.coords[i].lo&&lo.centro.coords[i].hi>=hi.centro.coords[i].hi);
+                assert!(lo.tangente[i].lo<=hi.tangente[i].lo&&lo.tangente[i].hi>=hi.tangente[i].hi);
+            }
+            if k==0{
+                assert_eq!(hi.centro.coords[0].lo,Rational::from((1,2)));assert_eq!(hi.centro.coords[0].hi,Rational::from((1,2)));
+                assert_eq!(hi.tangente[0].lo,1);assert_eq!(hi.tangente[1].hi,0);
+            }else{
+                assert!(hi.centro.coords[0].lo>0&&hi.centro.coords[0].hi<Rational::from((1,2)));
+                assert!(hi.centro.coords[1].lo>0&&hi.tangente[1].lo>0&&hi.tangente[0].hi<1);
+            }
+            assert_eq!(inteira.material_novo(v(1,0,0)).unwrap(),MateriaArco::Dentro);
+            let depois=cap.certificar(fim,192).unwrap().unwrap();
+            assert_eq!(depois.material_novo(v(1,0,0)).unwrap(),MateriaArco::Fora);
+            let mut n=0;
+            for at in [t,t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/4)).unwrap(),meio,fim]{
+                let ref0=a.certificar(at.min(meio),192).unwrap().unwrap();let novo=cap.certificar(at,192).unwrap().unwrap();
+                assert_eq!(ref0.limites(),novo.limites());
+                for x in [-1,0,1,2]{for y in [-400000,-399999,0,399999,400000]{for z in [-400000,0,400000]{
+                    let w=v(x,y,z);assert_eq!(ref0.material_novo(w).unwrap(),novo.material_novo(w).unwrap());n+=1;
+                }}}
+            }
+            println!("S341 interrupção {} a 1/2 pm, {} consultas históricas iguais, futuro não cresce, tangente intervalar conservada",k,n);
+        }
     }
     #[test]
     fn s339_concorrencia_assincrona_nao_vira_obstaculo_presente(){

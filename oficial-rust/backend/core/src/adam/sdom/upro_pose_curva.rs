@@ -4,7 +4,7 @@
 //! Refino reavalia desde a origem, nunca arredonda estado acumulado.
 use rug::{Rational,Integer};
 use crate::Voxel;
-use super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura,upro_arco_certificado::{certificar_arco,ValidadeRaio,ErroArcoCert},upro_crescimento_tempo::FS_PM_BASAL};
+use super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura,upro_arco_certificado::{certificar_arco,ValidadeRaio,ErroArcoCert,ArcoMaterialCert},upro_crescimento_tempo::FS_PM_BASAL};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroPose{Base,Angulo,Continuidade,Arco(ErroArcoCert),Curvatura,Capacidade}
 fn r(n:u128,d:u128)->Rational{Rational::from((Integer::from(n),Integer::from(d)))}
@@ -106,6 +106,42 @@ impl TrajetoAnalitico{
             pos=pos.mover(&p.quadro,&x,&y);
         }
         Ok(pos)
+    }
+}
+/// S341: expressão da pose de uma peça interrompida entre dois
+/// quanta de comprimento. O tempo decorrido inteiro em fs é o
+/// parâmetro exato; o comprimento contínuo é sua razão pela
+/// velocidade basal. A grade de ocupação permanece inteira.
+/// O ângulo parcial é a expressão original (k0,k1,elapsed,total),
+/// nunca um novo k inteiro aproximado.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct PoseParcial{prefixo:TrajetoAnalitico,passo:PassoPose,elapsed_fs:u128}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct PoseParcialCertificada{pub centro:PosicaoCertificada,pub tangente:[FaixaPos;3]}
+impl PoseParcial{
+    pub fn nova(prefixo:TrajetoAnalitico,passo:PassoPose,elapsed_fs:u128)->Result<Self,ErroPose>{
+        let mut check=prefixo.clone();check.adicionar(passo.clone())?;
+        if elapsed_fs>u128::from(passo.pm).checked_mul(FS_PM_BASAL).ok_or(ErroPose::Capacidade)?{return Err(ErroPose::Capacidade);}
+        Ok(Self{prefixo,passo,elapsed_fs})
+    }
+    pub fn comprimento_pm(&self)->Rational{
+        Rational::from(Integer::from(self.prefixo.comprimento_pm()))+r(self.elapsed_fs,FS_PM_BASAL)
+    }
+    pub fn elapsed_fs(&self)->u128{self.elapsed_fs}
+    pub fn certificar(&self,bits:u32)->Result<PoseParcialCertificada,ErroPose>{
+        let pos=self.prefixo.certificar(bits)?;
+        let p=&self.passo;let (x,y,c,s)=if p.k0==p.k1{
+            let t=self.prefixo.escala().tangente(p.k0).map_err(|_|ErroPose::Angulo)?;
+            let c=r(t.longitudinal,t.den);let s=r(t.lateral,t.den);
+            let l=r(self.elapsed_fs,FS_PM_BASAL);
+            (FaixaPos::ex(Rational::from(&c*&l)),FaixaPos::ex(Rational::from(&s*&l)),FaixaPos::ex(c),FaixaPos::ex(s))
+        }else{
+            let a=ArcoMaterialCert::novo(self.prefixo.escala(),p.k0,p.k1,self.prefixo.espessura(),self.elapsed_fs,FS_PM_BASAL,bits).map_err(ErroPose::Arco)?;
+            let [x,y,c,s]=a.pose_local().map(|(lo,hi)|FaixaPos{lo,hi});
+            (x,y,c,s)
+        };
+        let tangente=std::array::from_fn(|i|c.vezes(&p.quadro.e[0][i]).soma(&s.vezes(&p.quadro.e[1][i])));
+        Ok(PoseParcialCertificada{centro:pos.mover(&p.quadro,&x,&y),tangente})
     }
 }
 #[cfg(test)]

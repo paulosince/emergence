@@ -202,6 +202,11 @@ impl ArcoMaterialCert{
         let dx=sg.mul(&r).mul(&se.sub(&s0));let dy=sg.mul(&r).mul(&c0.sub(&ce));
         Ok(Self{c0,s0,ce,se,sg,r,raio2:I::ex(Rational::from(rug::Integer::from(e.raio2_pm2()))),dx,dy,vazio:elapsed==0})
     }
+    /// S341: posição e tangente do MESMO disco terminal
+    /// analítico, não estimativa independente ou centro arredondado.
+    pub(super) fn pose_local(&self)->[(Rational,Rational);4]{
+        [&self.dx,&self.dy,&self.ce,&self.se].map(|x|(x.lo.clone(),x.hi.clone()))
+    }
     /// Envolvente justa pelo maior componente do raio da seção
     /// normal durante a curva. Centro da seção percorre <=1 pm
     /// monotonicamente nos eixos preferência/lateral. Limites de
