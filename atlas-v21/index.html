@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="./atlas.css">
 <script type="module" src="./atlas.js"></script>
 </head>
-<body>
+<body data-acesso="verificando">
 <a class="skip" href="#paineis">Ir para os painéis</a>
-<header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">✣</span><div><strong>EMERGENCE</strong><small>PROGRAMA CLEAR · CADERNO EXPERIMENTAL</small></div></div><a href="../" class="exit">EMERGENCE ↗</a></header>
+<header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">✣</span><div><strong>EMERGENCE</strong><small>PROGRAMA CLEAR · CADERNO EXPERIMENTAL</small></div></div><div class="conta"><span id="acesso-email"></span><button type="button" class="sair" data-sair>Sair</button><a href="../" class="exit">EMERGENCE ↗</a></div></header>
 <main>
 <section class="hero">
   <div class="hero-inner">
@@ -33,6 +33,15 @@
     </div>
   </div>
 </section>
+<section class="acesso" aria-live="polite">
+ <div class="acesso-card">
+  <div class="eyebrow">ACESSO RESTRITO</div>
+  <h2 id="acesso-titulo">Conferindo o acesso…</h2>
+  <p id="acesso-texto"></p>
+  <button type="button" id="entrar" class="entrar">Entrar com Google</button>
+  <button type="button" class="sair-card" data-sair>Sair e trocar de conta</button>
+ </div>
+</section>
 <section class="milestone-wrap" aria-label="Marcos de validação">
  <div class="milestone-heading"><h2>Rumo à primeira rodada oficial</h2><span class="counter">1/4 concluídos · 0 rodadas oficiais</span></div>
  <div class="milestones">
@@ -52,7 +61,7 @@
 </aside>
 <section class="content" id="paineis" aria-label="Painéis do atlas">
  <div class="legend"><b>LEGENDA</b><span class="badge decisao">Decisão</span><span class="badge instrumental">Teste instrumental</span><span class="badge certificado">Certificado</span><span class="badge fisico">Execução física</span><span class="badge pendente">Pendência</span></div>
- <noscript><p>Ative JavaScript para navegar entre as edições e os painéis. O diário integral está disponível no GitHub.</p></noscript>
+ <noscript><p>Ative JavaScript para entrar e navegar entre as edições e os painéis.</p></noscript>
  <div id="panels"><p role="status">Carregando os painéis…</p></div>
 </section>
 </div>

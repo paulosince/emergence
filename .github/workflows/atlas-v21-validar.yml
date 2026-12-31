@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['atlas-v21/**', '.github/workflows/atlas-v21-validar.yml']
+  pull_request:
+    paths: ['atlas-v21/**', '.github/workflows/atlas-v21-validar.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +20,9 @@ jobs:
       - name: Validar dados e sintaxe
         run: |
           node --check atlas-v21/atlas.js
+          node --check atlas-v21/acesso.mjs
           node atlas-v21/validate.mjs
+          node --test atlas-v21/tests/
       - name: Validar a experiência na página estática
         run: |
           npm install --prefix "$RUNNER_TEMP/atlas-browser" --no-save playwright@1.51.1
@@ -31,5 +35,6 @@ jobs:
         with:
           name: atlas-v21-visual
           path: |
+            atlas-login.png
             atlas-desktop.png
             atlas-mobile.png

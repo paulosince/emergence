@@ -1,3 +1,4 @@
+import {carregar,entrarComGoogle,sair} from "./acesso.mjs";
 const $ = s => document.querySelector(s);
 const e = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const labels = {decisao:"Decisão",instrumental:"Teste instrumental",certificado:"Certificado",fisico:"Execução física",pendente:"Pendência"};
@@ -59,10 +60,22 @@ function render(){
    document.querySelectorAll(".navitem").forEach(a=>{const active=a.hash==="#"+x.target.id;a.classList.toggle("active",active);if(active)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current")});
  },{rootMargin:"-3% 0px -66% 0px"});document.querySelectorAll(".panel").forEach(p=>navObserver.observe(p))}
 }
+function mostrarAcesso(estado,email){
+ document.body.dataset.acesso=estado;
+ $("#acesso-email").textContent=email||"";
+ $("#acesso-titulo").textContent={entrar:"Atlas restrito até a publicação",negado:"Este e-mail ainda não tem acesso",erro:"Não foi possível abrir o atlas",verificando:"Conferindo o acesso…"}[estado]||"";
+ $("#acesso-texto").textContent={entrar:"Os dados do atlas ficam fechados até os artigos serem publicados. Entre com a conta Google autorizada.",negado:"Entre com a conta Google autorizada, ou peça acesso ao autor.",erro:"Tente recarregar a página. Se continuar, avise o autor.",verificando:""}[estado]||"";
+}
 async function init(){
+ $("#backtop").addEventListener("click",()=>window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));
+ $("#entrar").addEventListener("click",async()=>{$("#entrar").disabled=true;try{await entrarComGoogle()}catch(error){console.error(error);$("#entrar").disabled=false;mostrarAcesso("erro")}});
+ for(const b of document.querySelectorAll("[data-sair]"))b.addEventListener("click",async()=>{try{await sair()}finally{location.reload()}});
+ mostrarAcesso("verificando");
+ const acesso=await carregar();
+ mostrarAcesso(acesso.estado,acesso.email);
+ if(acesso.estado!=="liberado")return;
  try{
-   const resp=await fetch("./dados.json",{cache:"no-cache"});if(!resp.ok)throw new Error("Falha ao carregar edição");
-   data=await resp.json();
+   data=acesso.dados;
    const q=new URLSearchParams(location.search).get("edicao");
    $("#edition").innerHTML=data.editions.map(x=>`<option value="${e(x.id)}">${e(x.label)}</option>`).join("");
    edition=data.editions.find(x=>x.id===q)||data.editions.find(x=>x.id===data.defaultEdition)||data.editions[0];
@@ -70,7 +83,6 @@ async function init(){
    $("#edition").addEventListener("change",()=>{edition=data.editions.find(x=>x.id===$("#edition").value)||data.editions[0];const url=new URL(location.href);url.searchParams.set("edicao",edition.id);url.hash="";history.replaceState(null,"",url);$("#search").value="";$("#status").value="all";render()});
    $("#search").addEventListener("input",render);$("#status").addEventListener("change",render);render();
    if(location.hash){const el=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(el)requestAnimationFrame(()=>el.scrollIntoView({block:"start"}));}
- }catch(error){console.error(error);$("#panels").innerHTML='<p class="empty">Não foi possível carregar o atlas. <a href="https://github.com/paulosince/emergence/blob/main/oficial-rust/LOG-EXPERIMENTAL.md">Abra o diário experimental</a> ou tente recarregar esta página.</p>';}
- $("#backtop").addEventListener("click",()=>window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));
+ }catch(error){console.error(error);$("#panels").innerHTML='<p class="empty">Não foi possível montar o atlas. Tente recarregar esta página.</p>';}
 }
 init();
