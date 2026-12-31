@@ -2287,6 +2287,37 @@ mod tests{
         for &(base,s,_,w) in &motor.bases_intervalares{assert!(entradas.insert(s,(base,w.ustr)).is_none(),"uma captação por sinal nesse controle");}
         for &(base,sp,w) in &motor.bases_curvas_intervalares{assert!(entradas.insert(sp.sinal,(base,w.ustr)).is_none(),"uma captação por sinal nesse controle");}
         assert_eq!(entradas.len(),23);
+        // S368: superconjunto completo das células que os sinais
+        // da coorte poderiam projetar em qualquer soma. Exige um
+        // predecessor realmente admitido; não presume que esteja
+        // vivo no grupo. Só exclui o que nem em princípio poderia
+        // ser compatível, não seleciona endereço de constituição.
+        use crate::adam::pcrt::grupos_locais::{OrigemPcrt,IdentidadeMarca};
+        use super::super::ril_campo::RegiaoRelacional;
+        let fontes=entradas.keys().map(|&s|{let d=motor.sinais.dados(s).unwrap();(d.id,d.fonte)}).collect::<BTreeMap<_,_>>();
+        let mut possiveis=std::collections::BTreeSet::new();
+        for (&id,&t) in &fontes{
+            let OrigemPcrt::Utrd(a)=id.origem else{continue;};
+            let Some(e)=id.emissao.checked_sub(1)else{continue;};
+            let Some(&ant)=fontes.get(&IdentidadeMarca{emissao:e,..id})else{continue;};
+            let d=crate::Duracao::de_femtossegundos(t.femtossegundos().checked_sub(ant.femtossegundos()).unwrap());
+            for (&jb,&tb) in &fontes{
+                let OrigemPcrt::Utrd(b)=jb.origem else{continue;};
+                let (x,y)=(t.femtossegundos(),tb.femtossegundos());
+                let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|v|-v)};
+                if let RegiaoRelacional::Ril(cel)=esc.projetar_fontes(a,b,Some(d),lag){possiveis.insert(cel);}
+            }
+        }
+        let mut alvos=BTreeMap::<_,Vec<u64>>::new();
+        for (u,centro) in p.material().snapshot().centros(){
+            for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+                if let Some(cel)=c.campo(lado).localizar(centro).unwrap(){
+                    if possiveis.contains(&cel){alvos.entry(cel).or_default().push(u);}
+                }
+            }
+        }
+        println!("S368 células possíveis={}, células com soma={}, somas-alvo={}",possiveis.len(),alvos.len(),alvos.values().map(|v|v.len()).sum::<usize>());
+        println!("S368 células potenciais e população: {:?}",possiveis.iter().map(|k|(*k,alvos.get(k).map_or(0,|v|v.len()))).collect::<Vec<_>>());
         let mut mapas=BTreeMap::new();let mut teto=Instante::de_femtossegundos(u128::MAX);
         for &(base,u) in entradas.values(){
             if !mapas.contains_key(&u){
@@ -2308,11 +2339,13 @@ mod tests{
         }
         println!("S367 equivalência no prefixo real: marcas={n}, pedidos={nt}, teto comum={:?}",teto);
         let us=mapas.values().flat_map(|m|m.keys().copied()).collect::<std::collections::BTreeSet<_>>();
-        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;
+        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;let mut alvos_atingidos=0usize;let mut alvos_duas=0usize;let mut duvida_mais_cedo=None;
         for u in us{
             let centro=p.material().snapshot().centro(u).unwrap();
             let celulas=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().filter_map(|&lado|c.campo(lado).localizar(centro).unwrap()).collect::<Vec<_>>();
             if celulas.is_empty(){continue;}dentro+=1;
+            let celulas=celulas.into_iter().filter(|cel|possiveis.contains(cel)).collect::<Vec<_>>();
+            if celulas.is_empty(){continue;}alvos_atingidos+=1;
             let mut ms=vec![];
             for (&s,&(base,r)) in &entradas{
                 let Some(&d)=mapas[&r].get(&u)else{continue;};
@@ -2321,10 +2354,10 @@ mod tests{
                 let dados=motor.sinais.dados(s).unwrap();
                 ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
             }
-            if ms.first().is_none_or(|(a,_)|ms.iter().all(|(x,_)|x.id.origem==a.id.origem)){continue;}ambos+=1;
+            if ms.first().is_none_or(|(a,_)|ms.iter().all(|(x,_)|x.id.origem==a.id.origem)){continue;}ambos+=1;alvos_duas+=1;
             let bruto=ms.iter().map(|x|x.0).collect::<Vec<_>>();
             for &(m,t) in &ms{
-                if m.chegou.maximo>teto{duvidas+=1;continue;}
+                if m.chegou.maximo>teto{duvidas+=1;duvida_mais_cedo=Some(duvida_mais_cedo.map_or(m.chegou.minimo,|v:Instante|v.min(m.chegou.minimo)));continue;}
                 match provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap(){
                     GruposCorrelacionados::Provados(gs)=>{
                         for &cel in &celulas{
@@ -2335,11 +2368,12 @@ mod tests{
                             }
                         }
                     },
-                    GruposCorrelacionados::Refinar{..}=>duvidas+=1,
+                    GruposCorrelacionados::Refinar{..}=>{duvidas+=1;duvida_mais_cedo=Some(duvida_mais_cedo.map_or(m.chegou.minimo,|v:Instante|v.min(m.chegou.minimo)));},
                 }
             }
         }
-        println!("S367 alcance ESTÁTICO prospectivo: centros no campo={dentro}, com duas origens={ambos}, observações indeterminadas={duvidas}; menor testemunho compatível (não publicação/não sequência total)={primeiro:?}");
+        println!("S368 alcance ESTÁTICO prospectivo: centros no campo={dentro}, somas-alvo atingidos={alvos_atingidos}, alvos com duas origens={alvos_duas}, observações relevantes indeterminadas={duvidas}, dúvida mais cedo={duvida_mais_cedo:?}; menor testemunho compatível (não publicação/não sequência total)={primeiro:?}");
+        let _=ambos;
     }
     /// S273: três SPPs reais, prova breve de TODOS receptores
     /// possíveis e limites superiores testemunhados no histórico.

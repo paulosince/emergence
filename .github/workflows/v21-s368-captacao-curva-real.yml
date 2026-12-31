@@ -1,0 +1,57 @@
+name: V21 S368 alcance de celulas RIL potenciais
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s368-captacao-curva-real.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s363:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Observar coorte real sem fabricar convergência
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s368
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s363 -- --nocapture | tee evidencias-s368/prefixo.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s320 -- --nocapture | tee evidencias-s368/face.log
+          V21_COORTE_CONTIGUA=1 V21_CURVA_AUTOMATICA=1 V21_CURVA_IMOVEL=1 V21_COORTE_CONVERGENCIA_MISTA=1 V21_DIAGNOSTICO_PAREDE_S=300 V21_REFINAR_BASES_CAUSAIS=1 V21_REFINO_POR_ETAPAS=1 V21_CORRELACAO_MATERIAL=1 V21_TERMINAIS_RETIDOS=1 V21_PREFIXO_RIL_INELEGIVEL=1 V21_OBSERVAR_GRAFO=1 V21_GRAFO_ATRASO_FS=30000000000000000 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s368/auditoria.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s368
+          path: evidencias-s368
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+# S355b: observar pendência curva antes da saída genérica do ensaio.
+
+# S355b: prova ponto axial da esfera como testemunho antes da subdivisão.
+
+# S357b: corrigir tipo do raio de expansão, que já é u128.
+
+# S360b: ordenar coordenadas explícitas, Voxel não possui Ord.
+
+# S365b: qualificar tipo Voxel no Motor fora dos testes.
