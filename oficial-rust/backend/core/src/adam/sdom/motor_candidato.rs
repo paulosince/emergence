@@ -5184,6 +5184,9 @@ mod tests{
                                         // Ensaio de restauração integral do estado REAL
                                         // deste prefixo. Somente RAM da mesma VM:
                                         // nunca publicar o snapshot em Actions/Pages.
+                                        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+                                        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+                                        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
                                         let limite=512usize<<20;let eventos=10_000_000u64;let cfg=[0x98;32];
                                         let d=motor.checkpoint_motor(cfg,limite,eventos).expect("S498 salvar coorte real sem omitir pesquisa");
                                         let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();

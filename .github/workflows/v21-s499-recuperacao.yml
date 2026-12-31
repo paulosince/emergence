@@ -25,3 +25,5 @@ jobs:
           if [ "${{ matrix.profile }}" = release ]; then flag=--release; fi
           cargo test --locked $flag --manifest-path oficial-rust/backend/core/Cargo.toml --lib s499_recuperacao_materna -- --nocapture | tee s499.log
           grep -q 'S499 recuperação materna nominal' s499.log
+
+# Reexecutar após corrigir o escopo do controle composto S498.
