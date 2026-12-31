@@ -203,6 +203,58 @@ impl InsumosProcuraDependente{
     }
 }
 
+/// S416: observação das magnitudes máximas que coexistem
+/// numa janela física, não regra automática de referência.
+/// Distinguir relógio de FONTE e chegada ao soma da Ustr.
+/// O futuro relógio da Uint não é inferido de nenhum deles.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct PicosMagnitudesParticipantes{
+    pub fontes:u128,pub chegada_min:u128,pub chegada_max:u128,pub origens:usize
+}
+fn pico_exato(mut eventos:Vec<(Instante,u64)>,janela:crate::Duracao)->Result<u128,ErroBusca>{
+    if janela.femtossegundos()==0{return Err(ErroBusca::Prazo);}
+    eventos.sort_by_key(|&(t,_)|t);
+    let(mut i,mut soma,mut pico)=(0usize,0u128,0u128);
+    for j in 0..eventos.len(){
+        let(t,m)=eventos[j];if m==0{return Err(ErroBusca::Identidade);}
+        while i<j&&t.femtossegundos()-eventos[i].0.femtossegundos()>=janela.femtossegundos(){
+            soma=soma.checked_sub(u128::from(eventos[i].1)).ok_or(ErroBusca::Causalidade)?;i+=1;
+        }
+        soma=soma.checked_add(u128::from(m)).ok_or(ErroBusca::Capacidade)?;
+        pico=pico.max(soma);
+    }
+    Ok(pico)
+}
+impl InsumosProcuraDependente{
+    pub(crate) fn picos_participantes<F>(&self,janela:crate::Duracao,mut ordem:F)->Result<PicosMagnitudesParticipantes,ErroBusca>
+    where F:FnMut(super::intervalo_causal::TempoDependente,super::intervalo_causal::TempoDependente)->Result<super::intervalo_causal::OrdemProvada,super::intervalo_causal::ErroIntervalo>{
+        use super::intervalo_causal::OrdemProvada;
+        if janela.femtossegundos()==0{return Err(ErroBusca::Prazo);}
+        let inventario=self.inventario_magnitudes()?;
+        let ids=inventario.relacoes.iter().copied().collect::<BTreeSet<_>>();
+        let ms=self.marcas.iter().filter(|(m,_)|ids.contains(&m.id)).collect::<Vec<_>>();
+        if ms.len()!=ids.len(){return Err(ErroBusca::Identidade);}
+        let fontes=pico_exato(ms.iter().map(|(m,_)|(m.fonte,m.magnitude)).collect(),janela)?;
+        let(mut pico_min,mut pico_max)=(0u128,0u128);
+        for &&(_,t) in &ms{
+            let(mut inferior,mut superior)=(0u128,0u128);
+            for &&(m,a) in &ms{
+                let chegada=ordem(a,t).map_err(|_|ErroBusca::Causalidade)?;
+                let fim=ordem(a.somar(janela).map_err(|_|ErroBusca::Capacidade)?,t).map_err(|_|ErroBusca::Causalidade)?;
+                if chegada==OrdemProvada::Depois||matches!(fim,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){continue;}
+                superior=superior.checked_add(u128::from(m.magnitude)).ok_or(ErroBusca::Capacidade)?;
+                if matches!(chegada,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)&&fim==OrdemProvada::Depois{
+                    inferior=inferior.checked_add(u128::from(m.magnitude)).ok_or(ErroBusca::Capacidade)?;
+                }
+            }
+            pico_min=pico_min.max(inferior);pico_max=pico_max.max(superior);
+        }
+        if pico_min>pico_max{return Err(ErroBusca::Causalidade);}
+        let origens=ms.iter().map(|(m,_)|m.id.origem).collect::<BTreeSet<_>>().len();
+        Ok(PicosMagnitudesParticipantes{fontes,chegada_min:pico_min,chegada_max:pico_max,origens})
+    }
+}
+
 /// S377: decisão LOCAL de liberar o SPP no lote da
 /// convergência. A autorização é da Ustr e NÃO é um campo
 /// extra do SPP. As demais estações continuam trilhos; o
@@ -265,6 +317,21 @@ mod tests{
         let mut r2=r.clone();r2.marcas_ativas.pop();assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Grupo));
         let mut r2=r.clone();r2.limites_observado.maximo=i.teto_estrito_prazo;assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Prazo));
         println!("S372 primeiras fontes empatadas preservadas, bordas temporais estritas, nenhuma escolha de prazo");
+    }
+    #[test]
+    fn s416_pico_na_janela_e_normalizacao_nao_acumulam_sessoes(){
+        let t=Instante::de_femtossegundos;let w=crate::Duracao::de_femtossegundos(1_000_000_000_000);
+        for n in [2u128,200,8000]{
+            let juntos=(0..n).map(|_|(t(5),1)).collect::<Vec<_>>();
+            let separados=(0..n).map(|k|(t(k*2*w.femtossegundos()),1)).collect::<Vec<_>>();
+            assert_eq!(pico_exato(juntos,w).unwrap(),n);
+            assert_eq!(pico_exato(separados,w).unwrap(),1);
+            if n>=200{let ondas=(0..n).map(|k|(t((k/10)*2*w.femtossegundos()),1)).collect::<Vec<_>>();assert_eq!(pico_exato(ondas,w).unwrap(),10);}
+        }
+        assert_eq!(pico_exato(vec![(t(0),1),(t(w.femtossegundos()),1)],w).unwrap(),1);
+        assert_eq!(pico_exato(vec![(t(0),1),(t(w.femtossegundos()-1),1)],w).unwrap(),2);
+        assert_eq!(pico_exato(vec![(t(1),7),(t(1),13),(t(w.femtossegundos()+1),11)],w).unwrap(),20);
+        println!("S416: 2, 200 e 8000 eventos dispersos têm pico 1; simultâneos têm pico igual à soma, borda exclusiva; nenhuma escolha de referência");
     }
     #[test]
     fn s214_sem_resposta_exige_busca_resolvida_e_nao_alonga_prazo(){

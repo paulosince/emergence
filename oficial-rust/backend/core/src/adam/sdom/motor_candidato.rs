@@ -4770,6 +4770,12 @@ mod tests{
                     if std::env::var_os("V21_INVENTARIO_MAGNITUDES").is_some(){
                         let v=d.inventario_magnitudes().expect("S406 marcas e magnitudes reais preservadas");
                         println!("S406 primeira convergência observada: grupo={} magnitude={}, participantes de relações={} magnitude={}, com predecessoras={} magnitude={:?}, predecessoras externas={:?}; nenhuma escolha de referência",v.grupo.len(),v.magnitude_grupo,v.relacoes.len(),v.magnitude_relacoes,v.relacoes_e_predecessoras.len(),v.magnitude_relacoes_e_predecessoras,v.predecessoras_fora_do_grupo);
+                        if std::env::var_os("V21_PICOS_PARTICIPANTES").is_some(){
+                            let o=motor.onda_intervalar.as_ref().unwrap();
+                            let w=super::super::parametros::UINT_DURACAO_CONTRIBUICAO_INICIAL;
+                            let v=d.picos_participantes(w,|a,b|o.ordem_tempos(a,b)).expect("S416 participantes reais");
+                            println!("S416 picos de participantes em janela {:?}: fontes={}, chegada local entre {} e {}, origens={}; não usar como referência sem decisão",w,v.fontes,v.chegada_min,v.chegada_max,v.origens);
+                        }
                     }
                 }else{println!("S404 cota física de resposta ainda não provada para algum local; não escolher prazo");}
             }
