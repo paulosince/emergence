@@ -301,9 +301,30 @@ pub(super) fn receptores_curvos(m:&MalhaRegionalIndexada,reg:&super::crescimento
 /// jamais admitir base por uma previsão geométrica estática.
 #[cfg(feature="certificacao-numerica")]
 pub(super) fn confirmar_curvos_com_limites(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,agora:Instante,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<FaceMaterial>)])->Result<Option<Vec<RecepcaoInicialComLimite>>,ErroBuscaReceptor>{
+    PesquisaCaptacaoCurva::pesquisar(m,reg,sp,max_caixas,max_fonte,sementes)?.confirmar(m,reg,agora)
+}
+/// S355: a pesquisa potencial depende da matéria HISTÓRICA
+/// no quantum de liberação, que não é reescrita pelo crescimento.
+/// Reusar a busca da mesma emissão e mesmos parâmetros dentro
+/// da mesma malha fixa; acesso temporal sempre revalidado.
+#[cfg(feature="certificacao-numerica")]
+pub(super) struct PesquisaCaptacaoCurva{
+    sp:super::motor_candidato::SppCurvoPendente,max_caixas:u64,max_fonte:u64,
+    sementes:Vec<(u64,Vec<FaceMaterial>)>,buscas:Vec<(u64,BuscaReceptor)>,
+}
+#[cfg(feature="certificacao-numerica")]
+impl PesquisaCaptacaoCurva{
+    pub(super) fn pesquisar(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<FaceMaterial>)])->Result<Self,ErroBuscaReceptor>{
+        let buscas=receptores_curvos(m,reg,sp,max_caixas,max_fonte,sementes)?;
+        Ok(Self{sp,max_caixas,max_fonte,sementes:sementes.to_vec(),buscas})
+    }
+    pub(super) fn mesma(&self,sp:super::motor_candidato::SppCurvoPendente,max_caixas:u64,max_fonte:u64,sementes:&[(u64,Vec<FaceMaterial>)])->bool{
+        self.sp==sp&&self.max_caixas==max_caixas&&self.max_fonte==max_fonte&&self.sementes.as_slice()==sementes
+    }
+    pub(super) fn confirmar(&self,m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,agora:Instante)->Result<Option<Vec<RecepcaoInicialComLimite>>,ErroBuscaReceptor>{
     use crate::adam::pcrt::{intervalo_causal::IntervaloInstante,disco_terminal::Exposicao,dispersao::SinalPlasticidade};
-    let e=sp.encontro;let mut ret=vec![];
-    for(id,b)in receptores_curvos(m,reg,sp,max_caixas,max_fonte,sementes)?{
+    let sp=self.sp;let e=sp.encontro;let mut ret=vec![];
+    for &(id,b) in &self.buscas{
         let Some(w)=b.melhor else{if b.provada{continue;}else{return Ok(None);}};
         let rec=w.recepcao;let f=rec.pacote.face;
         if rec.quantum_caracteristico>agora{return Ok(None);}
@@ -331,6 +352,7 @@ pub(super) fn confirmar_curvos_com_limites(m:&MalhaRegionalIndexada,reg:&super::
         ret.push(RecepcaoInicialComLimite{ustr:id,soma,testemunho:w});
     }
     Ok(Some(ret))
+    }
 }
 
 

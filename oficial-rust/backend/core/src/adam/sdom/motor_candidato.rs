@@ -129,6 +129,7 @@ pub struct MotorCandidato<'a>{
     regional:Option<(PlanoCrescimentoRegional,CrescimentoRegionalCandidato)>,regional_agendada:Option<Instante>,
     sinais:CatalogoSinais,dispersoes_pendentes:Vec<SppRegionalObservado>,
     #[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:Vec<SppCurvoPendente>,
+    #[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap<Sinal,super::captacao_disco_ril::PesquisaCaptacaoCurva>,
     captacoes_iniciais:Vec<(Sinal,super::captacao_disco_ril::ReceptorPotencial)>,
     terminais_pendentes:Vec<TerminalPendente>,
     horizonte_causal_ativo:bool,
@@ -155,7 +156,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -477,7 +478,11 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||!self.captacoes_iniciais.is_empty()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.spp_curvos_pendentes.contains(&sp){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let reg=&self.regional.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
-        let Some(rs)=super::captacao_disco_ril::confirmar_curvos_com_limites(malha,reg,sp,self.instante(),max_caixas,max_fonte,sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{return Ok(false);};
+        if !self.pesquisas_curvas.get(&sp.sinal).is_some_and(|p|p.mesma(sp,max_caixas,max_fonte,sementes)){
+            let p=super::captacao_disco_ril::PesquisaCaptacaoCurva::pesquisar(malha,reg,sp,max_caixas,max_fonte,sementes).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            self.pesquisas_curvas.insert(sp.sinal,p);
+        }
+        let Some(rs)=self.pesquisas_curvas.get(&sp.sinal).ok_or(ErroMotor::CaptacaoInicialInconsistente)?.confirmar(malha,reg,self.instante()).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?else{return Ok(false);};
         for x in &rs{if x.soma.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|a|x.soma.minimo<=a){return Err(ErroMotor::CaptacaoInicialInconsistente);}}
         let mut n=self.proxima_base;
         let onda=self.onda_intervalar.get_or_insert_with(super::ustr_onda_trilhos::OndaDependenteCandidata::nova);
@@ -486,7 +491,7 @@ impl<'a> MotorCandidato<'a>{
             onda.entrada(base,w.soma,w.ustr,sp.sinal).map_err(ErroMotor::OndaIntervalar)?;
             self.bases_curvas_intervalares.push((base,sp,w));
         }
-        self.proxima_base=n;self.spp_curvos_pendentes.retain(|x|*x!=sp);Ok(true)
+        self.proxima_base=n;self.spp_curvos_pendentes.retain(|x|*x!=sp);self.pesquisas_curvas.remove(&sp.sinal);Ok(true)
     }
     /// S279: refinar apenas a base cujo efeito ficou indeterminado.
     /// A prova integral usa a matéria histórica real da MESMA
@@ -1834,7 +1839,14 @@ mod tests{
             Some((c,esc))
         }else{None};
         let misto=std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some();
-        for _ in 0..10000{
+        let observacao=std::time::Instant::now();
+        let limite_parede=std::env::var("V21_DIAGNOSTICO_PAREDE_S").ok().and_then(|s|s.parse::<u64>().ok());
+        for passo in 0..10000{
+            if limite_parede.is_some_and(|s|observacao.elapsed().as_secs()>=s){
+                println!("S355 limite de OBSERVAÇÃO atingido após {:?}; não concluir imobilidade",observacao.elapsed());break;
+            }
+            if limite_parede.is_some()&&passo%25==0{println!("S355 passo {passo}, tempo de parede {:?}, universo {:?}, próximo {:?}, SPP retos pendentes {}, estações {}, fontes admitidas {}",observacao.elapsed(),motor.instante(),motor.proximo_instante(),motor.dispersoes_pendentes().len(),estações,admitidos);}
+
             #[cfg(feature="certificacao-numerica")]
             if misto{
                 use crate::adam::pcrt::dispersao::FaceMaterial;
@@ -1848,6 +1860,7 @@ mod tests{
                         let mut faces=vec![];for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{faces.push(FaceMaterial::nova(q,q.deslocar(d[0],d[1],d[2]).unwrap()).unwrap());}
                         sementes.push((234315,faces));
                     }
+                    if limite_parede.is_some(){println!("S355 confirmar SPP curvo {:?} em {:?}",sp.sinal,motor.instante());}
                     if motor.admitir_captacao_curva_com_limites(sp,5000,3000,&sementes).unwrap(){
                         admitidos+=1;println!("S352 base curva real admitida {:?}, origem {:?}",sp.sinal,sp.encontro.incidencia.origem);
                     }
@@ -1856,6 +1869,7 @@ mod tests{
             for pkt in motor.dispersoes_pendentes().to_vec(){
                 let Some(disco)=pkt.disco else{continue;};
                 if !pesquisas.contains_key(&pkt.sinal){
+                    if limite_parede.is_some(){println!("S355 pesquisar SPP reto {:?} em {:?}",pkt.sinal,motor.instante());}
                     let p=PesquisaCaptacaoInicial::pesquisar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),disco,pkt.encontro.upro).unwrap();
                     motor.registrar_limite_pendente(&p).unwrap();pesquisas.insert(pkt.sinal,p);
                 }
