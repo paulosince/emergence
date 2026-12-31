@@ -310,6 +310,38 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
     Ok(GruposCorrelacionados::Provados(agrupar_ativos(ativas,borda)))
 }
 
+/// S392: sobreaproximação da liberação possível no soma.
+/// Uma marca cuja presença/expiração é incerta é incluída no
+/// superconjunto; marcas provadamente posteriores/expiradas não.
+/// Todo grupo real cabe numa janela maximal deste superconjunto.
+/// Adicionar marcas não remove uma relação existente: fontes,
+/// intervalo com a predecessora e lag não mudam, e a presença
+/// da predecessora apenas habilita relações adicionais. Assim,
+/// ausência de uma identidade neste conjunto permite uma
+/// decisão NEGATIVA sem escolher a ordem das marcas incertas.
+/// Presença aqui NUNCA autoriza liberação ou constituição.
+pub(crate) fn crivo_liberacao_possivel<F,G>(marcas:&[(MarcaIntervalar,TempoDependente)],agora:TempoDependente,borda:BordaJanelaFonte,
+    local:super::super::sdom::ril_campo::CelulaRil,esc:&super::super::sdom::ril_campo::EscalasRil,ordem:F,limites:G)
+    ->Result<std::collections::BTreeSet<IdentidadeMarca>,ErroIntervalo>
+where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,G:Fn(TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+    let ag=limites(agora)?;let mut ids=std::collections::BTreeSet::new();let mut possiveis=vec![];
+    for &(mut m,t) in marcas{
+        if !ids.insert(m.id){return Err(ErroIntervalo::Identidade);}
+        if m.magnitude==0||m.fonte>m.chegou.minimo{return Err(ErroIntervalo::Causalidade);}
+        let lt=limites(t)?;
+        if lt.minimo<m.chegou.minimo||lt.maximo>m.chegou.maximo{return Err(ErroIntervalo::Causalidade);}
+        m.chegou=lt;
+        let fim=m.fonte.somar(VIDA_MARCA).ok_or(ErroIntervalo::Capacidade)?;
+        if fim<=ag.minimo||ordem(t,agora)?==OrdemProvada::Depois{continue;}
+        possiveis.push(m);
+    }
+    let gs=agrupar_ativos(possiveis.clone(),borda);
+    let rs=projetar_grupos_de_fontes(&possiveis,&gs,local,esc)?;
+    let mut out=std::collections::BTreeSet::new();
+    for (g,r) in gs.into_iter().zip(rs){if !r.is_empty(){out.extend(g);}}
+    Ok(out)
+}
+
 /// S370: registro de uma elegibilidade RIL provada mesmo que
 /// algum quantum de chegada ainda seja desconhecido. Não é
 /// MarcaLocal exata, não é resposta SPI, não é uma Uint.
@@ -386,6 +418,38 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s392_crivo_superconjunto_nao_autoriza_nem_exige_ordem_irrelevante(){
+        use crate::adam::{transducao::transdutor_candidato::{UtrdAuditiva,OrigemTransdutiva},sdom::{ril_configuracao::carregar_fixture,ril_campo::{EscalasRil,RegiaoRelacional,CelulaRil}}};
+        let _c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
+        let a=OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:7,ponto:0};let b=OrigemTransdutiva{ponto:1,..a};
+        let RegiaoRelacional::Ril(cel)=esc.projetar_fontes(a,b,Some(d(500_000_000_000)),Some(100_000_000_000))else{panic!("fonte fora");};
+        let mut ag=AgendaDependente::<u8>::nova();
+        let mut ms=vec![];
+        for (i,(o,e,fonte,lo,hi)) in [(a,0,10_000_000_000_000,20_000_000_000_000,20_000_000_000_010),
+            (a,1,10_500_000_000_000,21_000_000_000_000,21_000_000_000_100),
+            (b,0,10_600_000_000_000,21_000_000_000_050,21_000_000_000_150)].into_iter().enumerate(){
+            let base=BaseTemporal(i as u64);let chegou=IntervaloInstante::novo(t(lo),t(hi)).unwrap();ag.base(base,chegou).unwrap();
+            ms.push((MarcaIntervalar{id:IdentidadeMarca{origem:OrigemPcrt::Utrd(o),ramo:0,emissao:e},fonte:t(fonte),magnitude:1,chegou},TempoDependente{base,atraso:d(0)}));
+        }
+        let agora=ms[2].1;
+        assert!(matches!(provar_grupos_correlacionados(&ms,agora,BordaJanelaFonte::AteLimite,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap(),GruposCorrelacionados::Refinar{..}));
+        let bom=crivo_liberacao_possivel(&ms,agora,BordaJanelaFonte::AteLimite,cel,&esc,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap();
+        assert!(bom.contains(&ms[2].0.id));
+        let ruim=CelulaRil{r:(cel.r+1)%64,..cel};
+        assert!(crivo_liberacao_possivel(&ms,agora,BordaJanelaFonte::AteLimite,ruim,&esc,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap().is_empty());
+        // Todas as realizações por subconjunto de presença
+        // estão contidas no resultado POSSÍVEL da mesma célula.
+        for mask in 0..8{
+            let v=ms.iter().enumerate().filter_map(|(i,m)|(mask&(1<<i)!=0).then_some(m.0)).collect::<Vec<_>>();
+            let gs=agrupar_ativos(v.clone(),BordaJanelaFonte::AteLimite);
+            let rel=projetar_grupos_de_fontes(&v,&gs,cel,&esc).unwrap();
+            for (g,r) in gs.iter().zip(rel){if !r.is_empty(){assert!(g.iter().all(|id|bom.contains(id)));}}
+        }
+        println!("S392 crivo de possibilidade: 8 subconjuntos, exclusão de região sem resolver relógios, nenhuma autorização positiva pelo crivo");
+    }
     #[test]
     fn s363_prefixo_fechado_preserva_eventos_e_dependencias(){
         let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;

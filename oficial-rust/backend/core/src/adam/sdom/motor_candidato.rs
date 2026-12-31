@@ -553,7 +553,7 @@ impl GateRilLocal{
     /// dependente. A decisão usa apenas os registros da estação
     /// e as chegadas da transação candidata. Não escolher quantum.
     fn autoriza_grupo_intervalar(&self,centro:crate::Voxel,ms:&[(crate::adam::pcrt::intervalo_causal::MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)],
-        agora:crate::adam::pcrt::intervalo_causal::TempoDependente,o:&super::ustr_onda_trilhos::OndaDependenteCandidata)
+        agora:crate::adam::pcrt::intervalo_causal::TempoDependente,partida:crate::adam::pcrt::grupos_locais::IdentidadeMarca,o:&super::ustr_onda_trilhos::OndaDependenteCandidata)
         ->Result<Result<std::collections::BTreeSet<crate::adam::pcrt::grupos_locais::IdentidadeMarca>,Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>>,ErroMotor>{
         use crate::adam::pcrt::{grupos_locais::BordaJanelaFonte,intervalo_causal::{provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes}};
         let mut permitidos=std::collections::BTreeSet::new();
@@ -565,7 +565,21 @@ impl GateRilLocal{
         if cs.is_empty(){return Ok(Ok(permitidos));}
         let grupos=match provar_grupos_correlacionados(ms,agora,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?{
             GruposCorrelacionados::Provados(g)=>g,
-            GruposCorrelacionados::Refinar{bases,..}=>return Ok(Err(bases)),
+            GruposCorrelacionados::Refinar{bases,..}=>{
+                // S392: refinar só se a presença incerta
+                // poderia mudar a liberação desta partida.
+                // Nenhuma relação em qualquer grupo possível
+                // implica gate falso, não quantum escolhido.
+                let mut possiveis=std::collections::BTreeSet::new();
+                for &cel in &cs{
+                    possiveis.extend(crate::adam::pcrt::intervalo_causal::crivo_liberacao_possivel(ms,agora,BordaJanelaFonte::AteLimite,cel,&self.escalas,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?);
+                }
+                if !possiveis.contains(&partida){
+                    return Ok(Ok(permitidos));
+                }
+                println!("S392 possibilidade de liberação exige refino: centro={centro:?}, partida={partida:?}, bases={bases:?}");
+                return Ok(Err(bases));
+            },
         };
         let bruto=ms.iter().map(|m|m.0).collect::<Vec<_>>();
         for cel in cs{
@@ -1774,7 +1788,7 @@ impl<'a> MotorCandidato<'a>{
                 ms.extend(ns.values().copied());
                 for (s,(m,t)) in ns{
                     if !matches!(s,Sinal::Ida(_)){continue;}
-                    let permitidos=match g.autoriza_grupo_intervalar(centro,&ms,t,o)?{
+                    let permitidos=match g.autoriza_grupo_intervalar(centro,&ms,t,m.id,o)?{
                         Ok(v)=>v,Err(bs)=>{refinar.extend(bs);continue;}
                     };
                     let sim=permitidos.contains(&m.id);
