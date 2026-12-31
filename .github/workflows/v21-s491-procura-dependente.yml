@@ -1,0 +1,27 @@
+name: V21 S491 checkpoint da procura dependente
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s491-procura-dependente.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  procura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir relações sem arredondamento
+        run: |
+          set -o pipefail
+          flag=""
+          if [ "${{ matrix.profile }}" = release ]; then flag=--release; fi
+          cargo test --locked $flag --manifest-path oficial-rust/backend/core/Cargo.toml --lib s491_checkpoint_procura -- --nocapture | tee s491.log
+          grep -q 'S491 procura dependente:' s491.log

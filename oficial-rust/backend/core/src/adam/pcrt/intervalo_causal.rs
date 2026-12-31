@@ -818,3 +818,18 @@ mod checkpoint_dependente{
         println!("S461 agenda dependente: alias, precedência, simultaneidade, refino e efeitos preservados; não checkpoint integral");
     }
 }
+
+pub(crate) mod checkpoint_intervalos{
+    use super::*;
+    use crate::adam::{sdom::ustr_encaminhamento::LeitorSinal,transducao::origens_fisicas::CatalogoRaizesCandidato};
+    use super::super::grupos_locais::checkpoint_marcas::{put_id,get_id};
+    pub(crate) fn put_t(b:&mut Vec<u8>,t:TempoDependente){b.extend(t.base.0.to_le_bytes());b.extend(t.atraso.femtossegundos().to_le_bytes());}
+    pub(crate) fn get_t(l:&mut LeitorSinal<'_>)->Option<TempoDependente>{Some(TempoDependente{base:BaseTemporal(l.u64()?),atraso:crate::Duracao::de_femtossegundos(u128::from_le_bytes(l.ler(16)?.try_into().ok()?))})}
+    pub(crate) fn put_l(b:&mut Vec<u8>,v:IntervaloInstante){b.extend(v.minimo.femtossegundos().to_le_bytes());b.extend(v.maximo.femtossegundos().to_le_bytes());}
+    pub(crate) fn get_l(l:&mut LeitorSinal<'_>)->Option<IntervaloInstante>{IntervaloInstante::novo(l.instante()?,l.instante()?).ok()}
+    pub(crate) fn put_m(b:&mut Vec<u8>,m:MarcaIntervalar){put_id(b,m.id);b.extend(m.fonte.femtossegundos().to_le_bytes());b.extend(m.magnitude.to_le_bytes());put_l(b,m.chegou);}
+    pub(crate) fn get_m(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<MarcaIntervalar>{
+        let m=MarcaIntervalar{id:get_id(l,c)?,fonte:l.instante()?,magnitude:l.u64()?,chegou:get_l(l)?};
+        (m.magnitude>0&&m.fonte<=m.chegou.minimo).then_some(m)
+    }
+}

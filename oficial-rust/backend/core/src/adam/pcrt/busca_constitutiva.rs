@@ -540,3 +540,63 @@ fn s489_checkpoint_busca(){
     if produzir{std::fs::write(pasta.join("continuo.bin"),v).unwrap();println!("S489 referência: marcas e busca sem renovar prazo");}
     else{assert_eq!(v,std::fs::read(pasta.join("continuo.bin")).unwrap());println!("S489 retomada: marcas, pendências, mediadora e fechamento idênticos");}
 }
+
+impl InsumosProcuraDependente{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        use super::{grupos_locais::checkpoint_marcas::{put_local,put_id},intervalo_causal::checkpoint_intervalos::{put_t,put_l,put_m}};
+        let mut b=b"V21PRD01".to_vec();put_local(&mut b,self.local);b.extend([self.celula.r,self.celula.i,self.celula.l]);
+        put_t(&mut b,self.observado);put_l(&mut b,self.limites);
+        b.extend((self.marcas.len()as u64).to_le_bytes());for &(m,t) in &self.marcas{put_m(&mut b,m);put_t(&mut b,t);if b.len()>max{return None;}}
+        b.extend((self.relacoes.len()as u64).to_le_bytes());for &(a,z) in &self.relacoes{put_id(&mut b,a);put_id(&mut b,z);if b.len()>max{return None;}}
+        // Primeiras fontes e teto são funções da mesma lista.
+        // Comprovar que nada divergiu antes de omiti-las do formato.
+        let r=self.registro_checkpoint();
+        if Self::de_registro(&r,0).ok()?.ne(self){return None;}
+        (b.len()<=max).then_some(b)
+    }
+    fn registro_checkpoint(&self)->super::intervalo_causal::RegistroRilDependente{
+        use super::intervalo_causal::{RegistroRilDependente,GrupoRilDependente};
+        RegistroRilDependente{local:self.local,celula:self.celula,observado:self.observado,limites_observado:self.limites,
+            marcas_ativas:self.marcas.clone(),grupos:vec![GrupoRilDependente{ids:self.marcas.iter().map(|(m,_)|m.id).collect(),relacoes:self.relacoes.clone()}]}
+    }
+    pub(crate) fn restaurar_checkpoint<E:Copy+Eq>(d:&[u8],a:&super::intervalo_causal::AgendaDependente<E>,c:&crate::adam::transducao::origens_fisicas::CatalogoRaizesCandidato,max:usize,max_n:u64)->Option<Self>{
+        use crate::adam::sdom::ustr_encaminhamento::LeitorSinal;
+        use super::{grupos_locais::checkpoint_marcas::{get_local,get_id},intervalo_causal::{checkpoint_intervalos::{get_t,get_l,get_m},RegistroRilDependente,GrupoRilDependente,OrdemProvada}};
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21PRD01"{return None;}
+        let local=get_local(&mut l)?;if !matches!(local,Localidade::SomaUstr{..}){return None;}
+        let celula=CelulaRil{r:l.u8()?,i:l.u8()?,l:l.u8()?};if [celula.r,celula.i,celula.l].into_iter().any(|x|x>=64){return None;}
+        let observado=get_t(&mut l)?;let limites_observado=get_l(&mut l)?;
+        let x=a.limites(observado).ok()?;if x.minimo<limites_observado.minimo||x.maximo>limites_observado.maximo{return None;}
+        let n=l.u64()?;if n==0||n>max_n{return None;}let mut marcas_ativas=vec![];let mut ids=vec![];
+        for _ in 0..n{let m=get_m(&mut l,c)?;let t=get_t(&mut l)?;let x=a.limites(t).ok()?;
+            if x.minimo<m.chegou.minimo||x.maximo>m.chegou.maximo||!matches!(a.ordem(t,observado).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            ids.push(m.id);marcas_ativas.push((m,t));}
+        let n=l.u64()?;if n==0||n>max_n{return None;}let mut relacoes=vec![];for _ in 0..n{relacoes.push((get_id(&mut l,c)?,get_id(&mut l,c)?));}
+        if !l.fim(){return None;}
+        let r=RegistroRilDependente{local,celula,observado,limites_observado,marcas_ativas,grupos:vec![GrupoRilDependente{ids,relacoes}]};
+        let b=Self::de_registro(&r,0).ok()?;
+        (b.checkpoint(max)?.as_slice()==d).then_some(b)
+    }
+}
+#[cfg(test)]
+#[test]
+fn s491_checkpoint_procura_dependente(){
+    use super::intervalo_causal::{AgendaDependente,RegistroRilDependente,GrupoRilDependente,BaseTemporal,TempoDependente,IntervaloInstante,MarcaIntervalar};
+    use super::grupos_locais::OrigemPcrt;
+    let fixture=crate::adam::sdom::ril_configuracao::carregar_fixture();let c=fixture.raizes();let t=Instante::de_femtossegundos;
+    let dt=crate::Duracao::de_femtossegundos;
+    let mut agenda=AgendaDependente::<u64>::nova();let a=BaseTemporal(0);let z=BaseTemporal(1);
+    let li=IntervaloInstante::novo(t(100),t(150)).unwrap();let lz=li.somar(dt(7)).unwrap();
+    agenda.base(a,li).unwrap();agenda.base(z,lz).unwrap();agenda.correlacionar(a,z,dt(7)).unwrap();
+    let ta=TempoDependente{base:a,atraso:dt(0)};let tz=TempoDependente{base:z,atraso:dt(0)};
+    let id=|u,e|IdentidadeMarca{origem:OrigemPcrt::Uint(u),ramo:0,emissao:e};
+    let (id1,id2,id3)=(id(1,1),id(1,2),id(2,1));let m=|id,fonte,chegou,tm|(MarcaIntervalar{id,fonte:t(fonte),magnitude:1,chegou},tm);
+    let r=RegistroRilDependente{local:Localidade::SomaUstr{id:7,voxel:crate::Voxel::novo(1,2,3)},celula:CelulaRil{r:7,i:38,l:34},observado:tz,limites_observado:lz,marcas_ativas:vec![m(id1,1,li,ta),m(id2,1,lz,tz),m(id3,2,lz,tz)],grupos:vec![GrupoRilDependente{ids:vec![id1,id2,id3],relacoes:vec![(id1,id3),(id2,id3)]}]};
+    let p=InsumosProcuraDependente::de_registro(&r,0).unwrap();let d=p.checkpoint(1<<20).unwrap();
+    let q=InsumosProcuraDependente::restaurar_checkpoint(&d,&agenda,c,1<<20,100).unwrap();
+    assert_eq!(p,q);assert_eq!(q.primeiras[0].fontes_simultaneas,vec![id1,id2]);
+    assert!(InsumosProcuraDependente::restaurar_checkpoint(&d[..d.len()-1],&agenda,c,1<<20,100).is_none());
+    let mut sem=AgendaDependente::<u64>::nova();sem.base(a,li).unwrap();sem.base(z,lz).unwrap();
+    assert!(InsumosProcuraDependente::restaurar_checkpoint(&d,&sem,c,1<<20,100).is_none());
+    println!("S491 procura dependente: aliases verificados, marcas e primeiras fontes sem arredondamento");
+}
