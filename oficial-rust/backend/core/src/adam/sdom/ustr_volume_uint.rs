@@ -548,7 +548,8 @@ impl BrotoCapasCandidato{
     fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face_mae:Voxel,doadora:Voxel)->Option<Self>{
         if rs==0||rs>=rm||rm>RS as u64||!esfera_inteira(centro,raiz,rs)||!esfera_inteira(mae,face_mae,rm){return None;}
         let d=crate::medidas::DistanciaEntreVoxels::medir(mae,centro)?.quadrado_pm2();
-        if d<=u128::from(rm+rs).pow(2)||!esfera_inteira(mae,doadora,rm-rs){return None;}
+        if !esferas_disjuntas_certificadas(mae,rm,centro,rs,300_000).ok()?||!esfera_inteira(mae,doadora,rm-rs){return None;}
+        let _=d;
         let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(face_mae,raiz).ok()?;
         if esfera_inteira(doadora,face.corpo,rs){return None;} // o débito não corta a face de saída
         Some(Self{mae,rm,centro,rs,raiz,doadora})
@@ -589,6 +590,43 @@ pub(crate) fn testemunhar_face_broto(mae:Voxel,rm:u64,centro:Voxel,rs:u64)->Opti
     None
 }
 
+
+fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
+    if ra==0||rb==0||ra>RS as u64||rb>RS as u64{return Err(ErroVolume::Limite);}
+    let d=delta(a,b);let total=i128::from(ra+rb);
+    if d.iter().any(|x|x.abs()>total)||dot(d,d)>total*total{return Ok((None,false));}
+    let ac=coords(a);let m=std::array::from_fn::<_,3,_>(|i|ac[i]+d[i]*i128::from(ra)/total);
+    for p in vizinhanca(m){
+        if esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb){return Ok((Some(p),false));}
+    }
+    refino_intersecao(b,a,i128::from(ra),i128::from(rb),
+        |l,h|caixa_fora_uint(a,l,h,i128::from(ra)),
+        |p|Ok(if esfera_inteira(a,p,ra){OcupacaoCandidata::Dentro}else{OcupacaoCandidata::Fora}),max)
+}
+fn esferas_disjuntas_certificadas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<bool,ErroVolume>{
+    let(w,inc)=intersecao_duas_esferas(a,ra,b,rb,max)?;Ok(w.is_none()&&!inc)
+}
+/// S457: em 1pm uma aproximação contínua pode não compartilhar
+/// nenhum voxel. Provar disjunção discreta primeiro. Para cada
+/// normal axial, a interseção da esfera filha transladada por
+/// -normal com a esfera mãe é uma testemunha da face contato.
+/// Se houver pendência e nenhum testemunho, não emitir prova.
+pub(crate) fn testemunhar_face_broto_refinada(mae:Voxel,rm:u64,centro:Voxel,rs:u64,max:u64)
+    ->Result<Option<(Voxel,Voxel)>,ErroVolume>{
+    if !esferas_disjuntas_certificadas(mae,rm,centro,rs,max)?{return Ok(None);}
+    for dir in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+        let b=centro.deslocar(-dir[0],-dir[1],-dir[2]).ok_or(ErroVolume::Limite)?;
+        let(w,_)=intersecao_duas_esferas(mae,rm,b,rs,max)?;
+        if let Some(p)=w{
+            let q=p.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroVolume::Limite)?;
+            if esfera_inteira(mae,p,rm)&&esfera_inteira(centro,q,rs)&&!esfera_inteira(mae,q,rm)&&!esfera_inteira(centro,p,rs){
+                return Ok(Some((p,q)));
+            }else{return Err(ErroVolume::Limite);}
+        }
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -624,6 +662,45 @@ mod tests{
 
 
 
+
+
+    #[test]
+    fn s457_contato_diagonal_por_intersecao_transladada(){
+        let o=Voxel::novo(0,0,0);
+        let mut pequenos=0;
+        for rm in 2i64..=6{for rs in 1i64..rm{for x in rm..=rm+rs+1{for y in -rs-1..=rs+1{
+            let c=Voxel::novo(x,y,0);let mut overlap=false;let mut face=false;
+            for i in -rm..=rm{for j in -rm..=rm{for k in -rm..=rm{
+                let p=Voxel::novo(i,j,k);if !esfera_inteira(o,p,rm as u64){continue;}
+                overlap|=esfera_inteira(c,p,rs as u64);
+                for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+                    face|=esfera_inteira(c,p.deslocar(d[0],d[1],d[2]).unwrap(),rs as u64);
+                }
+            }}}
+            let v=testemunhar_face_broto_refinada(o,rm as u64,c,rs as u64,10000).unwrap();
+            assert_eq!(v.is_some(),!overlap&&face);pequenos+=1;
+        }}}}
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        let mut result=vec![];
+        for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
+            let s=[x,y,z];let a=s.iter().enumerate().filter(|(_,v)|**v!=0).map(|(i,_)|i).collect::<Vec<_>>();
+            if a.len()!=2{continue;}
+            let mut ok=None;
+            for (u,v) in [(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+                let mut pp=s.map(|q|q*k);pp[a[0]]+=s[a[0]]*u;pp[a[1]]+=s[a[1]]*v;
+                let p=Voxel::novo(pp[0],pp[1],pp[2]);
+                if let Some((f,r))=testemunhar_face_broto_refinada(o,4_000_000,p,500_000,300_000).unwrap(){
+                    let d=Voxel::novo(-2_474_873*x,-2_474_873*y,-2_474_873*z);
+                    let b=BrotoCapasCandidato::nova(o,4_000_000,p,500_000,r,f,d).unwrap();
+                    assert_eq!(b.propriedade(r,0),PropriedadeSemente::Semente);
+                    assert_eq!(b.propriedade(f,0),PropriedadeSemente::Materna);
+                    ok=Some((p,f,r));break;
+                }
+            }
+            if let Some(q)=ok{result.push(q);}
+        }}}
+        println!("S457 {pequenos} contatos cotejados por varredura; {}/12 testemunhos diagonais em escala real, candidatos={result:?}; não movimento",result.len());
+    }
 
     #[test]
     fn s455_broto_capas_conexo_e_debito_congruente(){
