@@ -190,6 +190,10 @@ pub fn primeiro_quantum_material(esc:EscalaAngular,k0:u64,k1:u64,e:Espessura,p:[
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct AnguloAnalitico{pesos:std::collections::BTreeMap<u64,Rational>}
 impl AnguloAnalitico{
+    pub(super) fn pesos_checkpoint(&self)->&std::collections::BTreeMap<u64,Rational>{&self.pesos}
+    pub(super) fn de_pesos_checkpoint(pesos:std::collections::BTreeMap<u64,Rational>,esc:EscalaAngular)->Option<Self>{
+        if pesos.is_empty()||pesos.iter().any(|(&k,v)|k>esc.max()||*v<=0)||pesos.values().fold(Rational::from(0),|a,b|a+b)!=1{return None;}Some(Self{pesos})
+    }
     pub fn grade(k:u64)->Self{Self{pesos:std::collections::BTreeMap::from([(k,Rational::from(1))])}}
     pub fn interpolar(&self,b:&Self,elapsed:u128,total:u128)->Result<Self,ErroArcoCert>{
         if total==0||elapsed>total{return Err(ErroArcoCert::Capacidade);}

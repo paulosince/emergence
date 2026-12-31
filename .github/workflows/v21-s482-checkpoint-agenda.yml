@@ -1,0 +1,66 @@
+name: V21 S482 checkpoint de trajetos racionais
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s482-checkpoint-agenda.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Executar referência e salvar agenda sintética
+        env:
+          V21_CHECKPOINT_MODO: produzir
+          V21_CHECKPOINT_DIR: ${{ github.workspace }}/checkpoint-s482
+        run: |
+          set -o pipefail
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s482_checkpoint_pose -- --nocapture | tee s482.log
+          grep -q 'S482 quadros ortonormais' s482.log
+          cd checkpoint-s482
+          sha256sum agenda.bin fracao.bin continuo.bin > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-s482-sintetico
+          path: checkpoint-s482
+          retention-days: 3
+  retomar:
+    needs: produzir
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: checkpoint-s482-sintetico
+          path: checkpoint-s482
+      - name: Restaurar em VM nova e comparar sequência integral
+        env:
+          V21_CHECKPOINT_MODO: retomar
+          V21_CHECKPOINT_DIR: ${{ github.workspace }}/checkpoint-s482
+        run: |
+          set -o pipefail
+          (cd checkpoint-s482 && sha256sum -c SHA256SUMS)
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s482_checkpoint_pose -- --nocapture | tee s482-retomada.log
+          grep -q 'S482 trajetos analíticos retomados' s482-retomada.log

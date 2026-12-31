@@ -374,3 +374,118 @@ mod tests{
         println!("S305 7 poses por reexecução, continuidade de tangentes, 107 pm e {} fs, sem arredondar a posição analítica",t.crescimento_fs().unwrap());
     }
 }
+
+/// S482: representa as expressões analíticas, não os limites
+/// de uma pose arredondada. Racionais em forma canônica num/den,
+/// quadros revalidados ortonormais, pesos de ângulo positivos e
+/// soma unitária. Não tomar a pose reconstruída como matéria
+/// até o certificado de geometria/tempo do consumidor.
+fn put_rat(b:&mut Vec<u8>,x:&Rational)->Option<()>{
+    for i in [x.numer(),x.denom()]{let d=i.to_string_radix(10).into_bytes();b.extend(u32::try_from(d.len()).ok()?.to_le_bytes());b.extend(d);}Some(())
+}
+fn get_rat(l:&mut super::ustr_encaminhamento::LeitorSinal<'_>)->Option<Rational>{
+    let mut z=vec![];
+    for _ in 0..2{
+        let n=u32::from_le_bytes(l.ler(4)?.try_into().ok()?) as usize;if n==0||n>65536{return None;}
+        let s=std::str::from_utf8(l.ler(n)?).ok()?;let i=Integer::from_str_radix(s,10).ok()?;
+        if i.to_string_radix(10)!=s{return None;}z.push(i);
+    }
+    if z[1]<=0{return None;}
+    let r=Rational::from((z[0].clone(),z[1].clone()));
+    if r.numer()!=&z[0]||r.denom()!=&z[1]{return None;}Some(r)
+}
+fn put_quadro(b:&mut Vec<u8>,q:&QuadroCurvo)->Option<()>{for x in q.e.iter().flatten(){put_rat(b,x)?;}Some(())}
+fn get_quadro(l:&mut super::ustr_encaminhamento::LeitorSinal<'_>)->Option<QuadroCurvo>{
+    let mut e=std::array::from_fn(|_|std::array::from_fn(|_|Rational::from(0)));for x in e.iter_mut().flatten(){*x=get_rat(l)?;}QuadroCurvo::novo(e).ok()
+}
+fn put_angulo(b:&mut Vec<u8>,a:&AnguloAnalitico)->Option<()>{
+    let p=a.pesos_checkpoint();b.extend(u64::try_from(p.len()).ok()?.to_le_bytes());for (&k,r) in p{b.extend(k.to_le_bytes());put_rat(b,r)?;}Some(())
+}
+fn get_angulo(l:&mut super::ustr_encaminhamento::LeitorSinal<'_>,esc:EscalaAngular,max:u64)->Option<AnguloAnalitico>{
+    let n=l.u64()?;if n>max{return None;}let mut p=std::collections::BTreeMap::new();let mut ant=None;
+    for _ in 0..n{let k=l.u64()?;if ant.is_some_and(|a|k<=a){return None;}ant=Some(k);p.insert(k,get_rat(l)?);}
+    AnguloAnalitico::de_pesos_checkpoint(p,esc)
+}
+pub(super) fn cod_passo_pose(p:&PassoPose)->Option<Vec<u8>>{
+    let mut b=vec![];put_quadro(&mut b,&p.quadro)?;for x in [p.k0,p.k1,p.pm]{b.extend(x.to_le_bytes());}Some(b)
+}
+pub(super) fn dec_passo_pose(d:&[u8])->Option<PassoPose>{
+    let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);let quadro=get_quadro(&mut l)?;let k0=l.u64()?;let k1=l.u64()?;let pm=l.u64()?;l.fim().then_some(PassoPose{quadro,k0,k1,pm})
+}
+pub(super) fn cod_passo_angular(p:&PassoAngular)->Option<Vec<u8>>{
+    let mut b=vec![];put_quadro(&mut b,&p.quadro)?;put_angulo(&mut b,&p.inicio)?;put_angulo(&mut b,&p.fim)?;b.extend(p.fs.to_le_bytes());Some(b)
+}
+pub(super) fn dec_passo_angular(d:&[u8],esc:EscalaAngular,max:u64)->Option<PassoAngular>{
+    let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);let quadro=get_quadro(&mut l)?;let inicio=get_angulo(&mut l,esc,max)?;let fim=get_angulo(&mut l,esc,max)?;
+    let fs=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);l.fim().then_some(PassoAngular{quadro,inicio,fim,fs})
+}
+fn cabecalho(magic:&[u8;8],o:Voxel,esc:EscalaAngular,esp:Espessura,n:usize)->Option<Vec<u8>>{
+    let mut b=magic.to_vec();for x in [o.x,o.y,o.z]{b.extend(x.to_le_bytes());}
+    b.extend(esc.max().to_le_bytes());b.extend(esp.raio2_pm2().to_le_bytes());b.extend(u64::try_from(n).ok()?.to_le_bytes());Some(b)
+}
+fn ler_cabecalho(l:&mut super::ustr_encaminhamento::LeitorSinal<'_>,magic:&[u8;8],max:u64)->Option<(Voxel,EscalaAngular,Espessura,u64)>{
+    if l.ler(8)?!=magic{return None;}let o=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);let esc=EscalaAngular::nova(l.u64()?).ok()?;
+    let esp=Espessura::de_checkpoint(u128::from_le_bytes(l.ler(16)?.try_into().ok()?))?;
+    let n=l.u64()?;if n>max{return None;}Some((o,esc,esp,n))
+}
+fn anexar_passo(b:&mut Vec<u8>,p:&[u8],max:usize)->Option<()>{
+    if b.len().checked_add(8)?.checked_add(p.len())?>max{return None;}b.extend((p.len()as u64).to_le_bytes());b.extend(p);Some(())
+}
+impl TrajetoAnalitico{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=cabecalho(b"V21POS01",self.origem,self.esc,self.esp,self.passos.len())?;
+        for p in &self.passos{anexar_passo(&mut b,&cod_passo_pose(p)?,max)?;} (b.len()<=max).then_some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
+        if d.len()>max{return None;}let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);let(o,esc,esp,n)=ler_cabecalho(&mut l,b"V21POS01",max_n)?;
+        let mut t=Self::novo(o,esc,esp);
+        for _ in 0..n{let p=usize::try_from(l.u64()?).ok()?;t.adicionar(dec_passo_pose(l.ler(p)?)?).ok()?;}
+        l.fim().then_some(t)
+    }
+}
+impl TrajetoFracionario{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=cabecalho(b"V21FRP01",self.origem,self.esc,self.esp,self.passos.len())?;
+        for p in &self.passos{anexar_passo(&mut b,&cod_passo_angular(p)?,max)?;}(b.len()<=max).then_some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
+        if d.len()>max{return None;}let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);let(o,esc,esp,n)=ler_cabecalho(&mut l,b"V21FRP01",max_n)?;
+        let mut t=Self::novo(o,esc,esp);
+        for _ in 0..n{let p=usize::try_from(l.u64()?).ok()?;t.adicionar(dec_passo_angular(l.ler(p)?,esc,max_n)?).ok()?;}
+        l.fim().then_some(t)
+    }
+}
+#[cfg(test)]
+mod checkpoint_pose{
+    use super::*;
+    const L:usize=1<<20;
+    fn preparar()->(TrajetoAnalitico,TrajetoFracionario){
+        let esp=Espessura::inicial();let esc=EscalaAngular::da_secao(esp).unwrap();
+        let q=QuadroCurvo::novo([[Rational::from((3,5)),Rational::from((4,5)),0.into()],[Rational::from((-4,5)),Rational::from((3,5)),0.into()],[0.into(),0.into(),1.into()]]).unwrap();
+        let mut a=TrajetoAnalitico::novo(Voxel::novo(-9,7,2),esc,esp);
+        a.adicionar(PassoPose{quadro:q.clone(),k0:0,k1:0,pm:101}).unwrap();
+        a.adicionar(PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        let mut b=TrajetoFracionario::de_inteiro(&a).unwrap();
+        let i=AnguloAnalitico::grade(1);let f=i.interpolar(&AnguloAnalitico::grade(2),1,3).unwrap();
+        b.adicionar(PassoAngular{quadro:q,inicio:i,fim:f,fs:FS_PM_BASAL/3}).unwrap();(a,b)
+    }
+    fn continuar(a:TrajetoAnalitico,b:TrajetoFracionario)->Vec<u8>{
+        let mut out=vec![];
+        for bits in [96,192,384]{
+            for p in [a.certificar(bits).unwrap(),b.certificar(bits).unwrap()]{for x in &p.coords{put_rat(&mut out,&x.lo).unwrap();put_rat(&mut out,&x.hi).unwrap();}}
+        }
+        out.extend(a.checkpoint(L).unwrap());out.extend(b.checkpoint(L).unwrap());out
+    }
+    #[test]
+    fn s482_checkpoint_pose(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        let da=|d:&[u8]|TrajetoAnalitico::restaurar_checkpoint(d,L,100);let db=|d:&[u8]|TrajetoFracionario::restaurar_checkpoint(d,L,100);
+        if modo=="retomar"{let p=pasta.unwrap();let a=da(&std::fs::read(p.join("agenda.bin")).unwrap()).unwrap();let b=db(&std::fs::read(p.join("fracao.bin")).unwrap()).unwrap();
+            assert_eq!(continuar(a,b),std::fs::read(p.join("continuo.bin")).unwrap());println!("S482 trajetos analíticos retomados com racionais idênticos");return;}
+        let(a,b)=preparar();let x=a.checkpoint(L).unwrap();let y=b.checkpoint(L).unwrap();assert_eq!(da(&x).unwrap(),a);assert_eq!(db(&y).unwrap(),b);
+        for n in 0..x.len(){assert!(da(&x[..n]).is_none());}for n in 0..y.len(){assert!(db(&y[..n]).is_none());}
+        let tr=continuar(a,b);assert_eq!(continuar(da(&x).unwrap(),db(&y).unwrap()),tr);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),x).unwrap();std::fs::write(p.join("fracao.bin"),y).unwrap();std::fs::write(p.join("continuo.bin"),tr).unwrap();}
+        println!("S482 quadros ortonormais, ângulo fracionário e três precisões preservados");
+    }
+}
