@@ -216,6 +216,12 @@ impl AnguloAnalitico{
         }
         Ok(v)
     }
+    /// Produto de tangentes no MESMO quadro. Positividade
+    /// certificada só dá condição suficiente, nunca colisão.
+    pub(super) fn produto_positivo(&self,b:&Self,esc:EscalaAngular,bits:u32)->Result<bool,ErroArcoCert>{
+        let(s,c)=self.trig(esc,bits)?;let(t,d)=b.trig(esc,bits)?;
+        Ok(s.mul(&t).soma(&c.mul(&d)).lo>0)
+    }
     fn trig(&self,esc:EscalaAngular,bits:u32)->Result<(I,I),ErroArcoCert>{
         // Preservar os extremos racionais exatos já conhecidos.
         if self.pesos.len()==1{

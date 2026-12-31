@@ -3,7 +3,7 @@
 //! matéria COMPLETA histórica; só junção comprovada é exceção.
 use crate::{Instante,Voxel,espaco::influencia::Caixa,adam::transducao::transdutor_candidato::UtrdAuditiva};
 use super::{upro_arco_universo::{ArcoUniverso,PrefixoCurvo},upro_reta_pose::{RetaUniverso,PrefixoReta},
-    upro_arco_certificado::MateriaArco,upro_pose_curva::{TrajetoAnalitico,PassoPose},
+    upro_arco_certificado::{MateriaArco,MaterialAngularCert},upro_pose_curva::{TrajetoAnalitico,PassoPose,TrajetoFracionario,PassoAngular,QuadroCurvo,PosicaoCertificada},
     upro_guarda_curva::GuardaCurva,upro_geometria::TrechoUpro,
     malha_snapshot_indice::FonteMaterialUstr,ustr_ocupacao::{caixa_fora_soma,caixa_fora_frusto,OcupacaoCandidata},
     ustr_morfologia::Extremidade,ustr_material_rede::USTR_FRONTEIRA_INICIAL};
@@ -85,20 +85,92 @@ impl PecaInterrompida{
     pub fn pose(&self)->&super::upro_pose_curva::PoseParcial{&self.pose}
     pub fn certificar(&self,t:Instante,bits:u32)->Result<Option<PrefixoPeca>,ErroPeca>{self.original.certificar(t.min(self.ate),bits)}
 }
-pub enum PrefixoPeca{Arco(PrefixoCurvo),Reta(PrefixoReta)}
+/// S344: peça temporal de comprimento fracionário. Clipping
+/// não muda a expressão do arco que efetivamente cresceu. O
+/// histórico retém duração planejada e o limite realizado.
+#[derive(Clone,Debug)]
+pub struct PecaFracionaria{id:u64,upro:u64,ramo:u64,epoca:Instante,prefixo:TrajetoFracionario,passo:PassoAngular,limite_fs:u128}
+impl PecaFracionaria{
+    pub fn nova(id:u64,upro:u64,ramo:u64,epoca:Instante,prefixo:TrajetoFracionario,passo:PassoAngular)->Result<Self,ErroPeca>{
+        let mut t=prefixo.clone();t.adicionar(passo.clone()).map_err(|_|ErroPeca::Geometria)?;
+        let limite_fs=passo.fs;Ok(Self{id,upro,ramo,epoca,prefixo,passo,limite_fs})
+    }
+    pub fn identidade(&self)->(u64,u64,u64,Instante){(self.id,self.upro,self.ramo,self.epoca)}
+    pub fn prefixo(&self)->&TrajetoFracionario{&self.prefixo}
+    pub fn inicio(&self)->Result<Instante,ErroPeca>{self.epoca.somar(crate::Duracao::de_femtossegundos(self.prefixo.crescimento_fs())).ok_or(ErroPeca::Tempo)}
+    pub fn fim(&self)->Result<Instante,ErroPeca>{self.inicio()?.somar(crate::Duracao::de_femtossegundos(self.limite_fs)).ok_or(ErroPeca::Tempo)}
+    pub fn interromper(&self,t:Instante)->Result<Self,ErroPeca>{
+        let i=self.inicio()?;if t<i||t>self.fim()?{return Err(ErroPeca::Tempo);}
+        let mut a=self.clone();a.limite_fs=t.femtossegundos()-i.femtossegundos();Ok(a)
+    }
+    fn passo_realizado(&self)->Result<PassoAngular,ErroPeca>{
+        let mut p=self.passo.clone();p.fim=p.inicio.interpolar(&p.fim,self.limite_fs,p.fs).map_err(|_|ErroPeca::Geometria)?;p.fs=self.limite_fs;Ok(p)
+    }
+    pub fn trajeto_ao_fim(&self)->Result<TrajetoFracionario,ErroPeca>{
+        let mut t=self.prefixo.clone();
+        if self.limite_fs!=0{t.adicionar(self.passo_realizado()?).map_err(|_|ErroPeca::Geometria)?;}Ok(t)
+    }
+    pub fn certificar(&self,t:Instante,bits:u32)->Result<Option<PrefixoPeca>,ErroPeca>{
+        let i=self.inicio()?;if t<i{return Ok(None);}
+        let elapsed=(t.femtossegundos()-i.femtossegundos()).min(self.limite_fs);
+        let p=&self.passo;let pos=self.prefixo.certificar(bits).map_err(|_|ErroPeca::Geometria)?;
+        let a=MaterialAngularCert::novo(self.prefixo.escala(),&p.inicio,&p.fim,self.prefixo.espessura(),elapsed,p.fs,bits).map_err(|_|ErroPeca::Geometria)?;
+        let(l,h)=a.envolvente_continua(self.prefixo.espessura(),false).map_err(|_|ErroPeca::Geometria)?;
+        let(lo,hi)=pos.caixa_mundo(&p.quadro,l,h).map_err(|_|ErroPeca::Geometria)?;
+        Ok(Some(PrefixoPeca::Fracionaria(PrefixoFracionario{a,pos,quadro:p.quadro.clone(),lo,hi})))
+    }
+    /// Mesma prova S315, agora com ângulos simbólicos. A projeção
+    /// de extremos da seção cresce para n·T>0 e R>r. Se qualquer
+    /// quadro divergir ou positividade/raio não for provado, NÃO
+    /// excluir colisão por identidade de Upro.
+    pub fn separacao_por_plano(&self,b:&Self,bits:u32)->Result<bool,ErroPeca>{
+        if self.id==b.id||self.upro!=b.upro||self.ramo!=b.ramo||self.epoca!=b.epoca||self.fim()?>b.inicio()?||self.limite_fs==0{return Ok(false);}
+        let corte=self.trajeto_ao_fim()?;if !corte.prefixo_exato_de(&b.prefixo){return Ok(false);}
+        let fim=b.trajeto_ao_fim()?;
+        let n=corte.passos().last().ok_or(ErroPeca::Geometria)?;
+        for p in &fim.passos()[self.prefixo.passos().len()..]{
+            if p.quadro!=n.quadro{return Ok(false);}
+            for a in [&p.inicio,&p.fim]{
+                if !n.fim.produto_positivo(a,fim.escala(),bits).map_err(|_|ErroPeca::Geometria)?{return Ok(false);}
+            }
+            if MaterialAngularCert::novo(fim.escala(),&p.inicio,&p.fim,fim.espessura(),p.fs,p.fs,bits).is_err(){return Ok(false);}
+        }
+        Ok(true)
+    }
+}
+pub struct PrefixoFracionario{a:MaterialAngularCert,pos:PosicaoCertificada,quadro:QuadroCurvo,lo:Voxel,hi:Voxel}
+impl PrefixoFracionario{
+    pub fn limites(&self)->(Voxel,Voxel){(self.lo,self.hi)}
+    pub fn caixa(&self,l:Voxel,h:Voxel,novo:bool)->Result<MateriaArco,ErroPeca>{
+        let(lo,hi)=self.pos.caixa_local(&self.quadro,l,h).map_err(|_|ErroPeca::Geometria)?;
+        self.a.caixa_racional(lo,hi,novo).map_err(|_|ErroPeca::Geometria)
+    }
+    pub fn face_terminal_caixa(&self,l:Voxel,h:Voxel,el:Voxel,eh:Voxel)->Result<MateriaArco,ErroPeca>{
+        let a=self.pos.caixa_local(&self.quadro,l,h).map_err(|_|ErroPeca::Geometria)?;
+        let b=self.pos.caixa_local(&self.quadro,el,eh).map_err(|_|ErroPeca::Geometria)?;
+        Ok(self.a.face_terminal_local(a,b))
+    }
+}
+pub fn contra_fracionaria(a:&PecaFracionaria,b:&PecaFracionaria,t:Instante,bits:u32,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
+    if b.fim()?<=t&&b.separacao_por_plano(a,bits)?{return Ok((GuardaCurva::Livre,0));}
+    let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
+}
+pub enum PrefixoPeca{Arco(PrefixoCurvo),Reta(PrefixoReta),Fracionaria(PrefixoFracionario)}
 impl PrefixoPeca{
-    pub fn limites(&self)->(Voxel,Voxel){match self{Self::Arco(a)=>a.limites(),Self::Reta(a)=>a.limites()}}
+    pub fn limites(&self)->(Voxel,Voxel){match self{Self::Arco(a)=>a.limites(),Self::Reta(a)=>a.limites(),Self::Fracionaria(a)=>a.limites()}}
     pub fn caixa(&self,l:Voxel,h:Voxel,novo:bool)->Result<MateriaArco,ErroPeca>{match self{
-        Self::Arco(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Reta(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria)}}
+        Self::Arco(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Reta(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Fracionaria(a)=>a.caixa(l,h,novo)}}
     pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroPeca>{
         if a.x.abs_diff(b.x).checked_add(a.y.abs_diff(b.y)).and_then(|x|x.checked_add(a.z.abs_diff(b.z)))!=Some(1){return Err(ErroPeca::Geometria);}
-        match self{Self::Arco(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria)}
+        match self{Self::Arco(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal(a,b).map_err(|_|ErroPeca::Geometria),Self::Fracionaria(x)=>x.face_terminal_caixa(a,a,b,b)}
     }
     pub fn face_terminal_caixa(&self,l:Voxel,h:Voxel,dir:[i64;3])->Result<MateriaArco,ErroPeca>{
         if dir.iter().map(|x|x.unsigned_abs()).sum::<u64>()!=1{return Err(ErroPeca::Geometria);}
         let el=l.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroPeca::Capacidade)?;
         let eh=h.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroPeca::Capacidade)?;
-        match self{Self::Arco(x)=>x.face_terminal_caixa(l,h,el,eh).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal_caixa(l,h,el,eh).map_err(|_|ErroPeca::Geometria)}
+        match self{Self::Arco(x)=>x.face_terminal_caixa(l,h,el,eh).map_err(|_|ErroPeca::Geometria),Self::Reta(x)=>x.face_terminal_caixa(l,h,el,eh).map_err(|_|ErroPeca::Geometria),Self::Fracionaria(x)=>x.face_terminal_caixa(l,h,el,eh)}
     }
     pub fn material_novo(&self,p:Voxel)->Result<MateriaArco,ErroPeca>{self.caixa(p,p,true)}
 }
@@ -253,6 +325,42 @@ mod tests{
         assert_eq!(p.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert_eq!(q.material_novo(voxel).unwrap(),MateriaArco::Dentro);
         let d=primeiro_conflito(&b,&a,f,100000).unwrap();assert!(matches!(d,ConflitoTemporal::Colisao{primeiro,..} if primeiro==f));
         println!("S322 conflito simultâneo {} fs, anterior livre, os dois IDs reavaliam; voxel {:?}",primeiro.femtossegundos(),voxel);
+    }
+    #[test]
+    fn s344_peca_fracionaria_preserva_corpo_e_juncao_fisica(){
+        use super::super::{upro_arco_certificado::AnguloAnalitico,upro_crescimento_tempo::FS_PM_BASAL};
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let t=Instante::de_femtossegundos(100);let meio=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+        let a=AnguloAnalitico::grade(0);let b=AnguloAnalitico::grade(1);let m=a.interpolar(&b,1,2).unwrap();
+        let antiga=PecaUniverso::nova(1,10,0,t,TrajetoAnalitico::novo(v(0,0,0),esc,e),PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1}).unwrap();
+        let base=TrajetoFracionario::novo(v(0,0,0),esc,e);
+        let p=PecaFracionaria::nova(1,10,0,t,base.clone(),PassoAngular{quadro:q.clone(),inicio:a.clone(),fim:b,fs:FS_PM_BASAL}).unwrap();
+        let clip=p.interromper(meio).unwrap();assert_eq!(clip.fim().unwrap(),meio);assert_eq!(clip.identidade(),p.identidade());
+        let fim=p.fim().unwrap();let mut n=0;
+        for at in [t,meio,fim]{
+            let ref0=antiga.certificar(at.min(meio),192).unwrap().unwrap();
+            let c=clip.certificar(at,192).unwrap().unwrap();
+            for x in [-1,0,1,2]{for y in [-400000,-100000,0,100000,400000]{for z in [-1,0,1]{
+                let w=v(x,y,z);let a=ref0.material_novo(w).unwrap();let b=c.material_novo(w).unwrap();
+                if a!=MateriaArco::Refinar&&b!=MateriaArco::Refinar{assert_eq!(a,b);n+=1;}
+            }}}
+        }
+        assert!(n>100);
+        assert_eq!(clip.certificar(fim,192).unwrap().unwrap().material_novo(v(1,0,0)).unwrap(),MateriaArco::Fora);
+        let nova=PecaFracionaria::nova(2,10,0,t,clip.trajeto_ao_fim().unwrap(),PassoAngular{quadro:q.clone(),inicio:m.clone(),fim:m,fs:FS_PM_BASAL}).unwrap();
+        assert_eq!(nova.inicio().unwrap(),meio);
+        assert!(clip.separacao_por_plano(&nova,192).unwrap());
+        assert_eq!(contra_fracionaria(&nova,&clip,nova.fim().unwrap(),192,100000).unwrap(),(GuardaCurva::Livre,0));
+        let cap=nova.certificar(nova.fim().unwrap(),192).unwrap().unwrap();
+        assert_eq!(cap.material_novo(v(1,0,0)).unwrap(),MateriaArco::Dentro);
+        // Duplicação indevida do mesmo dono continua colidindo.
+        let reta=PassoAngular{quadro:q,inicio:a.clone(),fim:a,fs:FS_PM_BASAL};
+        let x=PecaFracionaria::nova(3,10,0,t,base.clone(),reta.clone()).unwrap();
+        let y=PecaFracionaria::nova(4,10,0,t,base,reta).unwrap();
+        assert!(!x.separacao_por_plano(&y,192).unwrap());
+        assert!(matches!(contra_fracionaria(&x,&y,x.fim().unwrap(),192,100000).unwrap().0,GuardaCurva::Colisao{..}));
+        println!("S344 {} consultas materiais decisivas iguais ao corpo anterior; meia peça congelada, reta simbólica em junção contínua, duplicata colidiu",n);
     }
     #[test]
     fn s341_interrupcao_preserva_pose_fracionaria_e_materia(){
