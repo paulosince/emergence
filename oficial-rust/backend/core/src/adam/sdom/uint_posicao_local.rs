@@ -67,6 +67,89 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
     let exato=pendente.is_none_or(|p|melhor.is_some_and(|m|p>m));
     Ok(ResultadoPesquisaVolume{mais_proximos:mais,exato,caixas,menor_pendente:pendente})
 }
+
+/// S423: cota inferior provada para centros livres, e sondas
+/// NÃO decisórias que fornecem apenas um eventual limite superior.
+/// A busca posterior cobre todas caixas que podem empatar ou
+/// melhorar o testemunho. Empate de prioridade não é escolha.
+#[cfg(feature="certificacao-numerica")]
+fn buscar_por_cota<F,G,H>(origem:Voxel,dominio:Caixa,r:u64,limite:u64,piso:u128,sondas:&[Voxel],
+    mut pode:F,mut dentro:G,mut material:H)->Result<ResultadoPesquisaVolume,ErroPesquisaVolume>
+where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<bool,ErroPesquisaVolume>,H:FnMut(Voxel)->Result<AvaliacaoCentro,ErroPesquisaVolume>{
+    let(l,h)=(xyz(dominio.min()),xyz(dominio.max()));
+    let(mut melhor,mut mais)=(None::<u128>,Vec::<CentroLivre>::new());
+    // Cada sonda é só testemunho. A posição é real, consistente
+    // com a Carta e com o mapa material, nunca "amostragem livre".
+    for &q in sondas{
+        let a=xyz(q);if (0..3).any(|i|a[i]<l[i]||a[i]>h[i])||!dentro(q)?{continue;}
+        let d=dist2(origem,q)?;if d<piso||melhor.is_some_and(|m|d>m){continue;}
+        if let AvaliacaoCentro::Livre{owner}=material(q)?{
+            if melhor.is_none_or(|x|d<x){melhor=Some(d);mais.clear();}
+            mais.push(CentroLivre{centro:q,owner,distancia2_pm:d});
+        }
+    }
+    let mut fila=BinaryHeap::new();
+    let chave=|l:[i64;3],h:[i64;3]|->Result<_,ErroPesquisaVolume>{
+        let d=dist2(origem,vizinho(origem,l,h))?;
+        // Dentro do mesmo menor limite, preferir a caixa com
+        // maior distância mínima crua: não afeta precedência
+        // de limites nem elimina concorrentes/empates.
+        Ok(Reverse((d.max(piso),Reverse(d),l,h)))
+    };
+    if pode(dominio)?{fila.push(chave(l,h)?);}
+    let(mut pendente,mut caixas)=(None::<u128>,0u64);
+    while let Some(Reverse((d,Reverse(crua),l,h)))=fila.pop(){
+        if melhor.is_some_and(|m|d>m){break;}
+        if caixas>=limite{pendente=Some(pendente.map_or(d,|x|x.min(d)));break;}caixas+=1;
+        let q=vizinho(origem,l,h);
+        if crua>=piso&&dentro(q)?{
+            match material(q)?{
+                AvaliacaoCentro::Livre{owner}=>{
+                    if melhor.is_none_or(|x|crua<x){melhor=Some(crua);mais.clear();}
+                    mais.push(CentroLivre{centro:q,owner,distancia2_pm:crua});continue;
+                },
+                AvaliacaoCentro::Ocupado{voxel}=>{if exclui_por_voxel(l,h,voxel,r){continue;}},
+                AvaliacaoCentro::Indeterminado=>{if l==h{pendente=Some(pendente.map_or(d,|x|x.min(d)));continue;}}
+            }
+        }
+        if l==h{continue;}
+        let k=(0..3).max_by_key(|&i|h[i].abs_diff(l[i])).unwrap();
+        let m=i64::try_from(i128::from(l[k])+i128::from(h[k].abs_diff(l[k])/2)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let(mut h1,mut l2)=(h,l);h1[k]=m;l2[k]=m+1;
+        for (l,h) in [(l,h1),(l2,h)]{
+            let kk=chave(l,h)?;let c=Caixa::nova(v(l),v(h)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+            let Reverse((dd,_,_,_))=kk;
+            if melhor.is_none_or(|m|dd<=m)&&pode(c)?{fila.push(kk);}
+        }
+    }
+    mais.sort_unstable_by_key(|x|xyz(x.centro));mais.dedup();
+    let exato=pendente.is_none_or(|p|melhor.is_some_and(|m|p>m));
+    Ok(ResultadoPesquisaVolume{mais_proximos:mais,exato,caixas,menor_pendente:pendente})
+}
+/// Sondas em direções inteiras e raios inteiros; resolução mais
+/// grosseira só fornece testemunhos de limite superior. Nenhuma
+/// ausência é deduzida da lista. Busca em todos centros continua.
+#[cfg(feature="certificacao-numerica")]
+fn sondas_radiais(origem:Voxel,c:Caixa,minimo:u64)->Result<Vec<Voxel>,ErroPesquisaVolume>{
+    let mut out=Vec::<Voxel>::new();
+    for x in -2i64..=2{for y in -2i64..=2{for z in -2i64..=2{
+        if [x,y,z]==[0;3]{continue;}
+        let n=(x*x+y*y+z*z) as u128;
+        for adicional in [0u64,1_000_000,3_000_000,6_000_000]{
+            let alvo=minimo.checked_add(adicional).ok_or(ErroPesquisaVolume::Capacidade)?;
+            let(mut a,mut b)=(0u64,alvo);
+            let alvo2=u128::from(alvo).pow(2);
+            while a<b{let k=a+(b-a)/2;
+                if n.checked_mul(u128::from(k).pow(2)).ok_or(ErroPesquisaVolume::Capacidade)?>=alvo2{b=k;}else{a=k+1;}
+            }
+            let k=i64::try_from(a).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+            let q=origem.deslocar(x.checked_mul(k).ok_or(ErroPesquisaVolume::Capacidade)?,y.checked_mul(k).ok_or(ErroPesquisaVolume::Capacidade)?,z.checked_mul(k).ok_or(ErroPesquisaVolume::Capacidade)?).ok_or(ErroPesquisaVolume::Capacidade)?;
+            out.push(vizinho(q,xyz(c.min()),xyz(c.max())));
+        }
+    }}}
+    out.sort_unstable_by_key(|p|xyz(*p));out.dedup();
+    Ok(out)
+}
 fn avaliar(c:ConsultaRegional,centro:Voxel,uints:&[SomaUintCandidata])->AvaliacaoCentro{
     if let VolumeCandidato::ColisaoCertificada{voxel,..}=c.ustr{return AvaliacaoCentro::Ocupado{voxel};}
     if let VolumeUpro::Colisao{voxel,..}=c.upro{return AvaliacaoCentro::Ocupado{voxel};}
@@ -145,8 +228,11 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     // O soma real da mediadora ocupa sua esfera pela regra
     // classificar_soma; mesmo que seu voxel tenha outro dono,
     // matéria compartilhada continua impedindo a nova Uint.
-    println!("S421 domínio real {:?}, origem {:?}, cota de colisão garantida {}pm",c,origem,ru+r-2);
-    buscar(origem,c,r,limite,
+    let raio_colisao=ru.checked_add(r).and_then(|v|v.checked_sub(2)).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let piso=u128::from(raio_colisao).pow(2).checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let sondas=sondas_radiais(origem,c,ru.checked_add(r).and_then(|v|v.checked_add(1)).ok_or(ErroPesquisaVolume::Capacidade)?)?;
+    println!("S423 domínio real {:?}, origem {:?}, piso de distância² {piso}, {} sondas não decisórias",c,origem,sondas.len());
+    buscar_por_cota(origem,c,r,limite,piso,&sondas,
         |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
         |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,&[]))).map(Some)
@@ -209,4 +295,18 @@ mod tests{
         let z=buscar(o,dominio,r,10000,|_|Ok(true),|_|Ok(true),|p|if p==o{Ok(AvaliacaoCentro::Indeterminado)}else{Ok(AvaliacaoCentro::Livre{owner:1})}).unwrap();assert!(!z.exato);
         println!("S218 {} centros mais próximos empatados, caixa exclui por voxel real, orçamento ou indeterminação não autoriza nascimento",b.len());
     }
-}
+}    #[cfg(feature="certificacao_numerica")]
+    #[test]
+    fn s423_cota_e_sondas_nao_eliminam_empates(){
+        let o=Voxel::novo(0,0,0);let d=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();let r=3u64;
+        let mat=|q|if dist2(o,q).unwrap()<=9{Ok(AvaliacaoCentro::Ocupado{voxel:o})}else{Ok(AvaliacaoCentro::Livre{owner:1})};
+        let refi=buscar(o,d,r,10000,|_|Ok(true),|_|Ok(true),mat).unwrap();
+        let x=buscar_por_cota(o,d,r,10000,10,&[Voxel::novo(3,1,0)],|_|Ok(true),|_|Ok(true),mat).unwrap();
+        assert!(x.exato&&refi.exato);assert_eq!(x.mais_proximos,refi.mais_proximos);
+        let y=buscar_por_cota(o,d,r,0,10,&[Voxel::novo(3,1,0)],|_|Ok(true),|_|Ok(true),mat).unwrap();
+        assert!(!y.exato&&y.menor_pendente==Some(10)&&y.mais_proximos.len()==1);
+        let z=buscar_por_cota(o,d,r,10000,10,&[],|b|Ok(!exclui_por_voxel(xyz(b.min()),xyz(b.max()),o,r)),|_|Ok(true),mat).unwrap();
+        assert!(z.exato);assert_eq!(z.mais_proximos,refi.mais_proximos);
+        println!("S423 {} centros empatados preservados; testemunho isolado não autoriza escolha; piso e prioridade apenas provas",x.mais_proximos.len());
+    }
+
