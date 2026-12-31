@@ -114,3 +114,43 @@ mod tests{
         assert_eq!(g.len(),1);assert_eq!(g[0].marcas.len(),4096);assert_eq!(g[0].origens.len(),4096);
     }
 }
+
+pub(crate) mod checkpoint_marcas{
+    use super::*;
+    use crate::adam::{sdom::ustr_encaminhamento::LeitorSinal,transducao::{origens_fisicas::CatalogoRaizesCandidato,transdutor_candidato::UtrdAuditiva}};
+    pub(crate) fn put_id(b:&mut Vec<u8>,i:IdentidadeMarca){
+        match i.origem{OrigemPcrt::Uint(u)=>{b.push(0);b.extend(u.to_le_bytes());},OrigemPcrt::Utrd(o)=>{b.push(1);b.push(match o.utrd{UtrdAuditiva::Esquerda=>0,UtrdAuditiva::Direita=>1});b.push(o.faixa);b.extend(o.ponto.to_le_bytes());}}
+        b.extend(i.ramo.to_le_bytes());b.extend(i.emissao.to_le_bytes());
+    }
+    pub(crate) fn get_id(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<IdentidadeMarca>{
+        let origem=match l.u8()?{0=>OrigemPcrt::Uint(l.u64()?),1=>{let utrd=match l.u8()?{0=>UtrdAuditiva::Esquerda,1=>UtrdAuditiva::Direita,_=>return None};let faixa=l.u8()?;let ponto=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);let o=OrigemTransdutiva{utrd,faixa,ponto};c.consultar(o).ok()?;OrigemPcrt::Utrd(o)},_=>return None};
+        Some(IdentidadeMarca{origem,ramo:l.u64()?,emissao:l.u64()?})
+    }
+    pub(crate) fn put_marca(b:&mut Vec<u8>,m:MarcaLocal){put_id(b,m.id);b.extend(m.fonte.femtossegundos().to_le_bytes());b.extend(m.magnitude.to_le_bytes());b.extend(m.chegou.femtossegundos().to_le_bytes());}
+    pub(crate) fn get_marca(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<MarcaLocal>{
+        let m=MarcaLocal{id:get_id(l,c)?,fonte:l.instante()?,magnitude:l.u64()?,chegou:l.instante()?};(m.magnitude>0&&m.fonte<=m.chegou).then_some(m)
+    }
+    pub(crate) fn put_local(b:&mut Vec<u8>,x:Localidade){let(id,v)=match x{
+        Localidade::Ustr{id,ponta,voxel}=>{b.push(0);b.push(ponta);(id,voxel)},
+        Localidade::SomaUstr{id,voxel}=>{b.push(1);(id,voxel)},
+        Localidade::Uint{id,voxel}=>{b.push(2);(id,voxel)}};
+        b.extend(id.to_le_bytes());for x in [v.x,v.y,v.z]{b.extend(x.to_le_bytes());}}
+    pub(crate) fn get_local(l:&mut LeitorSinal<'_>)->Option<Localidade>{
+        let tag=l.u8()?;let ponta=if tag==0{Some(l.u8()?)}else{None};
+        let id=l.u64()?;let voxel=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);
+        match tag{0=>Some(Localidade::Ustr{id,ponta:ponta?,voxel}),1=>Some(Localidade::SomaUstr{id,voxel}),2=>Some(Localidade::Uint{id,voxel}),_=>None}
+    }
+    impl RegistroPcrtLocal{
+        pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+            let mut b=b"V21GRP01".to_vec();put_local(&mut b,self.local);
+            match self.ultimo{None=>b.push(0),Some(t)=>{b.push(1);b.extend(t.femtossegundos().to_le_bytes());}}
+            b.extend((self.marcas.len()as u64).to_le_bytes());for &m in self.marcas.values(){put_marca(&mut b,m);if b.len()>max{return None;}}(b.len()<=max).then_some(b)
+        }
+        pub(crate) fn restaurar_checkpoint(d:&[u8],c:&CatalogoRaizesCandidato,max:usize,max_n:u64)->Option<Self>{
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21GRP01"{return None;}let local=get_local(&mut l)?;
+            let ultimo=match l.u8()?{0=>None,1=>Some(l.instante()?),_=>return None};let n=l.u64()?;if n>max_n{return None;}let mut marcas=BTreeMap::new();let mut ant=None;
+            for _ in 0..n{let m=get_marca(&mut l,c)?;if ultimo.is_none_or(|x|m.chegou>x)||m.chegou>=m.fonte.somar(VIDA_MARCA)?||ant.is_some_and(|x|m.id<=x){return None;}ant=Some(m.id);marcas.insert(m.id,m);}
+            l.fim().then_some(Self{local,ultimo,marcas})
+        }
+    }
+}

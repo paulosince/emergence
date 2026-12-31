@@ -488,3 +488,55 @@ mod tests{
     }
 
 }
+
+impl BuscaConstitutiva{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        use super::grupos_locais::checkpoint_marcas::put_marca;
+        let mut b=b"V21BSC01".to_vec();for t in [self.primeira,self.prazo,self.agora]{b.extend(t.femtossegundos().to_le_bytes());}
+        b.push(u8::from(self.fechada));match self.resposta{None=>b.push(0),Some(u)=>{b.push(1);b.extend(u.to_le_bytes());}}
+        b.extend(self.resolvidos.to_le_bytes());b.extend((self.marcas.len()as u64).to_le_bytes());
+        for &m in self.marcas.values(){put_marca(&mut b,m);if b.len()>max{return None;}}
+        for x in [&self.pendentes,&self.vistos]{b.extend((x.len()as u64).to_le_bytes());for &v in x{b.extend(v.to_le_bytes());if b.len()>max{return None;}}}
+        b.extend((self.elegiveis.len()as u64).to_le_bytes());
+        for (&u,cs) in &self.elegiveis{b.extend(u.to_le_bytes());b.extend((cs.len()as u64).to_le_bytes());for c in cs{b.extend([c.r,c.i,c.l]);if b.len()>max{return None;}}}
+        (b.len()<=max).then_some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],c:&crate::adam::transducao::origens_fisicas::CatalogoRaizesCandidato,max:usize,max_n:u64)->Option<Self>{
+        use crate::adam::sdom::ustr_encaminhamento::LeitorSinal;use super::grupos_locais::checkpoint_marcas::get_marca;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21BSC01"{return None;}
+        let primeira=l.instante()?;let prazo=l.instante()?;let agora=l.instante()?;let fechada=match l.u8()?{0=>false,1=>true,_=>return None};
+        let resposta=match l.u8()?{0=>None,1=>Some(l.u64()?),_=>return None};let resolvidos=l.u64()?;
+        let quant=|l:&mut LeitorSinal<'_>|{let n=l.u64()?;(n<=max_n).then_some(n)};
+        let n=quant(&mut l)?;if n==0{return None;}let mut marcas=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{let m=get_marca(&mut l,c)?;if m.chegou>agora||prazo>=m.fonte.somar(VIDA_MARCA)?||ant.is_some_and(|x|m.id<=x){return None;}ant=Some(m.id);marcas.insert(m.id,m);}
+        if marcas.values().map(|m|m.fonte).min()!=Some(primeira)||primeira>=prazo{return None;}
+        let set=|l:&mut LeitorSinal<'_>|->Option<BTreeSet<u64>>{let n=quant(l)?;let mut s=BTreeSet::new();let mut ant=None;for _ in 0..n{let v=l.u64()?;if ant.is_some_and(|x|v<=x){return None;}ant=Some(v);s.insert(v);}Some(s)};
+        let pendentes=set(&mut l)?;let vistos=set(&mut l)?;
+        if !pendentes.is_subset(&vistos)||resolvidos.checked_add(pendentes.len()as u64)?!=vistos.len()as u64||vistos.is_empty(){return None;}
+        let mut elegiveis=BTreeMap::new();let mut ant=None;for _ in 0..quant(&mut l)?{let u=l.u64()?;if ant.is_some_and(|x|u<=x){return None;}ant=Some(u);
+            let n=quant(&mut l)?;if n==0{return None;}let mut cs=BTreeSet::new();let mut ant=None;
+            for _ in 0..n{let x=CelulaRil{r:l.u8()?,i:l.u8()?,l:l.u8()?};if [x.r,x.i,x.l].into_iter().any(|a|a>=64)||ant.is_some_and(|a|x<=a){return None;}ant=Some(x);cs.insert(x);}elegiveis.insert(u,cs);}
+        let b=Self{marcas,primeira,prazo,pendentes,vistos,resolvidos,elegiveis,resposta,agora,fechada};
+        if !l.fim()||b.checkpoint(max)?.as_slice()!=d{return None;}Some(b)
+    }
+}
+#[cfg(test)]
+#[test]
+fn s489_checkpoint_busca(){
+    use crate::{Voxel,adam::pcrt::grupos_locais::{OrigemPcrt,RegistroPcrtLocal,BordaJanelaFonte}};
+    let fixture=crate::adam::sdom::ril_configuracao::carregar_fixture();let c=fixture.raizes();let t=Instante::de_femtossegundos;
+    let max=1<<20;let pasta=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&pasta).unwrap();
+    let produzir=std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir";
+    let loc=Localidade::SomaUstr{id:3,voxel:Voxel::novo(1,2,3)};
+    let mut m=MarcaLocal{id:IdentidadeMarca{origem:OrigemPcrt::Utrd(c.iter().next().unwrap().origem),ramo:0,emissao:0},fonte:t(1),magnitude:1,chegou:t(10)};
+    let (mut r,mut b)=if produzir{
+        let mut r=RegistroPcrtLocal::novo(loc);r.receber_lote(loc,t(10),&[m]).unwrap();let gs=r.grupos(t(10),BordaJanelaFonte::Estrita).unwrap();let mut b=BuscaConstitutiva::nova(&gs[0],t(100),42).unwrap();b.resolver_evento(42,t(11),&[43,44]).unwrap();
+        b.elegiveis.insert(3,BTreeSet::from([CelulaRil{r:7,i:38,l:34}]));
+        std::fs::write(pasta.join("agenda.bin"),b.checkpoint(max).unwrap()).unwrap();std::fs::write(pasta.join("marcas.bin"),r.checkpoint(max).unwrap()).unwrap();(r,b)
+    }else{(RegistroPcrtLocal::restaurar_checkpoint(&std::fs::read(pasta.join("marcas.bin")).unwrap(),c,max,100).unwrap(),BuscaConstitutiva::restaurar_checkpoint(&std::fs::read(pasta.join("agenda.bin")).unwrap(),c,max,100).unwrap())};
+    m.chegou=t(12);let x=r.receber_lote(loc,t(12),&[m]).unwrap();assert_eq!(x,vec![super::grupos_locais::ResultadoMarca::Repetida]);assert_eq!(r.marca_vigente(m.id,t(12)).unwrap().unwrap().chegou,t(10));
+    assert_eq!(b.resolver_evento(43,t(12),&[42]),Err(ErroBusca::Identidade));b.resolver_evento(43,t(12),&[]).unwrap();b.resolver_evento(44,t(13),&[]).unwrap();
+    assert_eq!(b.fechar(t(13)).unwrap(),ResultadoBusca::ProntaParaVolume{ustrs:vec![3]});let mut v=b.checkpoint(max).unwrap();v.extend(r.checkpoint(max).unwrap());
+    if produzir{std::fs::write(pasta.join("continuo.bin"),v).unwrap();println!("S489 referência: marcas e busca sem renovar prazo");}
+    else{assert_eq!(v,std::fs::read(pasta.join("continuo.bin")).unwrap());println!("S489 retomada: marcas, pendências, mediadora e fechamento idênticos");}
+}

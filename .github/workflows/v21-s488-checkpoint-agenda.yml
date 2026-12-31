@@ -1,4 +1,4 @@
-name: V21 S488 referência Uint regional de Uint regional em runners distintos
+name: V21 S488 checkpoint de Uint regional em runners distintos
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -o pipefail
           cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s488_checkpoint_uint_regional -- --nocapture | tee s488.log
-          grep -q 'S488 checkpoint' s488.log
+          grep -q 'S488 referência Uint regional' s488.log
           cd checkpoint-s488
           sha256sum agenda.bin continuo.bin > SHA256SUMS
       - uses: actions/upload-artifact@v4
