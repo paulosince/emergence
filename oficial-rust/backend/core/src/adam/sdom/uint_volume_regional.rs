@@ -415,6 +415,28 @@ pub(super) fn sondar_brotos_conexos_reais(m:&MalhaRegionalIndexada,reg:&super::c
     Ok(Some(out))
 }
 
+
+/// S475: provar que as colunas retiradas da superfície
+/// permanecem fora dos prolongamentos materiais da Ustr real.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_retiradas_superficiais_reais(m:&MalhaRegionalIndexada,mae:u64,bs:&[(Voxel,Voxel,Voxel,Voxel)],max:u64)
+    ->Result<Vec<(Voxel,usize,u64)>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::BrotoRetiradaSuperficial;
+    let o=m.snapshot().centro(mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let c=Caixa::ponto(o).expandir(6_000_000).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let f=&fs.iter().find(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?.1;
+    let mut out=vec![];
+    for &(p,face,r,d) in bs{
+        for eixo in 0..3{
+            let Some(b)=BrotoRetiradaSuperficial::nova(o,4_000_000,p,500_000,r,face,d,eixo)else{continue;};
+            let(ok,n)=b.certificar_trilhos(f,4096,max).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e)))?;
+            if ok{out.push((p,eixo,n));}
+        }
+    }
+    Ok(out)
+}
+
 /// S407: após selecionar uma soma livre no instante de
 /// nascimento, identificar planos de crescimento cuja futura
 /// execução deve ser reavaliada. Um plano NÃO é matéria e

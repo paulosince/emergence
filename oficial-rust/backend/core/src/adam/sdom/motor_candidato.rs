@@ -5054,6 +5054,10 @@ mod tests{
                                                     let bs=super::super::uint_volume_regional::sondar_brotos_conexos_reais(malha,reg,k.0,es,li,300_000).unwrap().expect("S462 matéria estável");
                                                     assert!(bs.len()<=es.len());
                                                     println!("S462 {} brotos contíguos e doadores livres no soma real {} de {} direções; face e propriedade certificadas; candidatos={bs:?}; sem nascimento",bs.len(),k.0,es.len());
+                                                    if std::env::var_os("V21_RETIRADA_SUPERFICIAL_REAL").is_some(){
+                                                        let xs=super::super::uint_volume_regional::sondar_retiradas_superficiais_reais(malha,k.0,&bs,100000).unwrap();
+                                                        println!("S475 {} retiradas superficiais completas livres dos trilhos do soma causal; candidatos={xs:?}; nenhuma deformação publicada",xs.len());
+                                                    }
                                                 }
                                             }
                                         }else{println!("S446 matéria temporalmente indeterminada; não admite partição");}

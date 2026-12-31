@@ -775,13 +775,13 @@ impl RelogioBrotoCandidato{
 /// conserva o intervalo do centro x=0 para o lado oposto.
 /// Isto é uma hipótese de deformação/ocupação, não trajetória
 /// microscópica das partículas nem autorização de revezamento.
-struct BrotoRetiradaSuperficial{
+pub(super) struct BrotoRetiradaSuperficial{
     mae:Voxel,rm:i128,centro:Voxel,rs:i128,raiz:Voxel,eixo:usize,sg:i128,doador:Voxel,
 }
 impl BrotoRetiradaSuperficial{
     fn proj(&self,p:Voxel)->[i128;3]{let a=delta(self.mae,p);[a[self.eixo]*self.sg,a[(self.eixo+1)%3],a[(self.eixo+2)%3]]}
     fn raiz_i(n:i128)->i128{let k=crate::medidas::raiz_inteira_teto(n as u128)as i128;if k*k>n{k-1}else{k}}
-    fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face:Voxel,doador:Voxel,eixo:usize)->Option<Self>{
+    pub(super) fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face:Voxel,doador:Voxel,eixo:usize)->Option<Self>{
         if eixo>=3||rs==0||rs>=rm||rm>RS as u64||!esfera_inteira(mae,face,rm)||!esfera_inteira(centro,raiz,rs)||!esferas_disjuntas_certificadas(mae,rm,centro,rs,300000).ok()?{return None;}
         crate::adam::pcrt::dispersao::FaceMaterial::nova(face,raiz).ok()?;
         let sg=delta(mae,centro)[eixo].signum();if sg==0{return None;}
@@ -796,6 +796,37 @@ impl BrotoRetiradaSuperficial{
         // verificar a face inicial não pertence a ele.
         if s.proj(face)[0]<0{return None;}
         Some(s)
+    }
+    fn mundo(&self,p:[i128;3])->Option<Voxel>{
+        let mut d=[0i64;3];d[self.eixo]=i64::try_from(p[0]*self.sg).ok()?;d[(self.eixo+1)%3]=i64::try_from(p[1]).ok()?;d[(self.eixo+2)%3]=i64::try_from(p[2]).ok()?;self.mae.deslocar(d[0],d[1],d[2])
+    }
+    /// Crivo conservador da retirada COMPLETA, portanto também
+    /// de toda retirada parcial. O retângulo transversal pode
+    /// conter colunas vazias; subdividir não muda matéria.
+    /// A esfera auxiliar contém o bloco de x,y,z de todos os
+    /// voxels a retirar. Falha/orçamento não significa colisão.
+    pub(super) fn certificar_trilhos(&self,f:&FormaUstr,max_blocos:u64,max_malha:u64)->Result<(bool,u64),ErroVolume>{
+        if f.centro()!=self.mae{return Err(ErroVolume::Limite);}
+        let d=self.proj(self.doador);
+        let mut fila=vec![(d[1]-self.rs,d[1]+self.rs,d[2]-self.rs,d[2]+self.rs)];let mut n=0u64;
+        let minabs=|a:i128,b:i128|if a<=0&&b>=0{0}else{a.abs().min(b.abs())};
+        while let Some((yl,yh,zl,zh))=fila.pop(){
+            if n>=max_blocos{return Ok((false,n));}n+=1;
+            let y0=minabs(yl-d[1],yh-d[1]);let z0=minabs(zl-d[2],zh-d[2]);
+            let h2=self.rs*self.rs-y0*y0-z0*z0;
+            if h2<0{continue;}let len=2*Self::raiz_i(h2)+1;
+            let hmax=Self::raiz_i(self.rm*self.rm-minabs(yl,yh).pow(2)-minabs(zl,zh).pow(2));
+            let hmin=Self::raiz_i(self.rm*self.rm-yl.abs().max(yh.abs()).pow(2)-zl.abs().max(zh.abs()).pow(2));
+            let (xl,xh)=(-hmax,-hmin+len-1);
+            let mid=[xl+(xh-xl)/2,yl+(yh-yl)/2,zl+(zh-zl)/2];
+            let c=self.mundo(mid).ok_or(ErroVolume::Limite)?;
+            let r2=[(xl,xh),(yl,yh),(zl,zh)].into_iter().enumerate().map(|(i,(a,b))|((mid[i]-a).abs().max((b-mid[i]).abs())as u128).pow(2)).sum::<u128>();
+            let r=u64::try_from(crate::medidas::raiz_inteira_teto(r2)).map_err(|_|ErroVolume::Limite)?.max(1);
+            if esfera_livre_trilhos_maternos(f,c,r,max_malha)?{continue;}
+            if yl==yh&&zl==zh{return Ok((false,n));}
+            if yh-yl>=zh-zl{let m=yl+(yh-yl)/2;fila.push((yl,m,zl,zh));fila.push((m+1,yh,zl,zh));}
+            else{let m=zl+(zh-zl)/2;fila.push((yl,yh,zl,m));fila.push((yl,yh,m+1,zh));}
+        }Ok((true,n))
     }
     fn conta_coluna_filha(&self,y:i128,z:i128,passo:u128)->i128{
         let c=self.proj(self.centro);let r=self.proj(self.raiz);
