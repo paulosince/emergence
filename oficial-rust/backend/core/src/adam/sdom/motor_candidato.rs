@@ -153,6 +153,77 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
 }
 #[cfg(feature="certificacao-numerica")]
 impl PrefixoRilCertificado<'_,'_>{
+    /// S376: limites físicos externos da procura na região RIL
+    /// desta demanda, sob geometria estática e captação de SPI
+    /// pela rede de trilhos. Não são um evento publicado, um
+    /// prazo de marca, nem prova de que toda a onda foi executada.
+    /// A procura real deve resolver recepções e quaisquer efeitos
+    /// pendentes antes de autorizar constituição.
+    pub(super) fn limites_janela_resposta_estatica(&self,indice:usize,c:&super::ril_configuracao::ConfiguracaoRilCandidata,orcamento_fs:u128)
+        ->Option<(usize,Instante,crate::Duracao,Instante)>{
+        use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{grupos_locais::Localidade,intervalo_causal::TempoDependente,dispersao::DISPONIBILIDADE}};
+        use super::{ustr_onda_trilhos::atrasos_primeiras_visitas,ustr_tempo::{atraso,ConvencaoAtraso}};
+        let Localidade::SomaUstr{id:mediadora,voxel}=self.registro.local else{return None;};
+        let insumos=self.insumos_procura(indice)?;
+        let p=self.motor.ustrs.plano_regional()?;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let mut caixas=vec![];
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+            let f=c.campo(lado);
+            if f.localizar(voxel).ok()?==Some(insumos.celula){caixas.push(f.caixa_celula(insumos.celula).ok()??);}
+        }
+        if caixas.is_empty(){return None;}
+        // Necessidade geométrica para soma inicial de Uint. Não usa
+        // ownership como meio nem presume contato ou recepção.
+        let candidatas=p.material().snapshot().centros().filter_map(|(id,v)|
+            caixas.iter().any(|&caixa|pode_alcancar_soma_em_caixa(v,caixa)).then_some(id)).collect::<Vec<_>>();
+        if candidatas.is_empty()||!candidatas.contains(&mediadora){return None;}
+        // Um orçamento de busca não é um tempo do universo.
+        // Se faltar qualquer nó relevante, não declarar um limite.
+        let retorno=atrasos_primeiras_visitas(p,mediadora,orcamento_fs).ok()?;
+        let mut d_volta=0u128;
+        for &id in &candidatas{d_volta=d_volta.max(*retorno.get(&id)?);}
+        // A distância inteira de captação na matéria Ustr é
+        // no máximo 25µm (S103), com a convenção mais conservadora
+        // de arredondamento por pm. A rede é não dirigida: as
+        // junções compartilham a mesma face e o peso é simétrico.
+        let interno=atraso(super::parametros::USTR_CREATION_RADIUS_PM as u128,ConvencaoAtraso::PorQuantum).ok()?;
+        let volta=crate::Duracao::de_femtossegundos(d_volta.checked_add(interno.femtossegundos())?.checked_add(DISPONIBILIDADE.femtossegundos())?);
+        let mut terminais=BTreeMap::new();
+        for &id in &candidatas{
+            let mut d=0u128;
+            for ponta in p.pontas(id).ok()?{
+                let r=p.trilho(ponta).ok()?;
+                if let Some((q,j))=r.juncao{
+                    let rev=p.trilho(q).ok()?;
+                    if rev.juncao!=Some((ponta,j)){return None;}
+                }
+                d=d.max(r.duracao.femtossegundos());
+            }
+            terminais.insert(id,d);
+        }
+        let mut fim_ida=insumos.limites.maximo;
+        // Cada marca é a mesma onda prévia, não um reenvio
+        // artificial no instante da convergência.
+        for (m,_) in &insumos.marcas{
+            let s=*self.entradas.keys().find(|&&s|self.motor.sinais.dados(s).is_some_and(|d|d.id==m.id))?;
+            let &(base,raiz)=self.entradas.get(&s)?;
+            let caminho=self.mapas.get(&raiz)?;
+            for &id in &candidatas{
+                let d=caminho.get(&id)?.checked_add(terminais[&id])?;
+                let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}.somar(DISPONIBILIDADE).ok()?;
+                fim_ida=fim_ida.max(o.limites(t).ok()?.maximo);
+            }
+        }
+        // A cota de retorno supõe emissão quando a recepção é
+        // avaliada. Caso exista efeito posterior pendente, não
+        // permite encerrar por esta cota. Tampouco escolhe o
+        // quantum real do último efeito com base em um máximo.
+        let fim=fim_ida.somar(volta)?;
+        if fim>=insumos.teto_estrito_prazo{return None;}
+        Some((candidatas.len(),fim_ida,volta,fim))
+    }
+
     /// S375: classificar exposição dos discos dos pedidos PRÉVIOS
     /// do grupo. Não usa um único voxel de referência como fonte;
     /// a face encontrada é testemunho, não emissão pontual. Se
@@ -2740,6 +2811,13 @@ mod tests{
 
 
 
+            if std::env::var_os("V21_JANELA_RESPOSTA_RIL").is_some(){
+                let j=p.limites_janela_resposta_estatica(0,c,ate).expect("janela externa condicional de procura na região real");
+                assert!(j.0>0&&j.1>=p.registro.limites_observado.maximo&&j.3==j.1.somar(j.2).unwrap());
+                assert!(p.limites_janela_resposta_estatica(1,c,ate).is_none());
+                assert!(p.limites_janela_resposta_estatica(0,c,0).is_none());
+                println!("S376 região RIL {:?}: {} estações geometricamente possíveis, fim limite ida={:?}, cota percurso retorno={:?}, fim limite condicional={:?}; não é fechamento nem resposta",p.registro.celula,j.0,j.1,j.2,j.3);
+            }
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
         }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}
         assert_eq!(antes,(motor.instante(),motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>(),motor.terminais_intervalares.len()));
