@@ -2,7 +2,7 @@
 Executar exclusivamente no GitHub Actions autorizado. Sem registrar URL/bytes.
 Manifesto JSON contém hashes hex e identidade, sem credenciais.
 """
-import argparse, gzip, hashlib, json, os, pathlib, tempfile, uuid
+import argparse, gzip, hashlib, json, os, pathlib, tempfile, uuid, struct
 import psycopg
 from psycopg import sql
 
@@ -21,6 +21,16 @@ def identity(path):
     if not seq and m.get("anterior"): raise ValueError("anterior no trecho zero")
     return (uuid.UUID(m["rodada"]), seq, hb("versao",20), hb("configuracao",32), hb("estimulo",32), prev)
 
+def validar_envelope(path, ident):
+    """V21SES01: impedir manifesto divergente do conteúdo Rust, mesmo com SHA válido."""
+    with path.open("rb") as f: b=f.read(180)
+    if len(b)!=180 or b[:8]!=b"V21SES01": raise ValueError("envelope da sessão inválido")
+    rodada,seq,versao,cfg,stim,prev=ident
+    # magic(8), rodada(16), versao(20), cfg(32), estimulo(32), seq(8), anterior(32), limite(8), cursor(8), tempo(16)
+    if (b[8:24],b[24:44],b[44:76],b[76:108],int.from_bytes(b[108:116],"little"),b[116:148]) != (rodada.bytes,versao,cfg,stim,seq,prev or bytes(32)):
+        raise ValueError("manifesto não corresponde à sessão Rust")
+    if int.from_bytes(b[148:156],"little")!=10800: raise ValueError("limite do trecho divergente")
+
 def conn():
     return psycopg.connect(os.environ["EMERGENCE_CHECKPOINT_DATABASE_URL"], sslmode="require")
 
@@ -33,6 +43,7 @@ def hash_file(p):
 
 def save(meta, path, cap):
     rodada,seq,versao,cfg,stim,prev=identity(meta)
+    validar_envelope(path,(rodada,seq,versao,cfg,stim,prev))
     raw_sha,raw_n=hash_file(path)
     if not 0<raw_n<=MAX_RAW: raise ValueError("limite operacional: snapshot original")
     with tempfile.TemporaryDirectory() as d:
@@ -91,6 +102,7 @@ def restore(meta, output):
                     if total>raw_n: raise ValueError("expansão além do manifesto")
                     out.write(data)
             if hash_file(raw)!=(rawsha,raw_n): raise ValueError("SHA ou tamanho original divergente")
+            validar_envelope(raw,(rodada,seq,versao,cfg,stim,prev))
             os.link(raw,output)  # publicação atômica, sem sobrescrever arquivo existente
         print(f"Checkpoint auditado restaurado: SHA256 {sha.hex()}.")
 

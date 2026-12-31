@@ -14,9 +14,12 @@ with psycopg.connect(dsn) as c,c.cursor() as q:
 p.conn=lambda:psycopg.connect(dsn.replace("controle:somente-controle-sintetico@","runner:somente-teste@"),sslmode="disable")
 with tempfile.TemporaryDirectory() as td:
     d=pathlib.Path(td);src=d/"s";meta=d/"m.json";out=d/"r"
-    src.write_bytes(bytes(range(256))*32768)
     identity={"rodada":str(uuid.uuid4()),"trecho":0,"versao":"ab"*20,"configuracao":"cd"*32,"estimulo":"ef"*32}
-    meta.write_text(json.dumps(identity))
+    def fixture():
+        a,b,c,e,f,g=p.identity(meta)
+        header=b"V21SES01"+a.bytes+c+e+f+b.to_bytes(8,"little")+(g or bytes(32))+(10800).to_bytes(8,"little")+(512).to_bytes(8,"little")+(123).to_bytes(16,"little")
+        src.write_bytes(header+bytes(range(256))*32768)
+    meta.write_text(json.dumps(identity));fixture()
     try:p.save(meta,src,1);raise AssertionError("orçamento não bloqueou")
     except ValueError as e:assert "limite" in str(e)
     p.save(meta,src,1024*1024);p.save(meta,src,1024*1024)
@@ -27,7 +30,9 @@ with tempfile.TemporaryDirectory() as td:
         q.execute("INSERT INTO emergence_checkpoint.auditoria(rodada,trecho,sha256,aprovada,relatorio) VALUES(%s,0,%s,true,'controle sintético')",(identity["rodada"],sha))
     p.restore(meta,out);assert out.read_bytes()==src.read_bytes()
     identity["trecho"]=1;identity["anterior"]=sha.hex();meta.write_text(json.dumps(identity))
-    p.save(meta,src,1024*1024)
+    try:p.save(meta,src,1024*1024);raise AssertionError("manifesto divergente aceito")
+    except ValueError as e:assert "manifesto" in str(e)
+    fixture();p.save(meta,src,1024*1024)
     try:p.restore(meta,d/"r2");raise AssertionError("restaurou próximo trecho sem auditoria")
     except ValueError as e:assert "auditado" in str(e)
 print("S503 persistência sintética: hash, orçamento, imutabilidade, cadeia e auditoria comprovados")
