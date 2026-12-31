@@ -1818,6 +1818,68 @@ impl<'a> MotorCandidato<'a>{
         Some((lo,fim))
     }
 
+    /// S519: os brotos simultâneos podem avançar prefixos
+    /// somente até uma fronteira comum certificada, não um de
+    /// cada vez pelo índice. Não atravessa nenhuma janela, variação
+    /// material, efeito exato ou primeiro fim de formação.
+    #[cfg(feature="certificacao-numerica")]
+    fn avancar_prefixos_simultaneos(&mut self)->Option<(Vec<(u64,u128)>,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use super::ustr_onda_trilhos::EfeitoOnda;
+        if self.brotos_em_curso.quantidade()<2||self.demandas_brotos_ativos.len()!=self.brotos_em_curso.quantidade()||!self.demandas_nascimento_pendentes.is_empty(){return None;}
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;let g=self.gate_ril.as_ref()?;let p=self.ustrs.plano_regional()?;
+        if self.bloqueado||self.tem_dispersao_pendente()||!reg.pendentes().is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+        let mut fim=None;
+        for (_,r,_) in self.brotos_em_curso.iter(){
+            let t=r.fim_formacao()?;
+            if let Some(x)=fim{match o.ordem_tempos(t,x).ok()?{OrdemProvada::Antes=>fim=Some(t),OrdemProvada::MesmoQuantum|OrdemProvada::Depois=>{},OrdemProvada::Indeterminada=>return None}}
+            else{fim=Some(t);}
+        }
+        let fim=fim?;
+        let tempo_livre=|t|{
+            let i=o.limites(t).ok()?;
+            if o.ordem_tempos(t,fim).ok()?!=OrdemProvada::Antes||
+                self.agenda.proximo().is_some_and(|x|x<=i.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=i.maximo){return Some(false);}
+            for (k,w) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return Some(false);}}
+            Some(true)
+        };
+        let mut cortes=vec![];let mut corte=None;
+        for (id,r,atual) in self.brotos_em_curso.iter(){
+            let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
+            while lo<hi{let mid=lo+(hi-lo+1)/2;if tempo_livre(r.camada(mid)?)?{lo=mid;}else{hi=mid-1;}}
+            let t=r.camada(lo)?;if !tempo_livre(t)?{return None;}
+            if let Some(x)=corte{match o.ordem_tempos(t,x).ok()?{OrdemProvada::Depois=>corte=Some(t),OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>{},OrdemProvada::Indeterminada=>return None}}
+            else{corte=Some(t);}
+            cortes.push((id,lo));
+        }
+        let t=corte?;let li=o.limites(t).ok()?;
+        if self.ultimo_intervalar.is_some_and(|x|x>li.maximo)||o.voltas_podem_preceder(t).ok()?{return None;}
+        for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        let mut caixas=vec![];let mut lote=vec![];let mut mudou=false;
+        for &(id,k) in &cortes{
+            let r=self.brotos_em_curso.get(id)?;let atual=self.brotos_em_curso.camada(id)?;mudou|=k>atual;
+            let tk=r.camada(k)?;let prox=r.camada(k.checked_add(1)?)?;
+            if !matches!(o.ordem_tempos(tk,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||o.ordem_tempos(prox,t).ok()?!=OrdemProvada::Depois{return None;}
+            if o.ordem_tempos(tk,t).ok()?==OrdemProvada::MesmoQuantum&&!lote.contains(&tk){lote.push(tk);}
+            let c=r.envolvente()?;if !reg.material_estavel_em_caixa(c,o.limites(r.camada(atual)?).ok()?.minimo,li.maximo).ok()?{return None;}
+            caixas.push(c);
+        }
+        if !mudou||lote.is_empty(){return None;}
+        let mut seguros=BTreeMap::new();for e in o.efeitos_podem_preceder(t).ok()?{if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
+            let s=e.efeito.sinal;let segura=if !g.autoriza(pr.ustr,s).ok()?{true}else{
+                let f=p.forma(pr.ustr).ok()?;let dr=super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).ok()?;
+                let(a,z)=dr.caixa_faces_exteriores().ok()?;let dc=crate::espaco::influencia::Caixa::nova(a,z).ok()?;
+                caixas.iter().all(|&c|!caixas_podem_alcancar(dc,c,RAIO_OPERACIONAL_PM+1))&&self.janelas_resposta_gate.get(&(pr.ustr,s)).is_some_and(|j|o.ordem_tempos(j.fim_resposta,t).is_ok_and(|ord|ord==OrdemProvada::Depois))
+            };seguros.entry((s,pr.ustr)).and_modify(|v|*v&=segura).or_insert(segura);
+        }}
+        if seguros.values().any(|v|!*v)||o.concorrentes_independentes_do_fim(p,t,|s,u|seguros.get(&(s,u)).copied().unwrap_or(false)).ok()?.is_none(){return None;}
+        self.brotos_em_curso.publicar_prefixos_conjuntos(&cortes).ok()?;
+        self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=lote;
+        println!("S519 prefixos simultâneos efetivos: {cortes:?}, fronteira {t:?}/{li:?}");
+        Some((cortes,t))
+    }
+
     /// S500: ler a próxima procura sem vencê-la. Coincidência
     /// de mediadora e célula RIL não prova, por si, identidade da
     /// relação constitutiva. Preservar as marcas e as relações.
@@ -5660,6 +5722,15 @@ mod tests{
                                                                 assert!(matches!(motor.consultar_primeira_camada_broto(raiz,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(1),..})));
                                                                 assert!(motor.avancar_brotamento_sem_interacao().is_none());assert!(motor.resolver_repeticao_durante_brotamento().is_none());
                                                                 println!("S518 duas formações efetivas, primeira camada={}, segunda=1, zero Uint",motor.brotamento_camada()+1);
+                                                                if std::env::var_os("V21_PREFIXOS_SIMULTANEOS").is_some(){
+                                                                    let antes=motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<BTreeMap<_,_>>();
+                                                                    if let Some((ps,_))=motor.avancar_prefixos_simultaneos(){
+                                                                        assert_eq!(ps.len(),2);assert!(ps.iter().all(|(id,k)|*k>=antes[id]));
+                                                                        assert!(ps.iter().any(|(id,k)|*k>antes[id]));
+                                                                        println!("S519 dois prefixos publicados no mesmo corte causal");
+                                                                    }else{assert!(motor.brotos_em_curso.iter().all(|(id,_,k)|k==antes[&id]));println!("S519 fronteira conjunta ainda não decidível; nenhum broto avançado");}
+                                                                    assert_eq!(motor.uints.quantidade(),0);
+                                                                }
                                                                 if std::env::var_os("V21_CHECKPOINT_DOIS_BROTOS").is_some(){
                                                                     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
                                                                     let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");

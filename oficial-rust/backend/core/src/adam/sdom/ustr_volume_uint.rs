@@ -1757,6 +1757,15 @@ impl BrotosEmCurso{
         let (b,atual)=self.estados.get_mut(&id).ok_or(ErroCadastroBroto::Identidade)?;
         if k<*atual||b.camada(k).is_none(){return Err(ErroCadastroBroto::Causalidade);}*atual=k;Ok(())
     }
+    pub(super) fn publicar_prefixos_conjuntos(&mut self,prefixos:&[(u64,u128)])->Result<(),ErroCadastroBroto>{
+        if prefixos.len()!=self.estados.len(){return Err(ErroCadastroBroto::Causalidade);}
+        let mut vistos=std::collections::BTreeSet::new();
+        for &(id,k) in prefixos{let (r,atual)=self.estados.get(&id).ok_or(ErroCadastroBroto::Identidade)?;
+            if !vistos.insert(id)||k<*atual||r.camada(k).is_none(){return Err(ErroCadastroBroto::Causalidade);}
+        }
+        for &(id,k) in prefixos{self.estados.get_mut(&id).expect("prefixo previamente validado").1=k;}
+        Ok(())
+    }
     /// Consulta a união da matéria nos brotos efetivos; cada
     /// ponto pode pertencer no máximo a uma envolvente admitida.
     /// A geometria futura não é matéria, mesmo se conhecida.
