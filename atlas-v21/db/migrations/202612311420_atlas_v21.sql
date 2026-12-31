@@ -81,4 +81,4 @@ grant select on atlas.atlas, atlas.painel, atlas.edicao to authenticated;
 grant execute on function atlas.acesso_liberado() to authenticated;
 grant execute on function atlas.carregar() to authenticated;
 
-insert into atlas.leitor (email) values ('paulo.silva.research@gmail.com');
+-- A lista de leitores é configurada exclusivamente no banco de produção, fora do Git.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {carregar, decidir, enderecoDeVolta, ESTADO, SDK_URL} from "../acesso.mjs";
 
-const dados = JSON.parse(fs.readFileSync(new URL("../dados.json", import.meta.url)));
+const dados = JSON.parse(fs.readFileSync(new URL("./fixture.json", import.meta.url)));
 
 // SDK falso: mesma forma de createClient(url).auth / .schema().rpc() do @neon/neon-js.
 function sdkFalso({sessao = null, resposta = {data: null, error: null}, falhaImport = false} = {}) {
@@ -56,11 +56,11 @@ test("carregar: sem sessão não consulta o banco", async () => {
 });
 
 test("carregar: com sessão chama atlas.carregar e libera", async () => {
-  const sessao = {session: {token: "t"}, user: {email: "paulo.silva.research@gmail.com"}};
+  const sessao = {session: {token: "t"}, user: {email: "owner@example.com"}};
   const {importar, chamadas} = sdkFalso({sessao, resposta: {data: dados, error: null}});
   const r = await carregar({importar});
   assert.equal(r.estado, ESTADO.liberado);
-  assert.equal(r.email, "paulo.silva.research@gmail.com");
+  assert.equal(r.email, "owner@example.com");
   assert.ok(chamadas.some(c => c[0] === "rpc" && c[1] === "atlas" && c[2] === "carregar"));
 });
 

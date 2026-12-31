@@ -1,0 +1,132 @@
+{
+  "project": "Teste fictício",
+  "author": "Autor de teste",
+  "program": "Exemplo",
+  "defaultEdition": "fixture-new",
+  "editions": [
+    {
+      "id": "fixture-new",
+      "label": "Teste novo",
+      "cutoff": "2000-01-02T00:00:00Z",
+      "note": "Fixture",
+      "panels": [
+        "fixture-cubo",
+        "fixture-recepcao",
+        "fixture-pendencia"
+      ],
+      "source": {
+        "url": "https://example.com",
+        "label": "Fonte fictícia"
+      }
+    },
+    {
+      "id": "fixture-old",
+      "label": "Teste antigo",
+      "cutoff": "2000-01-01T00:00:00Z",
+      "note": "Fixture",
+      "panels": [
+        "fixture-cubo",
+        "fixture-recepcao"
+      ],
+      "source": {
+        "url": "https://example.com",
+        "label": "Fonte fictícia"
+      }
+    }
+  ],
+  "panels": [
+    {
+      "id": "fixture-cubo",
+      "title": "cubo",
+      "stage": "Teste",
+      "period": "Fictício",
+      "subtitle": "Teste sintético",
+      "status": "decisao",
+      "question": "Pergunta fictícia",
+      "rule": "Regra fictícia",
+      "evidence": "Sem resultado científico",
+      "limit": "Dados sem relação com pesquisa",
+      "metrics": [
+        {
+          "label": "métrica fictícia",
+          "value": "0"
+        }
+      ],
+      "visual": {
+        "type": "flow",
+        "steps": [
+          "A",
+          "B"
+        ]
+      },
+      "links": [
+        {
+          "url": "https://example.com",
+          "label": "Fonte fictícia"
+        }
+      ]
+    },
+    {
+      "id": "fixture-recepcao",
+      "title": "recepção",
+      "stage": "Teste",
+      "period": "Fictício",
+      "subtitle": "Teste sintético",
+      "status": "fisico",
+      "question": "Pergunta fictícia",
+      "rule": "Regra fictícia",
+      "evidence": "Sem resultado científico",
+      "limit": "Dados sem relação com pesquisa",
+      "metrics": [
+        {
+          "label": "métrica fictícia",
+          "value": "0"
+        }
+      ],
+      "visual": {
+        "type": "flow",
+        "steps": [
+          "A",
+          "B"
+        ]
+      },
+      "links": [
+        {
+          "url": "https://example.com",
+          "label": "Fonte fictícia"
+        }
+      ]
+    },
+    {
+      "id": "fixture-pendencia",
+      "title": "pendência",
+      "stage": "Teste",
+      "period": "Fictício",
+      "subtitle": "Teste sintético",
+      "status": "pendente",
+      "question": "Pergunta fictícia",
+      "rule": "Regra fictícia",
+      "evidence": "Sem resultado científico",
+      "limit": "Dados sem relação com pesquisa",
+      "metrics": [
+        {
+          "label": "métrica fictícia",
+          "value": "0"
+        }
+      ],
+      "visual": {
+        "type": "flow",
+        "steps": [
+          "A",
+          "B"
+        ]
+      },
+      "links": [
+        {
+          "url": "https://example.com",
+          "label": "Fonte fictícia"
+        }
+      ]
+    }
+  ]
+}

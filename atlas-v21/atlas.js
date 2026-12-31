@@ -47,6 +47,15 @@ function panel(p,i){
 function render(){
  const terms=$("#search").value.trim().toLocaleLowerCase("pt-BR"), status=$("#status").value;
  const all=edition.panels.map(id=>data.panels.find(p=>p.id===id)).filter(Boolean);
+ const mapa=[...all].reverse().find(p=>p.metrics?.some(m=>m.label==="marcos fechados"));
+ const metric=(label)=>mapa?.metrics?.find(m=>m.label===label)?.value;
+ const concl=Number.parseInt(metric("marcos fechados"),10);
+ $(".counter").textContent=Number.isFinite(concl)?`${metric("marcos fechados")} concluídos · ${metric("rodadas oficiais")??"—"} rodadas oficiais`:"";
+ document.querySelectorAll(".milestone").forEach((el,i)=>{
+   el.classList.toggle("done",Number.isFinite(concl)&&i<concl);
+   el.classList.toggle("active",Number.isFinite(concl)&&i===concl);
+   el.querySelector("span").textContent=String(i+1).padStart(2,"0")+(Number.isFinite(concl)?(i<concl?" · CONCLUÍDO":i===concl?" · EM CURSO":" · PENDENTE"):"");
+ });
  const shown=all.map((p,i)=>({p,i})).filter(({p})=> (status==="all"||p.status===status)&&(!terms||JSON.stringify(p).toLocaleLowerCase("pt-BR").includes(terms)));
  $("#panel-count").textContent=`${shown.length} de ${all.length} painéis`;
  $("#edition-note").textContent=edition.note;

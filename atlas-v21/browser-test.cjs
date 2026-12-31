@@ -4,9 +4,9 @@ const fs=require("node:fs");
 const path=require("node:path");
 // O SDK do Neon é trocado por um módulo falso: o teste não depende de rede nem de conta Google.
 const SDK_URL="https://cdn.jsdelivr.net/npm/@neon/neon-js@0.10.5/+esm";
-const dados=fs.readFileSync(path.join(__dirname,"dados.json"),"utf8");
+const dados=fs.readFileSync(path.join(__dirname,"tests","fixture.json"),"utf8");
 const sdk=({sessao,dados})=>`export function createClient(){return{auth:{getSession:async()=>({data:${JSON.stringify(sessao)}}),signIn:{social:async o=>{window.__login=o}},signOut:async()=>{}},schema:()=>({rpc:async()=>({data:${dados},error:null})})}}`;
-const liberado=sdk({sessao:{session:{token:"t"},user:{email:"paulo.silva.research@gmail.com"}},dados});
+const liberado=sdk({sessao:{session:{token:"t"},user:{email:"owner@example.com"}},dados});
 const semSessao=sdk({sessao:null,dados:"null"});
 const negado=sdk({sessao:{session:{token:"t"},user:{email:"outra@example.com"}},dados:"null"});
 async function abrir(browser,modulo,opcoes={viewport:{width:1440,height:1000}}){
@@ -31,6 +31,8 @@ const errors=[];
  assert.ok(!fora.pediuDadosJson());
  await fora.click("#entrar");
  assert.equal(await fora.evaluate(()=>window.__login.provider),"google");
+ // O arquivo editorial antigo não pode ser servido em nenhuma página.
+ const antigo=await fora.request.get("http://127.0.0.1:8123/atlas-v21/dados.json");assert.equal(antigo.status(),404);
  await fora.screenshot({path:"atlas-login.png",fullPage:false});
  // Conta sem permissão: aviso, sem painéis.
  const outra=await abrir(browser,negado);
@@ -40,17 +42,17 @@ const errors=[];
  // Liberado: a experiência de antes, com os dados vindos do banco.
  const page=await abrir(browser,liberado);
  await page.locator(".panel").first().waitFor();
- assert.equal(await page.locator(".panel").count(),20);
+ assert.equal(await page.locator(".panel").count(),3);
  assert.ok(!page.pediuDadosJson());
  await page.screenshot({path:"atlas-desktop.png",fullPage:false});
- await page.selectOption("#edition","2026-12-31-1041");assert.equal(await page.locator(".panel").count(),16);
- await page.fill("#search","cubo");assert.ok(await page.locator(".panel").count()>0&&await page.locator(".panel").count()<16);
+ await page.selectOption("#edition","fixture-old");assert.equal(await page.locator(".panel").count(),2);
+ await page.fill("#search","cubo");assert.ok(await page.locator(".panel").count()>0&&await page.locator(".panel").count()<2);
  await page.fill("#search","");await page.selectOption("#status","fisico");assert.ok(await page.locator(".panel").count()>0&&await page.locator(".panel:not([data-status=fisico])").count()===0);
- await page.selectOption("#edition","2026-12-31-1302");assert.equal(await page.locator(".panel").count(),20);
+ await page.selectOption("#edition","fixture-new");assert.equal(await page.locator(".panel").count(),3);
  const mobile=await abrir(browser,liberado,{viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
  await mobile.locator(".panel").first().waitFor();
- assert.equal(await mobile.locator(".panel").count(),20);
+ assert.equal(await mobile.locator(".panel").count(),3);
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await mobile.screenshot({path:"atlas-mobile.png",fullPage:false});
- await browser.close();assert.deepEqual(errors,[]);console.log("Atlas: login, acesso negado, liberado em desktop/móvel, 20/16 painéis, busca e filtro validados");
+ await browser.close();assert.deepEqual(errors,[]);console.log("Atlas: login, acesso negado, liberado em desktop/móvel, 3/2 painéis, busca e filtro validados");
 })().catch(e=>{console.error(e);process.exit(1)});

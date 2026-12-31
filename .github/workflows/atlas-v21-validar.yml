@@ -1,7 +1,7 @@
 name: Atlas V21 · validação
 on:
   push:
-    branches: [main]
+    branches: [main, atlas-v21-login-neon]
     paths: ['atlas-v21/**', '.github/workflows/atlas-v21-validar.yml']
   pull_request:
     paths: ['atlas-v21/**', '.github/workflows/atlas-v21-validar.yml']
@@ -23,6 +23,20 @@ jobs:
           node --check atlas-v21/acesso.mjs
           node atlas-v21/validate.mjs
           node --test atlas-v21/tests/*.test.mjs
+      - name: Verificar negação no endpoint real sem credenciais
+        run: |
+          node --input-type=module <<'JS'
+          const base = 'https://ep-damp-frog-bli8rriw.apirest.c-17.us-east-1.aws.neon.tech/atlas/rest/v1';
+          const checks = [
+            [base+'/painel?select=id', {headers:{'Accept-Profile':'atlas'}}],
+            [base+'/rpc/carregar', {method:'POST',headers:{'Content-Type':'application/json','Content-Profile':'atlas'},body:'{}'}]
+          ];
+          for(const [url,init] of checks){
+            const r=await fetch(url,init);
+            if(![401,403].includes(r.status)) throw new Error('acesso anônimo inesperado: HTTP '+r.status);
+            console.log('Negação confirmada: HTTP '+r.status);
+          }
+          JS
       - name: Validar a experiência na página estática
         run: |
           npm install --prefix "$RUNNER_TEMP/atlas-browser" --no-save playwright@1.51.1

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {gerarSql, literal} from "../db/gerar-sql.mjs";
 
-const dados = JSON.parse(fs.readFileSync(new URL("../dados.json", import.meta.url)));
+const dados = JSON.parse(fs.readFileSync(new URL("./fixture.json", import.meta.url)));
 
 test("literal usa uma marca que não aparece no texto", () => {
   const texto = "a $x$ b $j0$ c";
