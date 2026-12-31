@@ -228,6 +228,92 @@ fn caixa_impedida_por_testemunhos(c:Caixa,ws:&[Voxel],r:u64)->bool{
     ws.iter().any(|&w|exclui_por_voxel(l,h,w,r))
 }
 
+
+/// S427: cada extremidade certifica um CUBO inteiramente
+/// contido no mesmo frusto convexo, pelos oito cantos. O fecho
+/// convexo dos dois cubos contém o segmento mais uma bola de
+/// raio margem. Para centro q a distância <= R+margem-2pm
+/// desse segmento, escolher ponto racional/real na bola
+/// interna a m-1pm do eixo e <= R-1pm de q; arredondar ao
+/// voxel mais próximo desloca <1pm. Há, logo, voxel comum.
+/// Não é cápsula externa, nem aproximação do corpo para
+/// permitir passagem. A interseção é uma prova suficiente.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug)]
+struct SegmentoInterno{a:Voxel,b:Voxel,margem:u64}
+#[cfg(feature="certificacao-numerica")]
+fn cubo_dentro_frusto(f:&super::ustr_morfologia::FormaUstr,p:&super::ustr_morfologia::Prolongamento,q:Voxel,m:u64)
+    ->Result<bool,ErroPesquisaVolume>{
+    use super::{ustr_morfologia::Extremidade,ustr_ocupacao::{classificar_frusto,classificar_frusto_livre,OcupacaoCandidata},ustr_material_rede::USTR_FRONTEIRA_INICIAL};
+    let k=i64::try_from(m).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    for x in [-k,k]{for y in [-k,k]{for z in [-k,k]{
+        let w=q.deslocar(x,y,z).ok_or(ErroPesquisaVolume::Capacidade)?;
+        let r=match p.extremidade{
+            Extremidade::Livre{ponta}=>classificar_frusto_livre(f.centro(),ponta,w),
+            Extremidade::ContatoCandidato{vizinho}=>classificar_frusto(f.centro(),vizinho,w,USTR_FRONTEIRA_INICIAL),
+        }.map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        if r!=OcupacaoCandidata::Dentro{return Ok(false);}
+    }}}
+    Ok(true)
+}
+#[cfg(feature="certificacao-numerica")]
+fn segmentos_internos(f:&super::ustr_morfologia::FormaUstr)->Result<Vec<SegmentoInterno>,ErroPesquisaVolume>{
+    use super::ustr_morfologia::Extremidade;
+    let a=xyz(f.centro());let teto=(super::parametros::USTR_PROTUBERANCIA_BASE_DIAM_PM/2) as u64;
+    let mut out=vec![];
+    for p in f.prolongamentos(){
+        let(e,den)=match p.extremidade{Extremidade::Livre{ponta}=>(ponta,32i128),Extremidade::ContatoCandidato{vizinho}=>(vizinho,64i128)};
+        let b=xyz(e);let mut pts=vec![];
+        for k in 1..32i128{
+            let mut q=[0i64;3];for j in 0..3{
+                q[j]=i64::try_from(i128::from(a[j])+((i128::from(b[j])-i128::from(a[j]))*k).div_euclid(den)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+            }
+            let q=v(q);if !cubo_dentro_frusto(f,p,q,1)?{continue;}
+            let(mut lo,mut hi)=(1u64,teto);
+            while lo<hi{let m=lo+(hi-lo)/2+1;
+                if cubo_dentro_frusto(f,p,q,m)?{lo=m;}else{hi=m-1;}}
+            pts.push((q,lo));
+        }
+        if let (Some(&(a,ma)),Some(&(b,mb)))=(pts.first(),pts.last()){
+            out.push(SegmentoInterno{a,b,margem:ma.min(mb)});
+            let mut ids=(0..pts.len()).step_by(5).collect::<Vec<_>>();if ids.last()!=Some(&(pts.len()-1)){ids.push(pts.len()-1);}
+            for w in ids.windows(2){let(a,ma)=pts[w[0]];let(b,mb)=pts[w[1]];out.push(SegmentoInterno{a,b,margem:ma.min(mb)});}
+        }
+    }
+    // Segmentar é somente uma ordem de prova. O corpo original
+    // continua integralmente consultado para toda posição aceita.
+    Ok(out)
+}
+#[cfg(feature="certificacao-numerica")]
+fn perto_segmento(q:Voxel,s:SegmentoInterno,r:u64)->bool{
+    let f=||->Option<bool>{
+        let radius=u128::from(r).checked_add(u128::from(s.margem))?.checked_sub(2)?;
+        let radius2=i128::try_from(radius.checked_mul(radius)?).ok()?;
+        let delta=|a:Voxel,b:Voxel|-> [i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]};
+        let dot=|a:[i128;3],b:[i128;3]|->Option<i128>{a.into_iter().zip(b).try_fold(0i128,|z,(x,y)|z.checked_add(x.checked_mul(y)?))};
+        let n=delta(s.a,s.b);let w=delta(s.a,q);let nn=dot(n,n)?;let h=dot(w,n)?;
+        if h<=0||nn==0{return Some(dot(w,w)?<=radius2);}
+        if h>=nn{let w=delta(s.b,q);return Some(dot(w,w)?<=radius2);}
+        let left=dot(w,w)?.checked_mul(nn)?.checked_sub(h.checked_mul(h)?)?;
+        let right=radius2.checked_mul(nn)?;Some(left<=right)
+    };
+    s.margem>=1&&f().unwrap_or(false)
+}
+#[cfg(feature="certificacao-numerica")]
+fn caixa_impedida_segmentos(c:Caixa,ss:&[SegmentoInterno],r:u64)->bool{
+    let l=xyz(c.min());let h=xyz(c.max());
+    for &s in ss{
+        // Distância a segmento é convexa: seu subnível cápsula
+        // convexo inclui a caixa se inclui todos os oito vértices.
+        let mut todos=true;
+        'cantos:for x in [l[0],h[0]]{for y in [l[1],h[1]]{for z in [l[2],h[2]]{
+            if !perto_segmento(Voxel::novo(x,y,z),s,r){todos=false;break 'cantos;}
+        }}}
+        if todos{return true;}
+    }
+    false
+}
+
 /// S417: consulta exclusivamente material na célula da demanda
 /// cujo relógio dependente venceu. O instante inferior é só ponto
 /// de LEITURA de matéria, autorizado pela prova de estabilidade de
@@ -265,11 +351,11 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     let piso=u128::from(raio_colisao).pow(2).checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;
     let sondas=sondas_radiais(origem,c,ru.checked_add(r).and_then(|v|v.checked_add(1)).ok_or(ErroPesquisaVolume::Capacidade)?)?;
     let forma=m.snapshot().forma(mediadora).map_err(|_|ErroPesquisaVolume::Capacidade)?;
-    let testemunhos=testemunhos_prolongamentos(&forma)?;
-    println!("S425 {} voxels do corpo dos prolongamentos da mediadora certificados; só poda de caixas com interseção necessária",testemunhos.len());
+    let segmentos=segmentos_internos(&forma)?;
+    println!("S427 {} segmentos internos com cubos de extremos certificados; margens {:?}pm",segmentos.len(),segmentos.iter().map(|s|s.margem).min().zip(segmentos.iter().map(|s|s.margem).max()));
     println!("S423 domínio real {:?}, origem {:?}, piso de distância² {piso}, {} sondas não decisórias",c,origem,sondas.len());
     buscar_por_cota(origem,c,r,limite,piso,&sondas,
-        |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_por_testemunhos(b,&testemunhos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
+        |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_segmentos(b,&segmentos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
         |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,&[]))).map(Some)
 }
@@ -369,6 +455,37 @@ mod tests{
             }
         }}}
         println!("S425 {n} centros excluídos confirmados por varredura, {} empates preservados, {} caixas contra {}",x.mais_proximos.len(),x.caixas,refi.caixas);
+    }
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s427_segmento_interno_certifica_interseccao_discreta(){
+        // Material independente: caixa inteira [-4..4]×[-2..2]×[-2..2]
+        // que contém segmento [-2..2] no eixo x mais cubo de margem 2.
+        let s=SegmentoInterno{a:Voxel::novo(-2,0,0),b:Voxel::novo(2,0,0),margem:2};let r=3u64;
+        let mut n=0;
+        for x in -7..=7{for y in -7..=7{for z in -7..=7{
+            let q=Voxel::novo(x,y,z);
+            if perto_segmento(q,s,r){
+                let mut encontrou=false;
+                'mat:for a in -4..=4{for b in -2..=2{for c in -2..=2{
+                    if dist2(q,Voxel::novo(a,b,c)).unwrap()<=u128::from(r).pow(2){encontrou=true;break 'mat;}
+                }}}
+                assert!(encontrou);n+=1;
+            }
+        }}}
+        let mut nc=0;
+        for x in -6..=6{for y in -6..=6{for z in -6..=6{
+            let b=Caixa::nova(Voxel::novo(x,y,z),Voxel::novo(x+1,y+1,z+1)).unwrap();
+            if caixa_impedida_segmentos(b,&[s],r){
+                for i in x..=x+1{for j in y..=y+1{for k in z..=z+1{
+                    assert!(perto_segmento(Voxel::novo(i,j,k),s,r));nc+=1;
+                }}}
+            }
+        }}}
+        assert!(!perto_segmento(Voxel::novo(i64::MAX,i64::MIN,0),s,r));
+        println!("S427 {n} centros e {nc} cantos excluídos por testemunho discreto independente; nenhuma colisão presumida");
     }
 
 }
