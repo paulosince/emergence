@@ -800,3 +800,16 @@ mod tests{
         println!("S237 Ustrs_consultadas={} candidatos={} provas={} pendencias={} (geometria estática, não recepção efetiva)",ns,candidatos,provadas,pendentes);
     }
 }
+
+#[cfg(feature="certificacao-numerica")]
+impl PesquisaCaptacaoCurva{
+    /// A pesquisa pendente guarda APENAS testemunhos e fronteiras,
+    /// não uma recepção efetiva. O checkpoint conserva também as
+    /// alternativas não provadas e o orçamento original.
+    pub(super) fn partes_checkpoint(&self)->(super::motor_candidato::SppCurvoPendente,u64,u64,&[(u64,Vec<FaceMaterial>)],&[(u64,BuscaReceptor)]){
+        (self.sp,self.max_caixas,self.max_fonte,&self.sementes,&self.buscas)
+    }
+    pub(super) fn de_checkpoint(sp:super::motor_candidato::SppCurvoPendente,max_caixas:u64,max_fonte:u64,semente:Vec<(u64,Vec<FaceMaterial>)>,buscas:Vec<(u64,BuscaReceptor)>)->Self{
+        Self{sp,max_caixas,max_fonte,sementes:semente,buscas}
+    }
+}
