@@ -161,6 +161,28 @@ impl InsumosProcuraDependente{
         ViabilidadePrazo::AdmissivelCronologicamente
     }
 }
+/// S377: decisão LOCAL de liberar o SPP no lote da
+/// convergência. A autorização é da Ustr e NÃO é um campo
+/// extra do SPP. As demais estações continuam trilhos; o
+/// sinal que já deixou o soma não recebe autorização retroativa.
+impl InsumosProcuraDependente{
+    pub(crate) fn partidas_liberadas<F>(&self,mut ordem:F)->Result<Vec<IdentidadeMarca>,ErroBusca>
+        where F:FnMut(super::intervalo_causal::TempoDependente,super::intervalo_causal::TempoDependente)->Result<super::intervalo_causal::OrdemProvada,super::intervalo_causal::ErroIntervalo>{
+        use super::intervalo_causal::OrdemProvada;
+        if !matches!(self.local,Localidade::SomaUstr{..})||self.relacoes.is_empty(){return Err(ErroBusca::Grupo);}
+        let mut ids=vec![];
+        for (m,t) in &self.marcas{
+            match ordem(*t,self.observado).map_err(|_|ErroBusca::Causalidade)?{
+                OrdemProvada::Antes=>{},
+                OrdemProvada::MesmoQuantum=>ids.push(m.id),
+                OrdemProvada::Depois=>return Err(ErroBusca::Causalidade),
+                OrdemProvada::Indeterminada=>return Err(ErroBusca::Pendencia),
+            }
+        }
+        if ids.is_empty(){return Err(ErroBusca::Grupo);}
+        Ok(ids)
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;

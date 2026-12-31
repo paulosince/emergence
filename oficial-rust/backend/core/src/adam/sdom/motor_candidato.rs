@@ -2818,6 +2818,23 @@ mod tests{
                 assert!(p.limites_janela_resposta_estatica(0,c,0).is_none());
                 println!("S376 região RIL {:?}: {} estações geometricamente possíveis, fim limite ida={:?}, cota percurso retorno={:?}, fim limite condicional={:?}; não é fechamento nem resposta",p.registro.celula,j.0,j.1,j.2,j.3);
             }
+            if std::env::var_os("V21_GATE_LIBERACAO_RIL").is_some(){
+                let ids=procura.partidas_liberadas(|a,b|o.ordem_tempos(a,b)).unwrap();
+                let mut permitidos=std::collections::BTreeSet::new();
+                for id in &ids{
+                    let s=*p.entradas.keys().find(|&&s|motor.sinais.dados(s).unwrap().id==*id).unwrap();
+                    permitidos.insert(s);
+                }
+                let filhos=p.projetar_pedidos_do_grupo(0).unwrap();
+                let autorizados=filhos.iter().filter(|q|permitidos.contains(&q.sinal)).collect::<Vec<_>>();
+                assert_eq!(autorizados.len(),14*ids.len());
+                assert!(!autorizados.is_empty());assert!(ids.len()<procura.marcas.len());
+                for q in &autorizados{assert_eq!(o.ordem_tempos(procura.observado,q.tempo).unwrap(),OrdemProvada::Antes);}
+                for (m,t) in &procura.marcas{
+                    assert_eq!(ids.contains(&m.id),o.ordem_tempos(*t,procura.observado).unwrap()==OrdemProvada::MesmoQuantum);
+                }
+                println!("S377 Ustr {:?}, célula {:?}: {} partidas do lote elegível, {} solicitações terminais autorizadas ao chegarem, {} partidas anteriores sem autorização retroativa; trilhos e sinal preservados, nenhuma emissão confirmada",procura.local,procura.celula,ids.len(),autorizados.len(),procura.marcas.len()-ids.len());
+            }
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
         }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}
         assert_eq!(antes,(motor.instante(),motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>(),motor.terminais_intervalares.len()));

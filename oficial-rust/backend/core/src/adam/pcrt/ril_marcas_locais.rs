@@ -47,6 +47,28 @@ pub fn projetar_grupos_locais(r:&RegistroPcrtLocal,agora:Instante,borda:BordaJan
         ret.push(GrupoMarcaRil{grupo:g,local:l,medidas,relacoes_compativeis,marcas_nao_auditivas:outras});
     }Ok(ret)
 }
+/// S377: a decisão de LIBERAR SPP pertence à estação que
+/// recebeu as marcas. Não acrescenta endereço ao sinal, não
+/// altera os trilhos e não seleciona receptores. O consumidor
+/// executa somente as saídas terminais derivadas destas partidas.
+/// Cada marca deve ter realmente chegado no lote corrente;
+/// uma relação de marcas anteriores não relibera seus SPPs.
+pub(crate) fn liberar_spps_locais(r:&RegistroPcrtLocal,agora:Instante,borda:BordaJanelaFonte,campo:&CampoRilCandidato,esc:&EscalasRil,lote:&[IdentidadeMarca])
+    ->Result<std::collections::BTreeSet<IdentidadeMarca>,ErroMarcaRil>{
+    use std::collections::BTreeSet;
+    let mut ids=BTreeSet::new();
+    for &id in lote{
+        let m=r.marca_vigente(id,agora).map_err(ErroMarcaRil::Grupo)?.ok_or(ErroMarcaRil::Causalidade)?;
+        if m.chegou!=agora||!ids.insert(id){return Err(ErroMarcaRil::Causalidade);}
+    }
+    let mut liberados=BTreeSet::new();
+    for g in projetar_grupos_locais(r,agora,borda,campo,esc)?{
+        if !matches!(g.grupo.local,Localidade::SomaUstr{..}){return Err(ErroMarcaRil::Causalidade);}
+        if g.local.is_none()||g.relacoes_compativeis.is_empty(){continue;}
+        for m in &g.grupo.marcas{if ids.contains(&m.id){liberados.insert(m.id);}}
+    }
+    Ok(liberados)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
