@@ -1,0 +1,52 @@
+name: V21 S474 controle paralelo da regressão S132
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s474-coclea-baseline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RUSTFLAGS: -C overflow-checks=yes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Preparar única referência V18
+        run: |
+          python -m pip install numpy==1.26.4 scipy==1.12.0 numba==0.59.1
+          mkdir -p evidencias-s474
+          python oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py evidencias-s474
+      - name: Cotejar estado pré-checkpoint e candidato no mesmo runner
+        run: |
+          set -uo pipefail
+          export V18_FILTRO_REFERENCIA="$PWD/evidencias-s474/filtro.bin"
+          export V18_HARDWARE_BORDA="$PWD/evidencias-s474/hardware-borda.bin"
+          export V18_CADEIA_TRACE="$PWD/evidencias-s474/candidato.tsv"
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml reflexo_coclea_e_eventos_v18 -- --nocapture 2>&1 | tee evidencias-s474/candidato.log
+          c=${PIPESTATUS[0]}
+          git fetch --depth=1 origin af046f0297941f1dd9b3fcfa8deb861ba9d6c20d
+          d=oficial-rust/backend/core/src/adam/transducao
+          for f in reflexo_v18.rs coclea_v18.rs motor_v18.rs transdutor_candidato.rs; do
+            git show af046f0297941f1dd9b3fcfa8deb861ba9d6c20d:$d/$f > "$d/$f" || exit 1
+          done
+          git diff --stat
+          export V18_CADEIA_TRACE="$PWD/evidencias-s474/baseline.tsv"
+          cargo test --release --manifest-path oficial-rust/backend/core/Cargo.toml reflexo_coclea_e_eventos_v18 -- --nocapture 2>&1 | tee evidencias-s474/baseline.log
+          b=${PIPESTATUS[0]}
+          grep '^S132 comandos=' evidencias-s474/candidato.log > evidencias-s474/candidato-resumo.txt || exit 1
+          grep '^S132 comandos=' evidencias-s474/baseline.log > evidencias-s474/baseline-resumo.txt || exit 1
+          diff -u evidencias-s474/baseline-resumo.txt evidencias-s474/candidato-resumo.txt || exit 1
+          cmp evidencias-s474/baseline.tsv evidencias-s474/candidato.tsv || exit 1
+          test "$c" = "$b" || exit 1
+          echo "S474 baseline=$b candidato=$c traço igual; nenhuma regressão nova por checkpoint, divergência V18 continua registrada"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s474-contraste-legado
+          path: evidencias-s474
