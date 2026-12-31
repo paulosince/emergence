@@ -2266,8 +2266,81 @@ mod tests{
             }
         }
         println!("S278 prefixo interrompido, exatos={} estações={} grupos_observados={} SPPs admitidos={} ainda pendentes={} terminais_retidos={} sem Uint",exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len(),motor.terminais_intervalares.len());
+        #[cfg(feature="certificacao-numerica")]
+        if std::env::var_os("V21_OBSERVAR_GRAFO").is_some(){let (c,esc)=contexto.as_ref().unwrap();observar_alcance_grafo(motor,c,esc);}
     }
 
+    /// S367: observador de alcance por grafo da MESMA malha.
+    /// Controle independente do escalonador por eventos S366.
+    /// Só mostra prefixo potencial da onda estática; nenhuma
+    /// chegada, pedido, representação ou matéria é publicada.
+    #[cfg(feature="certificacao-numerica")]
+    fn observar_alcance_grafo(motor:&MotorCandidato<'_>,c:&super::super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::super::ril_campo::EscalasRil){
+        use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{intervalo_causal::{TempoDependente,MarcaIntervalar,provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes},grupos_locais::BordaJanelaFonte}};
+        use super::super::ustr_onda_trilhos::atrasos_primeiras_visitas;
+        let o=motor.onda_intervalar.as_ref().unwrap();
+        assert_eq!(motor.uints.quantidade(),0);assert!(!motor.tem_dispersao_pendente());
+        assert_eq!(motor.escopo_dispersao_ustr,Some(EscopoDispersaoUstr::RedeRepresentacional));
+        let p=motor.ustrs.plano_regional().unwrap();
+        let ate=std::env::var("V21_GRAFO_ATRASO_FS").ok().and_then(|x|x.parse::<u128>().ok()).unwrap_or(10_000_000_000_000_000);
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &motor.bases_intervalares{assert!(entradas.insert(s,(base,w.ustr)).is_none(),"uma captação por sinal nesse controle");}
+        for &(base,sp,w) in &motor.bases_curvas_intervalares{assert!(entradas.insert(sp.sinal,(base,w.ustr)).is_none(),"uma captação por sinal nesse controle");}
+        assert_eq!(entradas.len(),23);
+        let mut mapas=BTreeMap::new();let mut teto=Instante::de_femtossegundos(u128::MAX);
+        for &(base,u) in entradas.values(){
+            if !mapas.contains_key(&u){
+                let d=atrasos_primeiras_visitas(p,u,ate).unwrap();println!("S367 raiz={u} estações={} atraso limite={ate}fs",d.len());mapas.insert(u,d);
+            }
+            let lo=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).unwrap().minimo;
+            teto=teto.min(lo.somar(crate::Duracao::de_femtossegundos(ate)).unwrap());
+        }
+        let mut n=0;
+        for ms in motor.registros_intervalares_estacao.values(){for m in ms{
+            let &(base,u)=entradas.get(&m.sinal).unwrap();let d=mapas[&u][&m.ustr];
+            assert_eq!(m.tempo,TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)});n+=1;
+        }}
+        let mut nt=0;
+        for t in &motor.terminais_intervalares{
+            let &(base,u)=entradas.get(&t.sinal).unwrap();
+            let d=mapas[&u][&t.fonte.ustr]+p.trilho(t.fonte).unwrap().duracao.femtossegundos();
+            assert_eq!(t.tempo,TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)});nt+=1;
+        }
+        println!("S367 equivalência no prefixo real: marcas={n}, pedidos={nt}, teto comum={:?}",teto);
+        let us=mapas.values().flat_map(|m|m.keys().copied()).collect::<std::collections::BTreeSet<_>>();
+        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;
+        for u in us{
+            let centro=p.material().snapshot().centro(u).unwrap();
+            let celulas=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().filter_map(|&lado|c.campo(lado).localizar(centro).unwrap()).collect::<Vec<_>>();
+            if celulas.is_empty(){continue;}dentro+=1;
+            let mut ms=vec![];
+            for (&s,&(base,r)) in &entradas{
+                let Some(&d)=mapas[&r].get(&u)else{continue;};
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(tempo).unwrap();if chegou.minimo>teto{continue;}
+                let dados=motor.sinais.dados(s).unwrap();
+                ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+            }
+            if ms.first().is_none_or(|(a,_)|ms.iter().all(|(x,_)|x.id.origem==a.id.origem)){continue;}ambos+=1;
+            let bruto=ms.iter().map(|x|x.0).collect::<Vec<_>>();
+            for &(m,t) in &ms{
+                if m.chegou.maximo>teto{duvidas+=1;continue;}
+                match provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap(){
+                    GruposCorrelacionados::Provados(gs)=>{
+                        for &cel in &celulas{
+                            let g=projetar_grupos_de_fontes(&bruto,&gs,cel,esc).unwrap();
+                            if g.iter().any(|x|!x.is_empty()){
+                                let k=m.chegou.minimo;
+                                if primeiro.as_ref().is_none_or(|(a,_,_,_,_)|k<*a){primeiro=Some((k,u,t,cel,g));}
+                            }
+                        }
+                    },
+                    GruposCorrelacionados::Refinar{..}=>duvidas+=1,
+                }
+            }
+        }
+        println!("S367 alcance ESTÁTICO prospectivo: centros no campo={dentro}, com duas origens={ambos}, observações indeterminadas={duvidas}; menor testemunho compatível (não publicação/não sequência total)={primeiro:?}");
+    }
     /// S273: três SPPs reais, prova breve de TODOS receptores
     /// possíveis e limites superiores testemunhados no histórico.
     /// Admitir só a base simbólica (não o evento do Motor exato)

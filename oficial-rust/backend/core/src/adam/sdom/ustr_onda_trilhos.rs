@@ -211,6 +211,36 @@ impl OndaDependenteCandidata{
         Ok(PassoDependente::Efeitos(efeitos))
     }
 }
+/// S367: observador estático de primeiras visitas, em atrasos
+/// INTEIROS da mesma régua material. Não publica onda nem relógio.
+/// Para uma única captação por sinal, a ordem dentro de sua onda
+/// depende unicamente desses atrasos; Dijkstra é equivalente ao
+/// revezamento feedforward de primeira passagem, pois pesos > 0.
+/// Cada terminal é desvelável como visita + duração do trilho.
+pub(super) fn atrasos_primeiras_visitas(p:&PlanoRegionalCandidato,raiz:u64,ate:u128)->Result<BTreeMap<u64,u128>,ErroOnda>{
+    if !p.existe(raiz){return Err(ErroOnda::Capacidade);}
+    let mut fila=BinaryHeap::new();let mut melhores=BTreeMap::new();let mut feitos=BTreeMap::new();
+    melhores.insert(raiz,0u128);fila.push(Reverse((0u128,raiz)));
+    while let Some(Reverse((t,u)))=fila.pop(){
+        if t>ate{break;}
+        if melhores.get(&u)!=Some(&t)||feitos.contains_key(&u){continue;}
+        feitos.insert(u,t);
+        for pr in p.pontas(u).map_err(ErroOnda::Plano)?{
+            let r=p.trilho(pr).map_err(ErroOnda::Plano)?;
+            if let Some((q,j))=r.juncao{
+                let qt=p.trilho(q).map_err(ErroOnda::Plano)?;
+                let d=r.duracao.femtossegundos().checked_add(j.femtossegundos()).and_then(|x|x.checked_add(qt.duracao.femtossegundos())).ok_or(ErroOnda::Capacidade)?;
+                if d==0{return Err(ErroOnda::Capacidade);}
+                let x=t.checked_add(d).ok_or(ErroOnda::Capacidade)?;
+                if x<=ate&&melhores.get(&q.ustr).is_none_or(|&v|x<v){
+                    if feitos.contains_key(&q.ustr){return Err(ErroOnda::Retroativa);}
+                    melhores.insert(q.ustr,x);fila.push(Reverse((x,q.ustr)));
+                }
+            }
+        }
+    }
+    Ok(feitos)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
