@@ -99,6 +99,18 @@ struct LimitesIdaPartida{
     cota_superior_ida:Instante,
     ida_resolvida:bool,
 }
+/// S404: janela física externa de uma partida local. O fim
+/// continua ligado ao relógio da chegada ao soma. Não é
+/// evento de fechamento, nem prova de ausência de SPI.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+struct CotaRespostaPartida{
+    captadoras:usize,
+    fim_ida:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    retorno:crate::Duracao,
+    fim_resposta:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    limites:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
+}
 /// S386: emissão de disco Ustr materialmente demonstrada na
 /// agenda dependente. A face é SOMENTE testemunho de exposição:
 /// a fonte física é a geometria integral da extremidade.
@@ -1246,6 +1258,70 @@ impl<'a> MotorCandidato<'a>{
             out.insert((u,s),LimitesIdaPartida{estados:v,limite_inferior_ausencia:inferior,cota_superior_ida:superior,ida_resolvida});
         }
         if !estados.is_empty(){return None;}
+        Some(out)
+    }
+    /// S404: extensão da cota S378 a todas partidas realmente
+    /// autorizadas, preservando a base temporal de cada uma.
+    /// A geometria externa do disco, o alcance SPP, diâmetro
+    /// da possível soma Uint, alcance SPI, captação Ustr e
+    /// trilhos físicos delimitam possíveis retornos à mediadora.
+    /// Não filtrar pelo RIL do receptor; não consultar se uma
+    /// Uint de fato existe. Esta é uma cota condicional de retorno
+    /// sob matéria estática, não prazo escolhido nem conclusão.
+    #[cfg(feature="certificacao-numerica")]
+    fn cotas_resposta_partidas_gate(&self,orcamento:u128)->Option<BTreeMap<(u64,Sinal),CotaRespostaPartida>>{
+        use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
+        use super::{ustr_onda_trilhos::atrasos_primeiras_visitas,ustr_tempo::{atraso,ConvencaoAtraso}};
+        let p=self.ustrs.plano_regional()?;
+        let o=self.onda_intervalar.as_ref()?;
+        let g=self.gate_ril.as_ref()?;
+        if self.bloqueado||!self.horizonte_causal_ativo||self.entrada_instrumental_usada||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return None;}
+        let ks=g.decisoes.iter().filter_map(|(&k,&v)|v.then_some(k)).collect::<std::collections::BTreeSet<_>>();
+        let mut cache=BTreeMap::<u64,(usize,crate::Duracao,crate::Duracao)>::new();
+        let mut out=BTreeMap::new();
+        for &(u,s) in &ks{
+            let (n,d,volta)=if let Some(&v)=cache.get(&u){v}else{
+                let resto=super::parametros::USTR_CREATION_RADIUS_PM+super::parametros::UINT_DIAMETRO_PM+2*i64::try_from(RAIO_OPERACIONAL_PM).ok()?+3;
+                let forma=p.forma(u).ok()?;
+                let mut captadoras=std::collections::BTreeSet::new();
+                let mut maior=0u128;
+                for pr in p.pontas(u).ok()?{
+                    let tr=p.trilho(pr).ok()?;
+                    maior=maior.max(tr.duracao.femtossegundos());
+                    let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).ok()?;
+                    let (lo,hi)=disco.caixa_faces_exteriores().ok()?;
+                    let t=tr.terminal;
+                    let canto=crate::Voxel::novo(if t.x.abs_diff(lo.x)>t.x.abs_diff(hi.x){lo.x}else{hi.x},
+                        if t.y.abs_diff(lo.y)>t.y.abs_diff(hi.y){lo.y}else{hi.y},
+                        if t.z.abs_diff(lo.z)>t.z.abs_diff(hi.z){lo.z}else{hi.z});
+                    let d2=crate::medidas::DistanciaEntreVoxels::medir(t,canto)?.quadrado_pm2();
+                    let r=i64::try_from(crate::medidas::raiz_inteira_teto(d2)).ok()?.checked_add(resto)?;
+                    let rr=u128::try_from(r).ok()?;
+                    captadoras.extend(p.material().snapshot().centros().filter_map(|(id,v)|{
+                        let d=[t.x.abs_diff(v.x),t.y.abs_diff(v.y),t.z.abs_diff(v.z)];
+                        (d.iter().all(|&x|u128::from(x)<=rr)&&d.iter().map(|&x|u128::from(x).pow(2)).sum::<u128>()<=rr*rr).then_some(id)
+                    }));
+                }
+                if maior==0||!captadoras.contains(&u){return None;}
+                let mapa=atrasos_primeiras_visitas(p,u,orcamento).ok()?;
+                let mut maior_retorno=0u128;
+                for x in &captadoras{maior_retorno=maior_retorno.max(*mapa.get(x)?);}
+                let interno=atraso(super::parametros::USTR_CREATION_RADIUS_PM as u128,ConvencaoAtraso::PorQuantum).ok()?;
+                let volta=crate::Duracao::de_femtossegundos(maior_retorno.checked_add(interno.femtossegundos())?.checked_add(DISPONIBILIDADE.femtossegundos())?);
+                let d=crate::Duracao::de_femtossegundos(maior.checked_add(DISPONIBILIDADE.femtossegundos())?);
+                let v=(captadoras.len(),d,volta);cache.insert(u,v);v
+            };
+            let dados=self.sinais.dados(s)?;
+            let m=self.registros_intervalares_estacao.get(&u)?.iter().find(|x|x.sinal==s)?;
+            if (m.marca.id,m.marca.fonte,m.marca.magnitude)!=(dados.id,dados.fonte,dados.magnitude){return None;}
+            let fim_ida=m.tempo.somar(d).ok()?;
+            let fim_resposta=fim_ida.somar(volta).ok()?;
+            let limites=o.limites(fim_resposta).ok()?;
+            if limites.maximo>=dados.fonte.somar(super::parametros::VIDA_MARCA)?{return None;}
+            out.insert((u,s),CotaRespostaPartida{captadoras:n,fim_ida,retorno:volta,fim_resposta,limites});
+        }
         Some(out)
     }
     /// Consultar um terminal inibido abreviado, sem reconstruir
@@ -4119,6 +4195,15 @@ mod tests{
                 let mut ls=xs.iter().map(|(k,x)|(*k,x.limite_inferior_ausencia,x.cota_superior_ida,x.ida_resolvida)).collect::<Vec<_>>();
                 ls.sort_by_key(|x|x.1);
                 println!("S400 inventário de {} partidas, {} filhos, {} idas resolvidas; primeiras cotas inferiores de ausência (não prazo): {:?}",ls.len(),xs.values().map(|x|x.estados.len()).sum::<usize>(),ls.iter().filter(|x|x.3).count(),ls.iter().take(8).collect::<Vec<_>>());
+            }
+            if std::env::var_os("V21_COTAS_RESPOSTA_TODAS").is_some()&&motor.gate_ril.as_ref().unwrap().decisoes.values().any(|&v|v){
+                if let Some(xs)=motor.cotas_resposta_partidas_gate(30_000_000_000_000_000){
+                    assert_eq!(xs.len(),motor.gate_ril.as_ref().unwrap().decisoes.values().filter(|&&v|v).count());
+                    let r=motor.prefixo_gate.unwrap();let v=xs.get(&(r.mediadora,r.gatilho)).unwrap();
+                    let d=motor.demanda_prefixo_gate.as_ref().unwrap();assert!(v.limites.maximo<d.teto_estrito_prazo);
+                    let mut lista=xs.iter().map(|(k,v)|(*k,*v)).collect::<Vec<_>>();lista.sort_by_key(|x|x.1.limites.minimo);
+                    println!("S404 cotas locais de resposta de {} partidas, primeira demandante={v:?}; primeiras cotas={:?}; NÃO prazo, retorno ou constituição",xs.len(),lista.iter().take(5).collect::<Vec<_>>());
+                }else{println!("S404 cota física de resposta ainda não provada para algum local; não escolher prazo");}
             }
             println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, abreviados={abreviados}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
         }
