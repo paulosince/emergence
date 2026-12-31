@@ -385,6 +385,17 @@ impl OndaDependenteCandidata{
             match e.efeito.efeito{EfeitoOnda::Ponta(pr) if partidas.contains(&(pr.ustr,e.efeito.sinal))=>Some((e.efeito.sinal,pr,e.tempo)),_=>None}
         }).collect()
     }
+    /// S401: a expiração é efeito do relógio dependente,
+    /// não um avanço pelo menor limite inferior da fila.
+    pub(super) fn fila_estritamente_posterior(&self,corte:TempoDependente)->Result<bool,ErroOndaDependente>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let teto=self.agenda.limites(corte).map_err(ErroOndaDependente::Agenda)?.maximo;
+        if self.agenda.limite_minimo().map_err(ErroOndaDependente::Agenda)?.is_none_or(|m|m>teto){return Ok(true);}
+        for e in self.agenda.eventos_pendentes(){
+            if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Depois{return Ok(false);}
+        }
+        Ok(true)
+    }
     /// Inventário S398: apenas pedidos efetivamente na agenda.
     pub(super) fn pedidos_de_partida(&self,s:Sinal,u:u64)->Vec<(PontaRef,TempoDependente)>{
         self.agenda.eventos_pendentes().filter_map(|e|{
@@ -562,6 +573,9 @@ mod tests{
         let partidas=std::collections::BTreeSet::from([(raiz,s)]);
         assert_eq!(novo.partidas_com_pedido_posterior(inicio,&partidas).unwrap(),partidas);
         assert!(novo.partidas_com_pedido_posterior(Instante::de_femtossegundos(u128::MAX),&partidas).unwrap().is_empty());
+        let antes_corte=TempoDependente{base,atraso:d(min-1)};
+        assert!(novo.fila_estritamente_posterior(antes_corte).unwrap());
+        assert!(!novo.fila_estritamente_posterior(corte).unwrap());
         let antes=novo.proximo().unwrap();
         assert!(novo.passo_primeiros_terminais_gate(&p,corte,&[],|_,_|Some(true)).unwrap().is_none());
         assert_eq!(antes,novo.proximo().unwrap());

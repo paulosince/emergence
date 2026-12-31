@@ -1666,6 +1666,48 @@ impl<'a> MotorCandidato<'a>{
         self.emissoes_ustr_ativas_sem_candidato.append(&mut self.emissoes_ustr_pendentes);
         Ok(Some(n))
     }
+    /// S401: expiração como fronteira física autônoma.
+    /// Selecionar apenas o primeiro fim provado (empates no
+    /// mesmo quantum preservados), antes de TODA a fila e do
+    /// próximo evento material/exato. O crivo local continua
+    /// obrigatório. A marca expirada permanece no inventário
+    /// com seu próprio tempo dependente; não é fechamento de
+    /// busca nem escolha de prazo ou quantum.
+    #[cfg(feature="certificacao-numerica")]
+    fn expirar_ustr_antes_fronteira(&mut self)->Result<Option<usize>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.emissoes_ustr_ativas_sem_candidato.is_empty()||self.bloqueado||self.uints.quantidade()!=0||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.terminais_pendentes.is_empty()||self.tem_dispersao_pendente()||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return Ok(None);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut fim=self.emissoes_ustr_ativas_sem_candidato[0].fim_disponibilidade;
+        for e in &self.emissoes_ustr_ativas_sem_candidato{
+            match o.ordem_tempos(e.fim_disponibilidade,fim).map_err(ErroMotor::Intervalo)?{
+                OrdemProvada::Antes=>fim=e.fim_disponibilidade,
+                OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},
+                OrdemProvada::Indeterminada=>return Ok(None),
+            }
+        }
+        let li=o.limites(fim).map_err(ErroMotor::OndaIntervalar)?;
+        if li.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo))||
+            !o.fila_estritamente_posterior(fim).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        let indices=self.preparar_expiracoes_ustr(&[fim],li.maximo)?;
+        if indices.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let n=indices.len();let mut ultimos=vec![];
+        for i in indices.into_iter().rev(){
+            let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);
+            ultimos.push(e.fim_disponibilidade);
+            self.emissoes_ustr_expiradas_sem_receptor.push(e);
+        }
+        if self.ultimo_intervalar.is_none_or(|t|t<li.maximo){self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=ultimos;}
+        else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.extend(ultimos);}
+        println!("S401 EXPIRAÇÃO FÍSICA EFETIVA: {n} pacotes, fim={fim:?}, limites={li:?}; nenhuma conclusão da procura");
+        Ok(Some(n))
+    }
+
     /// Antes de processar lote dependente neste estágio sem
     /// crescimento de corpos Uint, comprovar que os pacotes
     /// ativos não encontram soma material no estado corrente.
@@ -3906,6 +3948,21 @@ mod tests{
             let fronteira_parede=std::time::Instant::now();
             let mut abreviados=0usize;let mut compactar=true;
             for _ in 0..1000{
+                if std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
+                    !motor.emissoes_ustr_ativas_sem_candidato.is_empty(){
+                    let t=motor.instante();
+                    if let Some(n)=motor.expirar_ustr_antes_fronteira().unwrap(){
+                        assert!(n>0&&motor.instante()==t);assert_eq!(motor.uints.quantidade(),0);
+                        let xs=motor.limites_ida_partidas_gate().expect("S401 expiração sem perda de filhos");
+                        if xs.values().any(|x|x.ida_resolvida){
+                            println!("S401 há ida resolvida; parar antes de qualquer nascimento ou conclusão do retorno");break;
+                        }
+                    }
+                }
+                if std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
+                    motor.limites_ida_partidas_gate().is_some_and(|xs|xs.values().any(|x|x.ida_resolvida)){
+                    println!("S401 alguma ida já resolvida; preservar primeira fronteira da procura");break;
+                }
                 if autorizadas==1&&motor.plano_prefixo_terminal.is_some()&&std::env::var_os("V21_MATERIALIZAR_TERMINAL_GATE").is_some(){
                     let exato=motor.instante();
                     let antes=motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>();
