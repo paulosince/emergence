@@ -4542,6 +4542,10 @@ mod tests{
                     if limite_parede.is_some(){println!("S355 confirmar SPP curvo {:?} em {:?}",sp.sinal,motor.instante());}
                     if motor.admitir_captacao_curva_com_limites(sp,5000,3000,&sementes).unwrap(){
                         admitidos+=1;println!("S352 base curva real admitida {:?}, origem {:?}",sp.sinal,sp.encontro.incidencia.origem);
+                        if robustez&&std::env::var_os("V21_ROBUSTEZ_AUDITORIA").is_some(){
+                            let r=motor.bases_curvas_intervalares.iter().filter(|(_,x,_)|x.sinal==sp.sinal).map(|(_,_,w)|(w.ustr,w.soma)).collect::<Vec<_>>();
+                            println!("S454 CAPTACAO curva sinal={:?} origem={:?} quantum={:?} pose={:?} recepcoes={r:?}",sp.sinal,sp.encontro.incidencia.origem,sp.encontro.instante,sp.encontro.pose_em);
+                        }
                     }
                 }
             }
@@ -4561,6 +4565,11 @@ mod tests{
                 let c=p.confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),agora).unwrap();
                 if c.is_some()&&agora>motor.instante(){println!("S282 histórico determinável além do último evento exato: sinal={:?} observação_fs={} relógio_fs={}",pkt.sinal,agora.femtossegundos(),motor.instante().femtossegundos());}
                 if let Some(c)=c{
+                    if robustez&&std::env::var_os("V21_ROBUSTEZ_AUDITORIA").is_some(){
+                        let r=c.recepcoes.iter().map(|w|(w.ustr,w.soma)).collect::<Vec<_>>();
+                        let candidatos=p.buscas().iter().map(|w|(w.ustr,w.busca.provada,w.busca.melhor.is_some())).collect::<Vec<_>>();
+                        println!("S454 CAPTACAO reta sinal={:?} centro_disco={:?} liberado={:?} candidatos={candidatos:?} recepcoes={r:?}",pkt.sinal,c.emissao.disco.centro,c.emissao.liberado);
+                    }
                     motor.admitir_captacao_com_limites(c).unwrap();
                     pesquisas.remove(&pkt.sinal);admitidos+=1;
                 }
