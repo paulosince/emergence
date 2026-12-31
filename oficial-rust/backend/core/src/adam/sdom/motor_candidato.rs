@@ -5081,6 +5081,38 @@ mod tests{
                                                                 let exato1=motor.agenda.proximo().is_some_and(|t|t<=lp.maximo);
                                                                 if estavel1&&conc1==0&&!exato1{livres_primeira+=1;}
                                                                 println!("S480 candidato {:?} eixo={eixo} primeira={lp:?} final={lu:?} estável_primeira={estavel1} estável_120s={estavel120} concorrentes_1={conc1} concorrentes_120={conc120} exato_1={exato1}",p);
+                                                                if std::env::var_os("V21_BROTAMENTO_PRIMEIRA_CAUSAL").is_some()&&n==0{
+                                                                    use super::super::ustr_onda_trilhos::EfeitoOnda;
+                                                                    let plano=motor.ustrs.plano_regional().unwrap();let g=motor.gate_ril.as_ref().unwrap();
+                                                                    let mut seg=BTreeMap::new();let(mut somas,mut inibidos,mut distantes,mut potenciais)=(0usize,0usize,0usize,0usize);
+                                                                    for e in onda.efeitos_podem_preceder(primeiro).unwrap(){
+                                                                        let s=e.efeito.sinal;
+                                                                        match e.efeito.efeito{
+                                                                            EfeitoOnda::Soma(_)=>somas+=1,
+                                                                            EfeitoOnda::Ponta(pr)=>{
+                                                                                let segura=if !g.autoriza(pr.ustr,s).unwrap(){inibidos+=1;true}else{
+                                                                                    let f=plano.forma(pr.ustr).unwrap();let d=super::super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).unwrap();
+                                                                                    let (a,b)=d.caixa_faces_exteriores().unwrap();let c=crate::espaco::influencia::Caixa::nova(a,b).unwrap();
+                                                                                    if caixas_podem_alcancar(c,caixa,RAIO_OPERACIONAL_PM+1){potenciais+=1;false}else{distantes+=1;true}
+                                                                                };
+                                                                                seg.entry((s,pr.ustr)).and_modify(|x|*x&=segura).or_insert(segura);
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    let ind=onda.concorrentes_independentes_do_fim(plano,primeiro,|s,u|seg.get(&(s,u)).copied().unwrap_or(false)).unwrap();
+                                                                    let volta=onda.voltas_podem_preceder(primeiro).unwrap();
+                                                                    assert_eq!(somas+inibidos+distantes+potenciais,conc1);
+                                                                    if let Some((a,b))=ind{assert_eq!((a,b),(somas,inibidos+distantes+potenciais));}
+                                                                    println!("S486 primeira camada: somas={somas} terminais_inibidos={inibidos} distantes={distantes} potencialmente_relevantes={potenciais} filhos_independentes={ind:?} volta_possivel={volta} materia_estavel={estavel1} evento_exato={exato1}; sem publicação");
+                                                                    let demanda=motor.demanda_prefixo_gate.as_ref().unwrap();
+                                                                    for campo in &g.campos{
+                                                                        if campo.localizar(o).unwrap()==Some(demanda.celula){
+                                                                            let caixa=campo.caixa_celula(demanda.celula).unwrap().unwrap();
+                                                                            println!("S486 região elegível {:?} caixa {:?} soma causal {:?}; não destino escolhido",demanda.celula,caixa,o);
+                                                                        }
+                                                                    }
+                                                                }
+
                                                                 n+=1;
                                                             }
                                                             println!("S480 {n} geometrias consultadas em relógio dependente, {livres_primeira} sem concorrência bruta antes da primeira camada; sem publicação");
