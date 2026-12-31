@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="./atlas.css">
 <script type="module" src="./atlas.js"></script>
 </head>
-<body>
+<body data-acesso="verificando">
 <a class="skip" href="#paineis">Ir para os painéis</a>
-<header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">✣</span><div><strong>EMERGENCE</strong><small>PROGRAMA CLEAR · CADERNO EXPERIMENTAL</small></div></div><a href="../" class="exit">EMERGENCE ↗</a></header>
+<header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">✣</span><div><strong>EMERGENCE</strong><small>PROGRAMA CLEAR · CADERNO EXPERIMENTAL</small></div></div><div class="conta"><span id="acesso-email"></span><button type="button" class="sair" data-sair>Sair</button><a href="../" class="exit">EMERGENCE ↗</a></div></header>
 <main>
 <section class="hero">
   <div class="hero-inner">
@@ -27,19 +27,28 @@
         <rect width="440" height="310" fill="url(#grid)"/><circle cx="227" cy="145" r="147" fill="url(#glow)"/>
         <path d="m220 40 126 72v134l-126-72L94 246V112z" stroke="#65cbd1" stroke-opacity=".6" stroke-width="1.5"/><path d="m94 112 126 72 126-72M220 40v144m0 0v132" stroke="#5bd5c7" stroke-width="1.4"/><path d="m136 88 126 72v134m0-230 0 72m42-48v134M94 157l126 72 126-72M94 202l126 72 126-72" stroke="#79d7d9" stroke-opacity=".25"/>
         <circle cx="220" cy="184" r="10" fill="#75f1d0"/><circle cx="137" cy="137" r="6" fill="#8edce4"/><circle cx="305" cy="137" r="6" fill="#8edce4"/><circle cx="220" cy="82" r="6" fill="#ffba79"/><circle cx="220" cy="268" r="6" fill="#8edce4"/><path d="M137 137 220 184 305 137M220 82v102l0 84" stroke="#91e4db" stroke-width="2" stroke-dasharray="5 4"/><circle cx="220" cy="184" r="27" stroke="#75f1d0" stroke-opacity=".55"/><circle cx="220" cy="184" r="40" stroke="#75f1d0" stroke-opacity=".22"/>
-        <g font-size="11" fill="#b2d8dc" font-family="ui-monospace,monospace"><text x="31" y="26">RIL / 1 pm • 1 fs</text><text x="318" y="292">ESQUEMA</text><text x="110" y="262">R</text><text x="349" y="115">L</text><text x="227" y="41">I</text></g>
+        <g font-size="11" fill="#b2d8dc" font-family="ui-monospace,monospace"><text x="31" y="26">Universo físico</text><text x="318" y="292">ESQUEMA</text><text x="110" y="262">R</text><text x="349" y="115">L</text><text x="227" y="41">I</text></g>
       </svg>
       <div class="art-caption">GEOMETRIA CONSTITUTIVA <span>ESQUEMA, NÃO ESCALA</span></div>
     </div>
   </div>
 </section>
+<section class="acesso" aria-live="polite">
+ <div class="acesso-card">
+  <div class="eyebrow">ACESSO RESTRITO</div>
+  <h2 id="acesso-titulo">Conferindo o acesso…</h2>
+  <p id="acesso-texto"></p>
+  <button type="button" id="entrar" class="entrar">Entrar com Google</button>
+  <button type="button" class="sair-card" data-sair>Sair e trocar de conta</button>
+ </div>
+</section>
 <section class="milestone-wrap" aria-label="Marcos de validação">
- <div class="milestone-heading"><h2>Rumo à primeira rodada oficial</h2><span class="counter">1/4 concluídos · 0 rodadas oficiais</span></div>
+ <div class="milestone-heading"><h2>Rumo à primeira rodada oficial</h2><span class="counter"></span></div>
  <div class="milestones">
-  <div class="milestone done"><span>01 · CONCLUÍDO</span><b>Convergência</b><small>Primeiro grupo elegível</small></div>
-  <div class="milestone active"><span>02 · EM CURSO</span><b>Constituição</b><small>Procura e volume físico</small></div>
-  <div class="milestone"><span>03 · PENDENTE</span><b>Utilização</b><small>Reapresentação e disparo</small></div>
-  <div class="milestone"><span>04 · PENDENTE</span><b>Auditoria</b><small>Validar e congelar</small></div>
+  <div class="milestone"><span>01</span><b>Convergência</b><small>Convergência física</small></div>
+  <div class="milestone"><span>02</span><b>Constituição</b><small>Nascimento e crescimento</small></div>
+  <div class="milestone"><span>03</span><b>Utilização</b><small>Reapresentação e disparo</small></div>
+  <div class="milestone"><span>04</span><b>Auditoria</b><small>Validar e congelar</small></div>
  </div>
 </section>
 <div class="workspace">
@@ -52,7 +61,7 @@
 </aside>
 <section class="content" id="paineis" aria-label="Painéis do atlas">
  <div class="legend"><b>LEGENDA</b><span class="badge decisao">Decisão</span><span class="badge instrumental">Teste instrumental</span><span class="badge certificado">Certificado</span><span class="badge fisico">Execução física</span><span class="badge pendente">Pendência</span></div>
- <noscript><p>Ative JavaScript para navegar entre as edições e os painéis. O diário integral está disponível no GitHub.</p></noscript>
+ <noscript><p>Ative JavaScript para entrar e navegar entre as edições e os painéis.</p></noscript>
  <div id="panels"><p role="status">Carregando os painéis…</p></div>
 </section>
 </div>
