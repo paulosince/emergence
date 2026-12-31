@@ -743,6 +743,7 @@ pub struct MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:Option<PlanoPrefixoTerminalGate>,
     #[cfg(feature="certificacao-numerica")] plano_coorte_estatica:Option<PlanoPrefixoTerminalGate>,
     #[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
+    #[cfg(feature="certificacao-numerica")] corte_prefixo_janela:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
     #[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:Vec<TerminalIntervalarPendente>,
     #[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap<(u64,Sinal),CotaRespostaPartida>,
     #[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap<(u64,Sinal),crate::adam::pcrt::intervalo_causal::TempoDependente>,
@@ -1655,6 +1656,7 @@ impl<'a> MotorCandidato<'a>{
         self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;
         self.gate_ril.as_mut()?.decisoes=decisoes;
         self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
+        self.corte_prefixo_janela=Some(corte);
         self.ultimo_intervalar=Some(limite);self.ultimo_lote_intervalar=ultimos;
         for i in expirar.into_iter().rev(){
             let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);
@@ -1663,6 +1665,93 @@ impl<'a> MotorCandidato<'a>{
         println!("S414 TERCEIRO PREFIXO REAL DE TRILHOS MATERIALIZADO: visitas={n}, janelas={sim}, inibidos={inibidos}, pendentes preservados={preservados}, terminais já consumidos={consumidos_n}, expirações físicas={exp_n}, corte={corte:?}; nenhum novo terminal emitido nem janela vencida");
         Some((n,sim,preservados,consumidos_n,exp_n))
     }
+    /// S415: processar terminais verdadeiros anteriores à
+    /// primeira janela S414, sem escolher ordem entre eles.
+    /// Todas primeiras visitas e decisões que os produzem
+    /// já são reais; nenhuma procura pode vencer antes do
+    /// corte provado, nenhum receptor está ao alcance e a
+    /// matéria/relógio exato permanecem no mesmo horizonte.
+    /// A emissão integral ainda é responsabilidade de S386.
+    #[cfg(feature="certificacao-numerica")]
+    fn processar_pontas_retidas_janela(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        use crate::espaco::influencia::Caixa;
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
+        let Some(corte)=self.corte_prefixo_janela else{return Ok(None);};
+        let plano=self.plano_coorte_estatica.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.instante()!=plano.instante||self.bloqueado||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.janelas_vencidas_sem_resposta.is_empty()||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return Ok(None);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let li=o.limites(corte).map_err(ErroMotor::OndaIntervalar)?;
+        if self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo))||
+            o.voltas_podem_preceder(corte).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        for (&k,&sim) in &g.decisoes{
+            if !sim{continue;}
+            let j=self.janelas_resposta_gate.get(&k).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            if matches!(o.ordem_tempos(j.fim_resposta,corte).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::Indeterminada){return Ok(None);}
+        }
+        let lote=o.pontas_autorizadas_antes(corte,|s,u|g.autoriza(u,s).ok()).map_err(ErroMotor::OndaIntervalar)?;
+        if lote.is_empty(){return Ok(None);}
+        let mut terminais=vec![];let(mut max,mut ultimos)=(Instante::ZERO,vec![]);
+        for e in &lote{
+            let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+            let s=e.efeito.sinal;
+            if !matches!(s,Sinal::Ida(_)){return Ok(None);}
+            let dados=self.sinais.dados(s).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+            let l=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
+            if dados.fonte>l.minimo||l.minimo<=self.instante()||l.maximo>li.maximo{return Ok(None);}
+            let forma=p.forma(pr.ustr).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let (a,b)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let cx=Caixa::nova(a,b).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            if !self.uints.somas_possiveis_na_caixa(cx,RAIO_OPERACIONAL_PM,li.maximo).map_err(ErroMotor::Uint)?.is_empty(){return Ok(None);}
+            terminais.push(TerminalIntervalarPendente{fonte:pr,sinal:s,tempo:e.tempo,limites:l});
+            if l.maximo>max{max=l.maximo;ultimos.clear();}
+            if l.maximo==max{ultimos.push(e.tempo);}
+        }
+        let o=self.onda_intervalar.as_mut().unwrap();
+        let PassoDependente::Efeitos(es)=o.consumir_pontas_autorizadas_antes(p,corte,&lote,|s,u|g.autoriza(u,s).ok()).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+        if es!=lote{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        self.terminais_intervalares.extend_from_slice(&terminais);
+        if self.ultimo_intervalar.is_none_or(|t|t<max){self.ultimo_intervalar=Some(max);self.ultimo_lote_intervalar=ultimos;}
+        else if self.ultimo_intervalar==Some(max){self.ultimo_lote_intervalar.extend(ultimos);}
+        println!("S415 {} pedidos autorizados reais consumidos antes da janela provada, sem ordenar, exposição ainda pendente",terminais.len());
+        Ok(Some(LoteIntervalar{marcas:vec![],terminais,terminais_inibidos_ril:vec![]}))
+    }
+
+    /// S415: após admissão física dos discos retidos, encerrar
+    /// só disponibilidades realmente anteriores à janela provada.
+    /// Revalidar crivo local e horizonte, não tratar possíveis
+    /// chegadas posteriores como ausência, não vencer timer.
+    #[cfg(feature="certificacao-numerica")]
+    fn expirar_pacotes_antes_janela(&mut self)->Result<usize,ErroMotor>{
+        let Some(corte)=self.corte_prefixo_janela else{return Ok(0);};
+        let plano=self.plano_coorte_estatica.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.instante()!=plano.instante||self.bloqueado||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let li=o.limites(corte).map_err(ErroMotor::OndaIntervalar)?;
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if !o.pontas_autorizadas_antes(corte,|s,u|g.autoriza(u,s).ok()).map_err(ErroMotor::OndaIntervalar)?.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        let ids=self.preparar_expiracoes_ustr(&[corte],li.maximo)?;
+        let mut n=0;
+        for i in ids.into_iter().rev(){
+            if o.ordem_tempos(self.emissoes_ustr_ativas_sem_candidato[i].fim_disponibilidade,corte).map_err(ErroMotor::Intervalo)?!=crate::adam::pcrt::intervalo_causal::OrdemProvada::Antes{continue;}
+            let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);
+            let l=o.limites(e.fim_disponibilidade).map_err(ErroMotor::OndaIntervalar)?;
+            if self.ultimo_intervalar.is_none_or(|t|t<l.maximo){self.ultimo_intervalar=Some(l.maximo);self.ultimo_lote_intervalar=vec![e.fim_disponibilidade];}
+            else if self.ultimo_intervalar==Some(l.maximo){self.ultimo_lote_intervalar.push(e.fim_disponibilidade);}
+            self.emissoes_ustr_expiradas_sem_receptor.push(e);n+=1;
+        }
+        println!("S415 {n} disponibilidades físicas encerradas antes da janela, {} ainda disponíveis",self.emissoes_ustr_ativas_sem_candidato.len());
+        Ok(n)
+    }
+
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
     #[cfg(feature="certificacao-numerica")]
@@ -1683,7 +1772,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -4693,6 +4782,25 @@ mod tests{
                     let xs=motor.limites_ida_partidas_gate().expect("S414 nenhum pedido autorizado perdido");
                     assert_eq!(xs.len(),sim);
                     println!("S414 inventário após transação: {} partidas, {} filhos, {} idas resolvidas",xs.len(),xs.values().map(|v|v.estados.len()).sum::<usize>(),xs.values().filter(|v|v.ida_resolvida).count());
+                    if std::env::var_os("V21_CONSUMIR_PONTAS_JANELA").is_some(){
+                        let mut ok=true;
+                        if let Some(l)=motor.processar_pontas_retidas_janela().unwrap(){
+                            assert!(!l.terminais.is_empty());
+                            if let Some((n,m))=motor.admitir_emissoes_ustr_intervalares(100000).unwrap(){
+                                assert_eq!(n+m,l.terminais.len());
+                                println!("S415 exposição efetiva dos pedidos retidos: {n} emitidos, {m} impedidos");
+                                if n>0{assert_eq!(motor.ativar_emissoes_ustr_sem_candidato().unwrap(),Some(n));}
+                            }else{println!("S415 exposição material pendente; não avançar janela");ok=false;}
+                        }
+                        if ok{
+                            motor.expirar_pacotes_antes_janela().unwrap();
+                            let xs=motor.limites_ida_partidas_gate().expect("S415 inventário sem pedidos perdidos");
+                            println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
+                            if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
+                                assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                            }
+                        }
+                    }
                 }else{println!("S414 terceiro prefixo não publicado, prova insuficiente");}
             }
             if std::env::var_os("V21_PLANEJAR_JANELA_ESTATICA").is_some()&&motor.corte_prefixo_terminal.is_some(){

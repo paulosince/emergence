@@ -414,6 +414,28 @@ impl OndaDependenteCandidata{
             match e.efeito.efeito{EfeitoOnda::Ponta(pr) if partidas.contains(&(pr.ustr,e.efeito.sinal))=>Some((e.efeito.sinal,pr,e.tempo)),_=>None}
         }).collect()
     }
+    /// S415: pedidos de ponta REAIS, retidos pelo prefixo
+    /// S414, cujo tempo é anterior à janela provada. O Motor
+    /// precisa demonstrar ausência de efeito em receptor e
+    /// nenhuma alteração material antes de consumir todos.
+    /// Nenhum desempate temporal ou pedido fabricado.
+    pub(super) fn pontas_autorizadas_antes<F>(&self,corte:TempoDependente,gate:F)->Result<Vec<EventoDependente<EfeitoDependente>>,ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut out=vec![];
+        for e in self.agenda.eventos_pendentes(){
+            let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{continue;};
+            if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Antes{continue;}
+            if gate(e.efeito.sinal,pr.ustr).ok_or(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade))?{out.push(e);}
+        }
+        Ok(out)
+    }
+    pub(super) fn consumir_pontas_autorizadas_antes<F>(&mut self,p:&PlanoRegionalCandidato,corte:TempoDependente,
+        lote:&[EventoDependente<EfeitoDependente>],gate:F)->Result<PassoDependente,ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
+        if lote.is_empty()||self.pontas_autorizadas_antes(corte,gate)?!=lote{return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
+        self.passo_lote(p,lote.to_vec(),false,true)
+    }
     /// S405: eventos concorrentes de trilho podem ficar
     /// na fila diante do fim de uma procura de ida se nenhum
     /// novo filho de soma puder surgir antes do teto do fim.
