@@ -4588,6 +4588,11 @@ mod tests{
                         r_brutas+=l.utrd_execucao.len();r_nasc+=l.nascimentos_regionais.len();
                         for x in &l.cpro_encontros{match x.lugar{LugarPonta::DentroCpro=>r_internas+=1,LugarPonta::NaSaidaCpro=>r_saidas+=1}}
                         r_pontas+=l.encontros_regionais.len();
+                        if std::env::var_os("V21_ROBUSTEZ_AUDITORIA").is_some(){
+                            for sp in &l.spp_regionais{
+                                println!("S468 SPP observado sinal={:?} encontro={:?} disco_regional={} sem_receptor_potencial={}",sp.sinal,sp.encontro.instante,sp.disco.is_some(),sp.sem_receptor_potencial);
+                            }
+                        }
                         #[cfg(feature="certificacao-numerica")] {r_curvas+=l.spp_curvos.len();}
                         if !l.pendencias_regionais.is_empty(){r_pend_lotes+=1;for det in &l.detalhes_pendencias_regionais{*r_motivos.entry(format!("{:?}",det.4)).or_default()+=1;}}
                     }

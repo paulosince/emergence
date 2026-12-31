@@ -1,0 +1,92 @@
+name: 'V21 S468 auditoria de ausência potencial no instante precoce'
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s468-robustez-crescimento.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  prefixo:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        taxa: [48]
+    name: Auditoria precoce 48 µm/h
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      TAXA_UM_H: ${{ matrix.taxa }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Configurar somente o braço descartável do runner
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s468
+          python3 - <<'PY'
+          import os,pathlib,json
+          rate=int(os.environ['TAXA_UM_H'])
+          assert rate in (48,58,70)
+          # Ambos limites iguais: avanço controlado sem modulação de
+          # velocidade pelo prazo. Condução, SPP/SPI, Cpro inalterados.
+          den=rate*10**6
+          fs=(3600*10**15+den-1)//den
+          base=pathlib.Path('oficial-rust/backend/core/src/adam/sdom')
+          p=base/'upro_crescimento_tempo.rs'
+          s=p.read_text()
+          for old in ('pub const FS_PM_BASAL:u128=75_000_000_000;','pub const FS_PM_MAIS_RAPIDO:u128=62_068_965_518;'):
+              assert s.count(old)==1
+              s=s.replace(old,old.split('=')[0]+'='+str(fs)+';')
+          p.write_text(s)
+          p=base/'parametros.rs'
+          s=p.read_text()
+          old='pub const VIDA_MARCA: Duracao = Duracao::de_femtossegundos(86_400_000_000_000_000_000);'
+          assert s.count(old)==1
+          s=s.replace(old,'pub const VIDA_MARCA: Duracao = Duracao::de_femtossegundos(172_800_000_000_000_000_000);')
+          p.write_text(s)
+          # Contraste separado, não a mesma apresentação de S454:
+          # 1s nominal dentro da Cpro + tempo de avanço regional equivalente.
+          # O alinhamento é nominal; posições efetivas serão auditadas.
+          p=base/'motor_candidato.rs'
+          s=p.read_text()
+          old='silencio_com_salto_exato(8*3600*48000,4096,30*48000,500000)'
+          assert s.count(old)==1
+          amostras=48000+((8*3600-1)*48000*48+35)//70
+          p.write_text(s.replace(old,'silencio_com_salto_exato('+str(amostras)+',4096,30*48000,500000)'))
+          pathlib.Path('evidencias-s468/parametros.json').write_text(json.dumps({'silencio_amostras':amostras,'taxa_nominal_um_h':rate,'fs_pm_basal_e_teto':fs,'marca_h':48,'coorte':'mesmas duas primeiras origens ativas da faixa 7 E; re-apresentação em fase nominal equivalente 48/70; Cpro nominal 1s','escopo':'prefixo antes de constituição/aceite; não oficial; censura explícita'},indent=2))
+          PY
+          git diff --stat
+          git diff -- oficial-rust/backend/core/src/adam/sdom/upro_crescimento_tempo.rs oficial-rust/backend/core/src/adam/sdom/parametros.rs oficial-rust/backend/core/src/adam/sdom/motor_candidato.rs > evidencias-s468/parametros.diff
+          cat evidencias-s468/parametros.json
+      - name: Observar crescimento e convergência sem forçar resultado
+        run: |
+          set -o pipefail
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          V21_ROBUSTEZ_CRESCIMENTO=1 V21_ROBUSTEZ_SEMENTE_MATERIAL=1 V21_ROBUSTEZ_CERT_PREFIXO=1 V21_ROBUSTEZ_AUDITORIA=1 V21_COORTE_CONTIGUA=1 V21_CURVA_AUTOMATICA=1 V21_CURVA_IMOVEL=1 V21_COORTE_CONVERGENCIA_MISTA=1 V21_DIAGNOSTICO_PAREDE_S=450 V21_REFINAR_BASES_CAUSAIS=1 V21_REFINO_POR_ETAPAS=1 V21_CORRELACAO_MATERIAL=1 V21_TERMINAIS_RETIDOS=1 V21_GATE_RIL_REAL=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s468/trace.log
+          grep -q 'S451 PREFIXO instrumento' evidencias-s468/trace.log
+          grep -q 'S468 SPP observado' evidencias-s468/trace.log
+          grep -q '1 passed' evidencias-s468/trace.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s468-prefixo-${{ matrix.taxa }}
+          path: evidencias-s468
