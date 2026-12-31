@@ -1676,6 +1676,43 @@ impl<'a> MotorCandidato<'a>{
         Some((lo,fim))
     }
 
+    /// S500: ler a próxima procura sem vencê-la. Coincidência
+    /// de mediadora e célula RIL não prova, por si, identidade da
+    /// relação constitutiva. Preservar as marcas e as relações.
+    #[cfg(feature="certificacao-numerica")]
+    fn auditar_proxima_procura_durante_broto(&self)->Option<(u64,Sinal,usize,usize)>{
+        use crate::adam::pcrt::{grupos_locais::{Localidade,BordaJanelaFonte},intervalo_causal::{OrdemProvada,certificar_registro_ril_dependente},busca_constitutiva::InsumosProcuraDependente};
+        let broto=self.brotamento_primeira.as_ref()?;let primeiro=self.demanda_prefixo_gate.as_ref()?;let onda=self.onda_intervalar.as_ref()?;let gate=self.gate_ril.as_ref()?;
+        let js=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).collect::<Vec<_>>();
+        let (&mut_k,&mut_j)=*js.first()?;let (mut k,mut j)=(mut_k,mut_j);
+        for &(&a,&v) in &js{if onda.ordem_tempos(v.fim_resposta,j.fim_resposta).ok()?==OrdemProvada::Antes{k=a;j=v;}}
+        let mut empatadas=0;for &(_,v) in &js{match onda.ordem_tempos(v.fim_resposta,j.fim_resposta).ok()?{OrdemProvada::MesmoQuantum=>empatadas+=1,OrdemProvada::Depois=>{},_=>return None}}
+        if empatadas!=1{return None;}
+        let atual=broto.camada(self.brotamento_camada)?;if onda.ordem_tempos(atual,j.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
+        let rs=self.registros_intervalares_estacao.get(&k.0)?;let x=rs.iter().find(|m|m.sinal==k.1)?;
+        let ms=rs.iter().map(|r|(r.marca,r.tempo)).collect::<Vec<_>>();
+        let ids0=primeiro.marcas.iter().map(|(m,_)|m.id).collect::<std::collections::BTreeSet<_>>();
+        let rel0=primeiro.relacoes.iter().copied().collect::<std::collections::BTreeSet<_>>();
+        let pares=|r:&std::collections::BTreeSet<_>|r.iter().map(|(a,b):&(crate::adam::pcrt::grupos_locais::IdentidadeMarca,crate::adam::pcrt::grupos_locais::IdentidadeMarca)|((a.origem,a.ramo),(b.origem,b.ramo))).collect::<std::collections::BTreeSet<_>>();
+        let pares0=pares(&rel0);let mut grupos=0;let mut iguais=0;
+        for campo in &gate.campos{
+            if campo.localizar(x.centro).ok()?.is_none(){continue;}
+            let r=certificar_registro_ril_dependente(Localidade::SomaUstr{id:k.0,voxel:x.centro},&ms,x.tempo,BordaJanelaFonte::AteLimite,campo,&gate.escalas,|a,b|onda.ordem_tempos(a,b),|t|onda.limites_tempos(t));
+            let Ok(Some(r))=r else{continue;};
+            for (i,g) in r.grupos.iter().enumerate(){
+                if !g.ids.contains(&x.marca.id)||g.relacoes.is_empty(){continue;}
+                let d=InsumosProcuraDependente::de_registro(&r,i).ok()?;
+                let ids=d.marcas.iter().map(|(m,_)|m.id).collect::<std::collections::BTreeSet<_>>();
+                let rel=d.relacoes.iter().copied().collect::<std::collections::BTreeSet<_>>();
+                let pares_d=pares(&rel);let mesma_localidade=d.local==primeiro.local&&d.celula==primeiro.celula;
+                grupos+=1;let estrita=mesma_localidade&&ids==ids0&&rel==rel0;if estrita{iguais+=1;}
+                println!("S500 próxima procura {:?} mesma_localidade={mesma_localidade} ids_anteriores={} ids_novos={} marcas_compartilhadas={} relacoes_anteriores={} relacoes_novas={} relacoes_compartilhadas={} pares_constituintes_iguais={} identidade_estrita={estrita}; observação, não supressão nem SPI",k,ids0.len(),ids.len(),ids0.intersection(&ids).count(),rel0.len(),rel.len(),rel0.intersection(&rel).count(),pares0==pares_d);
+            }
+        }
+        println!("S500 janela seguinte {:?} limites {:?}, grupos desvelados={grupos}, identidade estrita={iguais}; sem vencimento ou nascimento adicional",k,onda.limites(j.fim_resposta).ok()?);
+        Some((k.0,k.1,grupos,iguais))
+    }
+
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
