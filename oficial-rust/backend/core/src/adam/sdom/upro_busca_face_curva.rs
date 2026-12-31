@@ -19,6 +19,21 @@ where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
     let h=h.deslocar(1,1,1).ok_or(ErroPeca::Capacidade)?;
     let alvo=xyz(alvo);
     let mut fila=BinaryHeap::new();let mut melhor=None::<FaceMinima>;let mut pendente=None::<u128>;let mut caixas=0;
+    // S361: projeção somente como testemunho inicial. O mínimo
+    // continua sendo provado pela mesma fila de caixas, e toda
+    // face sugerida precisa de exposição material efetiva.
+    let limite=p.limite_terminal()?;
+    let global=limite.distancia2_exterior(v(alvo),v(alvo)).map_err(|_|ErroPeca::Capacidade)?;
+    if max>=500{
+        for face in limite.sementes_exterior(v(alvo)).map_err(|_|ErroPeca::Capacidade)?.into_iter().take(160){
+            if p.face_terminal(face.corpo,face.exterior)?==MateriaArco::Fora{continue;}
+            if exp(face)?!=Exposicao::Livre{continue;}
+            let ex=xyz(face.exterior);
+            let d=(0..3).try_fold(0u128,|s,i|s.checked_add(u128::from(alvo[i].abs_diff(ex[i])).pow(2))).ok_or(ErroPeca::Capacidade)?;
+            melhor=Some(FaceMinima{face,distancia2_pm:d});break;
+        }
+    }
+
     let chave=|f:usize,l:[i64;3],h:[i64;3]|->Result<Option<(u128,[i64;3])>,ErroPeca>{
         if (0..3).any(|i|l[i]>h[i]){return Ok(None);}
         let dir=FACES[f];if p.face_terminal_caixa(v(l),v(h),dir)?==MateriaArco::Fora{return Ok(None);}
@@ -28,7 +43,7 @@ where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
             let ext=q[i].checked_add(dir[i]).ok_or(ErroPeca::Capacidade)?;
             d=d.checked_add(u128::from(alvo[i].abs_diff(ext)).pow(2)).ok_or(ErroPeca::Capacidade)?;
         }
-        Ok(Some((d,q)))
+        Ok(Some((d.max(global),q)))
     };
     for f in 0..6{if let Some((d,q))=chave(f,xyz(l),xyz(h))?{fila.push(Reverse((d,f,xyz(l),xyz(h),q)));}}
     while let Some(Reverse((d,f,l,h,q)))=fila.pop(){
@@ -54,6 +69,23 @@ where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::{upro_peca_universo::PecaUniverso,upro_pose_curva::{TrajetoAnalitico,QuadroCurvo,PassoPose},upro_tateamento::EscalaAngular,upro_geometria::Espessura};
+    #[test]
+    fn s361_testemunho_projetado_distante_sem_minimo_presumido(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let t=crate::Instante::de_femtossegundos(100);let a=PecaUniverso::nova(1,2,0,t,TrajetoAnalitico::novo(Voxel::novo(0,0,0),esc,e),PassoPose{quadro:q,k0:0,k1:1,pm:1}).unwrap();
+        let p=a.certificar(a.fim().unwrap(),128).unwrap().unwrap();
+        let exp=|f:FaceMaterial|->Result<Exposicao,ErroPeca>{
+            let cls=p.face_terminal(f.corpo,f.exterior)?;let corpo=p.caixa(f.corpo,f.corpo,false)?;let ext=p.caixa(f.exterior,f.exterior,false)?;
+            Ok(if cls==MateriaArco::Fora||corpo==MateriaArco::Fora||ext==MateriaArco::Dentro{Exposicao::Impedida}
+            else if cls==MateriaArco::Dentro&&corpo==MateriaArco::Dentro&&ext==MateriaArco::Fora{Exposicao::Livre}else{Exposicao::Indeterminada})
+        };
+        let alvo=Voxel::novo(1_000_000,-1_200_000,0);
+        let r=face_mais_proxima_curva(&p,alvo,500,exp).unwrap();let w=r.melhor.expect("testemunho distante");
+        assert_eq!(exp(w.face).unwrap(),Exposicao::Livre);
+        let ex=w.face.exterior;let d=u128::from(alvo.x.abs_diff(ex.x)).pow(2)+u128::from(alvo.y.abs_diff(ex.y)).pow(2)+u128::from(alvo.z.abs_diff(ex.z)).pow(2);
+        assert_eq!(w.distancia2_pm,d);
+        println!("S361 testemunho distante {:?}, d²={d}, mínimo provado={} caixas={}",w.face,r.provada,r.caixas);
+    }
     #[test]
     fn s320_minimo_curvo_contra_enumeracao_local(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();

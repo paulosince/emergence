@@ -354,6 +354,10 @@ pub(super) fn buscar_receptor_curvo(m:&MalhaRegionalIndexada,reg:&super::crescim
             if !u.certos.is_empty(){return Ok((None,false));}
             if !u.refinar.is_empty(){return Ok((None,true));}
             let fonte=reg.buscar_face_curva(m,e,face.exterior,max_fonte).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+            #[cfg(test)]
+            if std::env::var_os("V21_DIAGNOSTICO_GEOMETRIA").is_some()&&max_caixas>=20000&&sementes.contains(&face){
+                println!("S361 semente receptora Ustr={id} corpo={:?}, fonte={:?}, provada={} caixas={}",q,fonte.melhor,fonte.provada,fonte.caixas);
+            }
             let Some(w)=fonte.melhor else{return Ok((None,!fonte.provada));};
             let pacote=PacotePlasticidade::novo(SinalPlasticidade::from(sp.sinal),e.incidencia.fonte,e.instante,e.incidencia.magnitude,w.face).map_err(ErroBuscaReceptor::Dispersao)?;
             let Some(recepcao)=pacote.propor_recepcao(face).map_err(ErroBuscaReceptor::Dispersao)?else{return Ok((None,!fonte.provada));};

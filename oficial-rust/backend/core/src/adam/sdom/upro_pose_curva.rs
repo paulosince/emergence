@@ -79,6 +79,45 @@ impl LimiteDiscoAnalitico{
         let r=crate::medidas::raiz_inteira_teto(n);
         if r!=0&&r>n/r{r-1}else{r}
     }
+    /// S361: projeção aproximada apenas para SONDAGEM de faces.
+    /// Não é pose/material autoritativo. Toda face retornada exige
+    /// teste exato de cruzamento, corpo, exposição e distância.
+    pub(super) fn sementes_exterior(&self,alvo:Voxel)->Result<Vec<crate::adam::pcrt::dispersao::FaceMaterial>,ErroPose>{
+        use crate::adam::pcrt::dispersao::FaceMaterial;
+        let c=std::array::from_fn::<_,3,_>(|j|(i128::from(self.centro_lo[j])+i128::from(self.centro_hi[j]))/2);
+        let e=std::array::from_fn::<_,3,_>(|k|std::array::from_fn::<_,3,_>(|j|(i128::from(self.e_lo[k][j])+i128::from(self.e_hi[k][j]))/2));
+        let v=[i128::from(alvo.x)-c[0],i128::from(alvo.y)-c[1],i128::from(alvo.z)-c[2]];
+        let dot=|a:[i128;3],b:[i128;3]|(0..3).map(|j|a[j]*b[j]).sum::<i128>();
+        let u=dot(v,e[1])/Self::ESCALA;let w=dot(v,e[2])/Self::ESCALA;
+        let r2=u.unsigned_abs().checked_mul(u.unsigned_abs()).and_then(|x|w.unsigned_abs().checked_mul(w.unsigned_abs()).and_then(|y|x.checked_add(y))).ok_or(ErroPose::Capacidade)?;
+        let r=crate::medidas::raiz_inteira_teto(r2);
+        let k=(0..3).max_by_key(|&j|e[0][j].abs()).unwrap();
+        if e[0][k]==0{return Ok(vec![]);}
+        let nn=e[0][k];let sg=nn.signum();let ij=[(k+1)%3,(k+2)%3];
+        let mut dir=[0i128;3];dir[k]=sg;
+        let mut ret=vec![];
+        for margem in [4u128,16,64,256,1024,0]{
+            let rm=self.raio.saturating_sub(margem);
+            let (a,b)=if r>rm&&r>0{(u*(rm as i128)/(r as i128),w*(rm as i128)/(r as i128))}else{(u,w)};
+            let mid=std::array::from_fn::<_,3,_>(|j|c[j]+(a*e[1][j]+b*e[2][j])/Self::ESCALA);
+            for (da,db) in [(0,0),(1,0),(-1,0),(0,1),(0,-1),(2,0),(-2,0),(0,2),(0,-2)]{
+                let mut body=mid;body[ij[0]]+=da;body[ij[1]]+=db;
+                let trans=(0..3).filter(|&j|j!=k).map(|j|(body[j]-c[j])*e[0][j]).sum::<i128>();
+                let plane=c[k]-trans/nn;
+                // O centro aproxima o ponto de cruzamento. Nos
+                // dois sentidos de arredondamento, testar vizinhos
+                // do plano em vez de escolher o lado por conveniência.
+                for delta in [0,-1,1,-2,2,-3,3,-4,4]{
+                    body[k]=plane+delta;
+                    let ext=std::array::from_fn::<_,3,_>(|j|body[j]+dir[j]);
+                    let p=|v:[i128;3]|->Result<Voxel,ErroPose>{Ok(Voxel::novo(i64::try_from(v[0]).map_err(|_|ErroPose::Capacidade)?,i64::try_from(v[1]).map_err(|_|ErroPose::Capacidade)?,i64::try_from(v[2]).map_err(|_|ErroPose::Capacidade)?))};
+                    let face=FaceMaterial::nova(p(body)?,p(ext)?).map_err(|_|ErroPose::Capacidade)?;
+                    if !ret.contains(&face){ret.push(face);}
+                }
+            }
+        }
+        Ok(ret)
+    }
     pub(super) fn distancia2_exterior(&self,l:Voxel,h:Voxel)->Result<u128,ErroPose>{
         let lo=[l.x,l.y,l.z];let hi=[h.x,h.y,h.z];
         if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroPose::Capacidade);}
