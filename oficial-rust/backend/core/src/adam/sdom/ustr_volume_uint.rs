@@ -554,6 +554,22 @@ impl BrotoCapasCandidato{
         if esfera_inteira(doadora,face.corpo,rs){return None;} // o débito não corta a face de saída
         Some(Self{mae,rm,centro,rs,raiz,doadora})
     }
+    /// A translação conserva cada camada L1 do débito. Se a
+    /// primeira matéria removida não tem face exterior original,
+    /// a regra criaria um vazio interno. Não autorizar nem
+    /// presumir que uma cavidade é redução de volume superficial.
+    pub(super) fn raiz_debito(&self)->Option<Voxel>{
+        let d=delta(self.centro,self.raiz);
+        self.doadora.deslocar(i64::try_from(d[0]).ok()?,i64::try_from(d[1]).ok()?,i64::try_from(d[2]).ok()?)
+    }
+    pub(super) fn debito_aberto(&self)->Option<(Voxel,Voxel)>{
+        let p=self.raiz_debito()?;
+        if !self.debito(p,0)||!esfera_inteira(self.mae,p,self.rm){return None;}
+        for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+            let q=p.deslocar(d[0],d[1],d[2])?;
+            if !esfera_inteira(self.mae,q,self.rm){return Some((p,q));}
+        }None
+    }
     fn ocupa_filha(&self,p:Voxel,passo:u128)->bool{
         esfera_inteira(self.centro,p,self.rs)&&crate::medidas::DistanciaEntreVoxels::medir(self.raiz,p).is_some_and(|d|d.ortogonal_pm()<=passo)
     }
@@ -733,6 +749,37 @@ mod tests{
         println!("S457 {pequenos} contatos cotejados por varredura; {}/12 testemunhos diagonais em escala real, candidatos={result:?}; não movimento",result.len());
     }
 
+
+    #[test]
+    fn s469_debito_superficial_nao_cavidade(){
+        let o=Voxel::novo(0,0,0);
+        let mut controles=0;
+        for r in 1i64..=5{
+            let rm=8*r;let c=Voxel::novo(rm+r+1,0,0);let raiz=Voxel::novo(rm+1,0,0);let face=Voxel::novo(rm,0,0);
+            for gap in 0..=2{
+                let d=Voxel::novo(-rm+r+gap,0,0);
+                let b=BrotoCapasCandidato::nova(o,rm as u64,c,r as u64,raiz,face,d).unwrap();
+                assert_eq!(b.debito_aberto().is_some(),gap==0);controles+=1;
+            }
+        }
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        let mut total=0;let mut abertas=0;
+        for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
+            let s=[x,y,z];let a=s.iter().enumerate().filter(|(_,v)|**v!=0).map(|(i,_)|i).collect::<Vec<_>>();
+            if a.len()!=2{continue;}
+            for (u,v) in [(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+                let mut pp=s.map(|q|q*k);pp[a[0]]+=s[a[0]]*u;pp[a[1]]+=s[a[1]]*v;
+                let p=Voxel::novo(pp[0],pp[1],pp[2]);
+                if let Some((f,r))=testemunhar_face_broto_refinada(o,4_000_000,p,500_000,300_000).unwrap(){
+                    let d=Voxel::novo(-2_474_873*x,-2_474_873*y,-2_474_873*z);
+                    let b=BrotoCapasCandidato::nova(o,4_000_000,p,500_000,r,f,d).unwrap();total+=1;
+                    if b.debito_aberto().is_some(){abertas+=1;}break;
+                }
+            }
+        }}}
+        assert_eq!(total,12);
+        println!("S469 {controles} controles superfície/cavidade; {abertas}/{total} débitos iniciais abertos ao exterior; não autoriza fluxo nem prova conectividade materna");
+    }
     #[test]
     fn s460_contato_diagonal_por_projecao_exata(){
         let o=Voxel::novo(0,0,0);
