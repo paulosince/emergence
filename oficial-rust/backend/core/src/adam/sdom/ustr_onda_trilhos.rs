@@ -362,6 +362,13 @@ impl OndaDependenteCandidata{
         if !matches!(self.lote_gatilho_certificado(p,ustr,sinal,corte)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
         self.passo_lote(p,lote.to_vec(),false,true)
     }
+    /// Inventário S398: apenas pedidos efetivamente na agenda.
+    pub(super) fn pedidos_de_partida(&self,s:Sinal,u:u64)->Vec<(PontaRef,TempoDependente)>{
+        self.agenda.eventos_pendentes().filter_map(|e|{
+            if e.efeito.sinal!=s{return None;}
+            match e.efeito.efeito{EfeitoOnda::Ponta(pr) if pr.ustr==u=>Some((pr,e.tempo)),_=>None}
+        }).collect()
+    }
     /// S396: consumir somente os terminais físicos já agendados
     /// da primeira fronteira autorizada. Nenhum evento anterior
     /// admissível, nenhuma outra ponta autorizada incerta e nenhum

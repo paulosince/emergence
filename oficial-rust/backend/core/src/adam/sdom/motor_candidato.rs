@@ -85,6 +85,10 @@ pub struct TerminalIntervalarPendente{
     pub tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,
     pub limites:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
 }
+/// S398: estados observáveis dos filhos da primeira procura.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum EstadoPedidoProcura{Agendado,TerminalPendente,EmissaoPendente,Disponivel,Expirado,Impedido}
 /// S386: emissão de disco Ustr materialmente demonstrada na
 /// agenda dependente. A face é SOMENTE testemunho de exposição:
 /// a fonte física é a geometria integral da extremidade.
@@ -1119,6 +1123,59 @@ impl<'a> MotorCandidato<'a>{
         self.primeiros_terminais_gate.clear();
         println!("S396 TERMINAL AUTORIZADO REAL DA AGENDA: {terminais:?}; concorrentes preservados={concorrentes}; nenhuma escolha de quantum");
         Ok(Some(LoteIntervalar{marcas:vec![],terminais,terminais_inibidos_ril:vec![]}))
+    }
+    /// S398: inventário causal dos filhos da primeira partida.
+    /// Exige exatamente um estado por prolongamento (agenda,
+    /// terminal efetivo, emissão pendente, disponível, expirada
+    /// ou impedida). Não usa ausência global de Uints e não
+    /// encerra procura. O horizonte é apenas cota externa do
+    /// componente de ida, não do SPI de retorno.
+    #[cfg(feature="certificacao-numerica")]
+    fn inventario_primeira_procura(&self)->Option<(Vec<(TerminalIntervalarPendente,EstadoPedidoProcura)>,Instante)>{
+        use crate::adam::pcrt::{grupos_locais::Localidade,dispersao::DISPONIBILIDADE};
+        let r=self.prefixo_gate?;
+        let d=self.demanda_prefixo_gate.as_ref()?;
+        let Localidade::SomaUstr{id,..}=d.local else{return None;};
+        if id!=r.mediadora{return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let p=self.ustrs.plano_regional()?;
+        let g=self.gate_ril.as_ref()?;
+        if !g.autoriza(id,r.gatilho).ok()?{return None;}
+        let dados=self.sinais.dados(r.gatilho)?;
+        if d.partidas_liberadas(|a,b|o.ordem_tempos(a,b)).ok()?.as_slice()!=[dados.id]{return None;}
+        let marca=self.registros_intervalares_estacao.get(&id)?.iter().find(|x|x.sinal==r.gatilho)?;
+        if marca.tempo!=r.corte||(marca.marca.id,marca.marca.fonte,marca.marca.magnitude)!=(dados.id,dados.fonte,dados.magnitude){return None;}
+        let mut estados:BTreeMap<PontaRef,(crate::adam::pcrt::intervalo_causal::TempoDependente,EstadoPedidoProcura)>=BTreeMap::new();
+        let mut add=|fonte:PontaRef,tempo,estado|->Option<()>{
+            if estados.insert(fonte,(tempo,estado)).is_some(){return None;}Some(())
+        };
+        for (pr,t) in o.pedidos_de_partida(r.gatilho,id){add(pr,t,EstadoPedidoProcura::Agendado)?;}
+        for (xs,st) in [(&self.terminais_intervalares,EstadoPedidoProcura::TerminalPendente),(&self.terminais_ustr_sem_exposicao,EstadoPedidoProcura::Impedido)]{
+            for q in xs.iter().filter(|q|q.sinal==r.gatilho&&q.fonte.ustr==id){
+                add(q.fonte,q.tempo,st)?;
+            }
+        }
+        for (xs,st) in [(&self.emissoes_ustr_pendentes,EstadoPedidoProcura::EmissaoPendente),
+            (&self.emissoes_ustr_ativas_sem_candidato,EstadoPedidoProcura::Disponivel),
+            (&self.emissoes_ustr_expiradas_sem_receptor,EstadoPedidoProcura::Expirado)]{
+            for e in xs.iter().filter(|e|e.pedido.sinal==r.gatilho&&e.pedido.fonte.ustr==id){
+                let q=e.pedido;
+                if e.dados!=dados||q.tempo.somar(DISPONIBILIDADE).ok()?!=e.fim_disponibilidade{return None;}
+                add(q.fonte,q.tempo,st)?;
+            }
+        }
+        let mut out=vec![];let mut horizonte=d.limites.maximo;
+        for pr in p.pontas(id).ok()?{
+            let tempo=marca.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?;
+            let (t,st)=estados.remove(&pr)?;
+            if t!=tempo{return None;}
+            let limites=o.limites(t).ok()?;
+            let fim=if st==EstadoPedidoProcura::Impedido{t}else{t.somar(DISPONIBILIDADE).ok()?};
+            horizonte=horizonte.max(o.limites(fim).ok()?.maximo);
+            out.push((TerminalIntervalarPendente{fonte:pr,sinal:r.gatilho,tempo,limites},st));
+        }
+        if !estados.is_empty()||horizonte>=d.teto_estrito_prazo{return None;}
+        Some((out,horizonte))
     }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
@@ -3795,6 +3852,14 @@ mod tests{
                                             assert_eq!(k,n);assert!(motor.emissoes_ustr_pendentes.is_empty());
                                         }
                                         println!("S391 emissões ativas={}, expiradas fisicamente sem receptor={}; não é fechamento da procura",motor.emissoes_ustr_ativas_sem_candidato.len(),motor.emissoes_ustr_expiradas_sem_receptor.len());
+                                        if std::env::var_os("V21_INVENTARIO_PROCURA_GATE").is_some(){
+                                            let (xs,fim)=motor.inventario_primeira_procura().expect("S398 cada filho deve ter um único estado causal");
+                                            assert_eq!(xs.len(),14);
+                                            if l.terminais.iter().any(|q|q.fonte.ustr==240057&&q.fonte.prolongamento==4)&&motor.emissoes_ustr_expiradas_sem_receptor.is_empty(){
+                                                assert!(xs.iter().any(|(q,e)|q.fonte.prolongamento==4&&*e==EstadoPedidoProcura::Disponivel));
+                                            }
+                                            println!("S398 procura inicial por filho: {:?}, cota ida={fim:?}; retorno e constituição ainda não decididos",xs.iter().map(|(q,e)|(q.fonte.prolongamento,*e)).collect::<Vec<_>>());
+                                        }
                                         compactar=true;continue;
                                     }
                                 }else{println!("S386 exposição efetiva não provada; terminal retido");}
@@ -3818,6 +3883,10 @@ mod tests{
                 let pr=PontaRef{ustr:*u,prolongamento:mask.trailing_zeros() as u8};
                 assert!(motor.terminal_inibido_abreviado(*s,pr).is_some());
                 assert_eq!(abreviados,motor.terminais_gate_abreviados.values().map(|v|v.count_ones() as usize).sum::<usize>());
+            }
+            if std::env::var_os("V21_INVENTARIO_PROCURA_GATE").is_some()&&motor.gate_ril.as_ref().unwrap().decisoes.values().any(|&v|v){
+                let (xs,fim)=motor.inventario_primeira_procura().expect("S398 inventário final sem filho perdido");
+                println!("S398 inventário final da primeira partida: {:?}; cota ida={fim:?}; sem conclusão de ausência",xs.iter().map(|(q,e)|(q.fonte.prolongamento,*e)).collect::<Vec<_>>());
             }
             println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, abreviados={abreviados}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
         }
