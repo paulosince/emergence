@@ -43,10 +43,10 @@ fn passos(a:Voxel,b:Voxel,d:DirecaoLocal)->Result<u64,ErroPrimario>{
     if d.ponto(a,k).map_err(ErroPrimario::Avanco)?!=b{return Err(ErroPrimario::Identidade);}Ok(k)
 }
 #[cfg(feature="certificacao-numerica")]
-fn guarda_curvas_no_cilindro<'a>(s:TrechoUpro,t:Instante,max:u64,historicas:impl Iterator<Item=&'a super::upro_peca_universo::PecaUniverso>,ativas:impl Iterator<Item=&'a super::upro_peca_universo::PecaUniverso>)->Result<Permissao,ErroPrimario>{
+fn guarda_curvas_no_cilindro<'a>(s:TrechoUpro,t:Instante,max:u64,pecas:impl Iterator<Item=super::upro_peca_universo::PecaMaterialRef<'a>>)->Result<Permissao,ErroPrimario>{
     use super::{upro_peca_universo::contra_cilindro,upro_guarda_curva::GuardaCurva};
     let mut inc=false;
-    for a in historicas.chain(ativas){
+    for a in pecas{
         if let Some(p)=a.certificar(t,128).map_err(|_|ErroPrimario::Capacidade)?{
             match contra_cilindro(&p,s,max).map_err(|_|ErroPrimario::Capacidade)?.0{
                 GuardaCurva::Colisao{..}=>return Ok(Permissao::Impedida),
@@ -120,6 +120,10 @@ impl CrescimentoRegionalCandidato{
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn tem_estado_fracionario(&self)->bool{!self.bases_fracionarias.is_empty()}
+    #[cfg(all(test,feature="certificacao-numerica"))]
+    pub(super) fn guarda_cilindro_misto_controle(&self,a:Voxel,b:Voxel,t:Instante)->Result<Permissao,ErroPrimario>{
+        guarda_curvas_no_cilindro(TrechoUpro::novo(a,b,Espessura::inicial()).map_err(ErroPrimario::Geometria)?,t,100_000,self.pecas_materiais())
+    }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn previsao_curva_atual(&self,e:IncidenciaNaPontaCurva)->bool{self.previsoes_curvas.get(&(e.upro,e.incidencia.ordinal))==Some(&e)}
     #[cfg(feature="certificacao-numerica")]
@@ -187,7 +191,6 @@ impl CrescimentoRegionalCandidato{
     /// a própria Cpro. Comprimento físico Cpro certificado, não horário
     /// arredondado. A guia inteira continua dado de hardware.
     pub(crate) fn admitir_nascimentos(&mut self,malha:&MalhaRegionalIndexada,t:Instante,novos:Vec<(NascimentoPrimario,LimitesComprimento)>)->Result<(),ErroPrimario>{
-        #[cfg(feature="certificacao-numerica")] if self.tem_estado_fracionario(){return Err(ErroPrimario::Causalidade);}
         let mut ids=Vec::new();
         for (n,cpro) in novos{
             if n.instante!=t||![-1,1].contains(&n.sg){return Err(ErroPrimario::Causalidade);}
@@ -199,9 +202,9 @@ impl CrescimentoRegionalCandidato{
         self.planejar(malha,t,&ids)
     }
     fn planejar(&mut self,malha:&MalhaRegionalIndexada,t:Instante,ids:&[u64])->Result<(),ErroPrimario>{
-        #[cfg(feature="certificacao-numerica")] if self.tem_estado_fracionario(){return Err(ErroPrimario::Causalidade);}
         let mut propostas=Vec::new();
         for &id in ids{
+            #[cfg(feature="certificacao-numerica")] if self.bases_fracionarias.contains_key(&id){return Err(ErroPrimario::Causalidade);}
             let r=self.ramos.get_mut(&id).ok_or(ErroPrimario::Identidade)?;
             if r.plano.is_some(){return Err(ErroPrimario::Causalidade);}
             let p=r.ponta;let lado=r.origem.utrd;
@@ -212,7 +215,12 @@ impl CrescimentoRegionalCandidato{
                 let u=if k==1{guardar_passo_primitivo_2d(malha,lado,p,q,max)}else{guardar_passo_refinado(malha,lado,p,q,max)}.map_err(ErroPrimario::Guarda)?.0;
                 let g=self.mapa.guardar_em(st,t,max).map_err(ErroPrimario::Ativos)?;
                 #[cfg(feature="certificacao-numerica")]
-                let c=guarda_curvas_no_cilindro(t0,t,max,self.curvas.iter(),self.curva_ativa.values())?;
+                let c={
+                    use super::upro_peca_universo::PecaMaterialRef::*;
+                    guarda_curvas_no_cilindro(t0,t,max,self.curvas.iter().chain(self.curva_ativa.values()).map(Inteira)
+                        .chain(self.interrompidas.iter().map(Cortada))
+                        .chain(self.fracionarias.iter().chain(self.fracionarias_ativas.values()).map(Fracionaria)))?
+                };
                 #[cfg(not(feature="certificacao-numerica"))]
                 let c=Permissao::Livre;
                 if matches!(u,GuardaTrecho::ColisaoCertificada{..})||matches!(g,GuardaUpro::Colisao{..})||c==Permissao::Impedida{Ok(Permissao::Impedida)}
@@ -259,7 +267,12 @@ impl CrescimentoRegionalCandidato{
                 let q=d.ponto(p,mid).map_err(ErroPrimario::Avanco)?;
                 let seg=SegmentoMaterial{id:u64::MAX,upro:id,ramo:0,trecho:TrechoUpro::novo(p,q,Espessura::inicial()).map_err(ErroPrimario::Geometria)?};
                 #[cfg(feature="certificacao-numerica")]
-                let c=guarda_curvas_no_cilindro(seg.trecho,t,max,self.curvas.iter(),self.curva_ativa.values())?;
+                let c={
+                    use super::upro_peca_universo::PecaMaterialRef::*;
+                    guarda_curvas_no_cilindro(seg.trecho,t,max,self.curvas.iter().chain(self.curva_ativa.values()).map(Inteira)
+                        .chain(self.interrompidas.iter().map(Cortada))
+                        .chain(self.fracionarias.iter().chain(self.fracionarias_ativas.values()).map(Fracionaria)))?
+                };
                 #[cfg(not(feature="certificacao-numerica"))]
                 let c=Permissao::Livre;
                 if self.mapa.guardar_em(seg,t,max).map_err(ErroPrimario::Ativos)?==GuardaUpro::LivreQuantoUpros&&c==Permissao::Livre{lo=mid;}else{hi=mid-1;}

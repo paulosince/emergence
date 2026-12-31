@@ -941,6 +941,11 @@ impl<'a> MotorCandidato<'a>{
             EventoMotor::UtrdExecucao(e)=>sem_nascimento(t,e.evento().origem,u64::from(e.evento().magnitude_bruta)),
             EventoMotor::UtrdNaRaiz(e)=>sem_nascimento(t,e.evento().origem(),u64::from(e.evento().magnitude_bruta())),
             EventoMotor::FronteiraRegional=>reg.fronteira_curva_conhecida(t),
+            // S350: nascimento no próprio fim da peça fracionária
+            // pode ser planejado APÓS confirmar a matéria de ambos
+            // os corpos nesse quantum. Nascimento no interior da
+            // peça (competição assíncrona) continua fora do escopo.
+            EventoMotor::InicioRegional(_) if t==fim&&reg.tem_estado_fracionario()=>true,
             _=>false
         })
     }
@@ -1092,7 +1097,28 @@ mod tests{
         if std::env::var_os("V21_CURVA_AUTOMATICA").is_some(){motor.regional.as_mut().unwrap().1.habilitar_curva_real().unwrap();motor.tateamento_automatico=true;if std::env::var_os("V21_CURVA_IMOVEL").is_some(){motor.regional.as_mut().unwrap().1.habilitar_imobilidade_curva();}}
         #[cfg(feature="certificacao-numerica")]
         if std::env::var_os("V21_CURVA_LOTE_CONTROLE").is_some(){
-            let t=Instante::de_femtossegundos(10*super::super::upro_crescimento_tempo::FS_PM_BASAL);
+            use super::super::upro_crescimento_tempo::FS_PM_BASAL;
+            let mut nascimento_real=None;
+            let t=if std::env::var_os("V21_CURVA_LOTE_NASCIMENTO_REAL").is_some(){
+                // Uma emissão real da fixture, sem remapear
+                // instante/magnitude. Colocar os dois controles
+                // instrumentais de forma que a segunda nova
+                // fronteira coincida com a saída física da Cpro.
+                let real=lotes[0].emissoes.first().unwrap().clone();
+                assert_ne!(real.origem.faixa,7);
+                lotes.truncate(1);lotes[0].emissoes=vec![real.clone()];
+                motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.utrd_execucao.len(),1);
+                assert!(fontes_brutas.contains(&(real.origem,real.instante_candidato,u64::from(real.magnitude_bruta))));
+                assert_eq!(l.cpro_inicios.len(),1);
+                let n=l.cpro_inicios[0];assert_eq!(n.origem,real.origem);
+                let inicio=Instante::de_femtossegundos(n.prazo_saida.femtossegundos().checked_sub(7*FS_PM_BASAL/2).unwrap());
+                assert!(inicio>motor.instante());
+                while motor.proximo_instante().is_some_and(|x|x<inicio){
+                    let l=motor.proximo().unwrap().unwrap();assert!(l.nascimentos_regionais.is_empty());
+                }
+                nascimento_real=Some(n);inicio
+            }else{Instante::de_femtossegundos(10*FS_PM_BASAL)};
             motor.agenda.avancar_sem_eventos(t).unwrap();
             let malha=motor.ustrs.malha_regional().unwrap();
             let reg=&mut motor.regional.as_mut().unwrap().1;reg.habilitar_curva_real().unwrap();
@@ -1176,6 +1202,16 @@ mod tests{
                         assert_eq!(reg.crescimento_fracionario_confirmado(v),Some((1+idx as u128)*FS_PM_BASAL));
                         assert!(reg.material_historico_misto(futuro,agora).unwrap().certos.is_empty());
                         assert_eq!(motor.spp_curvos_pendentes,vec![sp]);
+                        if let Some(n)=nascimento_real.as_ref(){
+                            if idx==2{
+                                assert_eq!(f,n.prazo_saida);assert_eq!(l.nascimentos_regionais.len(),1);
+                                let novo=l.nascimentos_regionais[0];assert_eq!(novo.origem,n.origem);assert_eq!(novo.instante,n.prazo_saida);
+                                assert_ne!(novo.upro,u);assert_ne!(novo.upro,v);assert_eq!(reg.quantidade(),3);
+                                assert!(reg.mapa().proxima_fronteira().is_some_and(|x|x>f)||reg.pendentes().iter().any(|(id,_)|*id==novo.upro));
+                                assert_eq!(reg.guarda_cilindro_misto_controle(p.deslocar(0,-1,0).unwrap(),p.deslocar(0,-2,0).unwrap(),f).unwrap(),Permissao::Impedida);
+                                println!("S350 nascimento real {:?} no quantum {:?}, terceira Upro admitida após confirmar duas fronteiras fracionárias; guarda de cilindro histórico misto colide",novo.origem,f);
+                            }else{assert!(l.nascimentos_regionais.is_empty());}
+                        }
                         println!("S348 retorno/continuação automática fracionária em {:?}, extensões {:?}/{:?} fs; grau 0, histórico preservado",f,reg.crescimento_fracionario_confirmado(u),reg.crescimento_fracionario_confirmado(v));
                     }
                 }
