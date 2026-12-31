@@ -14,6 +14,10 @@ impl EmissaoUtrdCertificada{
     pub fn origem(&self)->OrigemTransdutiva{self.origem}
     pub fn instante(&self)->Instante{self.instante}
     pub fn magnitude_bruta(&self)->u8{1}
+    /// Somente leitura de checkpoint íntegro do universo já certificado.
+    /// A prova original e o hash do insumo precisam ser verificados pelo
+    /// coordenador; isto não calcula nem certifica novo cruzamento.
+    pub(crate) fn de_checkpoint(origem:OrigemTransdutiva,instante:Instante)->Self{Self{origem,instante}}
 }
 #[derive(Clone,Debug)]
 pub struct LoteUtrdCertificado{

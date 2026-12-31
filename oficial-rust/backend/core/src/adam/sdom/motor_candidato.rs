@@ -5579,3 +5579,131 @@ mod tests{
 
     }
 }
+
+/// S467: tags estáveis, não layout de memória da enumeração.
+/// A leitura abaixo só é admissível para um checkpoint autenticado
+/// no mesmo manifesto de estímulos/geometria/código. Verificar os
+/// quanta dos eventos e raízes exatas; ainda não valida a associação
+/// com a matéria móvel e estados de cada componente.
+mod checkpoint_eventos{
+    use super::*;
+    use crate::{Voxel,adam::transducao::{transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva,EmissaoUtrdCandidata},origens_fisicas::RaizTransdutivaCandidata}};
+    use super::super::{ustr_encaminhamento::LeitorSinal,cpro_estado_candidato::IncidenciaCpro,aproximacao_agenda_candidata::TipoMarcoAproximacao,aproximacao_tempo::{EncontroAproximacao,LugarAproximacao},upro_avanco_tempo::DirecaoLocal};
+    fn origem(b:&mut Vec<u8>,o:OrigemTransdutiva){b.push(match o.utrd{UtrdAuditiva::Esquerda=>0,UtrdAuditiva::Direita=>1});b.push(o.faixa);b.extend(o.ponto.to_le_bytes());}
+    fn t(b:&mut Vec<u8>,p:Instante){b.extend(p.femtossegundos().to_le_bytes());}
+    fn v(b:&mut Vec<u8>,p:Voxel){for x in [p.x,p.y,p.z]{b.extend(x.to_le_bytes());}}
+    fn incidencia(b:&mut Vec<u8>,i:IncidenciaCpro){origem(b,i.origem);b.extend(i.ordinal.to_le_bytes());t(b,i.fonte);b.extend(i.magnitude.to_le_bytes());}
+    fn raiz(b:&mut Vec<u8>,r:RaizTransdutivaCandidata){origem(b,r.origem);v(b,r.local_cabeca);b.extend(r.indice_geometria.to_le_bytes());for x in r.bits_mm_referencia{b.extend(x.to_le_bytes());}}
+    fn execucao(b:&mut Vec<u8>,e:EmissaoUtrdCandidata){origem(b,e.origem);b.extend(e.instante_bits_v18.to_le_bytes());t(b,e.instante_candidato);b.push(u8::from(e.quantizacao_necessaria));match e.cruzamento_amostral{None=>b.push(0),Some((i,f))=>{b.push(1);b.extend(i.to_le_bytes());b.extend(f.to_le_bytes());}}b.push(e.magnitude_bruta);}
+    #[cfg(feature="certificacao-numerica")]
+    fn cert(b:&mut Vec<u8>,e:EmissaoUtrdCertificada){origem(b,e.origem());t(b,e.instante());}
+    pub(super) fn codificar(e:EventoMotor)->Vec<u8>{
+        let mut b=vec![];
+        match e{
+            EventoMotor::Ustr(e)=>{b.push(0);b.extend(super::super::ustr_transporte_candidato::codificar_evento_ustr(e));},
+            #[cfg(feature="certificacao-numerica")]
+            EventoMotor::Utrd(e)=>{b.push(1);cert(&mut b,e);},
+            #[cfg(feature="certificacao-numerica")]
+            EventoMotor::UtrdNaRaiz(e)=>{b.push(2);cert(&mut b,e.evento());raiz(&mut b,e.raiz());},
+            EventoMotor::UtrdExecucao(e)=>{b.push(3);execucao(&mut b,e.evento());raiz(&mut b,e.raiz());},
+            EventoMotor::EncontroCpro(e)=>{b.push(4);b.extend(super::super::cpro_estado_candidato::codificar_encontro(&e));},
+            EventoMotor::MarcoAproximacao(e)=>{b.push(5);origem(&mut b,e.origem);t(&mut b,e.instante);b.push(match e.tipo{TipoMarcoAproximacao::Inicio=>0,TipoMarcoAproximacao::Fronteira=>1});},
+            EventoMotor::EncontroAproximacao(e)=>{b.push(6);incidencia(&mut b,e.incidencia);let p=e.encontro;t(&mut b,p.instante);b.extend(p.distancia_pm.to_le_bytes());b.push(match p.lugar{LugarAproximacao::DentroAproximacao=>0,LugarAproximacao::FronteiraNucleo=>1});v(&mut b,p.voxel);b.extend(p.refinamentos.to_le_bytes());},
+            EventoMotor::InicioRegional(o)=>{b.push(7);origem(&mut b,o);},
+            EventoMotor::FronteiraRegional=>b.push(8),
+            EventoMotor::EncontroPontaRegional(e)=>{b.push(9);b.extend(e.upro.to_le_bytes());match e.plano{None=>b.push(0),Some(p)=>{b.push(1);b.extend(p.to_le_bytes());}}
+                incidencia(&mut b,e.incidencia);t(&mut b,e.instante);v(&mut b,e.voxel);for d in e.direcao_material.componentes(){b.push(d as u8);}b.push(u8::from(e.disco_regional));},
+            #[cfg(feature="certificacao-numerica")]
+            EventoMotor::EncontroPontaCurva(e)=>{b.push(10);b.extend(e.upro.to_le_bytes());b.extend(e.peca.to_le_bytes());incidencia(&mut b,e.incidencia);t(&mut b,e.instante);t(&mut b,e.pose_em);b.extend(e.elapsed.to_le_bytes());},
+            EventoMotor::ChegadaUintInstrumental{uint,entrada}=>{b.push(11);b.extend(uint.to_le_bytes());b.extend(super::super::integracao::codificar_arrival(entrada));},
+            EventoMotor::PrazoUint{uint}=>{b.push(12);b.extend(uint.to_le_bytes());},
+        }b
+    }
+    fn ler_origem(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<OrigemTransdutiva>{
+        let utrd=match l.u8()?{0=>UtrdAuditiva::Esquerda,1=>UtrdAuditiva::Direita,_=>return None};
+        let faixa=l.u8()?;let ponto=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);let o=OrigemTransdutiva{utrd,faixa,ponto};c.consultar(o).ok()?;Some(o)
+    }
+    fn bool_(l:&mut LeitorSinal<'_>)->Option<bool>{match l.u8()?{0=>Some(false),1=>Some(true),_=>None}}
+    fn ler_v(l:&mut LeitorSinal<'_>)->Option<Voxel>{Some(Voxel::novo(l.i64()?,l.i64()?,l.i64()?))}
+    fn ler_inc(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<IncidenciaCpro>{
+        let i=IncidenciaCpro{origem:ler_origem(l,c)?,ordinal:l.u64()?,fonte:l.instante()?,magnitude:l.u64()?};
+        (i.magnitude!=0).then_some(i)
+    }
+    fn ler_raiz(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<RaizTransdutivaCandidata>{
+        let origem=ler_origem(l,c)?;let local_cabeca=ler_v(l)?;let indice_geometria=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);
+        let mut bits_mm_referencia=[0;3];for x in &mut bits_mm_referencia{*x=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);}
+        let r=RaizTransdutivaCandidata{origem,local_cabeca,indice_geometria,bits_mm_referencia};
+        (r==c.consultar(origem).ok()?).then_some(r)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn ler_cert(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<EmissaoUtrdCertificada>{
+        Some(EmissaoUtrdCertificada::de_checkpoint(ler_origem(l,c)?,l.instante()?))
+    }
+    pub(super) fn decodificar(d:&[u8],c:&CatalogoRaizesCandidato)->Option<EventoMotor>{
+        let mut l=LeitorSinal::novo(d);let tag=l.u8()?;
+        let e=match tag{
+            0=>return Some(EventoMotor::Ustr(super::super::ustr_transporte_candidato::decodificar_evento_ustr(&d[1..])?)),
+            #[cfg(feature="certificacao-numerica")]
+            1=>EventoMotor::Utrd(ler_cert(&mut l,c)?),
+            #[cfg(feature="certificacao-numerica")]
+            2=>{let e=ler_cert(&mut l,c)?;let r=ler_raiz(&mut l,c)?;let v=c.localizar(e).ok()?;if v.raiz()!=r{return None;}EventoMotor::UtrdNaRaiz(v)},
+            3=>{
+                let origem=ler_origem(&mut l,c)?;let instante_bits_v18=l.u64()?;let instante_candidato=l.instante()?;let quantizacao_necessaria=bool_(&mut l)?;
+                let cruzamento_amostral=if bool_(&mut l)?{Some((l.i64()?,l.u64()?))}else{None};let magnitude_bruta=l.u8()?;
+                let q=if let Some((i,f))=cruzamento_amostral{teto_amostra_fs(i,f).ok()?}else{teto_fs(instante_bits_v18).ok()?};
+                if q.instante!=instante_candidato||q.arredondado!=quantizacao_necessaria||magnitude_bruta!=1{return None;}
+                let r=ler_raiz(&mut l,c)?;let e=c.localizar_execucao(EmissaoUtrdCandidata{origem,instante_bits_v18,instante_candidato,quantizacao_necessaria,cruzamento_amostral,magnitude_bruta}).ok()?;
+                if e.raiz()!=r{return None;}EventoMotor::UtrdExecucao(e)
+            },
+            4=>{let p=super::super::cpro_estado_candidato::decodificar_encontro(&d[1..]).ok()?;c.consultar(p.incidencia.origem).ok()?;return Some(EventoMotor::EncontroCpro(p));},
+            5=>{let origem=ler_origem(&mut l,c)?;let instante=l.instante()?;let tipo=match l.u8()?{0=>TipoMarcoAproximacao::Inicio,1=>TipoMarcoAproximacao::Fronteira,_=>return None};EventoMotor::MarcoAproximacao(MarcoAproximacao{origem,instante,tipo})},
+            6=>{let incidencia=ler_inc(&mut l,c)?;let instante=l.instante()?;let distancia_pm=l.u64()?;let lugar=match l.u8()?{0=>LugarAproximacao::DentroAproximacao,1=>LugarAproximacao::FronteiraNucleo,_=>return None};let voxel=ler_v(&mut l)?;let refinamentos=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);
+                if instante<incidencia.fonte{return None;}EventoMotor::EncontroAproximacao(RegistroAproximacao{incidencia,encontro:EncontroAproximacao{instante,distancia_pm,lugar,voxel,refinamentos}})},
+            7=>EventoMotor::InicioRegional(ler_origem(&mut l,c)?),
+            8=>EventoMotor::FronteiraRegional,
+            9=>{let upro=l.u64()?;let plano=if bool_(&mut l)?{Some(l.u64()?)}else{None};let incidencia=ler_inc(&mut l,c)?;let instante=l.instante()?;let voxel=ler_v(&mut l)?;
+                let direcao_material=DirecaoLocal::nova([l.u8()? as i8,l.u8()? as i8,l.u8()? as i8]).ok()?;let disco_regional=bool_(&mut l)?;
+                if instante<incidencia.fonte{return None;}EventoMotor::EncontroPontaRegional(IncidenciaNaPontaRegional{upro,plano,incidencia,instante,voxel,direcao_material,disco_regional})},
+            #[cfg(feature="certificacao-numerica")]
+            10=>{let upro=l.u64()?;let peca=l.u64()?;let incidencia=ler_inc(&mut l,c)?;let instante=l.instante()?;let pose_em=l.instante()?;let elapsed=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
+                if instante<incidencia.fonte||pose_em>instante{return None;}EventoMotor::EncontroPontaCurva(super::super::crescimento_regional_candidato::IncidenciaNaPontaCurva{upro,peca,incidencia,instante,pose_em,elapsed})},
+            11=>{let uint=l.u64()?;return Some(EventoMotor::ChegadaUintInstrumental{uint,entrada:super::super::integracao::decodificar_arrival(&d[9..])?});},
+            12=>EventoMotor::PrazoUint{uint:l.u64()?},
+            _=>return None
+        };
+        l.fim().then_some(e)
+    }
+    #[cfg(test)]
+    #[test]
+    fn s467_checkpoint_eventos_motor(){
+        use crate::tempo::agenda::ErroCheckpointAgenda;
+        let c=super::super::ril_configuracao::carregar_fixture();let c=c.raizes();let o=c.iter().next().unwrap().origem;
+        let t=Instante::de_femtossegundos;let n=1u128<<70;
+        let i=IncidenciaCpro{origem:o,ordinal:7,fonte:t(n),magnitude:1};
+        let voxel=Voxel::novo(-7,8,9);
+        let qt=teto_amostra_fs(1234,0.5f64.to_bits()).unwrap();
+        let e=c.localizar_execucao(EmissaoUtrdCandidata{origem:o,instante_bits_v18:0.01f64.to_bits(),instante_candidato:qt.instante,quantizacao_necessaria:qt.arredondado,cruzamento_amostral:Some((1234,0.5f64.to_bits())),magnitude_bruta:1}).unwrap();
+        let mut es=vec![EventoMotor::Ustr(EventoUstr::ChegadaEstacao{ustr:17,s:Sinal::Ida(super::super::ustr_encaminhamento::Ida{upro:1,ramo:0,emissao:7})}),
+            EventoMotor::UtrdExecucao(e),EventoMotor::EncontroCpro(EncontroPonta{incidencia:i,instante:t(n+7),lugar:LugarPonta::DentroCpro}),
+            EventoMotor::MarcoAproximacao(MarcoAproximacao{origem:o,instante:t(n+9),tipo:TipoMarcoAproximacao::Fronteira}),
+            EventoMotor::EncontroAproximacao(RegistroAproximacao{incidencia:i,encontro:EncontroAproximacao{instante:t(n+8),distancia_pm:23,lugar:LugarAproximacao::DentroAproximacao,voxel,refinamentos:2}}),
+            EventoMotor::InicioRegional(o),EventoMotor::FronteiraRegional,
+            EventoMotor::EncontroPontaRegional(IncidenciaNaPontaRegional{upro:42,plano:Some(15),incidencia:i,instante:t(n+10),voxel,direcao_material:DirecaoLocal::nova([-1,1,0]).unwrap(),disco_regional:true}),
+            EventoMotor::ChegadaUintInstrumental{uint:7,entrada:Arrival{id:3,origin:4,emission:5,branch:6,at:n+12,duration:20,magnitude:7}},EventoMotor::PrazoUint{uint:7}];
+        #[cfg(feature="certificacao-numerica")]{
+            // Dados instrumentais para verificar codec, não
+            // cruzamentos efetivamente certificados por cálculo.
+            let e=EmissaoUtrdCertificada::de_checkpoint(o,t(n+1));
+            es.push(EventoMotor::Utrd(e));es.push(EventoMotor::UtrdNaRaiz(c.localizar(e).unwrap()));
+            es.push(EventoMotor::EncontroPontaCurva(super::super::crescimento_regional_candidato::IncidenciaNaPontaCurva{upro:42,peca:5,incidencia:i,instante:t(n+100),pose_em:t(n+50),elapsed:18}));
+        }
+        for &e in &es{let b=codificar(e);assert_eq!(decodificar(&b,c),Some(e));for j in 0..b.len(){assert!(decodificar(&b[..j],c).is_none());}let mut p=b;p.push(0);assert!(decodificar(&p,c).is_none());}
+        let mut a=Agenda::nova();for &e in &es{a.agendar(t(n+1000),e).unwrap();}
+        let enc=|e:&EventoMotor|Ok(codificar(*e));let dec=|b:&[u8]|decodificar(b,c).ok_or(ErroCheckpointAgenda::Evento);
+        let b=a.checkpoint(1<<20,100,enc).unwrap();
+        let mut r=Agenda::restaurar(&b,1<<20,100,dec).unwrap();let lote=r.abrir_proximo().unwrap().unwrap();
+        assert_eq!(lote.eventos,es);r.fechar().unwrap();
+        assert_eq!(r.proximo(),None);
+        println!("S467 {} variantes EventoMotor preservadas no codec e na agenda; insumos sintéticos, não execução física",es.len());
+    }
+}
