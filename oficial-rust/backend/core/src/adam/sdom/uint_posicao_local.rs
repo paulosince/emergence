@@ -306,7 +306,7 @@ fn recortar_por_raio(o:Voxel,mut l:[i64;3],mut h:[i64;3],d2:u128)
 /// permitir passagem. A interseção é uma prova suficiente.
 #[cfg(feature="certificacao-numerica")]
 #[derive(Clone,Copy,Debug)]
-struct SegmentoInterno{a:Voxel,b:Voxel,margem:u64}
+struct SegmentoInterno{a:Voxel,b:Voxel,margem:u64,margem_b:u64}
 #[cfg(feature="certificacao-numerica")]
 fn cubo_dentro_frusto(f:&super::ustr_morfologia::FormaUstr,p:&super::ustr_morfologia::Prolongamento,q:Voxel,m:u64)
     ->Result<bool,ErroPesquisaVolume>{
@@ -346,9 +346,9 @@ fn segmentos_internos(f:&super::ustr_morfologia::FormaUstr)->Result<Vec<Segmento
             pts.push((q,lo.max(bola)));
         }
         if let (Some(&(a,ma)),Some(&(b,mb)))=(pts.first(),pts.last()){
-            out.push(SegmentoInterno{a,b,margem:ma.min(mb)});
+            out.push(SegmentoInterno{a,b,margem:ma,margem_b:mb});
             let mut ids=(0..pts.len()).step_by(5).collect::<Vec<_>>();if ids.last()!=Some(&(pts.len()-1)){ids.push(pts.len()-1);}
-            for w in ids.windows(2){let(a,ma)=pts[w[0]];let(b,mb)=pts[w[1]];out.push(SegmentoInterno{a,b,margem:ma.min(mb)});}
+            for w in ids.windows(2){let(a,ma)=pts[w[0]];let(b,mb)=pts[w[1]];out.push(SegmentoInterno{a,b,margem:ma,margem_b:mb});}
         }
     }
     // Segmentar é somente uma ordem de prova. O corpo original
@@ -358,24 +358,36 @@ fn segmentos_internos(f:&super::ustr_morfologia::FormaUstr)->Result<Vec<Segmento
 #[cfg(feature="certificacao-numerica")]
 fn perto_segmento(q:Voxel,s:SegmentoInterno,r:u64)->bool{
     let f=||->Option<bool>{
-        let radius=u128::from(r).checked_add(u128::from(s.margem))?.checked_sub(2)?;
-        let radius2=i128::try_from(radius.checked_mul(radius)?).ok()?;
+        let ra=i128::from(r).checked_add(i128::from(s.margem))?.checked_sub(2)?;
+        let rb=i128::from(r).checked_add(i128::from(s.margem_b))?.checked_sub(2)?;
+        if ra<0||rb<0{return None;}
+        let ra2=ra.checked_mul(ra)?;let rb2=rb.checked_mul(rb)?;
         let delta=|a:Voxel,b:Voxel|-> [i128;3]{[i128::from(b.x)-i128::from(a.x),i128::from(b.y)-i128::from(a.y),i128::from(b.z)-i128::from(a.z)]};
         let dot=|a:[i128;3],b:[i128;3]|->Option<i128>{a.into_iter().zip(b).try_fold(0i128,|z,(x,y)|z.checked_add(x.checked_mul(y)?))};
         let n=delta(s.a,s.b);let w=delta(s.a,q);let nn=dot(n,n)?;let h=dot(w,n)?;
-        if h<=0||nn==0{return Some(dot(w,w)?<=radius2);}
-        if h>=nn{let w=delta(s.b,q);return Some(dot(w,w)?<=radius2);}
-        let left=dot(w,w)?.checked_mul(nn)?.checked_sub(h.checked_mul(h)?)?;
-        let right=radius2.checked_mul(nn)?;Some(left<=right)
+        let ww=dot(w,w)?;let wb=delta(s.b,q);
+        if ww<=ra2||dot(wb,wb)?<=rb2{return Some(true);}
+        // S433: as bolas dos dois extremos e seu fecho convexo
+        // estão no mesmo frusto. Em t∈[0,1], raio interno m(t)
+        // é a interpolação linear das margens certificadas.
+        // Distância²−(R+m(t)−2)² é quadrática; seus extremos
+        // já foram testados. Se convexa, testar mínimo interno
+        // por produto exato, sem divisão/flutuação.
+        let dr=rb.checked_sub(ra)?;let den=nn.checked_sub(dr.checked_mul(dr)?)?;
+        if den<=0{return Some(false);}
+        let k=h.checked_add(ra.checked_mul(dr)?)?;
+        if k<=0||k>=den{return Some(false);}
+        let left=ww.checked_sub(ra2)?.checked_mul(den)?;
+        Some(left<=k.checked_mul(k)?)
     };
-    s.margem>=1&&f().unwrap_or(false)
+    s.margem>=1&&s.margem_b>=1&&f().unwrap_or(false)
 }
 #[cfg(feature="certificacao-numerica")]
 fn caixa_impedida_segmentos(c:Caixa,ss:&[SegmentoInterno],r:u64)->bool{
     let l=xyz(c.min());let h=xyz(c.max());
     for &s in ss{
         // AABB do segmento dilatado é condição necessária barata.
-        let rr=i128::from(r)+i128::from(s.margem)-2;
+        let rr=i128::from(r)+i128::from(s.margem.max(s.margem_b))-2;
         if rr<0{continue;}
         let a=xyz(s.a);let b=xyz(s.b);
         if (0..3).any(|i|i128::from(l[i])<i128::from(a[i].min(b[i]))-rr||i128::from(h[i])>i128::from(a[i].max(b[i]))+rr){continue;}
@@ -428,7 +440,7 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     let sondas=sondas_radiais(origem,c,ru.checked_add(r).and_then(|v|v.checked_add(1)).ok_or(ErroPesquisaVolume::Capacidade)?)?;
     let forma=m.snapshot().forma(mediadora).map_err(|_|ErroPesquisaVolume::Capacidade)?;
     let segmentos=segmentos_internos(&forma)?;
-    println!("S427 {} segmentos internos com cubos de extremos certificados; margens {:?}pm",segmentos.len(),segmentos.iter().map(|s|s.margem).min().zip(segmentos.iter().map(|s|s.margem).max()));
+    println!("S427 {} segmentos internos com cubos de extremos certificados; margens {:?}pm",segmentos.len(),segmentos.iter().map(|s|s.margem.min(s.margem_b)).min().zip(segmentos.iter().map(|s|s.margem.max(s.margem_b)).max()));
     println!("S423 domínio real {:?}, origem {:?}, piso de distância² {piso}, {} sondas não decisórias",c,origem,sondas.len());
     let cache=super::uint_volume_regional::CacheUprosJanela::novo(reg,li.minimo,corpos).map_err(ErroPesquisaVolume::Volume)?;
     let (total,relevantes)=cache.contagens();
@@ -573,7 +585,7 @@ mod tests{
     fn s427_segmento_interno_certifica_interseccao_discreta(){
         // Material independente: caixa inteira [-4..4]×[-2..2]×[-2..2]
         // que contém segmento [-2..2] no eixo x mais cubo de margem 2.
-        let s=SegmentoInterno{a:Voxel::novo(-2,0,0),b:Voxel::novo(2,0,0),margem:2};let r=3u64;
+        let s=SegmentoInterno{a:Voxel::novo(-2,0,0),b:Voxel::novo(2,0,0),margem:2,margem_b:2};let r=3u64;
         let mut n=0;
         for x in -7..=7{for y in -7..=7{for z in -7..=7{
             let q=Voxel::novo(x,y,z);
@@ -627,6 +639,55 @@ mod tests{
             }
         }}}
         println!("S431 {n} voxels de bolas internas conferidos pelo frusto exato, {nc} centros dentro da distância inclusive empates preservados");
+    }
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s433_capsula_interna_variavel_cotejada_com_feixo_convexo_de_cubos(){
+        use rug::Rational;
+        let s=SegmentoInterno{a:Voxel::novo(-3,0,0),b:Voxel::novo(3,0,0),margem:2,margem_b:4};
+        // Oráculo separado: fecho convexo de cubos de margens
+        // 2 e 4. Para cada voxel testar existência de t por
+        // inequações LINEARES em coordenadas, não cápsula.
+        let dentro=|p:Voxel|{
+            let mut lo=Rational::from(0);let mut hi=Rational::from(1);
+            let l=[-5i64,-2,-2];let h=[-1i64,2,2];
+            let lb=[-1i64,-4,-4];let hb=[7i64,4,4];
+            let q=xyz(p);
+            for i in 0..3{
+                for (a,b) in [(lb[i]-l[i],q[i]-l[i]),(h[i]-hb[i],h[i]-q[i])]{
+                    // a*t<=b
+                    if a==0{if b<0{return false;}continue;}
+                    let z=Rational::from((b,a));
+                    if a>0{hi=hi.min(z);}else{lo=lo.max(z);}
+                    if lo>hi{return false;}
+                }
+            }
+            true
+        };
+        let mut material=vec![];
+        for x in -5..=7{for y in -4..=4{for z in -4..=4{
+            let q=Voxel::novo(x,y,z);if dentro(q){material.push(q);}
+        }}}
+        let mut n=0;let mut a_mais=0;
+        let antiga=SegmentoInterno{margem_b:2,..s};
+        let r=3u64;
+        for x in -9..=11{for y in -8..=8{for z in -8..=8{
+            let q=Voxel::novo(x,y,z);
+            if perto_segmento(q,s,r){
+                assert!(material.iter().any(|&p|dist2(p,q).unwrap()<=u128::from(r).pow(2)));
+                n+=1;if !perto_segmento(q,antiga,r){a_mais+=1;}
+            }
+            if perto_segmento(q,antiga,r){assert!(perto_segmento(q,s,r));}
+        }}}
+        assert!(a_mais>0);
+        // Invariância da orientação do segmento e raios extremos.
+        let inv=SegmentoInterno{a:s.b,b:s.a,margem:s.margem_b,margem_b:s.margem};
+        for x in -9..=11{for y in -8..=8{for z in -8..=8{
+            let q=Voxel::novo(x,y,z);assert_eq!(perto_segmento(q,s,r),perto_segmento(q,inv,r));
+        }}}
+        println!("S433 {n} centros provados no oráculo de voxels do fecho convexo de cubos, {a_mais} adicionais sobre raio constante mínimo; orientação invariável");
     }
 
 }
