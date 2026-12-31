@@ -1,0 +1,21 @@
+const { chromium }=require("playwright");
+const assert=require("node:assert/strict");
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto("http://127.0.0.1:8123/atlas-v21/",{waitUntil:"networkidle"});
+ await page.locator(".panel").first().waitFor();
+ assert.equal(await page.locator(".panel").count(),20);
+ await page.screenshot({path:"atlas-desktop.png",fullPage:false});
+ await page.selectOption("#edition","2026-12-31-1041");assert.equal(await page.locator(".panel").count(),16);
+ await page.fill("#search","cubo");assert.ok(await page.locator(".panel").count()>0&&await page.locator(".panel").count()<16);
+ await page.fill("#search","");await page.selectOption("#status","fisico");assert.ok(await page.locator(".panel").count()>0&&await page.locator(".panel:not([data-status=fisico])").count()===0);
+ await page.selectOption("#edition","2026-12-31-1302");assert.equal(await page.locator(".panel").count(),20);
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
+ mobile.on("pageerror",e=>errors.push(e.message));await mobile.goto("http://127.0.0.1:8123/atlas-v21/",{waitUntil:"networkidle"});await mobile.locator(".panel").first().waitFor();
+ assert.equal(await mobile.locator(".panel").count(),20);
+ assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await mobile.screenshot({path:"atlas-mobile.png",fullPage:false});
+ await browser.close();assert.deepEqual(errors,[]);console.log("Atlas: desktop/móvel, 20/16 painéis, busca, filtro e ausência de overflow validados");
+})().catch(e=>{console.error(e);process.exit(1)});

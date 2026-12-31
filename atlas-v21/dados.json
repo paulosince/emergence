@@ -1,0 +1,1049 @@
+{
+  "project": "EMERGENCE V21",
+  "author": "Paulo Rogério da Silva",
+  "program": "CLEAR",
+  "defaultEdition": "2026-12-31-1302",
+  "editions": [
+    {
+      "id": "2026-12-31-1302",
+      "label": "31/12/2026 · 13h02",
+      "note": "Edição atualizada: procura física, janela de resposta e integração.",
+      "cutoff": "2026-12-31T13:02:00-03:00",
+      "source": {
+        "label": "Diário experimental no corte",
+        "url": "https://github.com/paulosince/emergence/blob/bf1e58e63a026b4f0e12cb48443b5c790fd06236/oficial-rust/LOG-EXPERIMENTAL.md"
+      },
+      "panels": [
+        "metodo",
+        "cubo",
+        "malha",
+        "voxels",
+        "agenda",
+        "portagem",
+        "feixe",
+        "crescimento",
+        "captacao",
+        "trilhos",
+        "tateamento",
+        "convergencia",
+        "gate",
+        "prefixo",
+        "fronteira",
+        "emissao",
+        "janela",
+        "integracao",
+        "volume",
+        "mapa-atual"
+      ]
+    },
+    {
+      "id": "2026-12-31-1041",
+      "label": "31/12/2026 · 10h41",
+      "note": "Primeira edição histórica, 16 painéis.",
+      "cutoff": "2026-12-31T10:41:00-03:00",
+      "source": {
+        "label": "Diário experimental no corte",
+        "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+      },
+      "panels": [
+        "metodo",
+        "cubo",
+        "malha",
+        "voxels",
+        "agenda",
+        "portagem",
+        "feixe",
+        "crescimento",
+        "captacao",
+        "trilhos",
+        "tateamento",
+        "convergencia",
+        "gate",
+        "prefixo",
+        "fronteira",
+        "mapa-original"
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "id": "metodo",
+      "period": "29–31 dez",
+      "stage": "Fundamentos",
+      "title": "Construir um universo causal",
+      "subtitle": "O método precede o resultado",
+      "status": "decisao",
+      "question": "Como distinguir uma representação constituída de uma que o simulador atribuiu?",
+      "rule": "Engenheirizar a física e as regras constitutivas; não programar o resultado. Quanta físicos, testes refutáveis e comparação de traços, não apenas totais.",
+      "evidence": "Quatro marcos independentes orientam a preparação da V21. A bancada valida mecanismos e não constitui uma rodada oficial.",
+      "limit": "O atlas não demonstra experiência, consciência, reconhecimento ou representação sem as condições previstas no programa CLEAR.",
+      "metrics": [
+        {
+          "value": "1 pm³",
+          "label": "voxel"
+        },
+        {
+          "value": "1 fs",
+          "label": "quantum"
+        },
+        {
+          "value": "4",
+          "label": "marcos"
+        }
+      ],
+      "visual": {
+        "type": "flow",
+        "steps": [
+          "Regras físicas",
+          "Teste adversarial",
+          "Certificado",
+          "Rodada oficial"
+        ]
+      },
+      "links": [
+        {
+          "label": "Diário experimental",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        },
+        {
+          "label": "Princípios do programa",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/research/ARQUITETURA-UNIDADES.md"
+        }
+      ]
+    },
+    {
+      "id": "cubo",
+      "period": "29 dez",
+      "stage": "Fundamentos",
+      "title": "O cubo mágico",
+      "subtitle": "Encontrar a organização espacial inicial",
+      "status": "instrumental",
+      "question": "Quais três propriedades melhor discriminam mudanças em estímulos auditivos?",
+      "rule": "Comparar trios de eixos e resoluções antes de materializar o espaço. RIL = região tonotópica, intervalo de uma mesma origem e defasagem interorigens.",
+      "evidence": "54 condições; 20 trios, três instrumentos e análise de voz. RIL foi o candidato geral escolhido, sem excluir vantagens de outros trios para contrastes específicos.",
+      "limit": "Histogramas e comparações observacionais não são reconhecimento por uma Uint. As regiões RIL não recortam matéria.",
+      "metrics": [
+        {
+          "value": "54",
+          "label": "condições"
+        },
+        {
+          "value": "20",
+          "label": "trios"
+        },
+        {
+          "value": "271.549.812",
+          "label": "incidências observacionais"
+        }
+      ],
+      "visual": {
+        "type": "cube",
+        "steps": [
+          "R · região",
+          "I · intervalo",
+          "L · defasagem"
+        ]
+      },
+      "links": [
+        {
+          "label": "Aquisição e análise",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52551534747"
+        },
+        {
+          "label": "Consolidação",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52553180449"
+        },
+        {
+          "label": "Análise de voz",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52560873049"
+        },
+        {
+          "label": "Detalhes dos ensaios",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "malha",
+      "period": "29–30 dez",
+      "stage": "Fundamentos",
+      "title": "A malha se acomoda",
+      "subtitle": "Geometria da rede astrocitária",
+      "status": "certificado",
+      "question": "Como conectar Ustrs sem transformar a área de influência em matéria?",
+      "rule": "Soma fixo, 14 prolongamentos (6 axiais, 8 diagonais), território de influência elástico. Nova Ustr apenas em lacuna residual, não entre vizinhas já conectadas.",
+      "evidence": "Testes de rosa dos ventos e influência direcionada. O território organiza conexão e ownership das Uints, não propaga sinais por si só.",
+      "limit": "Certificados de geometria não equivalem à atividade de uma rede representacional.",
+      "metrics": [
+        {
+          "value": "14",
+          "label": "prolongamentos"
+        },
+        {
+          "value": "8 µm",
+          "label": "soma Ustr"
+        },
+        {
+          "value": "50 µm",
+          "label": "influência inicial, diâmetro"
+        }
+      ],
+      "visual": {
+        "type": "network",
+        "steps": [
+          "Soma",
+          "Prolongamentos",
+          "Território de influência"
+        ]
+      },
+      "links": [
+        {
+          "label": "S91–S100, diário experimental",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "voxels",
+      "period": "30 dez",
+      "stage": "Fundamentos",
+      "title": "Matéria sem sobreposição",
+      "subtitle": "Do voxel ao trilho real",
+      "status": "certificado",
+      "question": "Como dois corpos distintos se encontram sem ocupar o mesmo voxel?",
+      "rule": "Cada voxel de 1 pm³ pertence a apenas um lado. Os prolongamentos encostam por faces inteiras. Somas são estações; percurso chega ao centro do soma.",
+      "evidence": "S101–119 verificam contato e continuidade de percursos na própria matéria. A distância do trilho não é a distância euclidiana entre somas.",
+      "limit": "Não criar meio voxel, atalho pela área de influência ou recirculação fictícia.",
+      "metrics": [
+        {
+          "value": "1 pm³",
+          "label": "matéria indivisível"
+        },
+        {
+          "value": "1",
+          "label": "dono por voxel"
+        },
+        {
+          "value": "2",
+          "label": "centros de soma"
+        }
+      ],
+      "visual": {
+        "type": "voxel",
+        "steps": [
+          "A",
+          "Face em contato",
+          "B"
+        ]
+      },
+      "links": [
+        {
+          "label": "S101–S119",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "agenda",
+      "period": "29–30 dez",
+      "stage": "Fundamentos",
+      "title": "Uma agenda para o universo",
+      "subtitle": "A dinâmica local não conhece o futuro",
+      "status": "certificado",
+      "question": "Como fazer um disparo depender das chegadas efetivas, e não da ordem do computador?",
+      "rule": "Comparação estrita, contribuição viva por 1 ms, refratariedade 0,7 ms; uma origem pode disparar se superar o limiar.",
+      "evidence": "S123–130 certificam controles da agenda e condições de integração. A hipótese inicial de 3/10 é calibração, não constante universal.",
+      "limit": "A referência causal da magnitude ainda precisava ser definida no corte original. Eventos simultâneos não recebem ordem inventada.",
+      "metrics": [
+        {
+          "value": "1 ms",
+          "label": "contribuição"
+        },
+        {
+          "value": "0,7 ms",
+          "label": "refratariedade"
+        },
+        {
+          "value": "3/10",
+          "label": "calibração inicial"
+        }
+      ],
+      "visual": {
+        "type": "timeline",
+        "steps": [
+          "Chegada",
+          "Integração",
+          "Disparo · se superar limiar",
+          "Refratariedade"
+        ]
+      },
+      "links": [
+        {
+          "label": "E26-B: 2.268 controles",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52590069912"
+        },
+        {
+          "label": "Agenda candidata",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52746832122"
+        },
+        {
+          "label": "S123–130",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "portagem",
+      "period": "30 dez",
+      "stage": "Transdução",
+      "title": "Do Python ao Rust",
+      "subtitle": "Equivalência não presumida",
+      "status": "certificado",
+      "question": "O novo substrato numérico preserva as relações constitutivas?",
+      "rule": "Comparar eventos por origem, instante e magnitude. Primeiro quantum que não antecede o cruzamento; cálculo certificado de referência separado da execução.",
+      "evidence": "Mesmos comandos: 349.424 emissões e 315.405 repasses iguais bit a bit; 94.224 emissões iguais entre precisões 96/192. 43.462 raízes físicas certificadas.",
+      "limit": "A divisão em blocos alterava instantes da referência flutuante; igualdade de totais não era suficiente. O cálculo certificado pesado não é tempo real.",
+      "metrics": [
+        {
+          "value": "349.424",
+          "label": "emissões"
+        },
+        {
+          "value": "315.405",
+          "label": "repasses"
+        },
+        {
+          "value": "43.462",
+          "label": "raízes físicas"
+        }
+      ],
+      "visual": {
+        "type": "flow",
+        "steps": [
+          "V18 Python",
+          "Comparação de traços",
+          "Rust certificado",
+          "Agenda comum"
+        ]
+      },
+      "links": [
+        {
+          "label": "S132",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52762757794"
+        },
+        {
+          "label": "Transdução",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52768010077"
+        },
+        {
+          "label": "S143",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52785593611"
+        },
+        {
+          "label": "S131–143",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "feixe",
+      "period": "30 dez",
+      "stage": "Transdução",
+      "title": "O feixe RIL e as Cpros",
+      "subtitle": "Organizar o espaço sem deformar unidades",
+      "status": "certificado",
+      "question": "Os corredores de propagação cabem no espaço tridimensional?",
+      "rule": "Cubo RIL inscrito: todas as combinações válidas, sem mudar diâmetro das unidades. Crescimento e condução têm relógios independentes.",
+      "evidence": "1.697.524.672 pares de segmentos de Cpros sem incompatibilidade após correção distal. 89.584 aproximações intrafaixa resolvidas; interfaixas refinadas até zero no S172; 113.408 tempos auditados.",
+      "limit": "Este certificado verifica envelopes e percursos candidatos, não sinapses nem representação.",
+      "metrics": [
+        {
+          "value": "64³",
+          "label": "combinações por núcleo"
+        },
+        {
+          "value": "1.697.524.672",
+          "label": "pares"
+        },
+        {
+          "value": "113.408",
+          "label": "tempos"
+        }
+      ],
+      "visual": {
+        "type": "bundle",
+        "steps": [
+          "Cpro",
+          "Upro 0,8 → 0,2 µm",
+          "Cubo RIL"
+        ]
+      },
+      "links": [
+        {
+          "label": "S150/151",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52786549257"
+        },
+        {
+          "label": "S172",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52795776355"
+        },
+        {
+          "label": "S144–174",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "crescimento",
+      "period": "30 dez",
+      "stage": "Transdução",
+      "title": "A Upro cresce de verdade",
+      "subtitle": "Incidências e ponta móvel",
+      "status": "fisico",
+      "question": "O que acontece a um sinal quando o axônio ainda está crescendo?",
+      "rule": "A incidência só produz o efeito que sua trajetória efetivamente alcança. A ponta cresce dentro da Cpro a 0,037 m/s; condução a 0,37 m/s.",
+      "evidence": "Duas apresentações reais separadas por silêncio: 29.117 Upros iniciadas; 402.733 incidências encontraram a ponta na Cpro; 349.424 chegaram à saída. Snapshot de 819.357 Ustrs sustentou a malha.",
+      "limit": "Não converter sinais durante crescimento em futuras entregas fictícias a Uints.",
+      "metrics": [
+        {
+          "value": "29.117",
+          "label": "Upros iniciadas"
+        },
+        {
+          "value": "402.733",
+          "label": "na Cpro"
+        },
+        {
+          "value": "349.424",
+          "label": "à saída"
+        }
+      ],
+      "visual": {
+        "type": "bundle",
+        "steps": [
+          "Fonte",
+          "Ponta móvel",
+          "Saída física"
+        ]
+      },
+      "links": [
+        {
+          "label": "S176",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52797423022"
+        },
+        {
+          "label": "S176–193",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "captacao",
+      "period": "30 dez",
+      "stage": "Plasticidade",
+      "title": "Primeira captação física",
+      "subtitle": "Da ponta ao soma, sem teleporte",
+      "status": "fisico",
+      "question": "Um sinal emitido pela Upro consegue encontrar uma Ustr pela própria geometria?",
+      "rule": "Disco terminal material: dispersão até 2 µm pela face exposta, captura em toda superfície da Ustr. Caminho extracelular e trilhos até o centro.",
+      "evidence": "S255 e S257 certificados: três emissões de Upro1494/ramo0 (12,13,14) chegaram ao soma Ustr234232, cada uma com quantum exato.",
+      "limit": "SPP é sinal de plasticidade de propagação. Não existe aqui entrega à Uint nem prova representacional.",
+      "metrics": [
+        {
+          "value": "3",
+          "label": "SPPs reais"
+        },
+        {
+          "value": "2 µm",
+          "label": "alcance inicial"
+        },
+        {
+          "value": "1",
+          "label": "soma captador"
+        }
+      ],
+      "visual": {
+        "type": "disc",
+        "steps": [
+          "Disco emissor",
+          "Dispersão",
+          "Superfície Ustr",
+          "Soma"
+        ]
+      },
+      "links": [
+        {
+          "label": "S255: primeira captação",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52826317731"
+        },
+        {
+          "label": "S257: três chegadas",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52827281363"
+        }
+      ]
+    },
+    {
+      "id": "trilhos",
+      "period": "30 dez",
+      "stage": "Plasticidade",
+      "title": "Relógios intervalares certificados",
+      "subtitle": "A precisão só é refinada quando necessária",
+      "status": "fisico",
+      "question": "Podemos acelerar o motor sem inventar quanta ou atalhos causais?",
+      "rule": "Provar intervalos e precedências; refinar quando uma diferença puder modificar efeitos. Ustr → Ustr somente pelos prolongamentos conectados.",
+      "evidence": "Controle S276: 307,46 s → 8,19 s (~37,5×) para uma estação. S287: o mesmo SPP alcançou a segunda Ustr por trilho material.",
+      "limit": "O ganho é de um controle específico. Não afirma tempo real do universo completo.",
+      "metrics": [
+        {
+          "value": "307,46 s",
+          "label": "referência"
+        },
+        {
+          "value": "8,19 s",
+          "label": "intervalar"
+        },
+        {
+          "value": "37,5×",
+          "label": "ganho do controle"
+        }
+      ],
+      "visual": {
+        "type": "bars",
+        "steps": [
+          "Referência exata · 307,46 s",
+          "Intervalo certificado · 8,19 s"
+        ],
+        "bars": [
+          100,
+          2.665
+        ]
+      },
+      "links": [
+        {
+          "label": "S276: intervalo",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52834817724"
+        },
+        {
+          "label": "S287: segunda Ustr",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52841325913"
+        }
+      ]
+    },
+    {
+      "id": "tateamento",
+      "period": "30 dez",
+      "stage": "Plasticidade",
+      "title": "Corpo, colisão e tateamento",
+      "subtitle": "A Upro é uma corda, não um ponto",
+      "status": "certificado",
+      "question": "Como curvar sem atravessar matéria, inclusive o próprio corpo?",
+      "rule": "Escolher um lado, aumentar o ângulo até o corpo inteiro caber; a cada avanço tentar voltar à direção preferencial; nunca retroceder acima de 90°.",
+      "evidence": "800.003 tangentes certificadas; controles de seção constante, autocolisão e fronteiras curvas na malha. Provas de geometria e eventos reais são explicitamente distintos.",
+      "limit": "Não basta verificar o centro ou usar curvas prontas. O corpo ocupa voxels durante seu crescimento.",
+      "metrics": [
+        {
+          "value": "800.003",
+          "label": "tangentes"
+        },
+        {
+          "value": "90°",
+          "label": "limite de desvio"
+        },
+        {
+          "value": "1 pm",
+          "label": "avanço discreto"
+        }
+      ],
+      "visual": {
+        "type": "collision",
+        "steps": [
+          "Direção original",
+          "Obstáculo",
+          "Tateamento e retorno"
+        ]
+      },
+      "links": [
+        {
+          "label": "S299",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52851975391"
+        },
+        {
+          "label": "S300",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52852272270"
+        },
+        {
+          "label": "S308: colisão real",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52856056379"
+        },
+        {
+          "label": "S310: proposta curva",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52856401164"
+        },
+        {
+          "label": "S295–359",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "convergencia",
+      "period": "31 dez · manhã",
+      "stage": "Constituição",
+      "title": "Primeira convergência RIL",
+      "subtitle": "A primeira elegibilidade local",
+      "status": "certificado",
+      "question": "Duas origens podem alcançar a mesma região pela física do sistema?",
+      "rule": "O cubo RIL avalia origem, intervalo e defasagem a partir de marcas efetivas no soma Ustr, não de rótulos de sons.",
+      "evidence": "S364–371: 16 marcas de duas origens na Ustr 240057, célula RIL (7,38,34), primeira elegibilidade local certificada.",
+      "limit": "Convergência não é nascimento. Nenhuma Uint estava instalada previamente.",
+      "metrics": [
+        {
+          "value": "16",
+          "label": "marcas"
+        },
+        {
+          "value": "2",
+          "label": "origens"
+        },
+        {
+          "value": "240057",
+          "label": "Ustr mediadora"
+        }
+      ],
+      "visual": {
+        "type": "converge",
+        "steps": [
+          "Origem 1",
+          "Origem 2",
+          "Ustr 240057",
+          "RIL 7·38·34"
+        ]
+      },
+      "links": [
+        {
+          "label": "S364–371, certificados",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "period": "31 dez · manhã",
+      "stage": "Constituição",
+      "title": "Quem pode liberar o SPP?",
+      "subtitle": "Gate regional sem sinal endereçado",
+      "status": "decisao",
+      "question": "Como permitir resposta dentro da região sem transformar o SPP em JSON?",
+      "rule": "Somente a partida do lote que torna a relação elegível libera SPP pelos discos expostos. Trilhos continuam físicos; sinais anteriores não são reemitidos.",
+      "evidence": "16 marcas → 1 partida autorizada, 15 anteriores não reemitidas, 14/14 discos terminais com exposição geométrica comprovada.",
+      "limit": "Exposição de disco não equivale a emissão. Resposta depende da janela física de ida e volta.",
+      "metrics": [
+        {
+          "value": "1",
+          "label": "partida autorizada"
+        },
+        {
+          "value": "15",
+          "label": "anteriores inibidas"
+        },
+        {
+          "value": "14/14",
+          "label": "discos expostos"
+        }
+      ],
+      "visual": {
+        "type": "disc",
+        "steps": [
+          "Grupo de 16 marcas",
+          "Gate local",
+          "14 discos",
+          "Procura"
+        ]
+      },
+      "links": [
+        {
+          "label": "S372–382 e decisões",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "prefixo",
+      "period": "31 dez · manhã",
+      "stage": "Constituição",
+      "title": "A primeira partida foi executada",
+      "subtitle": "Prova e execução não são a mesma coisa",
+      "status": "fisico",
+      "question": "A agenda efetiva consegue executar o gate preservando concorrência?",
+      "rule": "Reconstruir prefixos somente quando a equivalência com percurso literal está provada; não inventar ordem de eventos concorrentes.",
+      "evidence": "S385–389: 258.975 primeiras visitas antes da elegibilidade, 3.352.924 pedidos inibidos reconstruíveis; a primeira partida elegível executada, 63 efeitos concorrentes preservados.",
+      "limit": "O prefixo não substitui emissão ou recepção por um certificado prospectivo.",
+      "metrics": [
+        {
+          "value": "258.975",
+          "label": "visitas"
+        },
+        {
+          "value": "3.352.924",
+          "label": "inibidos"
+        },
+        {
+          "value": "63",
+          "label": "concorrentes"
+        }
+      ],
+      "visual": {
+        "type": "flow",
+        "steps": [
+          "Agenda literal",
+          "Prefixo certificado",
+          "Partida executada"
+        ]
+      },
+      "links": [
+        {
+          "label": "S381–389, equivalência e execução",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "fronteira",
+      "period": "31 dez · 10h41",
+      "stage": "Constituição",
+      "title": "A fronteira dos terminais",
+      "subtitle": "Corte histórico da primeira edição",
+      "status": "pendente",
+      "question": "Podemos chegar à emissão física sem forçar uma ordem total?",
+      "rule": "Compactar apenas eventos sem efeito constitutivo; conservar pedidos reais e refinar quando necessário.",
+      "evidence": "S390 compactou 272.726 pedidos inibidos e 13 visitas redundantes; S391 passou, mas sem emissão terminal real naquele corte. S392–394 em validação.",
+      "limit": "Este painel conserva o estado de 10h41. Os resultados posteriores estão em painéis próprios na edição atual.",
+      "metrics": [
+        {
+          "value": "272.726",
+          "label": "pedidos compactados"
+        },
+        {
+          "value": "13",
+          "label": "visitas redundantes"
+        },
+        {
+          "value": "0",
+          "label": "emissões Ustr no corte"
+        }
+      ],
+      "visual": {
+        "type": "timeline",
+        "steps": [
+          "Partida",
+          "Terminal",
+          "Exposição",
+          "SPP físico · pendente"
+        ]
+      },
+      "links": [
+        {
+          "label": "S390–394, corte de 10h41",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "mapa-original",
+      "period": "31 dez · 10h41",
+      "stage": "Rodada oficial",
+      "title": "O que falta para a rodada?",
+      "subtitle": "Corte histórico: um de quatro marcos concluído",
+      "status": "pendente",
+      "question": "Qual a distância entre a primeira convergência e uma rodada validável?",
+      "rule": "Constituição material → utilização por reapresentação → auditoria e congelamento. Sem alterar o motor por sucesso desejado.",
+      "evidence": "Marco 1 concluído; marco 2 em andamento; marcos 3 e 4 pendentes. Nenhuma Uint nasceu.",
+      "limit": "Não iniciar rodada oficial antes da auditoria. Não inferir representação, experiência ou reconhecimento dos controles.",
+      "metrics": [
+        {
+          "value": "1/4",
+          "label": "marcos fechados"
+        },
+        {
+          "value": "0",
+          "label": "Uints nascidas"
+        },
+        {
+          "value": "0",
+          "label": "rodadas oficiais"
+        }
+      ],
+      "visual": {
+        "type": "roadmap",
+        "steps": [
+          "Convergência ✓",
+          "Constituição",
+          "Utilização",
+          "Auditoria"
+        ]
+      },
+      "links": [
+        {
+          "label": "Diário no corte",
+          "url": "https://github.com/paulosince/emergence/blob/94a31071e5cb23cdba6caeb3c0479efd8ed5152d/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "emissao",
+      "period": "31 dez · 10h55–12h13",
+      "stage": "Constituição",
+      "title": "A procura começou de verdade",
+      "subtitle": "Dos discos aos pacotes físicos",
+      "status": "fisico",
+      "question": "Os SPPs autorizados são efetivamente emitidos e têm destino?",
+      "rule": "Emitir pelo disco comprovadamente exposto; cada pacote possui sua janela de disponibilidade. Nunca inventar receptor ou reiniciar marca.",
+      "evidence": "S396 primeira emissão efetiva com 74 concorrentes. S410: 238 SPPs físicos, 232 expirados e 6 disponíveis naquele corte, 16/17 idas resolvidas.",
+      "limit": "A existência de 238 SPPs não implica recepção de uma Uint. A ausência necessita prova física de ida e retorno.",
+      "metrics": [
+        {
+          "value": "238",
+          "label": "SPPs físicos"
+        },
+        {
+          "value": "17",
+          "label": "partidas autorizadas"
+        },
+        {
+          "value": "232",
+          "label": "expirados no S410"
+        }
+      ],
+      "visual": {
+        "type": "disc",
+        "steps": [
+          "14 discos por Ustr",
+          "Emissão física",
+          "Janela 5 ms",
+          "Resposta?"
+        ]
+      },
+      "links": [
+        {
+          "label": "S396 primeira emissão",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52976126167"
+        },
+        {
+          "label": "S410 agenda",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52985369144"
+        },
+        {
+          "label": "S396–410",
+          "url": "https://github.com/paulosince/emergence/blob/bf1e58e63a026b4f0e12cb48443b5c790fd06236/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "janela",
+      "period": "31 dez · 12h20",
+      "stage": "Constituição",
+      "title": "A primeira ausência de resposta",
+      "subtitle": "A procura venceu pela própria física",
+      "status": "fisico",
+      "question": "Quando é lícito concluir que não houve resposta?",
+      "rule": "Usar o limite físico local de ida e volta, não um prazo de parede ou a contagem global de Uints. Aguardar todas as consequências possíveis.",
+      "evidence": "S414: 411.049 visitas e 17/17 idas resolvidas. S415/S411: primeira janela de ida e volta vencida sem SPI, Ustr 240057; 3 somas e 69 terminais concorrentes conservados.",
+      "limit": "Fim dependente base 6 + 12.963.246.947.739.270 fs, sem inventar quantum. A ausência habilita investigar uma proposta material, não publica uma Uint.",
+      "metrics": [
+        {
+          "value": "17/17",
+          "label": "idas"
+        },
+        {
+          "value": "72",
+          "label": "eventos concorrentes"
+        },
+        {
+          "value": "0",
+          "label": "SPI recebido na janela"
+        }
+      ],
+      "visual": {
+        "type": "timeline",
+        "steps": [
+          "SPP emitido",
+          "Ida resolvida",
+          "Possível retorno",
+          "Janela vencida"
+        ]
+      },
+      "links": [
+        {
+          "label": "S414 prefixo",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52987833865"
+        },
+        {
+          "label": "S415 primeira janela vencida",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52988105655"
+        },
+        {
+          "label": "S409–415",
+          "url": "https://github.com/paulosince/emergence/blob/bf1e58e63a026b4f0e12cb48443b5c790fd06236/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "integracao",
+      "period": "31 dez · 12h18–12h58",
+      "stage": "Integração",
+      "title": "A sensibilidade aprende com a história",
+      "subtitle": "Normalização sem fabricar reconhecimento",
+      "status": "decisao",
+      "question": "Uma unidade com muitas aferências deve ter um limiar proporcional ao total?",
+      "rule": "Decisão: referência inicial = uma contribuição por Upro constituinte distinta; limiar estrito de 30% na mesma escala. Repetições não inflacionam a referência; maturação pela coatividade realmente recebida.",
+      "evidence": "S416 pico de duas participantes em 1 ms: 2 na fonte, 1 na chegada ao soma Ustr. S418: em ondas de 10, referência de episódios 200/8.000 -> zero disparos; referência 10 -> 20/800 disparos em controles.",
+      "limit": "O teste demonstra um problema matemático, não uma lei biológica. A lei de maturação, a escala pós-modulação e a conexão causal ainda requerem formalização. S422 inventário de Upros em validação.",
+      "metrics": [
+        {
+          "value": "2 → 1",
+          "label": "pico fonte → soma"
+        },
+        {
+          "value": "1",
+          "label": "contribuição por Upro"
+        },
+        {
+          "value": "30%",
+          "label": "referência inicial"
+        }
+      ],
+      "visual": {
+        "type": "coincidence",
+        "steps": [
+          "Aferências reais",
+          "Coatividade ≤ 1 ms",
+          "Limiar próprio",
+          "Disparo condicional"
+        ]
+      },
+      "links": [
+        {
+          "label": "S416 picos temporais",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52989938482"
+        },
+        {
+          "label": "S418 contrafactuais",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52992053665"
+        },
+        {
+          "label": "Pesquisa NB de integração e normalização",
+          "url": "https://github.com/paulosince/emergence/blob/759c3fd9ed59ae73ccabd048128d60ae74233719/auditoria/INTEGRACAO-NORMALIZACAO-NB.md"
+        },
+        {
+          "label": "Limiar e consolidação no NB",
+          "url": "https://github.com/paulosince/emergence/blob/68cd0f1468ced38646619de410c47c163b7bf846/auditoria/INTEGRACAO-LIMIARES-COCLEARES-NB.md"
+        },
+        {
+          "label": "Decisão de 12h58",
+          "url": "https://github.com/paulosince/emergence/blob/bf1e58e63a026b4f0e12cb48443b5c790fd06236/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "volume",
+      "period": "31 dez · 12h42–13h02",
+      "stage": "Constituição",
+      "title": "A próxima matéria",
+      "subtitle": "Procurar um volume físico livre",
+      "status": "pendente",
+      "question": "Onde a primeira Uint pode nascer sem colidir com os corpos existentes?",
+      "rule": "Após a janela vencida, consultar somente matéria comprovadamente estável no intervalo, dentro da célula elegível, verificando toda esfera Uint de 15 µm.",
+      "evidence": "S417 provou estabilidade da envolvente e consultou 4.096 caixas. S420 consultou 1.000.000: nenhuma testemunha livre, busca ainda indeterminada. S421 refina poda geométrica segura; S422 identifica Upros distintas.",
+      "limit": "Indeterminação não significa ausência de espaço. Cotas computacionais não são condições físicas. Sem corpo, owner, limiar publicado ou Uint.",
+      "metrics": [
+        {
+          "value": "15 µm",
+          "label": "diâmetro Uint"
+        },
+        {
+          "value": "1.000.000",
+          "label": "caixas consultadas"
+        },
+        {
+          "value": "0",
+          "label": "Uints"
+        }
+      ],
+      "visual": {
+        "type": "collision",
+        "steps": [
+          "Esfera proposta",
+          "Matéria existente",
+          "Volume livre?"
+        ]
+      },
+      "links": [
+        {
+          "label": "S417: estabilidade",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52991875327"
+        },
+        {
+          "label": "S420: consulta refinada",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52993649932"
+        },
+        {
+          "label": "S421: validação",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52995072018"
+        },
+        {
+          "label": "S422: validação",
+          "url": "https://github.com/paulosince/emergence/actions/runs/52995338765"
+        },
+        {
+          "label": "Evolução atual",
+          "url": "https://github.com/paulosince/emergence/blob/bf1e58e63a026b4f0e12cb48443b5c790fd06236/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    },
+    {
+      "id": "mapa-atual",
+      "period": "31 dez · 13h02",
+      "stage": "Rodada oficial",
+      "title": "O que resta antes da rodada oficial",
+      "subtitle": "O atlas segue vivo",
+      "status": "pendente",
+      "question": "O que ainda precisa emergir?",
+      "rule": "Primeiro corpo de Uint e sua constituição por PCRT, depois reapresentação real com disparo, auditoria integrada e congelamento do motor.",
+      "evidence": "Marco 1/4 concluído. Primeiro SPP elegível e janela física sem resposta foram executados. Referência inicial decidida. Busca de volume e conexão ainda em andamento.",
+      "limit": "Nenhuma Uint nasceu, nenhuma representação ou experiência demonstrada, nenhuma rodada oficial executada. A qualidade precede a data.",
+      "metrics": [
+        {
+          "value": "1/4",
+          "label": "marcos fechados"
+        },
+        {
+          "value": "0",
+          "label": "Uints"
+        },
+        {
+          "value": "0",
+          "label": "rodadas oficiais"
+        }
+      ],
+      "visual": {
+        "type": "roadmap",
+        "steps": [
+          "Convergência ✓",
+          "Constituição",
+          "Utilização",
+          "Auditoria"
+        ]
+      },
+      "links": [
+        {
+          "label": "Diário no corte atual",
+          "url": "https://github.com/paulosince/emergence/blob/bf1e58e63a026b4f0e12cb48443b5c790fd06236/oficial-rust/LOG-EXPERIMENTAL.md"
+        },
+        {
+          "label": "Diário experimental vivo",
+          "url": "https://github.com/paulosince/emergence/blob/main/oficial-rust/LOG-EXPERIMENTAL.md"
+        }
+      ]
+    }
+  ]
+}

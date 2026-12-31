@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091525">
+<meta name="description" content="Atlas científico vivo da evolução da V21 do EMERGENCE: decisões, testes, certificados, execução física e pendências até a primeira rodada oficial.">
+<title>Atlas V21 · EMERGENCE · CLEAR</title>
+<link rel="stylesheet" href="./atlas.css">
+<script type="module" src="./atlas.js"></script>
+</head>
+<body>
+<a class="skip" href="#paineis">Ir para os painéis</a>
+<header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">✣</span><div><strong>EMERGENCE</strong><small>PROGRAMA CLEAR · CADERNO EXPERIMENTAL</small></div></div><a href="../" class="exit">EMERGENCE ↗</a></header>
+<main>
+<section class="hero">
+  <div class="hero-inner">
+    <div><div class="eyebrow"><span class="pulse"></span> V21 / ATLAS CIENTÍFICO VIVO</div>
+    <h1>Da física à<br><em>constituição.</em></h1>
+    <p class="dek">A evolução dos mecanismos, testes e certificados que antecedem a primeira rodada oficial.</p>
+    <div class="edition-row"><label for="edition">Edição</label><select id="edition" aria-label="Escolher edição"></select><span id="edition-note"></span></div>
+    <p class="byline">Paulo Rogério da Silva · Programa CLEAR</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 440 310" fill="none">
+        <defs><radialGradient id="glow"><stop stop-color="#1ec7bc" stop-opacity=".24"/><stop offset="1" stop-color="#1ec7bc" stop-opacity="0"/></radialGradient><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" stroke="#5b98ad" stroke-opacity=".11" stroke-width="1"/></pattern></defs>
+        <rect width="440" height="310" fill="url(#grid)"/><circle cx="227" cy="145" r="147" fill="url(#glow)"/>
+        <path d="m220 40 126 72v134l-126-72L94 246V112z" stroke="#65cbd1" stroke-opacity=".6" stroke-width="1.5"/><path d="m94 112 126 72 126-72M220 40v144m0 0v132" stroke="#5bd5c7" stroke-width="1.4"/><path d="m136 88 126 72v134m0-230 0 72m42-48v134M94 157l126 72 126-72M94 202l126 72 126-72" stroke="#79d7d9" stroke-opacity=".25"/>
+        <circle cx="220" cy="184" r="10" fill="#75f1d0"/><circle cx="137" cy="137" r="6" fill="#8edce4"/><circle cx="305" cy="137" r="6" fill="#8edce4"/><circle cx="220" cy="82" r="6" fill="#ffba79"/><circle cx="220" cy="268" r="6" fill="#8edce4"/><path d="M137 137 220 184 305 137M220 82v102l0 84" stroke="#91e4db" stroke-width="2" stroke-dasharray="5 4"/><circle cx="220" cy="184" r="27" stroke="#75f1d0" stroke-opacity=".55"/><circle cx="220" cy="184" r="40" stroke="#75f1d0" stroke-opacity=".22"/>
+        <g font-size="11" fill="#b2d8dc" font-family="ui-monospace,monospace"><text x="31" y="26">RIL / 1 pm • 1 fs</text><text x="318" y="292">ESQUEMA</text><text x="110" y="262">R</text><text x="349" y="115">L</text><text x="227" y="41">I</text></g>
+      </svg>
+      <div class="art-caption">GEOMETRIA CONSTITUTIVA <span>ESQUEMA, NÃO ESCALA</span></div>
+    </div>
+  </div>
+</section>
+<section class="milestone-wrap" aria-label="Marcos de validação">
+ <div class="milestone-heading"><h2>Rumo à primeira rodada oficial</h2><span class="counter">1/4 concluídos · 0 rodadas oficiais</span></div>
+ <div class="milestones">
+  <div class="milestone done"><span>01 · CONCLUÍDO</span><b>Convergência</b><small>Primeiro grupo elegível</small></div>
+  <div class="milestone active"><span>02 · EM CURSO</span><b>Constituição</b><small>Procura e volume físico</small></div>
+  <div class="milestone"><span>03 · PENDENTE</span><b>Utilização</b><small>Reapresentação e disparo</small></div>
+  <div class="milestone"><span>04 · PENDENTE</span><b>Auditoria</b><small>Validar e congelar</small></div>
+ </div>
+</section>
+<div class="workspace">
+<aside class="sidebar" aria-label="Sumário dos painéis">
+ <div class="sidehead"><div class="eyebrow">ÍNDICE NAVEGÁVEL</div><h2>O atlas</h2><p id="panel-count"></p></div>
+ <label class="sr-only" for="search">Pesquisar no atlas</label><input id="search" type="search" placeholder="Buscar teste ou termo…">
+ <label class="sr-only" for="status">Filtrar por evidência</label><select id="status"><option value="all">Todas as evidências</option><option value="decisao">Decisão</option><option value="instrumental">Teste instrumental</option><option value="certificado">Certificado</option><option value="fisico">Execução física</option><option value="pendente">Pendência</option></select>
+ <nav id="nav" aria-label="Painéis"></nav>
+ <div class="sideend"><p>O motor e o diário continuam separados deste atlas.</p><a id="edition-source" href="#">Fonte da edição ↗</a></div>
+</aside>
+<section class="content" id="paineis" aria-label="Painéis do atlas">
+ <div class="legend"><b>LEGENDA</b><span class="badge decisao">Decisão</span><span class="badge instrumental">Teste instrumental</span><span class="badge certificado">Certificado</span><span class="badge fisico">Execução física</span><span class="badge pendente">Pendência</span></div>
+ <noscript><p>Ative JavaScript para navegar entre as edições e os painéis. O diário integral está disponível no GitHub.</p></noscript>
+ <div id="panels"><p role="status">Carregando os painéis…</p></div>
+</section>
+</div>
+</main>
+<footer class="footer"><div><strong>EMERGENCE · V21</strong><p>Atlas de evidências do programa CLEAR. Uma narrativa experimental, não uma afirmação de experiência ou representação.</p></div><div><a href="https://github.com/paulosince/emergence/blob/main/oficial-rust/LOG-EXPERIMENTAL.md">Diário experimental ↗</a><a href="https://github.com/paulosince/emergence/tree/main/atlas-v21">Código e edições ↗</a></div></footer>
+<button id="backtop" type="button" aria-label="Voltar ao topo">↑</button>
+</body>
+</html>
