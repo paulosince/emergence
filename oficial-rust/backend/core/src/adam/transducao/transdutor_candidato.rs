@@ -220,3 +220,74 @@ mod testes{
         assert!(matches!(trans.processar(&[vec![0.],vec![0.]],&[vec![0.],vec![0.]],500000),Err(ErroTransdutor::Bloqueado)));
     }
 }
+
+/// S471: transdutor acústico candidato inteiro, igualdade de
+/// bits dos estados contínuos e reservas, sem arredondar nem
+/// resetar memória. Hardware é comparado bit a bit, inclusive
+/// coefficientes, forma de ponto, modo e parâmetros estáticos.
+impl TransdutorAuditivoCandidato{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        if self.bloqueado{return None;}
+        let h=[self.reflexo.hardware_checkpoint(),self.cocleas[0].hardware_checkpoint(),self.cocleas[1].hardware_checkpoint(),self.bordas[0].hardware_checkpoint(),self.bordas[1].hardware_checkpoint()];
+        let e=[self.reflexo.checkpoint()?,self.cocleas[0].checkpoint()?,self.cocleas[1].checkpoint()?,self.bordas[0].checkpoint()?,self.bordas[1].checkpoint()?];
+        let mut b=b"V21UTR01".to_vec();b.extend(self.proxima_amostra.to_le_bytes());b.push(u8::from(self.relogio_amostral));
+        for x in h.iter().chain(e.iter()){if b.len().checked_add(8)?.checked_add(x.len().checked_mul(8)?)?>max{return None;}b.extend((x.len() as u64).to_le_bytes());for z in x{b.extend(z.to_le_bytes());}}
+        Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(hw:HardwareAuditivoV18,b:HardwareBordaV18,d:&[u8],max:usize)->Option<Self>{
+        if d.len()>max{return None;}let mut off=0usize;
+        let read=|off:&mut usize,n:usize|->Option<&[u8]>{let f=off.checked_add(n)?;let x=d.get(*off..f)?;*off=f;Some(x)};
+        let u=|off:&mut usize|->Option<u64>{Some(u64::from_le_bytes(read(off,8)?.try_into().ok()?))};
+        if read(&mut off,8)?!=b"V21UTR01"{return None;}let cursor=u(&mut off)?;if cursor>1u64<<53{return None;}
+        let mut s=match read(&mut off,1)?[0]{0=>Self::novo(hw,b).ok()?,1=>Self::novo_relogio_amostral(hw,b).ok()?,_=>return None};
+        let h=[s.reflexo.hardware_checkpoint(),s.cocleas[0].hardware_checkpoint(),s.cocleas[1].hardware_checkpoint(),s.bordas[0].hardware_checkpoint(),s.bordas[1].hardware_checkpoint()];
+        for x in h{if u(&mut off)?!=x.len() as u64{return None;}for z in x{if u(&mut off)?!=z{return None;}}}
+        let mut v=vec![];
+        for _ in 0..5{let n=usize::try_from(u(&mut off)?).ok()?;let p=read(&mut off,n.checked_mul(8)?)?;
+            v.push(p.chunks_exact(8).map(|x|u64::from_le_bytes(x.try_into().unwrap())).collect::<Vec<_>>());}
+        if off!=d.len(){return None;}
+        s.reflexo.restaurar_checkpoint(&v[0])?;s.cocleas[0].restaurar_checkpoint(&v[1])?;s.cocleas[1].restaurar_checkpoint(&v[2])?;
+        s.bordas[0].restaurar_checkpoint(&v[3],cursor)?;s.bordas[1].restaurar_checkpoint(&v[4],cursor)?;s.proxima_amostra=cursor;Some(s)
+    }
+}
+#[cfg(test)]
+mod checkpoint_transdutor{
+    use super::*;
+    const L:usize=32<<20;
+    fn hardware()->(HardwareAuditivoV18,HardwareBordaV18){
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        (HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap(),HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap())
+    }
+    // Pressão instrumental determinística, não material musical
+    // nem registro de uma rodada científica.
+    fn pressao(n:usize,k:usize)->[Vec<f64>;2]{
+        std::array::from_fn(|ear|(0..n).map(|i|{let q=((i+k+ear*17)%97) as i64-48;0.01*q as f64}).collect())
+    }
+    fn continuar(mut a:TransdutorAuditivoCandidato)->Vec<u8>{
+        let mut tr=vec![];let mut total=0;
+        for p in [pressao(512,0),pressao(256,512),[vec![0.;2048],vec![0.;2048]],pressao(512,768)]{
+            let x=a.processar(&p,&p,500_000).unwrap();total+=x.emissoes.len();
+            tr.extend(x.inicio_amostras.to_le_bytes());tr.extend(x.fim_amostras.to_le_bytes());tr.extend((x.emissoes.len() as u64).to_le_bytes());
+            for e in x.emissoes{
+                tr.push(match e.origem.utrd{UtrdAuditiva::Esquerda=>0,UtrdAuditiva::Direita=>1});tr.push(e.origem.faixa);tr.extend(e.origem.ponto.to_le_bytes());tr.extend(e.instante_bits_v18.to_le_bytes());tr.extend(e.instante_candidato.femtossegundos().to_le_bytes());tr.push(u8::from(e.quantizacao_necessaria));let(i,f)=e.cruzamento_amostral.unwrap();tr.extend(i.to_le_bytes());tr.extend(f.to_le_bytes());tr.push(e.magnitude_bruta);
+            }
+        }
+        assert!(total>0,"controle precisa efetivamente emitir");
+        tr.extend(a.checkpoint(L).unwrap());println!("S471 {total} emissões após corte");tr
+    }
+    #[test]
+    fn s471_checkpoint_transdutor(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        let(h,b)=hardware();
+        if modo=="retomar"{let p=pasta.unwrap();let x=std::fs::read(p.join("agenda.bin")).unwrap();let a=TransdutorAuditivoCandidato::restaurar_checkpoint(h,b,&x,L).unwrap();
+            assert_eq!(continuar(a),std::fs::read(p.join("continuo.bin")).unwrap());println!("S471 transdutor retomado com emissões e estado bit a bit");return;}
+        let mut a=TransdutorAuditivoCandidato::novo_relogio_amostral(h.clone(),b.clone()).unwrap();let p=pressao(1024,0);let x=a.processar(&p,&p,500000).unwrap();println!("S471 {} emissões antes do corte",x.emissoes.len());
+        let bin=a.checkpoint(L).unwrap();let r=TransdutorAuditivoCandidato::restaurar_checkpoint(h.clone(),b.clone(),&bin,L).unwrap();
+        assert_eq!(r.checkpoint(L).unwrap(),bin);
+        for n in [0,8,16,bin.len()/2,bin.len()-1]{assert!(TransdutorAuditivoCandidato::restaurar_checkpoint(h.clone(),b.clone(),&bin[..n],L).is_none());}
+        let mut ruim=bin.clone();ruim[30]^=1;assert!(TransdutorAuditivoCandidato::restaurar_checkpoint(h,b,&ruim,L).is_none());
+        let esperado=continuar(a);assert_eq!(continuar(r),esperado);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),bin).unwrap();std::fs::write(p.join("continuo.bin"),esperado).unwrap();}
+        println!("S471 checkpoint acústico bilateral: hardware e estado íntegros");
+    }
+}

@@ -66,3 +66,23 @@ impl ReflexoV18{
         match self.executar(pressao){Ok(r)=>Ok(r),Err(e)=>{self.bloqueado=true;Err(e)}}
     }
 }
+
+impl ReflexoV18{
+    pub(crate) fn hardware_checkpoint(&self)->Vec<u64>{
+        let h=&self.hw;let mut v=vec![h.janela as u64,self.ouvidos.len() as u64,h.p_ref.to_bits(),h.alpha_subida.to_bits(),h.alpha_descida.to_bits(),h.limiar.to_bits(),h.faixas.len() as u64];
+        for f in &h.faixas{v.extend([f.max_db.to_bits(),f.atraso_db.to_bits(),f.inclinacao.to_bits()]);}v
+    }
+    pub(crate) fn checkpoint(&self)->Option<Vec<u64>>{(!self.bloqueado).then(||self.estado_bits())}
+    pub(crate) fn restaurar_checkpoint(&mut self,d:&[u64])->Option<()>{
+        if self.bloqueado{return None;}let mut it=d.iter().copied();
+        let y=match it.next()?{0=>{if it.next()?!=0{return None;}None},1=>Some(f64::from_bits(it.next()?)),_=>return None};
+        if y.is_some_and(|x|!x.is_finite()){return None;}
+        let mut novos=Vec::new();
+        for _ in &self.ouvidos{
+            let total=f64::from_bits(it.next()?);let n=usize::try_from(it.next()?).ok()?;
+            if !total.is_finite()||total<0.0||n==0||n>self.hw.janela.checked_add(1)?{return None;}
+            let mut historico=VecDeque::new();for _ in 0..n{let x=f64::from_bits(it.next()?);if !x.is_finite()||x<0.0||historico.back().is_some_and(|&p|p>x){return None;}historico.push_back(x);}
+            if historico.back()?.to_bits()!=total.to_bits(){return None;}novos.push(Ouvido{total,historico});
+        }if it.next().is_some(){return None;}self.ouvidos=novos;self.y=y;Some(())
+    }
+}

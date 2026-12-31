@@ -96,3 +96,17 @@ mod tests_s193{
         println!("S193 FIR zero comparações={} e estados idênticos",cont);
     }
 }
+
+impl CocleaContinua{
+    pub(crate) fn hardware_checkpoint(&self)->Vec<u64>{
+        let h=&self.hw;let mut v=vec![h.faixas.len() as u64,h.sos.len() as u64];
+        for s in &h.sos{v.extend(s.iter().map(|x|x.to_bits()));}
+        for f in &h.faixas{v.extend([f.centro_hz.to_bits(),f.kappa.to_bits(),f.fir.len() as u64]);v.extend(f.fir.iter().map(|x|x.to_bits()));}v
+    }
+    pub(crate) fn checkpoint(&self)->Option<Vec<u64>>{(!self.bloqueada).then(||self.estado_bits())}
+    pub(crate) fn restaurar_checkpoint(&mut self,d:&[u64])->Option<()>{
+        if self.bloqueada||d.len()!=self.hist.len()+self.zi.iter().map(|z|2*z.len()).sum::<usize>()||d.iter().any(|&x|!f64::from_bits(x).is_finite()){return None;}
+        let mut it=d.iter().map(|&x|f64::from_bits(x));
+        for h in &mut self.hist{*h=it.next()?;}for z in self.zi.iter_mut().flatten().flatten(){*z=it.next()?;}Some(())
+    }
+}

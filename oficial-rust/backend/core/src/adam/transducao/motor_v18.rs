@@ -256,3 +256,34 @@ mod referencia{
         assert_eq!((cont_diff,len_diff,ponto_diff,tempo_diff,pass_diff,mag_diff),(0,0,0,0,0,0),"equivalência bitwise não demonstrada");
     }
 }
+
+impl BordaV18{
+    pub(crate) fn hardware_checkpoint(&self)->Vec<u64>{
+        let p=self.par;let mut b=vec![match self.modo{ModoBorda::ReferenciaCompleta=>0,ModoBorda::SomenteUtrd=>1},self.faixas.len() as u64];
+        b.extend([p.u,p.emax,p.tc_u,p.td_u,p.m_u,p.tc_u3,p.tc_g,p.td_g,p.m_g,p.f_g,p.tau0_u,p.ttau_u,p.dtau_u].map(f64::to_bits));
+        b.extend(self.pg.map(f64::to_bits));
+        for f in &self.faixas{b.push(f.pontos.len() as u64);for p in &f.pontos{b.extend([p.theta.to_bits(),u64::from(p.area),p.refr.to_bits()]);}}b
+    }
+    pub(crate) fn checkpoint(&self)->Option<Vec<u64>>{
+        if self.bloqueada{return None;}let mut b=vec![self.proximo_i as u64,u64::from(self.ultima_sem_ativacao),self.faixas.len() as u64];
+        for f in &self.faixas{b.push(f.estado.len() as u64);b.extend(f.cont);for e in &f.estado{
+            b.extend([e.acc.to_bits(),e.last as u64,e.q.to_bits(),e.s.to_bits(),e.tau.to_bits(),e.iu as u64,e.gq.to_bits(),e.gs.to_bits(),e.gt.to_bits(),e.ps.to_bits()]);
+        }}Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(&mut self,d:&[u64],cursor:u64)->Option<()>{
+        if self.bloqueada{return None;}let mut it=d.iter().copied();let i=i64::try_from(it.next()?).ok()?;
+        if i!=i64::try_from(cursor).ok()?{return None;}
+        let sem=match it.next()?{0=>false,1=>true,_=>return None};if it.next()?!=self.faixas.len() as u64{return None;}
+        let mut fs=self.faixas.clone();
+        for f in &mut fs{if it.next()?!=f.estado.len() as u64{return None;}
+            for x in &mut f.cont{*x=it.next()?;}
+            for e in &mut f.estado{
+                let acc=f64::from_bits(it.next()?);let last=it.next()? as i64;let q=f64::from_bits(it.next()?);let s=f64::from_bits(it.next()?);let tau=f64::from_bits(it.next()?);let iu=it.next()? as i64;
+                let gq=f64::from_bits(it.next()?);let gs=f64::from_bits(it.next()?);let gt=f64::from_bits(it.next()?);let ps=f64::from_bits(it.next()?);
+                if [acc,q,s,tau,gq,gs,gt,ps].iter().any(|x|!x.is_finite())||last>=i||last< -10||iu<0||iu>i{return None;}
+                *e=Estado{acc,last,q,s,tau,iu,gq,gs,gt,ps};
+            }
+        }
+        if it.next().is_some(){return None;}self.faixas=fs;self.proximo_i=i;self.ultima_sem_ativacao=sem;Some(())
+    }
+}
