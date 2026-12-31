@@ -248,6 +248,40 @@ impl InsumosProcuraDependente{
     }
 }
 
+
+//// S430: referência de constituição sem neuromodulação.
+/// Cada Upro distinta participante conta uma contribuição
+/// inicial na escala efetiva (1/ESCALA), NÃO a soma bruta
+/// das emissões. A regra não afirma que alguma aderência
+/// já existe, não gera Arrival e não publica corpo.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(crate) struct ReferenciaInicialSemModulacao{
+    pub identidades:Vec<u64>,
+    pub magnitude_efetiva:u64,
+    pub escala:u32,
+}
+impl InventarioUprosConstituintes{
+    pub(crate) fn referencia_inicial_sem_modulacao(&self)->Result<ReferenciaInicialSemModulacao,ErroBusca>{
+        use super::estabilidade::{CONFIANCA_INICIAL,ESCALA,magnitude_sem_modulacao};
+        if self.upros.is_empty(){return Err(ErroBusca::Identidade);}
+        let mut identidades=vec![];
+        let mut marcas=BTreeSet::new();let mut vistos=BTreeSet::new();
+        for x in &self.upros{
+            // SPP observado é a incidência unitária da borda.
+            // Não reutilizar amplitudes legadas de outra escala.
+            if x.participantes.is_empty()||x.magnitude_observada!=Some(1)||!vistos.insert(x.upro){return Err(ErroBusca::Identidade);}
+            for &id in &x.participantes{if !marcas.insert(id){return Err(ErroBusca::Identidade);}}
+            identidades.push(x.upro);
+        }
+        let n=u64::try_from(identidades.len()).map_err(|_|ErroBusca::Capacidade)?;
+        if self.soma_observada!=Some(u128::from(n)){return Err(ErroBusca::Identidade);}
+        let m=magnitude_sem_modulacao(CONFIANCA_INICIAL).map_err(|_|ErroBusca::Capacidade)?;
+        let magnitude_efetiva=m.checked_mul(n).ok_or(ErroBusca::Capacidade)?;
+        identidades.sort_unstable();
+        Ok(ReferenciaInicialSemModulacao{identidades,magnitude_efetiva,escala:ESCALA})
+    }
+}
+
 /// S416: observação das magnitudes máximas que coexistem
 /// numa janela física, não regra automática de referência.
 /// Distinguir relógio de FONTE e chegada ao soma da Ustr.
@@ -425,4 +459,32 @@ mod tests{
         assert_eq!(exp.fechar(t(1000)).unwrap(),ResultadoBusca::Expirada);
         println!("S214 pendência impede ausência; repetição conserva marca/prazo; resposta válida bloqueia nova Uint; sem região não autoriza criar");
     }
+
+    #[test]
+    fn s430_escala_efetiva_sem_modulacao_nem_contagem_de_repeticoes(){
+        use super::super::estabilidade::{magnitude_sem_modulacao,CONFIANCA_INICIAL,ESCALA};
+        use crate::adam::sdom::{integracao::{Uint,Arrival,MotivoDecisao},parametros::UINT_DURACAO_CONTRIBUICAO_INICIAL};
+        let id=|o,e|IdentidadeMarca{origem:OrigemPcrt::Uint(o),ramo:0,emissao:e};
+        let a=id(1,1);let b=id(1,2);let c=id(2,1);
+        let mut inv=InventarioUprosConstituintes{upros:vec![
+            UproConstituinte{upro:17,participantes:vec![a,b],magnitude_observada:Some(1)},
+            UproConstituinte{upro:19,participantes:vec![c],magnitude_observada:Some(1)}
+        ],soma_observada:Some(2)};
+        let r=inv.referencia_inicial_sem_modulacao().unwrap();
+        assert_eq!(r.identidades,vec![17,19]);assert_eq!(r.magnitude_efetiva,200_000);assert_eq!(r.escala,ESCALA);
+        assert_eq!(magnitude_sem_modulacao(0),Ok(0));assert_eq!(magnitude_sem_modulacao(ESCALA),Ok(u64::from(ESCALA)));
+        assert!(magnitude_sem_modulacao(ESCALA+1).is_err());
+        let u=Uint::nova_inicial_constitutiva(r.magnitude_efetiva).unwrap();
+        let a=Arrival{id:1,origin:1,emission:1,branch:0,at:0,duration:UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(),magnitude:magnitude_sem_modulacao(CONFIANCA_INICIAL).unwrap()};
+        // Bancada contrafactual: mesma escala no limiar e no
+        // efeito. Não é a chegada material à primeira Uint real.
+        let(_,p)=u.auditar_passo(0,&[a]).unwrap();
+        assert_eq!((p.lhs,p.rhs),(1_000_000,600_000));assert_eq!(p.motivo,MotivoDecisao::Disparou);
+        let(_,p)=u.auditar_passo(0,&[Arrival{magnitude:60_000,..a}]).unwrap();assert_eq!(p.motivo,MotivoDecisao::IgualLimiar);
+        let(_,p)=u.auditar_passo(0,&[Arrival{magnitude:59_999,..a}]).unwrap();assert_eq!(p.motivo,MotivoDecisao::AbaixoLimiar);
+        inv.upros[1].magnitude_observada=Some(2);assert!(inv.referencia_inicial_sem_modulacao().is_err());
+        inv.upros[1].magnitude_observada=Some(1);inv.upros[1].participantes.push(b);assert!(inv.referencia_inicial_sem_modulacao().is_err());
+        println!("S430 2 Upros únicas, 3 marcas: referência 0,2, limiar 0,06; mesma escala inteira, sem neuromodulação; somente controle");
+    }
+
 }

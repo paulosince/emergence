@@ -21,6 +21,17 @@ pub enum ErroPlasticidade{Capacidade,Indeterminado,Causalidade,Escala}
 pub enum AceiteTemporal{ForaDaJanela,Aceito{confianca:u32,estabilidade:u32}}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Classe{Efemera,Estavel,Consolidada}
+
+/// V21 sem neuromodulação por decisão de 31/12: magnitude
+/// transmitida na escala já adotada de confiança. Nenhum
+/// factor de modulação, estabilidade ou ganho é introduzido.
+/// A confiança vem de ligação real; a referência prospectiva
+/// usa CONFIANCA_INICIAL, não uma entrega/ligação fictícia.
+pub fn magnitude_sem_modulacao(confianca:u32)->Result<u64,ErroPlasticidade>{
+    if confianca>ESCALA{return Err(ErroPlasticidade::Escala);}
+    Ok(u64::from(confianca))
+}
+
 pub fn consolidacao(c:u32,s:u32)->Result<u64,ErroPlasticidade>{
     if c>ESCALA||s>ESCALA{return Err(ErroPlasticidade::Escala);}Ok(u64::from(c)*u64::from(s))
 }

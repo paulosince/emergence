@@ -4829,6 +4829,11 @@ mod tests{
                                 Ok(ida.upro)
                             }).expect("S422 vínculo de Upro da convergência efetiva");
                             println!("S422 Upros constituintes reais={:?}, soma de magnitudes observadas={:?}; escala após modulação deve ser compatível, ainda não limiar publicado",v.upros,v.soma_observada);
+                            if std::env::var_os("V21_REFERENCIA_SEM_MODULACAO").is_some(){
+                                let r=v.referencia_inicial_sem_modulacao().expect("S430 escala efetiva de referência, sem neuromodulação");
+                                println!("S430 referência das Upros reais {:?}, magnitude efetiva={} escala={}; limiar exato 3/10, nenhuma entrega ou Uint publicada",r.identidades,r.magnitude_efetiva,r.escala);
+                                assert_eq!(r.identidades.len(),v.upros.len());
+                            }
                             assert_eq!(motor.uints.quantidade(),0);
                         }
                         if std::env::var_os("V21_PICOS_PARTICIPANTES").is_some(){
