@@ -5937,7 +5937,6 @@ mod checkpoint_gate{
     }
     impl MotorCandidato<'_>{
         pub(crate) fn checkpoint_gate_intervalar(&self,max:usize)->Option<Vec<u8>>{
-            if self.brotamento_primeira.is_some(){return None;} // S494 fase nova ainda não incluída no checkpoint composto
             let mut b=b"V21GAT01".to_vec();
             opt(&mut b,self.gate_ril.as_ref(),|b,g|{n(b,g.decisoes.len()as u64);for (&(u,s),&d) in &g.decisoes{n(b,u);codificar_sinal(b,s);b.push(u8::from(d));if b.len()>max{return None;}}Some(())})?;
             opt(&mut b,self.prefixo_gate,|b,p|{put_t(b,p.corte);n(b,p.mediadora);codificar_sinal(b,p.gatilho);ti(b,p.limite);for x in [p.visitas,p.terminais_abreviados,p.redundantes,p.pendentes_originais_preservados]{n(b,x as u64);}Some(())})?;
@@ -6022,5 +6021,159 @@ mod checkpoint_gate{
             assert_eq!(m.janelas_resposta_gate[&(u,sig)].fim_resposta,m.corte_prefixo_janela.unwrap());
             println!("S493 retomada gate, autorização e janela vencida intactas");
         }
+    }
+}
+
+#[cfg(feature="certificacao-numerica")]
+mod checkpoint_motor_composto{
+    use super::*;
+    use super::super::{ustr_encaminhamento::{LeitorSinal,codificar_sinal},ustr_onda_trilhos::OndaDependenteCandidata,
+        ustr_morfologia::{FormaUstr,Extremidade},ustr_dispersao::RequisicaoDispersao,ril_configuracao::ConfiguracaoRilCandidata,ril_campo::EscalasRil,
+        upro_distal_ril::TemposCproCompleta,ustr_volume_uint::RegistroBrotamentoMaterial};
+    use crate::adam::{pcrt::{intervalo_causal::{BaseTemporal,TempoDependente,IntervaloInstante,checkpoint_intervalos::{put_t,get_t,put_l,get_l,put_m,get_m}},grupos_locais::RegistroPcrtLocal,dispersao::FaceMaterial},transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
+    use crate::{Voxel,tempo::agenda::ErroCheckpointAgenda};
+    fn n(b:&mut Vec<u8>,x:u64){b.extend(x.to_le_bytes());}
+    fn t(b:&mut Vec<u8>,x:Instante){b.extend(x.femtossegundos().to_le_bytes());}
+    fn v(b:&mut Vec<u8>,p:Voxel){for x in [p.x,p.y,p.z]{b.extend(x.to_le_bytes());}}
+    fn gv(l:&mut LeitorSinal<'_>)->Option<Voxel>{Some(Voxel::novo(l.i64()?,l.i64()?,l.i64()?))}
+    fn quant(l:&mut LeitorSinal<'_>,max:u64)->Option<u64>{let x=l.u64()?;(x<=max).then_some(x)}
+    fn bool_l(l:&mut LeitorSinal<'_>)->Option<bool>{match l.u8()?{0=>Some(false),1=>Some(true),_=>None}}
+    fn blob(b:&mut Vec<u8>,z:&[u8],max:usize)->Option<()>{if b.len().checked_add(8)?.checked_add(z.len())?>max{return None;}n(b,z.len()as u64);b.extend(z);Some(())}
+    fn gb<'a>(l:&mut LeitorSinal<'a>,max:usize)->Option<&'a[u8]>{let k=usize::try_from(l.u64()?).ok()?;if k>max{return None;}l.ler(k)}
+    fn opt<T>(b:&mut Vec<u8>,z:Option<T>,f:impl FnOnce(&mut Vec<u8>,T)->Option<()>)->Option<()>{b.push(u8::from(z.is_some()));if let Some(x)=z{f(b,x)?;}Some(())}
+    fn go<T>(l:&mut LeitorSinal<'_>,f:impl FnOnce(&mut LeitorSinal<'_>)->Option<T>)->Option<Option<T>>{if bool_l(l)?{Some(Some(f(l)?))}else{Some(None)}}
+    fn origem(b:&mut Vec<u8>,o:OrigemTransdutiva){b.push(match o.utrd{UtrdAuditiva::Esquerda=>0,UtrdAuditiva::Direita=>1});b.push(o.faixa);b.extend(o.ponto.to_le_bytes());}
+    fn gorigem(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<OrigemTransdutiva>{let utrd=match l.u8()?{0=>UtrdAuditiva::Esquerda,1=>UtrdAuditiva::Direita,_=>return None};let o=OrigemTransdutiva{utrd,faixa:l.u8()?,ponto:u32::from_le_bytes(l.ler(4)?.try_into().ok()?)};c.consultar(o).ok()?;Some(o)}
+    fn ponta(b:&mut Vec<u8>,p:PontaRef){n(b,p.ustr);b.push(p.prolongamento);}
+    fn gp(l:&mut LeitorSinal<'_>)->Option<PontaRef>{let p=PontaRef{ustr:l.u64()?,prolongamento:l.u8()?};(p.prolongamento<14).then_some(p)}
+    fn term_dep(b:&mut Vec<u8>,p:TerminalIntervalarPendente){ponta(b,p.fonte);codificar_sinal(b,p.sinal);put_t(b,p.tempo);put_l(b,p.limites);}
+    fn gd(l:&mut LeitorSinal<'_>)->Option<TerminalIntervalarPendente>{Some(TerminalIntervalarPendente{fonte:gp(l)?,sinal:l.sinal()?,tempo:get_t(l)?,limites:get_l(l)?})}
+    fn term_exato(b:&mut Vec<u8>,p:TerminalPendente,c:&CatalogoSinais)->Option<()>{
+        let x=p.requisicao;if c.dados(x.sinal)!=Some(p.dados){return None;}ponta(b,x.fonte);codificar_sinal(b,x.sinal);t(b,x.instante);v(b,x.centro_soma);
+        match x.geometria_terminal{Extremidade::Livre{ponta}=>{b.push(0);v(b,ponta);},Extremidade::ContatoCandidato{vizinho}=>{b.push(1);v(b,vizinho);}}v(b,x.voxel_referencia);Some(())
+    }
+    fn ge(l:&mut LeitorSinal<'_>,c:&CatalogoSinais)->Option<TerminalPendente>{
+        let fonte=gp(l)?;let sinal=l.sinal()?;let instante=l.instante()?;let centro_soma=gv(l)?;
+        let geometria_terminal=match l.u8()?{0=>Extremidade::Livre{ponta:gv(l)?},1=>Extremidade::ContatoCandidato{vizinho:gv(l)?},_=>return None};
+        let requisicao=RequisicaoDispersao{fonte,sinal,instante,centro_soma,geometria_terminal,voxel_referencia:gv(l)?};
+        Some(TerminalPendente{requisicao,dados:c.dados(sinal)?})
+    }
+    fn em(b:&mut Vec<u8>,p:&EmissaoDiscoUstrDependente,c:&CatalogoSinais,max:usize)->Option<()>{
+        if c.dados(p.pedido.sinal)!=Some(p.dados){return None;}term_dep(b,p.pedido);blob(b,p.forma.registro().as_bytes(),max)?;
+        v(b,p.testemunho.corpo);v(b,p.testemunho.exterior);put_t(b,p.fim_disponibilidade);Some(())
+    }
+    fn gem(l:&mut LeitorSinal<'_>,c:&CatalogoSinais,max:usize)->Option<EmissaoDiscoUstrDependente>{
+        let pedido=gd(l)?;let forma=FormaUstr::ler(std::str::from_utf8(gb(l,max)?).ok()?).ok()?;
+        let testemunho=FaceMaterial::nova(gv(l)?,gv(l)?).ok()?;let fim_disponibilidade=get_t(l)?;
+        if pedido.tempo.somar(crate::adam::pcrt::dispersao::DISPONIBILIDADE).ok()?!=fim_disponibilidade{return None;}
+        Some(EmissaoDiscoUstrDependente{pedido,dados:c.dados(pedido.sinal)?,forma,testemunho,fim_disponibilidade})
+    }
+
+    impl<'a> MotorCandidato<'a>{
+        /// S496: composição versionada dos mecanismos já
+        /// testados. Falha fechada em estados de pesquisa ainda
+        /// sem codec, em vez de apagar material/eventos ao salvar.
+        pub(crate) fn checkpoint_motor(&self,cfg:[u8;32],max:usize,max_n:u64)->Option<Vec<u8>>{
+            if self.aproximacao.is_some()||!self.dispersoes_pendentes.is_empty()||!self.spp_curvos_pendentes.is_empty()||
+                !self.pesquisas_curvas.is_empty()||!self.captacoes_iniciais.is_empty()||!self.bases_curvas_intervalares.is_empty()||!self.bases_intervalares.is_empty(){return None;}
+            let mut b=b"V21MOT01".to_vec();b.extend(cfg);t(&mut b,self.instante());
+            for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
+            b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
+            n(&mut b,self.proxima_base);
+            blob(&mut b,&self.agenda.checkpoint(max,max_n,|e|Ok(checkpoint_eventos::codificar(*e))).ok()?,max)?;
+            blob(&mut b,&self.ustrs.checkpoint(cfg,max)?,max)?;blob(&mut b,&self.uints.checkpoint(self.instante(),max)?,max)?;
+            let max_u=usize::try_from(max_n).ok()?;
+            opt(&mut b,self.cpro.as_ref(),|b,p|blob(b,&p.checkpoint(max_u).ok()?,max))?;
+            opt(&mut b,self.regional.as_ref(),|b,(_,p)|blob(b,&p.checkpoint(self.instante(),max)?,max))?;
+            opt(&mut b,self.regional_agendada,|b,x|{t(b,x);Some(())})?;
+            blob(&mut b,&self.sinais.checkpoint(max)?,max)?;
+            opt(&mut b,self.onda_intervalar.as_ref(),|b,x|blob(b,&x.checkpoint(cfg,max,max_n)?,max))?;
+            blob(&mut b,&self.checkpoint_gate_intervalar(max)?,max)?;
+            opt(&mut b,self.brotamento_primeira.as_ref(),|b,x|blob(b,&x.checkpoint(),max))?;
+            opt(&mut b,self.ultimo_intervalar,|b,x|{t(b,x);Some(())})?;
+            n(&mut b,self.ultimo_lote_intervalar.len()as u64);for &x in &self.ultimo_lote_intervalar{put_t(&mut b,x);}
+            n(&mut b,self.refinos_intervalares.len()as u64);for &(x,l,y) in &self.refinos_intervalares{n(&mut b,x.0);put_l(&mut b,l);t(&mut b,y);}
+            n(&mut b,self.registros_estacao.len()as u64);for (&u,r) in &self.registros_estacao{n(&mut b,u);blob(&mut b,&r.checkpoint(max)?,max)?;}
+            n(&mut b,self.registros_intervalares_estacao.len()as u64);for (&u,rs) in &self.registros_intervalares_estacao{
+                n(&mut b,u);n(&mut b,rs.len()as u64);for r in rs{if r.ustr!=u{return None;}v(&mut b,r.centro);codificar_sinal(&mut b,r.sinal);put_m(&mut b,r.marca);put_t(&mut b,r.tempo);if b.len()>max{return None;}}
+            }
+            n(&mut b,self.limites_pendentes.len()as u64);for (&s,&x) in &self.limites_pendentes{codificar_sinal(&mut b,s);t(&mut b,x);}
+            opt(&mut b,self.fontes_sessao_fechada.as_ref(),|b,x|{n(b,x.len()as u64);for &o in x{origem(b,o);}Some(())})?;
+            n(&mut b,self.terminais_pendentes.len()as u64);for &p in &self.terminais_pendentes{term_exato(&mut b,p,&self.sinais)?;}
+            for xs in [&self.terminais_intervalares,&self.terminais_ustr_sem_exposicao]{n(&mut b,xs.len()as u64);for &p in xs{term_dep(&mut b,p);if b.len()>max{return None;}}}
+            for xs in [&self.emissoes_ustr_pendentes,&self.emissoes_ustr_ativas_sem_candidato,&self.emissoes_ustr_expiradas_sem_receptor]{n(&mut b,xs.len()as u64);for p in xs{em(&mut b,p,&self.sinais,max)?;}}
+            n(&mut b,self.terminais_sem_receptor_representacional.len()as u64);for &p in &self.terminais_sem_receptor_representacional{
+                match p{TerminalSemReceptorRepresentacional::Exato(x)=>{b.push(0);term_exato(&mut b,x,&self.sinais)?;},TerminalSemReceptorRepresentacional::Dependente(x)=>{b.push(1);term_dep(&mut b,x);}}
+            }
+            (b.len()<=max).then_some(b)
+        }
+        /// Planos imutáveis e hash são fornecidos da mesma versão
+        /// da execução, não inferidos do checkpoint. Não publicar
+        /// efeitos ao desserializar: construir novo Motor e só
+        /// entregar após todas as partes se validarem.
+        pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
+            perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MOT01"||l.ler(32)?!=cfg{return None;}
+            let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
+            m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
+            m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
+            m.proxima_base=l.u64()?;
+            m.agenda=Agenda::restaurar(gb(&mut l,max)?,max,max_n,|z|checkpoint_eventos::decodificar(z,c.raizes()).ok_or(ErroCheckpointAgenda::Evento)).ok()?;
+            if m.instante()!=agora{return None;}
+            m.ustrs.restaurar_checkpoint(gb(&mut l,max)?,cfg,max,max_n,max_n)?;
+            m.uints=EstadoUintsCandidato::restaurar_checkpoint(gb(&mut l,max)?,agora,max,max_n)?;
+            m.cpro=go(&mut l,|l|EstadoCproCandidato::restaurar(perfis?,gb(l,max)?,usize::try_from(max_n).ok()?).ok())?;
+            m.regional=go(&mut l,|l|Some((plano_regional?,CrescimentoRegionalCandidato::restaurar_checkpoint(gb(l,max)?,agora,c.raizes(),max,max_n,max_caixas)?)))?;
+            m.regional_agendada=go(&mut l,|l|l.instante())?;
+            m.sinais=CatalogoSinais::retomar(gb(&mut l,max)?,max,max_n)?;
+            m.onda_intervalar=go(&mut l,|l|OndaDependenteCandidata::restaurar_checkpoint(gb(l,max)?,cfg,max,max_n,m.ustrs.plano_regional()?))?;
+            m.restaurar_gate_intervalar(gb(&mut l,max)?,c,esc,max,max_n)?;
+            m.brotamento_primeira=go(&mut l,|l|RegistroBrotamentoMaterial::restaurar_checkpoint(gb(l,max)?))?;
+            m.ultimo_intervalar=go(&mut l,|l|l.instante())?;
+            for _ in 0..quant(&mut l,max_n)?{let x=get_t(&mut l)?;let i=m.onda_intervalar.as_ref()?.limites(x).ok()?;if m.ultimo_intervalar.is_none_or(|t|i.maximo>t){return None;}m.ultimo_lote_intervalar.push(x);}
+            for _ in 0..quant(&mut l,max_n)?{let b=BaseTemporal(l.u64()?);let i=get_l(&mut l)?;let t=l.instante()?;if t<i.minimo||t>i.maximo{return None;}m.refinos_intervalares.push((b,i,t));}
+            let p=m.ustrs.plano_regional()?;
+            for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;if !p.existe(u)||m.registros_estacao.insert(u,RegistroPcrtLocal::restaurar_checkpoint(gb(&mut l,max)?,c.raizes(),max,max_n)?).is_some(){return None;}}
+            for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let mut rs=vec![];for _ in 0..quant(&mut l,max_n)?{
+                let centro=gv(&mut l)?;if p.material().snapshot().centro(u)!=Some(centro){return None;}
+                let sinal=l.sinal()?;let marca=get_m(&mut l,c.raizes())?;let tempo=get_t(&mut l)?;let d=m.sinais.dados(sinal)?;let i=m.onda_intervalar.as_ref()?.limites(tempo).ok()?;
+                if (d.id,d.fonte,d.magnitude)!=(marca.id,marca.fonte,marca.magnitude)||i.minimo<marca.chegou.minimo||i.maximo>marca.chegou.maximo{return None;}
+                rs.push(MarcaEstacaoIntervalar{ustr:u,centro,sinal,marca,tempo});
+            }if m.registros_intervalares_estacao.insert(u,rs).is_some(){return None;}}
+            for _ in 0..quant(&mut l,max_n)?{let s=l.sinal()?;m.sinais.dados(s)?;if m.limites_pendentes.insert(s,l.instante()?).is_some(){return None;}}
+            m.fontes_sessao_fechada=go(&mut l,|l|{let mut xs=std::collections::BTreeSet::new();for _ in 0..quant(l,max_n)?{if !xs.insert(gorigem(l,c.raizes())?){return None;}}Some(xs)})?;
+            let okd=|x:&TerminalIntervalarPendente|p.existe(x.fonte.ustr)&&m.sinais.dados(x.sinal).is_some()&&m.onda_intervalar.as_ref().and_then(|o|o.limites(x.tempo).ok()).is_some_and(|i|i.minimo>=x.limites.minimo&&i.maximo<=x.limites.maximo);
+            for _ in 0..quant(&mut l,max_n)?{let x=ge(&mut l,&m.sinais)?;if !p.existe(x.requisicao.fonte.ustr){return None;}m.terminais_pendentes.push(x);}
+            let mut ler_terminais=|l:&mut LeitorSinal<'_>|->Option<Vec<TerminalIntervalarPendente>>{let mut v=vec![];for _ in 0..quant(l,max_n)?{let x=gd(l)?;if !okd(&x){return None;}v.push(x);}Some(v)};
+            m.terminais_intervalares=ler_terminais(&mut l)?;m.terminais_ustr_sem_exposicao=ler_terminais(&mut l)?;
+            let mut ler_em=|l:&mut LeitorSinal<'_>|->Option<Vec<EmissaoDiscoUstrDependente>>{let mut v=vec![];for _ in 0..quant(l,max_n)?{let x=gem(l,&m.sinais,max)?;if !okd(&x.pedido)||p.forma(x.pedido.fonte.ustr).ok()!=Some(x.forma.clone()){return None;}v.push(x);}Some(v)};
+            m.emissoes_ustr_pendentes=ler_em(&mut l)?;m.emissoes_ustr_ativas_sem_candidato=ler_em(&mut l)?;m.emissoes_ustr_expiradas_sem_receptor=ler_em(&mut l)?;
+            for _ in 0..quant(&mut l,max_n)?{let x=match l.u8()?{0=>{let x=ge(&mut l,&m.sinais)?;if !p.existe(x.requisicao.fonte.ustr){return None;}TerminalSemReceptorRepresentacional::Exato(x)},1=>{let x=gd(&mut l)?;if !okd(&x){return None;}TerminalSemReceptorRepresentacional::Dependente(x)},_=>return None};m.terminais_sem_receptor_representacional.push(x);}
+            if !l.fim(){return None;}
+            if let Some(b)=&m.brotamento_primeira{let t=b.primeira()?;if !m.ultimo_lote_intervalar.contains(&t){return None;}m.onda_intervalar.as_ref()?.limites(t).ok()?;}
+            if m.checkpoint_motor(cfg,max,max_n)?.as_slice()!=d{return None;}Some(m)
+        }
+    }
+    #[test]
+    fn s496_checkpoint_motor_composto(){
+        if std::env::var_os("V21_CHECKPOINT_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::RegraTempo,cpro_estado_candidato::IncidenciaCpro};
+        let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();
+        let c=super::super::ril_configuracao::carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap(),RegraTempo::TetoGeometricoDiretoFs);let u=240057;
+        let cfg=[0x96;32];let max=16<<20;let max_n=10000;let produzir=std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir";
+        let t=Instante::de_femtossegundos;let inicio=t(28811347604313378784);let grupo=t(inicio.femtossegundos()+1);
+        let mut m=if produzir{
+            let mut m=MotorCandidato::novo(ProcessadorUstrCandidato::novo_regional(p),EstadoUintsCandidato::novo_regional()).unwrap();
+            m.configurar_gate_liberacao_ril(&c,&esc).unwrap();m.entrada_instrumental_usada=true;
+            for (ponto,e,fonte,chegada) in [(0,13,28800165869862637861,inicio),(0,14,28800166186404492297,grupo),(0,15,28800170842256579096,grupo),(1,14,28800170927822967480,grupo)]{
+                let s=m.sinais.registrar_incidencia(ponto as u64+500,0,IncidenciaCpro{origem:OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:7,ponto},ordinal:e,fonte:t(fonte),magnitude:1},RegiaoFuncional(1)).unwrap();m.agenda.agendar(chegada,EventoMotor::Ustr(EventoUstr::ChegadaEstacao{ustr:u,s})).unwrap();
+            }assert_eq!(m.proximo().unwrap().unwrap().instante,inicio);
+            let b=m.checkpoint_motor(cfg,max,max_n).unwrap();std::fs::write(dir.join("agenda.bin"),&b).unwrap();m
+        }else{let b=std::fs::read(dir.join("agenda.bin")).unwrap();MotorCandidato::restaurar_motor(&b,cfg,ProcessadorUstrCandidato::novo_regional(p),&c,&esc,None,None,max,max_n,100000).unwrap()};
+        let mut trace=String::new();for _ in 0..3{let l=m.proximo().unwrap().unwrap();trace.push_str(&format!("{:?} {:?} {:?} {:?}\n",l.instante,l.ustr,l.marcas_estacoes,l.terminais_pendentes));}
+        assert_eq!(m.uints.quantidade(),0);assert!(!m.terminais_pendentes.is_empty());let mut x=trace.into_bytes();x.extend(m.checkpoint_motor(cfg,max,max_n).unwrap());
+        if produzir{std::fs::write(dir.join("continuo.bin"),x).unwrap();println!("S496 referência composta com próximo lote e terminais");}
+        else{assert_eq!(x,std::fs::read(dir.join("continuo.bin")).unwrap());println!("S496 retomada composta: efeitos e bytes posteriores idênticos");}
     }
 }
