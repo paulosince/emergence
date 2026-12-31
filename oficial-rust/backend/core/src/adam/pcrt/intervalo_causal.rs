@@ -289,6 +289,51 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
     Ok(GruposCorrelacionados::Provados(agrupar_ativos(ativas,borda)))
 }
 
+/// S370: registro de uma elegibilidade RIL provada mesmo que
+/// algum quantum de chegada ainda seja desconhecido. Não é
+/// MarcaLocal exata, não é resposta SPI, não é uma Uint.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct GrupoRilDependente{
+    pub ids:Vec<IdentidadeMarca>,
+    pub relacoes:Vec<(IdentidadeMarca,IdentidadeMarca)>,
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct RegistroRilDependente{
+    pub local:super::grupos_locais::Localidade,
+    pub celula:super::super::sdom::ril_campo::CelulaRil,
+    pub observado:TempoDependente,
+    pub limites_observado:IntervaloInstante,
+    pub marcas_ativas:Vec<(MarcaIntervalar,TempoDependente)>,
+    pub grupos:Vec<GrupoRilDependente>,
+}
+/// A região vem do centro material da localidade. Preservar
+/// TODO o conjunto de marcas ativas (inclusive predecessores
+/// em outros grupos); as relações são apenas parte do grupo.
+pub fn certificar_registro_ril_dependente<F,G>(
+    local:super::grupos_locais::Localidade,marcas:&[(MarcaIntervalar,TempoDependente)],agora:TempoDependente,borda:BordaJanelaFonte,
+    campo:&super::super::sdom::ril_campo::CampoRilCandidato,esc:&super::super::sdom::ril_campo::EscalasRil,
+    ordem:F,limites:G
+)->Result<Option<RegistroRilDependente>,ErroIntervalo>
+where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,G:Fn(TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+    use super::grupos_locais::Localidade;
+    let centro=match local{Localidade::SomaUstr{voxel,..}=>voxel,_=>return Err(ErroIntervalo::Identidade)};
+    let Some(celula)=campo.localizar(centro).map_err(|_|ErroIntervalo::Causalidade)?else{return Ok(None);};
+    let g=match provar_grupos_correlacionados(marcas,agora,borda,&ordem,&limites)?{
+        GruposCorrelacionados::Provados(g)=>g,GruposCorrelacionados::Refinar{..}=>return Ok(None)
+    };
+    let bruto=marcas.iter().map(|x|x.0).collect::<Vec<_>>();
+    let relacoes=projetar_grupos_de_fontes(&bruto,&g,celula,esc)?;
+    if !relacoes.iter().any(|x|!x.is_empty()){return Ok(None);}
+    let ids=g.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>();
+    let mut ativas=vec![];
+    for &(mut m,t) in marcas{
+        if ids.contains(&m.id){m.chegou=limites(t)?;ativas.push((m,t));}
+    }
+    ativas.sort_by_key(|x|x.0.id);
+    let grupos=g.into_iter().zip(relacoes).map(|(ids,relacoes)|GrupoRilDependente{ids,relacoes}).collect();
+    Ok(Some(RegistroRilDependente{local,celula,observado:agora,limites_observado:limites(agora)?,marcas_ativas:ativas,grupos}))
+}
+
 /// S353: desvelar marcas exatas somente quando o grupo correlacionado
 /// já é invariante e TODAS as chegadas vigentes (inclusive a
 /// observação) foram resolvidas. Não selecionar extremos nem
@@ -357,6 +402,38 @@ mod tests{
         assert_eq!(a.limites(tempo(y)).unwrap().minimo,t(109));
         assert!(a.correlacionar(x,z,d(11)).is_err());
         println!("S357 alias provado: todos IDs mantidos, refino no descendente estreitou as três bases");
+    }
+    /// S370 usa a própria geometria da carta para obter um centro
+    /// de célula de relação de fontes. Enumera realizações exatas
+    /// de dois relógios, verifica o mesmo grupo e relações.
+    #[test]
+    fn s370_registro_ril_dependente_contra_realizacoes_exatas(){
+        use crate::adam::{transducao::transdutor_candidato::{UtrdAuditiva,OrigemTransdutiva},sdom::{ril_configuracao::carregar_fixture,ril_campo::{EscalasRil,RegiaoRelacional}}};
+        let c=carregar_fixture();let campo=c.campo(UtrdAuditiva::Esquerda);
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
+        let a=OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:7,ponto:0};let b=OrigemTransdutiva{ponto:1,..a};
+        let RegiaoRelacional::Ril(cel)=esc.projetar_fontes(a,b,Some(d(500_000_000_000)),Some(100_000_000_000))else{panic!("fonte fora");};
+        let caixa=campo.caixa_celula(cel).unwrap().unwrap();let p=caixa.min();let q=caixa.max();
+        let centro=Voxel::novo((p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2);assert_eq!(campo.localizar(centro).unwrap(),Some(cel));
+        let loc=Localidade::SomaUstr{id:7,voxel:centro};
+        let mut ag=AgendaDependente::<u8>::nova();let x=BaseTemporal(0);let y=BaseTemporal(1);
+        ag.base(x,IntervaloInstante::novo(t(2_000_000_000_000),t(2_000_000_000_003)).unwrap()).unwrap();
+        ag.base(y,IntervaloInstante::novo(t(2_000_000_000_010),t(2_000_000_000_013)).unwrap()).unwrap();
+        let tp=|b,z|TempoDependente{base:b,atraso:d(z)};
+        let mk=|o,e,f,z| (MarcaIntervalar{id:IdentidadeMarca{origem:OrigemPcrt::Utrd(o),ramo:0,emissao:e},fonte:t(f),magnitude:1,chegou:ag.limites(z).unwrap()},z);
+        let ms=vec![mk(a,0,0,tp(x,0)),mk(a,1,500_000_000_000,tp(x,1)),mk(b,0,600_000_000_000,tp(y,0))];
+        let obs=tp(y,0);
+        let r=certificar_registro_ril_dependente(loc,&ms,obs,BordaJanelaFonte::AteLimite,campo,&esc,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap().unwrap();
+        assert_eq!(r.marcas_ativas.len(),3);assert_eq!(r.grupos.len(),1);assert_eq!(r.grupos[0].relacoes,vec![(ms[1].0.id,ms[2].0.id)]);
+        for xx in 2_000_000_000_000..=2_000_000_000_003{for yy in 2_000_000_000_010..=2_000_000_000_013{
+            let mut ex=AgendaDependente::<u8>::nova();ex.base(x,IntervaloInstante::novo(t(xx),t(xx)).unwrap()).unwrap();ex.base(y,IntervaloInstante::novo(t(yy),t(yy)).unwrap()).unwrap();
+            let(g,agora,_)=desvelar_registro_local(loc,&ms,obs,BordaJanelaFonte::AteLimite,|a,b|ex.ordem(a,b),|t|ex.limites(t)).unwrap().unwrap();
+            let gs=super::super::ril_marcas_locais::projetar_grupos_locais(&g,agora,BordaJanelaFonte::AteLimite,campo,&esc).unwrap();
+            assert_eq!(gs[0].relacoes_compativeis.iter().map(|&(i,j)|(gs[0].medidas[i].id,gs[0].medidas[j].id)).collect::<Vec<_>>(),r.grupos[0].relacoes);
+        }}
+        println!("S370 16 realizações exatas preservam o grupo e as relações do registro dependente");
     }
     #[test]
     fn s353_desvelamento_exato_do_grupo_nao_escolhe_extremos(){

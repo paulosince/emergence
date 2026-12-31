@@ -2408,6 +2408,16 @@ mod tests{
         }
         let GruposCorrelacionados::Provados(gs)=provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap()else{panic!("grupo deixou de ser provado");};
         println!("S369 PRIMEIRA ELEGIBILIDADE INVARIANTE DO PREFIXO ESTÁTICO: Ustr={u} centro={centro:?} célula={cel:?} tempo={t:?} limites={li:?} relações={g:?} grupo={gs:?}");
+        let campo=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().find_map(|&lado|{
+            let campo=c.campo(lado);(campo.localizar(centro).unwrap()==Some(cel)).then_some(campo)
+        }).unwrap();
+        let registro=crate::adam::pcrt::intervalo_causal::certificar_registro_ril_dependente(
+            crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:u,voxel:centro},&ms,t,BordaJanelaFonte::AteLimite,campo,esc,
+            |a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap().unwrap();
+        assert_eq!(registro.grupos.iter().map(|x|x.relacoes.clone()).collect::<Vec<_>>(),g);
+        assert_eq!(registro.grupos.iter().map(|x|x.ids.clone()).collect::<Vec<_>>(),gs);
+        assert_eq!(registro.limites_observado,li);
+        println!("S370 registro de elegibilidade dependente conservado: {} marcas completas, {} grupos, nenhuma chegada exata criada",registro.marcas_ativas.len(),registro.grupos.len());
         for &(m,a) in &ms{if gs.iter().flatten().any(|&id|id==m.id){println!("S369 marca constitutiva {:?} tempo={:?}",m,a);}}
         // Inventário simbólico dos pedidos de terminal que podem
         // anteceder ou coincidir com a primeira elegibilidade.
