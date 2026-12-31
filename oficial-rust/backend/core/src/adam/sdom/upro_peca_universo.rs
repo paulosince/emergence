@@ -221,6 +221,24 @@ pub fn primeiro_conflito(a:&PecaUniverso,b:&PecaUniverso,fim:Instante,max:u64)->
         }
         Ok(GuardaCurva::Indeterminada)
     };
+    primeiro_conflito_por_prova(inicio,fim,prova)
+}
+/// S345: mesma busca em peças com histórico e duração parcial.
+pub fn primeiro_conflito_fracionario(a:&PecaFracionaria,b:&PecaFracionaria,fim:Instante,max:u64)->Result<ConflitoTemporal,ErroPeca>{
+    let inicio=a.inicio()?.max(b.inicio()?);
+    if fim<inicio{return Ok(ConflitoTemporal::LivreAte(fim));}
+    let prova=|t:Instante|->Result<GuardaCurva,ErroPeca>{
+        for bits in [96,192,384]{
+            let x=contra_fracionaria(a,b,t,bits,max)?.0;let y=contra_fracionaria(b,a,t,bits,max)?.0;
+            if matches!(x,GuardaCurva::Colisao{..}){return Ok(x);}
+            if matches!(y,GuardaCurva::Colisao{..}){return Ok(y);}
+            if x==GuardaCurva::Livre&&y==GuardaCurva::Livre{return Ok(GuardaCurva::Livre);}
+        }Ok(GuardaCurva::Indeterminada)
+    };
+    primeiro_conflito_por_prova(inicio,fim,prova)
+}
+fn primeiro_conflito_por_prova<F>(inicio:Instante,fim:Instante,prova:F)->Result<ConflitoTemporal,ErroPeca>
+where F:Fn(Instante)->Result<GuardaCurva,ErroPeca>{
     let mut w=match prova(fim)?{
         GuardaCurva::Livre=>return Ok(ConflitoTemporal::LivreAte(fim)),
         GuardaCurva::Indeterminada=>return Ok(ConflitoTemporal::Refinar{inicio,fim}),
@@ -246,6 +264,28 @@ pub fn primeiro_conflito(a:&PecaUniverso,b:&PecaUniverso,fim:Instante,max:u64)->
         GuardaCurva::Indeterminada=>Ok(ConflitoTemporal::Refinar{inicio:primeiro,fim:primeiro}),
         _=>{let _=w;Err(ErroPeca::Geometria)}
     }
+}
+/// S345: testemunho local de substituição de um par concorrente.
+/// Somente uma peça anterior possui matéria até agora, outra é
+/// proposta ainda não iniciada. Nenhuma mutação nem aprovação
+/// contra terceiros/Ustr nesta etapa. Ambas novas decisões
+/// precisam manter identidade, junção e prefixos, sem retroação.
+#[derive(Clone,Debug)]
+pub struct ReavaliacaoFracionaria{pub prefixo:PecaFracionaria,pub a:PecaFracionaria,pub b:PecaFracionaria,pub conflito_anterior:Instante}
+pub fn certificar_reavaliacao_fracionaria(a:&PecaFracionaria,b:&PecaFracionaria,agora:Instante,na:PecaFracionaria,nb:PecaFracionaria,max:u64)->Result<Option<ReavaliacaoFracionaria>,ErroPeca>{
+    if a.upro==b.upro||a.inicio()?>=agora||a.fim()?<=agora||b.inicio()?!=agora{return Err(ErroPeca::Tempo);}
+    let max_fim=a.fim()?.max(b.fim()?);
+    let ConflitoTemporal::Colisao{primeiro,..}=primeiro_conflito_fracionario(a,b,max_fim,max)?else{return Ok(None);};
+    if primeiro<=agora{return Ok(None);}
+    let prefixo=a.interromper(agora)?;
+    if na.upro!=a.upro||na.ramo!=a.ramo||na.id==a.id||na.epoca!=a.epoca||nb.upro!=b.upro||nb.ramo!=b.ramo||nb.epoca!=b.epoca||
+       na.id==nb.id||nb.id==a.id||na.inicio()?!=agora||nb.inicio()?!=agora||*na.prefixo()!=prefixo.trajeto_ao_fim()?||nb.prefixo()!=b.prefixo(){return Err(ErroPeca::Geometria);}
+    let fim=na.fim()?.max(nb.fim()?);
+    if contra_fracionaria(&na,&prefixo,fim,192,max)?.0!=GuardaCurva::Livre||
+       contra_fracionaria(&nb,&prefixo,fim,192,max)?.0!=GuardaCurva::Livre||
+       contra_fracionaria(&prefixo,&nb,fim,192,max)?.0!=GuardaCurva::Livre{return Ok(None);}
+    if !matches!(primeiro_conflito_fracionario(&na,&nb,fim,max)?,ConflitoTemporal::LivreAte(t) if t==fim){return Ok(None);}
+    Ok(Some(ReavaliacaoFracionaria{prefixo,a:na,b:nb,conflito_anterior:primeiro}))
 }
 /// S339: não confundir o prefixo já materializado no instante
 /// da nova proposta com a matéria que outra ponta ainda poderá
@@ -325,6 +365,29 @@ mod tests{
         assert_eq!(p.material_novo(voxel).unwrap(),MateriaArco::Dentro);assert_eq!(q.material_novo(voxel).unwrap(),MateriaArco::Dentro);
         let d=primeiro_conflito(&b,&a,f,100000).unwrap();assert!(matches!(d,ConflitoTemporal::Colisao{primeiro,..} if primeiro==f));
         println!("S322 conflito simultâneo {} fs, anterior livre, os dois IDs reavaliam; voxel {:?}",primeiro.femtossegundos(),voxel);
+    }
+    #[test]
+    fn s345_ambos_reavaliam_conflito_assincrono_preservando_prefixo(){
+        use super::super::{upro_arco_certificado::AnguloAnalitico,upro_crescimento_tempo::FS_PM_BASAL};
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let v=Voxel::novo;
+        let qa=QuadroCurvo::de_eixos([[1,0,0],[0,-1,0],[0,0,1]]).unwrap();
+        let qb=QuadroCurvo::de_eixos([[-1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let t=Instante::de_femtossegundos(100);let agora=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+        let zero=AnguloAnalitico::grade(0);let um=AnguloAnalitico::grade(1);
+        let a=PecaFracionaria::nova(1,10,0,t,TrajetoFracionario::novo(v(0,0,0),esc,e),PassoAngular{quadro:qa.clone(),inicio:zero.clone(),fim:zero.clone(),fs:FS_PM_BASAL}).unwrap();
+        let b=PecaFracionaria::nova(2,11,0,agora,TrajetoFracionario::novo(v(2,800000,0),esc,e),PassoAngular{quadro:qb.clone(),inicio:zero.clone(),fim:zero.clone(),fs:FS_PM_BASAL}).unwrap();
+        let f=b.fim().unwrap();
+        let ConflitoTemporal::Colisao{primeiro,voxel}=primeiro_conflito_fracionario(&a,&b,f,100000).unwrap()else{panic!("esperava interpenetração");};
+        assert!(primeiro>agora);
+        assert_eq!(primeiro_conflito_fracionario(&a,&b,Instante::de_femtossegundos(primeiro.femtossegundos()-1),100000).unwrap(),ConflitoTemporal::LivreAte(Instante::de_femtossegundos(primeiro.femtossegundos()-1)));
+        let clip=a.interromper(agora).unwrap();
+        let na=PecaFracionaria::nova(3,10,0,t,clip.trajeto_ao_fim().unwrap(),PassoAngular{quadro:qa,inicio:zero.clone(),fim:um.clone(),fs:FS_PM_BASAL}).unwrap();
+        let nb=PecaFracionaria::nova(4,11,0,agora,b.prefixo().clone(),PassoAngular{quadro:qb,inicio:zero,fim:um,fs:FS_PM_BASAL}).unwrap();
+        let r=certificar_reavaliacao_fracionaria(&a,&b,agora,na,nb,100000).unwrap().expect("ambas substitutas fisicamente livres");
+        assert_eq!(r.conflito_anterior,primeiro);assert_eq!(r.prefixo.fim().unwrap(),agora);assert_eq!(r.a.inicio().unwrap(),agora);assert_eq!(r.b.inicio().unwrap(),agora);
+        assert_eq!(r.prefixo.certificar(f,192).unwrap().unwrap().material_novo(v(1,0,0)).unwrap(),MateriaArco::Fora);
+        assert_eq!(r.a.prefixo().comprimento_pm(),rug::Rational::from((1,2)));
+        println!("S345 concorrência futura no voxel {:?} {:?}, ambas reavaliaram em {:?}; meia peça anterior retida, dois arcos substitutos certificados sem prioridade",voxel,primeiro,agora);
     }
     #[test]
     fn s344_peca_fracionaria_preserva_corpo_e_juncao_fisica(){
