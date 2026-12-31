@@ -192,6 +192,17 @@ impl<E:Copy+Eq> AgendaDependente<E>{
         let t=self.normalizar(t)?;
         self.bases.get(&t.base).ok_or(ErroIntervalo::Identidade)?.somar(t.atraso)
     }
+    /// S477: delta assinado b−a, sem escolher instantes.
+    /// Se os dois relógios compartilham base (incluindo alias),
+    /// as diferenças de atraso são exatas mesmo em intervalo largo.
+    pub(crate) fn diferenca_limites(&self,a:TempoDependente,b:TempoDependente)->Result<(i128,i128),ErroIntervalo>{
+        let(la,lb)=(self.limites(a)?,self.limites(b)?);let(a,b)=(self.normalizar(a)?,self.normalizar(b)?);
+        let sub=|x:u128,y:u128|->Result<i128,ErroIntervalo>{
+            let d=i128::try_from(x.abs_diff(y)).map_err(|_|ErroIntervalo::Capacidade)?;Ok(if x<y{-d}else{d})
+        };
+        if a.base==b.base{let d=sub(b.atraso.femtossegundos(),a.atraso.femtossegundos())?;return Ok((d,d));}
+        Ok((sub(lb.minimo.femtossegundos(),la.maximo.femtossegundos())?,sub(lb.maximo.femtossegundos(),la.minimo.femtossegundos())?))
+    }
     pub fn ordem(&self,a:TempoDependente,b:TempoDependente)->Result<OrdemProvada,ErroIntervalo>{
         let (la,lb)=(self.limites(a)?,self.limites(b)?);
         let(a,b)=(self.normalizar(a)?,self.normalizar(b)?);

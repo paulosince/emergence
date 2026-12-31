@@ -851,6 +851,40 @@ impl BrotoRetiradaSuperficial{
     }
 }
 
+
+/// S477: registro geométrico/temporal candidato sem converter
+/// o instante dependente de nascimento em ponto arbitrário.
+/// Todas as células da filha só crescem; todas as células
+/// retiradas da mãe só diminuem na fase do broto. Se as duas
+/// extremidades do limite temporal dão mesma propriedade, a
+/// propriedade é invariante. Caso contrário, refinar as bases
+/// ANTES de qualquer interação com a matéria.
+pub(super) struct BrotoDependenteCandidato{
+    forma:BrotoRetiradaSuperficial,
+    camadas:u128,
+    inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
+}
+impl BrotoDependenteCandidato{
+    fn novo(forma:BrotoRetiradaSuperficial,inicio:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Self>{
+        let r=RelogioBrotoCandidato::novo(crate::Instante::ZERO,forma.centro,forma.raiz,forma.rs as u64)?;
+        Some(Self{forma,camadas:r.camadas,inicio})
+    }
+    fn passo(&self,e:i128)->Option<u128>{
+        if e<0{return None;}
+        let dt=super::parametros::UINT_FORMACAO_BROTO.femtossegundos();
+        ((e as u128).min(dt).checked_mul(self.camadas)?/dt).checked_sub(1)
+    }
+    pub(super) fn propriedade_em<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        agora:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel)
+        ->Result<Option<PropriedadeSemente>,crate::adam::pcrt::intervalo_causal::ErroIntervalo>{
+        let(l,h)=a.diferenca_limites(self.inicio,agora)?;
+        let x=self.forma.propriedade(p,self.passo(l));let y=self.forma.propriedade(p,self.passo(h));Ok((x==y).then_some(x))
+    }
+    pub(super) fn fim(&self)->Result<crate::adam::pcrt::intervalo_causal::TempoDependente,crate::adam::pcrt::intervalo_causal::ErroIntervalo>{
+        self.inicio.somar(super::parametros::UINT_FORMACAO_BROTO)
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -927,6 +961,34 @@ mod tests{
     }
 
 
+    #[test]
+    fn s477_materia_broto_relogio_dependente(){
+        use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+        let o=Voxel::novo(0,0,0);let dt=crate::Duracao::de_femtossegundos;
+        let t=crate::Instante::de_femtossegundos;
+        let td=|b,a|TempoDependente{base:BaseTemporal(b),atraso:dt(a)};
+        let r=Voxel::novo(9,0,0);let f=Voxel::novo(8,0,0);
+        let forma=BrotoRetiradaSuperficial::nova(o,8,Voxel::novo(10,0,0),1,r,f,Voxel::novo(-7,0,0),0).unwrap();
+        let b=BrotoDependenteCandidato::novo(forma,td(0,0)).unwrap();
+        let mut a=AgendaDependente::<u64>::nova();let hi=1_000_000_000_000_000_000u128;
+        a.base(BaseTemporal(0),IntervaloInstante::novo(t(10),t(hi)).unwrap()).unwrap();
+        let fim=b.fim().unwrap();
+        let q=super::super::parametros::UINT_FORMACAO_BROTO.femtossegundos();
+        assert_eq!(a.diferenca_limites(td(0,0),fim).unwrap(),(q as i128,q as i128));
+        let first=(q+b.camadas-1)/b.camadas;
+        let deb=Voxel::novo(-8,0,0);
+        for (k,pa,pd) in [(first-1,PropriedadeSemente::Exterior,PropriedadeSemente::Materna),(first,PropriedadeSemente::Semente,PropriedadeSemente::Exterior)]{
+            assert_eq!(b.propriedade_em(&a,td(0,k),r).unwrap(),Some(pa));assert_eq!(b.propriedade_em(&a,td(0,k),deb).unwrap(),Some(pd));
+        }
+        a.base(BaseTemporal(1),IntervaloInstante::novo(t(first+9),t(hi+first+1)).unwrap()).unwrap();
+        assert_eq!(b.propriedade_em(&a,td(1,0),r).unwrap(),None);
+        assert_eq!(b.propriedade_em(&a,td(1,0),deb).unwrap(),None);
+        assert_eq!(b.propriedade_em(&a,td(1,0),o).unwrap(),Some(PropriedadeSemente::Materna));
+        assert!(a.correlacionar(BaseTemporal(0),BaseTemporal(1),dt(first)).unwrap());
+        assert_eq!(b.propriedade_em(&a,td(1,0),r).unwrap(),Some(PropriedadeSemente::Semente));
+        assert_eq!(b.propriedade_em(&a,td(1,0),deb).unwrap(),Some(PropriedadeSemente::Exterior));
+        println!("S477 propriedade dependente: simultaneidade pela base e face; refino quando camada pode mudar, sem publicar matéria");
+    }
     #[test]
     fn s473_retirada_surface_conserva_conexao(){
         use std::collections::{BTreeSet,VecDeque};
