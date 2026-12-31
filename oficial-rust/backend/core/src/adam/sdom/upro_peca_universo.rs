@@ -659,3 +659,96 @@ mod tests{
         }
     }
 }
+
+/// S483: peças preservam o trajeto original e o corte em fs,
+/// nunca repõem a parte planejada que não se formou. Não
+/// serializar uma caixa/pose aproximada como matéria.
+fn put_peca(b:&mut Vec<u8>,p:&[u8],max:usize)->Option<()>{
+    if b.len().checked_add(8)?.checked_add(p.len())?>max{return None;}b.extend((p.len()as u64).to_le_bytes());b.extend(p);Some(())
+}
+fn get_peca(l:&mut super::ustr_encaminhamento::LeitorSinal<'_>)->Option<Vec<u8>>{let n=usize::try_from(l.u64()?).ok()?;Some(l.ler(n)?.to_vec())}
+fn id_peca(b:&mut Vec<u8>,(id,u,r,t):(u64,u64,u64,Instante)){for x in [id,u,r]{b.extend(x.to_le_bytes());}b.extend(t.femtossegundos().to_le_bytes());}
+impl PecaUniverso{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=b"V21PEC01".to_vec();id_peca(&mut b,self.identidade());
+        let full=self.trajeto_ao_fim().ok()?;let p=full.passos().last()?;
+        put_peca(&mut b,&self.prefixo().checkpoint(max)?,max)?;
+        put_peca(&mut b,&super::upro_pose_curva::cod_passo_pose(p)?,max)?;
+        Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
+        if d.len()>max{return None;}let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);if l.ler(8)?!=b"V21PEC01"{return None;}
+        let(id,u,r,t)=(l.u64()?,l.u64()?,l.u64()?,l.instante()?);
+        let pref=TrajetoAnalitico::restaurar_checkpoint(&get_peca(&mut l)?,max,max_n)?;
+        let passo=super::upro_pose_curva::dec_passo_pose(&get_peca(&mut l)?)?;
+        if !l.fim(){return None;}Self::nova(id,u,r,t,pref,passo).ok()
+    }
+}
+impl PecaInterrompida{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=b"V21PCI01".to_vec();b.extend(self.ate.femtossegundos().to_le_bytes());put_peca(&mut b,&self.original.checkpoint(max)?,max)?;Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
+        if d.len()>max{return None;}let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);if l.ler(8)?!=b"V21PCI01"{return None;}
+        let ate=l.instante()?;let p=PecaUniverso::restaurar_checkpoint(&get_peca(&mut l)?,max,max_n)?;
+        if !l.fim(){return None;}Self::nova(p,ate).ok()
+    }
+}
+impl PecaFracionaria{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=b"V21PCF01".to_vec();id_peca(&mut b,self.identidade());b.extend(self.limite_fs.to_le_bytes());
+        put_peca(&mut b,&self.prefixo.checkpoint(max)?,max)?;
+        put_peca(&mut b,&super::upro_pose_curva::cod_passo_angular(&self.passo)?,max)?;Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
+        if d.len()>max{return None;}let mut l=super::ustr_encaminhamento::LeitorSinal::novo(d);if l.ler(8)?!=b"V21PCF01"{return None;}
+        let(id,u,r,t)=(l.u64()?,l.u64()?,l.u64()?,l.instante()?);
+        let limite=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
+        let pref=TrajetoFracionario::restaurar_checkpoint(&get_peca(&mut l)?,max,max_n)?;
+        let passo=super::upro_pose_curva::dec_passo_angular(&get_peca(&mut l)?,pref.escala(),max_n)?;
+        if !l.fim()||limite>passo.fs{return None;}
+        let p=Self::nova(id,u,r,t,pref,passo).ok()?;let fim=p.inicio().ok()?.somar(crate::Duracao::de_femtossegundos(limite))?;
+        p.interromper(fim).ok()
+    }
+}
+#[cfg(test)]
+mod checkpoint_peca{
+    use super::*;
+    use super::super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura,upro_crescimento_tempo::FS_PM_BASAL};
+    const L:usize=1<<20;
+    fn preparar()->(PecaUniverso,PecaInterrompida,PecaFracionaria){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();let ep=Instante::de_femtossegundos(1u128<<70);
+        let t=TrajetoAnalitico::novo(Voxel::novo(-10,20,30),esc,e);
+        let a=PecaUniverso::nova(2,1,0,ep,t,PassoPose{quadro:q.clone(),k0:0,k1:0,pm:20}).unwrap();
+        let b=PecaUniverso::nova(3,1,0,ep,a.trajeto_ao_fim().unwrap(),PassoPose{quadro:q,k0:0,k1:1,pm:1}).unwrap();
+        let cut=b.inicio().unwrap().somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/3)).unwrap();
+        let f=PecaFracionaria::de_inteira(&b).unwrap().interromper(cut).unwrap();let i=PecaInterrompida::nova(b,cut).unwrap();(a,i,f)
+    }
+    fn continuar(a:PecaUniverso,i:PecaInterrompida,f:PecaFracionaria)->Vec<u8>{
+        assert_eq!(i.fim(),f.fim().unwrap());
+        let mut b=vec![];
+        for t in [a.inicio().unwrap(),a.fim().unwrap(),i.inicio().unwrap(),i.fim(),i.fim().somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap()]{
+            for bits in [96,192]{
+                for p in [a.certificar(t,bits).unwrap(),i.certificar(t,bits).unwrap(),f.certificar(t,bits).unwrap()]{
+                    if let Some(p)=p{b.push(1);let(l,h)=p.limites();for v in [l,h]{for x in [v.x,v.y,v.z]{b.extend(x.to_le_bytes());}}
+                    }else{b.push(0);}
+                }
+            }
+        }
+        b.extend(a.checkpoint(L).unwrap());b.extend(i.checkpoint(L).unwrap());b.extend(f.checkpoint(L).unwrap());b
+    }
+    #[test]
+    fn s483_checkpoint_peca(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        let da=|x:&[u8]|PecaUniverso::restaurar_checkpoint(x,L,100);
+        let di=|x:&[u8]|PecaInterrompida::restaurar_checkpoint(x,L,100);
+        let df=|x:&[u8]|PecaFracionaria::restaurar_checkpoint(x,L,100);
+        if modo=="retomar"{let p=pasta.unwrap();let a=da(&std::fs::read(p.join("agenda.bin")).unwrap()).unwrap();let i=di(&std::fs::read(p.join("interrompida.bin")).unwrap()).unwrap();let f=df(&std::fs::read(p.join("fracao.bin")).unwrap()).unwrap();
+            assert_eq!(continuar(a,i,f),std::fs::read(p.join("continuo.bin")).unwrap());println!("S483 peças retomadas, cortes materiais e poses preservados");return;}
+        let(a,i,f)=preparar();let x=a.checkpoint(L).unwrap();let y=i.checkpoint(L).unwrap();let z=f.checkpoint(L).unwrap();
+        for j in 0..x.len(){assert!(da(&x[..j]).is_none());}for j in 0..y.len(){assert!(di(&y[..j]).is_none());}for j in 0..z.len(){assert!(df(&z[..j]).is_none());}
+        let e=continuar(a,i,f);assert_eq!(continuar(da(&x).unwrap(),di(&y).unwrap(),df(&z).unwrap()),e);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),x).unwrap();std::fs::write(p.join("interrompida.bin"),y).unwrap();std::fs::write(p.join("fracao.bin"),z).unwrap();std::fs::write(p.join("continuo.bin"),e).unwrap();}
+        println!("S483 reta, arco interrompido e peça fracionária preservam expressão e limite realizado");
+    }
+}

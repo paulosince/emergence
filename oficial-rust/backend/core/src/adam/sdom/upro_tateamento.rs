@@ -128,3 +128,39 @@ mod tests{
         println!("S299 {} tangentes unitárias racionais, sem retrocesso, escala candidata derivada da seção",n);
     }
 }
+
+/// S484: um corte pode ocorrer com sonda aguardando confirmação.
+/// Não escolher outro lado nem confirmar uma proposta ao retomar.
+impl Tateador{
+    pub(crate) fn checkpoint(&self)->Vec<u8>{
+        let mut b=b"V21TAT01".to_vec();b.extend(self.escala.max().to_le_bytes());b.extend(self.grau.to_le_bytes());
+        let opt=|b:&mut Vec<u8>,x:Option<u64>|match x{None=>b.push(0),Some(v)=>{b.push(1);b.extend(v.to_le_bytes());}};
+        opt(&mut b,self.lado);
+        match self.pendente{None=>b.push(0),Some(s)=>{b.push(1);b.extend(s.grau.to_le_bytes());opt(&mut b,s.lado);}}
+        b
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8])->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21TAT01"{return None;}
+        let escala=EscalaAngular::nova(l.u64()?).ok()?;let grau=l.u64()?;
+        let opt=|l:&mut LeitorSinal<'_>|->Option<Option<u64>>{match l.u8()?{0=>Some(None),1=>Some(Some(l.u64()?)),_=>None}};
+        let lado=opt(&mut l)?;let pendente=match l.u8()?{0=>None,1=>Some(Sonda{grau:l.u64()?,lado:opt(&mut l)?}),_=>return None};
+        if grau>escala.max()||grau>0&&lado.is_none()||!l.fim(){return None;}
+        if let Some(s)=pendente{if s.grau>escala.max()||s.grau<grau.saturating_sub(1)||s.grau==0&&s.lado.is_some()||s.grau>0&&(s.lado.is_none()||s.lado!=lado){return None;}}
+        Some(Self{escala,lado,grau,pendente})
+    }
+}
+#[cfg(test)]
+mod checkpoint_tateamento{
+    use super::*;
+    #[test]
+    fn s484_checkpoint_tateador(){
+        let mut a=Tateador::novo(EscalaAngular::nova(20).unwrap());
+        let ResultadoSonda::Proposta(p)=a.propor(||17,|s|if s.grau>=3{Permissao::Livre}else{Permissao::Impedida}).unwrap()else{panic!()};
+        a.confirmar_avanco(p).unwrap();
+        let ResultadoSonda::Proposta(p)=a.propor(||panic!("lado único"),|s|if s.grau>=4{Permissao::Livre}else{Permissao::Impedida}).unwrap()else{panic!()};
+        let d=a.checkpoint();let mut b=Tateador::restaurar_checkpoint(&d).unwrap();assert_eq!(a,b);for n in 0..d.len(){assert!(Tateador::restaurar_checkpoint(&d[..n]).is_none());}
+        for t in [&mut a,&mut b]{t.confirmar_avanco(p).unwrap();let ResultadoSonda::Proposta(s)=t.propor(||panic!("não redesenhar sorteio"),|_|Permissao::Livre).unwrap()else{panic!()};assert_eq!(s,Sonda{lado:Some(17),grau:3});t.confirmar_avanco(s).unwrap();}
+        assert_eq!(a,b);println!("S484 sonda pendente e lado preservados sem ressorteio");
+    }
+}
