@@ -1,0 +1,94 @@
+name: V21 S449 contato no raio efetivo da Uint
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s449-contato-imatura.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s363:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Validar raios variáveis sem criar matéria
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s449
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s428 -- --nocapture | tee evidencias-s449/controle-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s428 -- --nocapture | tee evidencias-s449/controle-debug.log
+          grep -q '1 passed' evidencias-s449/controle-release.log
+          grep -q '1 passed' evidencias-s449/controle-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s423 -- --nocapture | tee evidencias-s449/s423-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s423 -- --nocapture | tee evidencias-s449/s423-debug.log
+          grep -q '1 passed' evidencias-s449/s423-release.log
+          grep -q '1 passed' evidencias-s449/s423-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s427 -- --nocapture | tee evidencias-s449/s427-release.log
+          grep -q '1 passed' evidencias-s449/s427-release.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s426 -- --nocapture | tee evidencias-s449/s426-release.log
+          grep -q '1 passed' evidencias-s449/s426-release.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s431 -- --nocapture | tee evidencias-s449/s431-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s431 -- --nocapture | tee evidencias-s449/s431-debug.log
+          grep -q '1 passed' evidencias-s449/s431-release.log
+          grep -q '1 passed' evidencias-s449/s431-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s433 -- --nocapture | tee evidencias-s449/s433-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s433 -- --nocapture | tee evidencias-s449/s433-debug.log
+          grep -q '1 passed' evidencias-s449/s433-release.log
+          grep -q '1 passed' evidencias-s449/s433-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s434 -- --nocapture | tee evidencias-s449/s434-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s434 -- --nocapture | tee evidencias-s449/s434-debug.log
+          grep -q '1 passed' evidencias-s449/s434-release.log
+          grep -q '1 passed' evidencias-s449/s434-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s436 -- --nocapture | tee evidencias-s449/s436-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s436 -- --nocapture | tee evidencias-s449/s436-debug.log
+          grep -q '1 passed' evidencias-s449/s436-release.log
+          grep -q '1 passed' evidencias-s449/s436-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s438 -- --nocapture | tee evidencias-s449/s438-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s438 -- --nocapture | tee evidencias-s449/s438-debug.log
+          grep -q '1 passed' evidencias-s449/s438-release.log
+          grep -q '1 passed' evidencias-s449/s438-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s439 -- --nocapture | tee evidencias-s449/s439-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s439 -- --nocapture | tee evidencias-s449/s439-debug.log
+          grep -q '1 passed' evidencias-s449/s439-release.log
+          grep -q '1 passed' evidencias-s449/s439-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s441 -- --nocapture | tee evidencias-s449/s441-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s441 -- --nocapture | tee evidencias-s449/s441-debug.log
+          grep -q '1 passed' evidencias-s449/s441-release.log
+          grep -q '1 passed' evidencias-s449/s441-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s443 -- --nocapture | tee evidencias-s449/s443-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s443 -- --nocapture | tee evidencias-s449/s443-debug.log
+          grep -q '1 passed' evidencias-s449/s443-release.log
+          grep -q '1 passed' evidencias-s449/s443-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s444 -- --nocapture | tee evidencias-s449/s444-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s444 -- --nocapture | tee evidencias-s449/s444-debug.log
+          grep -q '1 passed' evidencias-s449/s444-release.log
+          grep -q '1 passed' evidencias-s449/s444-debug.log
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s449 -- --nocapture | tee evidencias-s449/s449-release.log
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s449 -- --nocapture | tee evidencias-s449/s449-debug.log
+          grep -q '1 passed' evidencias-s449/s449-release.log
+          grep -q '1 passed' evidencias-s449/s449-debug.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s449
+          path: evidencias-s449

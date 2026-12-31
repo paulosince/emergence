@@ -75,6 +75,54 @@ impl<'a> MapaSomasCandidato<'a>{
     pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{self.somas.get(&id)}
     pub fn quantidade(&self)->usize{self.somas.len()}
 }
+
+/// S449: corpo local no raio realmente alcançado DEPOIS do
+/// desprendimento. Não cria receptor nem muda estado integrado;
+/// é o contrato geométrico a usar após uma publicação causal.
+/// Maturidade dimensional e constituição da ligação são diferentes.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct SomaUintEmCrescimento{
+    pub id:u64,pub centro:Voxel,raio_pm:i64,pub instante:crate::Instante,
+}
+impl SomaUintEmCrescimento{
+    pub(crate) fn nova(id:u64,centro:Voxel,raio_pm:i64,instante:crate::Instante)->Option<Self>{
+        (super::parametros::UINT_SEMENTE_DIAMETRO_PM/2..=UINT_DIAMETRO_PM/2).contains(&raio_pm)
+            .then_some(Self{id,centro,raio_pm,instante})
+    }
+    pub(crate) fn ocupa(&self,p:Voxel)->bool{
+        let d=delta(self.centro,p);let r=i128::from(self.raio_pm);
+        d.iter().all(|x|x.abs()<=r)&&dot(d,d)<=r*r
+    }
+    pub(crate) fn raio_pm(&self)->i64{self.raio_pm}
+    /// Limite inferior de tempo de um comprimento já conhecido
+    /// EM CRUZEIRO. Não cronômetro da rota efetiva nem de
+    /// crescimento; pausas, aceleração/frenagem e desvio são
+    /// separados. Overflow jamais vira zero.
+    pub(crate) fn duracao_cruzeiro(comprimento_pm:u128)->Option<crate::Duracao>{
+        comprimento_pm.checked_mul(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM).map(crate::Duracao::de_femtossegundos)
+    }
+    /// Testemunho LOCAL de contato de disco de um trecho reto.
+    /// Exige face compartilhada com o corpo de raio presente,
+    /// matéria do próprio trecho em seu disco terminal, normal
+    /// concordante e exterior não ocupado pelo mesmo trecho.
+    /// Ainda exige prova da matéria efetiva/exclusiva de TODAS
+    /// as outras unidades, pertencimento do trecho ao ramo ativo
+    /// no instante e regra do aceite. Não cria aderência.
+    pub(crate) fn contato_disco_reto(&self,trecho:super::upro_geometria::TrechoUpro,
+        disco:crate::adam::pcrt::disco_terminal::DiscoTerminal,
+        face:crate::adam::pcrt::dispersao::FaceMaterial,instante:crate::Instante)
+        ->Result<bool,super::upro_geometria::ErroUproGeom>{
+        use crate::adam::pcrt::dispersao::FaceMaterial;
+        if instante!=self.instante||trecho.fim()!=disco.centro||trecho.espessura().raio2_pm2()!=disco.raio2_pm2
+            ||FaceMaterial::nova(face.corpo,face.exterior).is_err(){return Ok(false);}
+        let d=delta(trecho.inicio(),trecho.fim());let n=disco.normal.componentes().map(i128::from);
+        let cr=[d[1]*n[2]-d[2]*n[1],d[2]*n[0]-d[0]*n[2],d[0]*n[1]-d[1]*n[0]];
+        if cr!=[0;3]||dot(d,n)<=0||dot(delta(face.corpo,face.exterior),n)<=0{return Ok(false);}
+        Ok(disco.contem(face.corpo)&&trecho.contem(face.corpo)?&&!trecho.contem(face.exterior)?
+            &&self.ocupa(face.exterior)&&!self.ocupa(face.corpo))
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -86,6 +134,35 @@ mod tests{
         let f=FormaUstr::nova(c,e.into_iter().enumerate().map(|(i,v)|Prolongamento{id:i as u8,extremidade:Extremidade::Livre{ponta:Voxel::novo(v[0],v[1],v[2])}}).collect()).unwrap();
         MapaFormasCandidato::novo(vec![(1,f)],25_000_000,1000).unwrap()
     }
+
+    #[test]
+    fn s449_contato_no_raio_presente_nao_exige_maturidade(){
+        use crate::adam::pcrt::{disco_terminal::DiscoTerminal,dispersao::FaceMaterial};
+        use super::super::{upro_geometria::{TrechoUpro,Espessura},upro_avanco_tempo::DirecaoLocal};
+        let t=crate::Instante::ZERO;
+        let c=Voxel::novo(10_000_000,0,0);
+        let s=SomaUintEmCrescimento::nova(9,c,500_000,t).unwrap();
+        let madura=SomaUintEmCrescimento::nova(9,c,7_500_000,t).unwrap();
+        let e=Espessura::inicial();let p=Voxel::novo(9_499_999,0,0);let q=Voxel::novo(9_500_000,0,0);
+        let tr=TrechoUpro::novo(Voxel::novo(8_000_000,0,0),p,e).unwrap();
+        let d=DiscoTerminal{centro:p,normal:DirecaoLocal::nova([1,0,0]).unwrap(),raio2_pm2:e.raio2_pm2()};
+        let f=FaceMaterial::nova(p,q).unwrap();
+        assert!(s.contato_disco_reto(tr,d,f,t).unwrap());
+        assert!(!madura.contato_disco_reto(tr,d,f,t).unwrap()); // sobreposição, NÃO contato
+        let maior=SomaUintEmCrescimento::nova(9,c,500_001,t).unwrap();
+        assert!(!maior.contato_disco_reto(tr,d,f,t).unwrap()); // raio mudou: reavaliar a ligação
+        let distante=SomaUintEmCrescimento::nova(9,Voxel::novo(10_000_001,0,0),500_000,t).unwrap();
+        assert!(!distante.contato_disco_reto(tr,d,f,t).unwrap()); // lacuna 1pm
+        assert!(!s.contato_disco_reto(tr,d,f,crate::Instante::de_femtossegundos(1)).unwrap());
+        assert!(!s.contato_disco_reto(tr,DiscoTerminal{normal:DirecaoLocal::nova([-1,0,0]).unwrap(),..d},f,t).unwrap());
+        assert!(SomaUintEmCrescimento::nova(9,c,499_999,t).is_none());
+        assert!(SomaUintEmCrescimento::nova(9,c,7_500_001,t).is_none());
+        assert_eq!(s.raio_pm(),500_000);
+        for i in [0u128,1,10,20]{assert_eq!(SomaUintEmCrescimento::duracao_cruzeiro(i*1_000_000).unwrap().femtossegundos(),i*60_000_000_000_000_000);}
+        assert!(SomaUintEmCrescimento::duracao_cruzeiro(u128::MAX).is_none());
+        println!("S449 contato face a face no raio da semente, maturidade não é condição; lacuna, sobreposição, face invertida e instante anterior rejeitados; cruzeiro exato");
+    }
+
     #[test]
     fn mapa_somas_nao_sobrepoe_voxels_inteiros(){
         let m=mapa();let mut us=MapaSomasCandidato::novo(&m,10_000_000,1000).unwrap();

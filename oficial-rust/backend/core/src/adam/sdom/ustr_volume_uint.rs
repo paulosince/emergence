@@ -429,7 +429,7 @@ impl ColunaBrotamentoCandidata{
 /// Não é autorização de criar matéria, não escolhe fonte nem
 /// local; colisão ou incerteza de relógio retêm ação. Contagem
 /// relativa, independente do movimento da filha.
-pub(crate) const RECUPERACAO_MATERNA_FS:u128=60_000_000_000_000_000;
+pub(crate) const RECUPERACAO_MATERNA_FS:u128=super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos();
 pub(crate) fn cota_reposicao_linear(deficit:u128,decorrido:u128)->Option<u128>{
     if decorrido>=RECUPERACAO_MATERNA_FS{return Some(deficit);}
     // Dividir antes de multiplicar evita overflow mesmo em u128

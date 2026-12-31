@@ -12,6 +12,13 @@ pub const CONTATO: Duracao = Duracao::de_femtossegundos(60_000_000_000_000_000);
 pub const VIDA_MARCA: Duracao = Duracao::de_femtossegundos(86_400_000_000_000_000_000);
 /// S-68, S-69, S-70, S-72, S-62: diâmetros em picômetros.
 pub const UINT_DIAMETRO_PM: i64 = 15_000_000;
+/// 31/12: semente abstrata, não tamanho de neurônio biológico.
+pub const UINT_SEMENTE_DIAMETRO_PM: i64 = 1_000_000;
+/// Calibração aprovada, 1µm/min em cruzeiro. NÃO duração da aceleração
+/// ou do brotamento; fs/pm exatos.
+pub const UINT_MIGRACAO_CRUZEIRO_FS_PM:u128=60_000_000_000;
+/// Hipótese de recuperação de matéria independente da migração.
+pub const USTR_RECUPERACAO_VOLUME:Duracao=Duracao::de_femtossegundos(60_000_000_000_000_000);
 pub const UPRO_DIAMETRO_INICIAL_PM: i64 = 800_000;
 pub const UPRO_DIAMETRO_MINIMO_PM: i64 = 200_000;
 pub const USTR_DIAMETRO_PM: i64 = 8_000_000;
