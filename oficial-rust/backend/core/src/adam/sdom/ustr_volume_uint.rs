@@ -319,6 +319,62 @@ where F:FnMut(Voxel,u64,u64)->Result<bool,E>,G:Fn(ErroVolume)->E{
     Ok((true,n))
 }
 
+/// S445: partição material de uma esfera materna e uma
+/// semente diferenciada CONTIDA nela. É uma proposta de
+/// transferência de voxel, não uma Uint publicada. A mãe
+/// perde exatamente o conjunto S, e a semente recebe S;
+/// o volume da união não muda. Não reduzir a esfera materna
+/// pelo diâmetro equivalente contínuo (isso removeria outros
+/// voxels). Ainda não move a semente nem repõe a cavidade.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct SementeMaterialCandidata{
+    mae:Voxel,raio_mae:u64,centro:Voxel,raio:u64,
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) enum PropriedadeSemente{Exterior,Materna,Semente}
+fn esfera_inteira(c:Voxel,p:Voxel,r:u64)->bool{
+    let d=[c.x.abs_diff(p.x),c.y.abs_diff(p.y),c.z.abs_diff(p.z)];
+    if d.iter().any(|&x|x>r){return false;}
+    d.iter().try_fold(0u128,|n,&x|n.checked_add(u128::from(x).pow(2))).is_some_and(|s|s<=u128::from(r).pow(2))
+}
+impl SementeMaterialCandidata{
+    fn nova(mae:Voxel,raio_mae:u64,centro:Voxel,raio:u64)->Option<Self>{
+        if raio==0||raio>=raio_mae||!esfera_inteira(mae,centro,raio_mae-raio){return None;}
+        Some(Self{mae,raio_mae,centro,raio})
+    }
+    pub(crate) fn propriedade(&self,p:Voxel)->PropriedadeSemente{
+        if esfera_inteira(self.centro,p,self.raio){PropriedadeSemente::Semente}
+        else if esfera_inteira(self.mae,p,self.raio_mae){PropriedadeSemente::Materna}
+        else{PropriedadeSemente::Exterior}
+    }
+}
+/// S445: antes de admitir a partição do soma, excluir também
+/// qualquer interseção com os prolongamentos MATERNAIS. São
+/// trilhos que não podem perder voxels por uma reetiquetagem do
+/// soma. Ainda requer crivo de outras Ustrs/Upros e agenda
+/// real; aqui não ocupa, não altera registro de forma e não
+/// ignora objeto dentro de outra forma. Orçamento/pêndencia
+/// nunca autoriza transferência.
+pub(crate) fn certificar_semente_soma(f:&FormaUstr,centro:Voxel,raio:u64,max:u64)
+    ->Result<Option<SementeMaterialCandidata>,ErroVolume>{
+    use super::ustr_ocupacao::{caixa_fora_frusto,classificar_frusto,classificar_frusto_livre};
+    let Some(s)=SementeMaterialCandidata::nova(f.centro(),RS as u64,centro,raio)else{return Ok(None);};
+    let a=f.centro();let ru=i128::from(raio);let t=delta(a,centro).map(|v|2*v);
+    for p in f.prolongamentos(){
+        let n=eixo(a,p.extremidade);
+        let(num,den,_)=segmento(t,n);
+        if num>4*(ru+RB)*(ru+RB)*den{continue;}
+        let(w,inc)=refino_intersecao(centro,a,AL,ru,|l,h|caixa_fora_frusto(a,n,l,h),|q|{
+            match p.extremidade{
+                Extremidade::Livre{ponta}=>classificar_frusto_livre(a,ponta,q),
+                Extremidade::ContatoCandidato{vizinho}=>classificar_frusto(a,vizinho,q,USTR_FRONTEIRA_INICIAL)
+            }.map_err(|e|ErroVolume::Forma(ErroForma::Geometria(e)))
+        },max)?;
+        if w.is_some()||inc{return Ok(None);}
+    }
+    Ok(Some(s))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -348,6 +404,34 @@ mod tests{
         // disjunção da cápsula de RAIO BASE; a forma real pode estar livre.
         let (w,inc)=colisao_forma(&f,c).unwrap();
         assert!(w.is_none()&&inc);
+    }
+
+    #[test]
+    fn s445_particao_semente_sem_dupla_propriedade(){
+        let o=Voxel::novo(0,0,0);let mut n=0;
+        for r in 2i64..=8{for s in 1i64..r{
+            let k=r-s;
+            let seed=SementeMaterialCandidata::nova(o,r as u64,Voxel::novo(k,0,0),s as u64).unwrap();
+            let(mut original,mut mae,mut filha)=(0u64,0u64,0u64);
+            for x in -r-1..=r+1{for y in -r-1..=r+1{for z in -r-1..=r+1{
+                let p=Voxel::novo(x,y,z);let m=x*x+y*y+z*z<=r*r;
+                let f=(x-k)*(x-k)+y*y+z*z<=s*s;
+                assert!(!f||m);original+=u64::from(m);
+                let x=seed.propriedade(p);
+                assert_eq!(x,if f{PropriedadeSemente::Semente}else if m{PropriedadeSemente::Materna}else{PropriedadeSemente::Exterior});
+                mae+=u64::from(x==PropriedadeSemente::Materna);filha+=u64::from(x==PropriedadeSemente::Semente);
+                n+=1;
+            }}}
+            assert_eq!(original,mae+filha);
+            assert!(SementeMaterialCandidata::nova(o,r as u64,Voxel::novo(k+1,0,0),s as u64).is_none());
+        }}
+        let f=forma(o);let p=Voxel::novo(2_474_873,2_474_873,0);
+        let q=certificar_semente_soma(&f,p,500_000,10000).unwrap().expect("semente 1µm no soma 8µm, fora dos trilhos");
+        assert_eq!(q.propriedade(p),PropriedadeSemente::Semente);
+        assert_eq!(q.propriedade(o),PropriedadeSemente::Materna);
+        assert!(certificar_semente_soma(&f,Voxel::novo(3_500_000,0,0),500_000,100_000).unwrap().is_none());
+        assert!(certificar_semente_soma(&f,Voxel::novo(3_500_001,0,0),500_000,100_000).unwrap().is_none());
+        println!("S445 {n} voxels da partição cotejados por varredura; origem materna 1µm sem dupla propriedade e trilhos protegidos");
     }
 
     #[cfg(feature="certificacao-numerica")]
