@@ -372,6 +372,29 @@ impl<'a> MotorCandidato<'a>{
         let ms=self.registros_intervalares_estacao.get(&ustr).map(|v|v.iter().map(|m|(m.marca,m.tempo)).collect::<Vec<_>>()).unwrap_or_default();
         crate::adam::pcrt::intervalo_causal::provar_grupos_correlacionados(&ms,agora,borda,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)
     }
+    /// S353: desvelar grupo RIL recebido de fato no soma da
+    /// estação. Se as bases ainda não fixam todos os quanta,
+    /// conservar a representação intervalar; nenhuma invenção
+    /// de MarcaLocal para iniciar procura constitutiva.
+    pub(super) fn desvelar_convergencias_ril_estacao(&self,ustr:u64,agora:crate::adam::pcrt::intervalo_causal::TempoDependente,borda:crate::adam::pcrt::grupos_locais::BordaJanelaFonte,campo:&super::ril_campo::CampoRilCandidato,esc:&super::ril_campo::EscalasRil)
+        ->Result<Option<Vec<crate::adam::pcrt::ril_marcas_locais::GrupoMarcaRil>>,ErroMotor>{
+        use crate::adam::pcrt::{grupos_locais::Localidade,intervalo_causal::{desvelar_registro_local,projetar_grupos_de_fontes},ril_marcas_locais::projetar_grupos_locais};
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let rs=self.registros_intervalares_estacao.get(&ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let centro=rs.first().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.centro;
+        if rs.iter().any(|m|m.centro!=centro||m.ustr!=ustr){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let loc=Localidade::SomaUstr{id:ustr,voxel:centro};
+        let ms=rs.iter().map(|m|(m.marca,m.tempo)).collect::<Vec<_>>();
+        let Some((r,t,g))=desvelar_registro_local(loc,&ms,agora,borda,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?else{return Ok(None);};
+        let xs=projetar_grupos_locais(&r,t,borda,campo,esc).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        if let Some(cel)=campo.localizar(centro).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?{
+            let bruto=rs.iter().map(|x|x.marca).collect::<Vec<_>>();
+            let compat=projetar_grupos_de_fontes(&bruto,&g,cel,esc).map_err(ErroMotor::Intervalo)?;
+            let ex=xs.iter().map(|x|x.relacoes_compativeis.iter().map(|&(a,b)|(x.medidas[a].id,x.medidas[b].id)).collect::<Vec<_>>()).collect::<Vec<_>>();
+            if compat!=ex{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        }
+        Ok(Some(xs.into_iter().filter(|x|!x.relacoes_compativeis.is_empty()).collect()))
+    }
     /// S284: prova NEGATIVA exclusivamente da rede representacional
     /// no controle inicial RIL. Sessão fechada monoorigem, nenhuma
     /// Uint e nenhuma injeção instrumental. Nenhuma escolha de
@@ -491,17 +514,31 @@ impl<'a> MotorCandidato<'a>{
             let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
             let mapa=self.regional.as_ref().unwrap().1.mapa();
             let p=PesquisaCaptacaoInicial::pesquisar(malha,mapa,disco,ida.upro,(5_000_000,5_000_000)).map_err(ErroMotor::CertificarCaptacao)?;
-            let Some(c)=p.confirmar(malha,mapa,self.instante()).map_err(ErroMotor::CertificarCaptacao)?else{continue;};
-            if c.emissao()!=disco||c.upro()!=ida.upro{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+            // S353: o refinamento também não pode esquecer a
+            // matéria mista. Revalidar a trajetória temporal
+            // pelo mesmo mapa antes de estreitar a base.
+            #[cfg(feature="certificacao-numerica")]
+            let rs={
+                let Some(c)=p.confirmar_limites_misto(malha,&self.regional.as_ref().unwrap().1,self.instante()).map_err(ErroMotor::CertificarCaptacao)?else{continue;};
+                if c.emissao!=disco||c.upro!=ida.upro{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                c.recepcoes.into_iter().map(|x|(x.ustr,x.soma)).collect::<Vec<_>>()
+            };
+            #[cfg(not(feature="certificacao-numerica"))]
+            let rs={
+                let Some(c)=p.confirmar(malha,mapa,self.instante()).map_err(ErroMotor::CertificarCaptacao)?else{continue;};
+                if c.emissao()!=disco||c.upro()!=ida.upro{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                c.recepcoes().iter().map(|x|(x.ustr,IntervaloInstante{minimo:x.soma_em,maximo:x.soma_em})).collect::<Vec<_>>()
+            };
             let o=self.onda_intervalar.as_mut().unwrap();
             for &(base,s0,d,w) in &self.bases_intervalares{
                 if s0!=s||d!=disco{continue;}
-                let ex=c.recepcoes().iter().find(|x|x.ustr==w.ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?.soma_em;
+                let novo=rs.iter().find(|x|x.0==w.ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
                 let atual=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
-                if ex<atual.minimo||ex>atual.maximo{return Err(ErroMotor::CaptacaoInicialInconsistente);}
-                if atual.minimo<atual.maximo{
-                    o.refinar(base,IntervaloInstante::novo(ex,ex).map_err(ErroMotor::Intervalo)?).map_err(ErroMotor::OndaIntervalar)?;
-                    self.refinos_intervalares.push((base,atual,ex));n+=1;
+                let lo=atual.minimo.max(novo.minimo);let hi=atual.maximo.min(novo.maximo);
+                if lo>hi{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                if lo>atual.minimo||hi<atual.maximo{
+                    o.refinar(base,IntervaloInstante::novo(lo,hi).map_err(ErroMotor::Intervalo)?).map_err(ErroMotor::OndaIntervalar)?;
+                    if lo==hi{self.refinos_intervalares.push((base,atual,lo));}n+=1;
                 }
             }
         }
@@ -1851,7 +1888,12 @@ mod tests{
                                                         let compat=crate::adam::pcrt::intervalo_causal::projetar_grupos_de_fontes(&ms,&gs,cel,esc).unwrap();
                                                         let n=compat.iter().map(|g|g.len()).sum::<usize>();
                                                         println!("S280 grupo físico interorigens Ustr={} centro={:?} região={:?} relações compatíveis={} (sem constituir)",m.ustr,m.centro,cel,n);
-                                                        if n>0{println!("S280 PRIMEIRA CONVERGÊNCIA LOCAL RIL efetiva: {:?}",compat);return;}
+                                                        if n>0{
+                                                            println!("S280 PRIMEIRA CONVERGÊNCIA LOCAL RIL efetiva: {:?}",compat);
+                                                            let ex=motor.desvelar_convergencias_ril_estacao(m.ustr,m.tempo,BordaJanelaFonte::AteLimite,c.campo(lado),esc).unwrap();
+                                                            println!("S353 desvelamento do grupo: {}",if ex.is_some(){"bases exatas, relações preservadas"}else{"bases ainda intervalares; não inventar chegada"});
+                                                            return;
+                                                        }
                                                     }
                                                 }
                                             }

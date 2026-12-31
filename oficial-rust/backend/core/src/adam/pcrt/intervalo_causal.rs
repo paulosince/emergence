@@ -241,10 +241,56 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
     Ok(GruposCorrelacionados::Provados(agrupar_ativos(ativas,borda)))
 }
 
+/// S353: desvelar marcas exatas somente quando o grupo correlacionado
+/// já é invariante e TODAS as chegadas vigentes (inclusive a
+/// observação) foram resolvidas. Não selecionar extremos nem
+/// reconstruir marcas ausentes. O registro é de leitura, não
+/// publicação de Uint/descarga. O grupo deve coincidir com o
+/// registro de referência de chegada exata.
+pub fn desvelar_registro_local<F,G>(local:super::grupos_locais::Localidade,marcas:&[(MarcaIntervalar,TempoDependente)],agora:TempoDependente,borda:BordaJanelaFonte,
+    ordem:F,limites:G)->Result<Option<(super::grupos_locais::RegistroPcrtLocal,Instante,Vec<Vec<IdentidadeMarca>>)>,ErroIntervalo>
+where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,G:Fn(TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+    use super::grupos_locais::{RegistroPcrtLocal,MarcaLocal};
+    let g=match provar_grupos_correlacionados(marcas,agora,borda,&ordem,&limites)?{
+        GruposCorrelacionados::Provados(g)=>g,GruposCorrelacionados::Refinar{..}=>return Ok(None)
+    };
+    let ag=limites(agora)?;if ag.minimo!=ag.maximo{return Ok(None);}
+    let ativos=g.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>();
+    let mut lotes=std::collections::BTreeMap::<Instante,Vec<MarcaLocal>>::new();
+    for &(m,t) in marcas{
+        if !ativos.contains(&m.id){continue;}
+        let i=limites(t)?;if i.minimo!=i.maximo{return Ok(None);}
+        lotes.entry(i.minimo).or_default().push(MarcaLocal{id:m.id,fonte:m.fonte,magnitude:m.magnitude,chegou:i.minimo});
+    }
+    let mut r=RegistroPcrtLocal::novo(local);
+    for (t,mut ms) in lotes{ms.sort_by_key(|m|m.id);r.receber_lote(local,t,&ms).map_err(|_|ErroIntervalo::Causalidade)?;}
+    let ex=r.grupos(ag.minimo,borda).map_err(|_|ErroIntervalo::Causalidade)?.into_iter().map(|x|x.marcas.into_iter().map(|m|m.id).collect::<Vec<_>>()).collect::<Vec<_>>();
+    if ex!=g{return Err(ErroIntervalo::Identidade);}
+    Ok(Some((r,ag.minimo,g)))
+}
 #[cfg(test)]
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s353_desvelamento_exato_do_grupo_nao_escolhe_extremos(){
+        let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
+        let mut a=AgendaDependente::<u8>::nova();let b=BaseTemporal(1);let c=BaseTemporal(2);
+        a.base(b,IntervaloInstante::novo(t(100),t(105)).unwrap()).unwrap();
+        a.base(c,IntervaloInstante::novo(t(110),t(115)).unwrap()).unwrap();
+        let x=TempoDependente{base:b,atraso:d(0)};let y=TempoDependente{base:c,atraso:d(0)};
+        let marca=|n,z|MarcaIntervalar{id:IdentidadeMarca{origem:OrigemPcrt::Uint(n),ramo:0,emissao:0},fonte:t(u128::from(n)),magnitude:10+n,chegou:a.limites(z).unwrap()};
+        let ms=[(marca(1,x),x),(marca(2,y),y)];let loc=Localidade::SomaUstr{id:5,voxel:Voxel::novo(0,0,0)};
+        assert!(desvelar_registro_local(loc,&ms,y,BordaJanelaFonte::AteLimite,|x,y|a.ordem(x,y),|t|a.limites(t)).unwrap().is_none());
+        a.refinar(c,IntervaloInstante::novo(t(113),t(113)).unwrap()).unwrap();
+        assert!(desvelar_registro_local(loc,&ms,y,BordaJanelaFonte::AteLimite,|x,y|a.ordem(x,y),|t|a.limites(t)).unwrap().is_none());
+        a.refinar(b,IntervaloInstante::novo(t(102),t(102)).unwrap()).unwrap();
+        let (r,ag,g)=desvelar_registro_local(loc,&ms,y,BordaJanelaFonte::AteLimite,|x,y|a.ordem(x,y),|t|a.limites(t)).unwrap().unwrap();
+        assert_eq!(ag,t(113));assert_eq!(g,vec![vec![ms[0].0.id,ms[1].0.id]]);
+        let v=r.grupos(ag,BordaJanelaFonte::AteLimite).unwrap();assert_eq!(v[0].local,loc);
+        assert_eq!(v[0].marcas.iter().map(|m|(m.id,m.fonte,m.magnitude,m.chegou)).collect::<Vec<_>>(),vec![(ms[0].0.id,t(1),11,t(102)),(ms[1].0.id,t(2),12,t(113))]);
+        println!("S353 grupo dependente preservado; nenhum instante escolhido antes de ambas bases exatas");
+    }
     #[test]
     fn s277_presenca_correlacionada_sem_hora_inventada(){
         let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
