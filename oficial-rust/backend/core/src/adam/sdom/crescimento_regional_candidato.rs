@@ -1414,3 +1414,83 @@ mod tests{
         println!("S227 nascimentos={} eventos_agenda={} fronteiras={} desvios_observados={} Upros_com_desvio={} impedimentos_simultaneos_ou_preexistentes={} t_fs={} segmentos_confirmados={} pendentes={:?} (bancada regional sem guiamento ou demais Upros)",motor.quantidade(),eventos,fronteiras,voltas,desviadas.len(),impedimentos,ultimo_instante.femtossegundos(),motor.mapa().efetivo().quantidade(),motor.pendentes_detalhe());
     }
 }
+
+/// S485: memória por ramo primário. Preservar relógios,
+/// comprimentos, chave de sorteio e incidências ainda em voo,
+/// inclusive previsões antigas que devem ser invalidadas pelo
+/// próprio motor, não apagadas durante a restauração.
+mod checkpoint_ramo{
+    use super::*;
+    use super::super::ustr_encaminhamento::LeitorSinal;
+    use crate::adam::transducao::origens_fisicas::CatalogoRaizesCandidato;
+    fn put_v(b:&mut Vec<u8>,v:Voxel){for x in [v.x,v.y,v.z]{b.extend(x.to_le_bytes());}}
+    fn get_v(l:&mut LeitorSinal<'_>)->Option<Voxel>{Some(Voxel::novo(l.i64()?,l.i64()?,l.i64()?))}
+    fn put_o(b:&mut Vec<u8>,o:OrigemTransdutiva){b.push(match o.utrd{UtrdAuditiva::Esquerda=>0,UtrdAuditiva::Direita=>1});b.push(o.faixa);b.extend(o.ponto.to_le_bytes());}
+    fn get_o(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<OrigemTransdutiva>{
+        let utrd=match l.u8()?{0=>UtrdAuditiva::Esquerda,1=>UtrdAuditiva::Direita,_=>return None};let faixa=l.u8()?;let ponto=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);let o=OrigemTransdutiva{utrd,faixa,ponto};c.consultar(o).ok()?;Some(o)
+    }
+    fn put_i(b:&mut Vec<u8>,a:IncidenciaCpro){put_o(b,a.origem);b.extend(a.ordinal.to_le_bytes());b.extend(a.fonte.femtossegundos().to_le_bytes());b.extend(a.magnitude.to_le_bytes());}
+    fn get_i(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<IncidenciaCpro>{
+        let i=IncidenciaCpro{origem:get_o(l,c)?,ordinal:l.u64()?,fonte:l.instante()?,magnitude:l.u64()?};(i.magnitude!=0).then_some(i)
+    }
+    fn put_dir(b:&mut Vec<u8>,d:DirecaoLocal){for x in d.componentes(){b.push(x as u8);}}
+    fn get_dir(l:&mut LeitorSinal<'_>)->Option<DirecaoLocal>{DirecaoLocal::nova([l.u8()? as i8,l.u8()? as i8,l.u8()? as i8]).ok()}
+    fn put_opt(b:&mut Vec<u8>,n:Option<u64>){match n{None=>b.push(0),Some(n)=>{b.push(1);b.extend(n.to_le_bytes());}}}
+    fn get_opt(l:&mut LeitorSinal<'_>)->Option<Option<u64>>{match l.u8()?{0=>Some(None),1=>Some(Some(l.u64()?)),_=>None}}
+    fn put_inc_ponta(b:&mut Vec<u8>,e:IncidenciaNaPontaRegional){b.extend(e.upro.to_le_bytes());put_opt(b,e.plano);put_i(b,e.incidencia);b.extend(e.instante.femtossegundos().to_le_bytes());put_v(b,e.voxel);put_dir(b,e.direcao_material);b.push(u8::from(e.disco_regional));}
+    fn get_inc_ponta(l:&mut LeitorSinal<'_>,c:&CatalogoRaizesCandidato)->Option<IncidenciaNaPontaRegional>{
+        let e=IncidenciaNaPontaRegional{upro:l.u64()?,plano:get_opt(l)?,incidencia:get_i(l,c)?,instante:l.instante()?,voxel:get_v(l)?,direcao_material:get_dir(l)?,disco_regional:match l.u8()?{0=>false,1=>true,_=>return None}};
+        (e.instante>=e.incidencia.fonte).then_some(e)
+    }
+    pub(super) fn codificar(r:&RamoPrimario,max:usize)->Option<Vec<u8>>{
+        let mut b=b"V21RAM01".to_vec();put_o(&mut b,r.origem);put_v(&mut b,r.ponta);
+        for x in r.preferencia{b.extend(x.to_le_bytes());}
+        for d in [r.atual,r.impedida]{match d{None=>b.push(0),Some(d)=>{b.push(1);put_dir(&mut b,d);}}}
+        b.extend(r.epoca.femtossegundos().to_le_bytes());for x in r.cre.into_iter().chain(r.con){b.extend(x.to_le_bytes());}
+        let c=r.cpro.intervalos();b.push(u8::try_from(c.len()).ok()?);
+        for &(k,l,h) in c{b.extend(k.to_le_bytes());b.extend(l.to_le_bytes());b.extend(h.to_le_bytes());}
+        for x in [r.chave.semente,r.chave.upro,r.chave.ramo,r.chave.decisao]{b.extend(x.to_le_bytes());}
+        put_opt(&mut b,r.plano);put_v(&mut b,r.inicio_plano);
+        b.push(match r.pendente{None=>0,Some(PendentePrimario::DirecaoIndeterminada)=>1,Some(PendentePrimario::SemPassoLocal)=>2,
+            Some(PendentePrimario::VolumeIndeterminado)=>3,Some(PendentePrimario::VolumeUstrIndeterminado)=>4,Some(PendentePrimario::VolumeUproIndeterminado)=>5,Some(PendentePrimario::CurvaNecessaria)=>6});
+        put_dir(&mut b,r.direcao_material);
+        b.extend((r.em_voo.len()as u64).to_le_bytes());for &a in r.em_voo.values(){if b.len().checked_add(38)?>max{return None;}put_i(&mut b,a);}
+        b.extend((r.previsoes.len()as u64).to_le_bytes());for &a in r.previsoes.values(){if b.len().checked_add(100)?>max{return None;}put_inc_ponta(&mut b,a);}
+        (b.len()<=max).then_some(b)
+    }
+    pub(super) fn decodificar(d:&[u8],c:&CatalogoRaizesCandidato,max:usize,max_n:u64,semente:u64,upro:u64)->Option<RamoPrimario>{
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21RAM01"{return None;}
+        let origem=get_o(&mut l,c)?;let ponta=get_v(&mut l)?;
+        let preferencia=[l.i64()?,l.i64()?,l.i64()?];
+        if preferencia==[0;3]{return None;}
+        let opt_dir=|l:&mut LeitorSinal<'_>|->Option<Option<DirecaoLocal>>{match l.u8()?{0=>Some(None),1=>Some(Some(get_dir(l)?)),_=>None}};
+        let atual=opt_dir(&mut l)?;let impedida=opt_dir(&mut l)?;
+        let epoca=l.instante()?;let cre=[l.u64()?,l.u64()?,l.u64()?];let con=[l.u64()?,l.u64()?,l.u64()?];
+        let n=l.u8()?;if n==0||n>7{return None;}let mut es=vec![];
+        for _ in 0..n{let k=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let b=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);es.push((k,a,b));}
+        let cpro=LimitesComprimento::de_intervalos(es).ok()?;
+        let chave=ChaveEmpate{semente:l.u64()?,upro:l.u64()?,ramo:l.u64()?,decisao:l.u64()?};
+        if chave.semente!=semente||chave.upro!=upro||chave.ramo!=0{return None;}
+        let plano=get_opt(&mut l)?;let inicio_plano=get_v(&mut l)?;
+        let pendente=match l.u8()?{0=>None,1=>Some(PendentePrimario::DirecaoIndeterminada),2=>Some(PendentePrimario::SemPassoLocal),3=>Some(PendentePrimario::VolumeIndeterminado),4=>Some(PendentePrimario::VolumeUstrIndeterminado),5=>Some(PendentePrimario::VolumeUproIndeterminado),6=>Some(PendentePrimario::CurvaNecessaria),_=>return None};
+        let direcao_material=get_dir(&mut l)?;
+        let n=l.u64()?;if n>max_n{return None;}let mut em_voo=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{let a=get_i(&mut l,c)?;if a.origem!=origem||ant.is_some_and(|i|a.ordinal<=i){return None;}ant=Some(a.ordinal);em_voo.insert(a.ordinal,a);}
+        let n=l.u64()?;if n>max_n{return None;}let mut previsoes=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{let e=get_inc_ponta(&mut l,c)?;let i=e.incidencia.ordinal;if e.upro!=upro||em_voo.get(&i)!=Some(&e.incidencia)||ant.is_some_and(|a|i<=a){return None;}ant=Some(i);previsoes.insert(i,e);}
+        l.fim().then_some(RamoPrimario{origem,ponta,preferencia,atual,impedida,epoca,cre,con,cpro,chave,plano,inicio_plano,pendente,direcao_material,em_voo,previsoes})
+    }
+    #[cfg(test)]
+    #[test]
+    fn s485_checkpoint_ramo(){
+        let c=super::super::ril_configuracao::carregar_fixture();let c=c.raizes();let origem=c.iter().next().unwrap().origem;let t=Instante::de_femtossegundos;
+        let d=DirecaoLocal::nova([0,-1,0]).unwrap();let i=IncidenciaCpro{origem,ordinal:3,fonte:t(201),magnitude:7};
+        let p=Voxel::novo(-10,7,8);let e=IncidenciaNaPontaRegional{upro:7,plano:Some(9),incidencia:i,instante:t(207),voxel:p,direcao_material:d,disco_regional:true};
+        let a=RamoPrimario{origem,ponta:p,preferencia:[0,-1,0],atual:Some(d),impedida:None,epoca:t(199),cre:[1,2,3],con:[4,5,6],cpro:LimitesComprimento::novo(&[37_000u128.pow(2),2]),chave:ChaveEmpate{semente:55,upro:7,ramo:0,decisao:1234},plano:Some(9),inicio_plano:p,pendente:Some(PendentePrimario::CurvaNecessaria),direcao_material:d,em_voo:BTreeMap::from([(3,i)]),previsoes:BTreeMap::from([(3,e)])};
+        let b=codificar(&a,1<<20).unwrap();let r=decodificar(&b,c,1<<20,100,55,7).unwrap();
+        assert_eq!(codificar(&r,1<<20).unwrap(),b);assert_eq!(r.em_voo,a.em_voo);assert_eq!(r.previsoes,a.previsoes);assert_eq!(r.chave.decisao,1234);
+        assert!(decodificar(&b,c,1<<20,100,56,7).is_none());
+        for n in 0..b.len(){assert!(decodificar(&b[..n],c,1<<20,100,55,7).is_none());}
+        println!("S485 ramo e incidências em trânsito: chave de sorteio, relógios, comprimentos e previsões intactos");
+    }
+}
