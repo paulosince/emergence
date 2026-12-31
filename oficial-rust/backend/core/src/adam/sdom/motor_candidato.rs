@@ -734,7 +734,7 @@ impl<'a> MotorCandidato<'a>{
     /// elegível no lugar e instante de CADA chegada anterior.
     /// A presença de duas origens não implica célula RIL. Fora
     /// dos dois campos inscritos não há célula para constituir.
-    fn grupo_ril_inelegivel(&self,centro:Voxel,ms:&[(crate::adam::pcrt::intervalo_causal::MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)],agora:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    fn grupo_ril_inelegivel(&self,centro:crate::Voxel,ms:&[(crate::adam::pcrt::intervalo_causal::MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)],agora:crate::adam::pcrt::intervalo_causal::TempoDependente,
         c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil)->Result<bool,ErroMotor>{
         use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{grupos_locais::BordaJanelaFonte,intervalo_causal::{provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes}}};
         if ms.first().is_none_or(|(a,_)|ms.iter().all(|(m,_)|m.id.origem==a.id.origem)){return Ok(true);}

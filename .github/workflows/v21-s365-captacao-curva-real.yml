@@ -53,3 +53,5 @@ jobs:
 # S357b: corrigir tipo do raio de expansão, que já é u128.
 
 # S360b: ordenar coordenadas explícitas, Voxel não possui Ord.
+
+# S365b: qualificar tipo Voxel no Motor fora dos testes.
