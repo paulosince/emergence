@@ -362,6 +362,59 @@ impl OndaDependenteCandidata{
         if !matches!(self.lote_gatilho_certificado(p,ustr,sinal,corte)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
         self.passo_lote(p,lote.to_vec(),false,true)
     }
+    /// S396: consumir somente os terminais físicos já agendados
+    /// da primeira fronteira autorizada. Nenhum evento anterior
+    /// admissível, nenhuma outra ponta autorizada incerta e nenhum
+    /// filho de soma concorrente pode produzir efeito antes do teto.
+    /// Não ordenar nem remover concorrentes.
+    pub(super) fn passo_primeiros_terminais_gate<F>(&mut self,p:&PlanoRegionalCandidato,
+        corte:TempoDependente,esperados:&[(Sinal,PontaRef,TempoDependente)],gate:F)
+        ->Result<Option<(PassoDependente,usize)>,ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if esperados.is_empty(){return Ok(None);}
+        let teto=self.agenda.limites(corte).map_err(ErroOndaDependente::Agenda)?.maximo;
+        let mut lote=vec![];let mut concorrentes=0usize;
+        for e in self.agenda.eventos_pendentes(){
+            let ordem=self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?;
+            if ordem==OrdemProvada::Depois{continue;}
+            if ordem==OrdemProvada::Antes{return Ok(None);}
+            let s=e.efeito.sinal;
+            match e.efeito.efeito{
+                EfeitoOnda::Ponta(pr)=>{
+                    match gate(s,pr.ustr){
+                        Some(true)=>{
+                            if ordem!=OrdemProvada::MesmoQuantum||!esperados.contains(&(s,pr,e.tempo))||
+                                lote.iter().any(|x:&EventoDependente<EfeitoDependente>|x.efeito==e.efeito){return Ok(None);}
+                            lote.push(e);
+                        },
+                        Some(false)=>concorrentes+=1,
+                        None=>return Ok(None),
+                    }
+                },
+                EfeitoOnda::Soma(u)=>{
+                    if let Some(&v)=self.vistos.get(&(s,u)){
+                        if !matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Ok(None);}
+                    }else{
+                        for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
+                            let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                            let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                            if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                            if let Some((q,j))=r.juncao{
+                                let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                                let w=t.somar(j).and_then(|v|v.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                                if self.agenda.limites(w).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                            }
+                        }
+                    }
+                    concorrentes+=1;
+                }
+            }
+        }
+        if lote.len()!=esperados.len(){return Ok(None);}
+        let es=self.passo_lote(p,lote,false,true)?;
+        Ok(Some((es,concorrentes)))
+    }
     /// O lote tem ordem/simultaneidade provadas. A única mudança de
     /// estado dos trilhos é primeira passagem por (sinal,Ustr).
     /// O primeiro tempo continua dependente da base correspondente.
@@ -468,10 +521,20 @@ mod tests{
         let mut modelo=OndaDependenteCandidata::nova();
         modelo.entrada(base,IntervaloInstante::novo(inicio,inicio).unwrap(),raiz,s).unwrap();
         let entradas=BTreeMap::from([(s,(base,raiz))]);let vistos=BTreeMap::from([((s,raiz),TempoDependente{base,atraso:d(0)})]);
-        let (novo,n,_,_)=modelo.preparar_prefixo_com_gate(&p,&entradas,vistos.clone(),corte,&BTreeMap::new(),|ss,u|Some(ss==s&&u==raiz)).unwrap();
+        let (mut novo,n,_,_)=modelo.preparar_prefixo_com_gate(&p,&entradas,vistos.clone(),corte,&BTreeMap::new(),|ss,u|Some(ss==s&&u==raiz)).unwrap();
         assert_eq!(n,0);
         let ProximoDependente::LoteProvado(es)=novo.proximo().unwrap()else{panic!()};
         assert!(es.iter().all(|e|matches!(e.efeito.efeito,EfeitoOnda::Ponta(p) if p.ustr==raiz)&&e.tempo==corte));
+        let esperados=es.iter().map(|e|{
+            let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{panic!()};(s,pr,e.tempo)
+        }).collect::<Vec<_>>();
+        // A lista ausente ou incorreta não pode consumir evento.
+        let antes=novo.proximo().unwrap();
+        assert!(novo.passo_primeiros_terminais_gate(&p,corte,&[],|_,_|Some(true)).unwrap().is_none());
+        assert_eq!(antes,novo.proximo().unwrap());
+        let Some((PassoDependente::Efeitos(real),_))=novo.passo_primeiros_terminais_gate(&p,corte,&esperados,|ss,u|Some(ss==s&&u==raiz)).unwrap()else{panic!("terminal real")};
+        assert_eq!(real,es);
+        println!("S396 primeiro terminal da agenda preservou evento e id originais");
         let tarde=TempoDependente{base,atraso:d(min+1)};
         assert!(modelo.preparar_prefixo_com_gate(&p,&entradas,vistos,tarde,&BTreeMap::new(),|_,_|Some(true)).is_err());
         println!("S394 prefixo com gate positivo preserva pedido no corte, rejeita corte um fs depois");

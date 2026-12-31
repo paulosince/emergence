@@ -1065,6 +1065,53 @@ impl<'a> MotorCandidato<'a>{
         self.plano_prefixo_terminal=None;
         Some((n,sim,inibidos,preservados))
     }
+    /// S396: executar a fronteira física real da onda reconstruída.
+    /// Os pedidos resultantes vêm dos próprios eventos da agenda,
+    /// não da lista do observador. Somente depois deste método a
+    /// exposição do disco pode ser avaliada pelo consumidor S386.
+    #[cfg(feature="certificacao-numerica")]
+    fn processar_primeiros_terminais_gate(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
+        let Some(corte)=self.corte_prefixo_terminal else{return Ok(None);};
+        if self.primeiros_terminais_gate.is_empty()||self.bloqueado||self.uints.quantidade()!=0||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
+            !self.emissoes_ustr_ativas_sem_candidato.is_empty()||!self.emissoes_ustr_expiradas_sem_receptor.is_empty()||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return Ok(None);}
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let li=o.limites(corte).map_err(ErroMotor::OndaIntervalar)?;
+        if li.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo)){return Ok(None);}
+        let mut esperados=vec![];
+        for q in &self.primeiros_terminais_gate{
+            let l=o.limites(q.tempo).map_err(ErroMotor::OndaIntervalar)?;
+            let d=self.sinais.dados(q.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+            if !g.autoriza(q.fonte.ustr,q.sinal)?||d.fonte>l.minimo||
+                l.minimo<q.limites.minimo||l.maximo>q.limites.maximo||
+                o.ordem_tempos(q.tempo,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::MesmoQuantum{return Ok(None);}
+            esperados.push((q.sinal,q.fonte,q.tempo));
+        }
+        let o=self.onda_intervalar.as_mut().unwrap();
+        let Some((passo,concorrentes))=o.passo_primeiros_terminais_gate(p,corte,&esperados,|s,u|g.autoriza(u,s).ok()).map_err(ErroMotor::OndaIntervalar)?else{return Ok(None);};
+        let PassoDependente::Efeitos(es)=passo else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+        let mut terminais=vec![];
+        for e in es{
+            let EfeitoOnda::Ponta(fonte)=e.efeito.efeito else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+            let limites=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
+            terminais.push(TerminalIntervalarPendente{fonte,sinal:e.efeito.sinal,tempo:e.tempo,limites});
+        }
+        let ultimos=terminais.iter().map(|q|q.tempo).collect::<Vec<_>>();
+        self.terminais_intervalares.extend_from_slice(&terminais);
+        if self.ultimo_intervalar.is_none_or(|t|t<li.maximo){self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=ultimos;}
+        else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.extend(ultimos);}
+        self.primeiros_terminais_gate.clear();
+        println!("S396 TERMINAL AUTORIZADO REAL DA AGENDA: {terminais:?}; concorrentes preservados={concorrentes}; nenhuma escolha de quantum");
+        Ok(Some(LoteIntervalar{marcas:vec![],terminais,terminais_inibidos_ril:vec![]}))
+    }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
     #[cfg(feature="certificacao-numerica")]
@@ -3693,6 +3740,7 @@ mod tests{
                         assert_eq!(motor.instante(),exato);assert_eq!(motor.uints.quantidade(),0);
                         assert!(n>antes&&sim>0&&motor.terminais_intervalares.is_empty());
                         println!("S395 SEGUNDO PREFIXO REAL MATERIALIZADO: visitas={n}, partidas autorizadas={sim}, inibidos={inibidos}, pendentes preservados={preservados}, corte={:?}; nenhuma emissão ainda",motor.corte_prefixo_terminal);
+                        if std::env::var_os("V21_EXECUTAR_TERMINAL_GATE").is_some(){autorizadas=sim;compactar=false;continue;}
                     }else{println!("S395 segundo prefixo não publicado; prova insuficiente");}
                     break;
                 }
@@ -3702,7 +3750,10 @@ mod tests{
                     if x+y>0{println!("S390 fila: {x} terminais inibidos e {y} visitas redundantes abreviadas, relógio inalterado");}
                 }
                 if fronteira_parede.elapsed().as_secs()>180{println!("S386 limite de observação da fronteira, sem concluir ausência");break;}
-                match motor.processar_lote_intervalar_gate(){
+                let lote=if !motor.primeiros_terminais_gate.is_empty()&&std::env::var_os("V21_EXECUTAR_TERMINAL_GATE").is_some(){
+                    motor.processar_primeiros_terminais_gate()
+                }else{motor.processar_lote_intervalar_gate()};
+                match lote{
                     Ok(Some(l))=>{
                         n+=1;terminais+=l.terminais_inibidos_ril.len();compactar=true;
                         let g=motor.gate_ril.as_ref().unwrap();
