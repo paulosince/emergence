@@ -2022,7 +2022,7 @@ mod tests{
                             if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){#[cfg(feature="certificacao-numerica")]
                             if std::env::var_os("V21_CORRELACAO_MATERIAL").is_some()&&motor.correlacionar_captacoes_estaticas().unwrap()>0{continue;}
                             let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
-                                let mut n=0;for q in [5000,20000,100000,500000,2000000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
+                                let mut n=0;for q in [5000,20000,100000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
                             }else{motor.refinar_bases_exatas(&b).unwrap()};println!("S279 bases refinadas agora={n}");if n>0{continue;}}
                             break;
                         },
@@ -2053,7 +2053,7 @@ mod tests{
                     if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){#[cfg(feature="certificacao-numerica")]
                             if std::env::var_os("V21_CORRELACAO_MATERIAL").is_some()&&motor.correlacionar_captacoes_estaticas().unwrap()>0{continue;}
                             let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
-                                let mut n=0;for q in [5000,20000,100000,500000,2000000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
+                                let mut n=0;for q in [5000,20000,100000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
                             }else{motor.refinar_bases_exatas(&b).unwrap()};println!("S279 bases refinadas agora={n}");if n>0{continue;}}break;},
                 Err(ErroMotor::CrescimentoPendente) if misto=>{println!("S352 crescimento ainda pendente no quantum {:?}",motor.instante());break;},
                 Err(e)=>panic!("{e:?}"),

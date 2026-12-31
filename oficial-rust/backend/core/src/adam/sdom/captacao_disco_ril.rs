@@ -212,12 +212,7 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
         let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower).max(if somente_prolong{r2+1}else{0});
         let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
         let t=liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
-        // S359: cada caixa dá seu próprio raio mínimo até a
-        // estação. Não somar mínimos incompatíveis: repetir o
-        // limite triangular conjunto com r>=raio mínimo da caixa.
-        let rr=raiz_inteira_teto(d0);let rbox=rr-u128::from(rr*rr>d0);
-        let conjunto=liberado.somar(limite_triangulo(distancia_centro,rbox.max(rmin))?).ok_or(ErroBuscaReceptor::Capacidade)?;
-        Ok(Some((t.max(limite_global).max(conjunto),q)))
+        Ok(Some((t.max(limite_global),q)))
     };
     let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(soma_provada,None::<Instante>,0);
     let(mut folhas_inc,mut menor_folha,mut corte_orcamento)=(0u64,None::<Instante>,None::<Instante>);
@@ -251,6 +246,81 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
     Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|p|melhor.is_some_and(|a|p>=a.soma_em)),caixas,menor_pendente:pendente})
 }
 
+/// S360: testemunhos de SUPERFÍCIE dos prolongamentos, próximos
+/// do limite difusivo. A amostragem só propõe faces à busca já
+/// existente; não exclui ponto, caixa ou receptor. Bisseção é
+/// uma conveniência para localizar uma face candidata; a prova
+/// de propriedade, exposição e chegada continua em avaliar.
+#[cfg(feature="certificacao-numerica")]
+fn sementes_frustos_curvos(f:&FormaUstr,fonte:Caixa,cap:&super::upro_pose_curva::LimiteDiscoAnalitico)->Result<Vec<FaceMaterial>,ErroBuscaReceptor>{
+    use super::ustr_ocupacao::{classificar_frusto,classificar_frusto_livre};
+    let soma=f.centro();let sc=xyz(soma);let (lo,hi)=(xyz(fonte.min()),xyz(fonte.max()));
+    let mid=std::array::from_fn::<_,3,_>(|i|i64::try_from((i128::from(lo[i])+i128::from(hi[i]))/2).unwrap());
+    let mut alvos=vec![v(mid)];
+    for k in 0..3{for z in [lo[k],hi[k]]{let mut a=mid;a[k]=z;alvos.push(v(a));}}
+    let raio=super::parametros::USTR_PROTUBERANCIA_BASE_DIAM_PM/2;
+    let r_soma=super::parametros::USTR_DIAMETRO_PM/2;
+    let d0=cap.distancia2_exterior(soma,soma).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    let r0=raiz_inteira_teto(d0).saturating_sub(RAIO_OPERACIONAL_PM+1);
+    let ini=r0.saturating_sub((raio as u128)).max((r_soma as u128).saturating_sub((raio as u128)));
+    let fim=r0.checked_add(2*(raio as u128)).ok_or(ErroBuscaReceptor::Capacidade)?;
+    let mut candidatos=vec![];
+    for p in f.prolongamentos(){
+        let n=match p.extremidade{Extremidade::Livre{ponta}=>d(soma,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>d(soma,vizinho)};
+        let nn=n.iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>();
+        let norm=raiz_inteira_teto(nn) as i128;
+        if norm==0{continue;}
+        let classe=|q|match p.extremidade{
+            Extremidade::Livre{ponta}=>classificar_frusto_livre(soma,ponta,q),
+            Extremidade::ContatoCandidato{vizinho}=>classificar_frusto(soma,vizinho,q,USTR_FRONTEIRA_INICIAL)
+        }.map_err(|_|ErroBuscaReceptor::Capacidade);
+        let mut t=ini;
+        while t<=fim&&t<=norm as u128/2{
+            let q=std::array::from_fn::<_,3,_>(|j|i64::try_from(i128::from(sc[j])+n[j]*t as i128/norm).unwrap());
+            let a=v(q);t+=20_000;
+            if classe(a)?!=OcupacaoCandidata::Dentro{continue;}
+            // Filtro só das sementes: não modifica a enumeração
+            // completa de receptores. Um ponto axial distante
+            // mais que raio difusivo+2RB não é semente útil.
+            let dc=raiz_inteira_teto(cap.distancia2_exterior(a,a).map_err(|_|ErroBuscaReceptor::Capacidade)?);
+            if dc>RAIO_OPERACIONAL_PM+2*(raio as u128){continue;}
+            for &alvo in &alvos{
+                let w=d(a,alvo);let dot=(0..3).map(|j|w[j]*n[j]).sum::<i128>();
+                let perp=std::array::from_fn::<_,3,_>(|j|w[j]-n[j]*dot/(nn as i128));
+                let pn=raiz_inteira_teto(perp.iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>()) as i128;
+                if pn==0{continue;}
+                let ponto=|r:i128|a.deslocar((perp[0]*r/pn)as i64,(perp[1]*r/pn)as i64,(perp[2]*r/pn)as i64).ok_or(ErroBuscaReceptor::Capacidade);
+                let mut x=0i128;let mut y=2*i128::from(raio)+2;
+                if classe(ponto(y)?)?!=OcupacaoCandidata::Fora{continue;}
+                let mut inc=false;
+                while y-x>1{
+                    let z=x+(y-x)/2;
+                    match classe(ponto(z)?)?{
+                        OcupacaoCandidata::Dentro=>x=z,
+                        OcupacaoCandidata::Fora=>y=z,
+                        OcupacaoCandidata::Indeterminado=>{inc=true;break;}
+                    }
+                }
+                if inc{continue;}
+                let corpo=ponto(x)?;
+                for dir in FACES{
+                    let ext=corpo.deslocar(dir[0],dir[1],dir[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
+                    if classe(ext)?!=OcupacaoCandidata::Fora{continue;}
+                    let d2=cap.distancia2_exterior(ext,ext).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+                    let Some(td)=atraso_caracteristico(d2).map_err(ErroBuscaReceptor::Dispersao)?else{continue;};
+                    let r2=d(soma,corpo).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>();
+                    let tg=atraso_geometrico_quadrado(r2).map_err(ErroBuscaReceptor::Atraso)?;
+                    let key=td.femtossegundos().checked_add(tg.femtossegundos()).ok_or(ErroBuscaReceptor::Capacidade)?;
+                    candidatos.push((key,corpo,ext));
+                }
+            }
+        }
+    }
+    candidatos.sort_unstable();candidatos.dedup();
+    // Só melhores testemunhos potenciais; a fila integral abaixo
+    // ainda engloba todas as outras faces, inclusive não amostradas.
+    candidatos.into_iter().take(24).map(|(_,a,b)|FaceMaterial::nova(a,b).map_err(ErroBuscaReceptor::Dispersao)).collect()
+}
 /// S324: potencial de captação de uma emissão de cap analítico.
 /// Nunca transforma limite superior de testemunho em receptor
 /// escolhido; mesmo busca provada ainda exige caminho temporal.
@@ -259,7 +329,15 @@ pub(super) fn buscar_receptor_curvo(m:&MalhaRegionalIndexada,reg:&super::crescim
     use crate::adam::pcrt::dispersao::{PacotePlasticidade,SinalPlasticidade};
     let e=sp.encontro;let fonte=reg.caixa_face_curva(e).map_err(|_|ErroBuscaReceptor::Capacidade)?;
     let cap=reg.limite_face_curva(e).map_err(|_|ErroBuscaReceptor::Capacidade)?;
-    buscar_receptores_fonte(m,id,e.instante,fonte,max_caixas,sementes,None,false,
+    let mut sementes=sementes.to_vec();
+    if max_caixas>=20000&&!sementes.is_empty(){
+        let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+        let extras=sementes_frustos_curvos(&f,fonte,&cap)?;
+        #[cfg(test)]
+        if std::env::var_os("V21_DIAGNOSTICO_GEOMETRIA").is_some(){println!("S360 Ustr={id}, novas sementes de superfície {}",extras.len());}
+        sementes.extend(extras);
+    }
+    buscar_receptores_fonte(m,id,e.instante,fonte,max_caixas,&sementes,None,false,
         |c|Ok(menor_quadrado(fonte,c).ok_or(ErroBuscaReceptor::Capacidade)?.max(cap.distancia2_exterior(c.min(),c.max()).map_err(|_|ErroBuscaReceptor::Capacidade)?)),
         |f,face|{
             let q=face.corpo;
