@@ -1,4 +1,4 @@
-name: V21 S461 agenda dependente: de relógios dependentes
+name: V21 S461 checkpoint de relógios dependentes
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -o pipefail
           cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --lib s461_checkpoint_dependente -- --nocapture | tee s461.log
-          grep -q 'S461 checkpoint' s461.log
+          grep -q 'S461 agenda dependente:' s461.log
           cd checkpoint-s461
           sha256sum agenda.bin continuo.bin > SHA256SUMS
       - uses: actions/upload-artifact@v4
