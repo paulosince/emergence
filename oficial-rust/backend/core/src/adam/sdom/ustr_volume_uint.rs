@@ -1736,6 +1736,21 @@ impl BrotosEmCurso{
         for (_,r,_) in self.iter(){if !r.envolvente().is_some_and(|x|Self::separadas(c,x)){return Err((ErroCadastroBroto::RefinarVolume,b));}}
         self.estados.insert(id,(b,0));Ok(())
     }
+    /// Transação de cadastro com prefixos completos anteriores
+    /// certificados pelo Motor. Toda condição falível é conferida
+    /// antes da alteração: nem cadastro parcial nem camada perdida.
+    pub(super) fn admitir_com_prefixos(&mut self,b:RegistroBrotamentoMaterial,prefixos:&[(u64,u128)])
+        ->Result<(),(ErroCadastroBroto,RegistroBrotamentoMaterial)>{
+        if prefixos.len()!=self.estados.len(){return Err((ErroCadastroBroto::Causalidade,b));}
+        let mut vistos=std::collections::BTreeSet::new();
+        for &(id,k) in prefixos{
+            let Some((r,atual))=self.estados.get(&id)else{return Err((ErroCadastroBroto::Identidade,b));};
+            if !vistos.insert(id)||k<*atual||r.camada(k).is_none(){return Err((ErroCadastroBroto::Causalidade,b));}
+        }
+        self.admitir(b)?;
+        for &(id,k) in prefixos{self.estados.get_mut(&id).expect("prefixo previamente validado").1=k;}
+        Ok(())
+    }
     /// Somente o Motor pode provar a guarda causal/material
     /// do prefixo. O registro nunca avança autonomamente.
     pub(super) fn publicar_prefixo(&mut self,id:u64,k:u128)->Result<(),ErroCadastroBroto>{
