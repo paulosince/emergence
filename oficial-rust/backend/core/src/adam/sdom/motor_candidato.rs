@@ -1897,6 +1897,8 @@ impl<'a> MotorCandidato<'a>{
             self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
             self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo))||
             !o.fila_estritamente_posterior(fim).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        if std::env::var_os("V21_AVANCAR_JANELA_GATE").is_some()&&
+            self.janelas_resposta_gate.values().any(|j|o.ordem_tempos(fim,j.fim_resposta).map_or(true,|v|v!=OrdemProvada::Antes)){return Ok(None);}
         let indices=self.preparar_expiracoes_ustr(&[fim],li.maximo)?;
         if indices.is_empty(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
         let n=indices.len();let mut ultimos=vec![];
@@ -2193,7 +2195,12 @@ impl<'a> MotorCandidato<'a>{
         use crate::adam::pcrt::intervalo_causal::ProximoDependente;
         #[cfg(feature="certificacao-numerica")]
         if !self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+
         if self.gate_ril.is_none()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        #[cfg(feature="certificacao-numerica")]
+        if self.corte_prefixo_terminal.is_some()&&std::env::var_os("V21_AVANCAR_JANELA_GATE").is_some(){
+            self.atualizar_janelas_resposta_gate()?;
+        }
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         if matches!(o.proximo().map_err(ErroMotor::OndaIntervalar)?,ProximoDependente::Refinar(_)){
@@ -2400,7 +2407,27 @@ impl<'a> MotorCandidato<'a>{
         // naquele quantum, mas não um componente incerto
         // capaz de atravessar o fim de disponibilidade.
         #[cfg(feature="certificacao-numerica")]
-        if self.corte_prefixo_terminal.is_some()&&std::env::var_os("V21_GUARDAR_FRONTEIRA_PROCURA").is_some(){
+        if self.corte_prefixo_terminal.is_some()&&std::env::var_os("V21_AVANCAR_JANELA_GATE").is_some(){
+            // S410: decisão aprovada. Nenhuma ida isolada
+            // autoriza constituição; preservar a primeira
+            // fronteira local de resposta de TODAS as
+            // partidas efetivas, inclusive novas janelas.
+            let mut bloqueios=vec![];
+            let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+            for (&k,&sim) in &g.decisoes{
+                if !sim{continue;}
+                let j=self.janelas_resposta_gate.get(&k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+                let li=o.limites(j.fim_resposta).map_err(ErroMotor::OndaIntervalar)?;
+                if li.minimo<=max&&lote.iter().any(|e|o.ordem_tempos(e.tempo,j.fim_resposta).map_or(true,|ord|ord!=crate::adam::pcrt::intervalo_causal::OrdemProvada::Antes)){bloqueios.push((k,j.fim_resposta,li));}
+            }
+            if !bloqueios.is_empty(){
+                println!("S410 FRONTEIRA REAL DE RESPOSTA ALCANÇÁVEL: teto={max:?}, janelas={bloqueios:?}; sem consumi-las ou avançar");
+                return Err(ErroMotor::FronteiraProcuraPendente);
+            }
+        }
+        #[cfg(feature="certificacao-numerica")]
+        if self.corte_prefixo_terminal.is_some()&&std::env::var_os("V21_GUARDAR_FRONTEIRA_PROCURA").is_some()&&
+            std::env::var_os("V21_AVANCAR_JANELA_GATE").is_none(){
             if let Some(g)=&self.gate_ril{
                 let ks=g.decisoes.iter().filter_map(|(&k,&v)|v.then_some(k)).collect::<std::collections::BTreeSet<_>>();
                 let posteriores=o.partidas_com_pedido_posterior(max,&ks).map_err(ErroMotor::OndaIntervalar)?;
@@ -2533,7 +2560,7 @@ impl<'a> MotorCandidato<'a>{
                     // jamais declarar um terminal imaginário.
                     let mut por_disponibilidade=false;
                     if !partidas.is_empty()&&posteriores!=partidas&&novas_ok&&
-                        std::env::var_os("V21_LIMITE_IDA_CONCORRENTE").is_some(){
+                        std::env::var_os("V21_LIMITE_IDA_CONCORRENTE").is_some()&&std::env::var_os("V21_AVANCAR_JANELA_GATE").is_none(){
                         if let Some(xs)=self.limites_ida_partidas_gate(){
                             por_disponibilidade=xs.len()==partidas.len()&&partidas.iter().all(|k|xs.get(k).is_some_and(|x|!x.ida_resolvida&&x.limite_inferior_ausencia>max));
                             if por_disponibilidade{
@@ -2543,7 +2570,15 @@ impl<'a> MotorCandidato<'a>{
                             }
                         }
                     }
-                    independente=!partidas.is_empty()&&(posteriores==partidas||por_disponibilidade)&&novas_ok;
+                    let mut por_janela=false;
+                    if !partidas.is_empty()&&novas_ok&&std::env::var_os("V21_AVANCAR_JANELA_GATE").is_some(){
+                        por_janela=partidas.iter().all(|k|self.janelas_resposta_gate.get(k).is_some_and(|j|
+                            o.limites(j.fim_resposta).is_ok_and(|li|li.minimo>max||lote.iter().all(|e|o.ordem_tempos(e.tempo,j.fim_resposta).is_ok_and(|ord|ord==OrdemProvada::Antes)))));
+                        if por_janela&&posteriores!=partidas&&!por_disponibilidade{
+                            println!("S410 {} janelas de resposta ainda abertas depois de {max:?}; idas isoladas não fecham procura",partidas.len());
+                        }
+                    }
+                    independente=!partidas.is_empty()&&(posteriores==partidas||por_disponibilidade||por_janela)&&novas_ok;
                     if independente{
                         for e in &terminais_concorrentes{
                             let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
@@ -4202,8 +4237,14 @@ mod tests{
             let mut n=0;let mut autorizadas=0;let mut terminais=0;
             let fronteira_parede=std::time::Instant::now();
             let mut abreviados=0usize;let mut compactar=true;
-            for _ in 0..1000{
-                if std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
+            let avancar_janela=std::env::var_os("V21_AVANCAR_JANELA_GATE").is_some();
+            let teto_parede=std::env::var("V21_TETO_OBSERVACAO_GATE_S").ok().and_then(|x|x.parse::<u64>().ok()).unwrap_or(180);
+            let max_lotes=if avancar_janela{5000}else{1000};
+            for _ in 0..max_lotes{
+                if avancar_janela&&motor.corte_prefixo_terminal.is_some(){
+                    if let Err(e)=motor.atualizar_janelas_resposta_gate(){println!("S410 janela nova indeterminada: {e:?}");break;}
+                }
+                if !avancar_janela&&std::env::var_os("V21_EXPIRAR_GATE_SEPARADO").is_some()&&motor.corte_prefixo_terminal.is_some()&&
                     motor.limites_ida_partidas_gate().is_some_and(|xs|xs.values().any(|x|x.ida_resolvida)){
                     println!("S401 alguma ida já resolvida; preservar primeira fronteira da procura");break;
                 }
@@ -4213,7 +4254,7 @@ mod tests{
                     if let Some(n)=motor.expirar_ustr_antes_fronteira().unwrap(){
                         assert!(n>0&&motor.instante()==t);assert_eq!(motor.uints.quantidade(),0);
                         let xs=motor.limites_ida_partidas_gate().expect("S401 expiração sem perda de filhos");
-                        if xs.values().any(|x|x.ida_resolvida){
+                        if !avancar_janela&&xs.values().any(|x|x.ida_resolvida){
                             println!("S401 há ida resolvida; parar antes de qualquer nascimento ou conclusão do retorno");break;
                         }
                     }
@@ -4240,7 +4281,7 @@ mod tests{
                     abreviados+=x;compactar=false;
                     if x+y>0{println!("S390 fila: {x} terminais inibidos e {y} visitas redundantes abreviadas, relógio inalterado");}
                 }
-                if fronteira_parede.elapsed().as_secs()>180{println!("S386 limite de observação da fronteira, sem concluir ausência");break;}
+                if fronteira_parede.elapsed().as_secs()>teto_parede{println!("S386 limite de observação da fronteira, sem concluir ausência");break;}
                 let lote=if !motor.primeiros_terminais_gate.is_empty()&&std::env::var_os("V21_EXECUTAR_TERMINAL_GATE").is_some(){
                     motor.processar_primeiros_terminais_gate()
                 }else{motor.processar_lote_intervalar_gate()};
@@ -4302,7 +4343,7 @@ mod tests{
                     Ok(None)=>break,
                     Err(ErroMotor::FronteiraProcuraPendente)=>{
                         println!("S403 fronteira da procura retida sem avançar a agenda");
-                        if std::env::var_os("V21_EXPIRAR_IDA_CONCORRENTE").is_some(){
+                        if !avancar_janela&&std::env::var_os("V21_EXPIRAR_IDA_CONCORRENTE").is_some(){
                             let t=motor.instante();
                             if let Some((k,n))=motor.expirar_primeira_ida_com_concorrentes().unwrap(){
                                 assert!(n>0&&t==motor.instante()&&motor.uints.quantidade()==0);
@@ -4351,6 +4392,10 @@ mod tests{
                         println!("S406 primeira convergência observada: grupo={} magnitude={}, participantes de relações={} magnitude={}, com predecessoras={} magnitude={:?}, predecessoras externas={:?}; nenhuma escolha de referência",v.grupo.len(),v.magnitude_grupo,v.relacoes.len(),v.magnitude_relacoes,v.relacoes_e_predecessoras.len(),v.magnitude_relacoes_e_predecessoras,v.predecessoras_fora_do_grupo);
                     }
                 }else{println!("S404 cota física de resposta ainda não provada para algum local; não escolher prazo");}
+            }
+            if avancar_janela&&motor.corte_prefixo_terminal.is_some(){
+                let js=motor.primeira_janela_resposta_gate();
+                println!("S410 prefixo com relógios de resposta ativos: {}, primeira entre os existentes={js:?}, última fronteira intervalar={:?}; não há Uint",motor.janelas_resposta_gate.len(),motor.ultimo_intervalar);
             }
             println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, abreviados={abreviados}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
         }
