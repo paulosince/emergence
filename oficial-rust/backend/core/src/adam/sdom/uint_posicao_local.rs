@@ -303,6 +303,11 @@ fn perto_segmento(q:Voxel,s:SegmentoInterno,r:u64)->bool{
 fn caixa_impedida_segmentos(c:Caixa,ss:&[SegmentoInterno],r:u64)->bool{
     let l=xyz(c.min());let h=xyz(c.max());
     for &s in ss{
+        // AABB do segmento dilatado é condição necessária barata.
+        let rr=i128::from(r)+i128::from(s.margem)-2;
+        if rr<0{continue;}
+        let a=xyz(s.a);let b=xyz(s.b);
+        if (0..3).any(|i|i128::from(l[i])<i128::from(a[i].min(b[i]))-rr||i128::from(h[i])>i128::from(a[i].max(b[i]))+rr){continue;}
         // Distância a segmento é convexa: seu subnível cápsula
         // convexo inclui a caixa se inclui todos os oito vértices.
         let mut todos=true;
@@ -354,12 +359,28 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     let segmentos=segmentos_internos(&forma)?;
     println!("S427 {} segmentos internos com cubos de extremos certificados; margens {:?}pm",segmentos.len(),segmentos.iter().map(|s|s.margem).min().zip(segmentos.iter().map(|s|s.margem).max()));
     println!("S423 domínio real {:?}, origem {:?}, piso de distância² {piso}, {} sondas não decisórias",c,origem,sondas.len());
+    let cache=super::uint_volume_regional::CacheUprosJanela::novo(reg,li.minimo,corpos).map_err(ErroPesquisaVolume::Volume)?;
+    let (total,relevantes)=cache.contagens();
+    // Confronto de identidade/estado de testemunho antes de usar
+    // cache no crivo. Todas as caixas são cobertas pela envolvente.
+    let mut comparadas=0u64;
+    for &p in sondas.iter().step_by((sondas.len()/64).max(1)){
+        let old=super::uint_volume_regional::volume_upros_misto(reg,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
+        let new=cache.consultar(p,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
+        if old!=new{return Err(ErroPesquisaVolume::Capacidade);}
+        comparadas+=1;
+    }
+    println!("S429 cache local Upros: peças {total}, relevantes {relevantes}, {comparadas} consultas inteiramente iguais às originais");
     let(mut refinadas,mut livres_refinadas)=(0u64,0u64);
     let result=buscar_por_cota(origem,c,r,limite,piso,&sondas,
         |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_segmentos(b,&segmentos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
         |p|{
-            let mut q=super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
+            let mut q=ConsultaRegional{
+                owner:super::uint_volume_regional::owner_centro(m,p).map_err(ErroPesquisaVolume::Volume)?,
+                ustr:super::malha_volume_ril::volume_uint_local(m,lado,p).map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?,
+                upro:cache.consultar(p,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,
+            };
             // S428: refinar apenas sondas (testemunho superior),
             // e só se o resto do crivo material está resolvido.
             // Todas as caixas potencialmente melhores/empatadas

@@ -153,6 +153,64 @@ pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::Cresciment
     }
     Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
 }
+
+//// S429: cache LOCAL somente para leitura em instante fixo
+/// coberto pela envolvente de todos os corpos candidatos.
+/// Pré-certifica cada peça na MESMA precisão inicial (96 bits)
+/// que volume_upros_misto, descarta apenas AABBs disjuntas da
+/// envolvente e preserva ordem/identidade. Onde necessário,
+/// refinamento 192/384 continua com a peça original.
+#[cfg(feature="certificacao-numerica")]
+pub(super) struct CacheUprosJanela<'a>{
+    reg:&'a super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    t:crate::Instante,caixa:Caixa,
+    pecas:Vec<(super::upro_peca_universo::PecaMaterialRef<'a>,super::upro_peca_universo::PrefixoPeca)>,
+    totais:usize,
+}
+#[cfg(feature="certificacao-numerica")]
+impl<'a> CacheUprosJanela<'a>{
+    pub(super) fn novo(reg:&'a super::crescimento_regional_candidato::CrescimentoRegionalCandidato,t:crate::Instante,caixa:Caixa)->Result<Self,ErroVolumeRegional>{
+        let mut pecas=vec![];let mut totais=0usize;let(l,h)=(caixa.min(),caixa.max());
+        for a in reg.pecas_materiais(){
+            totais+=1;
+            if let Some(x)=a.certificar(t,96).map_err(|_|ErroVolumeRegional::Capacidade)?{
+                let(lo,hi)=x.limites();
+                if h.x<lo.x||h.y<lo.y||h.z<lo.z||l.x>hi.x||l.y>hi.y||l.z>hi.z{continue;}
+                pecas.push((a,x));
+            }
+        }
+        Ok(Self{reg,t,caixa,pecas,totais})
+    }
+    pub(super) fn contagens(&self)->(usize,usize){(self.totais,self.pecas.len())}
+    pub(super) fn consultar(&self,p:Voxel,max:u64)->Result<VolumeUpro,ErroVolumeRegional>{
+        let c=Caixa::ponto(p).expandir(R as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+        let(a,b,l,h)=(c.min(),c.max(),self.caixa.min(),self.caixa.max());
+        if a.x<l.x||a.y<l.y||a.z<l.z||b.x>h.x||b.y>h.y||b.z>h.z{return Err(ErroVolumeRegional::Capacidade);}
+        let mut pendente=None;
+        // Os cilindros conservam a consulta e ordem originais.
+        for s in self.reg.mapa().segmentos_historicos_em_caixa(c,self.t).map_err(|e|ErroVolumeRegional::Crescimento(super::crescimento_regional_candidato::ErroPrimario::Ativos(e)))?{
+            let(v,inc)=intersecao(p,s.trecho,max)?;
+            if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:s.id,voxel});}
+            if inc&&pendente.is_none(){pendente=Some(s.id);}
+        }
+        for (a,x) in &self.pecas{
+            let id=a.identidade().0;
+            let(v,mut inc)=intersecao_curva(p,x,max)?;
+            if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:id,voxel});}
+            if inc{
+                for bits in [192,384]{
+                    let Some(x)=a.certificar(self.t,bits).map_err(|_|ErroVolumeRegional::Capacidade)?else{break;};
+                    let(v,i)=intersecao_curva(p,&x,max)?;
+                    if let Some(voxel)=v{return Ok(VolumeUpro::Colisao{segmento:id,voxel});}
+                    inc=i;if !inc{break;}
+                }
+            }
+            if inc&&pendente.is_none(){pendente=Some(id);}
+        }
+        Ok(match pendente{Some(segmento)=>VolumeUpro::Indeterminado{segmento},None=>VolumeUpro::LivreQuantoUpros})
+    }
+}
+
 /// S407: após selecionar uma soma livre no instante de
 /// nascimento, identificar planos de crescimento cuja futura
 /// execução deve ser reavaliada. Um plano NÃO é matéria e
