@@ -135,6 +135,19 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
 }
 #[cfg(feature="certificacao-numerica")]
 impl PrefixoRilCertificado<'_,'_>{
+    /// S372: demanda elegível ainda sem prazo de procura validado.
+    /// A consulta conserva as primeiras fontes físicas e TODAS
+    /// as marcas do grupo sem transformar o limite em deadline.
+    pub(super) fn insumos_procura(&self,indice:usize)->Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>{
+        let x=crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente::de_registro(&self.registro,indice).ok()?;
+        for (m,_) in &x.marcas{
+            let mut candidatos=self.entradas.keys().filter_map(|&s|self.motor.sinais.dados(s).filter(|d|d.id==m.id));
+            let d=candidatos.next()?;
+            if candidatos.next().is_some()||d.fonte!=m.fonte||d.magnitude!=m.magnitude{return None;}
+        }
+        Some(x)
+    }
+
     /// Reconstrução por identidade de qualquer pedido anterior
     /// ou concomitante POSSÍVEL, mesmo certamente expirado.
     /// Não confundir pedido com dispersão ou recepção publicada.
@@ -2501,6 +2514,21 @@ mod tests{
         if let Some(p)=motor.certificar_prefixo_ril_estatico(c,esc,ate){
             assert_eq!(p.entradas.len(),23);
             assert_eq!(p.registro.marcas_ativas.len(),16);
+            let procura=p.insumos_procura(0).expect("insumos causais de procura");
+            assert_eq!(procura.marcas.len(),16);
+            assert_eq!(procura.primeiras.len(),2);
+            assert_eq!(procura.relacoes,p.registro.grupos[0].relacoes);
+            for ramo in &procura.primeiras{
+                let primeiro=procura.marcas.iter().map(|(m,_)|m).filter(|m|m.id.origem==ramo.origem&&m.id.ramo==ramo.ramo).min_by_key(|m|m.fonte).unwrap();
+                assert_eq!(ramo.inicio,primeiro.fonte);
+                let s=*p.entradas.keys().find(|&&s|motor.sinais.dados(s).unwrap().id==primeiro.id).unwrap();
+                let liberado=motor.bases_intervalares.iter().find_map(|(_,id,d,_)|(*id==s).then_some(d.liberado)).or_else(||motor.bases_curvas_intervalares.iter().find_map(|(_,sp,_)|(sp.sinal==s).then_some(sp.encontro.instante))).unwrap();
+                assert!(liberado>=ramo.inicio);
+                println!("S372 ramo {:?}/{} primeiras={:?} fonte={:?} SPP liberado={:?} fim_marca={:?}",ramo.origem,ramo.ramo,ramo.fontes_simultaneas,ramo.inicio,liberado,ramo.fim_marca);
+            }
+            assert!(p.insumos_procura(1).is_none());
+            println!("S372 procura elegível: {} marcas, {} ramos, teto estrito {:?}; prazo ainda NÃO determinado, zero Uint, sem publicação",procura.marcas.len(),procura.primeiras.len(),procura.teto_estrito_prazo);
+
             for t in &motor.terminais_intervalares{
                 let q=p.pedido(t.sinal,t.fonte).expect("pedido histórico preservado");
                 assert_eq!(q.tempo,t.tempo);

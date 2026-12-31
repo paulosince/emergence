@@ -96,6 +96,71 @@ impl BuscaConstitutiva{
         self.fechada=true;self.agora=t;Ok(r)
     }
 }
+/// S372: insumos do relógio de procura S14/S49, separados do
+/// instante de observação (a chegada do último SPP à Ustr).
+/// Não transformar o limite de vigência da marca em prazo
+/// de procura: a política inicial e o ajuste físico continuam
+/// exigidos. Todas as emissões permanecem no grupo.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct PrimeiraMarcaRamo{
+    pub origem:super::grupos_locais::OrigemPcrt,pub ramo:u64,
+    pub fontes_simultaneas:Vec<IdentidadeMarca>,
+    pub inicio:Instante,pub fim_marca:Instante,
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct InsumosProcuraDependente{
+    pub local:Localidade,pub celula:CelulaRil,
+    pub observado:super::intervalo_causal::TempoDependente,
+    pub limites:super::intervalo_causal::IntervaloInstante,
+    pub marcas:Vec<(super::intervalo_causal::MarcaIntervalar,super::intervalo_causal::TempoDependente)>,
+    pub relacoes:Vec<(IdentidadeMarca,IdentidadeMarca)>,
+    pub primeiras:Vec<PrimeiraMarcaRamo>,
+    pub teto_estrito_prazo:Instante,
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ViabilidadePrazo{AntesOuNoInicio,OrdemIndeterminada,UltrapassaMarca,AdmissivelCronologicamente}
+impl InsumosProcuraDependente{
+    /// Só extrai de uma elegibilidade local comprovada. O grupo
+    /// pode conter mais marcas que suas relações RIL compatíveis.
+    /// As primeiras fontes empatadas são todas preservadas, sem
+    /// desempatar por ID. Não instala a busca no relógio comum.
+    pub(crate) fn de_registro(r:&super::intervalo_causal::RegistroRilDependente,indice:usize)->Result<Self,ErroBusca>{
+        use super::grupos_locais::OrigemPcrt;
+        let g=r.grupos.get(indice).ok_or(ErroBusca::Grupo)?;
+        if g.relacoes.is_empty()||g.ids.is_empty(){return Err(ErroBusca::Grupo);}
+        let ids=g.ids.iter().copied().collect::<BTreeSet<_>>();
+        if ids.len()!=g.ids.len()||g.relacoes.iter().any(|(a,b)|a==b||!ids.contains(a)||!ids.contains(b)){return Err(ErroBusca::Grupo);}
+        let mut marcas=vec![];let mut primeiras=BTreeMap::<(OrigemPcrt,u64),PrimeiraMarcaRamo>::new();
+        let mut teto=Instante::de_femtossegundos(u128::MAX);let mut vistas=BTreeSet::new();
+        for &(m,t) in &r.marcas_ativas{
+            if !ids.contains(&m.id){continue;}
+            if !vistas.insert(m.id)||m.magnitude==0||m.fonte>m.chegou.minimo{return Err(ErroBusca::Causalidade);}
+            let fim=m.fonte.somar(VIDA_MARCA).ok_or(ErroBusca::Capacidade)?;
+            // A prova do registro já determina a inclusão. Sua
+            // cota global precisa garantir que a marca ainda vive.
+            if r.limites_observado.maximo>=fim{return Err(ErroBusca::Prazo);}
+            teto=teto.min(fim);marcas.push((m,t));
+            let k=(m.id.origem,m.id.ramo);
+            let x=primeiras.entry(k).or_insert_with(||PrimeiraMarcaRamo{origem:k.0,ramo:k.1,fontes_simultaneas:vec![],inicio:m.fonte,fim_marca:fim});
+            if m.fonte<x.inicio{x.inicio=m.fonte;x.fim_marca=fim;x.fontes_simultaneas.clear();}
+            if m.fonte==x.inicio{x.fontes_simultaneas.push(m.id);}
+        }
+        if vistas!=ids{return Err(ErroBusca::Grupo);}
+        let mut primeiras=primeiras.into_values().collect::<Vec<_>>();
+        for p in &mut primeiras{p.fontes_simultaneas.sort_unstable();}
+        Ok(Self{local:r.local,celula:r.celula,observado:r.observado,limites:r.limites_observado,marcas,relacoes:g.relacoes.clone(),primeiras,teto_estrito_prazo:teto})
+    }
+    /// Teste NEGATIVO de uma proposta de prazo exato externa.
+    /// Admissível cronologicamente NÃO é prazo derivado da física
+    /// e NÃO permite fechar procura ou criar volume. Não há
+    /// deadline padrão, nem renovação baseada em repetição.
+    pub fn testar_prazo_proposto(&self,prazo:Instante)->ViabilidadePrazo{
+        if prazo>=self.teto_estrito_prazo{return ViabilidadePrazo::UltrapassaMarca;}
+        if prazo<=self.limites.minimo{return ViabilidadePrazo::AntesOuNoInicio;}
+        if prazo<=self.limites.maximo{return ViabilidadePrazo::OrdemIndeterminada;}
+        ViabilidadePrazo::AdmissivelCronologicamente
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -104,6 +169,34 @@ mod tests{
     fn grupo(t:u128,id:u64)->GrupoLocalElegivel{
         let m=MarcaLocal{id:IdentidadeMarca{origem:OrigemPcrt::Uint(77),ramo:0,emissao:1},fonte:Instante::de_femtossegundos(1),magnitude:9,chegou:Instante::de_femtossegundos(t)};
         GrupoLocalElegivel{local:Localidade::Ustr{id,ponta:1,voxel:Voxel::novo(0,0,0)},observado:m.chegou,marcas:vec![m],origens:BTreeSet::from([m.id.origem])}
+    }
+    #[test]
+    fn s372_primeiras_fontes_e_limite_estrito_sem_inventar_prazo(){
+        use super::super::intervalo_causal::{BaseTemporal,TempoDependente,RegistroRilDependente,GrupoRilDependente,MarcaIntervalar,IntervaloInstante};
+        use crate::Duracao;
+        let t=Instante::de_femtossegundos;let d=Duracao::de_femtossegundos;
+        let tempo=TempoDependente{base:BaseTemporal(0),atraso:d(0)};
+        let li=IntervaloInstante{minimo:t(100),maximo:t(104)};
+        let id=|o,e|IdentidadeMarca{origem:OrigemPcrt::Uint(o),ramo:0,emissao:e};
+        let a=id(1,1);let b=id(1,2);let c=id(1,3);let z=id(2,1);
+        let m=|id,fonte|(MarcaIntervalar{id,fonte:t(fonte),magnitude:1,chegou:li},tempo);
+        let r=RegistroRilDependente{local:Localidade::SomaUstr{id:5,voxel:Voxel::novo(0,0,0)},celula:CelulaRil{r:1,i:2,l:3},observado:tempo,limites_observado:li,
+            marcas_ativas:vec![m(b,1),m(c,2),m(a,1),m(z,3)],grupos:vec![GrupoRilDependente{ids:vec![a,b,c,z],relacoes:vec![(c,z)]}]};
+        let i=InsumosProcuraDependente::de_registro(&r,0).unwrap();
+        assert_eq!(i.marcas.len(),4);assert_eq!(i.primeiras.len(),2);
+        assert_eq!(i.primeiras[0].fontes_simultaneas,vec![a,b]);
+        assert_eq!(i.primeiras[0].inicio,t(1));assert_eq!(i.primeiras[1].inicio,t(3));
+        assert_eq!(i.teto_estrito_prazo,t(1).somar(VIDA_MARCA).unwrap());
+        assert_eq!(i.testar_prazo_proposto(t(100)),ViabilidadePrazo::AntesOuNoInicio);
+        assert_eq!(i.testar_prazo_proposto(t(101)),ViabilidadePrazo::OrdemIndeterminada);
+        assert_eq!(i.testar_prazo_proposto(t(104)),ViabilidadePrazo::OrdemIndeterminada);
+        assert_eq!(i.testar_prazo_proposto(t(105)),ViabilidadePrazo::AdmissivelCronologicamente);
+        assert_eq!(i.testar_prazo_proposto(t(i.teto_estrito_prazo.femtossegundos()-1)),ViabilidadePrazo::AdmissivelCronologicamente);
+        assert_eq!(i.testar_prazo_proposto(i.teto_estrito_prazo),ViabilidadePrazo::UltrapassaMarca);
+        let mut r2=r.clone();r2.grupos[0].relacoes.clear();assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Grupo));
+        let mut r2=r.clone();r2.marcas_ativas.pop();assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Grupo));
+        let mut r2=r.clone();r2.limites_observado.maximo=i.teto_estrito_prazo;assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Prazo));
+        println!("S372 primeiras fontes empatadas preservadas, bordas temporais estritas, nenhuma escolha de prazo");
     }
     #[test]
     fn s214_sem_resposta_exige_busca_resolvida_e_nao_alonga_prazo(){
