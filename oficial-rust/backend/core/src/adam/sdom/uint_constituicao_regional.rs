@@ -17,7 +17,7 @@ pub enum ResultadoConstituicaoRegional{
     Candidata{material:SomaUintCandidata,ownership:Ownership,mediadora:u64,semente:u64,sorteio_mediadora:Option<u64>,sorteio_centro:Option<u64>},
 }
 fn mix(mut x:u64)->u64{x=(x^(x>>30)).wrapping_mul(0xbf58476d1ce4e5b9);x=(x^(x>>27)).wrapping_mul(0x94d049bb133111eb);x^(x>>31)}
-fn sorteio(n:usize,semente:u64)->(usize,Option<u64>){
+pub(super) fn sorteio(n:usize,semente:u64)->(usize,Option<u64>){
     if n==1{return (0,None);}
     let n=n as u64;let lim=n.wrapping_neg()%n;let mut i=0u64;
     loop{let x=mix(semente.wrapping_add(i.wrapping_mul(0x9e3779b97f4a7c15)));

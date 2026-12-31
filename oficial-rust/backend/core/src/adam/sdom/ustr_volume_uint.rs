@@ -1555,6 +1555,8 @@ impl RegistroBrotamentoMaterial{
     pub(super) fn primeira(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.primeira().ok()}
     pub(super) fn centro(&self)->Voxel{self.geometria.forma.centro}
     pub(super) fn raiz(&self)->Voxel{self.geometria.forma.raiz}
+    pub(super) fn eixo(&self)->usize{self.geometria.forma.eixo}
+    pub(super) fn semente_inteira_em(&self,c:crate::espaco::influencia::Caixa)->bool{let p=self.centro();let r=self.geometria.forma.rs;let a=c.min();let b=c.max();[p.x,p.y,p.z].into_iter().zip([a.x,a.y,a.z]).zip([b.x,b.y,b.z]).all(|((x,l),h)|i128::from(x)-r>=i128::from(l)&&i128::from(x)+r<=i128::from(h))}
     pub(super) fn checkpoint(&self)->Vec<u8>{
         let f=&self.geometria.forma;let mut b=b"V21BRT01".to_vec();
         for n in [self.mae,self.broto,f.rm as u64,f.rs as u64,f.eixo as u64]{b.extend(n.to_le_bytes());}

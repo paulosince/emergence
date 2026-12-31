@@ -765,6 +765,7 @@ pub struct MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap<u64,(usize,crate::Duracao,crate::Duracao)>,
     #[cfg(feature="certificacao-numerica")] instante_exato_janelas:Option<Instante>,
     #[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>,
+    #[cfg(feature="certificacao-numerica")] brotamento_primeira:Option<super::ustr_volume_uint::RegistroBrotamentoMaterial>,
     #[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap<(Sinal,u64),u16>,
     bases_gate_refino:Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,
     onda_intervalar:Option<super::ustr_onda_trilhos::OndaDependenteCandidata>,
@@ -1582,6 +1583,48 @@ impl<'a> MotorCandidato<'a>{
         Some(out)
     }
 
+    /// S494: usar a regra local aprovada em 31/12 18h53. A
+    /// posição de parada não é calculada nesta transação. Preferir
+    /// semente dentro da região, quando houver alternativa física;
+    /// empate de direções sorteado por chave reprodutível, antes de
+    /// observar qualquer adesão/disparo. Uma direção tem um voto
+    /// mesmo que haja vários eixos de retirada materna possíveis.
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_primeira_camada_broto(&mut self,broto:u64,semente:u64,max:u64)->Option<(crate::Voxel,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+        use crate::adam::pcrt::grupos_locais::Localidade;
+        if self.brotamento_primeira.is_some(){return None;}
+        let mut ps=self.preparar_brotamento_primeira_janela(broto,max)?;
+        let d=self.demanda_prefixo_gate.as_ref()?;let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
+        let g=self.gate_ril.as_ref()?;
+        let mut cs=vec![];for c in &g.campos{if c.localizar(voxel).ok()?==Some(d.celula){cs.push(c.caixa_celula(d.celula).ok()??);}}
+        if cs.len()!=1{return None;}let caixa=cs[0];let tem=ps.iter().any(|b|b.semente_inteira_em(caixa));
+        if tem{ps.retain(|b|b.semente_inteira_em(caixa));}
+        let mut direcoes=BTreeMap::<(i64,i64,i64),Vec<_>>::new();for p in ps{let c=p.centro();direcoes.entry((c.x,c.y,c.z)).or_default().push(p);}
+        if direcoes.is_empty(){return None;}
+        let chave=semente^id.rotate_left(19)^broto.rotate_left(37);
+        let (k,amostra)=super::uint_constituicao_regional::sorteio(direcoes.len(),chave);
+        let (_,mut bs)=direcoes.into_iter().nth(k)?;bs.sort_by_key(|b|b.eixo());
+        let (i,amostra_debito)=super::uint_constituicao_regional::sorteio(bs.len(),chave^0x62726f746f);
+        let b=bs.swap_remove(i);let raiz=b.raiz();let primeiro=b.primeira()?;
+        let onda=self.onda_intervalar.as_ref()?;let li=onda.limites(primeiro).ok()?;
+        // Transação de APENAS a primeira camada. Nenhuma camada
+        // futura será consultável como matéria efetiva até avançar
+        // a fronteira com guardas atuais. Fila concorrente intacta.
+        if self.ultimo_intervalar.is_some_and(|t|t>li.maximo){return None;}
+        self.brotamento_primeira=Some(b);
+        if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.push(primeiro);}
+        else{self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![primeiro];}
+        println!("S494 primeira camada publicada: mae={id} broto={broto}, dentro={tem} chave={chave}, amostras={amostra:?}/{amostra_debito:?}, raiz={raiz:?}, tempo={primeiro:?}/{li:?}; nenhuma Uint madura criada");
+        Some((raiz,primeiro))
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn consultar_primeira_camada_broto(&self,p:crate::Voxel,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<super::ustr_volume_uint::ConsultaBrotamentoMaterial>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let b=self.brotamento_primeira.as_ref()?;let o=self.onda_intervalar.as_ref()?;
+        if !matches!(o.ordem_tempos(t,b.primeira()?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+        b.consultar(o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?).ok()
+    }
+
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
@@ -1949,7 +1992,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotamento_primeira:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -2894,6 +2937,7 @@ impl<'a> MotorCandidato<'a>{
         self.processar_lote_intervalar_impl(true,false)
     }
     fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
+        #[cfg(feature="certificacao-numerica")] if self.brotamento_primeira.is_some(){return Err(ErroMotor::FronteiraProcuraPendente);}
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
         #[cfg(feature="certificacao-numerica")]
@@ -3674,6 +3718,7 @@ impl<'a> MotorCandidato<'a>{
         self.admitir_primeira_curva_real(upro,sonda,tat,planos[lado])?;Ok(true)
     }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
+        #[cfg(feature="certificacao-numerica")] if self.brotamento_primeira.is_some(){return Err(ErroMotor::FronteiraProcuraPendente);}
         #[cfg(feature="certificacao-numerica")]
         if self.tateamento_automatico&&!self.bloqueado&&self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){
             match self.tentar_tateamento_automatico(){Ok(_)=>{},Err(ErroMotor::CrescimentoPendente)=>{},Err(e)=>return Err(e)}
@@ -5073,6 +5118,19 @@ mod tests{
                             println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                if std::env::var_os("V21_PUBLICAR_PRIMEIRA_CAMADA").is_some(){
+                                    use super::super::ustr_volume_uint::ConsultaBrotamentoMaterial;
+                                    let n=motor.onda_intervalar.as_ref().unwrap().efeitos_podem_preceder(fim).unwrap().len();
+                                    let (raiz,primeiro)=motor.publicar_primeira_camada_broto(0,0x53444f4d,300000).expect("S494 publicação causal");
+                                    assert!(matches!(motor.consultar_primeira_camada_broto(raiz,fim),Some(ConsultaBrotamentoMaterial::Definida{broto:None,..})));
+                                    assert!(matches!(motor.consultar_primeira_camada_broto(raiz,primeiro),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(0),..})));
+                                    assert!(motor.consultar_primeira_camada_broto(raiz,primeiro.somar(crate::Duracao::de_femtossegundos(1)).unwrap()).is_none());
+                                    assert_eq!(motor.onda_intervalar.as_ref().unwrap().efeitos_podem_preceder(fim).unwrap().len(),n);
+                                    assert_eq!(motor.uints.quantidade(),0);assert!(matches!(motor.proximo(),Err(ErroMotor::FronteiraProcuraPendente)));
+                                    assert!(matches!(motor.processar_lote_intervalar_gate(),Err(ErroMotor::FronteiraProcuraPendente)));
+                                    println!("S494 primeira camada efetiva consultada na agenda física; fila preservada e avanço posterior protegido");
+                                    return;
+                                }
                                 if std::env::var_os("V21_PREPARAR_BROTO_MOTOR").is_some(){
                                     let xs=motor.preparar_brotamento_primeira_janela(0,300000).expect("S492 pré-condições causais");
                                     assert_eq!(xs.len(),24);assert_eq!(motor.uints.quantidade(),0);
@@ -5879,6 +5937,7 @@ mod checkpoint_gate{
     }
     impl MotorCandidato<'_>{
         pub(crate) fn checkpoint_gate_intervalar(&self,max:usize)->Option<Vec<u8>>{
+            if self.brotamento_primeira.is_some(){return None;} // S494 fase nova ainda não incluída no checkpoint composto
             let mut b=b"V21GAT01".to_vec();
             opt(&mut b,self.gate_ril.as_ref(),|b,g|{n(b,g.decisoes.len()as u64);for (&(u,s),&d) in &g.decisoes{n(b,u);codificar_sinal(b,s);b.push(u8::from(d));if b.len()>max{return None;}}Some(())})?;
             opt(&mut b,self.prefixo_gate,|b,p|{put_t(b,p.corte);n(b,p.mediadora);codificar_sinal(b,p.gatilho);ti(b,p.limite);for x in [p.visitas,p.terminais_abreviados,p.redundantes,p.pendentes_originais_preservados]{n(b,x as u64);}Some(())})?;
