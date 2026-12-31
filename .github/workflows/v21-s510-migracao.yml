@@ -1,0 +1,35 @@
+name: V21 S510 relógio candidato de migração suave
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s510-migracao.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  migracao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Certificar relógio de migração sem simular destino
+        run: |
+          set -o pipefail
+          flag=""
+          if [ "${{ matrix.profile }}" = release ]; then flag=--release; fi
+          cargo test --locked $flag --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s510_migracao_suave -- --nocapture | tee s510.log
+          grep -q 'S510 curva de deslocamento suave candidata' s510.log

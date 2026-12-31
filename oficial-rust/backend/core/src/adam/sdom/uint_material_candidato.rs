@@ -256,3 +256,85 @@ fn s495_relogio_expansao_uint(){
     assert!(r.confirmar(&a,next,500001,|a,b|(a,b)==(500000,500001)));assert_eq!(r.raio(),500001);
     println!("S495 expansão do diâmetro em 14 minutos sem obstáculos, pausa preserva raio e não acumula crescimento");
 }
+
+#[cfg(feature="certificacao-numerica")]
+/// S510: parametrização candidata de um trecho local já
+/// identificado, com partida e chegada suaves. A duração
+/// vem do comprimento e do teto aprovado de velocidade,
+/// não de um destino pré-programado nem de uma aceleração
+/// escolhida por conveniência. Não reiniciar a curva a cada pm.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(super) struct MigracaoSuaveUint{
+    inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    origem:Voxel,direcao:super::upro_avanco_tempo::DirecaoLocal,passos:u64,
+    duracao:u128,confirmados:u64,
+}
+#[cfg(feature="certificacao-numerica")]
+impl MigracaoSuaveUint{
+    pub(super) fn nova(inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,origem:Voxel,direcao:super::upro_avanco_tempo::DirecaoLocal,passos:u64)->Option<Self>{
+        if passos==0{return None;}direcao.ponto(origem,passos).ok()?;
+        let q=u128::from(passos).checked_mul(u128::from(passos))?.checked_mul(direcao.norma2())?;
+        // f(u)=3u²-2u³, max f'=3/2. Logo T=ceil(1,5 L/v)
+        // garante velocidade contínua <= cruzeiro, zero nos extremos.
+        let den=u64::try_from(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM.checked_mul(3)?).ok()?;
+        let vel=crate::espaco::influencia::VelocidadeLimite::nova(2,den).ok()?;
+        let duracao=super::upro_tempo::atraso_por_quadrados(&[q],vel).ok()?.duracao.femtossegundos();
+        Some(Self{inicio,origem,direcao,passos,duracao,confirmados:0})
+    }
+    fn passos_em(self,elapsed:u128)->Option<u64>{
+        use rug::Integer;let t=elapsed.min(self.duracao);
+        let mut num=Integer::from(self.passos);num*=Integer::from(t);num*=Integer::from(t);
+        let mut r=Integer::from(self.duracao);r*=3;r-=Integer::from(t)*2;num*=r;
+        let mut den=Integer::from(self.duracao);den*=Integer::from(self.duracao);den*=Integer::from(self.duracao);
+        num/=den;num.to_u64()
+    }
+    pub(super) fn tempo_passo(self,k:u64)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        if k>self.passos{return None;}let mut lo=0;let mut hi=self.duracao;
+        while lo<hi{let mid=lo+(hi-lo)/2;if self.passos_em(mid)?>=k{hi=mid;}else{lo=mid+1;}}
+        self.inicio.somar(crate::Duracao::de_femtossegundos(lo)).ok()
+    }
+    pub(super) fn limite_proposto<E:Copy+Eq>(self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<u64>{
+        let(l,h)=a.diferenca_limites(self.inicio,t).ok()?;let x=self.passos_em(l.max(0)as u128)?;let y=self.passos_em(h.max(0)as u128)?;
+        (x==y&&x>=self.confirmados).then_some(x)
+    }
+    pub(super) fn centro(self)->Option<Voxel>{self.direcao.ponto(self.origem,self.confirmados).ok()}
+    // O consumidor prova a varredura do corpo completo, inclusive
+    // raio variável e tempo, antes de chamar confirmar. Não
+    // concluir ausência de obstáculos a partir da curva matemática.
+    pub(super) fn confirmar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        k:u64,guarda:impl FnOnce(Self,u64,u64)->bool)->bool{
+        if self.limite_proposto(a,t)!=Some(k)||!guarda(*self,self.confirmados,k){return false;}self.confirmados=k;true
+    }
+    pub(super) fn checkpoint(self)->Vec<u8>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
+        let mut b=b"V21MIG01".to_vec();put_t(&mut b,self.inicio);for x in [self.origem.x,self.origem.y,self.origem.z]{b.extend(x.to_le_bytes());}
+        for x in self.direcao.componentes(){b.push(x as u8);}b.extend(self.passos.to_le_bytes());b.extend(self.duracao.to_le_bytes());b.extend(self.confirmados.to_le_bytes());b
+    }
+    pub(super) fn restaurar_checkpoint(d:&[u8])->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MIG01"{return None;}
+        let inicio=get_t(&mut l)?;let origem=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);
+        let direcao=super::upro_avanco_tempo::DirecaoLocal::nova([l.u8()? as i8,l.u8()? as i8,l.u8()? as i8]).ok()?;
+        let passos=l.u64()?;let duracao=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let confirmados=l.u64()?;
+        let mut r=Self::nova(inicio,origem,direcao,passos)?;if r.duracao!=duracao||confirmados>passos||!l.fim(){return None;}r.confirmados=confirmados;Some(r)
+    }
+}
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s510_migracao_suave_relogio(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let b=BaseTemporal(0);let ini=TempoDependente{base:b,atraso:dt(0)};
+    let mut a=AgendaDependente::<u64>::nova();a.base(b,IntervaloInstante::novo(t(1),t(1000000000000)).unwrap()).unwrap();
+    for direcao in [[1,0,0],[1,-1,0],[-1,1,1]]{
+        let dir=super::upro_avanco_tempo::DirecaoLocal::nova(direcao).unwrap();
+        let mut r=MigracaoSuaveUint::nova(ini,Voxel::novo(0,0,0),dir,100).unwrap();
+        assert_eq!(r.passos_em(0),Some(0));assert_eq!(r.passos_em(r.duracao),Some(100));
+        let mut ultimo=0;for k in 1..=100{let t=r.tempo_passo(k).unwrap().atraso.femtossegundos();assert!(t>ultimo);assert!(r.passos_em(t).unwrap()>=k&&r.passos_em(t-1).unwrap()<k);ultimo=t;}
+        let fim=r.tempo_passo(100).unwrap();assert_eq!(fim.atraso.femtossegundos(),r.duracao);
+        assert!(!r.confirmar(&a,fim,100,|_,_,_|false));assert_eq!(r.centro(),Some(Voxel::novo(0,0,0)));
+        assert!(r.confirmar(&a,fim,100,|_,l,h|l==0&&h==100));assert_eq!(r.centro(),dir.ponto(Voxel::novo(0,0,0),100).ok());
+        assert_eq!(MigracaoSuaveUint::restaurar_checkpoint(&r.checkpoint()),Some(r));
+    }
+    println!("S510 curva de deslocamento suave candidata: 300 quantas de passos certificados, velocidade limitada, guarda física obrigatória");
+}
