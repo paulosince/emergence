@@ -1214,6 +1214,27 @@ impl<'a> MotorCandidato<'a>{
         self.terminais_intervalares.clear();Ok(Some((n,m)))
     }
 
+    /// S387: crivo material local de cada disco efetivamente
+    /// admitido. Não resolve recepção, não encerra procura nem
+    /// compara posição de Uint com endereço RIL. Caixa de todas
+    /// possíveis faces exteriores, raio operacional e soma.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn receptores_possiveis_emissoes_ustr(&self)->Result<Vec<(PontaRef,Sinal,Vec<super::uint_material_candidato::SomaUintCandidata>)>,ErroMotor>{
+        use crate::espaco::influencia::Caixa;
+        let mut out=vec![];
+        for e in &self.emissoes_ustr_pendentes{
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let (a,b)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let c=Caixa::nova(a,b).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            // Estado material no horizonte já guardado da emissão.
+            // Nascimento futuro exige nova consulta, não se afirma
+            // ausência de recepção durante toda disponibilidade.
+            let xs=self.uints.somas_possiveis_na_caixa(c,RAIO_OPERACIONAL_PM,e.pedido.limites.maximo).map_err(ErroMotor::Uint)?;
+            out.push((e.pedido.fonte,e.pedido.sinal,xs));
+        }
+        Ok(out)
+    }
+
     /// S276: admitir apenas base de captação comprovada em toda
     /// região de receptores, não transformar o testemunho superior
     /// em instante real. Não misturar estados de trilhos exatos
@@ -3332,6 +3353,10 @@ mod tests{
                                         println!("S386 EMISSÃO DE DISCO USTR EFETIVA: pedido={:?}, testemunho={:?}, fim dependente={:?}; geometria integral, sem receptor",e.pedido,e.testemunho,e.fim_disponibilidade);
                                     }
                                     if n>0{assert!(matches!(motor.processar_lote_intervalar_gate(),Err(ErroMotor::DispersaoPendente)));}
+                                    if std::env::var_os("V21_CRIVO_RECEPTOR_USTR").is_some(){
+                                        let xs=motor.receptores_possiveis_emissoes_ustr().unwrap();assert_eq!(xs.len(),n);
+                                        println!("S387 receptores de soma possíveis no estado material de emissão: {:?}; não é prova de ausência durante disponibilidade",xs.iter().map(|(p,s,x)|(*p,*s,x.len())).collect::<Vec<_>>());
+                                    }
                                     println!("S386 terminal efetivo: {n} discos expostos, {m} integralmente impedidos, ainda sem resolução da recepção");
                                 }else{println!("S386 exposição efetiva não provada; terminal retido");}
                             }

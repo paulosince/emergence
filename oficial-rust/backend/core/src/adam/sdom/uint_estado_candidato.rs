@@ -28,6 +28,20 @@ pub enum ResultadoEstado{
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroEstado{Regional(ErroConstituicaoRegional),Proposta(ErroProposta),Integracao(Fault),Identidade,Inconsistente,Ausente,AntesDaConstituicao,Bloqueado,Capacidade,PreparacaoObsoleta,LoteDuplicado}
+/// S387: exclusão geométrica conservadora de soma cujo voxel
+/// exterior poderia receber um sinal de uma caixa de possíveis
+/// faces emissoras. Uma esfera de raio R tem centros do corpo
+/// a ≤R do soma; exterior do receptor desloca 1pm. A caixa
+/// já contém as faces exteriores da fonte. Não usa região RIL,
+/// ownership, nem presume exposição/caminho/recepção.
+pub(crate) fn soma_pode_receber_da_caixa(centro:Voxel,c:crate::espaco::influencia::Caixa,alcance_pm:u128)->Result<bool,ErroEstado>{
+    let r=(super::parametros::UINT_DIAMETRO_PM as u128/2).checked_add(alcance_pm).and_then(|v|v.checked_add(1)).ok_or(ErroEstado::Capacidade)?;
+    let a=c.min();let b=c.max();
+    let ds=[centro.x.abs_diff(centro.x.clamp(a.x,b.x)),centro.y.abs_diff(centro.y.clamp(a.y,b.y)),centro.z.abs_diff(centro.z.clamp(a.z,b.z))];
+    if ds.iter().any(|&v|u128::from(v)>r){return Ok(false);}
+    let d2=ds.iter().try_fold(0u128,|n,&d|n.checked_add(u128::from(d).pow(2))).ok_or(ErroEstado::Capacidade)?;
+    Ok(d2<=r.checked_mul(r).ok_or(ErroEstado::Capacidade)?)
+}
 struct Local{registro:RegistroConstitutivo,integracao:Uint}
 enum Constituicao<'a>{Legado(ConstituirUintCandidata<'a>),Regional(ConstituirUintRegional)}
 pub struct EstadoUintsCandidato<'a>{
@@ -46,6 +60,24 @@ impl<'a> EstadoUintsCandidato<'a>{
     pub fn soma(&self,id:u64)->Option<&SomaUintCandidata>{match &self.constituicao{Constituicao::Legado(c)=>c.soma(id),Constituicao::Regional(c)=>c.soma(id)}}
     pub fn owner(&self,id:u64)->Option<&Ownership>{match &self.constituicao{Constituicao::Legado(c)=>c.owner(id),Constituicao::Regional(c)=>c.owner(id)}}
     pub fn mediacao_regional(&self,id:u64)->Option<&super::uint_constituicao_regional::RegistroMediacao>{match &self.constituicao{Constituicao::Regional(c)=>c.mediacao(id),_=>None}}
+    /// S387: consulta material local ao redor das possíveis
+    /// faces emissoras. Resultado vazio é ausência de candidato
+    /// corporal nesta caixa NO ESTADO ATUAL, não conhecimento
+    /// global da Ustr e não ausência de receptor durante uma
+    /// janela futura. Não filtrar caixas por fronteira RIL.
+    /// Varredura simples referência; índice poderá substituí-la
+    /// após teste de equivalência. Não inclui futuros filopódios.
+    pub(super) fn somas_possiveis_na_caixa(&self,c:crate::espaco::influencia::Caixa,alcance_pm:u128,agora:Instante)->Result<Vec<SomaUintCandidata>,ErroEstado>{
+        if self.bloqueado{return Err(ErroEstado::Bloqueado);}
+        let mut xs=vec![];
+        for (&id,u) in &self.integradores{
+            let soma=self.soma(id).ok_or(ErroEstado::Inconsistente)?;
+            if soma.id!=id||soma.centro!=u.registro.proposta.centro||u.registro.proposta.uint!=id{return Err(ErroEstado::Inconsistente);}
+            if u.registro.desde>agora{return Err(ErroEstado::AntesDaConstituicao);}
+            if soma_pode_receber_da_caixa(soma.centro,c,alcance_pm)?{xs.push(*soma);}
+        }
+        Ok(xs)
+    }
     /// S220: mesmo integrador S124; a proposta física agora vem da
     /// busca causal e das provas regionais. A referência de magnitude
     /// é fornecida pelo episódio constitutivo, não inferida aqui da
@@ -151,6 +183,32 @@ impl<'a> EstadoUintsCandidato<'a>{
 }
 #[cfg(test)]
 mod tests{
+    #[test]
+    fn s387_crivo_soma_na_caixa_exterior_sem_fronteira_ril(){
+        use crate::espaco::influencia::Caixa;
+        let r=(super::super::parametros::UINT_DIAMETRO_PM/2) as i64+2_000_000+1;
+        let c=Caixa::nova(Voxel::novo(0,0,0),Voxel::novo(10,10,10)).unwrap();
+        for (p,b) in [(Voxel::novo(-r,0,0),true),(Voxel::novo(-r-1,0,0),false),(Voxel::novo(10+r,10,10),true),(Voxel::novo(10+r+1,10,10),false),(Voxel::novo(-r,-1,0),false),(Voxel::novo(i64::MIN,0,0),false),(Voxel::novo(i64::MAX,0,0),false)]{
+            assert_eq!(soma_pode_receber_da_caixa(p,c,2_000_000).unwrap(),b);
+        }
+        let us=EstadoUintsCandidato::novo_regional();
+        assert!(us.somas_possiveis_na_caixa(c,2_000_000,Instante::ZERO).unwrap().is_empty());
+        // Controle instrumental do material legado: há Uint
+        // fora do alcance, e o resultado local continua vazio.
+        // Não é uma criação na coorte real.
+        let mapa=mapa();let ter=TerritorioInicialCandidato::novo(vec![UstrPresente{id:1,centro:Voxel::novo(0,0,0)}]).unwrap();
+        let mut us=EstadoUintsCandidato::novo(&mapa,&ter,RegraOwnership::Centro,25_000_000,1000).unwrap();
+        let centro=Voxel::novo(12_000_000,9_000_000,0);let t=Instante::de_femtossegundos(123);
+        let p=PropostaConstitutiva{uint:42,centro,evento_constituicao:7,magnitude_referencia:100};
+        assert!(matches!(us.registrar_proposta(p,t).unwrap(),ResultadoEstado::Candidato(_)));
+        assert_eq!(us.quantidade(),1);assert!(us.somas_possiveis_na_caixa(c,2_000_000,t).unwrap().is_empty());
+        let q=Caixa::ponto(centro.deslocar(r,0,0).unwrap());
+        assert_eq!(us.somas_possiveis_na_caixa(q,2_000_000,t).unwrap(),vec![SomaUintCandidata{id:42,centro}]);
+        assert!(us.somas_possiveis_na_caixa(Caixa::ponto(centro.deslocar(r+1,0,0).unwrap()),2_000_000,t).unwrap().is_empty());
+        assert!(matches!(us.somas_possiveis_na_caixa(q,2_000_000,Instante::ZERO),Err(ErroEstado::AntesDaConstituicao)));
+        println!("S387 crivo corporal: igualdade conservada, 1pm além excluído, extremos sem overflow, ausência LOCAL com Uint distante");
+    }
+
     use super::*;
     use super::super::{ustr_lacuna::UstrPresente,ustr_morfologia::{FormaUstr,Prolongamento,Extremidade},parametros::*};
     fn mapa()->MapaFormasCandidato{
