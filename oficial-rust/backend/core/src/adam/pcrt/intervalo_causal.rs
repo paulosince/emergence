@@ -136,9 +136,10 @@ pub enum ProximoDependente<E>{Vazia,LoteProvado(Vec<EventoDependente<E>>),Refina
 pub struct AgendaDependente<E>{
     bases:std::collections::BTreeMap<BaseTemporal,IntervaloInstante>,
     eventos:std::collections::BTreeMap<u64,EventoDependente<E>>,
+    correlacoes:std::collections::BTreeMap<BaseTemporal,TempoDependente>,
 }
 impl<E:Copy+Eq> Default for AgendaDependente<E>{
-    fn default()->Self{Self{bases:Default::default(),eventos:Default::default()}}
+    fn default()->Self{Self{bases:Default::default(),eventos:Default::default(),correlacoes:Default::default()}}
 }
 impl<E:Copy+Eq> AgendaDependente<E>{
     pub fn nova()->Self{Self::default()}
@@ -146,16 +147,44 @@ impl<E:Copy+Eq> AgendaDependente<E>{
         if i.minimo>i.maximo||self.bases.contains_key(&id){return Err(ErroIntervalo::Identidade);}
         self.bases.insert(id,i);Ok(())
     }
+    fn normalizar(&self,t:TempoDependente)->Result<TempoDependente,ErroIntervalo>{
+        if !self.bases.contains_key(&t.base){return Err(ErroIntervalo::Identidade);}
+        match self.correlacoes.get(&t.base){Some(a)=>a.somar(t.atraso),None=>Ok(t)}
+    }
+    fn subtrair(i:IntervaloInstante,d:crate::Duracao)->Result<IntervaloInstante,ErroIntervalo>{
+        let x=d.femtossegundos();
+        IntervaloInstante::novo(Instante::de_femtossegundos(i.minimo.femtossegundos().checked_sub(x).ok_or(ErroIntervalo::Causalidade)?),
+            Instante::de_femtossegundos(i.maximo.femtossegundos().checked_sub(x).ok_or(ErroIntervalo::Causalidade)?))
+    }
+    /// Registrada somente pelo consumidor após demonstrar igualdade
+    /// física de atraso. Não deduzir só de intervalos sobrepostos.
+    /// Alias direto, sem ciclos; os IDs de todos os efeitos permanecem.
+    pub(crate) fn correlacionar(&mut self,antiga:BaseTemporal,nova:BaseTemporal,d:crate::Duracao)->Result<bool,ErroIntervalo>{
+        let z=crate::Duracao::de_femtossegundos(0);
+        let a=self.normalizar(TempoDependente{base:antiga,atraso:d})?;
+        let b=self.normalizar(TempoDependente{base:nova,atraso:z})?;
+        if a.base==b.base{return if a==b{Ok(false)}else{Err(ErroIntervalo::Causalidade)};}
+        // Não reparentar raiz com descendentes: não formar cadeias.
+        if b.base!=nova||self.correlacoes.values().any(|t|t.base==nova){return Ok(false);}
+        let ia=*self.bases.get(&a.base).ok_or(ErroIntervalo::Identidade)?;
+        let ib=Self::subtrair(self.limites(b)?,a.atraso)?;
+        let i=IntervaloInstante::novo(ia.minimo.max(ib.minimo),ia.maximo.min(ib.maximo))?;
+        self.bases.insert(a.base,i);
+        self.correlacoes.insert(nova,a);Ok(true)
+    }
     pub fn refinar(&mut self,id:BaseTemporal,i:IntervaloInstante)->Result<(),ErroIntervalo>{
-        let antigo=*self.bases.get(&id).ok_or(ErroIntervalo::Identidade)?;
+        let t=self.normalizar(TempoDependente{base:id,atraso:crate::Duracao::de_femtossegundos(0)})?;
+        let antigo=self.limites(TempoDependente{base:id,atraso:crate::Duracao::de_femtossegundos(0)})?;
         if i.minimo>i.maximo||i.minimo<antigo.minimo||i.maximo>antigo.maximo{return Err(ErroIntervalo::Ordem);}
-        self.bases.insert(id,i);Ok(())
+        self.bases.insert(t.base,Self::subtrair(i,t.atraso)?);Ok(())
     }
     pub fn limites(&self,t:TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+        let t=self.normalizar(t)?;
         self.bases.get(&t.base).ok_or(ErroIntervalo::Identidade)?.somar(t.atraso)
     }
     pub fn ordem(&self,a:TempoDependente,b:TempoDependente)->Result<OrdemProvada,ErroIntervalo>{
         let (la,lb)=(self.limites(a)?,self.limites(b)?);
+        let(a,b)=(self.normalizar(a)?,self.normalizar(b)?);
         if a.base==b.base{
             return Ok(match a.atraso.femtossegundos().cmp(&b.atraso.femtossegundos()){
                 std::cmp::Ordering::Less=>OrdemProvada::Antes,std::cmp::Ordering::Greater=>OrdemProvada::Depois,
@@ -272,6 +301,26 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s357_alias_provado_preserva_ordem_identidade_e_refino(){
+        let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
+        let mut a=AgendaDependente::<u8>::nova();
+        let x=BaseTemporal(0);let y=BaseTemporal(1);let z=BaseTemporal(2);
+        for (b,l,h) in [(x,100,120),(y,105,124),(z,110,129)]{a.base(b,IntervaloInstante::novo(t(l),t(h)).unwrap()).unwrap();}
+        let tempo=|b|TempoDependente{base:b,atraso:d(0)};
+        for (id,b) in [(0,x),(1,y),(2,z)]{a.agendar(EventoDependente{id,tempo:tempo(b),efeito:id as u8}).unwrap();}
+        assert!(matches!(a.proximo().unwrap(),ProximoDependente::Refinar(_)));
+        assert!(a.correlacionar(x,y,d(5)).unwrap());
+        assert!(a.correlacionar(y,z,d(5)).unwrap());
+        assert_eq!(a.ordem(tempo(x),tempo(z)),Ok(OrdemProvada::Antes));
+        assert_eq!(a.limites(tempo(x)).unwrap(),IntervaloInstante::novo(t(100),t(119)).unwrap());
+        let l=match a.proximo().unwrap(){ProximoDependente::LoteProvado(l)=>l,_=>panic!("ordem não provada")};assert_eq!(l[0].id,0);a.remover_lote_provado(&l).unwrap();
+        a.refinar(z,IntervaloInstante::novo(t(114),t(114)).unwrap()).unwrap();
+        assert_eq!(a.limites(tempo(x)).unwrap(),IntervaloInstante::novo(t(104),t(104)).unwrap());
+        assert_eq!(a.limites(tempo(y)).unwrap().minimo,t(109));
+        assert!(a.correlacionar(x,z,d(11)).is_err());
+        println!("S357 alias provado: todos IDs mantidos, refino no descendente estreitou as três bases");
+    }
     #[test]
     fn s353_desvelamento_exato_do_grupo_nao_escolhe_extremos(){
         let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;

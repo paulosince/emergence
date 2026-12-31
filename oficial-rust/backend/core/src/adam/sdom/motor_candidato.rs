@@ -493,6 +493,64 @@ impl<'a> MotorCandidato<'a>{
         }
         self.proxima_base=n;self.spp_curvos_pendentes.retain(|x|*x!=sp);self.pesquisas_curvas.remove(&sp.sinal);Ok(true)
     }
+    /// S357: igualdade de atraso só se a mesma geometria emissora,
+    /// a mesma estação, a janela útil inteira e TODO o meio
+    /// extracelular forem os mesmos. A janela tem limite físico
+    /// derivado do raio operacional; não do melhor testemunho.
+    #[cfg(feature="certificacao-numerica")]
+    fn janela_estavel_captacao(&self,c:crate::espaco::influencia::Caixa,a:Instante,b:Instante,fa:Instante,fb:Instante)->Result<bool,ErroMotor>{
+        use crate::adam::pcrt::dispersao::{RAIO_OPERACIONAL_PM,atraso_caracteristico};
+        let d=atraso_caracteristico(RAIO_OPERACIONAL_PM*RAIO_OPERACIONAL_PM).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?.ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let aa=a.somar(d).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let bb=b.somar(d).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if aa>=fa.somar(super::parametros::VIDA_MARCA).ok_or(ErroMotor::CaptacaoInicialInconsistente)?||bb>=fb.somar(super::parametros::VIDA_MARCA).ok_or(ErroMotor::CaptacaoInicialInconsistente)?{return Ok(false);}
+        let ate=aa.max(bb);
+        if self.horizonte_material_verificado(ate).is_none(){return Ok(false);}
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
+        let c=c.expandir(i64::try_from(RAIO_OPERACIONAL_PM+2).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        reg.material_estavel_em_caixa(c,a.min(b),ate).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn correlacionar_captacoes_estaticas(&mut self)->Result<usize,ErroMotor>{
+        if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Ok(0);}
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.1;
+        let mut provas=vec![];let mut candidatos=0;let mut recusados=0;
+        for (i,&(x,s,a,ra)) in self.bases_intervalares.iter().enumerate(){
+            for &(y,sb,b,rb) in &self.bases_intervalares[i+1..]{
+                let (Sinal::Ida(sa),Sinal::Ida(sb))=(s,sb)else{continue;};
+                if sa.upro!=sb.upro||sa.ramo!=sb.ramo||a.disco!=b.disco||ra.ustr!=rb.ustr||a.magnitude!=b.magnitude||a.liberado>b.liberado{continue;}
+                candidatos+=1;
+                let c=a.disco.caixa_exterior().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                if self.janela_estavel_captacao(c,a.liberado,b.liberado,a.marca_fonte,b.marca_fonte)?{
+                    provas.push((x,y,crate::Duracao::de_femtossegundos(b.liberado.femtossegundos()-a.liberado.femtossegundos())));
+                }else{recusados+=1;}
+            }
+        }
+        for (i,&(x,a,ra)) in self.bases_curvas_intervalares.iter().enumerate(){
+            for &(y,b,rb) in &self.bases_curvas_intervalares[i+1..]{
+                let(e,f)=(a.encontro,b.encontro);
+                if e.upro!=f.upro||e.peca!=f.peca||e.pose_em!=f.pose_em||e.elapsed!=f.elapsed||e.incidencia.magnitude!=f.incidencia.magnitude||ra.ustr!=rb.ustr||e.instante>f.instante{continue;}
+                candidatos+=1;
+                let c=reg.caixa_face_curva(e).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                if self.janela_estavel_captacao(c,e.instante,f.instante,e.incidencia.fonte,f.incidencia.fonte)?{
+                    provas.push((x,y,crate::Duracao::de_femtossegundos(f.instante.femtossegundos()-e.instante.femtossegundos())));
+                }else{recusados+=1;}
+            }
+        }
+        let o=self.onda_intervalar.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut n=0;
+        for(a,b,d)in provas{if o.correlacionar(a,b,d).map_err(ErroMotor::OndaIntervalar)?{
+            println!("S357 igualdade física de atraso: {:?} -> {:?}, deslocamento {}fs",a,b,d.femtossegundos());n+=1;
+        }}
+        if !self.ultimo_lote_intervalar.is_empty(){
+            let mut max=None;for &t in &self.ultimo_lote_intervalar{
+                let v=o.limites(t).map_err(ErroMotor::OndaIntervalar)?.maximo;
+                max=Some(max.map_or(v,|a:Instante|a.max(v)));
+            }self.ultimo_intervalar=max;
+        }
+        println!("S357 pares de mesma fonte/pose/estação: {candidatos}, estabilidade não provada: {recusados}, novas correlações: {n}");
+        Ok(n)
+    }
     /// S279: refinar apenas a base cujo efeito ficou indeterminado.
     /// A prova integral usa a matéria histórica real da MESMA
     /// emissão. Todos descendentes retêm a mesma base, portanto
@@ -509,7 +567,11 @@ impl<'a> MotorCandidato<'a>{
         let mut sinais=std::collections::BTreeSet::new();let mut n=0;
         for &id in ids{
             if orcamento.is_some()&&n>0{break;}
-            if orcamento.is_some(){println!("S356 refinar base {:?}, orçamento {:?}",id,orcamento);}
+            if orcamento.is_some(){
+                let t=TempoDependente{base:id,atraso:crate::Duracao::de_femtossegundos(0)};
+                let i=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?.limites(t).map_err(ErroMotor::OndaIntervalar)?;
+                println!("S357 refinar base {:?}, orçamento {:?}, intervalo {:?}",id,orcamento,i);
+            }
             #[cfg(feature="certificacao-numerica")]
             if let Some(&(_,sp,_))=self.bases_curvas_intervalares.iter().find(|x|x.0==id){
                 if !sinais.insert(sp.sinal){continue;}
@@ -1957,8 +2019,10 @@ mod tests{
                         Err(ErroMotor::RefinoIntervalarPendente)=>{
                             let o=motor.onda_intervalar.as_ref().unwrap();
                             println!("S278 refino de ordem com próximo exato={:?}, próxima onda={:?}, estações={} SPPs admitidos={}",motor.proximo_instante(),o.proximo(),estações,admitidos);
-                            if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
-                                let mut n=0;for q in [5000,20000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
+                            if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){#[cfg(feature="certificacao-numerica")]
+                            if std::env::var_os("V21_CORRELACAO_MATERIAL").is_some()&&motor.correlacionar_captacoes_estaticas().unwrap()>0{continue;}
+                            let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
+                                let mut n=0;for q in [5000,20000,100000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
                             }else{motor.refinar_bases_exatas(&b).unwrap()};println!("S279 bases refinadas agora={n}");if n>0{continue;}}
                             break;
                         },
@@ -1986,8 +2050,10 @@ mod tests{
                     println!("S278 dispersões não resolvidas={} relógio={:?} próxima agenda={:?}",motor.dispersoes_pendentes().len(),motor.instante(),motor.proximo_instante());break;
                 },
                 Err(ErroMotor::RefinoIntervalarPendente)=>{println!("S278 refino necessário para relógio comum");
-                    if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
-                                let mut n=0;for q in [5000,20000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
+                    if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){#[cfg(feature="certificacao-numerica")]
+                            if std::env::var_os("V21_CORRELACAO_MATERIAL").is_some()&&motor.correlacionar_captacoes_estaticas().unwrap()>0{continue;}
+                            let b=motor.bases_para_refinar().unwrap();let n=if std::env::var_os("V21_REFINO_POR_ETAPAS").is_some(){
+                                let mut n=0;for q in [5000,20000,100000]{n=motor.refinar_bases_com_orcamento(&b,Some(q)).unwrap();println!("S356 orçamento {q}: bases estreitadas {n}");if n>0{break;}}n
                             }else{motor.refinar_bases_exatas(&b).unwrap()};println!("S279 bases refinadas agora={n}");if n>0{continue;}}break;},
                 Err(ErroMotor::CrescimentoPendente) if misto=>{println!("S352 crescimento ainda pendente no quantum {:?}",motor.instante());break;},
                 Err(e)=>panic!("{e:?}"),

@@ -96,6 +96,7 @@ impl OndaDependenteCandidata{
         let id=self.proximo_id;self.proximo_id=id.checked_add(1).ok_or(ErroOndaDependente::Capacidade)?;
         self.agenda.agendar(EventoDependente{id,tempo,efeito:EfeitoDependente{sinal,efeito:EfeitoOnda::Soma(ustr)}}).map_err(ErroOndaDependente::Agenda)
     }
+    pub(super) fn correlacionar(&mut self,a:BaseTemporal,b:BaseTemporal,d:Duracao)->Result<bool,ErroOndaDependente>{self.agenda.correlacionar(a,b,d).map_err(ErroOndaDependente::Agenda)}
     pub fn refinar(&mut self,base:BaseTemporal,i:IntervaloInstante)->Result<(),ErroOndaDependente>{self.agenda.refinar(base,i).map_err(ErroOndaDependente::Agenda)}
     pub fn limites(&self,t:TempoDependente)->Result<IntervaloInstante,ErroOndaDependente>{self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)}
     pub(super) fn ordem_tempos(&self,a:TempoDependente,b:TempoDependente)->Result<crate::adam::pcrt::intervalo_causal::OrdemProvada,ErroIntervalo>{self.agenda.ordem(a,b)}

@@ -176,6 +176,28 @@ impl CrescimentoRegionalCandidato{
         }
         Ok(true)
     }
+    /// S357: estabilidade de TODA a caixa durante o período,
+    /// não apenas do raio de um testemunho. Sem poda neste motor.
+    /// Com matéria monotônica, prefixos retilíneos idênticos nos
+    /// extremos provam igualdade; arco sobreposto em crescimento
+    /// é recusado salvo prova conservadora de exterioridade.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn material_estavel_em_caixa(&self,c:crate::espaco::influencia::Caixa,de:Instante,ate:Instante)->Result<bool,ErroPrimario>{
+        if de>ate||self.proxima_fronteira().is_some_and(|x|x<=ate){return Ok(false);}
+        let mut a=self.mapa.segmentos_historicos_em_caixa(c,de).map_err(ErroPrimario::Ativos)?;
+        let mut b=self.mapa.segmentos_historicos_em_caixa(c,ate).map_err(ErroPrimario::Ativos)?;
+        a.retain(|x|!x.trecho.caixa_fora(c.min(),c.max()));b.retain(|x|!x.trecho.caixa_fora(c.min(),c.max()));
+        a.sort_by_key(|x|x.id);b.sort_by_key(|x|x.id);
+        if a!=b{return Ok(false);}
+        for p in self.pecas_materiais(){
+            if p.fim().map_err(|_|ErroPrimario::Capacidade)?<=de||p.inicio().map_err(|_|ErroPrimario::Capacidade)?>ate{continue;}
+            let Some(v)=p.certificar(ate,128).map_err(|_|ErroPrimario::Capacidade)?else{continue;};
+            let(l,h)=v.limites();let(lo,hi)=(c.min(),c.max());
+            if hi.x<l.x||hi.y<l.y||hi.z<l.z||lo.x>h.x||lo.y>h.y||lo.z>h.z{continue;}
+            if v.caixa(lo,hi,true).map_err(|_|ErroPrimario::Capacidade)?!=super::upro_arco_certificado::MateriaArco::Fora{return Ok(false);}
+        }
+        Ok(true)
+    }
     pub fn proxima_fronteira(&self)->Option<Instante>{
         let t=self.mapa.proxima_fronteira();
         #[cfg(feature="certificacao-numerica")] if let Some(f)=self.curva_ativa.values().map(|a|a.fim().expect("arco já certificado")).chain(self.fracionarias_ativas.values().map(|a|a.fim().expect("peça já certificada"))).min(){return Some(t.map_or(f,|t|t.min(f)));}
