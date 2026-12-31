@@ -198,6 +198,38 @@ impl<'a> MotorCandidato<'a>{
         for x in es{self.agenda.agendar(x.instante,EventoMotor::EncontroPontaCurva(x)).map_err(ErroMotor::Agenda)?;}
         if !self.agenda.eventos_ate(f).any(|(t,e)|t==f&&matches!(e,EventoMotor::FronteiraRegional)){self.agenda.agendar(f,EventoMotor::FronteiraRegional).map_err(ErroMotor::Agenda)?;}self.regional_agendada=Some(f);Ok(Some(f))
     }
+    /// S347: publicação conjunta da substituição no relógio
+    /// comum. A fila antiga conserva testemunhos obsoletos; eles
+    /// não emitem nem confirmam matéria, por identidade da peça.
+    /// O horizonte inicial é restrito aos eventos comprovados
+    /// deste par. Não generalizar a outros mecanismos.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn admitir_reavaliacao_dupla_real(&mut self,u:u64,b:&super::upro_peca_universo::PecaUniverso,
+        na:super::upro_peca_universo::PecaFracionaria,nb:super::upro_peca_universo::PecaFracionaria)->Result<Option<Instante>,ErroMotor>{
+        let t=self.instante();
+        if self.bloqueado||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||self.onda_intervalar.is_some()||
+           !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty(){return Ok(None);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CrescimentoJaInstalado)?;
+        let Some(p)=reg.preparar_reavaliacao_dupla(malha,t,u,b,na,nb).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        let fa=p.dupla.a.fim().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;let fb=p.dupla.b.fim().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+        // Escopo S347 termina as duas substitutas no mesmo quantum.
+        // A fronteira anterior fica como wake sem confirmação.
+        if fa!=fb||fa<=t{return Ok(None);}
+        if !self.agenda.eventos_ate(fa).all(|(d,e)|d>t&&match e{
+            EventoMotor::FronteiraRegional=>reg.fronteira_curva_conhecida(d),
+            EventoMotor::EncontroPontaCurva(e)=>p.ids_substituidos.contains(&e.peca)&&reg.previsao_curva_atual(*e),
+            _=>false
+        }){return Ok(None);}
+        let mut eventos=p.encontros.iter().map(|&e|(e.instante,EventoMotor::EncontroPontaCurva(e))).collect::<Vec<_>>();
+        if !self.agenda.eventos_ate(fa).any(|(d,e)|d==fa&&matches!(e,EventoMotor::FronteiraRegional)){eventos.push((fa,EventoMotor::FronteiraRegional));}
+        // Agenda valida todos os quanta ANTES de inserir qualquer
+        // um. A publicação regional abaixo não executa provas nem
+        // altera relógio, consumindo o plano da mesma transação.
+        self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
+        reg.publicar_reavaliacao_dupla(p);
+        self.regional_agendada=Some(fa);Ok(Some(fa))
+    }
     /// Testemunho de face do MESMO SPP, não uma segunda emissão.
     /// A consulta é ao quantum do encontro, não à matéria futura.
     #[cfg(feature="certificacao-numerica")]
@@ -1038,6 +1070,58 @@ mod tests{
             let reg=&mut motor.regional.as_mut().unwrap().1;reg.habilitar_curva_real().unwrap();
             let ps=reg.preparar_controle_lote_curvo(malha,Voxel::novo(-5576482585,6770000000,-68535427),t).unwrap();
             let fim=t.somar(crate::Duracao::de_femtossegundos(super::super::upro_crescimento_tempo::FS_PM_BASAL)).unwrap();
+            if std::env::var_os("V21_CURVA_LOTE_REAVALIACAO").is_some(){
+                use super::super::{upro_peca_universo::{PecaUniverso,PecaFracionaria},upro_pose_curva::PassoAngular,
+                    upro_arco_certificado::{AnguloAnalitico,MateriaArco},upro_crescimento_tempo::FS_PM_BASAL,
+                    upro_tateamento::{Tateador,ResultadoSonda},upro_direcao_local::Permissao};
+                let p=Voxel::novo(-5576482585,6770000000,-68535427);
+                let mut ps=ps;ps.sort_by_key(|p|p.upro);let b0=ps.pop().unwrap();let mut a0=ps.pop().unwrap();
+                let afull=a0.peca.trajeto_ao_fim().unwrap();let mut ap=afull.passos().last().unwrap().clone();ap.k1=0;
+                let(aid,u,ramo,_)=a0.peca.identidade();
+                a0.peca=PecaUniverso::nova(aid,u,ramo,t,a0.peca.prefixo().clone(),ap.clone()).unwrap();
+                let mut tat=Tateador::novo(afull.escala());let ResultadoSonda::Proposta(sonda)=tat.propor(||panic!("reta não sorteia"),|_|Permissao::Livre).unwrap()else{panic!()};
+                a0.tat=tat;a0.sonda=sonda;
+                let af=PecaFracionaria::de_inteira(&a0.peca).unwrap();
+                motor.regional.as_mut().unwrap().1.controle_pendencia_curva(b0.upro,false).unwrap();
+                motor.regional.as_mut().unwrap().1.inserir_controle_incidencia_curva(u,t).unwrap();
+                assert_eq!(motor.admitir_lote_curvo_real(vec![a0]).unwrap(),Some(fim));
+                let previsto=motor.proximo_instante().unwrap();
+                let agora=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+                assert!(previsto>agora&&previsto<fim);
+                motor.agenda.avancar_sem_eventos(agora).unwrap();
+                let bfull=b0.peca.trajeto_ao_fim().unwrap();let mut bp=bfull.passos().last().unwrap().clone();bp.k1=0;
+                let(bid,v,ramo,_)=b0.peca.identidade();
+                let b=PecaUniverso::nova(bid,v,ramo,agora,b0.peca.prefixo().clone(),bp.clone()).unwrap();
+                let bf=PecaFracionaria::de_inteira(&b).unwrap();let corte=af.interromper(agora).unwrap();
+                motor.regional.as_mut().unwrap().1.controle_pendencia_curva(v,true).unwrap();
+                let zero=AnguloAnalitico::grade(0);let um=AnguloAnalitico::grade(1);
+                let na=PecaFracionaria::nova(bid,u,0,t,corte.trajeto_ao_fim().unwrap(),PassoAngular{quadro:ap.quadro,inicio:zero.clone(),fim:um.clone(),fs:FS_PM_BASAL}).unwrap();
+                let nb=PecaFracionaria::nova(bid+1,v,0,agora,bf.prefixo().clone(),PassoAngular{quadro:bp.quadro,inicio:zero,fim:um,fs:FS_PM_BASAL}).unwrap();
+                let f2=agora.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap();
+                assert_eq!(motor.admitir_reavaliacao_dupla_real(u,&b,na,nb).unwrap(),Some(f2));
+                assert_eq!(motor.instante(),agora);
+                let reg=&motor.regional.as_ref().unwrap().1;
+                assert_eq!(reg.quantidade_pecas_fracionarias(),(1,2,0));
+                let futuro=p.deslocar(0,-1,0).unwrap();
+                assert!(reg.material_historico_misto(futuro,agora).unwrap().certos.is_empty());
+                assert_eq!(corte.certificar(f2,192).unwrap().unwrap().material_novo(futuro).unwrap(),MateriaArco::Fora);
+                assert_eq!(motor.agenda.eventos_ate(previsto).filter(|(_,e)|matches!(e,EventoMotor::EncontroPontaCurva(_))).count(),2);
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,previsto);
+                assert_eq!(l.spp_curvos.len(),1);assert!(l.uints.is_empty()&&l.spp_regionais.is_empty());
+                let sp=l.spp_curvos[0];assert_eq!(sp.encontro.peca,bid);assert_eq!(sp.encontro.upro,u);assert_eq!(sp.encontro.incidencia.ordinal,1_000_000_000);
+                let reg=&motor.regional.as_ref().unwrap().1;assert!(reg.caixa_face_curva(sp.encontro).is_ok());
+                motor.habilitar_horizonte_causal_inicial().unwrap();
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert!(l.spp_curvos.is_empty()&&l.uints.is_empty());
+                assert_eq!(motor.regional.as_ref().unwrap().1.quantidade_pecas_fracionarias(),(1,2,0));
+                let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,f2);assert!(l.spp_curvos.is_empty()&&l.uints.is_empty());
+                let reg=&motor.regional.as_ref().unwrap().1;assert_eq!(reg.quantidade_pecas_fracionarias(),(1,0,2));
+                let x=reg.material_historico_misto(futuro,f2).unwrap();assert!(x.certos.iter().any(|r|r.id==bid&&r.upro==u));
+                assert!(!x.certos.iter().any(|r|r.id==aid));
+                assert!(reg.material_historico_misto(futuro,agora).unwrap().certos.is_empty());
+                assert_eq!(motor.spp_curvos_pendentes,vec![sp]);assert_eq!(reg.pendentes().len(),2);
+                println!("S347 corte {:?}, incidente único {:?} peça {}, fronteira antiga {:?} inócua, duas novas peças confirmadas {:?}, histórico original sem matéria futura",agora,previsto,bid,fim,f2);
+                return;
+            }
             if std::env::var_os("V21_CURVA_LOTE_DEFASADO").is_some(){
                 use super::super::{upro_peca_universo::PecaUniverso,upro_crescimento_tempo::FS_PM_BASAL};
                 let mut ps=ps;ps.sort_by_key(|p|p.upro);let mut segunda=ps.pop().unwrap();assert_eq!(ps.len(),1);

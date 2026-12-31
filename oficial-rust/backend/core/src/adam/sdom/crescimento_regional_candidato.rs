@@ -72,11 +72,17 @@ pub(super) struct ReavaliacaoRegionalFracionaria{
     pub dupla:super::upro_peca_universo::ReavaliacaoFracionaria,
     pub encontros:Vec<IncidenciaNaPontaCurva>,
     pub ids_substituidos:[u64;2],
+    bases:[[u64;3];2],
+    proximo:u64,
 }
 pub struct CrescimentoRegionalCandidato{mapa:MapaAvancosCandidato,ramos:BTreeMap<u64,RamoPrimario>,proximo_id:u64,semente:u64,
     #[cfg(feature="certificacao-numerica")] modo_curva:bool,
     #[cfg(feature="certificacao-numerica")] curva_ativa:BTreeMap<u64,super::upro_peca_universo::PecaUniverso>,
     #[cfg(feature="certificacao-numerica")] curvas:Vec<super::upro_peca_universo::PecaUniverso>,
+    #[cfg(feature="certificacao-numerica")] interrompidas:Vec<super::upro_peca_universo::PecaInterrompida>,
+    #[cfg(feature="certificacao-numerica")] fracionarias_ativas:BTreeMap<u64,super::upro_peca_universo::PecaFracionaria>,
+    #[cfg(feature="certificacao-numerica")] fracionarias:Vec<super::upro_peca_universo::PecaFracionaria>,
+    #[cfg(feature="certificacao-numerica")] bases_fracionarias:BTreeMap<u64,[u64;3]>,
     #[cfg(feature="certificacao-numerica")] tateador:BTreeMap<u64,super::upro_tateamento::Tateador>,
     #[cfg(feature="certificacao-numerica")] sonda_ativa:BTreeMap<u64,super::upro_tateamento::Sonda>,
     #[cfg(feature="certificacao-numerica")] previsoes_curvas:BTreeMap<(u64,u64),IncidenciaNaPontaCurva>,
@@ -88,12 +94,29 @@ impl CrescimentoRegionalCandidato{
         #[cfg(feature="certificacao-numerica")] modo_curva:false,
         #[cfg(feature="certificacao-numerica")] curva_ativa:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] curvas:vec![],
+        #[cfg(feature="certificacao-numerica")] interrompidas:vec![],
+        #[cfg(feature="certificacao-numerica")] fracionarias_ativas:BTreeMap::new(),
+        #[cfg(feature="certificacao-numerica")] fracionarias:vec![],
+        #[cfg(feature="certificacao-numerica")] bases_fracionarias:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] tateador:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] sonda_ativa:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] previsoes_curvas:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] imoveis_curvos:BTreeMap::new(),
         #[cfg(feature="certificacao-numerica")] imobilidade_curva_ativa:false,})}
     pub fn mapa(&self)->&MapaAvancosCandidato{&self.mapa}
+    #[cfg(feature="certificacao-numerica")]
+    fn pecas_materiais(&self)->impl Iterator<Item=super::upro_peca_universo::PecaMaterialRef<'_>>{
+        use super::upro_peca_universo::PecaMaterialRef::*;
+        self.curvas.iter().chain(self.curva_ativa.values()).map(Inteira)
+            .chain(self.interrompidas.iter().map(Cortada))
+            .chain(self.fracionarias.iter().chain(self.fracionarias_ativas.values()).map(Fracionaria))
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn tem_estado_fracionario(&self)->bool{!self.bases_fracionarias.is_empty()}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn previsao_curva_atual(&self,e:IncidenciaNaPontaCurva)->bool{self.previsoes_curvas.get(&(e.upro,e.incidencia.ordinal))==Some(&e)}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn quantidade_pecas_fracionarias(&self)->(usize,usize,usize){(self.interrompidas.len(),self.fracionarias_ativas.len(),self.fracionarias.len())}
     /// S316: leitura única de material histórico/ativo, sejam
     /// cilindros inteiros antigos ou prefixos analíticos. Não usa
     /// matéria futura inteira. Para t futuro o chamador Motor deve
@@ -105,7 +128,7 @@ impl CrescimentoRegionalCandidato{
         #[cfg(feature="certificacao-numerica")]
         {
             use super::upro_arco_certificado::MateriaArco;
-            for a in self.curvas.iter().chain(self.curva_ativa.values()){
+            for a in self.pecas_materiais(){
                 let(id,upro,ramo,_)=a.identidade();let v=ReferenciaMaterialUpro{id,upro,ramo};
                 for bits in [96,192,384]{
                     let Some(x)=a.certificar(t,bits).map_err(|_|ErroPrimario::Capacidade)?else{break;};
@@ -133,7 +156,7 @@ impl CrescimentoRegionalCandidato{
             if !x.trecho.caixa_fora(l,h){return Ok(false);}
         }
         #[cfg(feature="certificacao-numerica")]
-        for a in self.curvas.iter().chain(self.curva_ativa.values()){
+        for a in self.pecas_materiais(){
             use super::upro_arco_certificado::MateriaArco;
             let Some(p)=a.certificar(t,128).map_err(|_|ErroPrimario::Capacidade)?else{continue;};
             let(ml,mh)=p.limites();
@@ -144,7 +167,7 @@ impl CrescimentoRegionalCandidato{
     }
     pub fn proxima_fronteira(&self)->Option<Instante>{
         let t=self.mapa.proxima_fronteira();
-        #[cfg(feature="certificacao-numerica")] if let Some(f)=self.curva_ativa.values().map(|a|a.fim().expect("arco já certificado")).min(){return Some(t.map_or(f,|t|t.min(f)));}
+        #[cfg(feature="certificacao-numerica")] if let Some(f)=self.curva_ativa.values().map(|a|a.fim().expect("arco já certificado")).chain(self.fracionarias_ativas.values().map(|a|a.fim().expect("peça já certificada"))).min(){return Some(t.map_or(f,|t|t.min(f)));}
         t
     }
     #[cfg(feature="certificacao-numerica")]
@@ -157,6 +180,7 @@ impl CrescimentoRegionalCandidato{
     /// a própria Cpro. Comprimento físico Cpro certificado, não horário
     /// arredondado. A guia inteira continua dado de hardware.
     pub(crate) fn admitir_nascimentos(&mut self,malha:&MalhaRegionalIndexada,t:Instante,novos:Vec<(NascimentoPrimario,LimitesComprimento)>)->Result<(),ErroPrimario>{
+        #[cfg(feature="certificacao-numerica")] if self.tem_estado_fracionario(){return Err(ErroPrimario::Causalidade);}
         let mut ids=Vec::new();
         for (n,cpro) in novos{
             if n.instante!=t||![-1,1].contains(&n.sg){return Err(ErroPrimario::Causalidade);}
@@ -168,6 +192,7 @@ impl CrescimentoRegionalCandidato{
         self.planejar(malha,t,&ids)
     }
     fn planejar(&mut self,malha:&MalhaRegionalIndexada,t:Instante,ids:&[u64])->Result<(),ErroPrimario>{
+        #[cfg(feature="certificacao-numerica")] if self.tem_estado_fracionario(){return Err(ErroPrimario::Causalidade);}
         let mut propostas=Vec::new();
         for &id in ids{
             let r=self.ramos.get_mut(&id).ok_or(ErroPrimario::Identidade)?;
@@ -266,7 +291,7 @@ impl CrescimentoRegionalCandidato{
     /// conveniência de cálculo. Eventos antigos carregam plano ID.
     pub fn prever_encontros(&mut self,upro:u64,agora:Instante)->Result<Vec<IncidenciaNaPontaRegional>,ErroPrimario>{
         #[cfg(feature="certificacao-numerica")]
-        if self.curva_ativa.contains_key(&upro)||self.curvas.iter().any(|a|a.identidade().1==upro){
+        if self.tem_curva(upro){
             // Durante a primeira curva a admissão provou ausência de
             // qualquer encontro antes do fim; depois de fim, a
             // pendência impede avanço/extrapolação até o disco curvo.
@@ -337,7 +362,7 @@ impl CrescimentoRegionalCandidato{
         if e.instante!=t{return Err(ErroPrimario::Causalidade);}
         let k=(e.upro,e.incidencia.ordinal);
         if self.previsoes_curvas.get(&k)!=Some(&e){return Ok(false);}
-        let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        let a=self.pecas_materiais().find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
         if e.pose_em>t||e.pose_em.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||e.pose_em>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
         if e.pose_em<t&&self.imoveis_curvos.get(&e.upro)!=Some(&(e.peca,e.pose_em)){return Err(ErroPrimario::Causalidade);}
         if a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.is_none(){return Err(ErroPrimario::Causalidade);}
@@ -347,7 +372,7 @@ impl CrescimentoRegionalCandidato{
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn caixa_face_curva(&self,e:IncidenciaNaPontaCurva)->Result<crate::espaco::influencia::Caixa,ErroPrimario>{
-        let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        let a=self.pecas_materiais().find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
         let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
         let(l,h)=p.limites();
         // A face pode partir do centro a 1pm do disco contínuo
@@ -356,7 +381,7 @@ impl CrescimentoRegionalCandidato{
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn buscar_face_curva(&self,malha:&MalhaRegionalIndexada,e:IncidenciaNaPontaCurva,alvo:Voxel,max:u64)->Result<crate::adam::pcrt::disco_terminal::BuscaFace,ErroPrimario>{
-        let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        let a=self.pecas_materiais().find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
         let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
         super::upro_busca_face_curva::face_mais_proxima_curva(&p,alvo,max,|f|self.face_exposta_curva(malha,e,f).map_err(|_|super::upro_peca_universo::ErroPeca::Material)).map_err(|_|ErroPrimario::Capacidade)
     }
@@ -368,7 +393,7 @@ impl CrescimentoRegionalCandidato{
     pub(super) fn face_exposta_curva(&self,malha:&MalhaRegionalIndexada,e:IncidenciaNaPontaCurva,face:crate::adam::pcrt::dispersao::FaceMaterial)->Result<crate::adam::pcrt::disco_terminal::Exposicao,ErroPrimario>{
         use crate::adam::pcrt::disco_terminal::Exposicao;
         use super::upro_arco_certificado::MateriaArco;
-        let a=self.curva_ativa.values().chain(self.curvas.iter()).find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        let a=self.pecas_materiais().find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
         if e.pose_em>e.instante||e.pose_em.femtossegundos().checked_sub(a.inicio().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos())!=Some(e.elapsed)||e.pose_em>a.fim().map_err(|_|ErroPrimario::Causalidade)?{return Err(ErroPrimario::Causalidade);}
         for bits in [96,192,384]{
             let p=a.certificar(e.pose_em,bits).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
@@ -401,7 +426,7 @@ impl CrescimentoRegionalCandidato{
         Ok(())
     }
     #[cfg(feature="certificacao-numerica")]
-    pub(super) fn tem_curva(&self,upro:u64)->bool{self.curva_ativa.contains_key(&upro)||self.curvas.iter().any(|a|a.identidade().1==upro)}
+    pub(super) fn tem_curva(&self,upro:u64)->bool{self.bases_fracionarias.contains_key(&upro)||self.curva_ativa.contains_key(&upro)||self.curvas.iter().any(|a|a.identidade().1==upro)}
     /// S312 primeiro arco no motor real, apenas quando todo horizonte
     /// está provado: sem outra fronteira/evento antes do fim e sem
     /// encontro de incidência durante ele. Não congelar eventos.
@@ -409,6 +434,7 @@ impl CrescimentoRegionalCandidato{
     /// e limita avanço a 1pm. Outros passos ainda exigem nova preparação.
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_primeira_curva(&mut self,malha:&MalhaRegionalIndexada,upro:u64,t:Instante,sonda:super::upro_tateamento::Sonda,tat:super::upro_tateamento::Tateador,eixos:[(usize,i8);3])->Result<(Instante,Vec<IncidenciaNaPontaCurva>),ErroPrimario>{
+        if self.tem_estado_fracionario(){return Err(ErroPrimario::Causalidade);}
         use super::{upro_tateamento::EscalaAngular,upro_arco_certificado::{ArcoMaterialCert,teto_curvatura},
             upro_guarda_curva::{PlanoEixos,GuardaCurva,curva_contra_ustr,curva_contra_cilindro},
             upro_pose_curva::{TrajetoAnalitico,QuadroCurvo,PassoPose},upro_arco_universo::ArcoUniverso,
@@ -467,6 +493,22 @@ impl CrescimentoRegionalCandidato{
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn prever_encontros_curvos_ativos(&mut self,u:u64,agora:Instante)->Result<Vec<IncidenciaNaPontaCurva>,ErroPrimario>{
+        if let Some(a)=self.fracionarias_ativas.get(&u){
+            use super::upro_encontro_curvo::{encontro_fracionario,EncontroCurvo};
+            let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+            let con=r.cpro.com_prefixo(&qs(*self.bases_fracionarias.get(&u).ok_or(ErroPrimario::Identidade)?));
+            let inicio=a.inicio().map_err(|_|ErroPrimario::Causalidade)?;
+            let dur=a.fim().map_err(|_|ErroPrimario::Causalidade)?.femtossegundos()-inicio.femtossegundos();
+            let mut ret=vec![];
+            for &i in r.em_voo.values(){
+                if let EncontroCurvo::Disco{instante,elapsed}=encontro_fracionario(&con,a.prefixo().crescimento_fs(),inicio,i.fonte,dur,FS_PM_BASAL).map_err(|_|ErroPrimario::Causalidade)?{
+                    if instante<agora{return Err(ErroPrimario::Causalidade);}
+                    let e=IncidenciaNaPontaCurva{upro:u,peca:a.identidade().0,incidencia:i,instante,pose_em:instante,elapsed};
+                    if !self.previsao_curva_atual(e){ret.push(e);}
+                }
+            }
+            for &e in &ret{self.previsoes_curvas.insert((u,e.incidencia.ordinal),e);}return Ok(ret);
+        }
         let Some(a)=self.curva_ativa.get(&u)else{return Ok(vec![]);};
         let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
         let t=a.inicio().map_err(|_|ErroPrimario::Causalidade)?;
@@ -513,7 +555,7 @@ impl CrescimentoRegionalCandidato{
     /// se seus prefixos independentes foram guardados.
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn fronteira_curva_conhecida(&self,t:Instante)->bool{
-        !self.mapa.proxima_fronteira().is_some_and(|f|f<=t)&&self.curva_ativa.values().any(|a|a.fim().ok()==Some(t))
+        !self.mapa.proxima_fronteira().is_some_and(|f|f<=t)&&(self.curva_ativa.values().any(|a|a.fim().ok()==Some(t))||self.fracionarias_ativas.values().any(|a|a.fim().ok()==Some(t)))
     }
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn grau_curvo(&self,u:u64)->Option<u64>{self.tateador.get(&u).map(|x|x.estado().grau)}
@@ -522,6 +564,7 @@ impl CrescimentoRegionalCandidato{
     /// arredonda a pose fracionária de volta à antiga âncora.
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn preparar_lote_pendentes_curvos(&self,malha:&MalhaRegionalIndexada,t:Instante)->Result<Option<Vec<super::upro_lote_curvo::PropostaLoteCurvo>>,ErroPrimario>{
+        if self.tem_estado_fracionario(){return Ok(None);}
         use super::{upro_lote_curvo::{EstadoSonda,LoteCurvo,resolver_lote_curvo},
             upro_peca_universo::{PecaUniverso,ErroPeca,contra_peca,contra_cilindro,contra_ustr},
             upro_arco_certificado::teto_curvatura,upro_pose_curva::{PassoPose,QuadroCurvo},upro_guarda_curva::GuardaCurva,
@@ -642,7 +685,7 @@ impl CrescimentoRegionalCandidato{
         let rb=self.ramos.get(&v).ok_or(ErroPrimario::Identidade)?;
         // Escopo inicial: uma nova ponta (sem trajeto curvo
         // anterior) e uma peça ativa. Não autorizar estado desconhecido.
-        if !self.modo_curva||u==v||ramo!=0||self.tem_curva(v)||ra.plano.is_some()||rb.plano.is_some()||
+        if self.tem_estado_fracionario()||self.curva_ativa.len()!=1||self.pendentes().iter().any(|(id,_)|*id!=v)||!self.modo_curva||u==v||ramo!=0||self.tem_curva(v)||ra.plano.is_some()||rb.plano.is_some()||
            rb.pendente!=Some(PendentePrimario::CurvaNecessaria)||b.prefixo().origem()!=rb.ponta||
            b.prefixo().comprimento_pm()!=0||b.prefixo().espessura()!=Espessura::inicial(){return Ok(None);}
         let (ida,_,_,_)=na.identidade();let (idb,_,_,_)=nb.identidade();
@@ -663,8 +706,8 @@ impl CrescimentoRegionalCandidato{
         let corte=PecaInterrompida::nova(a.clone(),t).map_err(err)?;
         let fim=dupla.a.fim().map_err(err)?.max(dupla.b.fim().map_err(err)?);
         if self.mapa.proxima_fronteira().is_some_and(|f|f<=fim){return Ok(None);}
-        let mut encontros=vec![];
-        for (n,r,old) in [(&dupla.a,ra,a.prefixo().comprimento_pm()),(&dupla.b,rb,0)]{
+        let mut encontros=vec![];let mut bases=[[0;3];2];
+        for (idx,(n,r,old)) in [(&dupla.a,ra,a.prefixo().comprimento_pm()),(&dupla.b,rb,0)].into_iter().enumerate(){
             let mat=n.certificar(fim,192).map_err(err)?.ok_or(ErroPrimario::Causalidade)?;
             if contra_ustr(&mat,malha,r.origem.utrd,100_000).map_err(err)?.0!=GuardaCurva::Livre{return Ok(None);}
             let(l,h)=mat.limites();let cx=Caixa::nova(l,h).map_err(|_|ErroPrimario::Capacidade)?;
@@ -676,6 +719,7 @@ impl CrescimentoRegionalCandidato{
             }
             if contra_fracionaria_interrompida(n,&corte,fim,192,100_000).map_err(err)?.0!=GuardaCurva::Livre{return Ok(None);}
             let mut con=r.con;con[0]=con[0].checked_sub(u64::try_from(old).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Causalidade)?;
+            bases[idx]=con;
             let prefixo=r.cpro.com_prefixo(&qs(con));
             let dur=n.fim().map_err(err)?.femtossegundos()-t.femtossegundos();
             for &i in r.em_voo.values(){
@@ -689,13 +733,33 @@ impl CrescimentoRegionalCandidato{
             }
         }
         encontros.sort_by_key(|e|(e.instante,e.upro,e.incidencia.ordinal));
-        Ok(Some(ReavaliacaoRegionalFracionaria{corte,dupla,encontros,ids_substituidos:[ia,ib]}))
+        Ok(Some(ReavaliacaoRegionalFracionaria{corte,dupla,encontros,ids_substituidos:[ia,ib],bases,proximo:next.checked_add(1).ok_or(ErroPrimario::Capacidade)?}))
+    }
+    /// Consumir plano que acabou de ser preparado por &self e
+    /// agendado atomicamente pelo Motor; nenhum cálculo falível
+    /// entre publicar os novos eventos e trocar os prefixos.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn publicar_reavaliacao_dupla(&mut self,p:ReavaliacaoRegionalFracionaria){
+        let u=p.dupla.a.identidade().1;let v=p.dupla.b.identidade().1;
+        let a=self.curva_ativa.remove(&u).expect("plano da mesma transação");
+        assert_eq!(a.identidade().0,p.ids_substituidos[0]);assert!(self.fracionarias_ativas.is_empty());
+        self.interrompidas.push(p.corte);
+        self.proximo_id=p.proximo;
+        self.previsoes_curvas.retain(|(id,_),_|*id!=u&&*id!=v);
+        for e in p.encontros{self.previsoes_curvas.insert((e.upro,e.incidencia.ordinal),e);}
+        for (idx,a) in [p.dupla.a,p.dupla.b].into_iter().enumerate(){
+            let id=a.identidade().1;let r=self.ramos.get_mut(&id).expect("ramo preparado");
+            r.pendente=None;r.previsoes.clear();
+            self.tateador.remove(&id);self.sonda_ativa.remove(&id);
+            self.bases_fracionarias.insert(id,p.bases[idx]);self.fracionarias_ativas.insert(id,a);
+        }
     }
     /// S330: transação do lote já preparado por tateadores. Todas
     /// as sondas devem ser livres, inclusive entre si. Não confundir
     /// aceitação da proposta com material confirmado no fim.
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_lote_curvo(&mut self,malha:&MalhaRegionalIndexada,t:Instante,mut ps:Vec<super::upro_lote_curvo::PropostaLoteCurvo>)->Result<Option<(Instante,Vec<IncidenciaNaPontaCurva>)>,ErroPrimario>{
+        if self.tem_estado_fracionario(){return Ok(None);}
         use super::{upro_peca_universo::{contra_peca,contra_cilindro,contra_ustr,primeiro_conflito,ConflitoTemporal},upro_guarda_curva::GuardaCurva};
         use crate::espaco::influencia::Caixa;
         if !self.modo_curva||ps.is_empty(){return Err(ErroPrimario::Causalidade);}
@@ -807,6 +871,7 @@ impl CrescimentoRegionalCandidato{
     /// a fronteira é admissível somente sob horizonte sem eventos.
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn admitir_passo_seguinte(&mut self,malha:&MalhaRegionalIndexada,t:Instante,upro:u64)->Result<Option<(Instante,Vec<IncidenciaNaPontaCurva>)>,ErroPrimario>{
+        if self.tem_estado_fracionario(){return Ok(None);}
         use super::{upro_tateamento::{ResultadoSonda,Sonda},upro_direcao_local::Permissao,
             upro_arco_certificado::teto_curvatura,upro_peca_universo::{PecaUniverso,contra_peca,contra_ustr,contra_cilindro},
             upro_guarda_curva::GuardaCurva,upro_pose_curva::PassoPose,upro_encontro_curvo::{encontro_curvo,EncontroCurvo}};
@@ -900,6 +965,19 @@ impl CrescimentoRegionalCandidato{
         Ok(Some((fim,encontros)))
     }
     pub fn resolver_fronteira(&mut self,malha:&MalhaRegionalIndexada,t:Instante)->Result<Vec<FronteiraAvanco>,ErroPrimario>{
+        #[cfg(feature="certificacao-numerica")]
+        if self.fracionarias_ativas.values().any(|a|a.fim().ok()==Some(t)){
+            if self.mapa.proxima_fronteira().is_some_and(|f|f<=t)||self.curva_ativa.values().any(|a|a.fim().ok()==Some(t)){return Err(ErroPrimario::Causalidade);}
+            let us=self.fracionarias_ativas.iter().filter_map(|(&u,a)|(a.fim().ok()==Some(t)).then_some(u)).collect::<Vec<_>>();
+            for u in us{
+                let a=self.fracionarias_ativas.remove(&u).ok_or(ErroPrimario::Identidade)?;
+                self.ramos.get_mut(&u).ok_or(ErroPrimario::Identidade)?.pendente=Some(PendentePrimario::CurvaNecessaria);
+                // Comprimento fracionário continua no trajeto, não
+                // somar 1 ao contador inteiro nem arredondar r.ponta.
+                self.fracionarias.push(a);
+            }
+            return Ok(vec![]);
+        }
         #[cfg(feature="certificacao-numerica")]
         if self.curva_ativa.values().any(|a|a.fim().ok()==Some(t)){
             if self.mapa.proxima_fronteira().is_some_and(|f|f<=t){return Err(ErroPrimario::Causalidade);}

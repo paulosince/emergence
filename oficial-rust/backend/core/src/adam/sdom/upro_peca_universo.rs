@@ -81,6 +81,7 @@ impl PecaInterrompida{
         Ok(Self{original,ate,pose})
     }
     pub fn identidade(&self)->(u64,u64,u64,Instante){self.original.identidade()}
+    pub fn inicio(&self)->Result<Instante,ErroPeca>{self.original.inicio()}
     pub fn fim(&self)->Instante{self.ate}
     pub fn pose(&self)->&super::upro_pose_curva::PoseParcial{&self.pose}
     pub fn certificar(&self,t:Instante,bits:u32)->Result<Option<PrefixoPeca>,ErroPeca>{self.original.certificar(t.min(self.ate),bits)}
@@ -183,6 +184,16 @@ pub fn contra_fracionaria_interrompida(a:&PecaFracionaria,b:&PecaInterrompida,t:
     let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
+}
+/// Leitura única dos três tipos temporais sem converter matéria
+/// histórica (inclusive a expressão original de uma peça cortada).
+#[derive(Clone,Copy)]
+pub enum PecaMaterialRef<'a>{Inteira(&'a PecaUniverso),Cortada(&'a PecaInterrompida),Fracionaria(&'a PecaFracionaria)}
+impl PecaMaterialRef<'_>{
+    pub fn identidade(&self)->(u64,u64,u64,Instante){match self{Self::Inteira(x)=>x.identidade(),Self::Cortada(x)=>x.identidade(),Self::Fracionaria(x)=>x.identidade()}}
+    pub fn inicio(&self)->Result<Instante,ErroPeca>{match self{Self::Inteira(x)=>x.inicio(),Self::Cortada(x)=>x.inicio(),Self::Fracionaria(x)=>x.inicio()}}
+    pub fn fim(&self)->Result<Instante,ErroPeca>{match self{Self::Inteira(x)=>x.fim(),Self::Cortada(x)=>Ok(x.fim()),Self::Fracionaria(x)=>x.fim()}}
+    pub fn certificar(&self,t:Instante,bits:u32)->Result<Option<PrefixoPeca>,ErroPeca>{match self{Self::Inteira(x)=>x.certificar(t,bits),Self::Cortada(x)=>x.certificar(t,bits),Self::Fracionaria(x)=>x.certificar(t,bits)}}
 }
 pub enum PrefixoPeca{Arco(PrefixoCurvo),Reta(PrefixoReta),Fracionaria(PrefixoFracionario)}
 impl PrefixoPeca{
