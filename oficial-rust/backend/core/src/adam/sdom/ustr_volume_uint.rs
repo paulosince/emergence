@@ -210,8 +210,14 @@ pub(crate) fn consultar_volume_uint_refinado(mapa:&MapaFormasCandidato,centro:Vo
 /// A escala é pm e a esfera madura preserva a regra de 15µm.
 /// Raio inválido não vira volume livre.
 pub(crate) fn consultar_volume_uint_raio(mapa:&MapaFormasCandidato,centro:Voxel,raio_pm:u64,max:u64)->Result<VolumeCandidato,ErroVolume>{
+    if raio_pm==0||i128::from(raio_pm)>RU{return Err(ErroVolume::Limite);}
+    consultar_esfera_auxiliar(mapa,centro,raio_pm,max)
+}
+// S441: esfera auxiliar só para PROVA de disjunção de corpos
+// menores; o raio de uma Uint efetiva continua limitado a RU.
+fn consultar_esfera_auxiliar(mapa:&MapaFormasCandidato,centro:Voxel,raio_pm:u64,max:u64)->Result<VolumeCandidato,ErroVolume>{
     let ru=i128::from(raio_pm);
-    if ru==0||ru>RU{return Err(ErroVolume::Limite);}
+    if ru==0||ru>2*RU{return Err(ErroVolume::Limite);}
     let mut pendentes=vec![];
     for id in mapa.ids(){
         let f=mapa.forma(id).ok_or(ErroVolume::Limite)?;
@@ -252,6 +258,55 @@ pub(crate) fn varredura_uint_ustr(mapa:&MapaFormasCandidato,controles:[Voxel;4],
     Ok(consultar_volume_uint_raio(mapa,c,r as u64,max)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas)
 }
 
+/// S441: de Casteljau exato com denominador comum. A cada
+/// subdivisão por 1/2 multiplica-se o denominador por 8.
+/// Não arredonda o ponto de junção nem controles intermediários.
+#[cfg(feature="certificacao-numerica")]
+fn dividir_bezier_diadico(p:[[i128;3];4])->([[i128;3];4],[[i128;3];4]){
+    let a=std::array::from_fn::<_,3,_>(|i|8*p[0][i]);
+    let b=std::array::from_fn::<_,3,_>(|i|4*(p[0][i]+p[1][i]));
+    let c=std::array::from_fn::<_,3,_>(|i|2*(p[0][i]+2*p[1][i]+p[2][i]));
+    let d=std::array::from_fn::<_,3,_>(|i|p[0][i]+3*p[1][i]+3*p[2][i]+p[3][i]);
+    let e=std::array::from_fn::<_,3,_>(|i|2*(p[1][i]+2*p[2][i]+p[3][i]));
+    let f=std::array::from_fn::<_,3,_>(|i|4*(p[2][i]+p[3][i]));
+    let g=std::array::from_fn::<_,3,_>(|i|8*p[3][i]);
+    ([a,b,c,d],[d,e,f,g])
+}
+/// A caixa inteira (floor/ceil) contém os centros quantizados
+/// da subcurva racional. A esfera auxiliar não é matéria nem
+/// aumenta o tamanho físico da Uint. Só uma prova Livre do
+/// superconjunto conclui o intervalo. A alternativa é refinar.
+/// O teto de profundidade é orçamento/segurança aritmética:
+/// nunca uma tolerância de colisão. I64*8^18 cabe em i128.
+#[cfg(feature="certificacao-numerica")]
+pub(crate) fn varredura_uint_subdividida(mapa:&MapaFormasCandidato,controles:[Voxel;4],raio_max:u64,max_caixas:u64,max_material:u64)
+    ->Result<(bool,u64),ErroVolume>{
+    if raio_max==0||i128::from(raio_max)>RU{return Err(ErroVolume::Limite);}
+    let mut fila=vec![(controles.map(coords),1i128,0u8)];
+    let mut n=0;
+    while let Some((p,den,depth))=fila.pop(){
+        if n>=max_caixas{return Ok((false,n));}n+=1;
+        let a=std::array::from_fn::<_,3,_>(|i|p.iter().map(|p|p[i]).min().unwrap().div_euclid(den));
+        let b=std::array::from_fn::<_,3,_>(|i|{let x=p.iter().map(|p|p[i]).max().unwrap();x.div_euclid(den)+(if x.rem_euclid(den)>0{1}else{0})});
+        let mid=std::array::from_fn::<_,3,_>(|i|a[i]+(b[i]-a[i])/2);
+        let c=Voxel::novo(i64::try_from(mid[0]).map_err(|_|ErroVolume::Limite)?,i64::try_from(mid[1]).map_err(|_|ErroVolume::Limite)?,i64::try_from(mid[2]).map_err(|_|ErroVolume::Limite)?);
+        let d=std::array::from_fn::<_,3,_>(|i|(mid[i]-a[i]).max(b[i]-mid[i]));
+        let margem=2*RU-i128::from(raio_max);
+        if d.iter().all(|&x|x<=margem){
+            let d2=dot(d,d);
+            if let Some((_,sup))=crate::medidas::raiz_limites_escalada(d2 as u128,0){
+                if let Some(r)=u128::from(raio_max).checked_add(sup){
+                    if r<=(2*RU) as u128&&consultar_esfera_auxiliar(mapa,c,r as u64,max_material)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas{continue;}
+                }
+            }
+        }
+        if depth>=18||a==b{return Ok((false,n));}
+        let (l,r)=dividir_bezier_diadico(p);let den=den*8;
+        fila.push((r,den,depth+1));fila.push((l,den,depth+1));
+    }
+    Ok((true,n))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -281,6 +336,35 @@ mod tests{
         // disjunção da cápsula de RAIO BASE; a forma real pode estar livre.
         let (w,inc)=colisao_forma(&f,c).unwrap();
         assert!(w.is_none()&&inc);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s441_bezier_subdivisao_e_esfera_auxiliar(){
+        let f=forma(Voxel::novo(0,0,0));let mapa=MapaFormasCandidato::novo(vec![(7,f)],25_000_000,1000).unwrap();
+        let ps=[Voxel::novo(40_000_000,0,-1),Voxel::novo(48_000_001,2_000_003,0),
+                Voxel::novo(61_000_003,-2_000_001,1),Voxel::novo(70_000_001,0,2)];
+        // Uma Uint de tamanho maduro não aumenta de raio,
+        // mesmo que a esfera auxiliar seja maior.
+        assert_eq!(consultar_volume_uint_raio(&mapa,ps[0],RU as u64+1,100),Err(ErroVolume::Limite));
+        assert!(!varredura_uint_ustr(&mapa,ps,RU as u64,512).unwrap());
+        assert_eq!(varredura_uint_subdividida(&mapa,ps,RU as u64,0,512).unwrap(),(false,0));
+        let (livre,n)=varredura_uint_subdividida(&mapa,ps,RU as u64,100,512).unwrap();
+        assert!(livre&&n>1);
+        // Comparar de Casteljau com a expressão Bernstein
+        // original para vários parâmetros racionais exatos.
+        let (l,r)=dividir_bezier_diadico(ps.map(coords));
+        let b=|p:[[i128;3];4],i:i128,den:i128|{let j=den-i;let w=[j*j*j,3*j*j*i,3*j*i*i,i*i*i];
+            std::array::from_fn::<_,3,_>(|k|(0..4).map(|n|p[n][k]*w[n]).sum::<i128>())};
+        let mut ncomp=0;
+        for i in 0..=64i128{
+            assert_eq!(b(l,i,64),b(ps.map(coords),i,128));
+            assert_eq!(b(r,i,64),b(ps.map(coords),64+i,128));ncomp+=2;
+        }
+        // Extremos livres, meio ocupado: nunca aceitar.
+        let a=Voxel::novo(10_000_000,-2_000_000,0);let c=Voxel::novo(10_000_000,2_000_000,0);
+        assert!(!varredura_uint_subdividida(&mapa,[a,a,c,c],500_000,1000,512).unwrap().0);
+        println!("S441 {ncomp} cotejos Bernstein exatos de subcurvas, {n} caixas para corpo maduro móvel, cruzamento não liberado");
     }
 
     #[cfg(feature="certificacao-numerica")]
