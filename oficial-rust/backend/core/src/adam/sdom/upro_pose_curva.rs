@@ -381,14 +381,14 @@ mod tests{
 /// soma unitária. Não tomar a pose reconstruída como matéria
 /// até o certificado de geometria/tempo do consumidor.
 fn put_rat(b:&mut Vec<u8>,x:&Rational)->Option<()>{
-    for i in [x.numer(),x.denom()]{let d=i.to_string_radix(10).into_bytes();b.extend(u32::try_from(d.len()).ok()?.to_le_bytes());b.extend(d);}Some(())
+    for i in [x.numer(),x.denom()]{let d=i.to_string().into_bytes();b.extend(u32::try_from(d.len()).ok()?.to_le_bytes());b.extend(d);}Some(())
 }
 fn get_rat(l:&mut super::ustr_encaminhamento::LeitorSinal<'_>)->Option<Rational>{
     let mut z=vec![];
     for _ in 0..2{
         let n=u32::from_le_bytes(l.ler(4)?.try_into().ok()?) as usize;if n==0||n>65536{return None;}
         let s=std::str::from_utf8(l.ler(n)?).ok()?;let i=Integer::from_str_radix(s,10).ok()?;
-        if i.to_string_radix(10)!=s{return None;}z.push(i);
+        if i.to_string()!=s{return None;}z.push(i);
     }
     if z[1]<=0{return None;}
     let r=Rational::from((z[0].clone(),z[1].clone()));
