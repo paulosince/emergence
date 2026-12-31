@@ -867,15 +867,29 @@ impl<'a> MotorCandidato<'a>{
             utrd_nas_raizes,
         }))
     }
-    /// Encontro Cpro conhecido não cria nova matéria: dentro Cpro
-    /// encerra incidência; saída de Upro existente insere em voo.
-    /// Outras classes exigem prova própria, sem presunção.
+    /// S338: prova negativa de alteração regional. Simular apenas
+    /// o contrato causal de Cpro, sem confirmar nenhum evento.
+    /// Em raiz inédita, o primeiro (mais cedo) evento estabelece
+    /// o menor prazo de nascimento; eventos posteriores não o
+    /// antecipam. Se esse prazo cruza fim, não admitir o arco.
+    /// Para ramo existente, chegada à saída só muda incidência em
+    /// voo (a agenda normal ainda calcula contato no próprio fs).
+    /// Não confiar em classes de eventos não analisadas.
     #[cfg(feature="certificacao-numerica")]
     fn horizonte_curvo_admissivel(&self,fim:Instante)->bool{
         let Some((plano,reg))=&self.regional else{return false;};
-        self.agenda.eventos_ate(fim).all(|(_,e)|match e{
+        let existente=|o|plano.upro(o).ok().and_then(|u|reg.origem_da_upro(u))==Some(o);
+        let sem_nascimento=|t,o,m|{
+            let Some(c)=&self.cpro else{return false;};
+            let Ok(p)=c.preparar_lote(t,&[(o,m)])else{return false;};
+            p.inicios.iter().all(|n|n.prazo_saida>fim)&&
+                p.encontros.iter().all(|e|e.instante>fim||e.lugar==LugarPonta::DentroCpro||(e.instante<fim&&existente(e.incidencia.origem)))
+        };
+        self.agenda.eventos_ate(fim).all(|(t,e)|match e{
             EventoMotor::EncontroCpro(e) if e.lugar==LugarPonta::DentroCpro=>true,
-            EventoMotor::EncontroCpro(e) if e.lugar==LugarPonta::NaSaidaCpro=>plano.upro(e.incidencia.origem).ok().and_then(|u|reg.origem_da_upro(u)).is_some(),
+            EventoMotor::EncontroCpro(e) if e.lugar==LugarPonta::NaSaidaCpro=>t<fim&&existente(e.incidencia.origem),
+            EventoMotor::UtrdExecucao(e)=>sem_nascimento(t,e.evento().origem,u64::from(e.evento().magnitude_bruta)),
+            EventoMotor::UtrdNaRaiz(e)=>sem_nascimento(t,e.evento().origem(),u64::from(e.evento().magnitude_bruta())),
             _=>false
         })
     }
@@ -1043,6 +1057,53 @@ mod tests{
                 }
                 assert_eq!(motor.regional.as_ref().unwrap().1.curvas_confirmadas().len(),6);
             }
+            return;
+        }
+        #[cfg(feature="certificacao-numerica")]
+        if std::env::var_os("V21_CURVA_UTRD_HORIZONTE").is_some(){
+            // Ensaiar duas pontas materiais instrumentais com as
+            // emissões ORIGINAIS da cóclea, em seus quanta reais,
+            // sem deslocar a emissão para coincidir com os arcos.
+            use super::super::upro_crescimento_tempo::FS_PM_BASAL;
+            motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
+            while motor.proximo_instante().is_some_and(|x|x.femtossegundos()<=11*FS_PM_BASAL){
+                let l=motor.proximo().unwrap().unwrap();assert!(l.nascimentos_regionais.is_empty());
+            }
+            let primeiro=motor.proximo_instante().unwrap();
+            let t=Instante::de_femtossegundos(primeiro.femtossegundos().checked_sub(FS_PM_BASAL/2).unwrap()).max(motor.instante());
+            assert!(t.femtossegundos()>=10*FS_PM_BASAL&&t<primeiro);
+            if t>motor.instante(){motor.agenda.avancar_sem_eventos(t).unwrap();}
+            let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap();
+            assert!(t<primeiro&&primeiro<fim);
+            let e=motor.agenda.eventos_ate(fim).find_map(|(_,e)|match e{EventoMotor::UtrdExecucao(e)=>Some(*e),_=>None}).unwrap();
+            let cpr=motor.cpro.as_ref().unwrap();
+            let prep=cpr.preparar_lote(primeiro,&[(e.evento().origem,u64::from(e.evento().magnitude_bruta))]).unwrap();
+            let nascimento=prep.inicios.first().map(|n|n.prazo_saida).or_else(||cpr.estado(e.evento().origem).map(|s|s.prazo_saida)).unwrap();
+            let anteriores=cpr.quantidade();
+            assert!(nascimento>fim);
+            assert!(motor.horizonte_curvo_admissivel(fim));
+            assert!(!motor.horizonte_curvo_admissivel(nascimento));
+            assert_eq!(motor.cpro.as_ref().unwrap().quantidade(),anteriores);
+            let malha=motor.ustrs.malha_regional().unwrap();
+            let reg=&mut motor.regional.as_mut().unwrap().1;reg.habilitar_curva_real().unwrap();
+            let ps=reg.preparar_controle_lote_curvo(malha,Voxel::novo(-5576482585,6770000000,-68535427),t).unwrap();
+            assert_eq!(motor.admitir_lote_curvo_real(ps).unwrap(),Some(fim));
+            assert_eq!(motor.instante(),t);
+            let mut n=0;
+            while motor.proximo_instante().is_some_and(|x|x<fim){
+                let l=motor.proximo().unwrap().unwrap();
+                assert!(l.nascimentos_regionais.is_empty()&&l.uints.is_empty());
+                for x in l.utrd_execucao{
+                    let e=x.evento();assert!(fontes_brutas.contains(&(e.origem,e.instante_candidato,u64::from(e.magnitude_bruta))));
+                    n+=1;
+                }
+            }
+            assert!(n>0);
+            assert_eq!(motor.proximo_instante(),Some(fim));
+            let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,fim);assert!(l.uints.is_empty()&&l.nascimentos_regionais.is_empty());
+            assert_eq!(motor.regional.as_ref().unwrap().1.curvas_confirmadas().len(),2);
+            assert!(motor.cpro.as_ref().unwrap().estado(e.evento().origem).is_some());
+            println!("S338 {} emissões reais intercaladas em dois arcos instrumentais; t={:?} fim={:?} nascimento real futuro={:?} não admitido dentro do horizonte",n,t,fim,nascimento);
             return;
         }
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
