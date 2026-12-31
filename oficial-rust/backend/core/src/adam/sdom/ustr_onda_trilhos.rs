@@ -103,6 +103,18 @@ impl OndaDependenteCandidata{
     pub(super) fn limites_tempos(&self,t:TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{self.agenda.limites(t)}
     pub fn limite_minimo(&self)->Result<Option<Instante>,ErroOndaDependente>{self.agenda.limite_minimo().map_err(ErroOndaDependente::Agenda)}
     pub fn proximo(&self)->Result<ProximoDependente<EfeitoDependente>,ErroOndaDependente>{self.agenda.proximo().map_err(ErroOndaDependente::Agenda)}
+    /// S363: observar apenas solicitações de pontas, sem ordem
+    /// relativa escolhida. Não há novos filhos nem mudança de
+    /// vistos: cada solicitação permanece com seu TempoDependente.
+    pub(super) fn prefixo_terminais_independentes(&self)->Result<Option<Vec<EventoDependente<EfeitoDependente>>>,ErroOndaDependente>{
+        let l=self.agenda.prefixo_sobreposto().map_err(ErroOndaDependente::Agenda)?;
+        Ok((!l.is_empty()&&l.iter().all(|e|matches!(e.efeito.efeito,EfeitoOnda::Ponta(_)))).then_some(l))
+    }
+    pub(super) fn consumir_terminais_independentes(&mut self,l:&[EventoDependente<EfeitoDependente>])->Result<Vec<EventoDependente<EfeitoDependente>>,ErroOndaDependente>{
+        if !matches!(self.prefixo_terminais_independentes()?,Some(ref p) if p==l){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
+        self.agenda.remover_prefixo_independente(l).map_err(ErroOndaDependente::Agenda)?;
+        Ok(l.to_vec())
+    }
     /// O lote tem ordem/simultaneidade provadas. A única mudança de
     /// estado dos trilhos é primeira passagem por (sinal,Ustr).
     /// O primeiro tempo continua dependente da base correspondente.

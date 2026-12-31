@@ -690,10 +690,14 @@ impl<'a> MotorCandidato<'a>{
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
         if self.bloqueado||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||(!reter_terminais&&!self.terminais_intervalares.is_empty())||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::DispersaoPendente);}
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
-        let lote=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
+        let (lote,independentes)=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
             ProximoDependente::Vazia=>return Ok(None),
+            ProximoDependente::Refinar(_) if reter=>{
+                let Some(l)=o.prefixo_terminais_independentes().map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
+                (l,true)
+            },
             ProximoDependente::Refinar(_)=>return Err(ErroMotor::RefinoIntervalarPendente),
-            ProximoDependente::LoteProvado(l)=>l,
+            ProximoDependente::LoteProvado(l)=>(l,false),
         };
         let mut max=None;
         for e in &lote{
@@ -706,7 +710,13 @@ impl<'a> MotorCandidato<'a>{
         if self.tem_dispersao_pendente(){self.provar_horizonte_causal(max)?;}
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let o=self.onda_intervalar.as_mut().unwrap();
-        let PassoDependente::Efeitos(es)=o.passo(p).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
+        let es=if independentes{
+            let es=o.consumir_terminais_independentes(&lote).map_err(ErroMotor::OndaIntervalar)?;
+            println!("S363 {} terminais independentes retidos até {:?}; sem ordenar entre si",es.len(),max);
+            es
+        }else{
+            let PassoDependente::Efeitos(es)=o.passo(p).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};es
+        };
         let(mut marcas,mut terminais)=(vec![],vec![]);
         for e in es{
             let sinal=e.efeito.sinal;let dados=self.sinais.dados(sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;

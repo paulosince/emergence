@@ -227,6 +227,25 @@ impl<E:Copy+Eq> AgendaDependente<E>{
         if !bases.is_empty(){return Ok(ProximoDependente::Refinar(bases.into_iter().collect()));}
         Ok(ProximoDependente::LoteProvado(lote))
     }
+    /// S363: componente transitivo de intervalos sobrepostos a
+    /// partir do menor limite inferior. Todo evento externo é
+    /// estritamente posterior ao maior limite superior do prefixo.
+    /// Isto NÃO prova simultaneidade nem independência dos efeitos.
+    pub(crate) fn prefixo_sobreposto(&self)->Result<Vec<EventoDependente<E>>,ErroIntervalo>{
+        let mut es=self.eventos.values().map(|&e|Ok((self.limites(e.tempo)?,e))).collect::<Result<Vec<_>,ErroIntervalo>>()?;
+        es.sort_by_key(|(i,e)|(i.minimo,e.id));
+        let Some((primeiro,_))=es.first()else{return Ok(vec![]);};
+        let mut teto=primeiro.maximo;let mut out=vec![];
+        for (i,e) in es{if i.minimo>teto{break;}teto=teto.max(i.maximo);out.push(e);}
+        Ok(out)
+    }
+    /// Consumidor deve provar comutatividade sem gerar filhos antes
+    /// da fronteira. Verificar novamente a composição fechada.
+    pub(crate) fn remover_prefixo_independente(&mut self,lote:&[EventoDependente<E>])->Result<(),ErroIntervalo>{
+        if self.prefixo_sobreposto()?!=lote{return Err(ErroIntervalo::Causalidade);}
+        for e in lote{self.eventos.remove(&e.id);}
+        Ok(())
+    }
     /// Consumo só do lote demonstrado; nunca ordenar empates por
     /// identidade de efeito como se fossem uma sequência causal.
     pub fn remover_lote_provado(&mut self,lote:&[EventoDependente<E>])->Result<(),ErroIntervalo>{
@@ -301,6 +320,24 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
 mod tests{
     use super::*;use super::super::grupos_locais::{OrigemPcrt,Localidade,RegistroPcrtLocal,MarcaLocal};
     use crate::Voxel;
+    #[test]
+    fn s363_prefixo_fechado_preserva_eventos_e_dependencias(){
+        let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
+        for a0 in 10..=12{for b0 in 12..=16{for c0 in 15..=18{
+            let mut a=AgendaDependente::<u8>::nova();
+            let mut es=vec![];
+            for (id,l,h,x) in [(0,10,12,a0),(1,12,16,b0),(2,15,18,c0),(3,19,20,19)]{
+                assert!(l<=x&&x<=h);
+                let base=BaseTemporal(id);a.base(base,IntervaloInstante::novo(t(l),t(h)).unwrap()).unwrap();
+                let e=EventoDependente{id,tempo:TempoDependente{base,atraso:d(0)},efeito:id as u8};
+                a.agendar(e).unwrap();es.push(e);
+            }
+            assert_eq!(a.prefixo_sobreposto().unwrap(),es[..3]);
+            assert!(a.remover_prefixo_independente(&es[..2]).is_err());
+            a.remover_prefixo_independente(&es[..3]).unwrap();
+            assert_eq!(a.proximo().unwrap(),ProximoDependente::LoteProvado(vec![es[3]]));
+        }}}
+    }
     #[test]
     fn s357_alias_provado_preserva_ordem_identidade_e_refino(){
         let t=Instante::de_femtossegundos;let d=crate::Duracao::de_femtossegundos;
