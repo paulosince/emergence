@@ -199,6 +199,9 @@ impl AnguloAnalitico{
         for (&k,p) in &b.pesos{*pesos.entry(k).or_default()+=Rational::from(p*&f);}
         pesos.retain(|_,p|*p!=0);Ok(Self{pesos})
     }
+    pub(super) fn grau_exato(&self)->Option<u64>{
+        if self.pesos.len()!=1{return None;}let (&k,p)=self.pesos.first_key_value()?;(*p==1).then_some(k)
+    }
     fn theta(&self,esc:EscalaAngular,bits:u32)->Result<I,ErroArcoCert>{
         if bits<32{return Err(ErroArcoCert::Precisao);}
         let mut v=I::ini(0);
@@ -353,6 +356,59 @@ impl ArcoMaterialCert{
         };
         let inicio_certo=if apenas_novo{inicio.lo>0}else{inicio.lo>=0};
         if dentro&&inicio_certo&&fim.hi<=0{Ok(MateriaArco::Dentro)}else{Ok(MateriaArco::Refinar)}
+    }
+}
+/// S343: cilindro retilíneo em tangente simbólica (não precisa
+/// fingir que a direção pertence à grade angular). Mesmas
+/// inequações axial/radial e mesma seção física; intervalos só
+/// dão certeza quando as desigualdades estão provadas.
+pub struct RetaAngularCert{c:I,s:I,comprimento:Rational,dx:I,dy:I,raio2:I}
+impl RetaAngularCert{
+    fn novo(esc:EscalaAngular,a:&AnguloAnalitico,e:Espessura,elapsed:u128,total:u128,bits:u32)->Result<Self,ErroArcoCert>{
+        use super::upro_crescimento_tempo::FS_PM_BASAL;
+        if total==0||elapsed>total{return Err(ErroArcoCert::Capacidade);}
+        let(s,c)=a.trig(esc,bits)?;let comprimento=rat(elapsed,FS_PM_BASAL);
+        let l=I::ex(comprimento.clone());let dx=c.mul(&l);let dy=s.mul(&l);
+        Ok(Self{c,s,comprimento,dx,dy,raio2:I::ex(Rational::from(Integer::from(e.raio2_pm2())))})
+    }
+    fn pose_local(&self)->[(Rational,Rational);4]{[&self.dx,&self.dy,&self.c,&self.s].map(|x|(x.lo.clone(),x.hi.clone()))}
+    fn envolvente_continua(&self,e:Espessura,apenas_novo:bool)->([Rational;3],[Rational;3]){
+        if self.comprimento==0&&apenas_novo{return ([1,0,0].map(Rational::from),[0,0,0].map(Rational::from));}
+        let r=Rational::from(Integer::from(crate::medidas::raiz_inteira_teto(e.raio2_pm2())));
+        let x=Rational::from(&r*&self.s.hi);let y=Rational::from(&r*&self.c.hi);
+        ([-x.clone(),-y.clone(),-r.clone()],[x+self.dx.hi.clone(),y+self.dy.hi.clone(),r])
+    }
+    fn caixa_racional(&self,lo:[Rational;3],hi:[Rational;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
+        if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroArcoCert::Capacidade);}
+        let a=std::array::from_fn::<_,3,_>(|i|I::limites((lo[i].clone(),hi[i].clone())));
+        let axial=self.c.mul(&a[0]).soma(&self.s.mul(&a[1]));
+        if axial.hi<0||apenas_novo&&axial.hi<=0||axial.lo>self.comprimento{return Ok(MateriaArco::Fora);}
+        let radial=I::ini(0).sub(&self.s).mul(&a[0]).soma(&self.c.mul(&a[1])).quadrado().soma(&a[2].quadrado());
+        if radial.lo>self.raio2.hi{return Ok(MateriaArco::Fora);}
+        if (if apenas_novo{axial.lo>0}else{axial.lo>=0})&&axial.hi<=self.comprimento&&radial.hi<=self.raio2.lo{Ok(MateriaArco::Dentro)}else{Ok(MateriaArco::Refinar)}
+    }
+    fn face_terminal_local(&self,a:([Rational;3],[Rational;3]),b:([Rational;3],[Rational;3]))->MateriaArco{
+        let conv=|(l,h):([Rational;3],[Rational;3])|std::array::from_fn(|i|I::limites((l[i].clone(),h[i].clone())));
+        cruzamento_disco(conv(a),conv(b),&self.c,&self.s,&self.dx,&self.dy,&self.raio2)
+    }
+}
+/// Representação geométrica comum para passo de comprimento
+/// racional, com início/fim em expressão angular exata.
+pub enum MaterialAngularCert{Arco(ArcoMaterialCert),Reta(RetaAngularCert)}
+impl MaterialAngularCert{
+    pub fn novo(esc:EscalaAngular,a:&AnguloAnalitico,b:&AnguloAnalitico,e:Espessura,elapsed:u128,total:u128,bits:u32)->Result<Self,ErroArcoCert>{
+        if a==b{Ok(Self::Reta(RetaAngularCert::novo(esc,a,e,elapsed,total,bits)?))}
+        else{Ok(Self::Arco(ArcoMaterialCert::novo_angular(esc,a,b,e,elapsed,total,bits)?))}
+    }
+    pub(super) fn pose_local(&self)->[(Rational,Rational);4]{match self{Self::Arco(a)=>a.pose_local(),Self::Reta(a)=>a.pose_local()}}
+    pub fn envolvente_continua(&self,e:Espessura,apenas_novo:bool)->Result<([Rational;3],[Rational;3]),ErroArcoCert>{
+        match self{Self::Arco(a)=>a.envolvente_continua(e,apenas_novo),Self::Reta(a)=>Ok(a.envolvente_continua(e,apenas_novo))}
+    }
+    pub fn caixa_racional(&self,l:[Rational;3],h:[Rational;3],apenas_novo:bool)->Result<MateriaArco,ErroArcoCert>{
+        match self{Self::Arco(a)=>a.caixa_racional(l,h,apenas_novo),Self::Reta(a)=>a.caixa_racional(l,h,apenas_novo)}
+    }
+    pub fn face_terminal_local(&self,a:([Rational;3],[Rational;3]),b:([Rational;3],[Rational;3]))->MateriaArco{
+        match self{Self::Arco(x)=>x.face_terminal_local(a,b),Self::Reta(x)=>x.face_terminal_local(a,b)}
     }
 }
 #[cfg(test)]

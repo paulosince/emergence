@@ -4,7 +4,7 @@
 //! Refino reavalia desde a origem, nunca arredonda estado acumulado.
 use rug::{Rational,Integer};
 use crate::Voxel;
-use super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura,upro_arco_certificado::{certificar_arco,ValidadeRaio,ErroArcoCert,ArcoMaterialCert},upro_crescimento_tempo::FS_PM_BASAL};
+use super::{upro_tateamento::EscalaAngular,upro_geometria::Espessura,upro_arco_certificado::{certificar_arco,ValidadeRaio,ErroArcoCert,ArcoMaterialCert,AnguloAnalitico,MaterialAngularCert},upro_crescimento_tempo::FS_PM_BASAL};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroPose{Base,Angulo,Continuidade,Arco(ErroArcoCert),Curvatura,Capacidade}
 fn r(n:u128,d:u128)->Rational{Rational::from((Integer::from(n),Integer::from(d)))}
@@ -144,9 +144,94 @@ impl PoseParcial{
         Ok(PoseParcialCertificada{centro:pos.mover(&p.quadro,&x,&y),tangente})
     }
 }
+/// S343: trajetória de segmentos temporais inteiros em fs, sem
+/// converter comprimento parcial a pm inteiro. A grade física
+/// continua inteira; as expressões geométricas são certificadas
+/// a partir de uma âncora original e de todas as peças.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct PassoAngular{pub quadro:QuadroCurvo,pub inicio:AnguloAnalitico,pub fim:AnguloAnalitico,pub fs:u128}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct TrajetoFracionario{origem:Voxel,esc:EscalaAngular,esp:Espessura,passos:Vec<PassoAngular>,total_fs:u128}
+impl TrajetoFracionario{
+    pub fn novo(origem:Voxel,esc:EscalaAngular,esp:Espessura)->Self{Self{origem,esc,esp,passos:vec![],total_fs:0}}
+    pub fn de_inteiro(t:&TrajetoAnalitico)->Result<Self,ErroPose>{
+        let mut a=Self::novo(t.origem(),t.escala(),t.espessura());
+        for p in t.passos(){
+            a.adicionar(PassoAngular{quadro:p.quadro.clone(),inicio:AnguloAnalitico::grade(p.k0),fim:AnguloAnalitico::grade(p.k1),fs:u128::from(p.pm).checked_mul(FS_PM_BASAL).ok_or(ErroPose::Capacidade)?})?;
+        }Ok(a)
+    }
+    pub fn origem(&self)->Voxel{self.origem}
+    pub fn escala(&self)->EscalaAngular{self.esc}
+    pub fn espessura(&self)->Espessura{self.esp}
+    pub fn passos(&self)->&[PassoAngular]{&self.passos}
+    pub fn comprimento_pm(&self)->Rational{r(self.total_fs,FS_PM_BASAL)}
+    pub fn crescimento_fs(&self)->u128{self.total_fs}
+    pub fn prefixo_exato_de(&self,b:&Self)->bool{self.origem==b.origem&&self.esc==b.esc&&self.esp==b.esp&&b.passos.starts_with(&self.passos)}
+    pub fn adicionar(&mut self,p:PassoAngular)->Result<(),ErroPose>{
+        if p.fs==0{return Err(ErroPose::Capacidade);}
+        if let Some(a)=self.passos.last(){
+            if a.quadro!=p.quadro||a.fim!=p.inicio{
+                let (Some(k),Some(j))=(a.fim.grau_exato(),p.inicio.grau_exato())else{return Err(ErroPose::Continuidade);};
+                if a.quadro.tangente(self.esc,k)?!=p.quadro.tangente(self.esc,j)?{return Err(ErroPose::Continuidade);}
+            }
+        }
+        self.total_fs=self.total_fs.checked_add(p.fs).ok_or(ErroPose::Capacidade)?;
+        self.passos.push(p);Ok(())
+    }
+    pub fn certificar(&self,bits:u32)->Result<PosicaoCertificada,ErroPose>{
+        let mut pos=PosicaoCertificada::de_voxel(self.origem);
+        for p in &self.passos{
+            let a=MaterialAngularCert::novo(self.esc,&p.inicio,&p.fim,self.esp,p.fs,p.fs,bits).map_err(ErroPose::Arco)?;
+            let [x,y,_,_]=a.pose_local().map(|(lo,hi)|FaixaPos{lo,hi});
+            pos=pos.mover(&p.quadro,&x,&y);
+        }Ok(pos)
+    }
+}
+impl PoseParcial{
+    pub fn trajeto_fracionario(&self)->Result<TrajetoFracionario,ErroPose>{
+        let mut t=TrajetoFracionario::de_inteiro(&self.prefixo)?;
+        if self.elapsed_fs!=0{
+            let a=AnguloAnalitico::grade(self.passo.k0);let b=AnguloAnalitico::grade(self.passo.k1);
+            let tot=u128::from(self.passo.pm).checked_mul(FS_PM_BASAL).ok_or(ErroPose::Capacidade)?;
+            let fim=a.interpolar(&b,self.elapsed_fs,tot).map_err(ErroPose::Arco)?;
+            t.adicionar(PassoAngular{quadro:self.passo.quadro.clone(),inicio:a,fim,fs:self.elapsed_fs})?;
+        }Ok(t)
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn s343_trajeto_parcial_continua_por_reta_simbolica_e_retorno(){
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let outra=QuadroCurvo::de_eixos([[1,0,0],[0,0,1],[0,1,0]]).unwrap();
+        let a=AnguloAnalitico::grade(0);let b=AnguloAnalitico::grade(1);
+        let m=a.interpolar(&b,1,2).unwrap();
+        let p=TrajetoAnalitico::novo(Voxel::novo(0,0,0),esc,e);
+        let corte=PoseParcial::nova(p,PassoPose{quadro:q.clone(),k0:0,k1:1,pm:1},FS_PM_BASAL/2).unwrap();
+        let original=corte.certificar(192).unwrap();
+        let mut f=corte.trajeto_fracionario().unwrap();
+        assert_eq!(f.comprimento_pm(),Rational::from((1,2)));
+        let prefixo=f.clone();let origem=f.certificar(192).unwrap();
+        for i in 0..3{assert!(origem.coords[i].lo<=original.centro.coords[i].hi&&origem.coords[i].hi>=original.centro.coords[i].lo);}
+        assert_eq!(f.adicionar(PassoAngular{quadro:outra.clone(),inicio:m.clone(),fim:m.clone(),fs:FS_PM_BASAL/2}),Err(ErroPose::Continuidade));
+        f.adicionar(PassoAngular{quadro:q.clone(),inicio:m.clone(),fim:m.clone(),fs:FS_PM_BASAL/2}).unwrap();
+        let reto=f.certificar(192).unwrap();
+        for i in 0..3{
+            let dx=reto.coords[i].sub(&origem.coords[i]);
+            let esperado=original.tangente[i].vezes(&Rational::from((1,2)));
+            assert!(dx.lo<=esperado.hi&&dx.hi>=esperado.lo);
+        }
+        f.adicionar(PassoAngular{quadro:q,inicio:m,fim:a.clone(),fs:FS_PM_BASAL}).unwrap();
+        f.adicionar(PassoAngular{quadro:outra,inicio:a.clone(),fim:a,fs:FS_PM_BASAL}).unwrap();
+        assert!(prefixo.prefixo_exato_de(&f));assert_eq!(f.crescimento_fs(),3*FS_PM_BASAL);assert_eq!(f.comprimento_pm(),3);
+        let l=f.certificar(96).unwrap();let h=f.certificar(192).unwrap();
+        for i in 0..3{assert!(l.coords[i].lo<=h.coords[i].lo&&l.coords[i].hi>=h.coords[i].hi);}
+        assert!(h.coords[0].lo>Rational::from((29,10))&&h.coords[0].hi<3);
+        assert!(h.coords[1].lo>0&&h.coords[1].hi<Rational::from((1,10)));assert_eq!(h.coords[2],FaixaPos::ex(0.into()));
+        println!("S343 quatro peças, extensão de corte/recta simbólica/retorno/continuação = 3 pm, {} fs; continuação sem arredondar pose ou tangente",f.crescimento_fs());
+    }
     #[test]
     fn s305_refino_preserva_pose_e_conexao_tangente(){
         let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
