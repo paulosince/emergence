@@ -183,9 +183,9 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
     let raio=i128::from(super::parametros::USTR_DIAMETRO_PM/2);
     let r2=(raio*raio) as u128;let somente_prolong=soma_provada.is_some();
     let c=Caixa::nova(soma,soma).map_err(|_|ErroBuscaReceptor::Capacidade)?;
-    let d2=limite(c)?;let teto=raiz_inteira_teto(d2);let d0=teto-u128::from(teto*teto>d2);
+    let d2=limite(c)?;let teto=raiz_inteira_teto(d2);let distancia_centro=teto-u128::from(teto*teto>d2);
     let rmin=if somente_prolong{raio as u128}else{(raio-1) as u128};
-    let limite_global=liberado.somar(limite_triangulo(d0,rmin)?).ok_or(ErroBuscaReceptor::Capacidade)?;
+    let limite_global=liberado.somar(limite_triangulo(distancia_centro,rmin)?).ok_or(ErroBuscaReceptor::Capacidade)?;
     let busca=fonte.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroBuscaReceptor::Capacidade)?;
     let (l,h)=(xyz(busca.min()),xyz(busca.max()));let s=xyz(soma);
     let ns=f.prolongamentos().iter().map(|p|match p.extremidade{Extremidade::Livre{ponta}=>d(soma,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>d(soma,vizinho)}).collect::<Vec<_>>();
@@ -212,9 +212,15 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
         let d0=d(soma,v(q)).into_iter().map(|x|x.unsigned_abs().pow(2)).sum::<u128>().max(lower).max(if somente_prolong{r2+1}else{0});
         let tg=atraso_geometrico_quadrado(d0).map_err(ErroBuscaReceptor::Atraso)?;
         let t=liberado.somar(td).and_then(|t|t.somar(tg)).ok_or(ErroBuscaReceptor::Capacidade)?;
-        Ok(Some((t.max(limite_global),q)))
+        // S359: cada caixa dá seu próprio raio mínimo até a
+        // estação. Não somar mínimos incompatíveis: repetir o
+        // limite triangular conjunto com r>=raio mínimo da caixa.
+        let rr=raiz_inteira_teto(d0);let rbox=rr-u128::from(rr*rr>d0);
+        let conjunto=liberado.somar(limite_triangulo(distancia_centro,rbox.max(rmin))?).ok_or(ErroBuscaReceptor::Capacidade)?;
+        Ok(Some((t.max(limite_global).max(conjunto),q)))
     };
     let mut fila=BinaryHeap::new();let(mut melhor,mut pendente,mut caixas)=(soma_provada,None::<Instante>,0);
+    let(mut folhas_inc,mut menor_folha,mut corte_orcamento)=(0u64,None::<Instante>,None::<Instante>);
     for &q in sementes{
         let (x,_)=avaliar(&f,q)?;
         if let Some(x)=x{if melhor.is_none_or(|m|x.soma_em<m.soma_em){melhor=Some(x);}}
@@ -222,7 +228,7 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
     for face in 0..6{if let Some((t,q))=chave(face,l,h)?{fila.push(Reverse((t,face,l,h,q)));}}
     while let Some(Reverse((t,dir,l,h,q)))=fila.pop(){
         if melhor.is_some_and(|x|x.soma_em<=t){break;}
-        if caixas>=max_caixas{pendente=Some(pendente.map_or(t,|p|p.min(t)));break;}caixas+=1;
+        if caixas>=max_caixas{corte_orcamento=Some(t);pendente=Some(pendente.map_or(t,|p|p.min(t)));break;}caixas+=1;
         let p=v(q);let ex=FACES[dir];let ext=p.deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
         let face=FaceMaterial::nova(p,ext).map_err(ErroBuscaReceptor::Dispersao)?;
         let(x,inc)=if l==h||(!somente_prolong&&(sondar_internos||melhor.is_none())){avaliar(&f,face)?}else{(None,false)};
@@ -230,13 +236,17 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
             if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}
             if x.soma_em==t{continue;}
         }
-        if l==h{if inc{pendente=Some(pendente.map_or(t,|a|a.min(t)));}continue;}
+        if l==h{if inc{folhas_inc+=1;menor_folha=Some(menor_folha.map_or(t,|a|a.min(t)));pendente=Some(pendente.map_or(t,|a|a.min(t)));}continue;}
         let k=(0..3).max_by_key(|&i|h[i].abs_diff(l[i])).unwrap();
         let z=i64::try_from(i128::from(l[k])+i128::from(h[k].abs_diff(l[k])/2)).map_err(|_|ErroBuscaReceptor::Capacidade)?;
         let(mut he,mut ld)=(h,l);he[k]=z;ld[k]=z+1;
         for(l,h)in [(l,he),(ld,h)]{if let Some((t,q))=chave(dir,l,h)?{
             if melhor.is_none_or(|x|t<x.soma_em){fila.push(Reverse((t,dir,l,h,q)));}
         }}
+    }
+    #[cfg(test)]
+    if !sondar_internos&&max_caixas>=100000&&std::env::var_os("V21_DIAGNOSTICO_GEOMETRIA").is_some(){
+        println!("S359 Ustr={id} centro={:?}, d_centro={}pm, global={:?}, caixas={caixas}, folhas_inc={folhas_inc}, menor_folha={menor_folha:?}, corte={corte_orcamento:?}, melhor={:?}",soma,distancia_centro,limite_global,melhor.map(|x|(x.soma_em,x.recepcao.distancia2_pm,x.recepcao.receptor,x.caminho.parte)));
     }
     Ok(BuscaReceptor{melhor,provada:pendente.is_none_or(|p|melhor.is_some_and(|a|p>=a.soma_em)),caixas,menor_pendente:pendente})
 }
