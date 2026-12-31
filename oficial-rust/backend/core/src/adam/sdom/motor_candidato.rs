@@ -2288,7 +2288,24 @@ impl<'a> MotorCandidato<'a>{
                     let partidas=g.decisoes.iter().filter_map(|(&k,&v)|v.then_some(k)).collect::<std::collections::BTreeSet<_>>();
                     let posteriores=o.partidas_com_pedido_posterior(max,&partidas).map_err(ErroMotor::OndaIntervalar)?;
                     let novas_ok=delta_gate.iter().all(|(&(u,_),&sim)|!sim||(somas_inelegiveis&&p.pontas(u).ok().is_some_and(|v|!v.is_empty())));
-                    independente=!partidas.is_empty()&&posteriores==partidas&&novas_ok;
+                    // S402: a ausência também não pode
+                    // concluir enquanto um pacote já emitido
+                    // ainda tem disponibilidade física restante.
+                    // Usar limites inferiores de TODOS os filhos,
+                    // jamais declarar um terminal imaginário.
+                    let mut por_disponibilidade=false;
+                    if !partidas.is_empty()&&posteriores!=partidas&&novas_ok&&
+                        std::env::var_os("V21_LIMITE_IDA_CONCORRENTE").is_some(){
+                        if let Some(xs)=self.limites_ida_partidas_gate(){
+                            por_disponibilidade=xs.len()==partidas.len()&&partidas.iter().all(|k|xs.get(k).is_some_and(|x|!x.ida_resolvida&&x.limite_inferior_ausencia>max));
+                            if por_disponibilidade{
+                                println!("S402 todas {} procuras ainda incompletas por limite físico inferior > {max:?}; {} partidas sem outro terminal após o teto",xs.len(),partidas.len()-posteriores.len());
+                            }else{
+                                println!("S402 limite de ida exige preservar fronteira: {:?}",xs.iter().filter(|(_,x)|x.ida_resolvida||x.limite_inferior_ausencia<=max).map(|(k,x)|(*k,x.limite_inferior_ausencia,x.ida_resolvida)).collect::<Vec<_>>());
+                            }
+                        }
+                    }
+                    independente=!partidas.is_empty()&&(posteriores==partidas||por_disponibilidade)&&novas_ok;
                     if independente{
                         for e in &terminais_concorrentes{
                             let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
