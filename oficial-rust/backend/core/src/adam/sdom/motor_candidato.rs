@@ -2087,15 +2087,11 @@ impl<'a> MotorCandidato<'a>{
         if let Some(g)=&self.gate_ril{
             use crate::adam::pcrt::intervalo_causal::OrdemProvada;
             let mut novas=BTreeMap::<u64,BTreeMap<Sinal,(MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)>>::new();
-            let mut refinar=std::collections::BTreeSet::new();
+            let mut refinar=std::collections::BTreeSet::new();let mut terminais_concorrentes=vec![];
             for e in &lote{
                 match e.efeito.efeito{
                     EfeitoOnda::Ponta(pr)=>{
-                        // Um terminal autorizado pode iniciar
-                        // dispersão. Não passar por ele numa
-                        // transação cujos efeitos se sobrepõem
-                        // sem ordem provada.
-                        if independentes&&g.autoriza(pr.ustr,e.efeito.sinal)?{refinar.insert(e.tempo.base);}
+                        if independentes&&g.autoriza(pr.ustr,e.efeito.sinal)?{terminais_concorrentes.push(*e);}
                     },
                     EfeitoOnda::Soma(u)=>{
                         if o.visita_confirmada(e.efeito.sinal,u){continue;}
@@ -2153,6 +2149,47 @@ impl<'a> MotorCandidato<'a>{
                     }
                     if g.decisoes.contains_key(&(u,s))||delta_gate.insert((u,s),sim).is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
                 }
+            }
+            if !terminais_concorrentes.is_empty(){
+                // S399: a ordem de terminais concorrentes só
+                // é irrelevante quando todo efeito representacional
+                // é fisicamente impossibilitado neste horizonte:
+                // todas partidas anteriores ainda têm pelo menos
+                // um filho REAL depois do teto, as novas partidas
+                // só têm filhos depois do teto (S366), e nenhum
+                // disco tem receptor material possível. Assim não
+                // há procura completa capaz de constituir antes
+                // do componente; nem escolhemos ordem ou ignoramos
+                // os terminais verdadeiros. O consumidor S386
+                // continua obrigatório para exposição e emissão.
+                let mut independente=false;
+                #[cfg(feature="certificacao-numerica")]
+                if std::env::var_os("V21_TERMINAIS_GATE_CONCORRENTES").is_some()&&
+                    self.prefixo_gate.is_some()&&self.corte_prefixo_terminal.is_some()&&
+                    self.horizonte_causal_ativo&&!self.entrada_instrumental_usada&&
+                    self.fontes_sessao_fechada.is_some()&&!self.tem_dispersao_pendente()&&
+                    self.escopo_dispersao_ustr==Some(EscopoDispersaoUstr::RedeRepresentacional)&&
+                    self.ustrs.quantidade_estados_ativos()==0&&self.uints.quantidade()==0&&
+                    self.regional.as_ref().is_some_and(|(_,r)|r.pendentes().is_empty()&&r.proxima_fronteira().is_none_or(|t|t>max)){
+                    use crate::espaco::influencia::Caixa;
+                    let partidas=g.decisoes.iter().filter_map(|(&k,&v)|v.then_some(k)).collect::<std::collections::BTreeSet<_>>();
+                    let posteriores=o.partidas_com_pedido_posterior(max,&partidas).map_err(ErroMotor::OndaIntervalar)?;
+                    let novas_ok=delta_gate.iter().all(|(&(u,_),&sim)|!sim||(somas_inelegiveis&&p.pontas(u).ok().is_some_and(|v|!v.is_empty())));
+                    independente=!partidas.is_empty()&&posteriores==partidas&&novas_ok;
+                    if independente{
+                        for e in &terminais_concorrentes{
+                            let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+                            let forma=p.forma(pr.ustr).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                            let (a,b)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                            let cx=Caixa::nova(a,b).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                            if !self.uints.somas_possiveis_na_caixa(cx,RAIO_OPERACIONAL_PM,max).map_err(ErroMotor::Uint)?.is_empty(){independente=false;break;}
+                        }
+                    }
+                    if independente{println!("S399 componente físico independente: {} terminais autorizados, {} partidas ainda com filho posterior, teto={max:?}; não resolver ordem",terminais_concorrentes.len(),partidas.len());}
+                    else{println!("S399 terminal concorrente BLOQUEADO: {} partidas com filho posterior de {}; novas_ok={novas_ok}; teto={max:?}",posteriores.len(),partidas.len());}
+                }
+                if !independente{refinar.extend(terminais_concorrentes.iter().map(|e|e.tempo.base));}
             }
             if !refinar.is_empty(){
                 self.bases_gate_refino.extend(refinar);

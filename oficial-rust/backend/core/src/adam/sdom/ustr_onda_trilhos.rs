@@ -362,6 +362,22 @@ impl OndaDependenteCandidata{
         if !matches!(self.lote_gatilho_certificado(p,ustr,sinal,corte)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
         self.passo_lote(p,lote.to_vec(),false,true)
     }
+    /// S399: testemunho de pendência física de cada partida
+    /// autorizada. Só pedidos REAIS com limite inferior posterior
+    /// ao horizonte; nenhuma suposta expiração ou estado global.
+    pub(super) fn partidas_com_pedido_posterior(&self,teto:Instante,partidas:&std::collections::BTreeSet<(u64,Sinal)>)
+        ->Result<std::collections::BTreeSet<(u64,Sinal)>,ErroOndaDependente>{
+        let mut out=std::collections::BTreeSet::new();
+        for e in self.agenda.eventos_pendentes(){
+            let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{continue;};
+            let k=(pr.ustr,e.efeito.sinal);
+            if partidas.contains(&k)&&!out.contains(&k)&&self.agenda.limites(e.tempo).map_err(ErroOndaDependente::Agenda)?.minimo>teto{
+                out.insert(k);
+            }
+            if out.len()==partidas.len(){break;}
+        }
+        Ok(out)
+    }
     /// Inventário S398: apenas pedidos efetivamente na agenda.
     pub(super) fn pedidos_de_partida(&self,s:Sinal,u:u64)->Vec<(PontaRef,TempoDependente)>{
         self.agenda.eventos_pendentes().filter_map(|e|{
@@ -536,6 +552,9 @@ mod tests{
             let EfeitoOnda::Ponta(pr)=e.efeito.efeito else{panic!()};(s,pr,e.tempo)
         }).collect::<Vec<_>>();
         // A lista ausente ou incorreta não pode consumir evento.
+        let partidas=std::collections::BTreeSet::from([(raiz,s)]);
+        assert_eq!(novo.partidas_com_pedido_posterior(inicio,&partidas).unwrap(),partidas);
+        assert!(novo.partidas_com_pedido_posterior(Instante::de_femtossegundos(u128::MAX),&partidas).unwrap().is_empty());
         let antes=novo.proximo().unwrap();
         assert!(novo.passo_primeiros_terminais_gate(&p,corte,&[],|_,_|Some(true)).unwrap().is_none());
         assert_eq!(antes,novo.proximo().unwrap());
