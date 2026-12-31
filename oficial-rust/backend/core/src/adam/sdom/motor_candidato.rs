@@ -613,6 +613,7 @@ pub struct MotorCandidato<'a>{
     gate_ril:Option<GateRilLocal>,
     #[cfg(feature="certificacao-numerica")] prefixo_gate:Option<ResumoPrefixoGate>,
     #[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>,
+    #[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap<(Sinal,u64),u16>,
     bases_gate_refino:Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,
     onda_intervalar:Option<super::ustr_onda_trilhos::OndaDependenteCandidata>,
     proxima_base: u64,
@@ -853,7 +854,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -1449,6 +1450,34 @@ impl<'a> MotorCandidato<'a>{
     pub(super) fn processar_lote_intervalar(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
         self.processar_lote_intervalar_impl(false,false)
     }
+    /// S390: retirar da fila os pedidos de terminais cuja
+    /// partida já foi inibida, sob horizonte material/exato
+    /// estrito. Guardar máscara das pontas por sinal/estação
+    /// com tempo reconstruível da primeira visita. Não dizer
+    /// que esses eventos futuros já ocorreram, não mover o relógio.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn compactar_terminais_gate(&mut self)->Result<(usize,usize),ErroMotor>{
+        if self.bloqueado||self.gate_ril.is_none()||self.prefixo_gate.is_none()||self.uints.quantidade()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1;
+        let limite=self.proximo_instante().into_iter().chain(reg.proxima_fronteira()).min().ok_or(ErroMotor::RefinoIntervalarPendente)?;
+        let g=self.gate_ril.as_ref().unwrap();let o=self.onda_intervalar.as_mut().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (ms,r)=o.compactar_inibidos(limite,&self.terminais_gate_abreviados,|s,u|g.autoriza(u,s).map(|v|!v)
+            .map_err(|_|super::ustr_onda_trilhos::ErroOndaDependente::Agenda(crate::adam::pcrt::intervalo_causal::ErroIntervalo::Causalidade))).map_err(ErroMotor::OndaIntervalar)?;
+        let n=ms.values().map(|v|v.count_ones() as usize).sum::<usize>();
+        for (k,v) in ms{*self.terminais_gate_abreviados.entry(k).or_default()|=v;}
+        Ok((n,r))
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn terminal_inibido_abreviado(&self,sinal:Sinal,fonte:PontaRef)->Option<TerminalIntervalarPendente>{
+        if fonte.prolongamento>=14||self.terminais_gate_abreviados.get(&(sinal,fonte.ustr)).is_none_or(|m|m&(1<<fonte.prolongamento)==0){return None;}
+        if self.gate_ril.as_ref()?.autoriza(fonte.ustr,sinal).ok()?{return None;}
+        let m=self.registros_intervalares_estacao.get(&fonte.ustr)?.iter().find(|x|x.sinal==sinal)?;
+        let p=self.ustrs.plano_regional()?;let o=self.onda_intervalar.as_ref()?;
+        let tempo=m.tempo.somar(p.trilho(fonte).ok()?.duracao).ok()?;
+        Some(TerminalIntervalarPendente{fonte,sinal,tempo,limites:o.limites(tempo).ok()?})
+    }
+
     /// S383: caminho do gate dependente. Um prefixo sem ordem
     /// total só pode ser consumido quando TODAS as partidas e
     /// saídas nele forem comprovadamente não liberadoras.
@@ -1681,7 +1710,7 @@ impl<'a> MotorCandidato<'a>{
                         let m=MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou};
                         let ns=novas.entry(u).or_default();
                         if let Some(old)=ns.get(&e.efeito.sinal){
-                            if o.ordem_tempos(old.1,e.tempo).map_err(ErroMotor::Intervalo)?!=OrdemProvada::MesmoQuantum{return Err(ErroMotor::RefinoIntervalarPendente);}
+                            if !matches!(o.ordem_tempos(old.1,e.tempo).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Err(ErroMotor::RefinoIntervalarPendente);}
                         }else{ns.insert(e.efeito.sinal,(m,e.tempo));}
                     }
                 }
@@ -1718,23 +1747,15 @@ impl<'a> MotorCandidato<'a>{
                         if !confere{return Err(ErroMotor::CaptacaoInicialInconsistente);}
                     }
                     if sim&&independentes{
-                        // S386: única primeira elegibilidade
-                        // certificada de antemão. O prefixo
-                        // fechado de estações já prova que
-                        // TODOS os filhos ficam depois de seu
-                        // teto; a emissão não ocorre no soma.
-                        // As outras chegadas independentes
-                        // não podem alterar esta decisão local
-                        // (grupo reavaliado acima). Não ordenar
-                        // efeitos irrelevantes para escolher um
-                        // quantum físico.
-                        #[cfg(feature="certificacao-numerica")]
-                        let permite=self.prefixo_gate.is_some_and(|r|r.mediadora==u&&r.gatilho==s&&
-                            !g.decisoes.values().any(|&v|v)&&o.ordem_tempos(t,r.corte).ok()==Some(OrdemProvada::MesmoQuantum));
-                        #[cfg(not(feature="certificacao-numerica"))]
-                        let permite=false;
-                        if !permite{refinar.insert(t.base);continue;}
-                        println!("S386 primeira elegibilidade invariável dentro do prefixo fechado: Ustr={u} sinal={s:?} tempo={t:?}");
+                        // S390: a instrução local é invariante
+                        // no lote, e a prova de prefixo fechado
+                        // exige todos filhos posteriores ao teto.
+                        // Nenhum terminal autorizado concorrente
+                        // é consumido (ver guarda acima).
+                        // Autorizar partida não cria Uint nem
+                        // emite no soma. Decisões independentes
+                        // podem coexistir sem desempatar clocks.
+                        if !somas_inelegiveis{refinar.insert(t.base);continue;}
                     }
                     if g.decisoes.contains_key(&(u,s))||delta_gate.insert((u,s),sim).is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
                 }
@@ -3376,11 +3397,17 @@ mod tests{
             // quando necessária. Controle finito de observação.
             let mut n=0;let mut autorizadas=0;let mut terminais=0;
             let fronteira_parede=std::time::Instant::now();
+            let mut abreviados=0usize;let mut compactar=true;
             for _ in 0..1000{
+                if compactar&&autorizadas>0&&std::env::var_os("V21_COMPACTAR_GATE").is_some(){
+                    let (x,y)=motor.compactar_terminais_gate().unwrap();
+                    abreviados+=x;compactar=false;
+                    if x+y>0{println!("S390 fila: {x} terminais inibidos e {y} visitas redundantes abreviadas, relógio inalterado");}
+                }
                 if fronteira_parede.elapsed().as_secs()>180{println!("S386 limite de observação da fronteira, sem concluir ausência");break;}
                 match motor.processar_lote_intervalar_gate(){
                     Ok(Some(l))=>{
-                        n+=1;terminais+=l.terminais_inibidos_ril.len();
+                        n+=1;terminais+=l.terminais_inibidos_ril.len();compactar=true;
                         let g=motor.gate_ril.as_ref().unwrap();
                         for m in &l.marcas{
                             if g.autoriza(m.ustr,m.sinal).unwrap(){
@@ -3422,7 +3449,13 @@ mod tests{
                 }
             }
             assert_eq!(motor.uints.quantidade(),0);
-            println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
+            if abreviados>0{
+                let ((s,u),mask)=motor.terminais_gate_abreviados.iter().next().unwrap();
+                let pr=PontaRef{ustr:*u,prolongamento:mask.trailing_zeros() as u8};
+                assert!(motor.terminal_inibido_abreviado(*s,pr).is_some());
+                assert_eq!(abreviados,motor.terminais_gate_abreviados.values().map(|v|v.count_ones() as usize).sum::<usize>());
+            }
+            println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, abreviados={abreviados}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
         }
         println!("S278 prefixo interrompido, exatos={} estações={} grupos_observados={} SPPs admitidos={} ainda pendentes={} terminais_retidos={} sem Uint",exatos,estações,grupos,admitidos,motor.dispersoes_pendentes().len(),motor.terminais_intervalares.len());
         #[cfg(feature="certificacao-numerica")]

@@ -197,7 +197,7 @@ impl OndaDependenteCandidata{
         if l.is_empty(){return Ok(None);}
         let mut teto=Instante::ZERO;
         for e in &l{teto=teto.max(self.agenda.limites(e.tempo).map_err(ErroOndaDependente::Agenda)?.maximo);}
-        let mut us=std::collections::BTreeSet::new();let mut chaves=std::collections::BTreeSet::new();
+        let mut us=std::collections::BTreeSet::new();let mut chaves=BTreeMap::new();
         for e in &l{
             let EfeitoOnda::Soma(u)=e.efeito.efeito else{continue;};
             if !mesma_ustr&&!us.insert(u){return Ok(None);}
@@ -206,7 +206,15 @@ impl OndaDependenteCandidata{
                 if mesma_ustr&&matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){continue;}
                 return Ok(None);
             }
-            if !chaves.insert((e.efeito.sinal,u)){return Ok(None);}
+            if let Some(&v)=chaves.get(&(e.efeito.sinal,u)){
+                // O primeiro da lista por limite inferior só
+                // é adotado porque a ordem real é demonstrada
+                // nesta mesma chave; o outro é redundante.
+                use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+                if mesma_ustr&&matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){continue;}
+                return Ok(None);
+            }
+            chaves.insert((e.efeito.sinal,u),e.tempo);
             for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
                 let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
                 let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
@@ -236,6 +244,42 @@ impl OndaDependenteCandidata{
         self.agenda.remover_prefixo_independente(l).map_err(ErroOndaDependente::Agenda)?;
         Ok(l.to_vec())
     }
+    /// S390: retirar apenas eventos agendados que já não têm
+    /// efeito causal. Um terminal do qual a estação decidiu
+    /// NÃO liberar SPP não tem filhos; sua identidade e tempo
+    /// continuam reconstruíveis da primeira visita e trilho.
+    /// Não avançar relógio nem antecipar emissão autorizada.
+    /// Limite material/exato estrito, fornecido pelo Motor.
+    pub(super) fn compactar_inibidos<F>(&mut self,limite:Instante,anteriores:&BTreeMap<(Sinal,u64),u16>,mut inibido:F)
+        ->Result<(BTreeMap<(Sinal,u64),u16>,usize),ErroOndaDependente>
+    where F:FnMut(Sinal,u64)->Result<bool,ErroOndaDependente>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut remover=vec![];let mut mask=BTreeMap::<(Sinal,u64),u16>::new();let mut redundantes=0;
+        for e in self.agenda.eventos_pendentes(){
+            if self.agenda.limites(e.tempo).map_err(ErroOndaDependente::Agenda)?.maximo>=limite{continue;}
+            match e.efeito.efeito{
+                EfeitoOnda::Ponta(pr)=>{
+                    if !inibido(e.efeito.sinal,pr.ustr)?{continue;}
+                    if pr.prolongamento>=14||!self.vistos.contains_key(&(e.efeito.sinal,pr.ustr)){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
+                    let bit=1u16<<pr.prolongamento;
+                    if anteriores.get(&(e.efeito.sinal,pr.ustr)).is_some_and(|v|v&bit!=0){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Identidade));}
+                    let m=mask.entry((e.efeito.sinal,pr.ustr)).or_default();
+                    if *m&bit!=0{return Err(ErroOndaDependente::Agenda(ErroIntervalo::Identidade));}
+                    *m|=bit;remover.push(e);
+                },
+                EfeitoOnda::Soma(u)=>{
+                    if let Some(&v)=self.vistos.get(&(e.efeito.sinal,u)){
+                        if matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){
+                            remover.push(e);redundantes+=1;
+                        }
+                    }
+                }
+            }
+        }
+        if !remover.is_empty(){self.agenda.remover_sublote_certificado(&remover).map_err(ErroOndaDependente::Agenda)?;}
+        Ok((mask,redundantes))
+    }
+
     /// S389: fronteira de um prefixo estático previamente
     /// certificado. Seleciona somente o primeiro gatilho
     /// elegível, quando os eventos concorrentes não podem
