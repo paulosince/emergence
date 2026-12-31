@@ -24,6 +24,7 @@ jobs:
           python oficial-rust/ensaios/transducao-v18-rust/exportar_referencia.py evidencias-s474
       - name: Cotejar estado pré-checkpoint e candidato no mesmo runner
         run: |
+          set +e
           set -uo pipefail
           export V18_FILTRO_REFERENCIA="$PWD/evidencias-s474/filtro.bin"
           export V18_HARDWARE_BORDA="$PWD/evidencias-s474/hardware-borda.bin"
