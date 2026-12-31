@@ -1613,3 +1613,79 @@ fn s490_material_broto_em_consulta_regional(){
     assert!(matches!(consulta(raiz,fim.somar(dt(1)).unwrap()),FasePosteriorPendente));
     println!("S490 consulta material regional: primeira camada, débito e superfície, sem dupla propriedade; fase posterior não autorizada");
 }
+
+/// S499: reposição SOMENTE dos voxels efetivamente debitados
+/// da soma, em camadas inversas e face-conexas. A taxa nominal
+/// termina em 60s de reposição desimpedida; não restaura volume
+/// com sobreposição de matéria e não depende do destino da filha.
+pub(super) struct RecuperacaoMaterna{
+    broto:RegistroBrotamentoMaterial,
+    inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    recuperadas:u128,
+}
+impl RecuperacaoMaterna{
+    /// A prova de desprendimento físico pertence ao consumidor
+    /// da agenda. Antes do fim de formação nem mesmo a hipótese
+    /// de recuperação é admissível.
+    pub(super) fn nova<E:Copy+Eq>(broto:RegistroBrotamentoMaterial,
+        inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if !matches!(a.ordem(broto.geometria.fim().ok()?,inicio).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+        Some(Self{broto,inicio,recuperadas:0})
+    }
+    pub(super) fn quantidade_camadas(&self)->u128{self.broto.geometria.camadas}
+    pub(super) fn limite_proposto<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<u128>{
+        let (l,h)=a.diferenca_limites(self.inicio,t).ok()?;let dt=super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos();let n=self.quantidade_camadas();
+        let q=|x:i128|x.max(0).try_into().ok().and_then(|x:u128|x.min(dt).checked_mul(n)).map(|x|x/dt);
+        let x=q(l)?;let y=q(h)?;(x==y&&x>=self.recuperadas).then_some(x)
+    }
+    pub(super) fn materna_na_camada(&self,p:Voxel,recuperadas:u128)->Option<bool>{
+        let f=&self.broto.geometria.forma;if recuperadas>self.quantidade_camadas(){return None;}
+        if !esfera_inteira(f.mae,p,f.rm as u64){return Some(false);}
+        let restante=self.quantidade_camadas()-recuperadas;
+        Some(f.propriedade(p,restante.checked_sub(1))==PropriedadeSemente::Materna)
+    }
+    /// Aceite requer prova de matéria livre em TODO o volume
+    /// reposto no período (inclusive Upros/filha/outros brotos).
+    /// Guardar quantidade não é prova de espaço nem fonte de
+    /// matéria; o motor ainda precisa fornecer a guarda física.
+    pub(super) fn confirmar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        alvo:u128,guarda:impl FnOnce(&Self,u128,u128)->bool)->bool{
+        if self.limite_proposto(a,t)!=Some(alvo)||!guarda(self,self.recuperadas,alvo){return false;}self.recuperadas=alvo;true
+    }
+    pub(super) fn materna(&self,p:Voxel)->Option<bool>{self.materna_na_camada(p,self.recuperadas)}
+    pub(super) fn checkpoint(&self)->Vec<u8>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
+        let mut b=b"V21REC01".to_vec();let x=self.broto.checkpoint();b.extend((x.len()as u64).to_le_bytes());b.extend(x);put_t(&mut b,self.inicio);b.extend(self.recuperadas.to_le_bytes());b
+    }
+    pub(super) fn restaurar_checkpoint<E:Copy+Eq>(d:&[u8],a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21REC01"{return None;}
+        let n=usize::try_from(l.u64()?).ok()?;let broto=RegistroBrotamentoMaterial::restaurar_checkpoint(l.ler(n)?)?;
+        let inicio=get_t(&mut l)?;let recuperadas=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let mut r=Self::nova(broto,inicio,a)?;
+        if !l.fim()||recuperadas>r.quantidade_camadas(){return None;}r.recuperadas=recuperadas;Some(r)
+    }
+}
+#[test]
+fn s499_recuperacao_materna(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    let o=Voxel::novo(0,0,0);let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let base=BaseTemporal(0);let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(t(100),t(900000000000)).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:dt(0)};
+    let f=BrotoRetiradaSuperficial::nova(o,8,Voxel::novo(10,0,0),1,Voxel::novo(9,0,0),Voxel::novo(8,0,0),Voxel::novo(-7,0,0),0).unwrap();
+    let broto=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(f,ini).unwrap());
+    let fim=broto.geometria.fim().unwrap();let mut r=RecuperacaoMaterna::nova(broto,fim,&a).unwrap();let n=r.quantidade_camadas();
+    let fim_rec=fim.somar(super::parametros::USTR_RECUPERACAO_VOLUME).unwrap();
+    assert_eq!(r.limite_proposto(&a,fim),Some(0));assert_eq!(r.limite_proposto(&a,fim_rec),Some(n));
+    let mut cont=vec![];let mut ganho=0;let mut anterior=std::collections::BTreeSet::new();
+    for k in 0..=n{let mut m=std::collections::BTreeSet::new();
+        for x in -10..=12{for y in -8..=8{for z in -8..=8{let p=Voxel::novo(x,y,z);if r.materna_na_camada(p,k).unwrap(){assert!(esfera_inteira(o,p,8));m.insert((x,y,z));}}}}
+        if k>0{assert!(anterior.is_subset(&m));ganho+=m.len()-anterior.len();for &(x,y,z) in m.difference(&anterior){assert!([(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)].into_iter().any(|(a,b,c)|m.contains(&(x+a,y+b,z+c))));}}
+        cont.push(m.len());anterior=m;
+    }
+    assert_eq!(ganho,7);assert_eq!(cont.last().unwrap()-cont[0],7);
+    assert!(!r.confirmar(&a,fim_rec,n,|_,_,_|false));assert!(!r.materna(Voxel::novo(-8,0,0)).unwrap());
+    assert!(r.confirmar(&a,fim_rec,n,|_,x,y|x==0&&y==n));
+    assert!(r.materna(Voxel::novo(-8,0,0)).unwrap());let d=r.checkpoint();let rr=RecuperacaoMaterna::restaurar_checkpoint(&d,&a).unwrap();assert_eq!(rr.checkpoint(),d);
+    println!("S499 recuperação materna nominal 60s, repõe os 7 voxels debitados do controle, guarda física obrigatória");
+}
