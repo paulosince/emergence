@@ -63,6 +63,16 @@ fn guarda_curvas_no_cilindro<'a>(s:TrechoUpro,t:Instante,max:u64,historicas:impl
     }
     Ok(if inc{Permissao::Indeterminada}else{Permissao::Livre})
 }
+/// S346: plano da substituição dupla já guardado contra a malha
+/// real, mas ainda não publicado. A agenda só pode publicá-lo
+/// junto com o corte original e as previsões substitutas.
+#[cfg(feature="certificacao-numerica")]
+pub(super) struct ReavaliacaoRegionalFracionaria{
+    pub corte:super::upro_peca_universo::PecaInterrompida,
+    pub dupla:super::upro_peca_universo::ReavaliacaoFracionaria,
+    pub encontros:Vec<IncidenciaNaPontaCurva>,
+    pub ids_substituidos:[u64;2],
+}
 pub struct CrescimentoRegionalCandidato{mapa:MapaAvancosCandidato,ramos:BTreeMap<u64,RamoPrimario>,proximo_id:u64,semente:u64,
     #[cfg(feature="certificacao-numerica")] modo_curva:bool,
     #[cfg(feature="certificacao-numerica")] curva_ativa:BTreeMap<u64,super::upro_peca_universo::PecaUniverso>,
@@ -613,6 +623,74 @@ impl CrescimentoRegionalCandidato{
             LoteCurvo::Pendente{..}=>Ok(None)
         }
     }
+    /// S346: primeiro estágio da transação em estado regional.
+    /// Não basta o certificado do par: testar a matéria da malha,
+    /// cilindros existentes/prospectivos, todas as demais peças
+    /// e previsões causais. Nenhuma mutação no relógio ou corpos.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn preparar_reavaliacao_dupla(&self,malha:&MalhaRegionalIndexada,t:Instante,
+        u:u64,b:&super::upro_peca_universo::PecaUniverso,
+        na:super::upro_peca_universo::PecaFracionaria,nb:super::upro_peca_universo::PecaFracionaria)
+        ->Result<Option<ReavaliacaoRegionalFracionaria>,ErroPrimario>{
+        use super::{upro_peca_universo::{PecaFracionaria,PecaInterrompida,certificar_reavaliacao_fracionaria,contra_fracionaria_inteira,contra_fracionaria_interrompida,contra_ustr,contra_cilindro},
+            upro_guarda_curva::GuardaCurva,upro_encontro_curvo::{encontro_fracionario,EncontroCurvo}};
+        use crate::espaco::influencia::Caixa;
+        let err=|_|ErroPrimario::Capacidade;
+        let a=self.curva_ativa.get(&u).ok_or(ErroPrimario::Identidade)?;
+        let (ia,_,_,_)=a.identidade();let (ib,v,ramo,_)=b.identidade();
+        let ra=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+        let rb=self.ramos.get(&v).ok_or(ErroPrimario::Identidade)?;
+        // Escopo inicial: uma nova ponta (sem trajeto curvo
+        // anterior) e uma peça ativa. Não autorizar estado desconhecido.
+        if !self.modo_curva||u==v||ramo!=0||self.tem_curva(v)||ra.plano.is_some()||rb.plano.is_some()||
+           rb.pendente!=Some(PendentePrimario::CurvaNecessaria)||b.prefixo().origem()!=rb.ponta||
+           b.prefixo().comprimento_pm()!=0||b.prefixo().espessura()!=Espessura::inicial(){return Ok(None);}
+        let (ida,_,_,_)=na.identidade();let (idb,_,_,_)=nb.identidade();
+        let next=self.proximo_id.checked_add(1).ok_or(ErroPrimario::Capacidade)?;
+        if ib!=self.proximo_id||ida==idb||[ida,idb].iter().any(|&id|id!=self.proximo_id&&id!=next){return Err(ErroPrimario::Identidade);}
+        // Previsões já vencidas ou no quantum corrente têm de ser
+        // consumidas na agenda antes de trocar a expressão da ponta.
+        if self.previsoes_curvas.values().any(|e|(e.upro==u||e.upro==v)&&e.instante<=t){return Ok(None);}
+        let af=PecaFracionaria::de_inteira(a).map_err(err)?;let bf=PecaFracionaria::de_inteira(b).map_err(err)?;
+        let Some(dupla)=certificar_reavaliacao_fracionaria(&af,&bf,t,na,nb,100_000).map_err(err)?else{return Ok(None);};
+        // A nova Upro ainda não tem curva: exigir a tangente
+        // inicial física, sem depender de prefixo vazio.
+        let full=dupla.b.trajeto_ao_fim().map_err(err)?;
+        let passo=full.passos().first().ok_or(ErroPrimario::Identidade)?;
+        if passo.inicio!=super::upro_arco_certificado::AnguloAnalitico::grade(0){return Ok(None);}
+        let tg=passo.quadro.tangente(full.escala(),0).map_err(|_|ErroPrimario::Capacidade)?;
+        if !(0..3).all(|i|tg[i]==rb.preferencia[i]){return Ok(None);}
+        let corte=PecaInterrompida::nova(a.clone(),t).map_err(err)?;
+        let fim=dupla.a.fim().map_err(err)?.max(dupla.b.fim().map_err(err)?);
+        if self.mapa.proxima_fronteira().is_some_and(|f|f<=fim){return Ok(None);}
+        let mut encontros=vec![];
+        for (n,r,old) in [(&dupla.a,ra,a.prefixo().comprimento_pm()),(&dupla.b,rb,0)]{
+            let mat=n.certificar(fim,192).map_err(err)?.ok_or(ErroPrimario::Causalidade)?;
+            if contra_ustr(&mat,malha,r.origem.utrd,100_000).map_err(err)?.0!=GuardaCurva::Livre{return Ok(None);}
+            let(l,h)=mat.limites();let cx=Caixa::nova(l,h).map_err(|_|ErroPrimario::Capacidade)?;
+            for x in self.mapa.segmentos_historicos_em_caixa(cx,fim).map_err(ErroPrimario::Ativos)?.into_iter().chain(self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?){
+                if contra_cilindro(&mat,x.trecho,100_000).map_err(err)?.0!=GuardaCurva::Livre{return Ok(None);}
+            }
+            for x in self.curvas.iter().chain(self.curva_ativa.values()).filter(|x|x.identidade().0!=ia){
+                if contra_fracionaria_inteira(n,x,fim,192,100_000).map_err(err)?.0!=GuardaCurva::Livre{return Ok(None);}
+            }
+            if contra_fracionaria_interrompida(n,&corte,fim,192,100_000).map_err(err)?.0!=GuardaCurva::Livre{return Ok(None);}
+            let mut con=r.con;con[0]=con[0].checked_sub(u64::try_from(old).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Causalidade)?;
+            let prefixo=r.cpro.com_prefixo(&qs(con));
+            let dur=n.fim().map_err(err)?.femtossegundos()-t.femtossegundos();
+            for &i in r.em_voo.values(){
+                match encontro_fracionario(&prefixo,n.prefixo().crescimento_fs(),t,i.fonte,dur,FS_PM_BASAL).map_err(|_|ErroPrimario::Causalidade)?{
+                    EncontroCurvo::Disco{instante,elapsed}=>{
+                        if instante<=t{return Ok(None);}
+                        encontros.push(IncidenciaNaPontaCurva{upro:n.identidade().1,peca:n.identidade().0,incidencia:i,instante,pose_em:instante,elapsed});
+                    },
+                    EncontroCurvo::Reavaliar{..}=>{},
+                }
+            }
+        }
+        encontros.sort_by_key(|e|(e.instante,e.upro,e.incidencia.ordinal));
+        Ok(Some(ReavaliacaoRegionalFracionaria{corte,dupla,encontros,ids_substituidos:[ia,ib]}))
+    }
     /// S330: transação do lote já preparado por tateadores. Todas
     /// as sondas devem ser livres, inclusive entre si. Não confundir
     /// aceitação da proposta com material confirmado no fim.
@@ -911,6 +989,52 @@ mod tests{
         assert_eq!(m.confirmar_encontro(x[0],chegada).unwrap(),Some(x[0]));
         assert_eq!(m.confirmar_encontro(x[0],chegada).unwrap(),None);
         println!("S228 mesma incidência chega uma vez à ponta real, sem buffer de repasses dentro da Cpro");
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s346_reavaliacao_dupla_na_malha_regional_sem_retroacao(){
+        use super::super::{upro_tateamento::{Tateador,ResultadoSonda},upro_peca_universo::{PecaUniverso,PecaFracionaria},
+            upro_arco_certificado::{AnguloAnalitico,MateriaArco},upro_pose_curva::PassoAngular};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let malha=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let mut reg=CrescimentoRegionalCandidato::novo(0x53444f4d).unwrap();
+        reg.habilitar_curva_real().unwrap();
+        let t=Instante::de_femtossegundos(10*FS_PM_BASAL);
+        let p=Voxel::novo(-5576482585,6770000000,-68535427);
+        let mut ps=reg.preparar_controle_lote_curvo(&malha,p,t).unwrap();ps.sort_by_key(|x|x.upro);
+        let b0=ps.pop().unwrap();let mut a0=ps.pop().unwrap();
+        let afull=a0.peca.trajeto_ao_fim().unwrap();let mut ap=afull.passos().last().unwrap().clone();ap.k1=0;
+        let (aid,u,ramo,_)=a0.peca.identidade();
+        a0.peca=PecaUniverso::nova(aid,u,ramo,t,a0.peca.prefixo().clone(),ap.clone()).unwrap();
+        let mut tat=Tateador::novo(afull.escala());
+        let ResultadoSonda::Proposta(sonda)=tat.propor(||panic!("reta não sorteia"),|_|Permissao::Livre).unwrap()else{panic!()};
+        a0.tat=tat;a0.sonda=sonda;
+        reg.controle_pendencia_curva(11,false).unwrap();
+        reg.inserir_controle_incidencia_curva(u,t).unwrap();
+        let (_,old_events)=reg.admitir_lote_curvo(&malha,t,vec![a0]).unwrap().expect("reta inicial livre");
+        assert_eq!(old_events.len(),1);
+        let agora=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL/2)).unwrap();
+        assert!(old_events[0].instante>agora);
+        let bfull=b0.peca.trajeto_ao_fim().unwrap();let mut bp=bfull.passos().last().unwrap().clone();bp.k1=0;
+        let (bid,v,ramo,_)=b0.peca.identidade();
+        let b=PecaUniverso::nova(bid,v,ramo,agora,b0.peca.prefixo().clone(),bp.clone()).unwrap();
+        reg.controle_pendencia_curva(v,true).unwrap();
+        let a=reg.curva_ativa.get(&u).unwrap();
+        let af=PecaFracionaria::de_inteira(a).unwrap();let bf=PecaFracionaria::de_inteira(&b).unwrap();
+        let clip=af.interromper(agora).unwrap();
+        let zero=AnguloAnalitico::grade(0);let um=AnguloAnalitico::grade(1);
+        let na=PecaFracionaria::nova(bid,u,0,t,clip.trajeto_ao_fim().unwrap(),PassoAngular{quadro:ap.quadro,inicio:zero.clone(),fim:um.clone(),fs:FS_PM_BASAL}).unwrap();
+        let nb=PecaFracionaria::nova(bid+1,v,0,agora,bf.prefixo().clone(),PassoAngular{quadro:bp.quadro,inicio:zero,fim:um,fs:FS_PM_BASAL}).unwrap();
+        let antes=reg.material_historico_misto(p.deslocar(0,-1,0).unwrap(),agora).unwrap();
+        let plano=reg.preparar_reavaliacao_dupla(&malha,agora,u,&b,na,nb).unwrap().expect("guardas regionais");
+        assert_eq!(plano.ids_substituidos,[aid,bid]);assert_eq!(plano.corte.fim(),agora);
+        assert!(plano.dupla.conflito_anterior>agora);assert_eq!(plano.encontros.len(),1);
+        assert_eq!((plano.encontros[0].instante,plano.encontros[0].incidencia),(old_events[0].instante,old_events[0].incidencia));
+        assert_eq!(plano.encontros[0].peca,bid);assert_eq!(plano.encontros[0].elapsed,old_events[0].instante.femtossegundos()-agora.femtossegundos());
+        assert_eq!(plano.corte.certificar(agora,192).unwrap().unwrap().material_novo(p.deslocar(0,-1,0).unwrap()).unwrap(),MateriaArco::Fora);
+        assert_eq!(reg.proximo_id,bid);assert_eq!(reg.curva_ativa.len(),1);assert_eq!(reg.previsoes_curvas.get(&(u,old_events[0].incidencia.ordinal)),Some(&old_events[0]));
+        assert_eq!(reg.material_historico_misto(p.deslocar(0,-1,0).unwrap(),agora).unwrap(),antes);
+        println!("S346 duas reavaliações certificadas na malha RIL real, corte {:?}, conflito futuro {:?}, mesma incidência em {:?} com nova peça, mapa ainda inalterado",agora,plano.dupla.conflito_anterior,plano.encontros[0].instante);
     }
     #[test]
     fn s227_duas_origens_reais_na_agenda_de_crescimento(){

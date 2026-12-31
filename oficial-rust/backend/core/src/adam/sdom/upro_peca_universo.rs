@@ -95,6 +95,19 @@ impl PecaFracionaria{
         let mut t=prefixo.clone();t.adicionar(passo.clone()).map_err(|_|ErroPeca::Geometria)?;
         let limite_fs=passo.fs;Ok(Self{id,upro,ramo,epoca,prefixo,passo,limite_fs})
     }
+    /// Conversão simbólica, sem arredondar centro, comprimento ou tangente.
+    /// Mantemos a expressão legada no histórico; esta conversão serve
+    /// à continuidade e prova de separação do novo corpo.
+    pub fn de_inteira(a:&PecaUniverso)->Result<Self,ErroPeca>{
+        use super::upro_arco_certificado::AnguloAnalitico;
+        let (id,u,r,e)=a.identidade();
+        let full=a.trajeto_ao_fim()?;let p=full.passos().last().ok_or(ErroPeca::Geometria)?;
+        let pre=TrajetoFracionario::de_inteiro(a.prefixo()).map_err(|_|ErroPeca::Geometria)?;
+        let fs=a.fim()?.femtossegundos().checked_sub(a.inicio()?.femtossegundos()).ok_or(ErroPeca::Tempo)?;
+        let x=Self::nova(id,u,r,e,pre,PassoAngular{quadro:p.quadro.clone(),inicio:AnguloAnalitico::grade(p.k0),fim:AnguloAnalitico::grade(p.k1),fs})?;
+        if x.inicio()?!=a.inicio()?||x.fim()?!=a.fim()?{return Err(ErroPeca::Tempo);}
+        Ok(x)
+    }
     pub fn identidade(&self)->(u64,u64,u64,Instante){(self.id,self.upro,self.ramo,self.epoca)}
     pub fn prefixo(&self)->&TrajetoFracionario{&self.prefixo}
     pub fn inicio(&self)->Result<Instante,ErroPeca>{self.epoca.somar(crate::Duracao::de_femtossegundos(self.prefixo.crescimento_fs())).ok_or(ErroPeca::Tempo)}
@@ -153,6 +166,20 @@ impl PrefixoFracionario{
 }
 pub fn contra_fracionaria(a:&PecaFracionaria,b:&PecaFracionaria,t:Instante,bits:u32,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
     if b.fim()?<=t&&b.separacao_por_plano(a,bits)?{return Ok((GuardaCurva::Livre,0));}
+    let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
+}
+/// Prova mista: só a separação analítica usa trajeto convertido.
+/// Fora dela, consultar o corpo legado ORIGINAL em seu relógio.
+pub fn contra_fracionaria_inteira(a:&PecaFracionaria,b:&PecaUniverso,t:Instante,bits:u32,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
+    if a.identidade().1==b.identidade().1&&b.fim()?<=t&&PecaFracionaria::de_inteira(b)?.separacao_por_plano(a,bits)?{return Ok((GuardaCurva::Livre,0));}
+    let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
+    buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
+}
+pub fn contra_fracionaria_interrompida(a:&PecaFracionaria,b:&PecaInterrompida,t:Instante,bits:u32,max:u64)->Result<(GuardaCurva,u64),ErroPeca>{
+    if a.identidade().1==b.identidade().1&&b.fim()<=t&&PecaFracionaria::de_inteira(&b.original)?.interromper(b.fim())?.separacao_por_plano(a,bits)?{return Ok((GuardaCurva::Livre,0));}
     let Some(x)=a.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     let Some(y)=b.certificar(t,bits)?else{return Ok((GuardaCurva::Livre,0));};
     buscar(&x,y.limites(),max,|l,h|y.caixa(l,h,false))
