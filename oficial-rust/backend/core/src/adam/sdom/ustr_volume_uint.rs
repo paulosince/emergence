@@ -775,8 +775,9 @@ impl RelogioBrotoCandidato{
 /// conserva o intervalo do centro x=0 para o lado oposto.
 /// Isto é uma hipótese de deformação/ocupação, não trajetória
 /// microscópica das partículas nem autorização de revezamento.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) struct BrotoRetiradaSuperficial{
-    mae:Voxel,rm:i128,centro:Voxel,rs:i128,raiz:Voxel,eixo:usize,sg:i128,doador:Voxel,
+    mae:Voxel,rm:i128,centro:Voxel,rs:i128,raiz:Voxel,face:Voxel,eixo:usize,sg:i128,doador:Voxel,
 }
 impl BrotoRetiradaSuperficial{
     fn proj(&self,p:Voxel)->[i128;3]{let a=delta(self.mae,p);[a[self.eixo]*self.sg,a[(self.eixo+1)%3],a[(self.eixo+2)%3]]}
@@ -785,7 +786,7 @@ impl BrotoRetiradaSuperficial{
         if eixo>=3||rs==0||rs>=rm||rm>RS as u64||!esfera_inteira(mae,face,rm)||!esfera_inteira(centro,raiz,rs)||!esferas_disjuntas_certificadas(mae,rm,centro,rs,300000).ok()?{return None;}
         crate::adam::pcrt::dispersao::FaceMaterial::nova(face,raiz).ok()?;
         let sg=delta(mae,centro)[eixo].signum();if sg==0{return None;}
-        let s=Self{mae,rm:i128::from(rm),centro,rs:i128::from(rs),raiz,eixo,sg,doador};
+        let s=Self{mae,rm:i128::from(rm),centro,rs:i128::from(rs),raiz,face,eixo,sg,doador};
         let d=s.proj(doador);
         // Para toda coluna do quadrado transversal da semente
         // há pelo menos 2r+1 voxels no semieixo antes de x=0.
@@ -1505,4 +1506,101 @@ mod tests{
         println!("S426: cápsula externa inconclusiva, frusto exato livre além do disco; colisão preservada e orçamento zero não decide");
     }
 
+}
+
+/// S490: registro material da fase de brotamento. Identidade do
+/// broto não é Uint constituída. A consulta substitui APENAS a
+/// ocupação somática materna; prolongamentos/terceiros permanecem
+/// efetivos. Não transformar refino ou conflito em ausência.
+pub(super) struct RegistroBrotamentoMaterial{
+    mae:u64,broto:u64,geometria:BrotoDependenteCandidato,
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(super) enum ConsultaBrotamentoMaterial{
+    Definida{ustrs:super::ustr_material_rede::ConsultaMaterial,broto:Option<u64>},
+    Refinar,Conflito,FasePosteriorPendente,
+}
+impl RegistroBrotamentoMaterial{
+    /// Recebe somente uma geometria cuja admissão causal e crivo
+    /// dinâmico sejam certificados pelo Motor. Não escolhe destino.
+    pub(super) fn novo(mae:u64,broto:u64,geometria:BrotoDependenteCandidato)->Self{Self{mae,broto,geometria}}
+    pub(super) fn consultar<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        agora:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,mut estatico:super::ustr_material_rede::ConsultaMaterial)
+        ->Result<ConsultaBrotamentoMaterial,crate::adam::pcrt::intervalo_causal::ErroIntervalo>{
+        use ConsultaBrotamentoMaterial::*;
+        let (_,h)=a.diferenca_limites(self.geometria.inicio,agora)?;
+        let f=&self.geometria.forma;
+        let relevante=esfera_inteira(f.mae,p,f.rm as u64)||esfera_inteira(f.centro,p,f.rs as u64);
+        if !relevante{return Ok(Definida{ustrs:estatico,broto:None});}
+        if h>super::parametros::UINT_FORMACAO_BROTO.femtossegundos()as i128{return Ok(FasePosteriorPendente);}
+        let Some(prop)=self.geometria.propriedade_em(a,agora,p)?else{return Ok(Refinar);};
+        let soma_original=esfera_inteira(f.mae,p,f.rm as u64);
+        if soma_original{
+            let mut achou=false;
+            for v in &mut estatico.certos{if v.unidade==self.mae&&v.soma{achou=true;v.soma=prop==PropriedadeSemente::Materna;}}
+            if !achou{return Ok(Refinar);}
+            // A retirada não altera voxels dos trilhos, mesmo que
+            // uma consulta geométrica conservadora tenha dúvida.
+            if prop==PropriedadeSemente::Exterior&&estatico.certos.iter().any(|v|v.unidade==self.mae&&!v.prolongamentos.is_empty()){return Ok(Conflito);}
+            if prop==PropriedadeSemente::Exterior&&estatico.indeterminados.iter().any(|v|v.unidade==self.mae){return Ok(Refinar);}
+            estatico.certos.retain(|v|v.soma||!v.prolongamentos.is_empty());
+        }
+        let broto=if prop==PropriedadeSemente::Semente{
+            if !estatico.certos.is_empty(){return Ok(Conflito);}
+            if !estatico.indeterminados.is_empty(){return Ok(Refinar);}
+            Some(self.broto)
+        }else{None};
+        Ok(Definida{ustrs:estatico,broto})
+    }
+    pub(super) fn checkpoint(&self)->Vec<u8>{
+        let f=&self.geometria.forma;let mut b=b"V21BRT01".to_vec();
+        for n in [self.mae,self.broto,f.rm as u64,f.rs as u64,f.eixo as u64]{b.extend(n.to_le_bytes());}
+        for p in [f.mae,f.centro,f.raiz,f.face,f.doador]{for x in [p.x,p.y,p.z]{b.extend(x.to_le_bytes());}}
+        b.extend(self.geometria.inicio.base.0.to_le_bytes());b.extend(self.geometria.inicio.atraso.femtossegundos().to_le_bytes());b
+    }
+    pub(super) fn restaurar_checkpoint(d:&[u8])->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::{BaseTemporal,TempoDependente};use super::ustr_encaminhamento::LeitorSinal;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21BRT01"{return None;}
+        let mae=l.u64()?;let broto=l.u64()?;let rm=l.u64()?;let rs=l.u64()?;let eixo=usize::try_from(l.u64()?).ok()?;
+        let voxel=|l:&mut LeitorSinal<'_>|->Option<Voxel>{Some(Voxel::novo(l.i64()?,l.i64()?,l.i64()?))};
+        let f=BrotoRetiradaSuperficial::nova(voxel(&mut l)?,rm,voxel(&mut l)?,rs,voxel(&mut l)?,voxel(&mut l)?,voxel(&mut l)?,eixo)?;
+        let inicio=TempoDependente{base:BaseTemporal(l.u64()?),atraso:crate::Duracao::de_femtossegundos(u128::from_le_bytes(l.ler(16)?.try_into().ok()?))};
+        let r=Self::novo(mae,broto,BrotoDependenteCandidato::novo(f,inicio)?);
+        (l.fim()&&r.checkpoint()==d).then_some(r)
+    }
+}
+#[test]
+fn s490_material_broto_em_consulta_regional(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
+    use ConsultaBrotamentoMaterial::*;
+    let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();let m=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+    let mae=240057;let o=m.snapshot().centro(mae).unwrap();
+    // Um dos 24 testemunhos S475, controle explícito da interface,
+    // não escolha de posição da primeira Uint.
+    let p=Voxel::novo(-5534586847,5845502362,-106757470);
+    let raiz=Voxel::novo(-5534232769,5845855390,-106757470);
+    let face=Voxel::novo(-5534232768,5845855390,-106757470);
+    let d=Voxel::novo(-5528929994,5851159216,-106757470);
+    let f=BrotoRetiradaSuperficial::nova(o,4_000_000,p,500_000,raiz,face,d,0).unwrap();
+    assert!(f.certificar_trilhos(&m.snapshot().forma(mae).unwrap(),100000,100000).unwrap().0);
+    let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let mut a=AgendaDependente::<u64>::nova();let inicio=TempoDependente{base:BaseTemporal(0),atraso:dt(0)};
+    a.base(inicio.base,IntervaloInstante::novo(t(5),t(10000000)).unwrap()).unwrap();
+    let b=RegistroBrotamentoMaterial::novo(mae,123,BrotoDependenteCandidato::novo(f,inicio).unwrap());
+    let raw=b.checkpoint();let b=RegistroBrotamentoMaterial::restaurar_checkpoint(&raw).unwrap();
+    let primeiro=b.geometria.primeira().unwrap();let fim=b.geometria.fim().unwrap();
+    let consulta=|p,t|b.consultar(&a,t,p,m.material_local(p).unwrap()).unwrap();
+    assert!(matches!(consulta(raiz,inicio),Definida{broto:None,..}));
+    assert!(matches!(consulta(raiz,primeiro),Definida{broto:Some(123),..}));
+    assert!(matches!(consulta(p,fim),Definida{broto:Some(123),..}));
+    assert!(matches!(consulta(face,primeiro),Definida{broto:None,ustrs}if ustrs.unico().unwrap().unidade==mae));
+    // Mesma primeira camada: calcular a coluna do débito, não
+    // remover toda a esfera ou apagar um prolongamento.
+    let [_,y,z]=f.proj(raiz);let c=f.proj(f.centro);let d=f.proj(f.doador);let yy=y-c[1]+d[1];let zz=z-c[2]+d[2];
+    let h=BrotoRetiradaSuperficial::raiz_i(f.rm*f.rm-yy*yy-zz*zz);let deb=f.mundo([-h,yy,zz]).unwrap();
+    assert!(matches!(consulta(deb,inicio),Definida{ustrs,broto:None}if ustrs.unico().unwrap().unidade==mae));
+    assert!(matches!(consulta(deb,primeiro),Definida{ustrs,broto:None}if ustrs.certos.is_empty()&&ustrs.indeterminados.is_empty()));
+    assert!(matches!(consulta(raiz,fim.somar(dt(1)).unwrap()),FasePosteriorPendente));
+    println!("S490 consulta material regional: primeira camada, débito e superfície, sem dupla propriedade; fase posterior não autorizada");
 }
