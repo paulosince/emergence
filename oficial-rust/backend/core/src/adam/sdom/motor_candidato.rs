@@ -5845,6 +5845,31 @@ mod tests{
                                                                                 if motor.avancar_prefixos_simultaneos().is_none(){break;}
                                                                             }
                                                                             println!("S520 controle duas formações: janelas={resolvidas}, repetidas={nr}, distintas={nd}, camadas={:?}",motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>());
+                                                                            if std::env::var_os("V21_CONTINUAR_MULTIBROTOS").is_some(){
+                                                                                let(mut novas,mut repetidas,mut janelas,mut prefixos)=(0usize,0usize,0usize,0usize);
+                                                                                // Orçamento de observação, não lei de crescimento.
+                                                                                // Parar no primeiro efeito não decidido, manter a
+                                                                                // demanda intacta para refino em vez de inventar.
+                                                                                for _ in 0..64{
+                                                                                    if !motor.demandas_nascimento_pendentes.is_empty(){
+                                                                                        let id=motor.brotos_em_curso.iter().map(|(id,_,_)|id).max().unwrap().checked_add(1).unwrap();
+                                                                                        let n=motor.demandas_nascimento_pendentes.values().map(Vec::len).sum::<usize>();
+                                                                                        if let Some((raiz,t))=motor.publicar_novo_broto_simultaneo(id,0x53444f4d,300000){
+                                                                                            novas+=1;
+                                                                                            assert!(matches!(motor.consultar_primeira_camada_broto(raiz,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(x),..})if x==id));
+                                                                                        }else{println!("S523 pendente: {n} grupos em {} janelas, proposta não decidida",motor.demandas_nascimento_pendentes.len());break;}
+                                                                                    }
+                                                                                    if motor.avancar_prefixos_simultaneos().is_some(){prefixos+=1;}
+                                                                                    let Some((_,r,_d))=motor.resolver_janela_varios_brotos()else{break;};
+                                                                                    janelas+=1;repetidas+=r;
+                                                                                }
+                                                                                assert_eq!(motor.brotos_em_curso.quantidade(),motor.demandas_brotos_ativos.len());
+                                                                                assert_eq!(motor.uints.quantidade(),0);
+                                                                                println!("S523 continuidade física: novos={novas}, janelas={janelas}, grupos repetidos={repetidas}, prefixos={prefixos}, camadas={:?}, pendentes={}",motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),motor.demandas_nascimento_pendentes.len());
+                                                                                if let Some((k,ds))=motor.demandas_nascimento_pendentes.iter().next(){
+                                                                                    println!("S523 primeira fronteira pendente: {k:?}, grupos={}, localizações={:?}",ds.len(),ds.iter().map(|d|(d.local,d.celula,d.marcas.len(),d.relacoes.len())).collect::<Vec<_>>());
+                                                                                }
+                                                                            }
                                                                             if std::env::var_os("V21_TRILHOS_MULTIBROTOS").is_some(){
                                                                                 let antes=motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>();
                                                                                 let fronteira=motor.ultimo_intervalar;let (n,_)=motor.compactar_terminais_gate().unwrap();let mut lotes=0usize;let mut marcas=0usize;
