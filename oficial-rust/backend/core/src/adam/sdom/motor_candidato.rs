@@ -153,6 +153,31 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
 }
 #[cfg(feature="certificacao-numerica")]
 impl PrefixoRilCertificado<'_,'_>{
+    /// S374: pedidos que decorrem das chegadas comprovadas do
+    /// grupo à própria estação mediadora, não comandos novos.
+    /// Os pedidos depois da elegibilidade são PREVISÕES
+    /// condicionadas à permanência dos trilhos; não foram
+    /// executados. Preserva a relação com a primeira onda.
+    pub(super) fn projetar_pedidos_do_grupo(&self,indice:usize)->Option<Vec<TerminalIntervalarPendente>>{
+        use crate::adam::pcrt::grupos_locais::Localidade;
+        let Localidade::SomaUstr{id:ustr,..}=self.registro.local else{return None;};
+        let insumos=self.insumos_procura(indice)?;
+        let p=self.motor.ustrs.plano_regional()?;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let mut resultado=vec![];
+        for (m,a) in insumos.marcas{
+            let s=*self.entradas.keys().find(|&&s|self.motor.sinais.dados(s).is_some_and(|d|d.id==m.id))?;
+            let &(base,raiz)=self.entradas.get(&s)?;
+            let d=*self.mapas.get(&raiz)?.get(&ustr)?;
+            if a.base!=base||a.atraso.femtossegundos()!=d{return None;}
+            for fonte in p.pontas(ustr).ok()?{
+                let tempo=a.somar(p.trilho(fonte).ok()?.duracao).ok()?;
+                resultado.push(TerminalIntervalarPendente{fonte,sinal:s,tempo,limites:o.limites(tempo).ok()?});
+            }
+        }
+        Some(resultado)
+    }
+
     /// S373: crivo de alcance para auditoria da primeira célula
     /// efetivamente elegível. O corpo receptor seria uma esfera
     /// inicial de Uint, NÃO seus possíveis prolongamentos futuros.
@@ -2625,6 +2650,37 @@ mod tests{
             for q in &possiveis{assert_eq!(p.pedido(q.sinal,q.fonte),Some(*q));}
             println!("S373 crivo de alcance na célula {:?}: {} fora mesmo considerando toda matéria Ustr, {} pedidos conservados para possível soma (não recepção)",p.registro.celula,fora,possiveis.len());
             println!("S373 pedidos possivelmente locais: {:?}",possiveis.iter().take(20).map(|x|(x.sinal,x.fonte,x.tempo)).collect::<Vec<_>>());
+            let filhos=p.projetar_pedidos_do_grupo(0).expect("filhos dos trilhos reais");
+            assert_eq!(filhos.len(),procura.marcas.len()*14);
+            use crate::adam::pcrt::grupos_locais::OrigemPcrt;
+            let mut contagens=BTreeMap::<OrigemPcrt,[usize;5]>::new();
+            let(mut primeiro_futuro,mut ultimo_fim)=(None::<(Instante,Instante)>,(Instante::ZERO,Instante::ZERO));
+            let mut ids=std::collections::BTreeSet::new();
+            for q in filhos{
+                assert!(ids.insert((q.sinal,q.fonte)));
+                let dados=motor.sinais.dados(q.sinal).unwrap();
+                let n=contagens.entry(dados.id.origem).or_default();
+                let fim=q.tempo.somar(DISPONIBILIDADE).unwrap();
+                let limite_fim=o.limites(fim).unwrap();
+                ultimo_fim=(ultimo_fim.0.max(limite_fim.minimo),ultimo_fim.1.max(limite_fim.maximo));
+                match o.ordem_tempos(q.tempo,p.registro.observado).unwrap(){
+                    OrdemProvada::Depois=>{
+                        assert!(p.pedido(q.sinal,q.fonte).is_none());n[3]+=1;
+                        primeiro_futuro=Some(primeiro_futuro.map_or((q.limites.minimo,q.limites.maximo),|(a,b)|(a.min(q.limites.minimo),b.min(q.limites.maximo))));
+                    },
+                    OrdemProvada::Indeterminada=>{assert_eq!(p.pedido(q.sinal,q.fonte).unwrap().tempo,q.tempo);n[4]+=1;},
+                    _=>{
+                        assert_eq!(p.pedido(q.sinal,q.fonte).unwrap().tempo,q.tempo);n[0]+=1;
+                        if matches!(o.ordem_tempos(fim,p.registro.observado).unwrap(),OrdemProvada::Antes){n[1]+=1;}else{n[2]+=1;}
+                    }
+                }
+            }
+            for (origem,n) in &contagens{
+                println!("S374 origem={origem:?}: anteriores={} expirados={} possivelmente vivos={} posteriores condicionais={} incertos={}",n[0],n[1],n[2],n[3],n[4]);
+                assert_eq!(n[0],n[1]+n[2]);
+            }
+            println!("S374 primeira liberação posterior condicional={primeiro_futuro:?}, último fim de disponibilidade condicional={ultimo_fim:?}, próximo evento exato={:?}; não é relógio de procura nem prova de resposta",motor.proximo_instante());
+
 
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
         }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}
