@@ -1657,7 +1657,8 @@ fn s490_material_broto_em_consulta_regional(){
 pub(super) struct RecuperacaoMaterna{
     broto:RegistroBrotamentoMaterial,
     inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
-    recuperadas:u128,
+    epoca:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    base:u128,recuperadas:u128,pausada:bool,
 }
 impl RecuperacaoMaterna{
     /// A prova de desprendimento físico pertence ao consumidor
@@ -1667,12 +1668,13 @@ impl RecuperacaoMaterna{
         inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if !matches!(a.ordem(broto.geometria.fim().ok()?,inicio).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
-        Some(Self{broto,inicio,recuperadas:0})
+        Some(Self{broto,inicio,epoca:inicio,base:0,recuperadas:0,pausada:false})
     }
     pub(super) fn quantidade_camadas(&self)->u128{self.broto.geometria.camadas}
     pub(super) fn limite_proposto<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<u128>{
-        let (l,h)=a.diferenca_limites(self.inicio,t).ok()?;let dt=super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos();let n=self.quantidade_camadas();
-        let q=|x:i128|x.max(0).try_into().ok().and_then(|x:u128|x.min(dt).checked_mul(n)).map(|x|x/dt);
+        if self.pausada{return Some(self.recuperadas);}
+        let (l,h)=a.diferenca_limites(self.epoca,t).ok()?;let dt=super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos();let n=self.quantidade_camadas();
+        let q=|x:i128|x.max(0).try_into().ok().and_then(|x:u128|x.min(dt).checked_mul(n)).and_then(|x|self.base.checked_add(x/dt)).map(|x|x.min(n));
         let x=q(l)?;let y=q(h)?;(x==y&&x>=self.recuperadas).then_some(x)
     }
     pub(super) fn materna_na_camada(&self,p:Voxel,recuperadas:u128)->Option<bool>{
@@ -1687,19 +1689,40 @@ impl RecuperacaoMaterna{
     /// matéria; o motor ainda precisa fornecer a guarda física.
     pub(super) fn confirmar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
         alvo:u128,guarda:impl FnOnce(&Self,u128,u128)->bool)->bool{
-        if self.limite_proposto(a,t)!=Some(alvo)||!guarda(self,self.recuperadas,alvo){return false;}self.recuperadas=alvo;true
+        if self.pausada||self.limite_proposto(a,t)!=Some(alvo)||!guarda(self,self.recuperadas,alvo){return false;}self.recuperadas=alvo;true
+    }
+    /// S524: instante de reposição da próxima camada nominal.
+    /// Se bloqueada, nenhum saldo de tempo se converte em matéria.
+    pub(super) fn proxima(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        let n=self.quantidade_camadas();if self.pausada||self.recuperadas>=n{return None;}
+        let k=self.recuperadas.checked_sub(self.base)?.checked_add(1)?;
+        let z=k.checked_mul(super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos())?;
+        self.epoca.somar(crate::Duracao::de_femtossegundos(z/n+u128::from(z%n!=0))).ok()
+    }
+    pub(super) fn pausar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let Some(p)=self.proxima()else{return false;};
+        if a.ordem(p,t).ok()!=Some(OrdemProvada::MesmoQuantum){return false;}
+        self.epoca=t;self.base=self.recuperadas;self.pausada=true;true
+    }
+    pub(super) fn retomar<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if !self.pausada||!matches!(a.ordem(self.epoca,t).ok(),Some(OrdemProvada::Antes|OrdemProvada::MesmoQuantum)){return false;}
+        self.epoca=t;self.base=self.recuperadas;self.pausada=false;true
     }
     pub(super) fn materna(&self,p:Voxel)->Option<bool>{self.materna_na_camada(p,self.recuperadas)}
     pub(super) fn checkpoint(&self)->Vec<u8>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
-        let mut b=b"V21REC01".to_vec();let x=self.broto.checkpoint();b.extend((x.len()as u64).to_le_bytes());b.extend(x);put_t(&mut b,self.inicio);b.extend(self.recuperadas.to_le_bytes());b
+        let mut b=b"V21REC02".to_vec();let x=self.broto.checkpoint();b.extend((x.len()as u64).to_le_bytes());b.extend(x);put_t(&mut b,self.inicio);put_t(&mut b,self.epoca);b.extend(self.base.to_le_bytes());b.extend(self.recuperadas.to_le_bytes());b.push(u8::from(self.pausada));b
     }
     pub(super) fn restaurar_checkpoint<E:Copy+Eq>(d:&[u8],a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
         use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
-        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21REC01"{return None;}
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21REC02"{return None;}
         let n=usize::try_from(l.u64()?).ok()?;let broto=RegistroBrotamentoMaterial::restaurar_checkpoint(l.ler(n)?)?;
-        let inicio=get_t(&mut l)?;let recuperadas=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let mut r=Self::nova(broto,inicio,a)?;
-        if !l.fim()||recuperadas>r.quantidade_camadas(){return None;}r.recuperadas=recuperadas;Some(r)
+        let inicio=get_t(&mut l)?;let epoca=get_t(&mut l)?;let base=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let recuperadas=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let pausada=match l.u8()?{0=>false,1=>true,_=>return None};let mut r=Self::nova(broto,inicio,a)?;
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if !l.fim()||base>recuperadas||recuperadas>r.quantidade_camadas()||pausada&&base!=recuperadas||!matches!(a.ordem(inicio,epoca).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+        r.epoca=epoca;r.base=base;r.recuperadas=recuperadas;r.pausada=pausada;Some(r)
     }
 }
 #[test]
@@ -1870,4 +1893,30 @@ fn s514_separacao_voxel_face_soma(){
     }}}
     assert_eq!(direcoes,12);
     println!("S514 separação discreta de soma: {direcoes} direções, {passos} passos testemunhados; crescimento e varredura ainda exigem guardas");
+}
+
+#[test]
+fn s524_recuperacao_sem_backlog(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    let o=Voxel::novo(0,0,0);let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let base=BaseTemporal(0);let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(t(100),t(900000000000)).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:dt(0)};
+    let f=BrotoRetiradaSuperficial::nova(o,8,Voxel::novo(10,0,0),1,Voxel::novo(9,0,0),Voxel::novo(8,0,0),Voxel::novo(-7,0,0),0).unwrap();
+    let b=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(f,ini).unwrap());
+    let fim=b.fim_formacao().unwrap();let mut r=RecuperacaoMaterna::nova(b,fim,&a).unwrap();
+    let primeira=r.proxima().unwrap();let antes=primeira.atraso.femtossegundos()-fim.atraso.femtossegundos();
+    assert_eq!(r.limite_proposto(&a,primeira),Some(1));
+    assert!(!r.confirmar(&a,primeira,1,|_,_,_|false));assert!(r.pausar(&a,primeira));
+    let livre=primeira.somar(super::parametros::USTR_RECUPERACAO_VOLUME).unwrap();
+    let debitado=Voxel::novo(-8,0,0);
+    assert!(!r.materna(debitado).unwrap());assert_eq!(r.limite_proposto(&a,livre),Some(0));assert!(r.proxima().is_none());
+    let raw=r.checkpoint();let mut r=RecuperacaoMaterna::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(r.checkpoint(),raw);
+    assert!(r.retomar(&a,livre));let p=r.proxima().unwrap();assert_eq!(p.atraso.femtossegundos()-livre.atraso.femtossegundos(),antes);
+    assert_eq!(r.limite_proposto(&a,livre),Some(0));assert_eq!(r.limite_proposto(&a,p),Some(1));
+    assert!(r.confirmar(&a,p,1,|_,_,_|true));
+    assert_eq!(r.recuperadas,1);
+    let n=r.quantidade_camadas();let final_rec=livre.somar(super::parametros::USTR_RECUPERACAO_VOLUME).unwrap();
+    assert_eq!(r.limite_proposto(&a,final_rec),Some(n));
+    assert!(r.confirmar(&a,final_rec,n,|_,_,_|true));assert!(r.materna(debitado).unwrap());assert!(r.proxima().is_none());
+    println!("S524 recuperação materna bloqueada: sem reposição na espera, reinício da próxima camada e checkpoint preservados");
 }
