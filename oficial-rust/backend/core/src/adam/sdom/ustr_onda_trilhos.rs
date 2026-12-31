@@ -325,6 +325,57 @@ mod tests{
     use super::*;
     use crate::tempo::agenda::Agenda;
     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento,RegraTempo},ustr_encaminhamento::{Recepcao,Sinal,Ida}};
+    /// S388: verificação independente da transação de prefixo
+    /// comprimido contra a agenda literal da mesma malha real.
+    /// Controle de uma onda inibida, não uma rodada constitutiva.
+    #[test]
+    fn s388_prefixo_inibido_equivalente_a_agenda_literal(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);
+        let s=Sinal::Ida(Ida{upro:1494,ramo:0,emissao:12});
+        let base=BaseTemporal(0);let raiz=234232;
+        let t=Instante::de_femtossegundos;let d=Duracao::de_femtossegundos;
+        let inicio=t(1_000_000_000_000_000);let corte=TempoDependente{base,atraso:d(3_000_000_000_000_000)};
+        let mut literal=OndaDependenteCandidata::nova();
+        literal.entrada(base,IntervaloInstante::novo(inicio,inicio).unwrap(),raiz,s).unwrap();
+        let mut modelo=OndaDependenteCandidata::nova();
+        modelo.entrada(base,IntervaloInstante::novo(inicio,inicio).unwrap(),raiz,s).unwrap();
+        let mapa=atrasos_primeiras_visitas(&p,raiz,corte.atraso.femtossegundos()).unwrap();
+        let vistos=mapa.iter().filter_map(|(&u,&a)|(a<corte.atraso.femtossegundos()).then_some(((s,u),TempoDependente{base,atraso:d(a)}))).collect::<BTreeMap<_,_>>();
+        let entradas=BTreeMap::from([(s,(base,raiz))]);
+        let (mut novo,abreviados,_,_)=modelo.preparar_prefixo_inibido(&p,&entradas,vistos.clone(),corte).unwrap();
+        let limite=inicio.somar(corte.atraso).unwrap();
+        let mut terminais=0usize;let mut visitas=0usize;
+        loop{
+            match literal.proximo().unwrap(){
+                ProximoDependente::LoteProvado(l)=>{
+                    if literal.limites(l[0].tempo).unwrap().minimo>=limite{break;}
+                    let PassoDependente::Efeitos(es)=literal.passo(&p).unwrap()else{panic!()};
+                    for e in es{match e.efeito.efeito{EfeitoOnda::Soma(_)=>visitas+=1,EfeitoOnda::Ponta(_)=>terminais+=1}}
+                },
+                ProximoDependente::Vazia=>break,
+                ProximoDependente::Refinar(_)=>panic!("bases exatas"),
+            }
+        }
+        assert_eq!(literal.vistos,vistos);assert_eq!(novo.vistos,literal.vistos);
+        assert_eq!(terminais,abreviados);assert_eq!(visitas,vistos.len());assert!(visitas>100&&terminais>1000);
+        let filas=|o:&OndaDependenteCandidata|{
+            let mut v=o.agenda.eventos_pendentes().filter_map(|e|{
+                if let EfeitoOnda::Soma(u)=e.efeito.efeito{if o.vistos.contains_key(&(e.efeito.sinal,u)){return None;}}
+                Some((e.efeito.sinal,e.efeito.efeito,e.tempo.base,e.tempo.atraso.femtossegundos()))
+            }).collect::<Vec<_>>();v.sort_unstable();v
+        };
+        assert_eq!(filas(&literal),filas(&novo));
+        let coletar=|o:&mut OndaDependenteCandidata|{
+            let mut v=vec![];while v.len()<200{
+                let PassoDependente::Efeitos(es)=o.passo(&p).unwrap()else{panic!()};
+                v.extend(es.into_iter().map(|e|(e.efeito.sinal,e.efeito.efeito,e.tempo.base,e.tempo.atraso.femtossegundos())));
+            }v
+        };
+        let mut a=coletar(&mut literal);let mut b=coletar(&mut novo);a.sort_unstable();b.sort_unstable();assert_eq!(a,b);
+        println!("S388 prefixo literal: {visitas} visitas, {terminais} terminais inibidos; fila futura não redundante e próximos efeitos idênticos");
+    }
     #[test]
     fn s274_onda_dependente_contra_trilhos_exatos_dos_tres_spps(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
