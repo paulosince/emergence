@@ -108,6 +108,10 @@ impl OndaDependenteCandidata{
     /// vistos: cada solicitação permanece com seu TempoDependente.
     pub(super) fn prefixo_terminais_independentes(&self)->Result<Option<Vec<EventoDependente<EfeitoDependente>>>,ErroOndaDependente>{
         let l=self.agenda.prefixo_sobreposto().map_err(ErroOndaDependente::Agenda)?;
+        if l.iter().any(|e|matches!(e.efeito.efeito,EfeitoOnda::Soma(_))){
+            println!("S363b prefixo indeterminado inclui soma: {} eventos, {} estações",l.len(),l.iter().filter(|e|matches!(e.efeito.efeito,EfeitoOnda::Soma(_))).count());
+            for e in l.iter().filter(|e|matches!(e.efeito.efeito,EfeitoOnda::Soma(_))).take(12){println!("S363b soma no prefixo {:?} {:?}",e,self.agenda.limites(e.tempo));}
+        }
         Ok((!l.is_empty()&&l.iter().all(|e|matches!(e.efeito.efeito,EfeitoOnda::Ponta(_)))).then_some(l))
     }
     pub(super) fn consumir_terminais_independentes(&mut self,l:&[EventoDependente<EfeitoDependente>])->Result<Vec<EventoDependente<EfeitoDependente>>,ErroOndaDependente>{

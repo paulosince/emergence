@@ -692,7 +692,7 @@ impl<'a> MotorCandidato<'a>{
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let (lote,independentes)=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
             ProximoDependente::Vazia=>return Ok(None),
-            ProximoDependente::Refinar(_) if reter=>{
+            ProximoDependente::Refinar(_) if reter_terminais=>{
                 let Some(l)=o.prefixo_terminais_independentes().map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
                 (l,true)
             },
