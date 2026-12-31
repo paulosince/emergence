@@ -254,3 +254,59 @@ mod tests{
         println!("S124 estado local preservado, referencia causal explicita, sem Uint duplicada");
     }
 }
+
+impl EstadoUintsCandidato<'_>{
+    pub(crate) fn checkpoint(&self,agora:Instante,max:usize)->Option<Vec<u8>>{
+        let Constituicao::Regional(c)=&self.constituicao else{return None;};
+        if c.quantidade()!=self.integradores.len(){return None;}
+        let mut b=b"V21UES01".to_vec();b.extend(agora.femtossegundos().to_le_bytes());b.push(u8::from(self.bloqueado));b.extend(self.geracao.to_le_bytes());
+        let mut bloco=|b:&mut Vec<u8>,v:Vec<u8>|->Option<()>{if b.len().checked_add(8)?.checked_add(v.len())?>max{return None;}b.extend((v.len()as u64).to_le_bytes());b.extend(v);Some(())};
+        bloco(&mut b,c.checkpoint(max)?)?;b.extend((self.integradores.len()as u64).to_le_bytes());
+        for (&id,u) in &self.integradores{let r=u.registro;let m=c.soma(id)?;let o=c.owner(id)?;
+            if r.proposta.uint!=id||r.proposta.centro!=m.centro||r.desde!=o.desde||r.desde>agora{return None;}
+            b.extend(id.to_le_bytes());b.extend(r.proposta.evento_constituicao.to_le_bytes());b.extend(r.proposta.magnitude_referencia.to_le_bytes());
+            bloco(&mut b,u.integracao.checkpoint(max)?)?;
+        }(b.len()<=max).then_some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],agora:Instante,max:usize,max_n:u64)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        fn bloco<'a>(l:&mut LeitorSinal<'a>,max:usize)->Option<&'a[u8]>{let n=usize::try_from(l.u64()?).ok()?;if n>max{return None;}l.ler(n)}
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21UES01"||l.instante()?!=agora{return None;}
+        let bloqueado=match l.u8()?{0=>false,1=>true,_=>return None};let geracao=l.u64()?;
+        let c=ConstituirUintRegional::restaurar_checkpoint(bloco(&mut l,max)?,agora,max,max_n)?;
+        let n=l.u64()?;if n>max_n||n!=c.quantidade()as u64{return None;}let mut integradores=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{let id=l.u64()?;if ant.is_some_and(|x|id<=x){return None;}ant=Some(id);
+            let m=c.soma(id)?;let o=c.owner(id)?;let evento_constituicao=l.u64()?;let magnitude_referencia=l.u64()?;
+            let integracao=Uint::retomar(bloco(&mut l,max)?,max,max_n)?;
+            if integracao.referencia_checkpoint()!=Some(magnitude_referencia)||integracao.ultimo_checkpoint().is_some_and(|t|t<o.desde.femtossegundos()||t>agora.femtossegundos()){return None;}
+            let registro=RegistroConstitutivo{proposta:PropostaConstitutiva{uint:id,centro:m.centro,evento_constituicao,magnitude_referencia},desde:o.desde};
+            integradores.insert(id,Local{registro,integracao});
+        }let out=Self{constituicao:Constituicao::Regional(c),integradores,bloqueado,geracao};
+        if !l.fim()||out.checkpoint(agora,max)?.as_slice()!=d{return None;}Some(out)
+    }
+}
+#[cfg(test)]
+#[test]
+fn s488_checkpoint_uint_regional(){
+    use super::parametros::{UINT_DURACAO_CONTRIBUICAO_INICIAL,UINT_REFRATARIEDADE_ABSOLUTA_INICIAL};
+    let t=Instante::de_femtossegundos;let max=1<<20;
+    let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();
+    let produzir=std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir";
+    let entrada=|id,at,magnitude|Arrival{id,origin:2,emission:id,branch:0,at,duration:UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(),magnitude};
+    let mut u=if produzir{
+        let mut u=EstadoUintsCandidato::novo_regional();let vazio=u.checkpoint(t(1),max).unwrap();assert_eq!(EstadoUintsCandidato::restaurar_checkpoint(&vazio,t(1),max,100).unwrap().quantidade(),0);
+        // Controle instrumental isolado do motor real, jamais via PCRT.
+        let p=PropostaConstitutiva{uint:42,centro:Voxel::novo(10,20,30),evento_constituicao:33,magnitude_referencia:100};
+        let Constituicao::Regional(c)=&mut u.constituicao else{panic!()};c.inserir_controle_checkpoint(42,p.centro,t(1));
+        u.integradores.insert(42,Local{registro:RegistroConstitutivo{proposta:p,desde:t(1)},integracao:Uint::nova_inicial_constitutiva(100).unwrap()});u.geracao=1;
+        assert!(u.integrar_lote(42,t(10),&[entrada(1,10,31)]).unwrap().fired);
+        assert!(!u.integrar_lote(42,t(20),&[entrada(2,20,30)]).unwrap().fired);
+        let b=u.checkpoint(t(20),max).unwrap();std::fs::write(dir.join("agenda.bin"),&b).unwrap();assert!(EstadoUintsCandidato::restaurar_checkpoint(&b[..b.len()-1],t(20),max,100).is_none());u
+    }else{let b=std::fs::read(dir.join("agenda.bin")).unwrap();EstadoUintsCandidato::restaurar_checkpoint(&b,t(20),max,100).unwrap()};
+    assert_eq!(u.owner(42).unwrap().ustr,7);assert_eq!(u.mediacao_regional(42).unwrap().mediadora,8);let mut dados=String::new();
+    let e=u.integrar_lote(42,t(30),&[entrada(3,30,1)]).unwrap();assert!(!e.fired);dados.push_str(&format!("{e:?}"));
+    let fim=t(10+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos());let e=u.integrar_lote(42,fim,&[]).unwrap();assert!(e.fired);dados.push_str(&format!("{e:?}"));
+    let mut b=dados.into_bytes();b.extend(u.checkpoint(fim,max).unwrap());
+    if produzir{std::fs::write(dir.join("continuo.bin"),b).unwrap();println!("S488 referência Uint regional: matéria, ownership e integração");}
+    else{assert_eq!(b,std::fs::read(dir.join("continuo.bin")).unwrap());println!("S488 retomada Uint regional: owner, mediação, prazo e disparo idênticos");}
+}

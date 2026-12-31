@@ -459,3 +459,8 @@ mod checkpoint_integracao{
         println!("S465 integração local: referência, contribuições, consumo, limiares e refratariedade preservados");
     }
 }
+
+impl Uint{
+    pub(crate) fn referencia_checkpoint(&self)->Option<Magnitude>{match self.limiar{LimiarLocal::ConstitutivoInicial{referencia}=>Some(referencia),_=>None}}
+    pub(crate) fn ultimo_checkpoint(&self)->Option<Tick>{self.last}
+}

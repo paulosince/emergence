@@ -112,3 +112,35 @@ mod tests{
         println!("S220 sorteio de mediadora em empate reproduzível, nenhum corpo inicial; volume e busca exigidos antes de publicar");
     }
 }
+
+impl ConstituirUintRegional{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        if self.materia.len()!=self.owners.len()||self.materia.len()!=self.mediacoes.len(){return None;}
+        let mut b=b"V21UCR01".to_vec();b.extend((self.materia.len()as u64).to_le_bytes());
+        for (&id,m) in &self.materia{
+            let o=self.owners.get(&id)?;let r=self.mediacoes.get(&id)?;
+            if m.id!=id||o.uint!=id||o.centro!=m.centro{return None;}
+            b.extend(id.to_le_bytes());for a in [m.centro.x,m.centro.y,m.centro.z]{b.extend(a.to_le_bytes());}
+            b.extend(o.ustr.to_le_bytes());b.extend(o.desde.femtossegundos().to_le_bytes());b.extend(r.mediadora.to_le_bytes());b.extend(r.semente.to_le_bytes());
+            for v in [r.sorteio_mediadora,r.sorteio_centro]{match v{None=>b.push(0),Some(x)=>{b.push(1);b.extend(x.to_le_bytes());}}}
+            if b.len()>max{return None;}
+        }(b.len()<=max).then_some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],agora:Instante,max:usize,max_n:u64)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;use crate::Voxel;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21UCR01"{return None;}
+        let n=l.u64()?;if n>max_n{return None;}let mut u=Self::novo();let mut ant=None;
+        let opt=|l:&mut LeitorSinal<'_>|match l.u8()?{0=>Some(None),1=>Some(Some(l.u64()?)),_=>None};
+        for _ in 0..n{let id=l.u64()?;if ant.is_some_and(|x|id<=x){return None;}ant=Some(id);
+            let centro=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);let ustr=l.u64()?;let desde=l.instante()?;if desde>agora{return None;}
+            let r=RegistroMediacao{mediadora:l.u64()?,semente:l.u64()?,sorteio_mediadora:opt(&mut l)?,sorteio_centro:opt(&mut l)?};
+            u.materia.insert(id,SomaUintCandidata{id,centro});u.owners.insert(id,Ownership{uint:id,centro,ustr,desde});u.mediacoes.insert(id,r);
+        }l.fim().then_some(u)
+    }
+    #[cfg(test)]
+    pub(super) fn inserir_controle_checkpoint(&mut self,id:u64,centro:crate::Voxel,t:Instante){
+        assert!(self.materia.insert(id,SomaUintCandidata{id,centro}).is_none());
+        self.owners.insert(id,Ownership{uint:id,centro,ustr:7,desde:t});
+        self.mediacoes.insert(id,RegistroMediacao{mediadora:8,semente:123,sorteio_mediadora:None,sorteio_centro:Some(99)});
+    }
+}
