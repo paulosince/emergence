@@ -5836,3 +5836,131 @@ mod checkpoint_eventos{
         println!("S467 {} variantes EventoMotor preservadas no codec e na agenda; insumos sintéticos, não execução física",es.len());
     }
 }
+
+#[cfg(feature="certificacao-numerica")]
+mod checkpoint_gate{
+    use super::*;
+    use crate::adam::pcrt::{intervalo_causal::{BaseTemporal,TempoDependente,IntervaloInstante,checkpoint_intervalos::{put_t,get_t,put_l,get_l}},busca_constitutiva::InsumosProcuraDependente};
+    use super::super::{ustr_encaminhamento::{LeitorSinal,codificar_sinal},ustr_onda_trilhos::OndaDependenteCandidata,ril_configuracao::ConfiguracaoRilCandidata,ril_campo::EscalasRil};
+    fn n(b:&mut Vec<u8>,x:u64){b.extend(x.to_le_bytes());}
+    fn ti(b:&mut Vec<u8>,t:Instante){b.extend(t.femtossegundos().to_le_bytes());}
+    fn dur(b:&mut Vec<u8>,d:crate::Duracao){b.extend(d.femtossegundos().to_le_bytes());}
+    fn gd(l:&mut LeitorSinal<'_>)->Option<crate::Duracao>{Some(crate::Duracao::de_femtossegundos(u128::from_le_bytes(l.ler(16)?.try_into().ok()?)))}
+    fn quant(l:&mut LeitorSinal<'_>,max:u64)->Option<u64>{let v=l.u64()?;(v<=max).then_some(v)}
+    fn opt<T>(b:&mut Vec<u8>,v:Option<T>,write:impl FnOnce(&mut Vec<u8>,T)->Option<()>)->Option<()>{match v{None=>b.push(0),Some(v)=>{b.push(1);write(b,v)?;}}Some(())}
+    fn read_opt<T>(l:&mut LeitorSinal<'_>,read:impl FnOnce(&mut LeitorSinal<'_>)->Option<T>)->Option<Option<T>>{match l.u8()?{0=>Some(None),1=>Some(Some(read(l)?)),_=>None}}
+    fn term(b:&mut Vec<u8>,e:TerminalIntervalarPendente){n(b,e.fonte.ustr);b.push(e.fonte.prolongamento);codificar_sinal(b,e.sinal);put_t(b,e.tempo);put_l(b,e.limites);}
+    fn get_term(l:&mut LeitorSinal<'_>)->Option<TerminalIntervalarPendente>{
+        let fonte=PontaRef{ustr:l.u64()?,prolongamento:l.u8()?};if fonte.prolongamento>=14{return None;}
+        Some(TerminalIntervalarPendente{fonte,sinal:l.sinal()?,tempo:get_t(l)?,limites:get_l(l)?})
+    }
+    fn termos(b:&mut Vec<u8>,v:&[TerminalIntervalarPendente],max:usize)->Option<()>{
+        n(b,v.len()as u64);for &e in v{term(b,e);if b.len()>max{return None;}}Some(())
+    }
+    fn gt(l:&mut LeitorSinal<'_>,max:u64)->Option<Vec<TerminalIntervalarPendente>>{let mut r=vec![];for _ in 0..quant(l,max)?{r.push(get_term(l)?);}Some(r)}
+    fn plano(b:&mut Vec<u8>,p:&PlanoPrefixoTerminalGate,max:usize)->Option<()>{
+        ti(b,p.instante);ti(b,p.horizonte);n(b,p.entradas.len()as u64);
+        for (&s,&(base,u)) in &p.entradas{codificar_sinal(b,s);n(b,base.0);n(b,u);if b.len()>max{return None;}}
+        n(b,p.mapas.len()as u64);for (&u,m) in &p.mapas{n(b,u);n(b,m.len()as u64);for (&v,&d) in m{n(b,v);b.extend(d.to_le_bytes());if b.len()>max{return None;}}}
+        n(b,p.alvos_ril.len()as u64);for &u in &p.alvos_ril{n(b,u);}termos(b,&p.primeiros,max)
+    }
+    fn get_plano(l:&mut LeitorSinal<'_>,max:u64)->Option<PlanoPrefixoTerminalGate>{
+        let instante=l.instante()?;let horizonte=l.instante()?;if instante>horizonte{return None;}
+        let mut entradas=BTreeMap::new();for _ in 0..quant(l,max)?{let s=l.sinal()?;let b=BaseTemporal(l.u64()?);let u=l.u64()?;if entradas.insert(s,(b,u)).is_some(){return None;}}
+        let mut mapas=BTreeMap::new();for _ in 0..quant(l,max)?{let u=l.u64()?;let mut m=BTreeMap::new();for _ in 0..quant(l,max)?{let v=l.u64()?;let d=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);if m.insert(v,d).is_some(){return None;}}if mapas.insert(u,m).is_some(){return None;}}
+        let mut alvos_ril=std::collections::BTreeSet::new();for _ in 0..quant(l,max)?{if !alvos_ril.insert(l.u64()?){return None;}}
+        Some(PlanoPrefixoTerminalGate{instante,horizonte,entradas,mapas,alvos_ril,primeiros:gt(l,max)?})
+    }
+    struct GateGuardado{
+        gate:Option<GateRilLocal>,prefixo:Option<ResumoPrefixoGate>,plano:Option<PlanoPrefixoTerminalGate>,coorte:Option<PlanoPrefixoTerminalGate>,
+        corte_terminal:Option<TempoDependente>,corte_janela:Option<TempoDependente>,primeiros:Vec<TerminalIntervalarPendente>,
+        janelas:BTreeMap<(u64,Sinal),CotaRespostaPartida>,vencidas:BTreeMap<(u64,Sinal),TempoDependente>,cache:BTreeMap<u64,(usize,crate::Duracao,crate::Duracao)>,
+        instante_exato:Option<Instante>,demanda:Option<InsumosProcuraDependente>,abreviados:BTreeMap<(Sinal,u64),u16>,bases:Vec<BaseTemporal>,
+    }
+    impl MotorCandidato<'_>{
+        pub(crate) fn checkpoint_gate_intervalar(&self,max:usize)->Option<Vec<u8>>{
+            let mut b=b"V21GAT01".to_vec();
+            opt(&mut b,self.gate_ril.as_ref(),|b,g|{n(b,g.decisoes.len()as u64);for (&(u,s),&d) in &g.decisoes{n(b,u);codificar_sinal(b,s);b.push(u8::from(d));if b.len()>max{return None;}}Some(())})?;
+            opt(&mut b,self.prefixo_gate,|b,p|{put_t(b,p.corte);n(b,p.mediadora);codificar_sinal(b,p.gatilho);ti(b,p.limite);for x in [p.visitas,p.terminais_abreviados,p.redundantes,p.pendentes_originais_preservados]{n(b,x as u64);}Some(())})?;
+            for p in [&self.plano_prefixo_terminal,&self.plano_coorte_estatica]{opt(&mut b,p.as_ref(),|b,p|plano(b,p,max))?;}
+            for t in [self.corte_prefixo_terminal,self.corte_prefixo_janela]{opt(&mut b,t,|b,t|{put_t(b,t);Some(())})?;}
+            termos(&mut b,&self.primeiros_terminais_gate,max)?;
+            n(&mut b,self.janelas_resposta_gate.len()as u64);for (&(u,s),j) in &self.janelas_resposta_gate{
+                n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,j.captadoras as u64);put_t(&mut b,j.fim_ida);dur(&mut b,j.retorno);put_t(&mut b,j.fim_resposta);put_l(&mut b,j.limites);if b.len()>max{return None;}
+            }
+            n(&mut b,self.janelas_vencidas_sem_resposta.len()as u64);for (&(u,s),&t) in &self.janelas_vencidas_sem_resposta{n(&mut b,u);codificar_sinal(&mut b,s);put_t(&mut b,t);}
+            n(&mut b,self.cache_geometria_resposta.len()as u64);for (&u,&(c,a,z)) in &self.cache_geometria_resposta{n(&mut b,u);n(&mut b,c as u64);dur(&mut b,a);dur(&mut b,z);}
+            opt(&mut b,self.instante_exato_janelas,|b,t|{ti(b,t);Some(())})?;
+            opt(&mut b,self.demanda_prefixo_gate.as_ref(),|b,d|{let p=d.checkpoint(max)?;n(b,p.len()as u64);b.extend(p);Some(())})?;
+            n(&mut b,self.terminais_gate_abreviados.len()as u64);for (&(s,u),&bits) in &self.terminais_gate_abreviados{codificar_sinal(&mut b,s);n(&mut b,u);b.extend(bits.to_le_bytes());}
+            n(&mut b,self.bases_gate_refino.len()as u64);for &a in &self.bases_gate_refino{n(&mut b,a.0);}
+            (b.len()<=max).then_some(b)
+        }
+        /// Onda, catálogo de sinais e plano material precisam estar
+        /// restaurados antes deste bloco. Nenhuma janela é rearmada.
+        pub(crate) fn restaurar_gate_intervalar(&mut self,d:&[u8],c:&ConfiguracaoRilCandidata,esc:&EscalasRil,max:usize,max_n:u64)->Option<()>{
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21GAT01"{return None;}
+            let onda=self.onda_intervalar.as_ref();let geom=self.ustrs.plano_regional()?;
+            let s_val=|s|self.sinais.dados(s).is_some();let u_val=|u|geom.existe(u);
+            let rel=|t:TempoDependente|onda?.limites(t).ok();
+            let lim=|t:TempoDependente,i:IntervaloInstante|rel(t).is_some_and(|v|v.minimo>=i.minimo&&v.maximo<=i.maximo);
+            let term_ok=|e:&TerminalIntervalarPendente|u_val(e.fonte.ustr)&&s_val(e.sinal)&&lim(e.tempo,e.limites);
+            let gate=read_opt(&mut l,|l|{let mut g=GateRilLocal::novo(c,esc);for _ in 0..quant(l,max_n)?{
+                let u=l.u64()?;let s=l.sinal()?;let d=match l.u8()?{0=>false,1=>true,_=>return None};if !u_val(u)||!s_val(s)||g.decisoes.insert((u,s),d).is_some(){return None;}}Some(g)})?;
+            let prefixo=read_opt(&mut l,|l|{let corte=get_t(l)?;let mediadora=l.u64()?;let gatilho=l.sinal()?;let limite=l.instante()?;
+                let p=ResumoPrefixoGate{corte,mediadora,gatilho,limite,visitas:usize::try_from(l.u64()?).ok()?,terminais_abreviados:usize::try_from(l.u64()?).ok()?,redundantes:usize::try_from(l.u64()?).ok()?,pendentes_originais_preservados:usize::try_from(l.u64()?).ok()?};
+                if !u_val(mediadora)||!s_val(gatilho)||rel(corte)?.maximo>limite{return None;}Some(p)})?;
+            let plano=read_opt(&mut l,|l|get_plano(l,max_n))?;let coorte=read_opt(&mut l,|l|get_plano(l,max_n))?;
+            for p in [&plano,&coorte].into_iter().flatten(){
+                if p.entradas.iter().any(|(&s,&(b,u))|!s_val(s)||!u_val(u)||rel(TempoDependente{base:b,atraso:crate::Duracao::de_femtossegundos(0)}).is_none())||
+                    p.mapas.iter().any(|(&u,m)|!u_val(u)||m.keys().any(|&v|!u_val(v)))||p.alvos_ril.iter().any(|&u|!u_val(u))||p.primeiros.iter().any(|e|!term_ok(e)){return None;}
+            }
+            let ct=read_opt(&mut l,get_t)?;let cj=read_opt(&mut l,get_t)?;for t in [ct,cj].into_iter().flatten(){rel(t)?;}
+            let primeiros=gt(&mut l,max_n)?;if primeiros.iter().any(|e|!term_ok(e)){return None;}
+            let mut janelas=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{
+                let u=l.u64()?;let s=l.sinal()?;let captadoras=usize::try_from(l.u64()?).ok()?;let fim_ida=get_t(&mut l)?;let retorno=gd(&mut l)?;let fim_resposta=get_t(&mut l)?;let limites=get_l(&mut l)?;
+                if !u_val(u)||!s_val(s)||fim_ida.somar(retorno).ok()?!=fim_resposta||!lim(fim_resposta,limites)||janelas.insert((u,s),CotaRespostaPartida{captadoras,fim_ida,retorno,fim_resposta,limites}).is_some(){return None;}
+            }
+            let mut vencidas=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let s=l.sinal()?;let t=get_t(&mut l)?;if janelas.get(&(u,s))?.fim_resposta!=t||vencidas.insert((u,s),t).is_some(){return None;}}
+            let mut cache=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let v=(usize::try_from(l.u64()?).ok()?,gd(&mut l)?,gd(&mut l)?);if !u_val(u)||cache.insert(u,v).is_some(){return None;}}
+            let instante_exato=read_opt(&mut l,|l|l.instante())?;
+            let demanda=read_opt(&mut l,|l|{let n=usize::try_from(l.u64()?).ok()?;if n>max{return None;}InsumosProcuraDependente::restaurar_checkpoint(l.ler(n)?,onda?.relogios_para_prova(),c.raizes(),max,max_n)})?;
+            let mut abreviados=BTreeMap::new();for _ in 0..quant(&mut l,max_n)?{let s=l.sinal()?;let u=l.u64()?;let bits=u16::from_le_bytes(l.ler(2)?.try_into().ok()?);if !u_val(u)||!s_val(s)||bits>>14!=0||abreviados.insert((s,u),bits).is_some(){return None;}}
+            let mut bases=vec![];for _ in 0..quant(&mut l,max_n)?{let b=BaseTemporal(l.u64()?);rel(TempoDependente{base:b,atraso:crate::Duracao::de_femtossegundos(0)})?;bases.push(b);}
+            if !l.fim(){return None;}
+            let z=GateGuardado{gate,prefixo,plano,coorte,corte_terminal:ct,corte_janela:cj,primeiros,janelas,vencidas,cache,instante_exato,demanda,abreviados,bases};
+            self.gate_ril=z.gate;self.prefixo_gate=z.prefixo;self.plano_prefixo_terminal=z.plano;self.plano_coorte_estatica=z.coorte;
+            self.corte_prefixo_terminal=z.corte_terminal;self.corte_prefixo_janela=z.corte_janela;self.primeiros_terminais_gate=z.primeiros;
+            self.janelas_resposta_gate=z.janelas;self.janelas_vencidas_sem_resposta=z.vencidas;self.cache_geometria_resposta=z.cache;
+            self.instante_exato_janelas=z.instante_exato;self.demanda_prefixo_gate=z.demanda;self.terminais_gate_abreviados=z.abreviados;self.bases_gate_refino=z.bases;
+            Some(())
+        }
+    }
+    #[test]
+    fn s493_checkpoint_gate(){
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::RegraTempo,cpro_estado_candidato::IncidenciaCpro};
+        let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap(),RegraTempo::TetoGeometricoDiretoFs);
+        let mut m=MotorCandidato::novo(ProcessadorUstrCandidato::novo_regional(p),EstadoUintsCandidato::novo_regional()).unwrap();
+        let t=Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;let u=240057;
+        let base=BaseTemporal(0);let li=IntervaloInstante::novo(t(100),t(150)).unwrap();let ta=TempoDependente{base,atraso:dt(0)};
+        let sig=m.sinais.registrar_incidencia(5,0,IncidenciaCpro{origem:c.raizes().iter().next().unwrap().origem,ordinal:7,fonte:t(1),magnitude:1},RegiaoFuncional(1)).unwrap();
+        let mut onda=OndaDependenteCandidata::nova();onda.entrada(base,li,u,sig).unwrap();m.onda_intervalar=Some(onda);
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();let max=1<<20;
+        let produzir=std::env::var("V21_CHECKPOINT_MODO").unwrap()=="produzir";
+        if produzir{
+            let mut g=GateRilLocal::novo(&c,&esc);g.decisoes.insert((u,sig),true);m.gate_ril=Some(g);
+            let fim_ida=ta.somar(dt(100)).unwrap();let fim_resposta=fim_ida.somar(dt(7)).unwrap();let limites=m.onda_intervalar.as_ref().unwrap().limites(fim_resposta).unwrap();
+            m.janelas_resposta_gate.insert((u,sig),CotaRespostaPartida{captadoras:2,fim_ida,retorno:dt(7),fim_resposta,limites});
+            m.janelas_vencidas_sem_resposta.insert((u,sig),fim_resposta);m.corte_prefixo_janela=Some(fim_resposta);m.bases_gate_refino.push(base);
+            let d=m.checkpoint_gate_intervalar(max).unwrap();std::fs::write(dir.join("agenda.bin"),d).unwrap();println!("S493 referência gate e janela resolvida, controle instrumental");
+        }else{
+            let d=std::fs::read(dir.join("agenda.bin")).unwrap();assert!(m.restaurar_gate_intervalar(&d[..d.len()-1],&c,&esc,max,1000).is_none());assert!(m.gate_ril.is_none());
+            m.restaurar_gate_intervalar(&d,&c,&esc,max,1000).unwrap();assert_eq!(m.checkpoint_gate_intervalar(max).unwrap(),d);
+            assert_eq!(m.gate_ril.as_ref().unwrap().autoriza(u,sig),Ok(true));assert_eq!(m.janelas_vencidas_sem_resposta.len(),1);
+            assert_eq!(m.janelas_resposta_gate[&(u,sig)].fim_resposta,m.corte_prefixo_janela.unwrap());
+            println!("S493 retomada gate, autorização e janela vencida intactas");
+        }
+    }
+}
