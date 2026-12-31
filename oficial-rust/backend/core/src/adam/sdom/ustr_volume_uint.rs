@@ -529,6 +529,66 @@ impl ColunaReformaCandidata{
     pub(crate) fn esferica_coluna(&self)->bool{(self.filha_lo,self.filha_hi)==(self.alvo_lo,self.alvo_hi)}
 }
 
+
+/// S455: alternativa à reforma por colunas fragmentável.
+/// Uma semente exterior cresce por camadas de distância L1
+/// desde um voxel de contato. Um caminho Manhattan de menor
+/// comprimento entre raiz e qualquer voxel da esfera pode
+/// primeiro reduzir |coord-centro| e depois aumentar: cada
+/// parte permanece na esfera e no orçamento L1. Logo a
+/// porção exterior é conexa FACE A FACE para todo progresso,
+/// não somente ao final. O débito é uma cópia congruente no
+/// soma oposto, mesma contagem sem enumerar voxels. A lei de
+/// transporte dentro do soma ainda precisa ser demonstrada.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct BrotoCapasCandidato{
+    mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,doadora:Voxel,
+}
+impl BrotoCapasCandidato{
+    fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face_mae:Voxel,doadora:Voxel)->Option<Self>{
+        if rs==0||rs>=rm||rm>RS as u64||!esfera_inteira(centro,raiz,rs)||!esfera_inteira(mae,face_mae,rm){return None;}
+        let d=crate::medidas::DistanciaEntreVoxels::medir(mae,centro)?.quadrado_pm2();
+        if d<=u128::from(rm+rs).pow(2)||!esfera_inteira(mae,doadora,rm-rs){return None;}
+        let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(face_mae,raiz).ok()?;
+        if esfera_inteira(doadora,face.corpo,rs){return None;} // o débito não corta a face de saída
+        Some(Self{mae,rm,centro,rs,raiz,doadora})
+    }
+    fn ocupa_filha(&self,p:Voxel,passo:u128)->bool{
+        esfera_inteira(self.centro,p,self.rs)&&crate::medidas::DistanciaEntreVoxels::medir(self.raiz,p).is_some_and(|d|d.ortogonal_pm()<=passo)
+    }
+    fn debito(&self,p:Voxel,passo:u128)->bool{
+        if !esfera_inteira(self.doadora,p,self.rs){return false;}
+        let d=delta(self.doadora,p);
+        let q=(||self.centro.deslocar(i64::try_from(d[0]).ok()?,i64::try_from(d[1]).ok()?,i64::try_from(d[2]).ok()?))();
+        q.is_some_and(|q|self.ocupa_filha(q,passo))
+    }
+    pub(crate) fn propriedade(&self,p:Voxel,passo:u128)->PropriedadeSemente{
+        if self.ocupa_filha(p,passo){PropriedadeSemente::Semente}
+        else if esfera_inteira(self.mae,p,self.rm)&&!self.debito(p,passo){PropriedadeSemente::Materna}
+        else{PropriedadeSemente::Exterior}
+    }
+}
+/// Testemunho local de contato inicial na diadema diagonal.
+/// Não escolher posição aleatória nem afirmar inexistência
+/// se a vizinhança não produzir testemunho. Dois corpos
+/// inteiros disjuntos por distância estrita; face vizinha
+/// comprova contato geométrico na grade.
+pub(crate) fn testemunhar_face_broto(mae:Voxel,rm:u64,centro:Voxel,rs:u64)->Option<(Voxel,Voxel)>{
+    if rs==0||rs>=rm||rm>RS as u64{return None;}
+    let d=delta(mae,centro);if d.iter().any(|x|x.abs()>i128::from(rm+rs+2)){return None;}
+    if dot(d,d)<=i128::from(rm+rs).pow(2){return None;}
+    let a=coords(mae);
+    let q=std::array::from_fn::<_,3,_>(|k|a[k]+(d[k]*i128::from(rm)).div_euclid(i128::from(rm+rs)));
+    for x in -8i128..=8{for y in -8i128..=8{for z in -8i128..=8{
+        let p=Voxel::novo(i64::try_from(q[0]+x).ok()?,i64::try_from(q[1]+y).ok()?,i64::try_from(q[2]+z).ok()?);
+        if !esfera_inteira(mae,p,rm){continue;}
+        for dir in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+            if let Some(v)=p.deslocar(dir[0],dir[1],dir[2]){if esfera_inteira(centro,v,rs){return Some((p,v));}}
+        }
+    }}}
+    None
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -563,6 +623,60 @@ mod tests{
 
 
 
+
+
+    #[test]
+    fn s455_broto_capas_conexo_e_debito_congruente(){
+        use std::collections::{BTreeSet,VecDeque};
+        let o=Voxel::novo(0,0,0);let mut n=0;let mut falhas_mae=0;let mut caso_falha=None;
+        // Controle axial de escalas pequenas com face exata,
+        // variar raio, raiz e progresso. O caminho de prova
+        // vale também nas diagonais.
+        for r in 1i64..=4{let rm=8*r;let c=Voxel::novo(rm+r+1,0,0);
+            let d=Voxel::novo(-rm+r,0,0);
+            let f=Voxel::novo(rm,0,0);let raiz=Voxel::novo(rm+1,0,0);
+            let b=BrotoCapasCandidato::nova(o,rm as u64,c,r as u64,raiz,f,d).unwrap();
+            for passo in 0..=4*r as u128{
+                let mut mae=BTreeSet::new();let mut filha=BTreeSet::new();let mut original=0u64;
+                for x in -rm-1..=rm+2*r+2{for y in -rm-1..=rm+1{for z in -rm-1..=rm+1{
+                    let p=Voxel::novo(x,y,z);original+=u64::from(esfera_inteira(o,p,rm as u64));
+                    match b.propriedade(p,passo){PropriedadeSemente::Materna=>{mae.insert((x,y,z));},
+                        PropriedadeSemente::Semente=>{filha.insert((x,y,z));},_=>{}}
+                }}}
+                assert_eq!(mae.len() as u64+filha.len() as u64,original);
+                assert!(mae.is_disjoint(&filha));
+                let conexa=|xs:&BTreeSet<(i64,i64,i64)>,p:(i64,i64,i64)|{
+                    let mut visto=BTreeSet::from([p]);let mut fila=VecDeque::from([p]);
+                    while let Some((a,b,c))=fila.pop_front(){
+                        for(x,y,z)in[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]{
+                            let q=(a+x,b+y,c+z);if xs.contains(&q)&&visto.insert(q){fila.push_back(q);}
+                        }
+                    }visto.len()==xs.len()
+                };
+                assert!(conexa(&filha,(raiz.x,raiz.y,raiz.z)));
+                assert!(mae.contains(&(f.x,f.y,f.z))); // ainda em contato
+                if !conexa(&mae,(0,0,0)){falhas_mae+=1;if caso_falha.is_none(){caso_falha=Some((rm,r,passo));}}
+                n+=1;
+            }
+        }
+        // Contato geométrico na escala real, 12 diagonais.
+        // Não exigir sucesso sem prova; registrar testemunhos
+        // obtidos e apenas recusar candidato não comprovado.
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        let mut faces=0;
+        for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
+            if [x,y,z].into_iter().filter(|&q|q!=0).count()!=2{continue;}
+            let c=Voxel::novo(k*x,k*y,k*z);
+            if let Some((f,p))=testemunhar_face_broto(o,4_000_000,c,500_000){
+                let d=Voxel::novo(-2_474_873*x,-2_474_873*y,-2_474_873*z);
+                let b=BrotoCapasCandidato::nova(o,4_000_000,c,500_000,p,f,d).unwrap();
+                assert_eq!(b.propriedade(p,0),PropriedadeSemente::Semente);
+                assert_eq!(b.propriedade(f,0),PropriedadeSemente::Materna);
+                faces+=1;
+            }
+        }}}
+        println!("S455 {n} formas: semente sempre conexa, contagem conservada; mãe desconexa {falhas_mae} testemunho={caso_falha:?}; faces diagonais reais {faces}/12 (geométricas, não execução)");
+    }
 
     #[test]
     fn s453_reforma_externa_conserva_volume_e_investiga_contiguidade(){
