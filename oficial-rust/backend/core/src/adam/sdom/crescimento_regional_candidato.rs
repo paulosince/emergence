@@ -75,6 +75,13 @@ pub(super) struct ReavaliacaoRegionalFracionaria{
     bases:[[u64;3];2],
     proximo:u64,
 }
+#[cfg(feature="certificacao-numerica")]
+pub(super) struct ContinuacaoFracionaria{
+    pub pecas:Vec<super::upro_peca_universo::PecaFracionaria>,
+    pub encontros:Vec<IncidenciaNaPontaCurva>,
+    pub fim:Instante,
+    proximo:u64,
+}
 pub struct CrescimentoRegionalCandidato{mapa:MapaAvancosCandidato,ramos:BTreeMap<u64,RamoPrimario>,proximo_id:u64,semente:u64,
     #[cfg(feature="certificacao-numerica")] modo_curva:bool,
     #[cfg(feature="certificacao-numerica")] curva_ativa:BTreeMap<u64,super::upro_peca_universo::PecaUniverso>,
@@ -558,7 +565,12 @@ impl CrescimentoRegionalCandidato{
         !self.mapa.proxima_fronteira().is_some_and(|f|f<=t)&&(self.curva_ativa.values().any(|a|a.fim().ok()==Some(t))||self.fracionarias_ativas.values().any(|a|a.fim().ok()==Some(t)))
     }
     #[cfg(feature="certificacao-numerica")]
-    pub(super) fn grau_curvo(&self,u:u64)->Option<u64>{self.tateador.get(&u).map(|x|x.estado().grau)}
+    pub(super) fn grau_curvo(&self,u:u64)->Option<u64>{
+        if self.bases_fracionarias.contains_key(&u){
+            return self.fracionarias.iter().rev().find(|a|a.identidade().1==u)?.trajeto_ao_fim().ok()?.passos().last()?.fim.grau_exato();
+        }
+        self.tateador.get(&u).map(|x|x.estado().grau)
+    }
     /// S333: várias pontas reais já analíticas no mesmo quantum.
     /// Preparar todas antes de publicar. Recuperar k=0 NÃO
     /// arredonda a pose fracionária de volta à antiga âncora.
@@ -734,6 +746,116 @@ impl CrescimentoRegionalCandidato{
         }
         encontros.sort_by_key(|e|(e.instante,e.upro,e.incidencia.ordinal));
         Ok(Some(ReavaliacaoRegionalFracionaria{corte,dupla,encontros,ids_substituidos:[ia,ib],bases,proximo:next.checked_add(1).ok_or(ErroPrimario::Capacidade)?}))
+    }
+    /// S348: próximo picômetro de cada ponta fracionária que
+    /// chegou à fronteira. Mesmo quadro lateral enquanto desvia;
+    /// primeiro tentar retornar à preferência, depois graus
+    /// crescentes. Provar todo o material, não só a linha central.
+    /// Caso de nova escolha lateral a partir de zero ou nova
+    /// concorrência assíncrona fica explicitamente por integrar.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn preparar_continuacao_fracionaria(&self,malha:&MalhaRegionalIndexada,t:Instante)->Result<Option<ContinuacaoFracionaria>,ErroPrimario>{
+        use super::{upro_peca_universo::{PecaFracionaria,contra_fracionaria,contra_fracionaria_inteira,contra_fracionaria_interrompida,contra_cilindro,contra_ustr,primeiro_conflito_fracionario,ConflitoTemporal},
+            upro_arco_certificado::{AnguloAnalitico,teto_curvatura},upro_pose_curva::PassoAngular,upro_guarda_curva::GuardaCurva,
+            upro_encontro_curvo::{encontro_fracionario,EncontroCurvo}};
+        use crate::espaco::influencia::Caixa;
+        let pd=self.pendentes();
+        if pd.is_empty()||!self.fracionarias_ativas.is_empty()||!self.curva_ativa.is_empty()||pd.iter().any(|(u,p)|*p!=PendentePrimario::CurvaNecessaria||!self.bases_fracionarias.contains_key(u)){return Ok(None);}
+        let fim=t.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).ok_or(ErroPrimario::Capacidade)?;
+        if self.mapa.proxima_fronteira().is_some_and(|f|f<=fim){return Ok(None);}
+        let total=u64::try_from(pd.len()).map_err(|_|ErroPrimario::Capacidade)?;
+        let proximo=self.proximo_id.checked_add(total).ok_or(ErroPrimario::Capacidade)?;
+        let mut est=BTreeMap::new();
+        for (idx,(u,_)) in pd.into_iter().enumerate(){
+            let a=self.fracionarias.iter().rev().find(|a|a.identidade().1==u).ok_or(ErroPrimario::Identidade)?;
+            if a.fim().map_err(|_|ErroPrimario::Causalidade)?!=t||self.previsoes_curvas.keys().any(|(id,_)|*id==u){return Ok(None);}
+            let traj=a.trajeto_ao_fim().map_err(|_|ErroPrimario::Capacidade)?;
+            let p=traj.passos().last().ok_or(ErroPrimario::Identidade)?;
+            let Some(k)=p.fim.grau_exato()else{return Ok(None);};
+            let teto=teto_curvatura(traj.escala(),k,traj.espessura()).map_err(|_|ErroPrimario::Capacidade)?;
+            let id=self.proximo_id.checked_add(u64::try_from(idx).map_err(|_|ErroPrimario::Capacidade)?).ok_or(ErroPrimario::Capacidade)?;
+            est.insert(u,(id,a.identidade().3,traj.clone(),p.quadro.clone(),k,teto,k.saturating_sub(1)));
+        }
+        let mut propostas=BTreeMap::new();let mut regerar=est.keys().copied().collect::<std::collections::BTreeSet<_>>();
+        loop{
+            for u in std::mem::take(&mut regerar){
+                let s=est.get_mut(&u).ok_or(ErroPrimario::Identidade)?;
+                let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+                let mut aceito=None;
+                for grau in s.6..=s.5{
+                    // Ao recuperar zero, uma nova obstrução exige
+                    // escolha lateral nova e guardada, não assumir
+                    // que o plano lateral anterior serve.
+                    if s.4==0&&grau>0{return Ok(None);}
+                    let a=PecaFracionaria::nova(s.0,u,0,s.1,s.2.clone(),PassoAngular{quadro:s.3.clone(),inicio:AnguloAnalitico::grade(s.4),fim:AnguloAnalitico::grade(grau),fs:FS_PM_BASAL}).map_err(|_|ErroPrimario::Capacidade)?;
+                    let mut classe=GuardaCurva::Indeterminada;
+                    for bits in [96,192,384]{
+                        let mat=a.certificar(fim,bits).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
+                        let g=contra_ustr(&mat,malha,r.origem.utrd,100_000).map_err(|_|ErroPrimario::Capacidade)?.0;
+                        if g!=GuardaCurva::Livre{classe=g;if matches!(g,GuardaCurva::Colisao{..}){break;}else{continue;}}
+                        let(l,h)=mat.limites();let cx=Caixa::nova(l,h).map_err(|_|ErroPrimario::Capacidade)?;
+                        let mut g=GuardaCurva::Livre;
+                        for b in self.mapa.segmentos_historicos_em_caixa(cx,fim).map_err(ErroPrimario::Ativos)?.into_iter().chain(self.mapa.prospectivos_em_caixa(cx).map_err(ErroPrimario::Ativos)?){
+                            g=contra_cilindro(&mat,b.trecho,100_000).map_err(|_|ErroPrimario::Capacidade)?.0;if g!=GuardaCurva::Livre{break;}
+                        }
+                        if g==GuardaCurva::Livre{for b in &self.curvas{
+                            g=contra_fracionaria_inteira(&a,b,fim,bits,100_000).map_err(|_|ErroPrimario::Capacidade)?.0;if g!=GuardaCurva::Livre{break;}
+                        }}
+                        if g==GuardaCurva::Livre{for b in &self.interrompidas{
+                            g=contra_fracionaria_interrompida(&a,b,fim,bits,100_000).map_err(|_|ErroPrimario::Capacidade)?.0;if g!=GuardaCurva::Livre{break;}
+                        }}
+                        if g==GuardaCurva::Livre{for b in &self.fracionarias{
+                            g=contra_fracionaria(&a,b,fim,bits,100_000).map_err(|_|ErroPrimario::Capacidade)?.0;if g!=GuardaCurva::Livre{break;}
+                        }}
+                        classe=g;if g!=GuardaCurva::Indeterminada{break;}
+                    }
+                    match classe{
+                        GuardaCurva::Livre=>{aceito=Some(a);s.6=grau;break;},
+                        GuardaCurva::Colisao{..}=>{},
+                        GuardaCurva::Indeterminada=>return Ok(None),
+                    }
+                }
+                let Some(a)=aceito else{return Ok(None);};propostas.insert(u,a);
+            }
+            let ps=propostas.values().collect::<Vec<_>>();
+            for i in 0..ps.len(){for j in i+1..ps.len(){
+                match primeiro_conflito_fracionario(ps[i],ps[j],fim,100_000).map_err(|_|ErroPrimario::Capacidade)?{
+                    ConflitoTemporal::LivreAte(f) if f==fim=>{},
+                    ConflitoTemporal::Colisao{..}=>{regerar.insert(ps[i].identidade().1);regerar.insert(ps[j].identidade().1);},
+                    _=>return Ok(None)
+                }
+            }}
+            if regerar.is_empty(){break;}
+            for u in &regerar{let s=est.get_mut(u).ok_or(ErroPrimario::Identidade)?;s.6=s.6.checked_add(1).ok_or(ErroPrimario::Capacidade)?;propostas.remove(u);}
+        }
+        let pecas=propostas.into_values().collect::<Vec<_>>();let mut encontros=vec![];
+        for a in &pecas{
+            let u=a.identidade().1;let r=self.ramos.get(&u).ok_or(ErroPrimario::Identidade)?;
+            let con=r.cpro.com_prefixo(&qs(*self.bases_fracionarias.get(&u).ok_or(ErroPrimario::Identidade)?));
+            for &i in r.em_voo.values(){
+                match encontro_fracionario(&con,a.prefixo().crescimento_fs(),t,i.fonte,FS_PM_BASAL,FS_PM_BASAL).map_err(|_|ErroPrimario::Causalidade)?{
+                    EncontroCurvo::Disco{instante,elapsed}=>{
+                        if instante<=t{return Ok(None);}
+                        encontros.push(IncidenciaNaPontaCurva{upro:u,peca:a.identidade().0,incidencia:i,instante,pose_em:instante,elapsed});
+                    },EncontroCurvo::Reavaliar{..}=>{}
+                }
+            }
+        }
+        encontros.sort_by_key(|e|(e.instante,e.upro,e.incidencia.ordinal));
+        Ok(Some(ContinuacaoFracionaria{pecas,encontros,fim,proximo}))
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn publicar_continuacao_fracionaria(&mut self,p:ContinuacaoFracionaria){
+        self.proximo_id=p.proximo;
+        for a in p.pecas{
+            let u=a.identidade().1;let r=self.ramos.get_mut(&u).expect("ramo preparado");
+            r.pendente=None;self.fracionarias_ativas.insert(u,a);
+        }
+        for e in p.encontros{self.previsoes_curvas.insert((e.upro,e.incidencia.ordinal),e);}
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn crescimento_fracionario_confirmado(&self,u:u64)->Option<u128>{
+        self.fracionarias.iter().rev().find(|a|a.identidade().1==u)?.trajeto_ao_fim().ok().map(|t|t.crescimento_fs())
     }
     /// Consumir plano que acabou de ser preparado por &self e
     /// agendado atomicamente pelo Motor; nenhum cálculo falível

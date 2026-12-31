@@ -230,6 +230,24 @@ impl<'a> MotorCandidato<'a>{
         reg.publicar_reavaliacao_dupla(p);
         self.regional_agendada=Some(fa);Ok(Some(fa))
     }
+    /// S348: publicação da próxima sonda fracionária, usando a
+    /// mesma agenda e horizonte causal comprovado do primeiro SPP.
+    #[cfg(feature="certificacao-numerica")]
+    fn admitir_continuacao_fracionaria_real(&mut self)->Result<Option<Instante>,ErroMotor>{
+        let t=self.instante();
+        let fim=t.somar(crate::Duracao::de_femtossegundos(super::upro_crescimento_tempo::FS_PM_BASAL)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if self.bloqueado||self.uints.quantidade()!=0||!self.horizonte_curvo_admissivel(fim){return Ok(None);}
+        if self.tem_dispersao_pendente()&&self.provar_horizonte_causal(fim).is_err(){return Ok(None);}
+        let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let (_,reg)=self.regional.as_mut().ok_or(ErroMotor::CrescimentoJaInstalado)?;
+        let Some(p)=reg.preparar_continuacao_fracionaria(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(None);};
+        if p.fim!=fim{return Err(ErroMotor::CaptacaoInicialInconsistente);}
+        let mut eventos=p.encontros.iter().map(|&e|(e.instante,EventoMotor::EncontroPontaCurva(e))).collect::<Vec<_>>();
+        eventos.push((fim,EventoMotor::FronteiraRegional));
+        self.agenda.agendar_lote(eventos).map_err(ErroMotor::Agenda)?;
+        reg.publicar_continuacao_fracionaria(p);
+        self.regional_agendada=Some(fim);Ok(Some(fim))
+    }
     /// Testemunho de face do MESMO SPP, não uma segunda emissão.
     /// A consulta é ao quantum do encontro, não à matéria futura.
     #[cfg(feature="certificacao-numerica")]
@@ -942,6 +960,7 @@ impl<'a> MotorCandidato<'a>{
         let Some((_,reg))=&self.regional else{return Ok(false);};
         let pd=reg.pendentes_detalhe();
         if pd.is_empty()||pd.iter().any(|p|p.4!=PendentePrimario::CurvaNecessaria){return Ok(false);}
+        if reg.tem_estado_fracionario(){return Ok(self.admitir_continuacao_fracionaria_real()?.is_some());}
         if pd.len()>1||reg.grau_curvo(pd[0].0)==Some(0){
             let malha=self.ustrs.malha_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
             let Some(ps)=reg.preparar_lote_pendentes_curvos(malha,t).map_err(ErroMotor::Crescimento)?else{return Ok(false);};
@@ -1120,6 +1139,22 @@ mod tests{
                 assert!(reg.material_historico_misto(futuro,agora).unwrap().certos.is_empty());
                 assert_eq!(motor.spp_curvos_pendentes,vec![sp]);assert_eq!(reg.pendentes().len(),2);
                 println!("S347 corte {:?}, incidente único {:?} peça {}, fronteira antiga {:?} inócua, duas novas peças confirmadas {:?}, histórico original sem matéria futura",agora,previsto,bid,fim,f2);
+                if std::env::var_os("V21_CURVA_LOTE_FRACIONARIO_AUTO").is_some(){
+                    motor.tateamento_automatico=true;
+                    let mut f=f2;for idx in 1..=2{
+                        f=f.somar(crate::Duracao::de_femtossegundos(FS_PM_BASAL)).unwrap();
+                        let l=motor.proximo().unwrap().unwrap();assert_eq!(l.instante,f);
+                        assert!(l.uints.is_empty()&&l.spp_curvos.is_empty());
+                        let reg=&motor.regional.as_ref().unwrap().1;
+                        assert_eq!(reg.quantidade_pecas_fracionarias(),(1,0,2+2*idx));
+                        assert_eq!(reg.grau_curvo(u),Some(0));assert_eq!(reg.grau_curvo(v),Some(0));
+                        assert_eq!(reg.crescimento_fracionario_confirmado(u),Some(FS_PM_BASAL/2+(1+idx as u128)*FS_PM_BASAL));
+                        assert_eq!(reg.crescimento_fracionario_confirmado(v),Some((1+idx as u128)*FS_PM_BASAL));
+                        assert!(reg.material_historico_misto(futuro,agora).unwrap().certos.is_empty());
+                        assert_eq!(motor.spp_curvos_pendentes,vec![sp]);
+                        println!("S348 retorno/continuação automática fracionária em {:?}, extensões {:?}/{:?} fs; grau 0, histórico preservado",f,reg.crescimento_fracionario_confirmado(u),reg.crescimento_fracionario_confirmado(v));
+                    }
+                }
                 return;
             }
             if std::env::var_os("V21_CURVA_LOTE_DEFASADO").is_some(){
