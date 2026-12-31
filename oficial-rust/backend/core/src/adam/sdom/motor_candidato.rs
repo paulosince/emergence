@@ -662,7 +662,7 @@ impl<'a> MotorCandidato<'a>{
     /// Se qualquer terminal surgir, preservar e parar: dispersão
     /// extrarrede e matéria móvel precisam de prova própria.
     pub(super) fn processar_lote_intervalar(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
-        self.processar_lote_intervalar_impl(false)
+        self.processar_lote_intervalar_impl(false,false)
     }
     /// S362: prefixo dos trilhos com pedidos extracelulares preservados.
     /// Sem Uint, nenhum pedido pode afetar uma estação pela dispersão
@@ -683,7 +683,7 @@ impl<'a> MotorCandidato<'a>{
             }}
         }
         if self.registros_estacao.values().next().is_some(){return Err(ErroMotor::DispersaoPendente);}
-        self.processar_lote_intervalar_impl(true)
+        self.processar_lote_intervalar_impl(true,false)
     }
     /// S364: consulta causal sem publicação de um possível grupo
     /// interorigem antes de escolher a ordem global irrelevante.
@@ -730,13 +730,75 @@ impl<'a> MotorCandidato<'a>{
         }
         Ok(candidato)
     }
-    fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
+    /// S365: verificar a ausência de relação constitutivamente
+    /// elegível no lugar e instante de CADA chegada anterior.
+    /// A presença de duas origens não implica célula RIL. Fora
+    /// dos dois campos inscritos não há célula para constituir.
+    fn grupo_ril_inelegivel(&self,centro:Voxel,ms:&[(crate::adam::pcrt::intervalo_causal::MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)],agora:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil)->Result<bool,ErroMotor>{
+        use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{grupos_locais::BordaJanelaFonte,intervalo_causal::{provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes}}};
+        if ms.first().is_none_or(|(a,_)|ms.iter().all(|(m,_)|m.id.origem==a.id.origem)){return Ok(true);}
+        let mut celulas=vec![];
+        for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+            if let Some(cel)=c.campo(lado).localizar(centro).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?{celulas.push(cel);}
+        }
+        if celulas.is_empty(){return Ok(true);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let g=provar_grupos_correlacionados(ms,agora,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?;
+        let GruposCorrelacionados::Provados(gs)=g else{return Ok(false);};
+        let bruto=ms.iter().map(|x|x.0).collect::<Vec<_>>();
+        for cel in celulas{
+            let compat=projetar_grupos_de_fontes(&bruto,&gs,cel,esc).map_err(ErroMotor::Intervalo)?;
+            if compat.iter().any(|g|!g.is_empty()){println!("S365 grupo elegível não consumido no prefixo: centro={:?}, cel={:?}, tempo={:?}, relações={:?}",centro,cel,agora,compat);return Ok(false);}
+        }
+        Ok(true)
+    }
+    pub(super) fn observar_trilhos_ril_inelegiveis(&mut self,c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil)->Result<Option<LoteIntervalar>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
+        use super::ustr_onda_trilhos::EfeitoOnda;
+        if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)||
+            self.entrada_instrumental_usada||self.fontes_sessao_fechada.is_none()||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||self.terminais_intervalares.is_empty()||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty())||!self.registros_estacao.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        for ms in self.registros_intervalares_estacao.values(){
+            if ms.first().is_none_or(|a|ms.iter().all(|m|m.marca.id.origem==a.marca.id.origem)){continue;}
+            let bruto=ms.iter().map(|x|(x.marca,x.tempo)).collect::<Vec<_>>();
+            for m in ms{if !self.grupo_ril_inelegivel(m.centro,&bruto,m.tempo,c,esc)?{return Err(ErroMotor::DispersaoPendente);}}
+        }
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if matches!(o.proximo().map_err(ErroMotor::OndaIntervalar)?,ProximoDependente::Refinar(_)){
+            if let Some((l,teto))=o.prefixo_somas_separadas(p).map_err(ErroMotor::OndaIntervalar)?{
+                if self.agenda.proximo().is_some_and(|t|t<=teto){return Err(ErroMotor::RefinoIntervalarPendente);}
+                for e in &l{
+                    let EfeitoOnda::Soma(ustr)=e.efeito.efeito else{continue;};
+                    let d=self.sinais.dados(e.efeito.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+                    let centro=p.material().snapshot().centro(ustr).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                    let mut ms=self.registros_intervalares_estacao.get(&ustr).map(|v|v.iter().map(|x|(x.marca,x.tempo)).collect::<Vec<_>>()).unwrap_or_default();
+                    let chegou=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
+                    ms.push((MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou},e.tempo));
+                    if !self.grupo_ril_inelegivel(centro,&ms,e.tempo,c,esc)?{return Err(ErroMotor::DispersaoPendente);}
+                }
+                println!("S365 componente demonstrado inelegível: {} efeitos, teto={:?}",l.len(),teto);
+                return self.processar_lote_intervalar_impl(true,true);
+            }
+        }
+        self.processar_lote_intervalar_impl(true,false)
+    }
+    fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
         if self.bloqueado||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||(!reter_terminais&&!self.terminais_intervalares.is_empty())||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::DispersaoPendente);}
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let (lote,independentes)=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
             ProximoDependente::Vazia=>return Ok(None),
+            ProximoDependente::Refinar(_) if somas_inelegiveis=>{
+                let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                let Some((l,_))=o.prefixo_somas_separadas(p).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
+                (l,true)
+            },
             ProximoDependente::Refinar(_) if reter_terminais=>{
                 let Some(l)=o.prefixo_terminais_independentes().map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
                 (l,true)
@@ -755,7 +817,10 @@ impl<'a> MotorCandidato<'a>{
         if self.tem_dispersao_pendente(){self.provar_horizonte_causal(max)?;}
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let o=self.onda_intervalar.as_mut().unwrap();
-        let es=if independentes{
+        let es=if independentes&&somas_inelegiveis{
+            let PassoDependente::Efeitos(es)=o.passo_prefixo_separado(p,&lote).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
+            es
+        }else if independentes{
             let es=o.consumir_terminais_independentes(&lote).map_err(ErroMotor::OndaIntervalar)?;
             println!("S363 {} terminais independentes retidos até {:?}; sem ordenar entre si",es.len(),max);
             es
@@ -2055,7 +2120,11 @@ mod tests{
                 Err(ErroMotor::EventoIntervalarPendente)=>{
                     let anteriores=motor.terminais_intervalares.clone();
                     let t_exato=motor.instante();
-                    let resultado=if suspenso{motor.observar_trilhos_com_terminais_retidos()}else{motor.processar_lote_intervalar()};
+                    let resultado=if suspenso{
+                        if std::env::var_os("V21_PREFIXO_RIL_INELEGIVEL").is_some(){
+                            let (c,esc)=contexto.as_ref().unwrap();motor.observar_trilhos_ril_inelegiveis(c,esc)
+                        }else{motor.observar_trilhos_com_terminais_retidos()}
+                    }else{motor.processar_lote_intervalar()};
                     match resultado{
                         Ok(Some(l))=>{
                             if suspenso{

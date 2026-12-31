@@ -114,7 +114,7 @@ impl OndaDependenteCandidata{
         for e in &l{teto=teto.max(self.agenda.limites(e.tempo).map_err(ErroOndaDependente::Agenda)?.maximo);}
         let mut us=std::collections::BTreeSet::new();
         for e in &l{
-            let EfeitoOnda::Soma(u)=e.efeito.efeito else{return Ok(None);};
+            let EfeitoOnda::Soma(u)=e.efeito.efeito else{continue;};
             if !us.insert(u)||self.vistos.contains_key(&(e.efeito.sinal,u)){return Ok(None);}
             for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
                 let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
@@ -155,6 +155,15 @@ impl OndaDependenteCandidata{
             ProximoDependente::Refinar(ids)=>return Ok(PassoDependente::Refinar(ids)),
             ProximoDependente::LoteProvado(l)=>l
         };
+        self.passo_lote(p,lote,false)
+    }
+    /// S365: o Motor já provou que cada soma do componente
+    /// é constitutivamente inelegível neste prefixo.
+    pub(super) fn passo_prefixo_separado(&mut self,p:&PlanoRegionalCandidato,lote:&[EventoDependente<EfeitoDependente>])->Result<PassoDependente,ErroOndaDependente>{
+        if !matches!(self.prefixo_somas_separadas(p)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
+        self.passo_lote(p,lote.to_vec(),true)
+    }
+    fn passo_lote(&mut self,p:&PlanoRegionalCandidato,lote:Vec<EventoDependente<EfeitoDependente>>,indep:bool)->Result<PassoDependente,ErroOndaDependente>{
         let mut delta=BTreeMap::new();let mut efeitos=vec![];let mut futuros=vec![];let mut id=self.proximo_id;
         let mut agendar=|tempo:TempoDependente,efeito:EfeitoDependente|->Result<(),ErroOndaDependente>{
             self.agenda.limites(tempo).map_err(ErroOndaDependente::Agenda)?;
@@ -182,7 +191,8 @@ impl OndaDependenteCandidata{
             }
         }
         // Sem mutar estado antes de validar todos os futuros.
-        self.agenda.remover_lote_provado(&lote).map_err(ErroOndaDependente::Agenda)?;
+        if indep{self.agenda.remover_prefixo_independente(&lote).map_err(ErroOndaDependente::Agenda)?;}
+        else{self.agenda.remover_lote_provado(&lote).map_err(ErroOndaDependente::Agenda)?;}
         for f in futuros{self.agenda.agendar(f).map_err(ErroOndaDependente::Agenda)?;}
         self.vistos.extend(delta);self.proximo_id=id;
         Ok(PassoDependente::Efeitos(efeitos))
