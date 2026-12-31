@@ -2,7 +2,7 @@ name: V21 S482 checkpoint de trajetos racionais
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
-    paths: ['.github/workflows/v21-s482-checkpoint-agenda.yml']
+    paths: ['.github/workflows/v21-s482-checkpoint-agenda.yml','oficial-rust/backend/core/src/adam/sdom/upro_pose_curva.rs','oficial-rust/backend/core/src/adam/sdom/upro_arco_certificado.rs']
   workflow_dispatch:
 permissions:
   contents: read
