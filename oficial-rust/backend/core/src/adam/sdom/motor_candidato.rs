@@ -86,7 +86,7 @@ pub struct TerminalIntervalarPendente{
     pub limites:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
 }
 #[derive(Debug)]
-pub struct LoteIntervalar{pub marcas:Vec<MarcaEstacaoIntervalar>,pub terminais:Vec<TerminalIntervalarPendente>}
+pub struct LoteIntervalar{pub marcas:Vec<MarcaEstacaoIntervalar>,pub terminais:Vec<TerminalIntervalarPendente>,pub terminais_inibidos_ril:Vec<TerminalIntervalarPendente>}
 /// S287 (contrato candidato, sem escolha padrão): delimitar
 /// dispersão externa das Ustrs independentemente dos trilhos.
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -110,6 +110,7 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
     pub spp_regionais:Vec<SppRegionalObservado>,
     #[cfg(feature="certificacao-numerica")] pub spp_curvos:Vec<SppCurvoPendente>,
     pub terminais_pendentes:Vec<TerminalPendente>,
+    pub terminais_inibidos_ril:Vec<TerminalPendente>,
     pub marcas_estacoes:Vec<MarcaEstacaoObservada>,
     pub horizonte_causal:Option<HorizonteCausalInicial>,
     pub horizonte_intervalar:Option<Instante>,
@@ -485,6 +486,31 @@ impl GateRilLocal{
         }
         self.decisoes.extend(delta);Ok(())
     }
+    /// S383: mesma carta e regra de liberação no relógio
+    /// dependente. A decisão usa apenas os registros da estação
+    /// e as chegadas da transação candidata. Não escolher quantum.
+    fn autoriza_grupo_intervalar(&self,centro:crate::Voxel,ms:&[(crate::adam::pcrt::intervalo_causal::MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        agora:crate::adam::pcrt::intervalo_causal::TempoDependente,o:&super::ustr_onda_trilhos::OndaDependenteCandidata)
+        ->Result<Result<std::collections::BTreeSet<crate::adam::pcrt::grupos_locais::IdentidadeMarca>,Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>>,ErroMotor>{
+        use crate::adam::pcrt::{grupos_locais::BordaJanelaFonte,intervalo_causal::{provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes}};
+        let mut permitidos=std::collections::BTreeSet::new();
+        if ms.first().is_none_or(|(a,_)|ms.iter().all(|(m,_)|m.id.origem==a.id.origem)){return Ok(Ok(permitidos));}
+        let mut cs=vec![];
+        for campo in &self.campos{
+            if let Some(cel)=campo.localizar(centro).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?{cs.push(cel);}
+        }
+        if cs.is_empty(){return Ok(Ok(permitidos));}
+        let grupos=match provar_grupos_correlacionados(ms,agora,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?{
+            GruposCorrelacionados::Provados(g)=>g,
+            GruposCorrelacionados::Refinar{bases,..}=>return Ok(Err(bases)),
+        };
+        let bruto=ms.iter().map(|m|m.0).collect::<Vec<_>>();
+        for cel in cs{
+            let rel=projetar_grupos_de_fontes(&bruto,&grupos,cel,&self.escalas).map_err(ErroMotor::Intervalo)?;
+            for (g,r) in grupos.iter().zip(rel){if !r.is_empty(){permitidos.extend(g.iter().copied());}}
+        }
+        Ok(Ok(permitidos))
+    }
     fn autoriza(&self,ustr:u64,s:Sinal)->Result<bool,ErroMotor>{
         if !matches!(s,Sinal::Ida(_)){return Ok(true);}
         self.decisoes.get(&(ustr,s)).copied().ok_or(ErroMotor::CaptacaoInicialInconsistente)
@@ -506,6 +532,7 @@ pub struct MotorCandidato<'a>{
     limites_pendentes:BTreeMap<Sinal,Instante>,
     registros_estacao: BTreeMap<u64,crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>,
     gate_ril:Option<GateRilLocal>,
+    bases_gate_refino:Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,
     onda_intervalar:Option<super::ustr_onda_trilhos::OndaDependenteCandidata>,
     proxima_base: u64,
     #[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:Vec<(crate::adam::pcrt::intervalo_causal::BaseTemporal,SppCurvoPendente,super::captacao_disco_ril::RecepcaoInicialComLimite)>,
@@ -711,7 +738,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -1207,7 +1234,7 @@ impl<'a> MotorCandidato<'a>{
     pub(super) fn bases_para_refinar(&self)->Result<Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::ProximoDependente;
         let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
-        let mut b=std::collections::BTreeSet::new();
+        let mut b=self.bases_gate_refino.iter().copied().collect::<std::collections::BTreeSet<_>>();
         if self.ultimo_intervalar.is_some_and(|a|self.agenda.proximo().is_some_and(|t|t<=a)){
             for &t in &self.ultimo_lote_intervalar{let i=o.limites(t).map_err(ErroMotor::OndaIntervalar)?;if i.minimo<i.maximo{b.insert(t.base);}}
         }else{
@@ -1224,6 +1251,22 @@ impl<'a> MotorCandidato<'a>{
     /// Se qualquer terminal surgir, preservar e parar: dispersão
     /// extrarrede e matéria móvel precisam de prova própria.
     pub(super) fn processar_lote_intervalar(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        self.processar_lote_intervalar_impl(false,false)
+    }
+    /// S383: caminho do gate dependente. Um prefixo sem ordem
+    /// total só pode ser consumido quando TODAS as partidas e
+    /// saídas nele forem comprovadamente não liberadoras.
+    pub(super) fn processar_lote_intervalar_gate(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::ProximoDependente;
+        if self.gate_ril.is_none()||!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
+        let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if matches!(o.proximo().map_err(ErroMotor::OndaIntervalar)?,ProximoDependente::Refinar(_)){
+            if o.prefixo_chaves_separadas(p,true).map_err(ErroMotor::OndaIntervalar)?.is_some(){
+                return self.processar_lote_intervalar_impl(true,true);
+            }
+            return self.processar_lote_intervalar_impl(true,false);
+        }
         self.processar_lote_intervalar_impl(false,false)
     }
     /// S362: prefixo dos trilhos com pedidos extracelulares preservados.
@@ -1361,8 +1404,9 @@ impl<'a> MotorCandidato<'a>{
     fn processar_lote_intervalar_impl(&mut self,reter_terminais:bool,somas_inelegiveis:bool)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::{ProximoDependente,MarcaIntervalar};
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
-        // S381: o gate exato ainda não autoriza ignorar decisão no caminho intervalar.
-        if self.gate_ril.is_some(){return Err(ErroMotor::DispersaoPendente);}
+        // S383: não avançar após um terminal AUTORIZADO não
+        // resolvido, nem no modo de observação de prefixo.
+        if self.gate_ril.is_some()&&!self.terminais_intervalares.is_empty(){return Err(ErroMotor::DispersaoPendente);}
         if self.bloqueado||self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||(!reter_terminais&&!self.terminais_intervalares.is_empty())||self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){return Err(ErroMotor::DispersaoPendente);}
         let Some(o)=self.onda_intervalar.as_ref()else{return Ok(None);};
         let (lote,independentes)=match o.proximo().map_err(ErroMotor::OndaIntervalar)?{
@@ -1389,6 +1433,55 @@ impl<'a> MotorCandidato<'a>{
         if self.agenda.proximo().is_some_and(|t|t<=max){return Err(ErroMotor::RefinoIntervalarPendente);}
         if self.tem_dispersao_pendente(){self.provar_horizonte_causal(max)?;}
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        // S383: preparar decisão de cada primeira visita ANTES
+        // de consumir lote ou agendar seus filhos. Se a regra
+        // depende da ordenação/refino, nenhum efeito é publicado.
+        self.bases_gate_refino.clear();
+        let mut delta_gate=BTreeMap::new();
+        if let Some(g)=&self.gate_ril{
+            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+            let mut novas=BTreeMap::<u64,BTreeMap<Sinal,(MarcaIntervalar,crate::adam::pcrt::intervalo_causal::TempoDependente)>>::new();
+            let mut refinar=std::collections::BTreeSet::new();
+            for e in &lote{
+                match e.efeito.efeito{
+                    EfeitoOnda::Ponta(pr)=>{
+                        // Um terminal autorizado pode iniciar
+                        // dispersão. Não passar por ele numa
+                        // transação cujos efeitos se sobrepõem
+                        // sem ordem provada.
+                        if independentes&&g.autoriza(pr.ustr,e.efeito.sinal)?{refinar.insert(e.tempo.base);}
+                    },
+                    EfeitoOnda::Soma(u)=>{
+                        if o.visita_confirmada(e.efeito.sinal,u){continue;}
+                        let d=self.sinais.dados(e.efeito.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+                        let chegou=o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?;
+                        let m=MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou};
+                        let ns=novas.entry(u).or_default();
+                        if let Some(old)=ns.get(&e.efeito.sinal){
+                            if o.ordem_tempos(old.1,e.tempo).map_err(ErroMotor::Intervalo)?!=OrdemProvada::MesmoQuantum{return Err(ErroMotor::RefinoIntervalarPendente);}
+                        }else{ns.insert(e.efeito.sinal,(m,e.tempo));}
+                    }
+                }
+            }
+            for (u,ns) in novas{
+                let centro=p.material().snapshot().centro(u).ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+                let mut ms=self.registros_intervalares_estacao.get(&u).map(|v|v.iter().map(|x|(x.marca,x.tempo)).collect::<Vec<_>>()).unwrap_or_default();
+                ms.extend(ns.values().copied());
+                for (s,(m,t)) in ns{
+                    if !matches!(s,Sinal::Ida(_)){continue;}
+                    let permitidos=match g.autoriza_grupo_intervalar(centro,&ms,t,o)?{
+                        Ok(v)=>v,Err(bs)=>{refinar.extend(bs);continue;}
+                    };
+                    let sim=permitidos.contains(&m.id);
+                    if sim&&independentes{refinar.insert(t.base);continue;}
+                    if g.decisoes.contains_key(&(u,s))||delta_gate.insert((u,s),sim).is_some(){return Err(ErroMotor::CaptacaoInicialInconsistente);}
+                }
+            }
+            if !refinar.is_empty(){
+                self.bases_gate_refino.extend(refinar);
+                return Err(ErroMotor::RefinoIntervalarPendente);
+            }
+        }
         let o=self.onda_intervalar.as_mut().unwrap();
         let es=if independentes&&somas_inelegiveis{
             let PassoDependente::Efeitos(es)=o.passo_prefixo_separado(p,&lote).map_err(ErroMotor::OndaIntervalar)?else{return Err(ErroMotor::RefinoIntervalarPendente);};
@@ -1418,9 +1511,18 @@ impl<'a> MotorCandidato<'a>{
             if r.iter().any(|x|x.marca.id==m.marca.id){return Err(ErroMotor::Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo::Identidade));}
             r.push(m);
         }
+        let mut terminais_inibidos_ril=vec![];
+        if let Some(g)=self.gate_ril.as_mut(){
+            g.decisoes.extend(delta_gate);
+            let mut autorizados=vec![];
+            for q in terminais{
+                if g.autoriza(q.fonte.ustr,q.sinal)?{autorizados.push(q);}else{terminais_inibidos_ril.push(q);}
+            }
+            terminais=autorizados;
+        }
         self.terminais_intervalares.extend_from_slice(&terminais);
         self.ultimo_intervalar=Some(max);self.ultimo_lote_intervalar=lote.iter().map(|e|e.tempo).collect();
-        Ok(Some(LoteIntervalar{marcas,terminais}))
+        Ok(Some(LoteIntervalar{marcas,terminais,terminais_inibidos_ril}))
     }
     /// S257: admissão somente da captação inicial integralmente
     /// certificada, sem Uint/estação antes desse primeiro lote.
@@ -1757,10 +1859,11 @@ impl<'a> MotorCandidato<'a>{
         // A saída de ponta ainda está registrada em ustr; só a
         // decisão causal no soma autoriza pedido de dispersão.
         // Não bloquear trilhos, não reemitar uma marca antiga.
+        let mut terminais_inibidos_ril=vec![];
         if let Some(g)=&self.gate_ril{
             let mut autorizados=vec![];
             for q in terminais_pendentes{
-                if g.autoriza(q.requisicao.fonte.ustr,q.requisicao.sinal)?{autorizados.push(q);}
+                if g.autoriza(q.requisicao.fonte.ustr,q.requisicao.sinal)?{autorizados.push(q);}else{terminais_inibidos_ril.push(q);}
             }
             terminais_pendentes=autorizados;
         }
@@ -1770,7 +1873,7 @@ impl<'a> MotorCandidato<'a>{
             let (i,es)=self.cpro.as_mut().unwrap().confirmar_lote(p).map_err(ErroMotor::Cpro)?;
             cpro_encontros.extend(es.into_iter().filter(|e|e.instante==t));i
         }else{vec![]};
-        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,#[cfg(feature="certificacao-numerica")] spp_curvos,terminais_pendentes,marcas_estacoes,horizonte_causal,horizonte_intervalar,
+        Ok(Some(LoteMotor{instante:t,ustr,uints,utrd_execucao,cpro_inicios,cpro_encontros,aproximacao_marcos,aproximacao_encontros,nascimentos_regionais,fronteiras_regionais,encontros_regionais,pendencias_regionais,detalhes_pendencias_regionais,spp_regionais,#[cfg(feature="certificacao-numerica")] spp_curvos,terminais_pendentes,terminais_inibidos_ril,marcas_estacoes,horizonte_causal,horizonte_intervalar,
             #[cfg(feature="certificacao-numerica")]
             utrd_na_fronteira,
             #[cfg(feature="certificacao-numerica")]
@@ -1951,6 +2054,48 @@ mod tests{
         assert!(l.terminais_pendentes.iter().all(|q|q.requisicao.fonte.ustr==u&&ss[1..].contains(&q.requisicao.sinal)));
         assert_eq!(m.uints.quantidade(),0);assert!(l.uints.is_empty());
         println!("S381 controle exato: primeira partida sem liberação, lote simultâneo elegível, ponta anterior preservada no trilho, pedidos físicos dos três sinais novos, zero Uint");
+    }
+    #[test]
+    fn s383_gate_intervalar_preserva_lote_e_refina_antes_de_decidir(){
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ril_configuracao::carregar_fixture,ril_campo::EscalasRil,ustr_onda_trilhos::OndaDependenteCandidata};
+        use crate::adam::{transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva},sdom::cpro_estado_candidato::IncidenciaCpro,pcrt::intervalo_causal::{BaseTemporal,IntervaloInstante}};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let c=carregar_fixture();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);let u=240057u64;
+        let mut m=MotorCandidato::novo(ProcessadorUstrCandidato::novo_regional(p),EstadoUintsCandidato::novo_regional()).unwrap();
+        m.configurar_gate_liberacao_ril(&c,&esc).unwrap();
+        let t=Instante::de_femtossegundos;let inicio=28811347604313378784u128;
+        let mut ss=vec![];let mut onda=OndaDependenteCandidata::nova();
+        for (i,(ponto,e,fonte,lo,hi)) in [(0,13,28800165869862637861,inicio,inicio+100),(0,14,28800166186404492297,inicio+200,inicio+300),(0,15,28800170842256579096,inicio+200,inicio+300),(1,14,28800170927822967480,inicio+200,inicio+300)].into_iter().enumerate(){
+            let s=m.sinais.registrar_incidencia(ponto as u64+500,0,IncidenciaCpro{origem:OrigemTransdutiva{utrd:UtrdAuditiva::Esquerda,faixa:7,ponto},ordinal:e,fonte:t(fonte),magnitude:1},RegiaoFuncional(1)).unwrap();
+            onda.entrada(BaseTemporal(i as u64),IntervaloInstante::novo(t(lo),t(hi)).unwrap(),u,s).unwrap();ss.push(s);
+        }
+        m.entrada_instrumental_usada=true;m.onda_intervalar=Some(onda);
+        let l=m.processar_lote_intervalar_gate().unwrap().unwrap();assert_eq!(l.marcas.len(),1);
+        assert_eq!(m.gate_ril.as_ref().unwrap().autoriza(u,ss[0]),Ok(false));
+        let n=m.registros_intervalares_estacao[&u].len();
+        // A convergência potencial não permite escolher a
+        // ordem de três relógios sobrepostos independentes.
+        assert!(matches!(m.processar_lote_intervalar_gate(),Err(ErroMotor::RefinoIntervalarPendente)));
+        assert_eq!(m.registros_intervalares_estacao[&u].len(),n);
+        assert_eq!(m.gate_ril.as_ref().unwrap().decisoes.len(),1);
+        let bs=m.bases_para_refinar().unwrap();assert!(bs.contains(&BaseTemporal(1))&&bs.contains(&BaseTemporal(2))&&bs.contains(&BaseTemporal(3)));
+        // Controle escolhido: as três chegadas têm relação de
+        // simultaneidade, não precisamos desvelar seus instantes.
+        let o=m.onda_intervalar.as_mut().unwrap();
+        for i in [2,3]{o.correlacionar(BaseTemporal(1),BaseTemporal(i),crate::Duracao::de_femtossegundos(0)).unwrap();}
+        let l=m.processar_lote_intervalar_gate().unwrap().unwrap();assert_eq!(l.marcas.len(),3);
+        for &s in &ss[1..]{assert_eq!(m.gate_ril.as_ref().unwrap().autoriza(u,s),Ok(true));}
+        assert!(l.marcas.iter().all(|x|x.marca.chegou.minimo<x.marca.chegou.maximo));
+        let l=m.processar_lote_intervalar_gate().unwrap().unwrap();assert!(l.terminais.is_empty());
+        assert!(l.terminais_inibidos_ril.iter().any(|q|q.fonte.ustr==u&&q.sinal==ss[0]));
+        let l=m.processar_lote_intervalar_gate().unwrap().unwrap();assert!(!l.terminais.is_empty());
+        assert!(l.terminais.iter().all(|q|q.fonte.ustr==u&&ss[1..].contains(&q.sinal)));
+        assert!(matches!(m.processar_lote_intervalar_gate(),Err(ErroMotor::DispersaoPendente)));
+        assert_eq!(m.instante(),Instante::ZERO);assert_eq!(m.uints.quantidade(),0);
+        println!("S383 controle dependente: ordem indeterminada não publicou; correlação simultânea preservou intervalo; mesmo gate do S381; terminal inibido registrado; autorizado bloqueia próximo lote até resolução real");
     }
     #[cfg(feature="certificacao-numerica")]
     #[test]
