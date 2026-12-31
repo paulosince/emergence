@@ -533,6 +533,31 @@ impl PesquisaCaptacaoInicial{
         }
         Ok(Some(CaptacaoInicialComLimites{emissao:self.emissao,upro:self.upro,recepcoes}))
     }
+    /// S352: candidatos estáticos antigos formam limite
+    /// otimista; o caminho vencedor e a face da fonte devem
+    /// permanecer fisicamente expostos no histórico MISTO.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn confirmar_limites_misto(&self,m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,agora:Instante)
+        ->Result<Option<CaptacaoInicialComLimites>,ErroCertificarCaptacao>{
+        use super::acesso_extracelular_temporal::{certificar_temporal_misto,AcessoTemporal};
+        use crate::adam::pcrt::intervalo_causal::IntervaloInstante;
+        let mut recepcoes=vec![];
+        for c in &self.buscas{
+            let Some(w)=c.busca.melhor else{if c.busca.provada{continue;}else{return Ok(None);}};
+            if w.recepcao.quantum_caracteristico>agora{return Ok(None);}
+            let face=w.recepcao.pacote.face;
+            let a=reg.material_historico_misto(face.corpo,self.emissao.liberado).map_err(|_|ErroCertificarCaptacao::Inconsistente)?;
+            let b=reg.material_historico_misto(face.exterior,self.emissao.liberado).map_err(|_|ErroCertificarCaptacao::Inconsistente)?;
+            if !a.certos.iter().any(|x|x.upro==self.upro)||!a.refinar.is_empty()||!b.certos.is_empty()||!b.refinar.is_empty(){return Ok(None);}
+            let r=certificar_temporal_misto(m,reg,w.recepcao.pacote,w.recepcao.receptor,agora,100000).map_err(ErroCertificarCaptacao::Acesso)?;
+            let AcessoTemporal::DiretoCertificado{chegada,..}=r else{return Ok(None);};
+            if chegada!=w.recepcao.quantum_caracteristico||chegada.somar(w.caminho.atraso)!=Some(w.soma_em){return Err(ErroCertificarCaptacao::Inconsistente);}
+            let lower=if c.busca.provada{w.soma_em}else{c.inferior};
+            let soma=IntervaloInstante::novo(lower,w.soma_em).map_err(|_|ErroCertificarCaptacao::Inconsistente)?;
+            recepcoes.push(RecepcaoInicialComLimite{ustr:c.ustr,soma,testemunho:w});
+        }
+        Ok(Some(CaptacaoInicialComLimites{emissao:self.emissao,upro:self.upro,recepcoes}))
+    }
     pub(super) fn identidade(&self)->(PacoteDiscoUpro,u64){(self.emissao,self.upro)}
     /// Limite inferior de qualquer efeito de estação. A pesquisa
     /// potencial estática é otimista frente à matéria crescente;

@@ -1195,7 +1195,8 @@ mod tests{
                     // endereço para constituir uma Uint.
                     let centro=p.deslocar(0,-(UINT_DIAMETRO_PM/2+1),0).unwrap();
                     assert_eq!(volume_upros_misto(reg,centro,agora,100_000).unwrap(),VolumeUpro::LivreQuantoUpros);
-                    let VolumeUpro::Colisao{segmento,voxel}=volume_upros_misto(reg,centro,f2,100_000).unwrap()else{panic!("S351 volume histórico ainda sem testemunho");};
+                    let res=volume_upros_misto(reg,centro,f2,100_000).unwrap();
+                    let VolumeUpro::Colisao{segmento,voxel}=res else{panic!("S351 volume histórico ainda sem testemunho: {res:?}");};
                     assert_eq!(segmento,bid);assert_eq!(voxel,futuro);
                     assert!(reg.material_historico_misto(voxel,f2).unwrap().certos.iter().any(|x|x.id==segmento));
                     assert!(matches!(volume_upros_misto(reg,centro,f2,0).unwrap(),VolumeUpro::Indeterminado{..}));
@@ -1327,6 +1328,11 @@ mod tests{
             return;
         }
         motor.entrada_utrd_execucao(lotes,c.raizes()).unwrap();
+        #[cfg(feature="certificacao-numerica")]
+        if std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some(){
+            motor.habilitar_horizonte_causal_inicial().unwrap();
+            continuar_malha_intervalar(&mut motor,false,false);return;
+        }
         let limite=Instante::de_femtossegundos(28_801_000_000_000_000_000);
         let limite_observacao=std::env::var("V21_LIMITE_FRONTEIRAS").ok().and_then(|v|v.parse::<usize>().ok());
         let mut testemunho_spp=None;
@@ -1777,7 +1783,26 @@ mod tests{
             let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
             Some((c,esc))
         }else{None};
+        let misto=std::env::var_os("V21_COORTE_CONVERGENCIA_MISTA").is_some();
         for _ in 0..10000{
+            #[cfg(feature="certificacao-numerica")]
+            if misto{
+                use crate::adam::pcrt::dispersao::FaceMaterial;
+                for sp in motor.spp_curvos_pendentes.clone(){
+                    // Semente do caminho REAL S336 na mesma
+                    // coorte. É só testemunho inicial, TODOS
+                    // receptores continuam no enumerador S326.
+                    let mut sementes=vec![];
+                    if sp.encontro.upro==1495{
+                        let q=Voxel::novo(-5576755241,6483410814,-68828102);
+                        let mut faces=vec![];for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{faces.push(FaceMaterial::nova(q,q.deslocar(d[0],d[1],d[2]).unwrap()).unwrap());}
+                        sementes.push((234315,faces));
+                    }
+                    if motor.admitir_captacao_curva_com_limites(sp,5000,3000,&sementes).unwrap(){
+                        admitidos+=1;println!("S352 base curva real admitida {:?}, origem {:?}",sp.sinal,sp.encontro.incidencia.origem);
+                    }
+                }
+            }
             for pkt in motor.dispersoes_pendentes().to_vec(){
                 let Some(disco)=pkt.disco else{continue;};
                 if !pesquisas.contains_key(&pkt.sinal){
@@ -1787,6 +1812,9 @@ mod tests{
                 let p=&pesquisas[&pkt.sinal];
                 let t=p.buscas().iter().filter_map(|b|b.busca.melhor.map(|w|w.recepcao.quantum_caracteristico)).max().unwrap_or(motor.instante());
                 let agora=motor.horizonte_material_verificado(t).unwrap_or(motor.instante());
+                #[cfg(feature="certificacao-numerica")]
+                let c=if misto{p.confirmar_limites_misto(motor.ustrs.malha_regional().unwrap(),&motor.regional.as_ref().unwrap().1,agora).unwrap()}else{p.confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),agora).unwrap()};
+                #[cfg(not(feature="certificacao-numerica"))]
                 let c=p.confirmar_limites(motor.ustrs.malha_regional().unwrap(),motor.regional.as_ref().unwrap().1.mapa(),agora).unwrap();
                 if c.is_some()&&agora>motor.instante(){println!("S282 histórico determinável além do último evento exato: sinal={:?} observação_fs={} relógio_fs={}",pkt.sinal,agora.femtossegundos(),motor.instante().femtossegundos());}
                 if let Some(c)=c{
@@ -1797,7 +1825,7 @@ mod tests{
             match motor.proximo(){
                 Ok(Some(l))=>{
                     assert!(l.ustr.is_empty()&&l.uints.is_empty());exatos+=1;
-                    if !l.pendencias_regionais.is_empty(){println!("S278 pendência crescimento {:?}",l.detalhes_pendencias_regionais);break;}
+                    if !l.pendencias_regionais.is_empty(){println!("S278 pendência crescimento {:?}",l.detalhes_pendencias_regionais);if !misto{break;}}
                 },
                 Err(ErroMotor::EventoIntervalarPendente)=>{
                     match motor.processar_lote_intervalar(){
@@ -1878,6 +1906,7 @@ mod tests{
                 },
                 Err(ErroMotor::RefinoIntervalarPendente)=>{println!("S278 refino necessário para relógio comum");
                     if std::env::var_os("V21_REFINAR_BASES_CAUSAIS").is_some(){let b=motor.bases_para_refinar().unwrap();let n=motor.refinar_bases_exatas(&b).unwrap();println!("S279 bases refinadas agora={n}");if n>0{continue;}}break;},
+                Err(ErroMotor::CrescimentoPendente) if misto=>{println!("S352 crescimento ainda pendente no quantum {:?}",motor.instante());break;},
                 Err(e)=>panic!("{e:?}"),
                 Ok(None)=>break,
             }

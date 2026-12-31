@@ -53,3 +53,5 @@ jobs:
 # Reexecuta depois de fornecer tempo total no teste de disco inicial.
 
 # S351b: observar pendência curva antes da saída genérica do ensaio.
+
+# S351b: prova ponto axial da esfera como testemunho antes da subdivisão.

@@ -78,6 +78,15 @@ fn intersecao_curva(c:Voxel,t:&super::upro_peca_universo::PrefixoPeca,max:u64)->
     let c1=coords(c.deslocar(R,R,R).ok_or(ErroVolumeRegional::Capacidade)?);
     let l=std::array::from_fn::<_,3,_>(|i|l[i].max(c0[i]));let h=std::array::from_fn::<_,3,_>(|i|h[i].min(c1[i]));
     if (0..3).any(|i|l[i]>h[i]){return Ok((None,false));}
+    // Testemunhos nos extremos axiais da esfera permitem
+    // resolver tangência exata sem varrer primeiro milhares de
+    // caixas tangentes. Todos são voxels verificados na matéria.
+    if max>0{
+        for d in [[R,0,0],[-R,0,0],[0,R,0],[0,-R,0],[0,0,R],[0,0,-R],[0,0,0]]{
+            let p=c.deslocar(d[0],d[1],d[2]).ok_or(ErroVolumeRegional::Capacidade)?;
+            let x=coords(p);if (0..3).all(|k|l[k]<=x[k]&&x[k]<=h[k])&&esfera_contem(c,p)&&t.material_novo(p).map_err(|_|ErroVolumeRegional::Capacidade)?==MateriaArco::Dentro{return Ok((Some(p),false));}
+        }
+    }
     let mut pilha=vec![(l,h)];let mut n=0;let mut inc=false;
     while let Some((l,h))=pilha.pop(){
         if n>=max{return Ok((None,true));}n+=1;
