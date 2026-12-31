@@ -51,3 +51,5 @@ jobs:
 # S355b: prova ponto axial da esfera como testemunho antes da subdivisão.
 
 # S357b: corrigir tipo do raio de expansão, que já é u128.
+
+# S360b: ordenar coordenadas explícitas, Voxel não possui Ord.

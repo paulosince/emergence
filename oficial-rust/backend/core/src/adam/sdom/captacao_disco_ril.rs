@@ -316,7 +316,7 @@ fn sementes_frustos_curvos(f:&FormaUstr,fonte:Caixa,cap:&super::upro_pose_curva:
             }
         }
     }
-    candidatos.sort_unstable();candidatos.dedup();
+    candidatos.sort_unstable_by_key(|(t,a,b)|(*t,xyz(*a),xyz(*b)));candidatos.dedup();
     // Só melhores testemunhos potenciais; a fila integral abaixo
     // ainda engloba todas as outras faces, inclusive não amostradas.
     candidatos.into_iter().take(24).map(|(_,a,b)|FaceMaterial::nova(a,b).map_err(ErroBuscaReceptor::Dispersao)).collect()
