@@ -4870,6 +4870,16 @@ mod tests{
                             println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                if std::env::var_os("V21_REFINAR_JANELA_NASCIMENTO").is_some(){
+                                    let antes=motor.onda_intervalar.as_ref().unwrap().limites(fim).unwrap();
+                                    let orcamento=std::env::var("V21_REFINAR_JANELA_ORCAMENTO").ok().map(|n|n.parse::<u64>().expect("orçamento inteiro")).unwrap_or(500000);
+                                    let n=motor.refinar_bases_com_orcamento(&[fim.base],Some(orcamento)).expect("S432 refinamento da base física da janela");
+                                    let depois=motor.onda_intervalar.as_ref().unwrap().limites(fim).unwrap();
+                                    assert!(depois.minimo>=antes.minimo&&depois.maximo<=antes.maximo&&depois.minimo<=depois.maximo);
+                                    assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);
+                                    assert_eq!(motor.uints.quantidade(),0);
+                                    println!("S432 refinamento do relógio de nascimento: antes={antes:?}, depois={depois:?}, bases alteradas={n}, exato={}, dependência preservada, sem publicação",depois.minimo==depois.maximo);
+                                }
                                 if std::env::var_os("V21_VOLUME_JANELA_REAL").is_some(){
                                     let orcamento=std::env::var("V21_VOLUME_JANELA_CAIXAS").ok().map(|x|x.parse::<u64>().expect("orçamento inteiro de caixas")).unwrap_or(4096);
                                     let v=motor.consultar_volume_primeira_janela(orcamento,10000);
