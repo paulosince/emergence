@@ -1,0 +1,104 @@
+"""Transporte de snapshots, não motor nem autorização de rodada.
+Executar exclusivamente no GitHub Actions autorizado. Sem registrar URL/bytes.
+Manifesto JSON contém hashes hex e identidade, sem credenciais.
+"""
+import argparse, gzip, hashlib, json, os, pathlib, tempfile, uuid
+import psycopg
+from psycopg import sql
+
+CHUNK = 4 * 1024 * 1024
+MAX_RAW = 1024 * 1024 * 1024
+
+def identity(path):
+    m = json.loads(path.read_text())
+    def hb(k, n):
+        x = bytes.fromhex(m[k])
+        if len(x) != n or not any(x): raise ValueError("identidade inválida: " + k)
+        return x
+    seq = int(m["trecho"])
+    if seq < 0: raise ValueError("trecho inválido")
+    prev = None if seq == 0 else hb("anterior", 32)
+    if not seq and m.get("anterior"): raise ValueError("anterior no trecho zero")
+    return (uuid.UUID(m["rodada"]), seq, hb("versao",20), hb("configuracao",32), hb("estimulo",32), prev)
+
+def conn():
+    return psycopg.connect(os.environ["EMERGENCE_CHECKPOINT_DATABASE_URL"], sslmode="require")
+
+def hash_file(p):
+    h=hashlib.sha256(); n=0
+    with p.open("rb") as f:
+        while data := f.read(CHUNK):
+            n += len(data); h.update(data)
+    return h.digest(),n
+
+def save(meta, path, cap):
+    rodada,seq,versao,cfg,stim,prev=identity(meta)
+    raw_sha,raw_n=hash_file(path)
+    if not 0<raw_n<=MAX_RAW: raise ValueError("limite operacional: snapshot original")
+    with tempfile.TemporaryDirectory() as d:
+        z=pathlib.Path(d)/"checkpoint.gz"
+        with path.open("rb") as f,z.open("wb") as out,gzip.GzipFile(fileobj=out,mode="wb",filename="",mtime=0) as g:
+            while data := f.read(CHUNK): g.write(data)
+        sha,size=hash_file(z); chunks=(size+CHUNK-1)//CHUNK
+        with conn() as c,c.cursor() as q:
+            # Um lock compartilhado por todos os writers do schema evita corrida no orçamento.
+            q.execute("SELECT pg_advisory_xact_lock(hashtext('emergence_checkpoint_storage'))")
+            q.execute("SELECT sha256, raw_sha256, versao, configuracao, estimulo, anterior FROM emergence_checkpoint.manifesto WHERE rodada=%s AND trecho=%s",(rodada,seq))
+            old=q.fetchone()
+            if old:
+                if old != (sha,raw_sha,versao,cfg,stim,prev): raise ValueError("trecho já existe com estado diferente")
+                print("Checkpoint já persistido com o mesmo hash; sem duplicar."); return
+            if seq:
+                q.execute("""SELECT m.sha256,m.versao,m.configuracao,m.estimulo,a.aprovada
+                    FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256)
+                    WHERE m.rodada=%s AND m.trecho=%s""",(rodada,seq-1))
+                if q.fetchone()!=(prev,versao,cfg,stim,True): raise ValueError("anterior não auditado ou identidade divergente")
+            q.execute("SELECT coalesce(sum(bytes_comprimidos),0) FROM emergence_checkpoint.manifesto")
+            if int(q.fetchone()[0])+size>cap: raise ValueError("limite operacional de armazenamento; nenhum byte persistido")
+            q.execute("""INSERT INTO emergence_checkpoint.manifesto(rodada,trecho,versao,configuracao,estimulo,anterior,sha256,raw_sha256,bytes_comprimidos,bytes_originais,blocos)
+              VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(rodada,seq,versao,cfg,stim,prev,sha,raw_sha,size,raw_n,chunks))
+            with z.open("rb") as f:
+                for i in range(chunks):
+                    data=f.read(CHUNK)
+                    q.execute("INSERT INTO emergence_checkpoint.bloco(rodada,trecho,ordinal,conteudo,sha256) VALUES(%s,%s,%s,%s,%s)",(rodada,seq,i,data,hashlib.sha256(data).digest()))
+                if f.read(1): raise ValueError("quantidade de blocos inconsistente")
+        print(f"Checkpoint imutável persistido: {size} bytes comprimidos, {raw_n} originais, SHA256 {sha.hex()}. Aguardar auditoria.")
+
+def restore(meta, output):
+    rodada,seq,versao,cfg,stim,prev=identity(meta)
+    if output.exists(): raise FileExistsError("não sobrescrever checkpoint local")
+    with tempfile.TemporaryDirectory(dir=output.parent) as td:
+        z=pathlib.Path(td)/"z"; raw=pathlib.Path(td)/"raw"
+        with conn() as c,c.cursor() as q:
+            q.execute("""SELECT m.versao,m.configuracao,m.estimulo,m.anterior,m.sha256,m.raw_sha256,m.bytes_comprimidos,m.bytes_originais,m.blocos,a.aprovada
+                FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256)
+                WHERE m.rodada=%s AND m.trecho=%s""",(rodada,seq))
+            row=q.fetchone()
+            if not row or row[:4]!=(versao,cfg,stim,prev) or row[9] is not True: raise ValueError("checkpoint não auditado ou identidade divergente")
+            sha,rawsha,size,raw_n,chunks=row[4:9]
+            if not 0<raw_n<=MAX_RAW: raise ValueError("snapshot original fora do limite")
+            with z.open("wb") as f:
+                for i in range(chunks):
+                    q.execute("SELECT conteudo,sha256 FROM emergence_checkpoint.bloco WHERE rodada=%s AND trecho=%s AND ordinal=%s",(rodada,seq,i))
+                    x=q.fetchone()
+                    if not x or hashlib.sha256(x[0]).digest()!=x[1]: raise ValueError("bloco ausente ou inválido")
+                    f.write(x[0])
+            if hash_file(z)!=(sha,size): raise ValueError("SHA ou tamanho comprimido divergente")
+            with gzip.open(z,"rb") as f,raw.open("wb") as out:
+                total=0
+                while data:=f.read(CHUNK):
+                    total+=len(data)
+                    if total>raw_n: raise ValueError("expansão além do manifesto")
+                    out.write(data)
+            if hash_file(raw)!=(rawsha,raw_n): raise ValueError("SHA ou tamanho original divergente")
+            os.link(raw,output)  # publicação atômica, sem sobrescrever arquivo existente
+        print(f"Checkpoint auditado restaurado: SHA256 {sha.hex()}.")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("acao",choices=["salvar","retomar"]);p.add_argument("manifesto",type=pathlib.Path);p.add_argument("arquivo",type=pathlib.Path)
+    p.add_argument("--limite-bytes",type=int,default=256*1024*1024)
+    a=p.parse_args()
+    if a.acao=="salvar":
+        if a.limite_bytes<1: raise ValueError("limite inválido")
+        save(a.manifesto,a.arquivo,a.limite_bytes)
+    else: restore(a.manifesto,a.arquivo)
