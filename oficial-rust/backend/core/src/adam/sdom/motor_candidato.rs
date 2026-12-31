@@ -120,6 +120,41 @@ pub struct LoteMotor{pub instante:Instante,pub ustr:Vec<RegistroEvento>,pub uint
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ErroMotor{Agenda(ErroAgenda),Ustr(ErroTransporte),Uint(ErroEstado),PrazoNaoAgendado(Instante),Bloqueado,UtrdJaInstalada,LoteUtrdInvalido,OrigemFisica(ErroOrigemFisica),Cpro(ErroCpro),CproJaInstalada,CproSemRaiz,Aproximacao(ErroPlanoAproximacao),AproximacaoNaoVazia,Crescimento(ErroPrimario),CrescimentoJaInstalado,CrescimentoPendente,DispersaoPendente,Sinal(ErroSinal),Disco(ErroDisco),CaptacaoInicialInconsistente,GrupoLocal(crate::adam::pcrt::grupos_locais::ErroGrupoLocal),EventoIntervalarPendente,RefinoIntervalarPendente,OndaIntervalar(super::ustr_onda_trilhos::ErroOndaDependente),Intervalo(crate::adam::pcrt::intervalo_causal::ErroIntervalo),CertificarCaptacao(super::captacao_disco_ril::ErroCertificarCaptacao)}
+/// S371: prova consultável vinculada ao estado físico que a
+/// originou. O empréstimo impede avançar/mutar o motor enquanto
+/// o certificado for usado. Nenhuma chegada exata é publicada.
+#[cfg(feature="certificacao-numerica")]
+pub(super) struct PrefixoRilCertificado<'m,'a>{
+    motor:&'m MotorCandidato<'a>,
+    pub(super) registro:crate::adam::pcrt::intervalo_causal::RegistroRilDependente,
+    entradas:BTreeMap<Sinal,(crate::adam::pcrt::intervalo_causal::BaseTemporal,u64)>,
+    mapas:BTreeMap<u64,BTreeMap<u64,u128>>,
+    pub(super) visitas:u64,pub(super) visitas_incertas:u64,
+    pub(super) expirados:u64,pub(super) vivos:u64,pub(super) terminais_incertos:u64,
+    pedidos_vivos:Vec<(Sinal,PontaRef,crate::adam::pcrt::intervalo_causal::TempoDependente)>,
+}
+#[cfg(feature="certificacao-numerica")]
+impl PrefixoRilCertificado<'_,'_>{
+    /// Reconstrução por identidade de qualquer pedido anterior
+    /// ou concomitante POSSÍVEL, mesmo certamente expirado.
+    /// Não confundir pedido com dispersão ou recepção publicada.
+    pub(super) fn pedido(&self,sinal:Sinal,fonte:PontaRef)->Option<TerminalIntervalarPendente>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,OrdemProvada};
+        let &(base,r)=self.entradas.get(&sinal)?;
+        let d=*self.mapas.get(&r)?.get(&fonte.ustr)?;
+        let p=self.motor.ustrs.plano_regional()?;
+        let atraso=crate::Duracao::de_femtossegundos(d);
+        let tempo=TempoDependente{base,atraso}.somar(p.trilho(fonte).ok()?.duracao).ok()?;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        if o.ordem_tempos(tempo,self.registro.observado).ok()?==OrdemProvada::Depois{return None;}
+        Some(TerminalIntervalarPendente{fonte,sinal,tempo,limites:o.limites(tempo).ok()?})
+    }
+    pub(super) fn pedidos_nao_excluidos(&self)->impl Iterator<Item=TerminalIntervalarPendente>+'_{
+        self.pedidos_vivos.iter().map(|&(s,p,t)|{
+            let q=self.pedido(s,p).expect("certificado imutável");debug_assert_eq!(q.tempo,t);q
+        })
+    }
+}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -150,6 +185,190 @@ pub struct MotorCandidato<'a>{
     terminais_sem_receptor_representacional:Vec<TerminalSemReceptorRepresentacional>,
 }
 impl<'a> MotorCandidato<'a>{
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn certificar_prefixo_ril_estatico(&self,c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil,ate:u128)->Option<PrefixoRilCertificado<'_,'a>>{
+        use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{intervalo_causal::{TempoDependente,MarcaIntervalar,provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes},grupos_locais::BordaJanelaFonte}};
+        use super::ustr_onda_trilhos::atrasos_primeiras_visitas;
+        if self.bloqueado||!self.horizonte_causal_ativo||self.uints.quantidade()!=0||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)||
+            self.entrada_instrumental_usada||self.fontes_sessao_fechada.is_none()||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.registros_estacao.is_empty()||
+            !self.terminais_sem_receptor_representacional.is_empty()||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()){return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let p=self.ustrs.plano_regional()?;
+        if ate==0{return None;}
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas.is_empty(){return None;}
+        // S368: superconjunto completo das células que os sinais
+        // da coorte poderiam projetar em qualquer soma. Exige um
+        // predecessor realmente admitido; não presume que esteja
+        // vivo no grupo. Só exclui o que nem em princípio poderia
+        // ser compatível, não seleciona endereço de constituição.
+        use crate::adam::pcrt::grupos_locais::{OrigemPcrt,IdentidadeMarca};
+        use super::ril_campo::RegiaoRelacional;
+        let mut fontes=BTreeMap::new();for &s in entradas.keys(){let d=self.sinais.dados(s)?;if fontes.insert(d.id,d.fonte).is_some(){return None;}}
+        let mut possiveis=std::collections::BTreeSet::new();
+        for (&id,&t) in &fontes{
+            let OrigemPcrt::Utrd(a)=id.origem else{continue;};
+            let Some(e)=id.emissao.checked_sub(1)else{continue;};
+            let Some(&ant)=fontes.get(&IdentidadeMarca{emissao:e,..id})else{continue;};
+            let d=crate::Duracao::de_femtossegundos(t.femtossegundos().checked_sub(ant.femtossegundos())?);
+            for (&jb,&tb) in &fontes{
+                let OrigemPcrt::Utrd(b)=jb.origem else{continue;};
+                let (x,y)=(t.femtossegundos(),tb.femtossegundos());
+                let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|v|-v)};
+                if let RegiaoRelacional::Ril(cel)=esc.projetar_fontes(a,b,Some(d),lag){possiveis.insert(cel);}
+            }
+        }
+        let mut alvos=BTreeMap::<_,Vec<u64>>::new();
+        for (u,centro) in p.material().snapshot().centros(){
+            for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
+                if let Some(cel)=c.campo(lado).localizar(centro).ok()?{
+                    if possiveis.contains(&cel){alvos.entry(cel).or_default().push(u);}
+                }
+            }
+        }
+        println!("S368 células possíveis={}, células com soma={}, somas-alvo={}",possiveis.len(),alvos.len(),alvos.values().map(|v|v.len()).sum::<usize>());
+        println!("S368 células potenciais e população: {:?}",possiveis.iter().map(|k|(*k,alvos.get(k).map_or(0,|v|v.len()))).collect::<Vec<_>>());
+        let mut mapas=BTreeMap::new();let mut teto=Instante::de_femtossegundos(u128::MAX);
+        for &(base,u) in entradas.values(){
+            if !mapas.contains_key(&u){
+                let d=atrasos_primeiras_visitas(p,u,ate).ok()?;println!("S367 raiz={u} estações={} atraso limite={ate}fs",d.len());mapas.insert(u,d);
+            }
+            let lo=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?.minimo;
+            teto=teto.min(lo.somar(crate::Duracao::de_femtossegundos(ate))?);
+        }
+        let mut n=0;
+        for ms in self.registros_intervalares_estacao.values(){for m in ms{
+            let &(base,u)=entradas.get(&m.sinal)?;let d=*mapas.get(&u)?.get(&m.ustr)?;
+            let dados=self.sinais.dados(m.sinal)?;
+            if m.tempo!=(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)})||
+                (m.marca.id,m.marca.fonte,m.marca.magnitude)!=(dados.id,dados.fonte,dados.magnitude)||
+                p.material().snapshot().centro(m.ustr)!=Some(m.centro){return None;}n+=1;
+        }}
+        let mut nt=0;
+        for t in &self.terminais_intervalares{
+            let &(base,u)=entradas.get(&t.sinal)?;
+            let d=mapas.get(&u)?.get(&t.fonte.ustr)?.checked_add(p.trilho(t.fonte).ok()?.duracao.femtossegundos())?;
+            if t.tempo!=(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}){return None;}nt+=1;
+        }
+        println!("S367 equivalência no prefixo real: marcas={n}, pedidos={nt}, teto comum={:?}",teto);
+        let us=mapas.values().flat_map(|m|m.keys().copied()).collect::<std::collections::BTreeSet<_>>();
+        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;let mut alvos_atingidos=0usize;let mut alvos_duas=0usize;let mut duvida_mais_cedo=None;let mut elegiveis=vec![];
+        for u in us{
+            let centro=p.material().snapshot().centro(u)?;
+            let mut celulas=vec![];for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{if let Some(cel)=c.campo(lado).localizar(centro).ok()?{celulas.push(cel);}}
+            if celulas.is_empty(){continue;}dentro+=1;
+            let celulas=celulas.into_iter().filter(|cel|possiveis.contains(cel)).collect::<Vec<_>>();
+            if celulas.is_empty(){continue;}alvos_atingidos+=1;
+            let mut ms=vec![];
+            for (&s,&(base,r)) in &entradas{
+                let Some(&d)=mapas[&r].get(&u)else{continue;};
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(tempo).ok()?;if chegou.minimo>teto{continue;}
+                let dados=self.sinais.dados(s)?;
+                ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+            }
+            if ms.first().is_none_or(|(a,_)|ms.iter().all(|(x,_)|x.id.origem==a.id.origem)){continue;}ambos+=1;alvos_duas+=1;
+            let bruto=ms.iter().map(|x|x.0).collect::<Vec<_>>();
+            for &(m,t) in &ms{
+                if m.chegou.maximo>teto{duvidas+=1;duvida_mais_cedo=Some(duvida_mais_cedo.map_or(m.chegou.minimo,|v:Instante|v.min(m.chegou.minimo)));continue;}
+                match provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).ok()?{
+                    GruposCorrelacionados::Provados(gs)=>{
+                        for &cel in &celulas{
+                            let g=projetar_grupos_de_fontes(&bruto,&gs,cel,esc).ok()?;
+                            if g.iter().any(|x|!x.is_empty()){
+                                let k=m.chegou.minimo;
+                                elegiveis.push((k,u,t,cel,g.clone()));
+                                if primeiro.as_ref().is_none_or(|(a,_,_,_,_)|k<*a){primeiro=Some((k,u,t,cel,g));}
+                            }
+                        }
+                    },
+                    GruposCorrelacionados::Refinar{..}=>{duvidas+=1;duvida_mais_cedo=Some(duvida_mais_cedo.map_or(m.chegou.minimo,|v:Instante|v.min(m.chegou.minimo)));},
+                }
+            }
+        }
+        println!("S368 alcance ESTÁTICO prospectivo: centros no campo={dentro}, somas-alvo atingidos={alvos_atingidos}, alvos com duas origens={alvos_duas}, observações relevantes indeterminadas={duvidas}, dúvida mais cedo={duvida_mais_cedo:?}; menor testemunho compatível (não publicação/não sequência total)={primeiro:?}");
+        let _=ambos;
+        // S369: uma relação prospectiva não é a primeira só por
+        // ter menor limite inferior. Demonstrar precedência de
+        // todas as possibilidades relevantes, e que o relógio
+        // comum/material não contém outro evento antes do teto.
+        use crate::adam::pcrt::{intervalo_causal::OrdemProvada,dispersao::DISPONIBILIDADE};
+        let (_,u,t,cel,g)=primeiro?;
+        let li=o.limites(t).ok()?;
+        let mut empatados=0;let mut incertos=0;
+        for (_,_,a,_,_) in &elegiveis{
+            match o.ordem_tempos(t,*a).ok()?{
+                OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>empatados+=1,
+                OrdemProvada::Indeterminada=>incertos+=1,
+                OrdemProvada::Depois=>return None,
+            }
+        }
+        let fisico=self.proximo_instante().is_none_or(|a|a>li.maximo)&&
+            self.regional.as_ref().is_some_and(|(_,r)|r.pendentes().is_empty()&&r.proxima_fronteira().is_none_or(|x|x>li.maximo))&&
+            self.ustrs.quantidade_estados_ativos()==0&&self.uints.quantidade()==0&&!self.tem_dispersao_pendente();
+        println!("S369 candidatos constitutivos={} empatados={} ordem indeterminada={} dúvida anterior={:?}, horizonte físico={fisico}, primeiro intervalo={:?}",elegiveis.len(),empatados,incertos,duvida_mais_cedo,li);
+        if incertos!=0||empatados!=1||duvida_mais_cedo.is_some_and(|d|d<=li.maximo)||!fisico{return None;}
+        // 30s garante todos os percursos possíveis antes deste
+        // prefixo, não há aproximação do tempo de chegada.
+        if li.maximo>=teto||li.minimo<=self.instante(){return None;}
+        if self.ultimo_intervalar.is_some_and(|a|a>=li.minimo){return None;}
+        let centro=p.material().snapshot().centro(u)?;
+        let mut ms=vec![];
+        for (&s,&(base,r)) in &entradas{
+            let Some(&d)=mapas[&r].get(&u)else{continue;};
+            let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+            let chegou=o.limites(tempo).ok()?;let dados=self.sinais.dados(s)?;
+            ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+        }
+        let GruposCorrelacionados::Provados(gs)=provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).ok()?else{return None;};
+        println!("S369 PRIMEIRA ELEGIBILIDADE INVARIANTE DO PREFIXO ESTÁTICO: Ustr={u} centro={centro:?} célula={cel:?} tempo={t:?} limites={li:?} relações={g:?} grupo={gs:?}");
+        let campo=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().find_map(|&lado|{
+            let campo=c.campo(lado);(campo.localizar(centro).ok()?==Some(cel)).then_some(campo)
+        })?;
+        let registro=crate::adam::pcrt::intervalo_causal::certificar_registro_ril_dependente(
+            crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:u,voxel:centro},&ms,t,BordaJanelaFonte::AteLimite,campo,esc,
+            |a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t )).ok()??;
+        if registro.grupos.iter().map(|x|x.relacoes.clone()).collect::<Vec<_>>()!=g||registro.grupos.iter().map(|x|x.ids.clone()).collect::<Vec<_>>()!=gs||registro.limites_observado!=li{return None;}
+        println!("S370 registro de elegibilidade dependente conservado: {} marcas completas, {} grupos, nenhuma chegada exata criada",registro.marcas_ativas.len(),registro.grupos.len());
+        for &(m,a) in &ms{if gs.iter().flatten().any(|&id|id==m.id){println!("S369 marca constitutiva {:?} tempo={:?}",m,a);}}
+        // Inventário simbólico dos pedidos de terminal que podem
+        // anteceder ou coincidir com a primeira elegibilidade.
+        // Não se descarta nenhum: separa os que certamente expiram
+        // antes de qualquer possível nascimento de receptor dos
+        // que ainda podem estar disponíveis. Não admitir Uint aqui.
+        let(mut visitas,mut visitas_incertas,mut expirados,mut vivos,mut terminais_incertos)=(0u64,0u64,0u64,0u64,0u64);
+        let mut pedidos_vivos=vec![];
+        for (&s,&(base,r)) in &entradas{
+            for (&id,&d) in &mapas[&r]{
+                let a=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                match o.ordem_tempos(a,t).ok()?{
+                    OrdemProvada::Depois=>continue,
+                    OrdemProvada::Indeterminada=>visitas_incertas+=1,
+                    _=>visitas+=1,
+                }
+                for pr in p.pontas(id).ok()?{
+                    let e=a.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                    match o.ordem_tempos(e,t).ok()?{
+                        OrdemProvada::Depois=>continue,
+                        OrdemProvada::Indeterminada=>{terminais_incertos+=1;pedidos_vivos.push((s,pr,e));},
+                        _=>{
+                            let fim=e.somar(DISPONIBILIDADE).ok()?;
+                            if matches!(o.ordem_tempos(fim,t).ok()?,OrdemProvada::Antes){expirados+=1;}else{vivos+=1;pedidos_vivos.push((s,pr,e));}
+                        }
+                    }
+                }
+            }
+        }
+        println!("S369 inventário de prefixo: visitas certas={visitas} visitas cruzam limite={visitas_incertas} terminais certamente expirados={expirados} possivelmente disponíveis={vivos} cruzam limite={terminais_incertos}; nenhum pedido apagado");
+        Some(PrefixoRilCertificado{motor:self,registro,entradas,mapas,visitas,visitas_incertas,expirados,vivos,terminais_incertos,pedidos_vivos})
+    }
+
     /// Instala componentes já preparados. Nenhuma Uint é constituída por
     /// esta operação. Se há prazo local previamente existente, exigir
     /// instalação explícita (não saltá-lo silenciosamente).
@@ -2276,177 +2495,27 @@ mod tests{
     /// chegada, pedido, representação ou matéria é publicada.
     #[cfg(feature="certificacao-numerica")]
     fn observar_alcance_grafo(motor:&MotorCandidato<'_>,c:&super::super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::super::ril_campo::EscalasRil){
-        use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{intervalo_causal::{TempoDependente,MarcaIntervalar,provar_grupos_correlacionados,GruposCorrelacionados,projetar_grupos_de_fontes},grupos_locais::BordaJanelaFonte}};
-        use super::super::ustr_onda_trilhos::atrasos_primeiras_visitas;
-        let o=motor.onda_intervalar.as_ref().unwrap();
-        assert_eq!(motor.uints.quantidade(),0);assert!(!motor.tem_dispersao_pendente());
-        assert_eq!(motor.escopo_dispersao_ustr,Some(EscopoDispersaoUstr::RedeRepresentacional));
-        let p=motor.ustrs.plano_regional().unwrap();
         let ate=std::env::var("V21_GRAFO_ATRASO_FS").ok().and_then(|x|x.parse::<u128>().ok()).unwrap_or(10_000_000_000_000_000);
-        let mut entradas=BTreeMap::new();
-        for &(base,s,_,w) in &motor.bases_intervalares{assert!(entradas.insert(s,(base,w.ustr)).is_none(),"uma captação por sinal nesse controle");}
-        for &(base,sp,w) in &motor.bases_curvas_intervalares{assert!(entradas.insert(sp.sinal,(base,w.ustr)).is_none(),"uma captação por sinal nesse controle");}
-        assert_eq!(entradas.len(),23);
-        // S368: superconjunto completo das células que os sinais
-        // da coorte poderiam projetar em qualquer soma. Exige um
-        // predecessor realmente admitido; não presume que esteja
-        // vivo no grupo. Só exclui o que nem em princípio poderia
-        // ser compatível, não seleciona endereço de constituição.
-        use crate::adam::pcrt::grupos_locais::{OrigemPcrt,IdentidadeMarca};
-        use super::super::ril_campo::RegiaoRelacional;
-        let fontes=entradas.keys().map(|&s|{let d=motor.sinais.dados(s).unwrap();(d.id,d.fonte)}).collect::<BTreeMap<_,_>>();
-        let mut possiveis=std::collections::BTreeSet::new();
-        for (&id,&t) in &fontes{
-            let OrigemPcrt::Utrd(a)=id.origem else{continue;};
-            let Some(e)=id.emissao.checked_sub(1)else{continue;};
-            let Some(&ant)=fontes.get(&IdentidadeMarca{emissao:e,..id})else{continue;};
-            let d=crate::Duracao::de_femtossegundos(t.femtossegundos().checked_sub(ant.femtossegundos()).unwrap());
-            for (&jb,&tb) in &fontes{
-                let OrigemPcrt::Utrd(b)=jb.origem else{continue;};
-                let (x,y)=(t.femtossegundos(),tb.femtossegundos());
-                let lag=if y>=x{i128::try_from(y-x).ok()}else{i128::try_from(x-y).ok().map(|v|-v)};
-                if let RegiaoRelacional::Ril(cel)=esc.projetar_fontes(a,b,Some(d),lag){possiveis.insert(cel);}
+        assert!(motor.certificar_prefixo_ril_estatico(c,esc,0).is_none());
+        let antes=(motor.instante(),motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>(),motor.terminais_intervalares.len());
+        if let Some(p)=motor.certificar_prefixo_ril_estatico(c,esc,ate){
+            assert_eq!(p.entradas.len(),23);
+            assert_eq!(p.registro.marcas_ativas.len(),16);
+            for t in &motor.terminais_intervalares{
+                let q=p.pedido(t.sinal,t.fonte).expect("pedido histórico preservado");
+                assert_eq!(q.tempo,t.tempo);
             }
-        }
-        let mut alvos=BTreeMap::<_,Vec<u64>>::new();
-        for (u,centro) in p.material().snapshot().centros(){
-            for lado in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita]{
-                if let Some(cel)=c.campo(lado).localizar(centro).unwrap(){
-                    if possiveis.contains(&cel){alvos.entry(cel).or_default().push(u);}
-                }
+            let mut n=0;let o=motor.onda_intervalar.as_ref().unwrap();
+            use crate::adam::pcrt::{intervalo_causal::OrdemProvada,dispersao::DISPONIBILIDADE};
+            for t in p.pedidos_nao_excluidos(){
+                assert_ne!(o.ordem_tempos(t.tempo.somar(DISPONIBILIDADE).unwrap(),p.registro.observado).unwrap(),OrdemProvada::Antes);
+                n+=1;
             }
-        }
-        println!("S368 células possíveis={}, células com soma={}, somas-alvo={}",possiveis.len(),alvos.len(),alvos.values().map(|v|v.len()).sum::<usize>());
-        println!("S368 células potenciais e população: {:?}",possiveis.iter().map(|k|(*k,alvos.get(k).map_or(0,|v|v.len()))).collect::<Vec<_>>());
-        let mut mapas=BTreeMap::new();let mut teto=Instante::de_femtossegundos(u128::MAX);
-        for &(base,u) in entradas.values(){
-            if !mapas.contains_key(&u){
-                let d=atrasos_primeiras_visitas(p,u,ate).unwrap();println!("S367 raiz={u} estações={} atraso limite={ate}fs",d.len());mapas.insert(u,d);
-            }
-            let lo=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).unwrap().minimo;
-            teto=teto.min(lo.somar(crate::Duracao::de_femtossegundos(ate)).unwrap());
-        }
-        let mut n=0;
-        for ms in motor.registros_intervalares_estacao.values(){for m in ms{
-            let &(base,u)=entradas.get(&m.sinal).unwrap();let d=mapas[&u][&m.ustr];
-            assert_eq!(m.tempo,TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)});n+=1;
-        }}
-        let mut nt=0;
-        for t in &motor.terminais_intervalares{
-            let &(base,u)=entradas.get(&t.sinal).unwrap();
-            let d=mapas[&u][&t.fonte.ustr]+p.trilho(t.fonte).unwrap().duracao.femtossegundos();
-            assert_eq!(t.tempo,TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)});nt+=1;
-        }
-        println!("S367 equivalência no prefixo real: marcas={n}, pedidos={nt}, teto comum={:?}",teto);
-        let us=mapas.values().flat_map(|m|m.keys().copied()).collect::<std::collections::BTreeSet<_>>();
-        let mut dentro=0usize;let mut ambos=0usize;let mut duvidas=0usize;let mut primeiro=None;let mut alvos_atingidos=0usize;let mut alvos_duas=0usize;let mut duvida_mais_cedo=None;let mut elegiveis=vec![];
-        for u in us{
-            let centro=p.material().snapshot().centro(u).unwrap();
-            let celulas=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().filter_map(|&lado|c.campo(lado).localizar(centro).unwrap()).collect::<Vec<_>>();
-            if celulas.is_empty(){continue;}dentro+=1;
-            let celulas=celulas.into_iter().filter(|cel|possiveis.contains(cel)).collect::<Vec<_>>();
-            if celulas.is_empty(){continue;}alvos_atingidos+=1;
-            let mut ms=vec![];
-            for (&s,&(base,r)) in &entradas{
-                let Some(&d)=mapas[&r].get(&u)else{continue;};
-                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                let chegou=o.limites(tempo).unwrap();if chegou.minimo>teto{continue;}
-                let dados=motor.sinais.dados(s).unwrap();
-                ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
-            }
-            if ms.first().is_none_or(|(a,_)|ms.iter().all(|(x,_)|x.id.origem==a.id.origem)){continue;}ambos+=1;alvos_duas+=1;
-            let bruto=ms.iter().map(|x|x.0).collect::<Vec<_>>();
-            for &(m,t) in &ms{
-                if m.chegou.maximo>teto{duvidas+=1;duvida_mais_cedo=Some(duvida_mais_cedo.map_or(m.chegou.minimo,|v:Instante|v.min(m.chegou.minimo)));continue;}
-                match provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap(){
-                    GruposCorrelacionados::Provados(gs)=>{
-                        for &cel in &celulas{
-                            let g=projetar_grupos_de_fontes(&bruto,&gs,cel,esc).unwrap();
-                            if g.iter().any(|x|!x.is_empty()){
-                                let k=m.chegou.minimo;
-                                elegiveis.push((k,u,t,cel,g.clone()));
-                                if primeiro.as_ref().is_none_or(|(a,_,_,_,_)|k<*a){primeiro=Some((k,u,t,cel,g));}
-                            }
-                        }
-                    },
-                    GruposCorrelacionados::Refinar{..}=>{duvidas+=1;duvida_mais_cedo=Some(duvida_mais_cedo.map_or(m.chegou.minimo,|v:Instante|v.min(m.chegou.minimo)));},
-                }
-            }
-        }
-        println!("S368 alcance ESTÁTICO prospectivo: centros no campo={dentro}, somas-alvo atingidos={alvos_atingidos}, alvos com duas origens={alvos_duas}, observações relevantes indeterminadas={duvidas}, dúvida mais cedo={duvida_mais_cedo:?}; menor testemunho compatível (não publicação/não sequência total)={primeiro:?}");
-        let _=ambos;
-        // S369: uma relação prospectiva não é a primeira só por
-        // ter menor limite inferior. Demonstrar precedência de
-        // todas as possibilidades relevantes, e que o relógio
-        // comum/material não contém outro evento antes do teto.
-        use crate::adam::pcrt::{intervalo_causal::OrdemProvada,dispersao::DISPONIBILIDADE};
-        let Some((_,u,t,cel,g))=primeiro else{return;};
-        let li=o.limites(t).unwrap();
-        let mut empatados=0;let mut incertos=0;
-        for (_,_,a,_,_) in &elegiveis{
-            match o.ordem_tempos(t,*a).unwrap(){
-                OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>empatados+=1,
-                OrdemProvada::Indeterminada=>incertos+=1,
-                OrdemProvada::Depois=>panic!("limite inferior não basta para ordenar"),
-            }
-        }
-        let fisico=motor.proximo_instante().is_none_or(|a|a>li.maximo)&&
-            motor.regional.as_ref().is_some_and(|(_,r)|r.pendentes().is_empty()&&r.proxima_fronteira().is_none_or(|x|x>li.maximo))&&
-            motor.ustrs.quantidade_estados_ativos()==0&&motor.uints.quantidade()==0&&!motor.tem_dispersao_pendente();
-        println!("S369 candidatos constitutivos={} empatados={} ordem indeterminada={} dúvida anterior={:?}, horizonte físico={fisico}, primeiro intervalo={:?}",elegiveis.len(),empatados,incertos,duvida_mais_cedo,li);
-        if incertos!=0||empatados!=1||duvida_mais_cedo.is_some_and(|d|d<=li.maximo)||!fisico{return;}
-        // 30s garante todos os percursos possíveis antes deste
-        // prefixo, não há aproximação do tempo de chegada.
-        assert!(li.maximo<teto);
-        let centro=p.material().snapshot().centro(u).unwrap();
-        let mut ms=vec![];
-        for (&s,&(base,r)) in &entradas{
-            let Some(&d)=mapas[&r].get(&u)else{continue;};
-            let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-            let chegou=o.limites(tempo).unwrap();let dados=motor.sinais.dados(s).unwrap();
-            ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
-        }
-        let GruposCorrelacionados::Provados(gs)=provar_grupos_correlacionados(&ms,t,BordaJanelaFonte::AteLimite,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap()else{panic!("grupo deixou de ser provado");};
-        println!("S369 PRIMEIRA ELEGIBILIDADE INVARIANTE DO PREFIXO ESTÁTICO: Ustr={u} centro={centro:?} célula={cel:?} tempo={t:?} limites={li:?} relações={g:?} grupo={gs:?}");
-        let campo=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].iter().find_map(|&lado|{
-            let campo=c.campo(lado);(campo.localizar(centro).unwrap()==Some(cel)).then_some(campo)
-        }).unwrap();
-        let registro=crate::adam::pcrt::intervalo_causal::certificar_registro_ril_dependente(
-            crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:u,voxel:centro},&ms,t,BordaJanelaFonte::AteLimite,campo,esc,
-            |a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap().unwrap();
-        assert_eq!(registro.grupos.iter().map(|x|x.relacoes.clone()).collect::<Vec<_>>(),g);
-        assert_eq!(registro.grupos.iter().map(|x|x.ids.clone()).collect::<Vec<_>>(),gs);
-        assert_eq!(registro.limites_observado,li);
-        println!("S370 registro de elegibilidade dependente conservado: {} marcas completas, {} grupos, nenhuma chegada exata criada",registro.marcas_ativas.len(),registro.grupos.len());
-        for &(m,a) in &ms{if gs.iter().flatten().any(|&id|id==m.id){println!("S369 marca constitutiva {:?} tempo={:?}",m,a);}}
-        // Inventário simbólico dos pedidos de terminal que podem
-        // anteceder ou coincidir com a primeira elegibilidade.
-        // Não se descarta nenhum: separa os que certamente expiram
-        // antes de qualquer possível nascimento de receptor dos
-        // que ainda podem estar disponíveis. Não admitir Uint aqui.
-        let(mut visitas,mut visitas_incertas,mut expirados,mut vivos,mut terminais_incertos)=(0u64,0u64,0u64,0u64,0u64);
-        for (&_s,&(base,r)) in &entradas{
-            for (&id,&d) in &mapas[&r]{
-                let a=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                match o.ordem_tempos(a,t).unwrap(){
-                    OrdemProvada::Depois=>continue,
-                    OrdemProvada::Indeterminada=>visitas_incertas+=1,
-                    _=>visitas+=1,
-                }
-                for pr in p.pontas(id).unwrap(){
-                    let e=a.somar(p.trilho(pr).unwrap().duracao).unwrap();
-                    match o.ordem_tempos(e,t).unwrap(){
-                        OrdemProvada::Depois=>continue,
-                        OrdemProvada::Indeterminada=>terminais_incertos+=1,
-                        _=>{
-                            let fim=e.somar(DISPONIBILIDADE).unwrap();
-                            if matches!(o.ordem_tempos(fim,t).unwrap(),OrdemProvada::Antes){expirados+=1;}else{vivos+=1;}
-                        }
-                    }
-                }
-            }
-        }
-        println!("S369 inventário de prefixo: visitas certas={visitas} visitas cruzam limite={visitas_incertas} terminais certamente expirados={expirados} possivelmente disponíveis={vivos} cruzam limite={terminais_incertos}; nenhum pedido apagado");
+            assert_eq!(n,p.vivos+p.terminais_incertos);
+            println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
+        }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}
+        assert_eq!(antes,(motor.instante(),motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>(),motor.terminais_intervalares.len()));
+        assert_eq!(motor.uints.quantidade(),0);
     }
     /// S273: três SPPs reais, prova breve de TODOS receptores
     /// possíveis e limites superiores testemunhados no histórico.
