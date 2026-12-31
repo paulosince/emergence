@@ -490,6 +490,45 @@ impl ColunaDiagonalCandidata{
     }
 }
 
+
+/// S453: candidata de reacomodação do broto diagonal já
+/// formado em uma esfera livre de 1µm. NÃO considera a
+/// esfera pronta dentro da mãe: todas as colunas da filha
+/// estão no exterior durante esta fase. Bijeção por coluna;
+/// exige prova adicional de conectividade face a face e
+/// dinâmica antes de qualquer publicação.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct ColunaReformaCandidata{mae_lo:i64,mae_hi:i64,filha_lo:i64,filha_hi:i64,alvo_lo:i64,alvo_hi:i64}
+impl ColunaReformaCandidata{
+    pub(crate) fn centro_externo(rm:i64,rs:i64)->Option<i64>{
+        if rm<=rs||rs<=0||rm>RS as i64{return None;}
+        let d=u128::try_from(rm.checked_add(rs)?.checked_add(1)?).ok()?;
+        let q=d.checked_mul(d)?;
+        i64::try_from(crate::medidas::raiz_inteira_teto(q/2+u128::from(q%2!=0))).ok()
+    }
+    pub(crate) fn nova(rm:i64,rs:i64,d:i64,z:i64,progresso:i64)->Option<Self>{
+        if progresso<0{return None;}
+        let c=ColunaDiagonalCandidata::nova(rm,rs,d,z,i64::MAX)?;
+        let (a,b)=intervalo_coluna_diagonal(rs,d,z)?;
+        let centro=Self::centro_externo(rm,rs)?;
+        let (alvo_lo,alvo_hi)=(a+centro,b+centro);
+        // A esfera totalmente externa precisa ficar adiante
+        // da fronteira de TODAS as colunas da mãe.
+        if alvo_lo<=c.hi{return None;}
+        let inicio=c.hi+1;
+        let dist=alvo_lo-inicio;
+        let k=progresso.min(dist.abs())*dist.signum();
+        let filha_lo=inicio+k;
+        Some(Self{mae_lo:c.lo+c.k,mae_hi:c.hi,filha_lo,filha_hi:filha_lo+c.k-1,alvo_lo,alvo_hi})
+    }
+    pub(crate) fn propriedade(&self,t:i64)->PropriedadeSemente{
+        if (self.filha_lo..=self.filha_hi).contains(&t){PropriedadeSemente::Semente}
+        else if (self.mae_lo..=self.mae_hi).contains(&t){PropriedadeSemente::Materna}
+        else{PropriedadeSemente::Exterior}
+    }
+    pub(crate) fn esferica_coluna(&self)->bool{(self.filha_lo,self.filha_hi)==(self.alvo_lo,self.alvo_hi)}
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -523,6 +562,67 @@ mod tests{
 
 
 
+
+
+    #[test]
+    fn s453_reforma_externa_conserva_volume_e_investiga_contiguidade(){
+        use std::collections::{BTreeSet,VecDeque};
+        let conectado=|xs:&BTreeSet<(i64,i64,i64)>|{
+            let Some(&o)=xs.iter().next()else{return false;};
+            let mut vistos=BTreeSet::from([o]);let mut fila=VecDeque::from([o]);
+            while let Some((x,y,z))=fila.pop_front(){
+                for(a,b,c)in[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]{
+                    let p=(x+a,y+b,z+c);if xs.contains(&p)&&vistos.insert(p){fila.push_back(p);}
+                }
+            }
+            vistos.len()==xs.len()
+        };
+        let(mut revisados,mut desconectados,mut primeiro)=(0u64,0u64,None);
+        for rm in 3i64..=9{for rs in 1i64..rm{
+            let centro=ColunaReformaCandidata::centro_externo(rm,rs).unwrap();
+            let(mut original,mut esfera)=(0u64,0u64);
+            for x in -rm..=rm{for y in -rm..=rm{for z in -rm..=rm{
+                let q=x*x+y*y+z*z;original+=u64::from(q<=rm*rm);esfera+=u64::from(q<=rs*rs);
+            }}}
+            for k in 0..=2*rm+2{
+                let(mut mae,mut filha)=(BTreeSet::new(),BTreeSet::new());
+                let mut finalizada=true;
+                for d in -2*rm..=2*rm{for z in -rm..=rm{
+                    let c=ColunaReformaCandidata::nova(rm,rs,d,z,k);
+                    if let Some(c)=c{finalizada&=c.esferica_coluna();}
+                    for t in -rm-1..=centro+rm+1{
+                        let p=(t,t+d,z);
+                        let prop=c.map_or(if t*t+(t+d)*(t+d)+z*z<=rm*rm{PropriedadeSemente::Materna}else{PropriedadeSemente::Exterior},|c|c.propriedade(t));
+                        match prop{
+                            PropriedadeSemente::Materna=>{assert!(mae.insert(p));},
+                            PropriedadeSemente::Semente=>{assert!(filha.insert(p));},
+                            PropriedadeSemente::Exterior=>{}
+                        }
+                    }
+                }}
+                assert!(mae.is_disjoint(&filha));assert_eq!(mae.len() as u64+filha.len() as u64,original);assert_eq!(filha.len() as u64,esfera);
+                // Sem prometer conectividade pelo volume.
+                if !conectado(&filha)||!conectado(&mae){
+                    desconectados+=1;if primeiro.is_none(){primeiro=Some((rm,rs,k,conectado(&mae),conectado(&filha)));}
+                }
+                if finalizada{
+                    for &(x,y,z) in &filha{assert!((x-centro).pow(2)+(y-centro).pow(2)+z*z<=rs*rs);}
+                    assert!(conectado(&filha)); // esfera discreta
+                }
+                if k==2*rm+2{assert!(finalizada);}
+                revisados+=1;
+            }
+        }}
+        // Cálculo de escala real em inteiros, sem atribuir
+        // equivalência automática aos controles pequenos.
+        let k=ColunaReformaCandidata::centro_externo(4_000_000,500_000).unwrap();
+        assert!(2*i128::from(k).pow(2)>4_500_000i128.pow(2));
+        for (d,z) in [(0,0),(707106,0),(0,500000),(424264,400000)]{
+            let c=ColunaReformaCandidata::nova(4_000_000,500_000,d,z,1_000_010).unwrap();
+            assert!(c.esferica_coluna());assert!(c.filha_lo>c.mae_hi);
+        }
+        println!("S453 {revisados} formas de reforma externa conservam contagem; conectividade não comprovada em {desconectados} controles pequenos, primeira falha={primeiro:?}; NÃO liberar se houver fragmentação");
+    }
 
     #[test]
     fn s450_extrusao_diagonal_conserva_contagem_e_envolvente(){
