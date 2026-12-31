@@ -270,3 +270,71 @@ mod tests{
         println!("S200 colisão Upro/Upro física, estado publicado intacto em erro, disputa simultânea sem ganhador atribuído");
     }
 }
+
+/// S476: salvar a matéria confirmada como segmentos com ID,
+/// proprietário e espessura quadrada exata. O índice de busca
+/// é reconstruído deterministicamente e as colisões entre
+/// Upros diferentes revistas; não carregar caixas como matéria.
+pub(crate) fn codificar_segmento(p:SegmentoMaterial)->Vec<u8>{
+    let mut b=vec![];for x in [p.id,p.upro,p.ramo]{b.extend(x.to_le_bytes());}
+    for p in [p.trecho.inicio(),p.trecho.fim()]{for x in [p.x,p.y,p.z]{b.extend(x.to_le_bytes());}}
+    b.extend(p.trecho.espessura().raio2_pm2().to_le_bytes());b
+}
+pub(crate) fn decodificar_segmento(d:&[u8])->Option<SegmentoMaterial>{
+    use super::{ustr_encaminhamento::LeitorSinal,upro_geometria::Espessura};
+    let mut l=LeitorSinal::novo(d);let id=l.u64()?;let upro=l.u64()?;let ramo=l.u64()?;
+    let mut v=||Some(Voxel::novo(l.i64()?,l.i64()?,l.i64()?));
+    let a=v()?;let b=v()?;let r=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
+    if !l.fim(){return None;}let trecho=TrechoUpro::novo(a,b,Espessura::de_checkpoint(r)?).ok()?;
+    Some(SegmentoMaterial{id,upro,ramo,trecho})
+}
+impl MaterialUprosCandidato{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        if self.indice.quantidade()!=self.segmentos.len(){return None;}
+        let(lado,limite)=self.indice.parametros_checkpoint();
+        let mut b=b"V21MAT01".to_vec();b.extend(lado.to_le_bytes());b.extend(limite.to_le_bytes());b.extend((self.segmentos.len()as u64).to_le_bytes());
+        if b.len().checked_add(self.segmentos.len().checked_mul(88)?)?>max{return None;}
+        for &p in self.segmentos.values(){b.extend(codificar_segmento(p));}Some(b)
+    }
+    pub(crate) fn restaurar_checkpoint(d:&[u8],max:usize,max_segs:u64,max_caixas:u64,esperado:(i64,u64))->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MAT01"{return None;}
+        let lado=l.i64()?;let limite=l.u64()?;if (lado,limite)!=esperado{return None;}let n=l.u64()?;if n>max_segs{return None;}
+        let mut m=Self::novo(lado,limite).ok()?;let mut ant=None;
+        for _ in 0..n{let p=decodificar_segmento(l.ler(88)?)?;if ant.is_some_and(|x|p.id<=x){return None;}ant=Some(p.id);
+            if m.inserir_confirmado(p,max_caixas).ok()?!=GuardaUpro::LivreQuantoUpros{return None;}
+        }l.fim().then_some(m)
+    }
+}
+#[cfg(test)]
+mod checkpoint_material{
+    use super::*;
+    use super::super::upro_geometria::Espessura;
+    const L:usize=1<<20;
+    const CFG:(i64,u64)=(25_000_000,10000);
+    fn s(id:u64,upro:u64,y:i64)->SegmentoMaterial{SegmentoMaterial{id,upro,ramo:id%3,trecho:TrechoUpro::novo(Voxel::novo(-1_000_000,y,0),Voxel::novo(1_000_000,y,0),Espessura::inicial().bifurcar().unwrap().0).unwrap()}}
+    fn preparar()->MaterialUprosCandidato{
+        let mut m=MaterialUprosCandidato::novo(CFG.0,CFG.1).unwrap();
+        for p in [s(9,7,2_000_000),s(4,8,0),s(5,8,0)]{assert_eq!(m.inserir_confirmado(p,100000).unwrap(),GuardaUpro::LivreQuantoUpros);}
+        m
+    }
+    fn continuar(mut m:MaterialUprosCandidato)->Vec<u8>{
+        let c=caixa(s(4,8,0).trecho).unwrap();assert_eq!(m.candidatos(c).unwrap().iter().map(|p|p.id).collect::<Vec<_>>(),vec![4,5]);
+        assert!(matches!(m.guardar(s(6,9,0),100000).unwrap(),GuardaUpro::Colisao{segmento:4,..}));
+        assert_eq!(m.retirar(4).unwrap(),s(4,8,0));
+        assert!(matches!(m.guardar(s(6,9,0),100000).unwrap(),GuardaUpro::Colisao{segmento:5,..}));
+        assert_eq!(m.inserir_confirmado(s(2,9,4_000_000),100000).unwrap(),GuardaUpro::LivreQuantoUpros);
+        m.checkpoint(L).unwrap()
+    }
+    #[test]
+    fn s476_checkpoint_material(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        let dec=|x:&[u8]|MaterialUprosCandidato::restaurar_checkpoint(x,L,100,100000,CFG);
+        if modo=="retomar"{let p=pasta.unwrap();let d=std::fs::read(p.join("agenda.bin")).unwrap();assert_eq!(continuar(dec(&d).unwrap()),std::fs::read(p.join("continuo.bin")).unwrap());println!("S476 matéria confirmada retomada, propriedade e colisões idênticas");return;}
+        let m=preparar();let d=m.checkpoint(L).unwrap();
+        for n in 0..d.len(){assert!(dec(&d[..n]).is_none());}
+        let r=dec(&d).unwrap();assert_eq!(r.checkpoint(L).unwrap(),d);let x=continuar(m);assert_eq!(continuar(r),x);
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),d).unwrap();std::fs::write(p.join("continuo.bin"),x).unwrap();}
+        println!("S476 mapa material: segmentos, donos, espessuras, colisões e remoções preservados");
+    }
+}

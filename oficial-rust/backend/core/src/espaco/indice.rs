@@ -78,4 +78,5 @@ impl IndiceEspacial {
         Ok(ids.into_iter().filter(|id|self.caixas[id].distancia_minima_pm(caixa)==0).collect())
     }
     pub fn quantidade(&self)->usize{self.caixas.len()}
+    pub(crate) fn parametros_checkpoint(&self)->(i64,u64){(self.lado_pm,self.limite_celulas_por_operacao)}
 }

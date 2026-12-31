@@ -13,6 +13,9 @@ pub enum ErroUproGeom{Capacidade,Espessura,SegmentoNulo,TrajetoriaVazia}
 impl Espessura{
     pub fn inicial()->Self{Self{raio2_pm2:(R0*R0) as u128}}
     pub fn raio2_pm2(self)->u128{self.raio2_pm2}
+    /// Só raios quadrados atingíveis pela lei de bifurcação existente.
+    pub(crate) fn de_checkpoint(r:u128)->Option<Self>{let mut e=Self::inicial();loop{if e.raio2_pm2==r{return Some(e);}let n=e.bifurcar().ok()?.0;if n==e{return None;}e=n;}}
+
     /// Conservação S70 de área proporcional a raio², filhos iguais.
     /// Abaixo do piso, raio² permanece no mínimo e deixa de conservar área.
     /// Na sequência aprovada, a divisão é exata até atingir o piso.
