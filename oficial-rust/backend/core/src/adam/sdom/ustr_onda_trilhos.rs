@@ -236,6 +236,66 @@ impl OndaDependenteCandidata{
         self.agenda.remover_prefixo_independente(l).map_err(ErroOndaDependente::Agenda)?;
         Ok(l.to_vec())
     }
+    /// S389: fronteira de um prefixo estático previamente
+    /// certificado. Seleciona somente o primeiro gatilho
+    /// elegível, quando os eventos concorrentes não podem
+    /// alterar seu soma antes de sua chegada. O consumidor
+    /// ainda deve provar os terminais concorrentes inibidos,
+    /// a elegibilidade local e a ausência de efeitos materiais.
+    /// A fila original fica intacta nesta consulta.
+    pub(super) fn lote_gatilho_certificado(&self,p:&PlanoRegionalCandidato,ustr:u64,sinal:Sinal,corte:TempoDependente)
+        ->Result<Option<(Vec<EventoDependente<EfeitoDependente>>,Vec<EventoDependente<EfeitoDependente>>)>,ErroOndaDependente>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.vistos.contains_key(&(sinal,ustr)){return Ok(None);}
+        let teto=self.agenda.limites(corte).map_err(ErroOndaDependente::Agenda)?.maximo;
+        let mut lote=vec![];let mut concorrentes=vec![];
+        for e in self.agenda.eventos_pendentes(){
+            let ordem=self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?;
+            if ordem==OrdemProvada::Depois{continue;}
+            if ordem==OrdemProvada::Antes{return Ok(None);} // prefixo materializado era incompleto
+            match e.efeito.efeito{
+                EfeitoOnda::Soma(u) if u==ustr=>{
+                    if e.efeito.sinal!=sinal||ordem!=OrdemProvada::MesmoQuantum{return Ok(None);} // outro insumo local não resolvido
+                    lote.push(e);
+                },
+                EfeitoOnda::Soma(u)=>{
+                    // A outra estação pode ser anterior ou
+                    // posterior, mas não cria um efeito filho
+                    // dentro da incerteza sobre o gatilho.
+                    if let Some(&v)=self.vistos.get(&(e.efeito.sinal,u)){
+                        if !matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Ok(None);}
+                    }else{
+                        for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
+                            let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                            let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                            if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                            if let Some((q,j))=r.juncao{
+                                let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                                let w=t.somar(j).and_then(|x|x.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                                if self.agenda.limites(w).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                            }
+                        }
+                    }
+                    concorrentes.push(e);
+                },
+                EfeitoOnda::Ponta(_)=>concorrentes.push(e)
+            }
+        }
+        if lote.is_empty(){return Ok(None);}
+        // Os filhos do próprio gatilho também não podem
+        // anteceder seu limite superior de tempo, caso
+        // contrário o consumidor só poderá avançar refinando.
+        for pr in p.pontas(ustr).map_err(ErroOndaDependente::Plano)?{
+            let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+            let t=corte.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+            if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+        }
+        Ok(Some((lote,concorrentes)))
+    }
+    pub(super) fn passo_gatilho_certificado(&mut self,p:&PlanoRegionalCandidato,ustr:u64,sinal:Sinal,corte:TempoDependente,lote:&[EventoDependente<EfeitoDependente>])->Result<PassoDependente,ErroOndaDependente>{
+        if !matches!(self.lote_gatilho_certificado(p,ustr,sinal,corte)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
+        self.passo_lote(p,lote.to_vec(),false,true)
+    }
     /// O lote tem ordem/simultaneidade provadas. A única mudança de
     /// estado dos trilhos é primeira passagem por (sinal,Ustr).
     /// O primeiro tempo continua dependente da base correspondente.
@@ -246,16 +306,16 @@ impl OndaDependenteCandidata{
             ProximoDependente::Refinar(ids)=>return Ok(PassoDependente::Refinar(ids)),
             ProximoDependente::LoteProvado(l)=>l
         };
-        self.passo_lote(p,lote,false)
+        self.passo_lote(p,lote,false,false)
     }
     pub(super) fn visita_confirmada(&self,sinal:Sinal,ustr:u64)->bool{self.vistos.contains_key(&(sinal,ustr))}
     /// S365: o Motor já provou que cada soma do componente
     /// é constitutivamente inelegível neste prefixo.
     pub(super) fn passo_prefixo_separado(&mut self,p:&PlanoRegionalCandidato,lote:&[EventoDependente<EfeitoDependente>])->Result<PassoDependente,ErroOndaDependente>{
         if !matches!(self.prefixo_chaves_separadas(p,true)?,Some((ref l,_)) if l==lote){return Err(ErroOndaDependente::Agenda(ErroIntervalo::Causalidade));}
-        self.passo_lote(p,lote.to_vec(),true)
+        self.passo_lote(p,lote.to_vec(),true,false)
     }
-    fn passo_lote(&mut self,p:&PlanoRegionalCandidato,lote:Vec<EventoDependente<EfeitoDependente>>,indep:bool)->Result<PassoDependente,ErroOndaDependente>{
+    fn passo_lote(&mut self,p:&PlanoRegionalCandidato,lote:Vec<EventoDependente<EfeitoDependente>>,indep:bool,certificado:bool)->Result<PassoDependente,ErroOndaDependente>{
         let mut delta=BTreeMap::new();let mut efeitos=vec![];let mut futuros=vec![];let mut id=self.proximo_id;
         let mut agendar=|tempo:TempoDependente,efeito:EfeitoDependente|->Result<(),ErroOndaDependente>{
             self.agenda.limites(tempo).map_err(ErroOndaDependente::Agenda)?;
@@ -283,7 +343,8 @@ impl OndaDependenteCandidata{
             }
         }
         // Sem mutar estado antes de validar todos os futuros.
-        if indep{self.agenda.remover_prefixo_independente(&lote).map_err(ErroOndaDependente::Agenda)?;}
+        if certificado{self.agenda.remover_sublote_certificado(&lote).map_err(ErroOndaDependente::Agenda)?;}
+        else if indep{self.agenda.remover_prefixo_independente(&lote).map_err(ErroOndaDependente::Agenda)?;}
         else{self.agenda.remover_lote_provado(&lote).map_err(ErroOndaDependente::Agenda)?;}
         for f in futuros{self.agenda.agendar(f).map_err(ErroOndaDependente::Agenda)?;}
         self.vistos.extend(delta);self.proximo_id=id;

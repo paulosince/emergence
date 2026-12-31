@@ -256,6 +256,17 @@ impl<E:Copy+Eq> AgendaDependente<E>{
         for e in lote{self.eventos.remove(&e.id);}
         Ok(())
     }
+    /// S389: um consumidor que provou a independência do
+    /// sublote em relação a TODOS os efeitos concorrentes pode
+    /// retirar seus IDs sem ordenar o restante. Não escolher
+    /// um quantum nem remover qualquer evento não selecionado.
+    pub(crate) fn remover_sublote_certificado(&mut self,lote:&[EventoDependente<E>])->Result<(),ErroIntervalo>{
+        let mut ids=std::collections::BTreeSet::new();
+        if lote.is_empty()||lote.iter().any(|e|!ids.insert(e.id)||self.eventos.get(&e.id)!=Some(e)){return Err(ErroIntervalo::Causalidade);}
+        for id in ids{self.eventos.remove(&id);}
+        Ok(())
+    }
+
     /// Consumo só do lote demonstrado; nunca ordenar empates por
     /// identidade de efeito como se fossem uma sequência causal.
     pub fn remover_lote_provado(&mut self,lote:&[EventoDependente<E>])->Result<(),ErroIntervalo>{
