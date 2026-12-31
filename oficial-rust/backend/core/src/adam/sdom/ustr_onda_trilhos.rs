@@ -385,6 +385,47 @@ impl OndaDependenteCandidata{
             match e.efeito.efeito{EfeitoOnda::Ponta(pr) if partidas.contains(&(pr.ustr,e.efeito.sinal))=>Some((e.efeito.sinal,pr,e.tempo)),_=>None}
         }).collect()
     }
+    /// S405: eventos concorrentes de trilho podem ficar
+    /// na fila diante do fim de uma procura de ida se nenhum
+    /// novo filho de soma puder surgir antes do teto do fim.
+    /// Terminais autorizados já admitidos na fila só são
+    /// independentes se a partida respectiva continua
+    /// fisicamente incompleta além do teto. Não consome nada.
+    pub(super) fn concorrentes_independentes_do_fim<F>(&self,p:&PlanoRegionalCandidato,corte:TempoDependente,terminal_seguro:F)
+        ->Result<Option<(usize,usize)>,ErroOndaDependente>
+    where F:Fn(Sinal,u64)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let teto=self.agenda.limites(corte).map_err(ErroOndaDependente::Agenda)?.maximo;
+        let(mut somas,mut terminais)=(0usize,0usize);
+        for e in self.agenda.eventos_pendentes(){
+            if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?==OrdemProvada::Depois{continue;}
+            let s=e.efeito.sinal;
+            match e.efeito.efeito{
+                EfeitoOnda::Ponta(pr)=>{
+                    if !terminal_seguro(s,pr.ustr){return Ok(None);}
+                    terminais+=1;
+                },
+                EfeitoOnda::Soma(u)=>{
+                    somas+=1;
+                    if let Some(&v)=self.vistos.get(&(s,u)){
+                        if !matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Ok(None);}
+                        continue;
+                    }
+                    for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
+                        let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                        let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                        if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                        if let Some((q,j))=r.juncao{
+                            let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                            let w=t.somar(j).and_then(|v|v.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                            if self.agenda.limites(w).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                        }
+                    }
+                }
+            }
+        }
+        Ok(Some((somas,terminais)))
+    }
     /// S401: a expiração é efeito do relógio dependente,
     /// não um avanço pelo menor limite inferior da fila.
     pub(super) fn fila_estritamente_posterior(&self,corte:TempoDependente)->Result<bool,ErroOndaDependente>{

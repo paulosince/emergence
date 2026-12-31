@@ -1742,6 +1742,78 @@ impl<'a> MotorCandidato<'a>{
         self.emissoes_ustr_ativas_sem_candidato.append(&mut self.emissoes_ustr_pendentes);
         Ok(Some(n))
     }
+    /// S405: resolver o primeiro fim de IDA de uma procura,
+    /// mesmo com trilhos concorrentes, SOMENTE se a ida de
+    /// todas as outras partidas não pode completar antes do
+    /// teto e nenhum filho de soma concorrente surge antes
+    /// do teto. O pacote alvo é real, já emitido, e cada um
+    /// de seus irmãos expirou/foi impedido ou tem fim anterior
+    /// ou simultâneo provado. Revalidar os crivos locais dos
+    /// pacotes e a matéria; não publicar ausência de retorno,
+    /// não criar Uint, não consumir eventos de trilho.
+    #[cfg(feature="certificacao-numerica")]
+    fn expirar_primeira_ida_com_concorrentes(&mut self)->Result<Option<((u64,Sinal),usize)>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.bloqueado||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            !self.horizonte_causal_ativo||self.entrada_instrumental_usada||self.fontes_sessao_fechada.is_none()||
+            self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return Ok(None);}
+        let xs=self.limites_ida_partidas_gate().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if xs.values().any(|x|x.ida_resolvida){return Ok(None);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut candidatas=vec![];
+        for (&k,x) in &xs{
+            if !x.estados.iter().all(|(_,e)|matches!(e,EstadoPedidoProcura::Disponivel|EstadoPedidoProcura::Expirado|EstadoPedidoProcura::Impedido)){continue;}
+            let mut fins=self.emissoes_ustr_ativas_sem_candidato.iter().filter(|e|(e.pedido.fonte.ustr,e.pedido.sinal)==k).map(|e|e.fim_disponibilidade);
+            let Some(mut fim)=fins.next()else{continue;};let mut certo=true;
+            for t in fins{
+                match o.ordem_tempos(t,fim).map_err(ErroMotor::Intervalo)?{
+                    OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>{},
+                    OrdemProvada::Depois=>fim=t,
+                    OrdemProvada::Indeterminada=>{certo=false;break;}
+                }
+            }
+            if !certo{continue;}
+            let li=o.limites(fim).map_err(ErroMotor::OndaIntervalar)?;
+            // Limite estrito de todas as OUTRAS partidas; nenhuma
+            // delas pode concluir sem resposta antes deste fim.
+            if li.minimo!=x.limite_inferior_ausencia||li.maximo!=x.cota_superior_ida||
+                xs.iter().any(|(a,v)|*a!=k&&v.limite_inferior_ausencia<=li.maximo){continue;}
+            candidatas.push((k,fim,li));
+        }
+        if candidatas.len()!=1{return Ok(None);}
+        let (k,fim,li)=candidatas[0];
+        if li.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo)){return Ok(None);}
+        let conc=o.concorrentes_independentes_do_fim(p,fim,|s,u|{
+            match g.autoriza(u,s){
+                Ok(false)=>true,
+                Ok(true)=>xs.get(&(u,s)).is_some_and(|v|(u,s)!=k&&v.limite_inferior_ausencia>li.maximo),
+                Err(_)=>false
+            }
+        }).map_err(ErroMotor::OndaIntervalar)?;
+        let Some((somas,terminais))=conc else{
+            println!("S405 fim de ida ainda disputa efeito causal antes do teto {li:?}");return Ok(None);
+        };
+        let indices=self.preparar_expiracoes_ustr(&[fim],li.maximo)?;
+        if indices.is_empty()||self.emissoes_ustr_ativas_sem_candidato.iter().enumerate().any(|(i,e)|(e.pedido.fonte.ustr,e.pedido.sinal)==k&&!indices.contains(&i)){return Ok(None);}
+        let n=indices.len();
+        let mut ultimos=vec![];
+        for i in indices.into_iter().rev(){
+            let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);
+            ultimos.push(e.fim_disponibilidade);
+            self.emissoes_ustr_expiradas_sem_receptor.push(e);
+        }
+        if self.ultimo_intervalar.is_none_or(|t|t<li.maximo){self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=ultimos;}
+        else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.extend(ultimos);}
+        println!("S405 PRIMEIRA IDA FISICAMENTE RESOLVIDA: partida={k:?}, fim={fim:?}, limites={li:?}, {n} pacotes expirados, {somas} somas/{terminais} terminais concorrentes preservados; retorno ainda NÃO concluído");
+        Ok(Some((k,n)))
+    }
+
     /// S401: expiração como fronteira física autônoma.
     /// Selecionar apenas o primeiro fim provado (empates no
     /// mesmo quantum preservados), antes de TODA a fila e do
@@ -4168,7 +4240,17 @@ mod tests{
                     },
                     Ok(None)=>break,
                     Err(ErroMotor::FronteiraProcuraPendente)=>{
-                        println!("S403 fronteira da procura retida sem avançar a agenda");break;
+                        println!("S403 fronteira da procura retida sem avançar a agenda");
+                        if std::env::var_os("V21_EXPIRAR_IDA_CONCORRENTE").is_some(){
+                            let t=motor.instante();
+                            if let Some((k,n))=motor.expirar_primeira_ida_com_concorrentes().unwrap(){
+                                assert!(n>0&&t==motor.instante()&&motor.uints.quantidade()==0);
+                                let xs=motor.limites_ida_partidas_gate().unwrap();
+                                assert_eq!(xs.values().filter(|x|x.ida_resolvida).count(),1);
+                                assert!(xs.get(&k).unwrap().ida_resolvida);
+                            }
+                        }
+                        break;
                     },
                     Err(e)=>panic!("S385 fronteira {e:?}"),
                 }
