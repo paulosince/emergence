@@ -324,7 +324,20 @@ pub(crate) fn crivo_liberacao_possivel<F,G>(marcas:&[(MarcaIntervalar,TempoDepen
     local:super::super::sdom::ril_campo::CelulaRil,esc:&super::super::sdom::ril_campo::EscalasRil,ordem:F,limites:G)
     ->Result<std::collections::BTreeSet<IdentidadeMarca>,ErroIntervalo>
 where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,G:Fn(TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
-    let ag=limites(agora)?;let mut ids=std::collections::BTreeSet::new();let mut possiveis=vec![];
+    Ok(crivo_liberacao_limites(marcas,agora,borda,local,esc,ordem,limites)?.1)
+}
+
+/// S397: além do superconjunto, provar um subconjunto de marcas
+/// DEFINITIVAMENTE ativas. Toda janela maximal deste subconjunto
+/// cabe numa janela maximal de qualquer realização possível. A
+/// predecessora é emissão-1, não muda com marcas adicionais; uma
+/// relação compatível continua presente. Isso decide apenas o bit
+/// de liberação, NÃO a composição exata do grupo constitutivo.
+pub(crate) fn crivo_liberacao_limites<F,G>(marcas:&[(MarcaIntervalar,TempoDependente)],agora:TempoDependente,borda:BordaJanelaFonte,
+    local:super::super::sdom::ril_campo::CelulaRil,esc:&super::super::sdom::ril_campo::EscalasRil,ordem:F,limites:G)
+    ->Result<(std::collections::BTreeSet<IdentidadeMarca>,std::collections::BTreeSet<IdentidadeMarca>),ErroIntervalo>
+where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,G:Fn(TempoDependente)->Result<IntervaloInstante,ErroIntervalo>{
+    let ag=limites(agora)?;let mut ids=std::collections::BTreeSet::new();let mut possiveis=vec![];let mut certas=vec![];
     for &(mut m,t) in marcas{
         if !ids.insert(m.id){return Err(ErroIntervalo::Identidade);}
         if m.magnitude==0||m.fonte>m.chegou.minimo{return Err(ErroIntervalo::Causalidade);}
@@ -332,14 +345,21 @@ where F:Fn(TempoDependente,TempoDependente)->Result<OrdemProvada,ErroIntervalo>,
         if lt.minimo<m.chegou.minimo||lt.maximo>m.chegou.maximo{return Err(ErroIntervalo::Causalidade);}
         m.chegou=lt;
         let fim=m.fonte.somar(VIDA_MARCA).ok_or(ErroIntervalo::Capacidade)?;
-        if fim<=ag.minimo||ordem(t,agora)?==OrdemProvada::Depois{continue;}
+        let o=ordem(t,agora)?;
+        if fim<=ag.minimo||o==OrdemProvada::Depois{continue;}
+        if fim>ag.maximo&&matches!(o,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){certas.push(m);}
         possiveis.push(m);
     }
-    let gs=agrupar_ativos(possiveis.clone(),borda);
-    let rs=projetar_grupos_de_fontes(&possiveis,&gs,local,esc)?;
-    let mut out=std::collections::BTreeSet::new();
-    for (g,r) in gs.into_iter().zip(rs){if !r.is_empty(){out.extend(g);}}
-    Ok(out)
+    let habilitadas=|v:Vec<MarcaIntervalar>|->Result<std::collections::BTreeSet<IdentidadeMarca>,ErroIntervalo>{
+        let gs=agrupar_ativos(v.clone(),borda);
+        let rs=projetar_grupos_de_fontes(&v,&gs,local,esc)?;
+        let mut out=std::collections::BTreeSet::new();
+        for (g,r) in gs.into_iter().zip(rs){if !r.is_empty(){out.extend(g);}}
+        Ok(out)
+    };
+    let inferior=habilitadas(certas)?;let superior=habilitadas(possiveis)?;
+    if !inferior.is_subset(&superior){return Err(ErroIntervalo::Causalidade);}
+    Ok((inferior,superior))
 }
 
 /// S370: registro de uma elegibilidade RIL provada mesmo que
@@ -449,6 +469,26 @@ mod tests{
             for (g,r) in gs.iter().zip(rel){if !r.is_empty(){assert!(g.iter().all(|id|bom.contains(id)));}}
         }
         println!("S392 crivo de possibilidade: 8 subconjuntos, exclusão de região sem resolver relógios, nenhuma autorização positiva pelo crivo");
+        let (inf,sup)=crivo_liberacao_limites(&ms,agora,BordaJanelaFonte::AteLimite,cel,&esc,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap();
+        assert!(!inf.contains(&ms[2].0.id)&&sup.contains(&ms[2].0.id));
+        // Uma quarta marca de presença incerta não pode retirar
+        // as três cuja presença já está provada.
+        let mut m=ms[2].0;m.id.emissao=1;m.fonte=t(10_700_000_000_000);
+        let base=BaseTemporal(3);m.chegou=IntervaloInstante::novo(t(21_999_999_999_999),t(22_000_000_000_001)).unwrap();
+        ag.base(base,m.chegou).unwrap();ms.push((m,TempoDependente{base,atraso:d(0)}));
+        let base=BaseTemporal(4);ag.base(base,IntervaloInstante::novo(t(22_000_000_000_000),t(22_000_000_000_000)).unwrap()).unwrap();
+        let agora=TempoDependente{base,atraso:d(0)};
+        assert!(matches!(provar_grupos_correlacionados(&ms,agora,BordaJanelaFonte::AteLimite,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap(),GruposCorrelacionados::Refinar{..}));
+        let (inf,sup)=crivo_liberacao_limites(&ms,agora,BordaJanelaFonte::AteLimite,cel,&esc,|a,b|ag.ordem(a,b),|t|ag.limites(t)).unwrap();
+        assert!(inf.contains(&ms[2].0.id));assert!(inf.is_subset(&sup));
+        for n in 3..=4{
+            let v=ms[..n].iter().map(|m|m.0).collect::<Vec<_>>();
+            let gs=agrupar_ativos(v.clone(),BordaJanelaFonte::AteLimite);
+            let rs=projetar_grupos_de_fontes(&v,&gs,cel,&esc).unwrap();
+            let real=gs.into_iter().zip(rs).filter(|(_,r)|!r.is_empty()).flat_map(|(g,_)|g).collect::<std::collections::BTreeSet<_>>();
+            assert!(inf.is_subset(&real)&&real.is_subset(&sup));
+        }
+        println!("S397 liberação invariante positiva/negativa, presença opcional conservada; não constitui grupo");
     }
     #[test]
     fn s363_prefixo_fechado_preserva_eventos_e_dependencias(){

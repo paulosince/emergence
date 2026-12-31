@@ -638,9 +638,17 @@ impl GateRilLocal{
                 // poderia mudar a liberação desta partida.
                 // Nenhuma relação em qualquer grupo possível
                 // implica gate falso, não quantum escolhido.
-                let mut possiveis=std::collections::BTreeSet::new();
+                let mut possiveis=std::collections::BTreeSet::new();let mut certas=std::collections::BTreeSet::new();
                 for &cel in &cs{
-                    possiveis.extend(crate::adam::pcrt::intervalo_causal::crivo_liberacao_possivel(ms,agora,BordaJanelaFonte::AteLimite,cel,&self.escalas,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?);
+                    let (i,u)=crate::adam::pcrt::intervalo_causal::crivo_liberacao_limites(ms,agora,BordaJanelaFonte::AteLimite,cel,&self.escalas,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).map_err(ErroMotor::Intervalo)?;
+                    certas.extend(i);possiveis.extend(u);
+                }
+                if certas.contains(&partida){
+                    // S397: somente o bit de liberação é
+                    // invariante; ms conserva marcas e tempos
+                    // incertos para a futura constituição.
+                    println!("S397 autorização invariante no subconjunto certo: centro={centro:?}, partida={partida:?}; grupo não desvelado");
+                    return Ok(Ok(certas));
                 }
                 if !possiveis.contains(&partida){
                     return Ok(Ok(permitidos));
