@@ -370,6 +370,51 @@ pub(super) fn sondar_envolventes_brotamento(m:&MalhaRegionalIndexada,reg:&super:
     Ok(Some(livres))
 }
 
+
+/// S462: a face discreta e a esfera COMPLETA de 1µm são
+/// consultadas na matéria real da Ustr causal. Verifica a
+/// esfera doadora oposta também. As diferenças de 1pm do
+/// centro externo não são absorvidas pelo certificado S450:
+/// a esfera deslocada é consultada de novo, exatamente.
+/// Não executa extrusão, não seleciona direção da Uint.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_brotos_conexos_reais(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    mae:u64,es:&[(Voxel,u64)],li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)
+    ->Result<Option<Vec<(Voxel,Voxel,Voxel,Voxel)>>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::{certificar_semente_soma,consultar_volume_uint_raio,esfera_livre_trilhos_maternos,testemunhar_face_broto_refinada,BrotoCapasCandidato,PropriedadeSemente};
+    let o=m.snapshot().centro(mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let c=Caixa::ponto(o).expandir(6_000_000).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    if li.minimo>li.maximo||!reg.material_estavel_em_caixa(c,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+    let mut fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let i=fs.iter().position(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let (_,f)=fs.swap_remove(i);
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024).map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
+    let erro=|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e));
+    let mut out=vec![];
+    for &(p,_) in es{
+        let dd=[p.x-o.x,p.y-o.y,p.z-o.z];
+        if dd.iter().filter(|&&x|x!=0).count()!=2||dd.iter().any(|x|x.abs()!=0&&x.abs()!=2_474_873){continue;}
+        let s=dd.map(i64::signum);
+        let d=o.deslocar(-dd[0],-dd[1],-dd[2]).ok_or(ErroVolumeRegional::Capacidade)?;
+        if certificar_semente_soma(&f,d,500_000,max).map_err(erro)?.is_none(){continue;}
+        if consultar_volume_uint_raio(&mapa,d,500_000,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas||cache.consultar_raio(d,500_000,max)?!=VolumeUpro::LivreQuantoUpros{continue;}
+        let a=s.iter().enumerate().filter(|(_,x)|**x!=0).map(|(i,_)|i).collect::<Vec<_>>();
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        for (u,w) in [(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+            let mut pp=s.map(|x|x*k);pp[a[0]]+=s[a[0]]*u;pp[a[1]]+=s[a[1]]*w;
+            let q=o.deslocar(pp[0],pp[1],pp[2]).ok_or(ErroVolumeRegional::Capacidade)?;
+            let Some((face,raiz))=testemunhar_face_broto_refinada(o,4_000_000,q,500_000,max).map_err(erro)?else{continue;};
+            if !esfera_livre_trilhos_maternos(&f,q,500_000,max).map_err(erro)?{continue;}
+            if consultar_volume_uint_raio(&mapa,q,500_000,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas||cache.consultar_raio(q,500_000,max)?!=VolumeUpro::LivreQuantoUpros{continue;}
+            let Some(b)=BrotoCapasCandidato::nova(o,4_000_000,q,500_000,raiz,face,d)else{continue;};
+            if b.propriedade(raiz,0)!=PropriedadeSemente::Semente||b.propriedade(face,0)!=PropriedadeSemente::Materna||b.propriedade(d,2_000_000)!=PropriedadeSemente::Exterior{return Err(ErroVolumeRegional::Capacidade);}
+            out.push((q,face,raiz,d));break;
+        }
+    }
+    Ok(Some(out))
+}
+
 /// S407: após selecionar uma soma livre no instante de
 /// nascimento, identificar planos de crescimento cuja futura
 /// execução deve ser reavaliada. Um plano NÃO é matéria e

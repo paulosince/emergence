@@ -545,7 +545,7 @@ pub(crate) struct BrotoCapasCandidato{
     mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,doadora:Voxel,
 }
 impl BrotoCapasCandidato{
-    fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face_mae:Voxel,doadora:Voxel)->Option<Self>{
+    pub(super) fn nova(mae:Voxel,rm:u64,centro:Voxel,rs:u64,raiz:Voxel,face_mae:Voxel,doadora:Voxel)->Option<Self>{
         if rs==0||rs>=rm||rm>RS as u64||!esfera_inteira(centro,raiz,rs)||!esfera_inteira(mae,face_mae,rm){return None;}
         let d=crate::medidas::DistanciaEntreVoxels::medir(mae,centro)?.quadrado_pm2();
         if !esferas_disjuntas_certificadas(mae,rm,centro,rs,300_000).ok()?||!esfera_inteira(mae,doadora,rm-rs){return None;}

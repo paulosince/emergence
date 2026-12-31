@@ -5044,6 +5044,12 @@ mod tests{
                                                 assert!(es.as_ref().is_none_or(|e|e.len()<=ls.len()&&e.iter().all(|(p,_)|ls.contains(p))));
                                                 println!("S448 envolventes materiais no soma causal {}: {:?}; nenhuma deformação ou Uint efetuada",k.0,es);
                                                 if std::env::var_os("V21_EXTRUSAO_DIAGONAL").is_some(){println!("S450 envolvente total das colunas diagonais: {:?}; nenhum corpo deslocado",es);}
+                                                if std::env::var_os("V21_BROTO_CONEXO_REAL").is_some(){
+                                                    let es=es.as_ref().expect("S462 matéria estável");
+                                                    let bs=super::super::uint_volume_regional::sondar_brotos_conexos_reais(malha,reg,k.0,es,li,300_000).unwrap().expect("S462 matéria estável");
+                                                    assert!(bs.len()<=es.len());
+                                                    println!("S462 {} brotos contíguos e doadores livres no soma real {} de {} direções; face e propriedade certificadas; candidatos={bs:?}; sem nascimento",bs.len(),k.0,es.len());
+                                                }
                                             }
                                         }else{println!("S446 matéria temporalmente indeterminada; não admite partição");}
                                         assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.instante(),t);
