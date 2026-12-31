@@ -4534,7 +4534,7 @@ mod tests{
                     // coorte. É só testemunho inicial, TODOS
                     // receptores continuam no enumerador S326.
                     let mut sementes=vec![];
-                    if sp.encontro.upro==1495&&!robustez{
+                    if sp.encontro.upro==1495&&(!robustez||std::env::var_os("V21_ROBUSTEZ_SEMENTE_MATERIAL").is_some()){
                         let q=Voxel::novo(-5576755241,6483410814,-68828102);
                         let mut faces=vec![];for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{faces.push(FaceMaterial::nova(q,q.deslocar(d[0],d[1],d[2]).unwrap()).unwrap());}
                         sementes.push((234315,faces));
@@ -4751,6 +4751,18 @@ mod tests{
             assert_eq!(motor.uints.quantidade(),0);
             println!("S451 PREFIXO instrumento: fs_pm_basal={FS_PM_BASAL} fs_pm_teto={FS_PM_MAIS_RAPIDO} marca_fs={} relogio_fs={} entradas={} nascimentos={} dentro_cpro={} saida_cpro={} encontros_retos={} spp_curvos={} spp_admitidos={} estacoes={} pedidos_inibidos={} partidas_autorizadas={} terminais_pendentes={} dispersoes_pendentes={} curvas_pendentes={} lotes_pendentes={} motivos={:?} ramos={} pecas={:?} parede_s={:.3}; sem Uint, aceite ou perda final",
                 VIDA_MARCA.femtossegundos(),motor.instante().femtossegundos(),r_brutas,r_nasc,r_internas,r_saidas,r_pontas,r_curvas,admitidos,estações,inibidos,partidas_autorizadas,motor.terminais_intervalares.len(),motor.dispersoes_pendentes().len(),motor.spp_curvos_pendentes.len(),r_pend_lotes,r_motivos,reg.quantidade(),reg.quantidade_pecas_fracionarias(),observacao.elapsed().as_secs_f64());
+            if std::env::var_os("V21_ROBUSTEZ_CERT_PREFIXO").is_some(){
+                let t=motor.instante();
+                let (c,esc)=contexto.as_ref().unwrap();
+                if let Some(p)=motor.certificar_prefixo_ril_estatico(c,esc,30_000_000_000_000_000){
+                    println!("S452 CERTIFICADO primeira elegibilidade local {:?}, celula={:?}, limites={:?}, marcas_ativas={}, grupos={:?}; visitas={} incertas={}, não ocorrência de Uint",
+                        p.registro.local,p.registro.celula,p.registro.limites_observado,p.registro.marcas_ativas.len(),p.registro.grupos,p.visitas,p.visitas_incertas);
+                    if let Some(v)=p.insumos_procura(0){
+                        println!("S452 grupo causal marcas={:?}, relações={:?}; referência não publicada",v.marcas,v.relacoes);
+                    }
+                }else{println!("S452 certificado indisponível no prefixo; NÃO ausência de convergência");}
+                assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+            }
             return;
         }
         if gate{
