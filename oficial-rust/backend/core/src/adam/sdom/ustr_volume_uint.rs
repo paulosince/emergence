@@ -1579,6 +1579,22 @@ impl RegistroBrotamentoMaterial{
         }
         Ok(true)
     }
+    /// S522: para o PRIMEIRO passo local da semente, prova
+    /// que cada ponto do soma original fica sempre mais longe
+    /// do centro móvel. Logo o contato original não se converte
+    /// em invasão nem em um ponto fracionário da varredura.
+    /// O soma debitado é subconjunto do original. A prova não
+    /// abrange trilhos, Upros, outros brotos nem a escolha do rumo.
+    pub(super) fn certificar_saida_soma(&self,destino:Voxel,max:u64)->Result<bool,ErroVolume>{
+        let f=&self.geometria.forma;let a=f.centro;let d=delta(a,destino);
+        if d==[0;3]||d.iter().any(|x|x.abs()>1){return Ok(false);}
+        let r=delta(f.mae,a);let proj=r[0]*d[0]+r[1]*d[1]+r[2]*d[2];
+        let ns=d.iter().map(|x|x*x).sum::<i128>();
+        if proj<=0||proj*proj<=f.rm*f.rm*ns{return Ok(false);}
+        if !esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,f.rs as u64,max)?{return Ok(false);}
+        self.certificar_separacao_soma(destino,f.rs as u64,max)
+    }
+    pub(super) fn raio_semente(&self)->u64{self.geometria.forma.rs as u64}
     pub(super) fn fim_formacao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.fim().ok()}
     pub(super) fn checkpoint(&self)->Vec<u8>{
         let f=&self.geometria.forma;let mut b=b"V21BRT01".to_vec();
@@ -1818,6 +1834,9 @@ fn s514_separacao_voxel_face_soma(){
     assert!(!br.certificar_separacao_soma(br.centro(),1,10000).unwrap());
     assert!(!br.certificar_separacao_soma(Voxel::novo(8,0,0),1,10000).unwrap());
     assert!(br.certificar_separacao_soma(Voxel::novo(11,0,0),1,10000).unwrap());
+    assert!(br.certificar_saida_soma(Voxel::novo(11,0,0),10000).unwrap());
+    assert!(!br.certificar_saida_soma(Voxel::novo(9,0,0),10000).unwrap());
+    assert!(!br.certificar_saida_soma(Voxel::novo(12,0,0),10000).unwrap());
     // Mesmo centro livre para r=1, ao crescer para r=2 volta
     // a tocar a mãe. Nem maturidade nem separação são permanentes.
     assert!(!br.certificar_separacao_soma(Voxel::novo(11,0,0),2,10000).unwrap());

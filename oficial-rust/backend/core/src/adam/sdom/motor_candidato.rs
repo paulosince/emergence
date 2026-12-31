@@ -5824,6 +5824,19 @@ mod tests{
                                                                         assert_eq!(ps.len(),2);assert!(ps.iter().all(|(id,k)|*k>=antes[id]));
                                                                         assert!(ps.iter().any(|(id,k)|*k>antes[id]));
                                                                         println!("S519 dois prefixos publicados no mesmo corte causal");
+                                                                        if std::env::var_os("V21_SONDA_SAIDA_BROTOS").is_some(){
+                                                                            let o=motor.onda_intervalar.as_ref().unwrap();let t=*motor.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
+                                                                            let malha=motor.ustrs.malha_regional().unwrap();let reg=&motor.regional.as_ref().unwrap().1;
+                                                                            let mut n=0;let mut livres=0;
+                                                                            for (id,b,_) in motor.brotos_em_curso.iter(){
+                                                                                let q=b.centro();let o=b.mae_centro();let d=q.deslocar((q.x-o.x).signum(),(q.y-o.y).signum(),(q.z-o.z).signum()).unwrap();
+                                                                                let outras=motor.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente().unwrap()).collect::<Vec<_>>();
+                                                                                let res=super::super::uint_volume_regional::varredura_primeiro_passo_broto(malha,reg,b,d,&outras,li,300000).unwrap();
+                                                                                n+=1;if res.is_some_and(|(livre,_)|livre){livres+=1;}
+                                                                                println!("S522 sonda de saída id={id}: {res:?} no material atualmente observado; não autoriza deslocamento futuro");
+                                                                            }
+                                                                            println!("S522 {livres}/{n} sondas de varredura radial certificadas neste estado, nenhuma deslocada");
+                                                                        }
                                                                         if std::env::var_os("V21_JANELAS_MULTIBROTOS").is_some(){
                                                                             let mut resolvidas=0usize;let mut nr=0usize;let mut nd=0usize;
                                                                             for _ in 0..64{

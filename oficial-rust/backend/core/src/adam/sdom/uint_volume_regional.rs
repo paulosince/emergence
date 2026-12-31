@@ -282,6 +282,42 @@ pub(super) fn varredura_mista_estavel_primeira(m:&MalhaRegionalIndexada,reg:&sup
 }
 
 
+/// S522: crivo do primeiro deslocamento de uma semente
+/// COMPLETAMENTE formada. O chamador ainda precisa provar fase,
+/// instante real, regras de crescimento e concorrência na agenda.
+/// A exclusão do soma materno é válida SÓ pela prova radial,
+/// não por invisibilidade das suas matérias. Trilhos permanecem
+/// na consulta. Outras envolventes de formação são superconjuntos;
+/// sobreposição exige refinamento, não significa colisão.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn varredura_primeiro_passo_broto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    broto:&super::ustr_volume_uint::RegistroBrotamentoMaterial,destino:Voxel,
+    outras:&[Caixa],li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)
+    ->Result<Option<(bool,u64)>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::{varrer_bezier_com,consultar_esfera_auxiliar,esfera_livre_trilhos_maternos};
+    let erro=|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e));
+    if li.minimo>li.maximo{return Err(ErroVolumeRegional::Capacidade);}
+    if !broto.certificar_saida_soma(destino,max).map_err(erro)?{return Ok(None);}
+    let a=broto.centro();let b=destino;let r=broto.raio_semente();let mae=broto.mae_id();
+    let faixa=Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let corpo=faixa.expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    if outras.iter().any(|&c|corpo.distancia_minima_pm(c)==0){return Ok(None);}
+    if !reg.material_estavel_em_caixa(corpo,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+    let c=faixa.expandir((2*R) as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let mut fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let i=fs.iter().position(|(u,_)|*u==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let (_,f)=fs.swap_remove(i);if f.centro()!=broto.mae_centro(){return Ok(None);}
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+        .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
+    let out=varrer_bezier_com([a,a,b,b],r,4096,max,|c,r,max|{
+        if !esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?{return Ok(false);}
+        if consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
+        Ok(cache.consultar_esfera_auxiliar(c,r as i64,max)?==VolumeUpro::LivreQuantoUpros)
+    },erro)?;
+    Ok(Some(out))
+}
+
 /// S446: sondar a camada subcortical do soma CAUSAL no intervalo
 /// estável da primeira janela vencida. Não autoriza brotamento:
 /// excluir a mãe da consulta a outros corpos só APÓS partição
