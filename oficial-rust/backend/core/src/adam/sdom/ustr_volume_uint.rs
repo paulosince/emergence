@@ -591,10 +591,41 @@ pub(crate) fn testemunhar_face_broto(mae:Voxel,rm:u64,centro:Voxel,rs:u64)->Opti
 }
 
 
+/// S460: em centros coplanares com dois eixos ativos, qualquer
+/// interseção 3D projeta em z=0 sem aumentar distâncias.
+/// Coordenadas t=x+y, d=x-y (mesma paridade) dão intervalos
+/// inteiros exatos. Na tangência, poucas camadas t precisam
+/// ser visitadas; não confundir orçamento de caixas com vazio.
+fn intersecao_planar_diagonal(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Option<(Option<Voxel>,bool)>{
+    let dd=delta(a,b);
+    let ix=dd.iter().enumerate().filter(|(_,x)|**x!=0).map(|(i,_)|i).collect::<Vec<_>>();
+    if ix.len()!=2{return None;}
+    let (i,j)=(ix[0],ix[1]);let (p,q)=(dd[i].abs(),dd[j].abs());
+    let (r,s)=(i128::from(ra),i128::from(rb));
+    let (r2,s2)=(2*r*r,2*s*s);let (t0,d0)=(p+q,p-q);
+    let raiz=|n:i128|{let k=crate::medidas::raiz_inteira_teto(n as u128) as i128;if k*k>n{k-1}else{k}};
+    let (rt,st)=(raiz(r2),raiz(s2));
+    let (lo,hi)=((-rt).max(t0-st),rt.min(t0+st));
+    if lo>hi{return Some((None,false));}
+    if hi-lo+1>i128::from(max){return None;}
+    for t in lo..=hi{
+        let u=raiz(r2-t*t);let w=raiz(s2-(t-t0)*(t-t0));
+        let mut l=(-u).max(d0-w);let h=u.min(d0+w);
+        if (l-t).rem_euclid(2)!=0{l+=1;}
+        if l>h{continue;}
+        let mut x=[0i64;3];x[i]=i64::try_from((t+l)/2*dd[i].signum()).ok()?;
+        x[j]=i64::try_from((t-l)/2*dd[j].signum()).ok()?;
+        let v=a.deslocar(x[0],x[1],x[2])?;
+        if esfera_inteira(a,v,ra)&&esfera_inteira(b,v,rb){return Some((Some(v),false));}
+        return None;
+    }
+    Some((None,false))
+}
 fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
     if ra==0||rb==0||ra>RS as u64||rb>RS as u64{return Err(ErroVolume::Limite);}
     let d=delta(a,b);let total=i128::from(ra+rb);
     if d.iter().any(|x|x.abs()>total)||dot(d,d)>total*total{return Ok((None,false));}
+    if let Some(r)=intersecao_planar_diagonal(a,ra,b,rb,max){return Ok(r);}
     let ac=coords(a);let m=std::array::from_fn::<_,3,_>(|i|ac[i]+d[i]*i128::from(ra)/total);
     for p in vizinhanca(m){
         if esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb){return Ok((Some(p),false));}
@@ -700,6 +731,45 @@ mod tests{
             if let Some(q)=ok{result.push(q);}
         }}}
         println!("S457 {pequenos} contatos cotejados por varredura; {}/12 testemunhos diagonais em escala real, candidatos={result:?}; não movimento",result.len());
+    }
+
+    #[test]
+    fn s460_contato_diagonal_por_projecao_exata(){
+        let o=Voxel::novo(0,0,0);
+        let mut pequenos=0;
+        for rm in 2i64..=6{for rs in 1i64..rm{for x in rm..=rm+rs+1{for y in -rs-1..=rs+1{
+            let c=Voxel::novo(x,y,0);let mut overlap=false;let mut face=false;
+            for i in -rm..=rm{for j in -rm..=rm{for k in -rm..=rm{
+                let p=Voxel::novo(i,j,k);if !esfera_inteira(o,p,rm as u64){continue;}
+                overlap|=esfera_inteira(c,p,rs as u64);
+                for d in [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]{
+                    face|=esfera_inteira(c,p.deslocar(d[0],d[1],d[2]).unwrap(),rs as u64);
+                }
+            }}}
+            let v=testemunhar_face_broto_refinada(o,rm as u64,c,rs as u64,10000).unwrap();
+            assert_eq!(v.is_some(),!overlap&&face);pequenos+=1;
+        }}}}
+        let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2) as i64;
+        let mut result=vec![];
+        for x in -1i64..=1{for y in -1i64..=1{for z in -1i64..=1{
+            let s=[x,y,z];let a=s.iter().enumerate().filter(|(_,v)|**v!=0).map(|(i,_)|i).collect::<Vec<_>>();
+            if a.len()!=2{continue;}
+            let mut ok=None;
+            for (u,v) in [(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+                let mut pp=s.map(|q|q*k);pp[a[0]]+=s[a[0]]*u;pp[a[1]]+=s[a[1]]*v;
+                let p=Voxel::novo(pp[0],pp[1],pp[2]);
+                if let Some((f,r))=testemunhar_face_broto_refinada(o,4_000_000,p,500_000,300_000).unwrap(){
+                    let d=Voxel::novo(-2_474_873*x,-2_474_873*y,-2_474_873*z);
+                    let b=BrotoCapasCandidato::nova(o,4_000_000,p,500_000,r,f,d).unwrap();
+                    assert_eq!(b.propriedade(r,0),PropriedadeSemente::Semente);
+                    assert_eq!(b.propriedade(f,0),PropriedadeSemente::Materna);
+                    ok=Some((p,f,r));break;
+                }
+            }
+            if let Some(q)=ok{result.push(q);}
+        }}}
+        assert_eq!(result.len(),12,"tangência por faces deve ser decidida nas diagonais");
+        println!("S460 {pequenos} contatos cotejados por varredura; {}/12 testemunhos diagonais em escala real, candidatos={result:?}; não movimento",result.len());
     }
 
     #[test]
