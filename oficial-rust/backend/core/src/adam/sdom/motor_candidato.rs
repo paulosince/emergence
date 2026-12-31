@@ -293,18 +293,39 @@ impl PrefixoRilCertificado<'_,'_>{
     /// caixa Ustr não for completamente livre/estável quanto às
     /// Upros no intervalo, esta redução não é aplicável.
     pub(super) fn exposicao_pedidos_anteriores(&self,indice:usize,limite:u64)->Option<(usize,usize,Vec<(PontaRef,super::ustr_disco_terminal::DiscoExposto)>)>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let mut xs=vec![];
+        for q in self.projetar_pedidos_do_grupo(indice)?{
+            if matches!(o.ordem_tempos(q.tempo,self.registro.observado).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)&&q.limites.maximo<=self.registro.limites_observado.maximo{xs.push(q);}
+        }
+        self.exposicao_lista(&xs,limite)
+    }
+    /// S379: só os pedidos derivados da partida liberada pelo
+    /// gate RIL. A prova prospectiva exige que nenhum evento
+    /// exato ou fronteira de matéria anteceda o último pedido.
+    /// Ainda não é emissão da agenda, conserva indeterminações.
+    pub(super) fn exposicao_pedidos_liberados(&self,indice:usize,limite:u64)->Option<(usize,usize,Vec<(PontaRef,super::ustr_disco_terminal::DiscoExposto)>)>{
+        let i=self.insumos_procura(indice)?;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let ids=i.partidas_liberadas(|a,b|o.ordem_tempos(a,b)).ok()?;
+        let ss=self.entradas.keys().filter(|&&s|self.motor.sinais.dados(s).is_some_and(|d|ids.contains(&d.id))).copied().collect::<std::collections::BTreeSet<_>>();
+        if ss.len()!=ids.len(){return None;}
+        let xs=self.projetar_pedidos_do_grupo(indice)?.into_iter().filter(|q|ss.contains(&q.sinal)).collect::<Vec<_>>();
+        let ate=xs.iter().map(|q|q.limites.maximo).max()?;
+        if self.motor.proximo_instante().is_some_and(|t|t<=ate)||self.motor.regional.as_ref()?.1.proxima_fronteira().is_some_and(|t|t<=ate){return None;}
+        self.exposicao_lista(&xs,limite)
+    }
+    fn exposicao_lista(&self,pedidos:&[TerminalIntervalarPendente],limite:u64)->Option<(usize,usize,Vec<(PontaRef,super::ustr_disco_terminal::DiscoExposto)>)>{
         use super::ustr_disco_terminal::{DiscoUstr,ErroDiscoUstr,caixa_exterior_ocupada};
-        use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::FaceMaterial,intervalo_causal::OrdemProvada,grupos_locais::Localidade};
+        use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::FaceMaterial,grupos_locais::Localidade};
         use crate::espaco::influencia::Caixa;
         let Localidade::SomaUstr{id,voxel}=self.registro.local else{return None;};
-        let o=self.motor.onda_intervalar.as_ref()?;
-        let pedidos=self.projetar_pedidos_do_grupo(indice)?;
-        let mut n=0usize;let(mut de,mut ate)=(Instante::de_femtossegundos(u128::MAX),Instante::ZERO);
+        let n=pedidos.len();let(mut de,mut ate)=(Instante::de_femtossegundos(u128::MAX),Instante::ZERO);
         let mut pontas=std::collections::BTreeSet::new();
         for q in pedidos{
-            if matches!(o.ordem_tempos(q.tempo,self.registro.observado).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)&&q.limites.maximo<=self.registro.limites_observado.maximo{
-                de=de.min(q.limites.minimo);ate=ate.max(q.limites.maximo);n+=1;pontas.insert(q.fonte);
-            }
+            if q.fonte.ustr!=id{return None;}
+            de=de.min(q.limites.minimo);ate=ate.max(q.limites.maximo);pontas.insert(q.fonte);
         }
         if n==0{return Some((0,0,vec![]));}
         let reg=&self.motor.regional.as_ref()?.1;
@@ -2903,6 +2924,16 @@ mod tests{
                 assert!(j.0>0&&j.1>0&&j.2>p.registro.limites_observado.maximo&&j.4==j.2.somar(j.3).unwrap());
                 assert!(p.limites_resposta_liberacao_local(1,ate).is_none());
                 println!("S378 pedidos autorizados={}, Ustrs potencialmente captadoras de SPI={}, fim limite ida={:?}, cota retorno={:?}, fim limite condicional={:?}; fronteira RIL não exclui receptores, sem afirmar janela encerrada",j.0,j.1,j.2,j.3,j.4);
+            }
+            if std::env::var_os("V21_EXPOSICAO_SPP_LIBERADO").is_some(){
+                if let Some((n,ps,ex))=p.exposicao_pedidos_liberados(0,100000){
+                    use super::super::ustr_disco_terminal::DiscoExposto;
+                    assert_eq!(n,14);assert_eq!(ps,14);
+                    let(m,aus,inc)=(ex.iter().filter(|x|matches!(x.1,DiscoExposto::Existe(_))).count(),
+                        ex.iter().filter(|x|x.1==DiscoExposto::Ausente).count(),ex.iter().filter(|x|x.1==DiscoExposto::Indeterminado).count());
+                    assert_eq!(m+aus+inc,ps);
+                    println!("S379 pedidos efetivamente autorizáveis={n}, discos expostos={m}, inteiramente impedidos={aus}, indeterminados={inc}; prova condicional à continuidade material, sem emissão: {ex:?}");
+                }else{println!("S379 não provou estabilidade livre até os pedidos autorizáveis; nenhuma emissão");}
             }
             println!("S371 certificado consultável: visitas={}/{} expirados={} vivos={} incertos={} pedidos históricos recuperados={}",p.visitas,p.visitas_incertas,p.expirados,p.vivos,p.terminais_incertos,antes.2);
         }else if ate>=30_000_000_000_000_000{panic!("S371 prova anterior não reproduzida");}
