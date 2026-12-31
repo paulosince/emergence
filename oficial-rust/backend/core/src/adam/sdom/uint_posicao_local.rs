@@ -101,6 +101,12 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
     while let Some(Reverse((d,Reverse(crua),l,h)))=fila.pop(){
         if melhor.is_some_and(|m|d>m){break;}
         if caixas>=limite{pendente=Some(pendente.map_or(d,|x|x.min(d)));break;}caixas+=1;
+        let original=(l,h);
+        let (l,h)=if let Some(m)=melhor{let Some((a,b))=recortar_por_raio(origem,l,h,m)?else{continue;};(a,b)}else{(l,h)};
+        let kk=chave(l,h)?;let Reverse((dd,Reverse(crua2),_,_))=kk;
+        if dd>d{fila.push(kk);continue;}
+        if crua2!=crua{return Err(ErroPesquisaVolume::Capacidade);}
+        if (l,h)!=original&&!pode(Caixa::nova(v(l),v(h)).map_err(|_|ErroPesquisaVolume::Capacidade)?)?{continue;}
         let q=vizinho(origem,l,h);
         if crua>=piso&&dentro(q)?{
             match material(q)?{
@@ -117,6 +123,7 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
         let m=i64::try_from(i128::from(l[k])+i128::from(h[k].abs_diff(l[k])/2)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
         let(mut h1,mut l2)=(h,l);h1[k]=m;l2[k]=m+1;
         for (l,h) in [(l,h1),(l2,h)]{
+            let(l,h)=if let Some(m)=melhor{let Some((a,b))=recortar_por_raio(origem,l,h,m)?else{continue;};(a,b)}else{(l,h)};
             let kk=chave(l,h)?;let c=Caixa::nova(v(l),v(h)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
             let Reverse((dd,_,_,_))=kk;
             if melhor.is_none_or(|m|dd<=m)&&pode(c)?{fila.push(kk);}
@@ -229,6 +236,65 @@ fn caixa_impedida_por_testemunhos(c:Caixa,ws:&[Voxel],r:u64)->bool{
 }
 
 
+
+/// S431: raio esférico interno em um ponto do eixo amostrado em
+/// k/64 do vetor axial DOBRADO. O ponto inteiro usa piso por
+/// coordenada; deslocamento do eixo exato <sqrt(3)<2pm.
+/// Os limites axiais e radiais supõem a pior combinação:
+/// z∈[zlo,zhi], deslocamento perpendicular <=2pm. Para a
+/// bola de raio m, exigir (zlo−m) após base, (zhi+m)
+/// estritamente antes da ponta, rho+m <= raio mínimo do
+/// frusto em zhi+m e a bola dentro do alcance da Ustr.
+/// Nenhuma representação flutuante ou raio extrapolado.
+#[cfg(feature="certificacao-numerica")]
+fn margem_bola_eixo(nn:u128,k:u128)->Option<u64>{
+    use super::parametros::{USTR_DIAMETRO_PM,USTR_PROTUBERANCIA_BASE_DIAM_PM,USTR_PROTUBERANCIA_PONTA_DIAM_PM,USTR_CREATION_RADIUS_PM};
+    let rs=(USTR_DIAMETRO_PM/2) as u128;let rb=(USTR_PROTUBERANCIA_BASE_DIAM_PM/2) as u128;
+    let rt=(USTR_PROTUBERANCIA_PONTA_DIAM_PM/2) as u128;let alc=USTR_CREATION_RADIUS_PM as u128;
+    let(na,nb)=crate::medidas::raiz_limites_escalada(nn,0)?;
+    let(ba,bb)=crate::medidas::raiz_limites_escalada(rs.checked_mul(rs)?.checked_sub(rb.checked_mul(rb)?)?,0)?;
+    let ta=na/2;let tb=nb/2+u128::from(nb%2!=0);
+    let za=na.checked_mul(k)?/64;
+    let zhi0=nb.checked_mul(k)?;let zhi=(zhi0/64).checked_add(u128::from(zhi0%64!=0))?.checked_add(2)?;
+    let zlo=za.checked_sub(2)?;
+    let den=tb.checked_sub(ba)?;
+    if den==0||rb<rt{return None;}
+    let max=rb.min(zlo.checked_sub(bb)?).min(ta.checked_sub(zhi)?.checked_sub(1)?).min(alc.checked_sub(zhi)?.checked_sub(2)?);
+    let mut lo=0u128;let mut hi=max;
+    while lo<hi{
+        let m=lo+(hi-lo)/2+1;
+        let num=ta.checked_sub(zhi)?.checked_sub(m)?;
+        let rad=rt.checked_add((rb-rt).checked_mul(num)?/den)?;
+        if m.checked_add(2)?<=rad{lo=m;}else{hi=m-1;}
+    }
+    u64::try_from(lo).ok()
+}
+/// S431: cortar uma caixa pela esfera de distância do melhor
+/// testemunho. Para cada eixo, os mínimos absolutos dos outros
+/// dois eixos impõem um teto ao desvio. Mantém todos os empates;
+/// só descarta pontos matematicamente mais distantes, não matéria.
+#[cfg(feature="certificacao-numerica")]
+fn recortar_por_raio(o:Voxel,mut l:[i64;3],mut h:[i64;3],d2:u128)
+    ->Result<Option<([i64;3],[i64;3])>,ErroPesquisaVolume>{
+    let a=xyz(o);
+    for i in 0..3{
+        let mut outros=0u128;
+        for j in 0..3{if j!=i{
+            let d=u128::from(a[j].abs_diff(a[j].clamp(l[j],h[j])));
+            outros=outros.checked_add(d.checked_mul(d).ok_or(ErroPesquisaVolume::Capacidade)?).ok_or(ErroPesquisaVolume::Capacidade)?;
+        }}
+        let Some(resto)=d2.checked_sub(outros)else{return Ok(None);};
+        let (raio,_)=crate::medidas::raiz_limites_escalada(resto,0).ok_or(ErroPesquisaVolume::Capacidade)?;
+        let r=i128::try_from(raio).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let lo=(i128::from(a[i])-r).max(i128::from(l[i]));
+        let hi=(i128::from(a[i])+r).min(i128::from(h[i]));
+        if lo>hi{return Ok(None);}
+        l[i]=i64::try_from(lo).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        h[i]=i64::try_from(hi).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    }
+    Ok(Some((l,h)))
+}
+
 /// S427: cada extremidade certifica um CUBO inteiramente
 /// contido no mesmo frusto convexo, pelos oito cantos. O fecho
 /// convexo dos dois cubos contém o segmento mais uma bola de
@@ -264,6 +330,8 @@ fn segmentos_internos(f:&super::ustr_morfologia::FormaUstr)->Result<Vec<Segmento
     for p in f.prolongamentos(){
         let(e,den)=match p.extremidade{Extremidade::Livre{ponta}=>(ponta,32i128),Extremidade::ContatoCandidato{vizinho}=>(vizinho,64i128)};
         let b=xyz(e);let mut pts=vec![];
+        let fator=64/den;let mut nn=0u128;
+        for i in 0..3{let n=(i128::from(b[i])-i128::from(a[i]))*fator;nn=nn.checked_add(n.unsigned_abs().checked_mul(n.unsigned_abs()).ok_or(ErroPesquisaVolume::Capacidade)?).ok_or(ErroPesquisaVolume::Capacidade)?;}
         for k in 1..32i128{
             let mut q=[0i64;3];for j in 0..3{
                 q[j]=i64::try_from(i128::from(a[j])+((i128::from(b[j])-i128::from(a[j]))*k).div_euclid(den)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
@@ -272,7 +340,10 @@ fn segmentos_internos(f:&super::ustr_morfologia::FormaUstr)->Result<Vec<Segmento
             let(mut lo,mut hi)=(1u64,teto);
             while lo<hi{let m=lo+(hi-lo)/2+1;
                 if cubo_dentro_frusto(f,p,q,m)?{lo=m;}else{hi=m-1;}}
-            pts.push((q,lo));
+            // O máximo de duas bolas internas independentemente
+            // provadas (cubo S427 e margem axial S431) é seguro.
+            let bola=margem_bola_eixo(nn,k as u128).unwrap_or(0);
+            pts.push((q,lo.max(bola)));
         }
         if let (Some(&(a,ma)),Some(&(b,mb)))=(pts.first(),pts.last()){
             out.push(SegmentoInterno{a,b,margem:ma.min(mb)});
@@ -525,6 +596,37 @@ mod tests{
         }}}
         assert!(!perto_segmento(Voxel::novo(i64::MAX,i64::MIN,0),s,r));
         println!("S427 {n} centros e {nc} cantos excluídos por testemunho discreto independente; nenhuma colisão presumida");
+    }
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s431_recorte_e_bola_axial_preservam_provas(){
+        use super::super::ustr_ocupacao::{classificar_frusto_livre,OcupacaoCandidata};
+        let o=Voxel::novo(0,0,0);
+        let e=Voxel::novo(21_000_000,0,0);
+        let nn=42_000_000u128.pow(2);let mut n=0;
+        for k in 1..32u128{
+            let Some(m)=margem_bola_eixo(nn,k)else{continue;};if m==0{continue;}
+            let q=Voxel::novo((42_000_000u128*k/64) as i64,0,0);let r=m as i64;
+            for x in [-r,-r/2,0,r/2,r]{for y in [-r,-r/2,0,r/2,r]{for z in [-r,-r/2,0,r/2,r]{
+                if u128::from(x.unsigned_abs()).pow(2)+u128::from(y.unsigned_abs()).pow(2)+u128::from(z.unsigned_abs()).pow(2)>u128::from(m).pow(2){continue;}
+                let p=q.deslocar(x,y,z).unwrap();assert_eq!(classificar_frusto_livre(o,e,p).unwrap(),OcupacaoCandidata::Dentro);n+=1;
+            }}}
+        }
+        assert!(n>0);let mut nc=0;
+        for x in -5..=5{for y in -5..=5{for z in -5..=5{
+            let l=[x,y,z];let h=[x+3,y+3,z+3];
+            for lim in [0,3,10,21,50]{
+                let c=recortar_por_raio(o,l,h,lim).unwrap();
+                for a in l[0]..=h[0]{for b in l[1]..=h[1]{for c0 in l[2]..=h[2]{
+                    if dist2(o,Voxel::novo(a,b,c0)).unwrap()<=lim{
+                        let (a0,b0)=c.unwrap();assert!((a0[0]..=b0[0]).contains(&a)&&(a0[1]..=b0[1]).contains(&b)&&(a0[2]..=b0[2]).contains(&c0));nc+=1;
+                    }
+                }}}
+            }
+        }}}
+        println!("S431 {n} voxels de bolas internas conferidos pelo frusto exato, {nc} centros dentro da distância inclusive empates preservados");
     }
 
 }
