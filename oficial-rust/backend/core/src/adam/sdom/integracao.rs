@@ -360,3 +360,102 @@ mod calibracao_constitutiva{
     }
 
 }
+
+/// S465: checkpoint de integração local preserva contribuição
+/// individual, ordem do balde, prazos, identidade, referência
+/// constituída e refratariedade. A soma e índice vivos são
+/// reconstituídos das contribuições e cotejados com soma gravada.
+/// Não cria uma Uint representacional nem altera sua constituição.
+fn cod_arrival(b:&mut Vec<u8>,a:Arrival){
+    for x in [a.id,a.origin,a.emission,a.branch]{b.extend(x.to_le_bytes());}
+    b.extend(a.at.to_le_bytes());b.extend(a.duration.to_le_bytes());b.extend(a.magnitude.to_le_bytes());
+}
+struct LeitorIntegracao<'a>{d:&'a[u8],p:usize}
+impl<'a> LeitorIntegracao<'a>{
+    fn ler(&mut self,n:usize)->Option<&'a[u8]>{let f=self.p.checked_add(n)?;let r=self.d.get(self.p..f)?;self.p=f;Some(r)}
+    fn u64(&mut self)->Option<u64>{Some(u64::from_le_bytes(self.ler(8)?.try_into().ok()?))}
+    fn tick(&mut self)->Option<Tick>{Some(u128::from_le_bytes(self.ler(16)?.try_into().ok()?))}
+    fn u8(&mut self)->Option<u8>{Some(self.ler(1)?[0])}
+    fn opt(&mut self)->Option<Option<Tick>>{match self.u8()?{0=>Some(None),1=>Some(Some(self.tick()?)),_=>None}}
+    fn arrival(&mut self)->Option<Arrival>{Some(Arrival{id:self.u64()?,origin:self.u64()?,emission:self.u64()?,branch:self.u64()?,at:self.tick()?,duration:self.tick()?,magnitude:self.u64()?})}
+}
+pub(crate) fn codificar_arrival(a:Arrival)->Vec<u8>{let mut b=vec![];cod_arrival(&mut b,a);b}
+pub(crate) fn decodificar_arrival(d:&[u8])->Option<Arrival>{let mut l=LeitorIntegracao{d,p:0};let a=l.arrival()?;if l.p!=d.len()||a.duration==0||a.at.checked_add(a.duration).is_none(){return None;}Some(a)}
+impl Uint{
+    pub(crate) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
+        let mut b=b"V21INT01".to_vec();b.extend(self.refractory.to_le_bytes());
+        match self.limiar{LimiarLocal::Instrumental(t)=>{b.push(0);b.extend(t.to_le_bytes());},LimiarLocal::ConstitutivoInicial{referencia}=>{b.push(1);b.extend(referencia.to_le_bytes());}}
+        for t in [self.last,self.refractory_until]{match t{None=>b.push(0),Some(t)=>{b.push(1);b.extend(t.to_le_bytes());}}}
+        b.extend(self.sum.to_le_bytes());b.extend((self.expiry.len() as u64).to_le_bytes());
+        for (&t,v) in &self.expiry{
+            if b.len().checked_add(24)?.checked_add(v.len().checked_mul(72)?)?>max{return None;}
+            b.extend(t.to_le_bytes());b.extend((v.len() as u64).to_le_bytes());for &a in v{cod_arrival(&mut b,a);}
+        }
+        (b.len()<=max).then_some(b)
+    }
+    pub(crate) fn retomar(d:&[u8],max:usize,max_entradas:u64)->Option<Self>{
+        use super::parametros::{UINT_REFRATARIEDADE_ABSOLUTA_INICIAL,UINT_DURACAO_CONTRIBUICAO_INICIAL};
+        if d.len()>max{return None;}
+        let mut l=LeitorIntegracao{d,p:0};if l.ler(8)?!=b"V21INT01"{return None;}
+        let refractory=l.tick()?;let limiar=match l.u8()?{
+            0=>LimiarLocal::Instrumental(l.u64()?),
+            1=>{let referencia=l.u64()?;if referencia==0||refractory!=UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos(){return None;}LimiarLocal::ConstitutivoInicial{referencia}},
+            _=>return None
+        };
+        let last=l.opt()?;let refractory_until=l.opt()?;
+        if last.is_some_and(|t|refractory_until.is_some_and(|r|r<=t)){return None;}
+        let esperado=l.u64()?;let n=l.u64()?;if n>max_entradas{return None;}
+        let mut u=Self::com_limiar(refractory,refractory_until,limiar).ok()?;u.last=last;
+        let mut ant=None;let mut total=0u64;
+        for _ in 0..n{
+            let t=l.tick()?;let k=l.u64()?;total=total.checked_add(k)?;
+            if k==0||total>max_entradas||ant.is_some_and(|a|t<=a)||last.is_none_or(|a|t<=a){return None;}ant=Some(t);
+            let mut v=vec![];
+            for _ in 0..k{
+                let a=l.arrival()?;
+                if a.duration==0||a.at.checked_add(a.duration)!=Some(t)||last.is_none_or(|z|a.at>z)||!u.live_ids.insert(a.id){return None;}
+                if matches!(limiar,LimiarLocal::ConstitutivoInicial{..})&&a.duration!=UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(){return None;}
+                u.sum=u.sum.checked_add(a.magnitude)?;v.push(a);
+            }
+            u.expiry.insert(t,v);
+        }
+        if l.p!=d.len()||u.sum!=esperado{return None;}
+        Some(u)
+    }
+}
+#[cfg(test)]
+mod checkpoint_integracao{
+    use super::*;
+    use super::super::parametros::*;
+    const L:usize=1<<20;
+    fn a(id:u64,at:Tick,m:u64)->Arrival{Arrival{id,origin:7,emission:id,branch:0,at,duration:UINT_DURACAO_CONTRIBUICAO_INICIAL.femtossegundos(),magnitude:m}}
+    fn preparar()->Uint{
+        let mut u=Uint::nova_inicial_constitutiva(100).unwrap();
+        assert!(u.step(10,&[a(1,10,31)]).unwrap().fired);
+        assert!(!u.step(20,&[a(2,20,20),a(3,20,10)]).unwrap().fired);
+        u
+    }
+    fn continuar(mut u:Uint)->Vec<u8>{
+        let mut v=String::new();
+        let t=30;let x=[a(4,t,1),a(5,t,2)];
+        let (r,p)=u.auditar_passo(t,&x).unwrap();
+        let e=u.step(t,&x).unwrap();assert_eq!(r,e);assert!(!e.fired);v.push_str(&format!("{e:?} {p:?}\n"));
+        let t=10+UINT_REFRATARIEDADE_ABSOLUTA_INICIAL.femtossegundos();
+        let e=u.step(t,&[]).unwrap();assert!(e.fired);assert_eq!(e.consumed.values().map(Vec::len).sum::<usize>(),4);v.push_str(&format!("{e:?}\n"));
+        while let Some(t)=u.next_wake(){let e=u.step(t,&[]).unwrap();v.push_str(&format!("{e:?}\n"));}
+        let mut b=v.into_bytes();b.extend(u.checkpoint(L).unwrap());b
+    }
+    #[test]
+    fn s465_checkpoint_integracao(){
+        let modo=std::env::var("V21_CHECKPOINT_MODO").unwrap_or_default();let pasta=std::env::var_os("V21_CHECKPOINT_DIR").map(std::path::PathBuf::from);
+        if modo=="retomar"{let p=pasta.unwrap();let b=std::fs::read(p.join("agenda.bin")).unwrap();let u=Uint::retomar(&b,L,100).unwrap();
+            assert_eq!(continuar(u),std::fs::read(p.join("continuo.bin")).unwrap());println!("S465 integração retomada: disparo, consumo e refratariedade idênticos");return;}
+        let u=preparar();let b=u.checkpoint(L).unwrap();
+        for n in 0..b.len(){assert!(Uint::retomar(&b[..n],L,100).is_none());}
+        let r=Uint::retomar(&b,L,100).unwrap();assert_eq!(r.checkpoint(L).unwrap(),b);assert_eq!(r.live_ids,u.live_ids);assert_eq!(r.expiry,u.expiry);
+        let e=continuar(u);assert_eq!(continuar(r),e);
+        assert_eq!(decodificar_arrival(&codificar_arrival(a(1,0,2))),Some(a(1,0,2)));
+        if modo=="produzir"{let p=pasta.unwrap();std::fs::create_dir_all(&p).unwrap();std::fs::write(p.join("agenda.bin"),b).unwrap();std::fs::write(p.join("continuo.bin"),e).unwrap();}
+        println!("S465 integração local: referência, contribuições, consumo, limiares e refratariedade preservados");
+    }
+}
