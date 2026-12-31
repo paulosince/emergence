@@ -162,6 +162,9 @@ impl PecaFracionaria{
 pub struct PrefixoFracionario{a:MaterialAngularCert,pos:PosicaoCertificada,quadro:QuadroCurvo,lo:Voxel,hi:Voxel}
 impl PrefixoFracionario{
     pub fn limites(&self)->(Voxel,Voxel){(self.lo,self.hi)}
+    pub(super) fn limite_terminal(&self)->Result<super::upro_pose_curva::LimiteDiscoAnalitico,ErroPeca>{
+        self.pos.limite_disco(&self.quadro,self.a.pose_local(),self.a.raio2_terminal().map_err(|_|ErroPeca::Capacidade)?).map_err(|_|ErroPeca::Geometria)
+    }
     pub fn caixa(&self,l:Voxel,h:Voxel,novo:bool)->Result<MateriaArco,ErroPeca>{
         let(lo,hi)=self.pos.caixa_local(&self.quadro,l,h).map_err(|_|ErroPeca::Geometria)?;
         self.a.caixa_racional(lo,hi,novo).map_err(|_|ErroPeca::Geometria)
@@ -205,6 +208,11 @@ impl PecaMaterialRef<'_>{
 pub enum PrefixoPeca{Arco(PrefixoCurvo),Reta(PrefixoReta),Fracionaria(PrefixoFracionario)}
 impl PrefixoPeca{
     pub fn limites(&self)->(Voxel,Voxel){match self{Self::Arco(a)=>a.limites(),Self::Reta(a)=>a.limites(),Self::Fracionaria(a)=>a.limites()}}
+    pub(super) fn limite_terminal(&self)->Result<super::upro_pose_curva::LimiteDiscoAnalitico,ErroPeca>{match self{
+        Self::Arco(a)=>a.limite_terminal().map_err(|_|ErroPeca::Geometria),
+        Self::Reta(a)=>a.limite_terminal().map_err(|_|ErroPeca::Geometria),
+        Self::Fracionaria(a)=>a.limite_terminal()
+    }}
     pub fn caixa(&self,l:Voxel,h:Voxel,novo:bool)->Result<MateriaArco,ErroPeca>{match self{
         Self::Arco(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Reta(a)=>a.caixa(l,h,novo).map_err(|_|ErroPeca::Geometria),Self::Fracionaria(a)=>a.caixa(l,h,novo)}}
     pub fn face_terminal(&self,a:Voxel,b:Voxel)->Result<MateriaArco,ErroPeca>{

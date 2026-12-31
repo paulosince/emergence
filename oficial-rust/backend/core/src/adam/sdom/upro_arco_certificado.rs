@@ -291,6 +291,7 @@ impl ArcoMaterialCert{
     pub(super) fn pose_local(&self)->[(Rational,Rational);4]{
         [&self.dx,&self.dy,&self.ce,&self.se].map(|x|(x.lo.clone(),x.hi.clone()))
     }
+    pub(super) fn raio2_terminal(&self)->Result<u128,ErroArcoCert>{self.raio2.hi.clone().ceil().numer().to_u128().ok_or(ErroArcoCert::Capacidade)}
     /// Envolvente justa pelo maior componente do raio da seção
     /// normal durante a curva. Centro da seção percorre <=1 pm
     /// monotonicamente nos eixos preferência/lateral. Limites de
@@ -407,6 +408,7 @@ impl MaterialAngularCert{
         else{Ok(Self::Arco(ArcoMaterialCert::novo_angular(esc,a,b,e,elapsed,total,bits)?))}
     }
     pub(super) fn pose_local(&self)->[(Rational,Rational);4]{match self{Self::Arco(a)=>a.pose_local(),Self::Reta(a)=>a.pose_local()}}
+    pub(super) fn raio2_terminal(&self)->Result<u128,ErroArcoCert>{match self{Self::Arco(a)=>a.raio2_terminal(),Self::Reta(a)=>a.raio2.hi.clone().ceil().numer().to_u128().ok_or(ErroArcoCert::Capacidade)}}
     pub fn envolvente_continua(&self,e:Espessura,apenas_novo:bool)->Result<([Rational;3],[Rational;3]),ErroArcoCert>{
         match self{Self::Arco(a)=>a.envolvente_continua(e,apenas_novo),Self::Reta(a)=>Ok(a.envolvente_continua(e,apenas_novo))}
     }

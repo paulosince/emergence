@@ -413,6 +413,12 @@ impl CrescimentoRegionalCandidato{
         self.previsoes_curvas.remove(&k);r.em_voo.remove(&e.incidencia.ordinal);Ok(true)
     }
     #[cfg(feature="certificacao-numerica")]
+    pub(super) fn limite_face_curva(&self,e:IncidenciaNaPontaCurva)->Result<super::upro_pose_curva::LimiteDiscoAnalitico,ErroPrimario>{
+        let a=self.pecas_materiais().find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
+        a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?
+            .limite_terminal().map_err(|_|ErroPrimario::Capacidade)
+    }
+    #[cfg(feature="certificacao-numerica")]
     pub(super) fn caixa_face_curva(&self,e:IncidenciaNaPontaCurva)->Result<crate::espaco::influencia::Caixa,ErroPrimario>{
         let a=self.pecas_materiais().find(|a|a.identidade().0==e.peca&&a.identidade().1==e.upro).ok_or(ErroPrimario::Identidade)?;
         let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;

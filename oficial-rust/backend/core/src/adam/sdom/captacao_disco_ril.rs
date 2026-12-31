@@ -171,13 +171,13 @@ pub fn verificar_prolongamentos(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro
 }
 fn buscar_receptores(m:&MalhaRegionalIndexada,emissao:PacoteDiscoUpro,id:u64,upros:&[TrechoUpro],max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial],soma_provada:Option<ReceptorPotencial>)->Result<BuscaReceptor,ErroBuscaReceptor>{
     let fonte=emissao.disco.caixa_exterior().map_err(ErroBuscaReceptor::Disco)?;
-    buscar_receptores_fonte(m,id,emissao.liberado,fonte,max_caixas,sementes,soma_provada,
+    buscar_receptores_fonte(m,id,emissao.liberado,fonte,max_caixas,sementes,soma_provada,true,
         |c|limite_disco(emissao,c),|f,q|avaliar_face(m,emissao,f,id,q.corpo,q,upros,max_fonte))
 }
 /// Mesma prova de toda a superfície receptora, mas fonte e
 /// testemunho são contratos. Fonte curva não herda o plano
 /// inteiro antigo: só usa limites geométricos que foram provados.
-fn buscar_receptores_fonte<L,A>(m:&MalhaRegionalIndexada,id:u64,liberado:Instante,fonte:Caixa,max_caixas:u64,sementes:&[FaceMaterial],soma_provada:Option<ReceptorPotencial>,limite:L,mut avaliar:A)->Result<BuscaReceptor,ErroBuscaReceptor>
+fn buscar_receptores_fonte<L,A>(m:&MalhaRegionalIndexada,id:u64,liberado:Instante,fonte:Caixa,max_caixas:u64,sementes:&[FaceMaterial],soma_provada:Option<ReceptorPotencial>,sondar_internos:bool,limite:L,mut avaliar:A)->Result<BuscaReceptor,ErroBuscaReceptor>
 where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMaterial)->Result<(Option<ReceptorPotencial>,bool),ErroBuscaReceptor>{
     let f=m.snapshot().forma(id).map_err(|_|ErroBuscaReceptor::Capacidade)?;let soma=f.centro();
     let raio=i128::from(super::parametros::USTR_DIAMETRO_PM/2);
@@ -225,7 +225,7 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
         if caixas>=max_caixas{pendente=Some(pendente.map_or(t,|p|p.min(t)));break;}caixas+=1;
         let p=v(q);let ex=FACES[dir];let ext=p.deslocar(ex[0],ex[1],ex[2]).ok_or(ErroBuscaReceptor::Capacidade)?;
         let face=FaceMaterial::nova(p,ext).map_err(ErroBuscaReceptor::Dispersao)?;
-        let(x,inc)=if !somente_prolong||l==h{avaliar(&f,face)?}else{(None,false)};
+        let(x,inc)=if l==h||(!somente_prolong&&(sondar_internos||melhor.is_none())){avaliar(&f,face)?}else{(None,false)};
         if let Some(x)=x{
             if melhor.is_none_or(|a|x.soma_em<a.soma_em){melhor=Some(x);}
             if x.soma_em==t{continue;}
@@ -248,8 +248,9 @@ where L:Fn(Caixa)->Result<u128,ErroBuscaReceptor>,A:FnMut(&FormaUstr,FaceMateria
 pub(super) fn buscar_receptor_curvo(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,sp:super::motor_candidato::SppCurvoPendente,id:u64,max_caixas:u64,max_fonte:u64,sementes:&[FaceMaterial])->Result<BuscaReceptor,ErroBuscaReceptor>{
     use crate::adam::pcrt::dispersao::{PacotePlasticidade,SinalPlasticidade};
     let e=sp.encontro;let fonte=reg.caixa_face_curva(e).map_err(|_|ErroBuscaReceptor::Capacidade)?;
-    buscar_receptores_fonte(m,id,e.instante,fonte,max_caixas,sementes,None,
-        |c|menor_quadrado(fonte,c).ok_or(ErroBuscaReceptor::Capacidade),
+    let cap=reg.limite_face_curva(e).map_err(|_|ErroBuscaReceptor::Capacidade)?;
+    buscar_receptores_fonte(m,id,e.instante,fonte,max_caixas,sementes,None,false,
+        |c|Ok(menor_quadrado(fonte,c).ok_or(ErroBuscaReceptor::Capacidade)?.max(cap.distancia2_exterior(c.min(),c.max()).map_err(|_|ErroBuscaReceptor::Capacidade)?)),
         |f,face|{
             let q=face.corpo;
             let(s,ps)=f.material(q,USTR_FRONTEIRA_INICIAL).map_err(ErroBuscaReceptor::Forma)?;

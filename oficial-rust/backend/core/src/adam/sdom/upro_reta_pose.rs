@@ -52,6 +52,11 @@ impl RetaUniverso{
 pub struct PrefixoReta{pos:PosicaoCertificada,quadro:QuadroCurvo,c:Rational,s:Rational,comprimento:Rational,raio2:Rational,lo:Voxel,hi:Voxel}
 impl PrefixoReta{
     pub fn limites(&self)->(Voxel,Voxel){(self.lo,self.hi)}
+    pub(super) fn limite_terminal(&self)->Result<super::upro_pose_curva::LimiteDiscoAnalitico,ErroRetaPose>{
+        let p=[Rational::from(&self.c*&self.comprimento),Rational::from(&self.s*&self.comprimento),self.c.clone(),self.s.clone()].map(|x|(x.clone(),x));
+        let raio2=self.raio2.clone().ceil().numer().to_u128().ok_or(ErroRetaPose::Capacidade)?;
+        self.pos.limite_disco(&self.quadro,p,raio2).map_err(ErroRetaPose::Pose)
+    }
     pub fn caixa(&self,l:Voxel,h:Voxel,apenas_novo:bool)->Result<MateriaArco,ErroRetaPose>{
         let(lo,hi)=self.pos.caixa_local(&self.quadro,l,h).map_err(ErroRetaPose::Pose)?;
         let a=std::array::from_fn::<_,3,_>(|i|I{lo:lo[i].clone(),hi:hi[i].clone()});

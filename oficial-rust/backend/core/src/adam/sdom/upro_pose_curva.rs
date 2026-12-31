@@ -65,6 +65,66 @@ impl PosicaoCertificada{
         Self{coords:std::array::from_fn(|i|self.coords[i].soma(&x.vezes(&q.e[0][i])).soma(&y.vezes(&q.e[1][i])))}
     }
 }
+/// S358: envolvente inteira DIRIGIDA da pose analítica terminal.
+/// A escala limita apenas o observador, não material nem a pose.
+/// Os três eixos ortonormais reais pertencem a intervalos
+/// racionais; o produto escalar inteiro fornece um limite inferior.
+pub(super) struct LimiteDiscoAnalitico{
+    centro_lo:[i64;3],centro_hi:[i64;3],
+    e_lo:[[i64;3];3],e_hi:[[i64;3];3],raio:u128,
+}
+impl LimiteDiscoAnalitico{
+    const ESCALA:i128=1_000_000;
+    fn raiz_piso(n:u128)->u128{
+        let r=crate::medidas::raiz_inteira_teto(n);
+        if r!=0&&r>n/r{r-1}else{r}
+    }
+    pub(super) fn distancia2_exterior(&self,l:Voxel,h:Voxel)->Result<u128,ErroPose>{
+        let lo=[l.x,l.y,l.z];let hi=[h.x,h.y,h.z];
+        if (0..3).any(|i|lo[i]>hi[i]){return Err(ErroPose::Capacidade);}
+        let mut comps=[0u128;3];
+        for k in 0..3{
+            let(mut a,mut b)=(0i128,0i128);
+            for j in 0..3{
+                let x=i128::from(lo[j])-i128::from(self.centro_hi[j]);
+                let y=i128::from(hi[j])-i128::from(self.centro_lo[j]);
+                let p=i128::from(self.e_lo[k][j]);let q=i128::from(self.e_hi[k][j]);
+                let xs=[x*p,x*q,y*p,y*q];
+                a+=*xs.iter().min().unwrap();b+=*xs.iter().max().unwrap();
+            }
+            comps[k]=if a<=0&&b>=0{0}else{a.unsigned_abs().min(b.unsigned_abs())/(Self::ESCALA as u128)};
+        }
+        let rad=comps[1].checked_mul(comps[1]).and_then(|x|comps[2].checked_mul(comps[2]).and_then(|y|x.checked_add(y))).ok_or(ErroPose::Capacidade)?;
+        let gap=Self::raiz_piso(rad).saturating_sub(self.raio);
+        let d2=comps[0].checked_mul(comps[0]).and_then(|x|gap.checked_mul(gap).and_then(|y|x.checked_add(y))).ok_or(ErroPose::Capacidade)?;
+        // A aresta cruza o disco real; seu centro exterior está a
+        // no máximo 1pm do ponto de cruzamento. Nenhuma face é
+        // admitida por este limite: só excluir impossibilidades.
+        let d=Self::raiz_piso(d2).saturating_sub(1);
+        d.checked_mul(d).ok_or(ErroPose::Capacidade)
+    }
+}
+impl PosicaoCertificada{
+    pub(super) fn limite_disco(&self,q:&QuadroCurvo,pose:[(Rational,Rational);4],raio2:u128)->Result<LimiteDiscoAnalitico,ErroPose>{
+        let [dx,dy,c,s]=pose.map(|(lo,hi)|FaixaPos{lo,hi});
+        let centro=self.mover(q,&dx,&dy);
+        let mut cl=[0;3];let mut ch=[0;3];
+        let mut el=[[0;3];3];let mut eh=[[0;3];3];
+        let esc=Rational::from(LimiteDiscoAnalitico::ESCALA);
+        for j in 0..3{
+            cl[j]=centro.coords[j].lo.clone().floor().numer().to_i64().ok_or(ErroPose::Capacidade)?;
+            ch[j]=centro.coords[j].hi.clone().ceil().numer().to_i64().ok_or(ErroPose::Capacidade)?;
+            let e=[c.vezes(&q.e[0][j]).soma(&s.vezes(&q.e[1][j])),
+                s.vezes(&(-q.e[0][j].clone())).soma(&c.vezes(&q.e[1][j])),
+                FaixaPos::ex(q.e[2][j].clone())];
+            for k in 0..3{
+                el[k][j]=Rational::from(&e[k].lo*&esc).floor().numer().to_i64().ok_or(ErroPose::Capacidade)?;
+                eh[k][j]=Rational::from(&e[k].hi*&esc).ceil().numer().to_i64().ok_or(ErroPose::Capacidade)?;
+            }
+        }
+        Ok(LimiteDiscoAnalitico{centro_lo:cl,centro_hi:ch,e_lo:el,e_hi:eh,raio:crate::medidas::raiz_inteira_teto(raio2)})
+    }
+}
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct PassoPose{pub quadro:QuadroCurvo,pub k0:u64,pub k1:u64,pub pm:u64}
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -231,6 +291,26 @@ mod tests{
         assert!(h.coords[0].lo>Rational::from((29,10))&&h.coords[0].hi<3);
         assert!(h.coords[1].lo>0&&h.coords[1].hi<Rational::from((1,10)));assert_eq!(h.coords[2],FaixaPos::ex(0.into()));
         println!("S343 quatro peças, extensão de corte/recta simbólica/retorno/continuação = 3 pm, {} fs; continuação sem arredondar pose ou tangente",f.crescimento_fs());
+    }
+    #[test]
+    fn s358_limite_disco_vs_enumeracao_exterior(){
+        let v=Voxel::novo;let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let pos=PosicaoCertificada::de_voxel(v(0,0,0));
+        let pose=[0,0,1,0].map(|x|(Rational::from(x),Rational::from(x)));
+        let p=pos.limite_disco(&q,pose,16).unwrap();
+        let mut n=0;
+        let mut faces=vec![];
+        for y in -4i64..=4{for z in -4i64..=4{if y*y+z*z<=16{faces.push(v(1,y,z));}}}
+        for x in -8i64..=8{for y in -8i64..=8{for z in -8i64..=8{
+            let alvo=v(x,y,z);let b=p.distancia2_exterior(alvo,alvo).unwrap();
+            let min=faces.iter().map(|f|((f.x-x).pow(2)+(f.y-y).pow(2)+(f.z-z).pow(2))as u128).min().unwrap();
+            assert!(b<=min);n+=1;
+        }}}
+        let l=v(8,8,8);let h=v(9,9,9);
+        let b=p.distancia2_exterior(l,h).unwrap();
+        assert!(b>0);
+        for x in 8..=9{for y in 8..=9{for z in 8..=9{assert!(b<=p.distancia2_exterior(v(x,y,z),v(x,y,z)).unwrap());}}}
+        println!("S358 {n} alvos inteiros: limite nunca excedeu mínimo de faces enumeradas");
     }
     #[test]
     fn s305_refino_preserva_pose_e_conexao_tangente(){

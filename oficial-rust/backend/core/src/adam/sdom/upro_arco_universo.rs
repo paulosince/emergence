@@ -46,6 +46,9 @@ impl ArcoUniverso{
 pub struct PrefixoCurvo{a:ArcoMaterialCert,pos:PosicaoCertificada,quadro:super::upro_pose_curva::QuadroCurvo,lo:Voxel,hi:Voxel}
 impl PrefixoCurvo{
     pub fn limites(&self)->(Voxel,Voxel){(self.lo,self.hi)}
+    pub(super) fn limite_terminal(&self)->Result<super::upro_pose_curva::LimiteDiscoAnalitico,ErroArcoUniverso>{
+        self.pos.limite_disco(&self.quadro,self.a.pose_local(),self.a.raio2_terminal().map_err(ErroArcoUniverso::Curva)?).map_err(ErroArcoUniverso::Pose)
+    }
     pub fn caixa(&self,l:Voxel,h:Voxel,apenas_novo:bool)->Result<MateriaArco,ErroArcoUniverso>{
         let(lo,hi)=self.pos.caixa_local(&self.quadro,l,h).map_err(ErroArcoUniverso::Pose)?;
         self.a.caixa_racional(lo,hi,apenas_novo).map_err(ErroArcoUniverso::Curva)

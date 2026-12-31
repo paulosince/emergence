@@ -66,6 +66,9 @@ mod tests{
         };
         let alvo=Voxel::novo(10,-100000,0);
         let r=face_mais_proxima_curva(&p,alvo,100000,exp).unwrap();assert!(r.provada);let w=r.melhor.unwrap();assert_eq!(w.distancia2_pm,64);
+        let b=p.limite_terminal().unwrap().distancia2_exterior(alvo,alvo).unwrap();
+        assert!(b<=w.distancia2_pm,"limite dirigido excedeu face analítica real");
+        println!("S358 alvo curva real: limite d²={b}, mínimo certificado d²={}",w.distancia2_pm);
         let mut min=None;
         // Qualquer exterior melhor ou empatado está contido neste
         // raio 8, logo a enumeração local é referência completa.
