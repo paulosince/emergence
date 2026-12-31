@@ -744,6 +744,7 @@ pub struct MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
     #[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:Vec<TerminalIntervalarPendente>,
     #[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap<(u64,Sinal),CotaRespostaPartida>,
+    #[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap<(u64,Sinal),crate::adam::pcrt::intervalo_causal::TempoDependente>,
     #[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap<u64,(usize,crate::Duracao,crate::Duracao)>,
     #[cfg(feature="certificacao-numerica")] instante_exato_janelas:Option<Instante>,
     #[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>,
@@ -1379,6 +1380,64 @@ impl<'a> MotorCandidato<'a>{
         }
         Some(out)
     }
+    /// S411: executar o vencimento da primeira janela LOCAL,
+    /// após a ida real resolvida e sem SPI local recebido ou
+    /// potencialmente em trânsito antes do fim. Só uma janela
+    /// de partida única nesta etapa, empates ficam pendentes
+    /// para constituição simultânea futura. Não criar Uint,
+    /// não escolher quantum, não consumir eventos concorrentes.
+    #[cfg(feature="certificacao-numerica")]
+    fn vencer_primeira_janela_sem_resposta(&mut self)->Result<Option<((u64,Sinal),crate::adam::pcrt::intervalo_causal::TempoDependente)>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.bloqueado||!self.horizonte_causal_ativo||self.entrada_instrumental_usada||
+            self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
+            !self.janelas_vencidas_sem_resposta.is_empty(){return Ok(None);}
+        self.atualizar_janelas_resposta_gate()?;
+        let Some(js)=self.primeira_janela_resposta_gate()else{return Ok(None);};
+        if js.len()!=1{return Ok(None);}
+        let (k,j)=js[0];let (u,s)=k;
+        let Sinal::Ida(ida)=s else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+        let xs=self.limites_ida_partidas_gate().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        if xs.get(&k).is_none_or(|x|!x.ida_resolvida){println!("S411 ida da primeira janela ainda não resolvida");return Ok(None);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let fim=j.fim_resposta;let li=o.limites(fim).map_err(ErroMotor::OndaIntervalar)?;
+        if li.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo)){
+            println!("S411 horizonte material/exato anterior à janela");return Ok(None);
+        }
+        // O retorno deve ser fisicamente recebido neste soma
+        // e corresponder à partida. Não usar conhecimento
+        // da quantidade de Uints no teste de resposta local.
+        for m in self.registros_intervalares_estacao.get(&u).into_iter().flatten(){
+            if let Sinal::Volta{responde_a,..}=m.sinal{
+                if responde_a==ida&&o.ordem_tempos(m.tempo,fim).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{
+                    println!("S411 SPI local recebido ou ordem incerta; não concluir ausência");return Ok(None);
+                }
+            }
+        }
+        if o.voltas_podem_preceder(fim).map_err(ErroMotor::OndaIntervalar)?{println!("S411 SPI ainda em trânsito possível");return Ok(None);}
+        // Se há trilhos concorrentes antes/ao redor do fim,
+        // só deixar na fila se seus filhos não podem anteceder
+        // o teto e seus terminais não encerram outra janela.
+        let conc=o.concorrentes_independentes_do_fim(p,fim,|ss,uu|{
+            match g.autoriza(uu,ss){
+                Ok(false)=>true,
+                Ok(true)=>self.janelas_resposta_gate.get(&(uu,ss)).is_some_and(|w|
+                    (uu,ss)!=k&&o.ordem_tempos(w.fim_resposta,fim).is_ok_and(|a|a==OrdemProvada::Depois)),
+                Err(_)=>false
+            }
+        }).map_err(ErroMotor::OndaIntervalar)?;
+        let Some((somas,terminais))=conc else{println!("S411 fila tem efeito potencial antes do fim da janela");return Ok(None);};
+        self.janelas_vencidas_sem_resposta.insert(k,fim);
+        if self.ultimo_intervalar.is_none_or(|t|t<li.maximo){self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![fim];}
+        else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.push(fim);}
+        println!("S411 JANELA LOCAL DE IDA E VOLTA VENCIDA SEM SPI: {k:?}, fim={fim:?}, limites={li:?}, concorrentes preservados {somas} somas/{terminais} terminais; nenhuma Uint publicada");
+        Ok(Some((k,fim)))
+    }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
     #[cfg(feature="certificacao-numerica")]
@@ -1399,7 +1458,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -4343,6 +4402,13 @@ mod tests{
                     Ok(None)=>break,
                     Err(ErroMotor::FronteiraProcuraPendente)=>{
                         println!("S403 fronteira da procura retida sem avançar a agenda");
+                        if avancar_janela&&std::env::var_os("V21_VENCER_JANELA_GATE").is_some(){
+                            let t=motor.instante();
+                            if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
+                                assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));
+                            }
+                        }
                         if !avancar_janela&&std::env::var_os("V21_EXPIRAR_IDA_CONCORRENTE").is_some(){
                             let t=motor.instante();
                             if let Some((k,n))=motor.expirar_primeira_ida_com_concorrentes().unwrap(){

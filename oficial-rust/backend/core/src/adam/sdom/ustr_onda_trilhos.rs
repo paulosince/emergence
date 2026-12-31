@@ -426,6 +426,18 @@ impl OndaDependenteCandidata{
         }
         Ok(Some((somas,terminais)))
     }
+    /// S411: nenhuma resposta SPI ainda em trânsito pode
+    /// ser ignorada ao processar uma janela de resposta.
+    /// Crivo conservador de TODA volta anterior/simultânea
+    /// ou de ordem indeterminada, não uma consulta de Uint.
+    pub(super) fn voltas_podem_preceder(&self,corte:TempoDependente)->Result<bool,ErroOndaDependente>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        for e in self.agenda.eventos_pendentes(){
+            if matches!(e.efeito.sinal,Sinal::Volta{..})&&
+                self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Depois{return Ok(true);}
+        }
+        Ok(false)
+    }
     /// S401: a expiração é efeito do relógio dependente,
     /// não um avanço pelo menor limite inferior da fila.
     pub(super) fn fila_estritamente_posterior(&self,corte:TempoDependente)->Result<bool,ErroOndaDependente>{
