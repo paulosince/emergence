@@ -95,9 +95,49 @@ pub fn pesquisar_ril_misto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regi
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
         |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,uints)))
 }
+
+/// S417: consulta exclusivamente material na célula da demanda
+/// cujo relógio dependente venceu. O instante inferior é só ponto
+/// de LEITURA de matéria, autorizado pela prova de estabilidade de
+/// toda a envolvente das esferas possíveis; não é quantum do evento.
+#[cfg(feature="certificacao-numerica")]
+fn caixa_corpos_possiveis(dominio:Caixa)->Result<Caixa,ErroPesquisaVolume>{
+    let r=UINT_DIAMETRO_PM/2;
+    let l=dominio.min().deslocar(-r,-r,-r).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let h=dominio.max().deslocar(r,r,r).ok_or(ErroPesquisaVolume::Capacidade)?;
+    Caixa::nova(l,h).map_err(|_|ErroPesquisaVolume::Capacidade)
+}
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn pesquisar_ril_misto_intervalar(
+    m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    lado:UtrdAuditiva,mediadora:u64,campo:&CampoRilCandidato,celula:CelulaRil,
+    li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,limite:u64,max_caixas_material:u64
+)->Result<Option<ResultadoPesquisaVolume>,ErroPesquisaVolume>{
+    if li.minimo>li.maximo{return Err(ErroPesquisaVolume::Capacidade);}
+    let Some(c)=campo.caixa_celula(celula).map_err(ErroPesquisaVolume::Carta)?else{
+        return Ok(Some(ResultadoPesquisaVolume{mais_proximos:vec![],exato:true,caixas:0,menor_pendente:None}));
+    };
+    let corpos=caixa_corpos_possiveis(c)?;
+    // A primeira consulta não tem outras Uints. A estática das
+    // Ustrs e a não existência de efeito material concorrente são
+    // guardas adicionais do motor antes de entrar nesta função.
+    if !reg.material_estavel_em_caixa(corpos,li.minimo,li.maximo)
+        .map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Crescimento(e)))?{return Ok(None);}
+    pesquisar_ril_misto(m,reg,&[],lado,mediadora,campo,celula,li.minimo,limite,max_caixas_material).map(Some)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s417_dominio_material_inclui_todo_corpo_um_pm(){
+        let d=Caixa::nova(Voxel::novo(1,2,3),Voxel::novo(4,5,6)).unwrap();
+        let x=caixa_corpos_possiveis(d).unwrap();let r=UINT_DIAMETRO_PM/2;
+        assert_eq!(x.min(),Voxel::novo(1-r,2-r,3-r));
+        assert_eq!(x.max(),Voxel::novo(4+r,5+r,6+r));
+        assert_eq!(caixa_corpos_possiveis(Caixa::nova(Voxel::novo(i64::MIN,0,0),Voxel::novo(i64::MIN,0,0)).unwrap()),Err(ErroPesquisaVolume::Capacidade));
+        println!("S417 envolvente completa de corpos possíveis, fronteira de 1pm e overflow");
+    }
     #[test]
     fn s218_busca_exata_contra_varredura_sem_eixo_privilegiado(){
         let o=Voxel::novo(0,0,0);let r=3;let dominio=Caixa::nova(Voxel::novo(-5,-5,-5),Voxel::novo(5,5,5)).unwrap();

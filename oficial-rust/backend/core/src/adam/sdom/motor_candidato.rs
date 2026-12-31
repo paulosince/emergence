@@ -1450,6 +1450,51 @@ impl<'a> MotorCandidato<'a>{
         println!("S411 JANELA LOCAL DE IDA E VOLTA VENCIDA SEM SPI: {k:?}, fim={fim:?}, limites={li:?}, concorrentes preservados {somas} somas/{terminais} terminais; nenhuma Uint publicada");
         Ok(Some((k,fim)))
     }
+    /// S417: leitura de volume da primeira ausência comprovada
+    /// no relógio de resposta. Não converte MarcaIntervalar em
+    /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
+    /// Consulta apenas a mediadora da janela efetivamente vencida;
+    /// não declara que venceu a seleção entre demandas posteriores.
+    #[cfg(feature="certificacao-numerica")]
+    fn consultar_volume_primeira_janela(&self,limite:u64,max_caixas_material:u64)
+        ->Option<super::uint_posicao_local::ResultadoPesquisaVolume>{
+        use crate::adam::{transducao::transdutor_candidato::UtrdAuditiva,pcrt::{grupos_locais::Localidade,intervalo_causal::OrdemProvada}};
+        if self.bloqueado||!self.horizonte_causal_ativo||self.entrada_instrumental_usada||
+            self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            self.janelas_vencidas_sem_resposta.len()!=1{return None;}
+        let r=self.prefixo_gate?;let d=self.demanda_prefixo_gate.as_ref()?;
+        let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
+        let k=(r.mediadora,r.gatilho);
+        if id!=r.mediadora||d.observado!=r.corte{return None;}
+        let fim=*self.janelas_vencidas_sem_resposta.get(&k)?;
+        let j=self.janelas_resposta_gate.get(&k)?;
+        if j.fim_resposta!=fim{return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let li=o.limites(fim).ok()?;
+        if li.maximo>=d.teto_estrito_prazo||o.ordem_tempos(d.observado,fim).ok()?!=OrdemProvada::Antes||
+            li.minimo<=self.instante()||self.ultimo_intervalar!=Some(li.maximo)||!self.ultimo_lote_intervalar.contains(&fim)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo){return None;}
+        let reg=&self.regional.as_ref()?.1;
+        if !reg.pendentes().is_empty()||reg.proxima_fronteira().is_some_and(|t|t<=li.maximo){return None;}
+        let (xs,_)=self.inventario_primeira_procura()?;
+        if xs.is_empty()||xs.iter().any(|(_,e)|!matches!(e,EstadoPedidoProcura::Expirado|EstadoPedidoProcura::Impedido)){return None;}
+        let malha=self.ustrs.malha_regional()?;
+        if malha.snapshot().centro(id)!=Some(voxel){return None;}
+        let g=self.gate_ril.as_ref()?;
+        let mut cs=vec![];
+        for (lado,campo) in [UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()){
+            if campo.localizar(voxel).ok()?.is_some(){cs.push((lado,campo));}
+        }
+        if cs.len()!=1||cs[0].1.localizar(voxel).ok()?!=Some(d.celula){return None;}
+        let (lado,campo)=cs[0];
+        match super::uint_posicao_local::pesquisar_ril_misto_intervalar(malha,reg,lado,id,campo,d.celula,li,limite,max_caixas_material){
+            Ok(Some(v))=>{println!("S417 consulta material local: Ustr={id}, região={:?}, intervalo={li:?}, exato={}, caixas={}, menor pendente={:?}, centros={:?}; nenhum nascimento",d.celula,v.exato,v.caixas,v.menor_pendente,v.mais_proximos);Some(v)},
+            Ok(None)=>{println!("S417 matéria da envolvente da célula ainda não provada estável, consulta pendente");None},
+            Err(e)=>{println!("S417 consulta material pendente: {e:?}");None}
+        }
+    }
     /// S412: MINIMO PROSPECTIVO das janelas locais da coorte
     /// estática inteira, inclusive partidas ainda não processadas.
     /// Não publica chegada, gate, timer nem SPP; se uma possível
@@ -4804,6 +4849,12 @@ mod tests{
                             println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                if std::env::var_os("V21_VOLUME_JANELA_REAL").is_some(){
+                                    let v=motor.consultar_volume_primeira_janela(4096,10000);
+                                    if v.is_none(){println!("S417 consulta de volume não determinada no estado real; nenhuma permissão de nascer");}
+                                    if let Some(v)=v{assert!(v.caixas<=4096);if v.exato{assert!(v.menor_pendente.is_none_or(|p|v.mais_proximos.first().is_some_and(|x|x.distancia2_pm<p)));}}
+                                    assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                }
                             }
                         }
                     }
