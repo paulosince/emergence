@@ -178,8 +178,25 @@ impl MapaAvancosCandidato{
     /// quantum. Reavaliar as direções impedidas com nova observação
     /// de matéria; nunca desenhar uma trajetória futura como material.
     pub fn resolver_fronteira(&mut self,t:Instante,max_caixas:u64)->Result<Vec<FronteiraAvanco>,ErroAtivos>{
+        self.resolver_limite(t,&BTreeSet::new(),max_caixas)
+    }
+    /// S408: quando nova matéria alterar um plano futuro,
+    /// cristalizar apenas o prefixo que EXISTE no quantum
+    /// de publicação. Não chamar o corte de colisão e não
+    /// aplicar mudança de direção. O consumidor precisa
+    /// replanejar as propostas e revalidar incidências.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn resolver_checkpoint_material(&mut self,t:Instante,planos:&BTreeSet<u64>,max_caixas:u64)->Result<Vec<FronteiraAvanco>,ErroAtivos>{
+        if planos.is_empty()||self.proxima_fronteira().is_none_or(|f|f<=t)||
+            self.ultimo_confirmado.is_some_and(|x|t<x)||planos.iter().any(|id|!self.ativos.contains_key(id)){
+            return Err(ErroAtivos::Causalidade);
+        }
+        self.resolver_limite(t,planos,max_caixas)
+    }
+    fn resolver_limite(&mut self,t:Instante,forcados:&BTreeSet<u64>,max_caixas:u64)->Result<Vec<FronteiraAvanco>,ErroAtivos>{
         if self.bloqueado{return Err(ErroAtivos::Bloqueado);}
-        if self.proxima_fronteira()!=Some(t){return Err(ErroAtivos::Causalidade);}
+        if forcados.is_empty()&&self.proxima_fronteira()!=Some(t){return Err(ErroAtivos::Causalidade);}
+        if !forcados.is_empty()&&self.proxima_fronteira().is_none_or(|x|x<=t){return Err(ErroAtivos::Causalidade);}
         let mut impedidos=BTreeSet::new();
         for x in self.conflitos.values().filter(|x|x.instante==t){
             match x.tipo{
@@ -189,7 +206,7 @@ impl MapaAvancosCandidato{
                 TipoConflito::Indeterminado=>return Err(ErroAtivos::Indeterminado),
             }
         }
-        let mut terminar=impedidos.clone();for a in self.ativos.values(){if a.avanco.fim().map_err(ErroAtivos::Avanco)?==t{terminar.insert(a.id);}}
+        let mut terminar=impedidos.clone();terminar.extend(forcados.iter().copied());for a in self.ativos.values(){if a.avanco.fim().map_err(ErroAtivos::Avanco)?==t{terminar.insert(a.id);}}
         // Ao terminar um plano, sua matéria consolidada pode afetar
         // o FUTURO de outro que tinha horizonte comum mais curto.
         // Fechar também o prefixo atual dessas propostas e reavaliar,
@@ -244,6 +261,27 @@ mod tests{
     use super::*;use super::super::{upro_tempo::LimitesComprimento,upro_crescimento_tempo::FS_PM_BASAL};
     fn av(id:u64,a:Voxel,d:[i8;3])->AvancoAtivo{
         AvancoAtivo{id,upro:id,ramo:0,avanco:AvancoLocalGuardado::novo(a,DirecaoLocal::nova(d).unwrap(),10,Instante::ZERO,LimitesComprimento::novo(&[]),LimitesComprimento::novo(&[]),FS_PM_BASAL).unwrap(),espessura:Espessura::inicial()}
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s408_checkpoint_material_antes_de_fronteira_preserva_so_prefixo(){
+        let a=av(1,Voxel::novo(0,0,0),[1,0,0]);
+        let mut m=MapaAvancosCandidato::novo(25_000_000,1000).unwrap();
+        m.admitir_guardados(Instante::ZERO,vec![a],100000).unwrap();
+        let t=Instante::de_femtossegundos(2*FS_PM_BASAL+FS_PM_BASAL/2);
+        let f0=m.proxima_fronteira().unwrap();
+        assert!(f0>t);
+        assert!(m.resolver_checkpoint_material(t,&BTreeSet::from([999]),100000).is_err());
+        assert_eq!(m.proxima_fronteira(),Some(f0));
+        let fs=m.resolver_checkpoint_material(t,&BTreeSet::from([1]),100000).unwrap();
+        assert_eq!(fs.len(),1);assert_eq!(fs[0].ponto,Voxel::novo(2,0,0));
+        assert_eq!(fs[0].instante,t);assert!(!fs[0].impedido);
+        assert!(m.ativo(1).is_none());assert!(m.proxima_fronteira().is_none());
+        assert_eq!(m.material_historico(Voxel::novo(2,0,0),t).unwrap().len(),1);
+        assert!(m.material_historico(Voxel::novo(3,0,0),t).unwrap().is_empty());
+        assert!(m.material_historico(Voxel::novo(3,0,0),f0).unwrap().is_empty());
+        assert!(m.material_historico(Voxel::novo(2,0,0),Instante::de_femtossegundos(2*FS_PM_BASAL-1)).unwrap().is_empty());
+        println!("S408 checkpoint material preserva 2pm de crescimento confirmado, não ocupa futuro ou marca colisão; tempo fracionário preservado para replanejamento");
     }
     #[test]
     fn s226_historia_material_nao_antecipa_voxel_e_guard_em_nao_reserva_futuro(){
