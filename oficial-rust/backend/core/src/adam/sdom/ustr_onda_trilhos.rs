@@ -477,6 +477,17 @@ impl OndaDependenteCandidata{
         }
         Ok(Some((somas,terminais)))
     }
+    /// S437: observar todos efeitos que podem anteceder ou
+    /// coincidir com corte dependente, sem consumir ou ordenar.
+    pub(super) fn efeitos_podem_preceder(&self,corte:TempoDependente)
+        ->Result<Vec<EventoDependente<EfeitoDependente>>,ErroOndaDependente>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut out=vec![];
+        for e in self.agenda.eventos_pendentes(){
+            if self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Depois{out.push(e);}
+        }
+        Ok(out)
+    }
     /// S411: nenhuma resposta SPI ainda em trânsito pode
     /// ser ignorada ao processar uma janela de resposta.
     /// Crivo conservador de TODA volta anterior/simultânea

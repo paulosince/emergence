@@ -177,6 +177,21 @@ fn pode_alcancar_soma_em_caixa(fonte:crate::Voxel,c:crate::espaco::influencia::C
     // qualquer componente já ultrapassa o limite, prova completa.
     d.iter().all(|&x|u128::from(x)<=r)&&d.into_iter().map(|x|u128::from(x).pow(2)).sum::<u128>()<=r*r
 }
+/// S437: distância mínima entre a caixa das faces exteriores
+/// do disco e a caixa dos centros possíveis de Uint. Somente
+/// condição necessária de alcance; a separação é prova, a
+/// proximidade não é recepção. Toda matéria mantém os voxels.
+#[cfg(feature="certificacao-numerica")]
+fn caixas_podem_alcancar(a:crate::espaco::influencia::Caixa,b:crate::espaco::influencia::Caixa,r:u128)->bool{
+    let (al,ah,bl,bh)=(a.min(),a.max(),b.min(),b.max());
+    let d=[(al.x,ah.x,bl.x,bh.x),(al.y,ah.y,bl.y,bh.y),(al.z,ah.z,bl.z,bh.z)].map(|(l,h,k,j)|{
+        if h<k{h.abs_diff(k)}else if j<l{j.abs_diff(l)}else{0}
+    });
+    if d.iter().any(|&x|u128::from(x)>r){return false;}
+    let Some(r2)=r.checked_mul(r)else{return true;};
+    let Some(d2)=d.iter().try_fold(0u128,|n,&d|n.checked_add(u128::from(d).pow(2)))else{return true;};
+    d2<=r2
+}
 /// S371: prova consultável vinculada ao estado físico que a
 /// originou. O empréstimo impede avançar/mutar o motor enquanto
 /// o certificado for usado. Nenhuma chegada exata é publicada.
@@ -1449,6 +1464,69 @@ impl<'a> MotorCandidato<'a>{
         else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.push(fim);}
         println!("S411 JANELA LOCAL DE IDA E VOLTA VENCIDA SEM SPI: {k:?}, fim={fim:?}, limites={li:?}, concorrentes preservados {somas} somas/{terminais} terminais; nenhuma Uint publicada");
         Ok(Some((k,fim)))
+    }
+    /// S437: certificado de independência APENAS quanto a
+    /// possíveis recepções durante a fronteira temporal do primeiro
+    /// nascimento. Reusa a guarda S411 (filhos de somas aposteriori),
+    /// mas distingue autorização de terminal concorrente de
+    /// alcance de sua dispersão. Não escolhe corpo/instante nem
+    /// registra integrador, e não trata alcance como recepção.
+    #[cfg(feature="certificacao-numerica")]
+    fn observar_concorrencia_nascimento(&self)->Option<(usize,usize,usize,usize)>{
+        use super::ustr_onda_trilhos::EfeitoOnda;
+        use crate::adam::pcrt::grupos_locais::Localidade;
+        if self.bloqueado||self.uints.quantidade()!=0||
+            self.janelas_vencidas_sem_resposta.len()!=1||self.tem_dispersao_pendente()||
+            !self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty(){return None;}
+        let (&k,&fim)=self.janelas_vencidas_sem_resposta.iter().next()?;
+        let d=self.demanda_prefixo_gate.as_ref()?;
+        let Localidade::SomaUstr{id,voxel}=d.local else{return None;};
+        if id!=k.0{return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let li=o.limites(fim).ok()?;
+        if self.ultimo_intervalar!=Some(li.maximo)||!self.ultimo_lote_intervalar.contains(&fim)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo){return None;}
+        let p=self.ustrs.plano_regional()?;
+        let g=self.gate_ril.as_ref()?;
+        let mut cs=vec![];
+        for c in &g.campos{
+            if c.localizar(voxel).ok()?==Some(d.celula){cs.push(c);}
+        }
+        if cs.len()!=1{return None;}
+        let caixa=cs[0].caixa_celula(d.celula).ok()??;
+        let reg=&self.regional.as_ref()?.1;
+        let r=super::parametros::UINT_DIAMETRO_PM/2;
+        let corpos=crate::espaco::influencia::Caixa::nova(caixa.min().deslocar(-r,-r,-r)?,caixa.max().deslocar(r,r,r)?).ok()?;
+        if !reg.material_estavel_em_caixa(corpos,li.minimo,li.maximo).ok()?{return None;}
+        let conc=o.concorrentes_independentes_do_fim(p,fim,|ss,uu|{
+            match g.autoriza(uu,ss){
+                Ok(false)=>true,
+                Ok(true)=>self.janelas_resposta_gate.get(&(uu,ss)).is_some_and(|w|
+                    (uu,ss)!=k&&o.ordem_tempos(w.fim_resposta,fim).is_ok_and(|a|a==crate::adam::pcrt::intervalo_causal::OrdemProvada::Depois)),
+                Err(_)=>false
+            }
+        }).ok()??;
+        let (mut somas,mut inibidos,mut distantes,mut potencial)=(0usize,0usize,0usize,0usize);
+        for e in o.efeitos_podem_preceder(fim).ok()?{
+            match e.efeito.efeito{
+                EfeitoOnda::Soma(_)=>somas+=1,
+                EfeitoOnda::Ponta(pr)=>{
+                    if !g.autoriza(pr.ustr,e.efeito.sinal).ok()?{inibidos+=1;continue;}
+                    let f=p.forma(pr.ustr).ok()?;
+                    let disco=super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).ok()?;
+                    let (a,b)=disco.caixa_faces_exteriores().ok()?;
+                    let dc=crate::espaco::influencia::Caixa::nova(a,b).ok()?;
+                    if caixas_podem_alcancar(dc,caixa,r as u128+RAIO_OPERACIONAL_PM+1){
+                        potencial+=1;
+                        println!("S437 terminal de alcance ainda possível {:?} {:?} limites {:?} fonte {:?} ordem {:?}",pr,e.efeito.sinal,o.limites(e.tempo).ok()?,dc,o.ordem_tempos(e.tempo,fim).ok()?);
+                    }else{distantes+=1;}
+                }
+            }
+        }
+        if conc!=(somas,inibidos+distantes+potencial){return None;}
+        Some((somas,inibidos,distantes,potencial))
     }
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
@@ -3644,6 +3722,31 @@ mod tests{
     }
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s437_distancia_entre_caixas_cotejada_por_voxels(){
+        use crate::{Voxel,espaco::influencia::Caixa};
+        let a=Caixa::nova(Voxel::novo(-1,-2,-1),Voxel::novo(1,0,1)).unwrap();
+        let mut n=0;
+        for x in -5..=5{for y in -5..=5{for z in -5..=5{
+            let b=Caixa::nova(Voxel::novo(x,y,z),Voxel::novo(x+1,y+1,z+1)).unwrap();
+            for r in [0u128,1,2,4]{
+                let mut existe=false;
+                for ax in -1i64..=1{for ay in -2i64..=0{for az in -1i64..=1{
+                    for bx in x..=x+1{for by in y..=y+1{for bz in z..=z+1{
+                        let d=u128::from(ax.abs_diff(bx)).pow(2)+u128::from(ay.abs_diff(by)).pow(2)+u128::from(az.abs_diff(bz)).pow(2);
+                        existe|=d<=r*r;
+                    }}}
+                }}}
+                assert_eq!(caixas_podem_alcancar(a,b,r),existe);
+                assert_eq!(caixas_podem_alcancar(b,a,r),existe);n+=1;
+            }
+        }}}
+        let x=Caixa::ponto(Voxel::novo(i64::MIN,i64::MIN,i64::MIN));
+        let y=Caixa::ponto(Voxel::novo(i64::MAX,i64::MAX,i64::MAX));
+        assert!(!caixas_podem_alcancar(x,y,10_000_000));
+        println!("S437 {n} relações de alcance cotejadas com varredura discreta, incluindo fronteiras e extremos");
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s373_limite_material_externo_soma_sem_overflow(){
         use crate::espaco::influencia::Caixa;
         let r=super::super::parametros::USTR_CREATION_RADIUS_PM+super::super::parametros::UINT_DIAMETRO_PM/2+RAIO_OPERACIONAL_PM as i64+2;
@@ -4870,6 +4973,11 @@ mod tests{
                             println!("S415 {} idas resolvidas de {}",xs.values().filter(|x|x.ida_resolvida).count(),xs.len());
                             if let Some((k,fim))=motor.vencer_primeira_janela_sem_resposta().unwrap(){
                                 assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                if std::env::var_os("V21_CONCORRENCIA_NASCIMENTO").is_some(){
+                                    let x=motor.observar_concorrencia_nascimento().expect("S437 inventário de todos concorrentes");
+                                    assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                                    println!("S437 concorrência material: somas={} terminais inibidos={} disjuntos={} potencialmente relevantes={}; sem nascimento",x.0,x.1,x.2,x.3);
+                                }
                                 if std::env::var_os("V21_REFINAR_JANELA_NASCIMENTO").is_some(){
                                     let antes=motor.onda_intervalar.as_ref().unwrap().limites(fim).unwrap();
                                     let orcamento=std::env::var("V21_REFINAR_JANELA_ORCAMENTO").ok().map(|n|n.parse::<u64>().expect("orçamento inteiro")).unwrap_or(500000);
