@@ -1855,7 +1855,9 @@ impl<'a> MotorCandidato<'a>{
             cortes.push((id,lo));
         }
         let t=corte?;let li=o.limites(t).ok()?;
-        if self.ultimo_intervalar.is_some_and(|x|x>li.maximo)||o.voltas_podem_preceder(t).ok()?{return None;}
+        let diag=std::env::var_os("V21_DIAG_MULTIBROTO").is_some();
+        if diag{println!("S525 corte candidato {t:?}/{li:?}; prefixos={cortes:?}, fim formação={fim:?}, agenda={:?}, fronteira regional={:?}",self.agenda.proximo(),reg.proxima_fronteira());}
+        if self.ultimo_intervalar.is_some_and(|x|x>li.maximo)||o.voltas_podem_preceder(t).ok()?{if diag{println!("S525 corte anterior à fronteira ou volta possível");}return None;}
         for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
         let mut caixas=vec![];let mut lote=vec![];let mut mudou=false;
         for &(id,k) in &cortes{
@@ -1863,10 +1865,10 @@ impl<'a> MotorCandidato<'a>{
             let tk=r.camada(k)?;let prox=r.camada(k.checked_add(1)?)?;
             if !matches!(o.ordem_tempos(tk,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||o.ordem_tempos(prox,t).ok()?!=OrdemProvada::Depois{return None;}
             if o.ordem_tempos(tk,t).ok()?==OrdemProvada::MesmoQuantum&&!lote.contains(&tk){lote.push(tk);}
-            let c=r.envolvente()?;if !reg.material_estavel_em_caixa(c,o.limites(r.camada(atual)?).ok()?.minimo,li.maximo).ok()?{return None;}
+            let c=r.envolvente()?;if !reg.material_estavel_em_caixa(c,o.limites(r.camada(atual)?).ok()?.minimo,li.maximo).ok()?{if diag{println!("S525 matéria regional não estável para broto {id}");}return None;}
             caixas.push(c);
         }
-        if !mudou||lote.is_empty(){return None;}
+        if !mudou||lote.is_empty(){if diag{println!("S525 sem novas camadas na fronteira");}return None;}
         let mut seguros=BTreeMap::new();for e in o.efeitos_podem_preceder(t).ok()?{if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
             let s=e.efeito.sinal;let segura=if !g.autoriza(pr.ustr,s).ok()?{true}else{
                 let f=p.forma(pr.ustr).ok()?;let dr=super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).ok()?;
@@ -1874,7 +1876,8 @@ impl<'a> MotorCandidato<'a>{
                 caixas.iter().all(|&c|!caixas_podem_alcancar(dc,c,RAIO_OPERACIONAL_PM+1))&&self.janelas_resposta_gate.get(&(pr.ustr,s)).is_some_and(|j|o.ordem_tempos(j.fim_resposta,t).is_ok_and(|ord|ord==OrdemProvada::Depois))
             };seguros.entry((s,pr.ustr)).and_modify(|v|*v&=segura).or_insert(segura);
         }}
-        if seguros.values().any(|v|!*v)||o.concorrentes_independentes_do_fim(p,t,|s,u|seguros.get(&(s,u)).copied().unwrap_or(false)).ok()?.is_none(){return None;}
+        if seguros.values().any(|v|!*v){if diag{println!("S525 {} terminais possivelmente relevantes",seguros.values().filter(|v|!**v).count());}return None;}
+        if o.concorrentes_independentes_do_fim(p,t,|s,u|seguros.get(&(s,u)).copied().unwrap_or(false)).ok()?.is_none(){if diag{println!("S525 concorrência não independente até corte");}return None;}
         self.brotos_em_curso.publicar_prefixos_conjuntos(&cortes).ok()?;
         self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=lote;
         println!("S519 prefixos simultâneos efetivos: {cortes:?}, fronteira {t:?}/{li:?}");
@@ -5866,6 +5869,27 @@ mod tests{
                                                                                 assert_eq!(motor.brotos_em_curso.quantidade(),motor.demandas_brotos_ativos.len());
                                                                                 assert_eq!(motor.uints.quantidade(),0);
                                                                                 println!("S523 continuidade física: novos={novas}, janelas={janelas}, grupos repetidos={repetidas}, prefixos={prefixos}, camadas={:?}, pendentes={}",motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),motor.demandas_nascimento_pendentes.len());
+                                                                                if std::env::var_os("V21_DIAG_MULTIBROTO").is_some(){
+                                                                                    let reg=&motor.regional.as_ref().unwrap().1;
+                                                                                    let abertas=motor.janelas_resposta_gate.keys().filter(|k|!motor.janelas_vencidas_sem_resposta.contains_key(k)).count();
+                                                                                    println!("S525 fronteira atual {:?}, janelas abertas={abertas}, exato={:?}, regional={:?}, dispersões={}, pendências regionais={}",motor.ultimo_intervalar,motor.agenda.proximo(),reg.proxima_fronteira(),motor.tem_dispersao_pendente(),reg.pendentes().len());
+                                                                                    let (n,_)=motor.compactar_terminais_gate().unwrap();let mut lotes=0;let mut marcas=0;
+                                                                                    for _ in 0..1024{match motor.processar_trilhos_durante_broto(){
+                                                                                        Ok(Some(l))=>{assert!(l.terminais.is_empty());lotes+=1;marcas+=l.marcas.len();},
+                                                                                        Ok(None)|Err(ErroMotor::FronteiraProcuraPendente)|Err(ErroMotor::RefinoIntervalarPendente)=>break,
+                                                                                        Err(e)=>panic!("S525 trilhos: {e:?}"),
+                                                                                    }}
+                                                                                    println!("S525 trilhos compactados={n}, lotes={lotes}, marcas={marcas}");
+                                                                                    if motor.avancar_prefixos_simultaneos().is_some(){println!("S525 novo avanço após trilhos");}
+                                                                                    else{println!("S525 próxima fronteira sem avanço; preservar todos efeitos");}
+                                                                                    let tr=tr.expect("cóclea da sessão real");let id=identidade_s512();
+                                                                                    let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("sessão real três brotos");
+                                                                                    let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
+                                                                                    std::fs::write(&p,&d).unwrap();
+                                                                                    let z=std::process::Command::new("gzip").args(["-n","-c"]).arg(&p).output();std::fs::remove_file(&p).unwrap();
+                                                                                    let z=z.unwrap();assert!(z.status.success());
+                                                                                    println!("S525 sessão completa posterior: {} bytes, gzip {} bytes; nenhuma publicação bruta",d.len(),z.stdout.len());
+                                                                                }
                                                                                 if let Some((k,ds))=motor.demandas_nascimento_pendentes.iter().next(){
                                                                                     println!("S523 primeira fronteira pendente: {k:?}, grupos={}, localizações={:?}",ds.len(),ds.iter().map(|d|(d.local,d.celula,d.marcas.len(),d.relacoes.len())).collect::<Vec<_>>());
                                                                                 }
