@@ -375,6 +375,62 @@ pub(crate) fn certificar_semente_soma(f:&FormaUstr,centro:Voxel,raio:u64,max:u64
     Ok(Some(s))
 }
 
+
+/// S447: testemunha analítica para uma família CANDIDATA de
+/// extrusão por colunas. Um deslocamento integral de matéria
+/// contígua empurra a fronteira para fora e recua a fronteira
+/// oposta, em vez de uma esfera filha atravessar matéria parada.
+/// Ao longo do eixo local, da coluna original [-m,m], a
+/// transformação x->x+k produz [-m+k,m+k]. O broto ocupa a
+/// parte exterior [m+1,m+k], mãe [-m+k,m]. Igual perda/ganho
+/// por bijeção, sem furar cavidade ou duplicar voxels.
+/// Não é lei elástica, não autoriza deformação dos 14 trilhos,
+/// nem desloca a Uint. A geometria esférica desprendida e
+/// o movimento geral (orientação não axial) são etapas distintas.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(crate) struct ColunaBrotamentoCandidata{m:i64,k:i64,capacidade:i64}
+impl ColunaBrotamentoCandidata{
+    pub(crate) fn nova(r_mae:i64,r_semente:i64,y:i64,z:i64,avanço:i64)->Option<Self>{
+        if r_semente<=0||r_mae<=r_semente||r_mae>RS as i64||avanço<0{return None;}
+        let d=i128::from(y).checked_mul(i128::from(y))?.checked_add(i128::from(z).checked_mul(i128::from(z))?)?;
+        let rs=i128::from(r_semente).pow(2);let rm=i128::from(r_mae).pow(2);
+        if d>rs{return None;}
+        let raiz=|q:i128|{let(mut l,mut h)=(0i64,r_mae);while l<h{let a=l+(h-l+1)/2;if i128::from(a).pow(2)<=q{l=a;}else{h=a-1;}}l};
+        let m=raiz(rm-d);let capacidade=2*raiz(rs-d)+1;
+        let k=avanço.min(capacidade);
+        if k>2*m+1{return None;}
+        Some(Self{m,k,capacidade})
+    }
+    pub(crate) fn propriedade(&self,x:i64)->PropriedadeSemente{
+        if x>self.m&&x<=self.m+self.k{PropriedadeSemente::Semente}
+        else if x>=-self.m+self.k&&x<=self.m{PropriedadeSemente::Materna}
+        else{PropriedadeSemente::Exterior}
+    }
+    /// Bijeção de matéria na coluna: x não atravessa material
+    /// intacto porque todas as posições desta coluna se deslocam
+    /// simultaneamente. Guardas de vizinhos/trilhos ainda externas.
+    pub(crate) fn mapear(&self,x:i64)->Option<i64>{
+        (-self.m..=self.m).contains(&x).then(||x+self.k)
+    }
+    pub(crate) fn transferidos(&self)->u64{self.k as u64}
+    pub(crate) fn capacidade(&self)->u64{self.capacidade as u64}
+}
+/// Relógio candidato: cota linear de reposição de uma quantidade
+/// INTEIRA e previamente certificada de voxels em 60 s simulados.
+/// Não é autorização de criar matéria, não escolhe fonte nem
+/// local; colisão ou incerteza de relógio retêm ação. Contagem
+/// relativa, independente do movimento da filha.
+pub(crate) const RECUPERACAO_MATERNA_FS:u128=60_000_000_000_000_000;
+pub(crate) fn cota_reposicao_linear(deficit:u128,decorrido:u128)->Option<u128>{
+    if decorrido>=RECUPERACAO_MATERNA_FS{return Some(deficit);}
+    // Dividir antes de multiplicar evita overflow mesmo em u128
+    // extremo, preservando floor(deficit*t/D) exatamente.
+    let d=RECUPERACAO_MATERNA_FS;
+    let a=(deficit/d).checked_mul(decorrido)?;
+    let b=(deficit%d).checked_mul(decorrido)?/d;
+    a.checked_add(b)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -404,6 +460,51 @@ mod tests{
         // disjunção da cápsula de RAIO BASE; a forma real pode estar livre.
         let (w,inc)=colisao_forma(&f,c).unwrap();
         assert!(w.is_none()&&inc);
+    }
+
+
+    #[test]
+    fn s447_extrusao_colunas_conservacao_e_reposicao_independente(){
+        let mut n=0u64;
+        for rm in 2i64..=9{for rs in 1i64..rm{for step in 0..=2*rs+1{
+            let(mut original,mut mae,mut broto,mut esfera)=(0u64,0u64,0u64,0u64);
+            for y in -rm..=rm{for z in -rm..=rm{
+                let col=ColunaBrotamentoCandidata::nova(rm,rs,y,z,step);
+                let mut mov=std::collections::BTreeSet::new();
+                for x in -rm..=rm{
+                    if x*x+y*y+z*z<=rm*rm{
+                        original+=1;
+                        if let Some(c)=col{assert!(mov.insert(c.mapear(x).unwrap()));}else{assert!(mov.insert(x));}
+                    }
+                    esfera+=u64::from(x*x+y*y+z*z<=rs*rs);
+                }
+                for x in -rm-1..=rm+2*rs+2{
+                    let prop=col.map_or(if x*x+y*y+z*z<=rm*rm{PropriedadeSemente::Materna}else{PropriedadeSemente::Exterior},|c|c.propriedade(x));
+                    assert_eq!(prop!=PropriedadeSemente::Exterior,mov.contains(&x));
+                    mae+=u64::from(prop==PropriedadeSemente::Materna);
+                    broto+=u64::from(prop==PropriedadeSemente::Semente);n+=1;
+                }
+            }}
+            assert_eq!(original,mae+broto);assert!(broto<=esfera);
+            if step==2*rs+1{assert_eq!(broto,esfera);}
+        }}}
+        // Colunas instrumentais em escala física; NÃO escolher
+        // orientação nem afirmar que esses trilhos reais liberam.
+        for (y,z) in [(0,0),(499_999,0),(500_000,0),(300_000,400_000)]{
+            let c=ColunaBrotamentoCandidata::nova(4_000_000,500_000,y,z,1_000_001).unwrap();
+            assert_eq!(c.transferidos(),c.capacidade());
+            assert_eq!(c.propriedade(c.m),PropriedadeSemente::Materna);
+            assert_eq!(c.propriedade(c.m+1),PropriedadeSemente::Semente);
+        }
+        let d=RECUPERACAO_MATERNA_FS;
+        for v in [0u128,1,101,1_000_000_000_000_000_000,u128::MAX]{
+            assert_eq!(cota_reposicao_linear(v,0),Some(0));
+            assert_eq!(cota_reposicao_linear(v,d/2),Some(v/2));
+            assert_eq!(cota_reposicao_linear(v,d),Some(v));
+            assert_eq!(cota_reposicao_linear(v,d+1),Some(v));
+            if v>0{assert!(cota_reposicao_linear(v,d-1).unwrap()<v);}
+        }
+        println!("S447 {n} voxels cotejados: extrusão conserva matéria por coluna e contagem final da esfera; orçamento relativo de 60s exato, sem autorizar deformação/reposição");
     }
 
     #[test]
