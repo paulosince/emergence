@@ -677,6 +677,18 @@ pub(super) struct ResumoPrefixoGate{
     pub(super) redundantes:usize,
     pub(super) pendentes_originais_preservados:usize,
 }
+/// S395: plano de leitura da mesma coorte estática, retido
+/// desde antes da primeira partida. Não é um evento nem uma
+/// autorização; só pode ser usado imediatamente após S389.
+#[cfg(feature="certificacao-numerica")]
+struct PlanoPrefixoTerminalGate{
+    instante:Instante,
+    horizonte:Instante,
+    entradas:BTreeMap<Sinal,(crate::adam::pcrt::intervalo_causal::BaseTemporal,u64)>,
+    mapas:BTreeMap<u64,BTreeMap<u64,u128>>,
+    alvos_ril:std::collections::BTreeSet<u64>,
+    primeiros:Vec<TerminalIntervalarPendente>,
+}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -694,6 +706,9 @@ pub struct MotorCandidato<'a>{
     registros_estacao: BTreeMap<u64,crate::adam::pcrt::grupos_locais::RegistroPcrtLocal>,
     gate_ril:Option<GateRilLocal>,
     #[cfg(feature="certificacao-numerica")] prefixo_gate:Option<ResumoPrefixoGate>,
+    #[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:Option<PlanoPrefixoTerminalGate>,
+    #[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
+    #[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:Vec<TerminalIntervalarPendente>,
     #[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>,
     #[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap<(Sinal,u64),u16>,
     bases_gate_refino:Vec<crate::adam::pcrt::intervalo_causal::BaseTemporal>,
@@ -908,20 +923,147 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn materializar_prefixo_gate(&mut self,c:&super::ril_configuracao::ConfiguracaoRilCandidata,esc:&super::ril_campo::EscalasRil,ate:u128)->Result<Option<ResumoPrefixoGate>,ErroMotor>{
         if self.gate_ril.is_none()||self.prefixo_gate.is_some()||!self.terminais_intervalares.is_empty(){return Ok(None);}
+
         let preparado={
             let Some(p)=self.certificar_prefixo_ril_estatico(c,esc,ate)else{return Ok(None);};
+            let mut plano=None;
             if std::env::var_os("V21_PLANEJAR_TERMINAL_GATE").is_some(){
                 if let Some((xs,n,sim))=p.planejar_primeiro_terminal_gate(){
                     println!("S393 PRIMEIROS pedidos terminal autorizáveis por prova da coorte estática: {xs:?}, partidas relevantes avaliadas={n}, autorizadas={sim}; não são emissão");
+                    if std::env::var_os("V21_MATERIALIZAR_TERMINAL_GATE").is_some(){
+                        use crate::adam::pcrt::intervalo_causal::TempoDependente;
+                        let o=self.onda_intervalar.as_ref().unwrap();
+                        let mut horizonte=Instante::de_femtossegundos(u128::MAX);
+                        for &(base,_) in p.entradas.values(){
+                            let li=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
+                            horizonte=horizonte.min(li.minimo.somar(crate::Duracao::de_femtossegundos(ate)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?);
+                        }
+                        plano=Some(PlanoPrefixoTerminalGate{instante:self.instante(),horizonte,entradas:p.entradas.clone(),mapas:p.mapas.clone(),alvos_ril:p.alvos_ril.clone(),primeiros:xs});
+                    }
                 }else{println!("S393 ordem/autorização da primeira fronteira terminal ainda não provada");}
             }
-            p.preparar_prefixo_gate().and_then(|v|p.insumos_procura(0).map(|i|(v,i)))
+            p.preparar_prefixo_gate().and_then(|v|p.insumos_procura(0).map(|i|(v,i,plano)))
         };
-        let Some(((onda,registros,decisoes,ultimos,resumo),demanda))=preparado else{return Ok(None);};
+        let Some(((onda,registros,decisoes,ultimos,resumo),demanda,plano))=preparado else{return Ok(None);};
+        self.plano_prefixo_terminal=plano;
         self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;
         self.gate_ril.as_mut().unwrap().decisoes=decisoes;
         self.ultimo_intervalar=Some(resumo.limite);self.ultimo_lote_intervalar=ultimos;
         self.prefixo_gate=Some(resumo);self.demanda_prefixo_gate=Some(demanda);Ok(Some(resumo))
+    }
+    /// S395: materializar o segundo prefixo somente após a partida
+    /// S389 efetiva. Mantém o relógio exato, preserva todos os
+    /// registros anteriores e valida cada decisão local. O plano
+    /// estático não atravessa qualquer evento material nem terminal
+    /// autorizado. Falha de prova deixa o estado inteiramente intacto.
+    #[cfg(feature="certificacao-numerica")]
+    fn materializar_prefixo_terminal_gate(&mut self)->Option<(usize,usize,usize,usize)>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
+        let plano=self.plano_prefixo_terminal.as_ref()?;
+        let primeiro=self.prefixo_gate?;
+        let gate=self.gate_ril.as_ref()?;
+        if self.corte_prefixo_terminal.is_some()||self.instante()!=plano.instante||
+            self.bloqueado||!self.horizonte_causal_ativo||self.entrada_instrumental_usada||
+            self.fontes_sessao_fechada.is_none()||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)||
+            self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            !self.emissoes_ustr_expiradas_sem_receptor.is_empty()||!self.terminais_ustr_sem_exposicao.is_empty()||
+            !self.registros_estacao.is_empty()||!self.terminais_sem_receptor_representacional.is_empty()||
+            gate.decisoes.values().filter(|&&v|v).count()!=1||!gate.autoriza(primeiro.mediadora,primeiro.gatilho).ok()?{return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let p=self.ustrs.plano_regional()?;
+        let corte=plano.primeiros.first()?.tempo;
+        let li=o.limites(corte).ok()?;
+        if li.maximo>=plano.horizonte||self.ultimo_intervalar.is_none_or(|t|t>=li.minimo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo)){return None;}
+        // Nenhuma entrada nova após o plano original.
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        for q in &plano.primeiros{
+            let l=o.limites(q.tempo).ok()?;
+            if l.minimo<q.limites.minimo||l.maximo>q.limites.maximo||
+                o.ordem_tempos(q.tempo,corte).ok()?!=OrdemProvada::MesmoQuantum{return None;}
+        }
+        let mut vistos=BTreeMap::new();
+        let mut registros:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
+        let(mut limite,mut ultimos)=(Instante::ZERO,vec![]);
+        for (&s,&(base,r)) in &entradas{
+            if !matches!(s,Sinal::Ida(_)){return None;}
+            let dados=self.sinais.dados(s)?;
+            for (&u,&d) in &plano.mapas[&r]{
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{continue;}
+                let chegou=o.limites(tempo).ok()?;
+                if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
+                let centro=p.material().snapshot().centro(u)?;
+                let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
+                if chegou.maximo>limite{limite=chegou.maximo;ultimos.clear();}
+                if chegou.maximo==limite{ultimos.push(tempo);}
+            }
+        }
+        let mut decisoes=BTreeMap::new();
+        for (&u,rs) in &registros{
+            if !plano.alvos_ril.contains(&u){
+                for m in rs{decisoes.insert((u,m.sinal),false);}
+                continue;
+            }
+            // Incluir também marcas que poderiam preceder a
+            // observação apesar de ainda não pertencerem ao prefixo.
+            let centro=p.material().snapshot().centro(u)?;
+            let mut ms=vec![];
+            for (&s,&(base,r)) in &entradas{
+                let Some(&d)=plano.mapas[&r].get(&u)else{continue;};
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(tempo).ok()?;
+                if chegou.minimo>li.maximo{continue;}
+                let dados=self.sinais.dados(s)?;
+                ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+            }
+            for m in rs{
+                let sim=match gate.autoriza_grupo_intervalar(centro,&ms,m.tempo,m.marca.id,o).ok()?{
+                    Ok(xs)=>xs.contains(&m.marca.id),
+                    Err(bs)=>{println!("S395 gate ainda incerto antes do terminal: soma={u} sinal={:?} bases={bs:?}",m.sinal);return None;}
+                };
+                decisoes.insert((u,m.sinal),sim);
+            }
+        }
+        for (&u,ms) in &self.registros_intervalares_estacao{for m in ms{
+            let n=registros.get(&u)?.iter().find(|x|x.sinal==m.sinal)?;
+            if m.tempo!=n.tempo||m.centro!=n.centro||(m.marca.id,m.marca.fonte,m.marca.magnitude)!=(n.marca.id,n.marca.fonte,n.marca.magnitude)||
+                n.marca.chegou.minimo<m.marca.chegou.minimo||n.marca.chegou.maximo>m.marca.chegou.maximo{return None;}
+        }}
+        for (&k,&v) in &gate.decisoes{if decisoes.get(&k)!=Some(&v){return None;}}
+        let mut iguais=vec![];
+        for (&(u,s),&sim) in &decisoes{
+            if !sim{continue;}
+            let t=*vistos.get(&(s,u))?;
+            for pr in p.pontas(u).ok()?{
+                let tempo=t.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                match o.ordem_tempos(tempo,corte).ok()?{
+                    OrdemProvada::Antes|OrdemProvada::Indeterminada=>return None,
+                    OrdemProvada::Depois=>{},
+                    OrdemProvada::MesmoQuantum=>iguais.push((s,pr,tempo)),
+                }
+            }
+        }
+        if iguais.len()!=plano.primeiros.len()||plano.primeiros.iter().any(|q|!iguais.contains(&(q.sinal,q.fonte,q.tempo))){return None;}
+        let n=vistos.len();let sim=decisoes.values().filter(|&&v|v).count();
+        let (onda,inibidos,_,preservados)=match o.preparar_prefixo_com_gate(p,&entradas,vistos,corte,&self.terminais_gate_abreviados,|s,u|decisoes.get(&(u,s)).copied()){
+            Ok(v)=>v,Err(e)=>{println!("S395 reconstrução recusada: {e:?}");return None;}
+        };
+        let primeiros=plano.primeiros.clone();
+        if let Some(t)=self.ultimo_intervalar{if t>limite{limite=t;ultimos=self.ultimo_lote_intervalar.clone();}}
+        self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;
+        self.gate_ril.as_mut()?.decisoes=decisoes;
+        self.ultimo_intervalar=Some(limite);self.ultimo_lote_intervalar=ultimos;
+        self.corte_prefixo_terminal=Some(corte);self.primeiros_terminais_gate=primeiros;
+        self.plano_prefixo_terminal=None;
+        Some((n,sim,inibidos,preservados))
     }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
@@ -933,7 +1075,7 @@ impl<'a> MotorCandidato<'a>{
         let m=self.registros_intervalares_estacao.get(&fonte.ustr)?.iter().find(|x|x.sinal==sinal)?;
         let p=self.ustrs.plano_regional()?;let o=self.onda_intervalar.as_ref()?;
         let tempo=m.tempo.somar(p.trilho(fonte).ok()?.duracao).ok()?;
-        if o.ordem_tempos(tempo,resumo.corte).ok()?!=OrdemProvada::Antes{return None;}
+        if o.ordem_tempos(tempo,self.corte_prefixo_terminal.unwrap_or(resumo.corte)).ok()?!=OrdemProvada::Antes{return None;}
         Some(TerminalIntervalarPendente{fonte,sinal,tempo,limites:o.limites(tempo).ok()?})
     }
 
@@ -943,7 +1085,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -3544,6 +3686,16 @@ mod tests{
             let fronteira_parede=std::time::Instant::now();
             let mut abreviados=0usize;let mut compactar=true;
             for _ in 0..1000{
+                if autorizadas==1&&motor.plano_prefixo_terminal.is_some()&&std::env::var_os("V21_MATERIALIZAR_TERMINAL_GATE").is_some(){
+                    let exato=motor.instante();
+                    let antes=motor.registros_intervalares_estacao.values().map(|x|x.len()).sum::<usize>();
+                    if let Some((n,sim,inibidos,preservados))=motor.materializar_prefixo_terminal_gate(){
+                        assert_eq!(motor.instante(),exato);assert_eq!(motor.uints.quantidade(),0);
+                        assert!(n>antes&&sim>0&&motor.terminais_intervalares.is_empty());
+                        println!("S395 SEGUNDO PREFIXO REAL MATERIALIZADO: visitas={n}, partidas autorizadas={sim}, inibidos={inibidos}, pendentes preservados={preservados}, corte={:?}; nenhuma emissão ainda",motor.corte_prefixo_terminal);
+                    }else{println!("S395 segundo prefixo não publicado; prova insuficiente");}
+                    break;
+                }
                 if compactar&&autorizadas>0&&std::env::var_os("V21_COMPACTAR_GATE").is_some(){
                     let (x,y)=motor.compactar_terminais_gate().unwrap();
                     abreviados+=x;compactar=false;
