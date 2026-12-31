@@ -160,6 +160,7 @@ pub(super) struct PrefixoRilCertificado<'m,'a>{
     pub(super) registro:crate::adam::pcrt::intervalo_causal::RegistroRilDependente,
     entradas:BTreeMap<Sinal,(crate::adam::pcrt::intervalo_causal::BaseTemporal,u64)>,
     mapas:BTreeMap<u64,BTreeMap<u64,u128>>,
+    alvos_ril:std::collections::BTreeSet<u64>,
     pub(super) visitas:u64,pub(super) visitas_incertas:u64,
     pub(super) expirados:u64,pub(super) vivos:u64,pub(super) terminais_incertos:u64,
     pedidos_vivos:Vec<(Sinal,PontaRef,crate::adam::pcrt::intervalo_causal::TempoDependente)>,
@@ -306,6 +307,73 @@ impl PrefixoRilCertificado<'_,'_>{
         let fim=fim_ida.somar(volta)?;
         if fim>=insumos.teto_estrito_prazo{return None;}
         Some((candidatas.len(),fim_ida,volta,fim))
+    }
+
+    /// S393: localizar o PRIMEIRO pedido terminal autorizável
+    /// na onda estática, inclusive todas as outras estações
+    /// candidatas RIL. Não decidir ordem por limite inferior:
+    /// se qualquer autorização/precedência capaz de interferir
+    /// permanecer incerta, não produzir um plano.
+    /// Não é emissão, nem autoriza salto de estado.
+    pub(super) fn planejar_primeiro_terminal_gate(&self)->Option<(Vec<TerminalIntervalarPendente>,usize,usize)>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
+        let g=self.motor.gate_ril.as_ref()?;
+        let p=self.motor.ustrs.plano_regional()?;
+        let o=self.motor.onda_intervalar.as_ref()?;
+        let i=self.insumos_procura(0)?;
+        let ids=i.partidas_liberadas(|a,b|o.ordem_tempos(a,b)).ok()?;
+        let iniciais=self.projetar_pedidos_do_grupo(0)?.into_iter().filter(|q|self.motor.sinais.dados(q.sinal).is_some_and(|d|ids.contains(&d.id))).collect::<Vec<_>>();
+        let mut teto=*iniciais.iter().min_by_key(|q|q.limites.minimo)?;
+        for q in &iniciais{
+            match o.ordem_tempos(q.tempo,teto.tempo).ok()?{OrdemProvada::Antes=>teto=*q,OrdemProvada::MesmoQuantum|OrdemProvada::Depois=>{},OrdemProvada::Indeterminada=>return None}
+        }
+        let mut candidatos=vec![];let(mut avaliadas,mut autorizadas)=(0,0usize);
+        // O mesmo superconjunto certificado S368 cobre todos
+        // centros onde alguma relação entre fontes poderia
+        // ser compatível, não só a primeira mediadora.
+        for &u in &self.alvos_ril{
+            let centro=p.material().snapshot().centro(u)?;
+            let mut ms=vec![];let mut marcas=vec![];
+            for (&s,&(base,r)) in &self.entradas{
+                let Some(&d)=self.mapas.get(&r)?.get(&u)else{continue;};
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(tempo).ok()?;
+                if chegou.minimo>teto.limites.maximo{continue;}
+                let dados=self.motor.sinais.dados(s)?;
+                let m=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                ms.push((m,tempo));marcas.push((s,m,tempo));
+            }
+            let pontas=p.pontas(u).ok()?;
+            let dmin=pontas.iter().map(|&pr|p.trilho(pr).ok().map(|tr|tr.duracao.femtossegundos())).collect::<Option<Vec<_>>>()?.into_iter().min()?;
+            for (s,m,t) in marcas{
+                let primeiro=t.somar(crate::Duracao::de_femtossegundos(dmin)).ok()?;
+                if o.ordem_tempos(primeiro,teto.tempo).ok()?==OrdemProvada::Depois{continue;}
+                avaliadas+=1;
+                match g.autoriza_grupo_intervalar(centro,&ms,t,m.id,o).ok()?{
+                    Ok(xs)=>{
+                        if !xs.contains(&m.id){continue;}
+                        autorizadas+=1;
+                        for &fonte in &pontas{
+                            let tempo=t.somar(p.trilho(fonte).ok()?.duracao).ok()?;
+                            if o.ordem_tempos(tempo,teto.tempo).ok()?==OrdemProvada::Depois{continue;}
+                            candidatos.push(TerminalIntervalarPendente{fonte,sinal:s,tempo,limites:o.limites(tempo).ok()?});
+                        }
+                    },
+                    Err(bs)=>{
+                        println!("S393 partida potencialmente interfere no primeiro terminal: Ustr={u} sinal={s:?} tempo={t:?} bases={bs:?}");return None;
+                    }
+                }
+            }
+        }
+        let mut vencedor=*candidatos.iter().min_by_key(|q|q.limites.minimo)?;
+        for q in &candidatos{
+            match o.ordem_tempos(q.tempo,vencedor.tempo).ok()?{
+                OrdemProvada::Antes=>vencedor=*q,OrdemProvada::MesmoQuantum|OrdemProvada::Depois=>{},
+                OrdemProvada::Indeterminada=>{println!("S393 primeiro terminal com ordem incerta: {vencedor:?} e {q:?}");return None;}
+            }
+        }
+        let primeiros=candidatos.into_iter().filter(|q|o.ordem_tempos(q.tempo,vencedor.tempo).ok()==Some(OrdemProvada::MesmoQuantum)).collect::<Vec<_>>();
+        Some((primeiros,avaliadas,autorizadas))
     }
 
     /// S385: preparar a primeira onda inibida usando a prova
@@ -829,7 +897,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         println!("S369 inventário de prefixo: visitas certas={visitas} visitas cruzam limite={visitas_incertas} terminais certamente expirados={expirados} possivelmente disponíveis={vivos} cruzam limite={terminais_incertos}; nenhum pedido apagado");
-        Some(PrefixoRilCertificado{motor:self,registro,entradas,mapas,visitas,visitas_incertas,expirados,vivos,terminais_incertos,pedidos_vivos})
+        Some(PrefixoRilCertificado{motor:self,registro,entradas,mapas,alvos_ril:alvos.values().flatten().copied().collect(),visitas,visitas_incertas,expirados,vivos,terminais_incertos,pedidos_vivos})
     }
 
     /// S385: substituir somente prefixo anterior à primeira
@@ -842,6 +910,11 @@ impl<'a> MotorCandidato<'a>{
         if self.gate_ril.is_none()||self.prefixo_gate.is_some()||!self.terminais_intervalares.is_empty(){return Ok(None);}
         let preparado={
             let Some(p)=self.certificar_prefixo_ril_estatico(c,esc,ate)else{return Ok(None);};
+            if std::env::var_os("V21_PLANEJAR_TERMINAL_GATE").is_some(){
+                if let Some((xs,n,sim))=p.planejar_primeiro_terminal_gate(){
+                    println!("S393 PRIMEIROS pedidos terminal autorizáveis por prova da coorte estática: {xs:?}, partidas relevantes avaliadas={n}, autorizadas={sim}; não são emissão");
+                }else{println!("S393 ordem/autorização da primeira fronteira terminal ainda não provada");}
+            }
             p.preparar_prefixo_gate().and_then(|v|p.insumos_procura(0).map(|i|(v,i)))
         };
         let Some(((onda,registros,decisoes,ultimos,resumo),demanda))=preparado else{return Ok(None);};
