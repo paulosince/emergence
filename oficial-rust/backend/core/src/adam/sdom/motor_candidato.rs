@@ -4815,6 +4815,22 @@ mod tests{
                     if std::env::var_os("V21_INVENTARIO_MAGNITUDES").is_some(){
                         let v=d.inventario_magnitudes().expect("S406 marcas e magnitudes reais preservadas");
                         println!("S406 primeira convergência observada: grupo={} magnitude={}, participantes de relações={} magnitude={}, com predecessoras={} magnitude={:?}, predecessoras externas={:?}; nenhuma escolha de referência",v.grupo.len(),v.magnitude_grupo,v.relacoes.len(),v.magnitude_relacoes,v.relacoes_e_predecessoras.len(),v.magnitude_relacoes_e_predecessoras,v.predecessoras_fora_do_grupo);
+                        if std::env::var_os("V21_UPROS_CONSTITUINTES").is_some(){
+                            use crate::adam::pcrt::{grupos_locais::Localidade,busca_constitutiva::ErroBusca};
+                            let Localidade::SomaUstr{id,..}=d.local else{panic!("procura sem soma real");};
+                            let ms=motor.registros_intervalares_estacao.get(&id).expect("registros físicos de Ustr");
+                            let v=d.inventario_upros_constituintes(|m,t|{
+                                let mut orig=ms.iter().filter(|x|x.tempo==t&&x.marca.id==m.id);
+                                let x=orig.next().ok_or(ErroBusca::Identidade)?;
+                                if orig.next().is_some()||(x.marca.fonte,x.marca.magnitude)!=(m.fonte,m.magnitude){return Err(ErroBusca::Identidade);}
+                                let Sinal::Ida(ida)=x.sinal else{return Err(ErroBusca::Identidade);};
+                                let dados=motor.sinais.dados(x.sinal).ok_or(ErroBusca::Identidade)?;
+                                if (dados.id,dados.fonte,dados.magnitude)!=(m.id,m.fonte,m.magnitude)||ida.ramo!=m.id.ramo||ida.emissao!=m.id.emissao{return Err(ErroBusca::Identidade);}
+                                Ok(ida.upro)
+                            }).expect("S422 vínculo de Upro da convergência efetiva");
+                            println!("S422 Upros constituintes reais={:?}, soma de magnitudes observadas={:?}; escala após modulação deve ser compatível, ainda não limiar publicado",v.upros,v.soma_observada);
+                            assert_eq!(motor.uints.quantidade(),0);
+                        }
                         if std::env::var_os("V21_PICOS_PARTICIPANTES").is_some(){
                             let o=motor.onda_intervalar.as_ref().unwrap();
                             let w=super::super::parametros::UINT_DURACAO_CONTRIBUICAO_INICIAL;

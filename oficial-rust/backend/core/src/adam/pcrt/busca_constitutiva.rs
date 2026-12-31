@@ -203,6 +203,51 @@ impl InsumosProcuraDependente{
     }
 }
 
+
+/// S422: inventário de Upros constituintes. Uma unidade
+/// propagadora conta UMA vez, mesmo com várias incidências ou
+/// ramos na relação. A identidade é resolvida pelo vínculo
+/// material da partida, não inferida do identificador da Utrd.
+/// Magnitude aqui é apenas o insumo OBSERVADO do catálogo;
+/// não autoriza equacioná-la à contribuição após modulação.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(crate) struct UproConstituinte{
+    pub upro:u64,pub participantes:Vec<IdentidadeMarca>,
+    pub magnitude_observada:Option<u64>
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(crate) struct InventarioUprosConstituintes{
+    pub upros:Vec<UproConstituinte>,pub soma_observada:Option<u128>
+}
+impl InsumosProcuraDependente{
+    pub(crate) fn inventario_upros_constituintes<F>(&self,mut resolver:F)->Result<InventarioUprosConstituintes,ErroBusca>
+    where F:FnMut(super::intervalo_causal::MarcaIntervalar,super::intervalo_causal::TempoDependente)->Result<u64,ErroBusca>{
+        let v=self.inventario_magnitudes()?;
+        let ids=v.relacoes.iter().copied().collect::<BTreeSet<_>>();
+        let mut por=BTreeMap::<u64,UproConstituinte>::new();
+        let mut vistos=BTreeSet::new();
+        for &(m,t) in &self.marcas{
+            if !ids.contains(&m.id){continue;}
+            if !vistos.insert(m.id){return Err(ErroBusca::Identidade);}
+            let u=resolver(m,t)?;
+            let x=por.entry(u).or_insert(UproConstituinte{upro:u,participantes:vec![],magnitude_observada:Some(m.magnitude)});
+            if x.magnitude_observada!=Some(m.magnitude){x.magnitude_observada=None;}
+            x.participantes.push(m.id);
+        }
+        if vistos!=ids||por.is_empty(){return Err(ErroBusca::Identidade);}
+        let mut upros=por.into_values().collect::<Vec<_>>();
+        for x in &mut upros{x.participantes.sort_unstable();}
+        let mut soma=Some(0u128);
+        for x in &upros{
+            soma=match(soma,x.magnitude_observada){
+                (Some(a),Some(b))=>Some(a.checked_add(u128::from(b)).ok_or(ErroBusca::Capacidade)?),
+                _=>None
+            };
+        }
+        Ok(InventarioUprosConstituintes{upros,soma_observada:soma})
+    }
+}
+
 /// S416: observação das magnitudes máximas que coexistem
 /// numa janela física, não regra automática de referência.
 /// Distinguir relógio de FONTE e chegada ao soma da Ustr.
@@ -317,6 +362,32 @@ mod tests{
         let mut r2=r.clone();r2.marcas_ativas.pop();assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Grupo));
         let mut r2=r.clone();r2.limites_observado.maximo=i.teto_estrito_prazo;assert_eq!(InsumosProcuraDependente::de_registro(&r2,0),Err(ErroBusca::Prazo));
         println!("S372 primeiras fontes empatadas preservadas, bordas temporais estritas, nenhuma escolha de prazo");
+    }
+    #[test]
+    fn s422_uma_magnitude_por_upro_sem_fundir_identidades(){
+        use super::super::intervalo_causal::{BaseTemporal,TempoDependente,RegistroRilDependente,GrupoRilDependente,MarcaIntervalar,IntervaloInstante};
+        let t=Instante::de_femtossegundos;
+        let tempo=TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)};
+        let li=IntervaloInstante{minimo:t(100),maximo:t(104)};
+        let id=|o,ramo,e|IdentidadeMarca{origem:OrigemPcrt::Uint(o),ramo,emissao:e};
+        let a=id(1,1,1);let b=id(1,2,2);let c=id(2,0,1);let d=id(3,0,1);
+        let m=|id,mag|(MarcaIntervalar{id,fonte:t(1),magnitude:mag,chegou:li},tempo);
+        let mut r=RegistroRilDependente{local:Localidade::SomaUstr{id:5,voxel:Voxel::novo(0,0,0)},celula:CelulaRil{r:1,i:2,l:3},observado:tempo,limites_observado:li,
+            marcas_ativas:vec![m(a,2),m(b,2),m(c,5),m(d,9)],
+            grupos:vec![GrupoRilDependente{ids:vec![a,b,c,d],relacoes:vec![(a,c),(b,c)]}]};
+        let mut x=InsumosProcuraDependente::de_registro(&r,0).unwrap();
+        let resolver=|m:MarcaIntervalar,_|Ok(if m.id.origem==a.origem{17}else{19});
+        let i=x.inventario_upros_constituintes(resolver).unwrap();
+        assert_eq!(i.upros.len(),2);assert_eq!(i.soma_observada,Some(7));
+        assert_eq!(i.upros[0].participantes,vec![a,b]);assert_eq!(i.upros[1].participantes,vec![c]);
+        // A quarta marca é do grupo mas não participa da relação.
+        // Mesmo ramo/origem não é critério automático de identidade.
+        assert_eq!(x.inventario_upros_constituintes(|m,_|Ok(m.id.emissao+10*m.id.ramo)).unwrap().upros.len(),3);
+        r.marcas_ativas[1].0.magnitude=3;
+        x=InsumosProcuraDependente::de_registro(&r,0).unwrap();
+        let i=x.inventario_upros_constituintes(resolver).unwrap();
+        assert_eq!(i.soma_observada,None);assert_eq!(i.upros[0].magnitude_observada,None);
+        println!("S422 duas Upros, três incidências constituintes, soma observada 7 e não 9; conflito de magnitude não escolhe representante");
     }
     #[test]
     fn s416_pico_na_janela_e_normalizacao_nao_acumulam_sessoes(){
