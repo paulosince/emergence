@@ -161,6 +161,48 @@ impl InsumosProcuraDependente{
         ViabilidadePrazo::AdmissivelCronologicamente
     }
 }
+/// S406: inventário dimensional das magnitudes observadas na
+/// convergência. O grupo temporal, as marcas que participam de
+/// relações da célula RIL e suas predecessoras não são a mesma
+/// coisa. Nenhuma soma abaixo é automaticamente o limiar ou a
+/// referência constitutiva S79: isso exige a regra do fenômeno.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(crate) struct MagnitudesConvergenciaObservadas{
+    pub grupo:Vec<IdentidadeMarca>,pub magnitude_grupo:u128,
+    pub relacoes:Vec<IdentidadeMarca>,pub magnitude_relacoes:u128,
+    pub relacoes_e_predecessoras:Vec<IdentidadeMarca>,
+    pub predecessoras_fora_do_grupo:Vec<IdentidadeMarca>,
+    pub magnitude_relacoes_e_predecessoras:Option<u128>,
+}
+impl InsumosProcuraDependente{
+    pub(crate) fn inventario_magnitudes(&self)->Result<MagnitudesConvergenciaObservadas,ErroBusca>{
+        let mut ms=BTreeMap::new();
+        for (m,_) in &self.marcas{
+            if m.magnitude==0||ms.insert(m.id,m.magnitude).is_some(){return Err(ErroBusca::Identidade);}
+        }
+        let grupo=ms.keys().copied().collect::<Vec<_>>();
+        let soma=|ids:&BTreeSet<IdentidadeMarca>|->Result<u128,ErroBusca>{
+            ids.iter().try_fold(0u128,|n,k|n.checked_add(u128::from(*ms.get(k).ok_or(ErroBusca::Identidade)?)).ok_or(ErroBusca::Capacidade))
+        };
+        if self.relacoes.is_empty(){return Err(ErroBusca::Grupo);}
+        let mut relacoes=BTreeSet::new();let mut predecessoras=BTreeSet::new();
+        for &(a,b) in &self.relacoes{
+            if a==b||!ms.contains_key(&a)||!ms.contains_key(&b){return Err(ErroBusca::Grupo);}
+            relacoes.extend([a,b]);
+            // A régua I de RIL usa a predecessora de a
+            // (emissão-1), não a de b automaticamente.
+            if let Some(emissao)=a.emissao.checked_sub(1){predecessoras.insert(IdentidadeMarca{emissao,..a});}
+        }
+        let magnitude_grupo=soma(&ms.keys().copied().collect())?;
+        let magnitude_relacoes=soma(&relacoes)?;
+        let mut uniao=relacoes.clone();uniao.extend(predecessoras.iter().copied());
+        let externas=predecessoras.iter().filter(|id|!ms.contains_key(id)).copied().collect::<Vec<_>>();
+        let magnitude_relacoes_e_predecessoras=if externas.is_empty(){Some(soma(&uniao)?)}else{None};
+        Ok(MagnitudesConvergenciaObservadas{grupo,magnitude_grupo,relacoes:relacoes.into_iter().collect(),magnitude_relacoes,
+            relacoes_e_predecessoras:uniao.into_iter().collect(),predecessoras_fora_do_grupo:externas,magnitude_relacoes_e_predecessoras})
+    }
+}
+
 /// S377: decisão LOCAL de liberar o SPP no lote da
 /// convergência. A autorização é da Ustr e NÃO é um campo
 /// extra do SPP. As demais estações continuam trilhos; o
@@ -205,6 +247,10 @@ mod tests{
         let r=RegistroRilDependente{local:Localidade::SomaUstr{id:5,voxel:Voxel::novo(0,0,0)},celula:CelulaRil{r:1,i:2,l:3},observado:tempo,limites_observado:li,
             marcas_ativas:vec![m(b,1),m(c,2),m(a,1),m(z,3)],grupos:vec![GrupoRilDependente{ids:vec![a,b,c,z],relacoes:vec![(c,z)]}]};
         let i=InsumosProcuraDependente::de_registro(&r,0).unwrap();
+        let v=i.inventario_magnitudes().unwrap();
+        assert_eq!((v.magnitude_grupo,v.magnitude_relacoes,v.magnitude_relacoes_e_predecessoras),(4,2,Some(3)));
+        assert_eq!(v.relacoes_e_predecessoras.len(),3);assert!(v.predecessoras_fora_do_grupo.is_empty());
+        println!("S406 magnitudes observadas 4/2/3 distinguíveis; nenhuma escolhida como referência");
         assert_eq!(i.marcas.len(),4);assert_eq!(i.primeiras.len(),2);
         assert_eq!(i.primeiras[0].fontes_simultaneas,vec![a,b]);
         assert_eq!(i.primeiras[0].inicio,t(1));assert_eq!(i.primeiras[1].inicio,t(3));

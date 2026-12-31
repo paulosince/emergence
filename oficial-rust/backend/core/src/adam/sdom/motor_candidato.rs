@@ -4285,6 +4285,10 @@ mod tests{
                     let d=motor.demanda_prefixo_gate.as_ref().unwrap();assert!(v.limites.maximo<d.teto_estrito_prazo);
                     let mut lista=xs.iter().map(|(k,v)|(*k,*v)).collect::<Vec<_>>();lista.sort_by_key(|x|x.1.limites.minimo);
                     println!("S404 cotas locais de resposta de {} partidas, primeira demandante={v:?}; primeiras cotas={:?}; NÃO prazo, retorno ou constituição",xs.len(),lista.iter().take(5).collect::<Vec<_>>());
+                    if std::env::var_os("V21_INVENTARIO_MAGNITUDES").is_some(){
+                        let v=d.inventario_magnitudes().expect("S406 marcas e magnitudes reais preservadas");
+                        println!("S406 primeira convergência observada: grupo={} magnitude={}, participantes de relações={} magnitude={}, com predecessoras={} magnitude={:?}, predecessoras externas={:?}; nenhuma escolha de referência",v.grupo.len(),v.magnitude_grupo,v.relacoes.len(),v.magnitude_relacoes,v.relacoes_e_predecessoras.len(),v.magnitude_relacoes_e_predecessoras,v.predecessoras_fora_do_grupo);
+                    }
                 }else{println!("S404 cota física de resposta ainda não provada para algum local; não escolher prazo");}
             }
             println!("S385 fronteira após compressão: lotes={n}, partidas autorizadas={autorizadas}, terminais inibidos observados={terminais}, abreviados={abreviados}, pedidos autorizados pendentes={}",motor.terminais_intervalares.len());
