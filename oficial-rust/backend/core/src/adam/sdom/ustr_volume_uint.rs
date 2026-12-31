@@ -728,6 +728,46 @@ pub(super) fn broto_diagonal_debito_aberto(mae:Voxel,s:[i64;3],max:u64)->Option<
     None
 }
 
+
+/// S472: relógio de camadas do broto. A L1 máxima numa
+/// esfera discreta é a maior soma assinada de 3 coordenadas
+/// cuja distribuição equilibrada cabe no raio, somada à
+/// distância L1 centro-raiz. Sem estimar por volume contínuo.
+/// A primeira camada ocupa no primeiro quantum correspondente
+/// e a última precisamente em 120s; antes da primeira, nada
+/// nasce. É um relógio CANDIDATO de formação, não liberação
+/// automática de matéria, migração ou desprendimento.
+fn max_l1_esfera(r:u64)->Option<u128>{
+    let r=u128::from(r);let r2=r.checked_mul(r)?;let n=r2.checked_mul(3)?;
+    let k=crate::medidas::raiz_inteira_teto(n);let mut t=if k.checked_mul(k)?>n{k-1}else{k};
+    loop{
+        let q=t/3;let m=t%3;
+        if (3-m)*q*q+m*(q+1)*(q+1)<=r2{return Some(t);}
+        t=t.checked_sub(1)?;
+    }
+}
+pub(super) struct RelogioBrotoCandidato{inicio:crate::Instante,camadas:u128}
+impl RelogioBrotoCandidato{
+    pub(super) fn novo(inicio:crate::Instante,centro:Voxel,raiz:Voxel,r:u64)->Option<Self>{
+        if r==0||r>500_000||!esfera_inteira(centro,raiz,r){return None;}
+        let d=crate::medidas::DistanciaEntreVoxels::medir(centro,raiz)?.ortogonal_pm();
+        let camadas=max_l1_esfera(r)?.checked_add(d)?.checked_add(1)?;
+        inicio.somar(super::parametros::UINT_FORMACAO_BROTO)?;
+        Some(Self{inicio,camadas})
+    }
+    pub(super) fn fim(&self)->crate::Instante{self.inicio.somar(super::parametros::UINT_FORMACAO_BROTO).unwrap()}
+    pub(super) fn chegada_camada(&self,k:u128)->Option<crate::Instante>{
+        if k>=self.camadas{return None;}let dt=super::parametros::UINT_FORMACAO_BROTO.femtossegundos();
+        let n=(k+1).checked_mul(dt)?;let q=n/self.camadas+u128::from(n%self.camadas!=0);
+        self.inicio.somar(crate::Duracao::de_femtossegundos(q))
+    }
+    pub(super) fn passo_em(&self,t:crate::Instante)->Option<u128>{
+        let dt=super::parametros::UINT_FORMACAO_BROTO.femtossegundos();
+        let e=t.femtossegundos().checked_sub(self.inicio.femtossegundos())?.min(dt);
+        (e.checked_mul(self.camadas)?/dt).checked_sub(1)
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -804,6 +844,26 @@ mod tests{
     }
 
 
+    #[test]
+    fn s472_relogio_broto_camadas_exatas(){
+        let o=Voxel::novo(0,0,0);let mut n=0u64;
+        for r in 1..=12i64{
+            let mut max=0u128;for x in -r..=r{for y in -r..=r{for z in -r..=r{
+                if x*x+y*y+z*z<=r*r{max=max.max((x.abs()+y.abs()+z.abs())as u128);}
+            }}}assert_eq!(max_l1_esfera(r as u64),Some(max));
+            let root=Voxel::novo(r,0,0);let rel=RelogioBrotoCandidato::novo(crate::Instante::de_femtossegundos(7),o,root,r as u64).unwrap();
+            assert_eq!(rel.passo_em(crate::Instante::de_femtossegundos(7)),None);
+            for k in 0..rel.camadas{let t=rel.chegada_camada(k).unwrap();assert_eq!(rel.passo_em(t),Some(k));
+                let antes=crate::Instante::de_femtossegundos(t.femtossegundos()-1);assert_eq!(rel.passo_em(antes),k.checked_sub(1));n+=1;}
+            assert_eq!(rel.chegada_camada(rel.camadas-1),Some(rel.fim()));
+        }
+        let t=crate::Instante::de_femtossegundos(1u128<<70);
+        let r=RelogioBrotoCandidato::novo(t,o,Voxel::novo(500_000,0,0),500_000).unwrap();
+        assert_eq!(r.fim().femtossegundos()-t.femtossegundos(),120_000_000_000_000_000);
+        assert_eq!(r.passo_em(r.fim()),Some(r.camadas-1));
+        assert_eq!(super::super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos(),60_000_000_000_000_000);
+        println!("S472 {n} fronteiras de camada conferidas, 120s de formação, 60s recuperação independente; sem matéria publicada");
+    }
     #[test]
     fn s470_buscar_face_com_debito_aberto(){
         let o=Voxel::novo(0,0,0);let mut xs=vec![];

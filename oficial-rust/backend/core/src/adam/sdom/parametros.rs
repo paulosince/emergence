@@ -18,6 +18,10 @@ pub const UINT_SEMENTE_DIAMETRO_PM: i64 = 1_000_000;
 /// ou do brotamento; fs/pm exatos.
 pub const UINT_MIGRACAO_CRUZEIRO_FS_PM:u128=60_000_000_000;
 /// Hipótese de recuperação de matéria independente da migração.
+/// S472: Paulo, 31/12 17h55 BRT: 2 min de formação do broto.
+/// Escolha explícita de MODELAGEM, não constante neurobiológica.
+/// Separada da recuperação materna, migração, e maturação Uint.
+pub const UINT_FORMACAO_BROTO:Duracao=Duracao::de_femtossegundos(120_000_000_000_000_000);
 pub const USTR_RECUPERACAO_VOLUME:Duracao=Duracao::de_femtossegundos(60_000_000_000_000_000);
 pub const UPRO_DIAMETRO_INICIAL_PM: i64 = 800_000;
 pub const UPRO_DIAMETRO_MINIMO_PM: i64 = 200_000;
