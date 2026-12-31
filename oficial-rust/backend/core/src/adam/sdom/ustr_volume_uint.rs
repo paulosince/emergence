@@ -1576,6 +1576,7 @@ impl RegistroBrotamentoMaterial{
 }
 #[test]
 fn s490_material_broto_em_consulta_regional(){
+        if std::env::var_os("V21_MALHA_SNAPSHOT_LEITURA").is_none(){return;}
     use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
     use super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata};
     use ConsultaBrotamentoMaterial::*;

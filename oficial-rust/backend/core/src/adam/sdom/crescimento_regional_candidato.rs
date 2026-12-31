@@ -1559,6 +1559,7 @@ mod checkpoint_regional{
     }
     #[test]
     fn s487_checkpoint_regional(){
+        if std::env::var_os("V21_CHECKPOINT_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,upro_tateamento::ResultadoSonda};
         let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();
         let malha=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());

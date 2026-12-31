@@ -288,6 +288,7 @@ impl EstadoUintsCandidato<'_>{
 #[cfg(test)]
 #[test]
 fn s488_checkpoint_uint_regional(){
+        if std::env::var_os("V21_CHECKPOINT_MODO").is_none(){return;}
     use super::parametros::{UINT_DURACAO_CONTRIBUICAO_INICIAL,UINT_REFRATARIEDADE_ABSOLUTA_INICIAL};
     let t=Instante::de_femtossegundos;let max=1<<20;
     let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();

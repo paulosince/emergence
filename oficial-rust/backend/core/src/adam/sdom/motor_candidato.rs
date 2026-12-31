@@ -5997,6 +5997,7 @@ mod checkpoint_gate{
     }
     #[test]
     fn s493_checkpoint_gate(){
+        if std::env::var_os("V21_CHECKPOINT_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::RegraTempo,cpro_estado_candidato::IncidenciaCpro};
         let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
         let c=super::super::ril_configuracao::carregar_fixture();let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();

@@ -523,6 +523,7 @@ impl BuscaConstitutiva{
 #[cfg(test)]
 #[test]
 fn s489_checkpoint_busca(){
+        if std::env::var_os("V21_CHECKPOINT_MODO").is_none(){return;}
     use crate::{Voxel,adam::pcrt::grupos_locais::{OrigemPcrt,RegistroPcrtLocal,BordaJanelaFonte}};
     let fixture=crate::adam::sdom::ril_configuracao::carregar_fixture();let c=fixture.raizes();let t=Instante::de_femtossegundos;
     let max=1<<20;let pasta=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&pasta).unwrap();
