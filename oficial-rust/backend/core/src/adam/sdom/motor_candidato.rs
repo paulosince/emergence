@@ -5333,7 +5333,21 @@ mod tests{
                                         assert!(motor.consultar_primeira_camada_broto(raiz,t.somar(crate::Duracao::de_femtossegundos(1)).unwrap()).is_none());
                                         assert_eq!(motor.uints.quantidade(),0);println!("S497 prefixo material verificado na agenda");
                                         if std::env::var_os("V21_AUDITAR_PROCURA_SEGUINTE").is_some(){motor.auditar_proxima_procura_durante_broto().expect("S500 próxima janela");}
-                                        if std::env::var_os("V21_RESOLVER_REPETICAO_BROTO").is_some(){let n=motor.janelas_vencidas_sem_resposta.len();let (k,fim)=motor.resolver_repeticao_durante_brotamento().expect("S502 prova da repetição no mesmo broto");assert_eq!(motor.janelas_vencidas_sem_resposta.len(),n+1);assert_eq!(motor.repeticoes_brotamento.get(&k),Some(&0));assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.uints.quantidade(),0);println!("S502 procura repetida preservada sem duplicar constituição");}
+                                        if std::env::var_os("V21_RESOLVER_REPETICAO_BROTO").is_some(){let n=motor.janelas_vencidas_sem_resposta.len();let (k,fim)=motor.resolver_repeticao_durante_brotamento().expect("S502 prova da repetição no mesmo broto");assert_eq!(motor.janelas_vencidas_sem_resposta.len(),n+1);assert_eq!(motor.repeticoes_brotamento.get(&k),Some(&0));assert_eq!(motor.janelas_vencidas_sem_resposta.get(&k),Some(&fim));assert_eq!(motor.uints.quantidade(),0);println!("S502 procura repetida preservada sem duplicar constituição");
+                                            if std::env::var_os("V21_AVANCAR_REPETICOES").is_some(){
+                                                let mut repetidas=1usize;let mut prefixos=0usize;
+                                                // Limite de controle, não prazo físico. Cada iteração
+                                                // precisa cumprir uma janela/efeito da agenda, não
+                                                // projetar a formação inteira por conveniência.
+                                                for _ in 0..32{
+                                                    if motor.avancar_brotamento_sem_interacao().is_none(){break;}prefixos+=1;
+                                                    if motor.resolver_repeticao_durante_brotamento().is_none(){break;}repetidas+=1;
+                                                }
+                                                let (u,s,g,estritas)=motor.auditar_proxima_procura_durante_broto().expect("S506 próxima janela ainda preservada");
+                                                println!("S506 avanço da constituição: camadas={}, repetidas={}, prefixos={}, próxima demanda ustr={} sinal={:?} grupos={} estritas={} zero Uint",motor.brotamento_camada+1,repetidas,prefixos,u,s,g,estritas);
+                                                assert!(motor.brotamento_camada+1>15);assert_eq!(motor.uints.quantidade(),0);assert_eq!(motor.repeticoes_brotamento.len(),repetidas);
+                                            }
+                                        }
                                     }
                                     return;
                                 }
