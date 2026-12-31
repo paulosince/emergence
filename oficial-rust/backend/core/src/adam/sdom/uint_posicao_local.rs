@@ -96,6 +96,22 @@ pub fn pesquisar_ril_misto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regi
         |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,uints)))
 }
 
+
+/// S421: se a distância dos centros é <= r_ustr+r_uint-2pm,
+/// há um voxel compartilhado: escolha racional no segmento
+/// entre centros na proporção (r_ustr−1):(r_uint−1);
+/// distâncias aos centros <= raios−1; arredondamento a um
+/// centro de voxel inteiro desloca no máximo sqrt(3)/2<1pm.
+/// Logo as duas esferas discretas têm interseção. Não usar
+/// a tangência contínua como prova nem supor a recíproca.
+/// A cota vale para TODA caixa se todos os seus vértices
+/// estiverem dentro do raio inferior de conflito.
+#[cfg(feature="certificacao-numerica")]
+fn soma_ustr_impossibilita_caixa(ustr:Voxel,c:Caixa,r_ustr:u64,r_uint:u64)->bool{
+    let Some(r)=r_ustr.checked_add(r_uint).and_then(|v|v.checked_sub(2)) else{return false;};
+    if r_ustr<1||r_uint<1{return false;}
+    exclui_por_voxel(xyz(c.min()),xyz(c.max()),ustr,r)
+}
 /// S417: consulta exclusivamente material na célula da demanda
 /// cujo relógio dependente venceu. O instante inferior é só ponto
 /// de LEITURA de matéria, autorizado pela prova de estabilidade de
@@ -123,11 +139,48 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     // guardas adicionais do motor antes de entrar nesta função.
     if !reg.material_estavel_em_caixa(corpos,li.minimo,li.maximo)
         .map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Crescimento(e)))?{return Ok(None);}
-    pesquisar_ril_misto(m,reg,&[],lado,mediadora,campo,celula,li.minimo,limite,max_caixas_material).map(Some)
+    let origem=m.snapshot().centro(mediadora).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let r=(UINT_DIAMETRO_PM/2) as u64;
+    let ru=(super::parametros::USTR_DIAMETRO_PM/2) as u64;
+    // O soma real da mediadora ocupa sua esfera pela regra
+    // classificar_soma; mesmo que seu voxel tenha outro dono,
+    // matéria compartilhada continua impedindo a nova Uint.
+    println!("S421 domínio real {:?}, origem {:?}, cota de colisão garantida {}pm",c,origem,ru+r-2);
+    buscar(origem,c,r,limite,
+        |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
+        |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
+        |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,&[]))).map(Some)
 }
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s421_cota_discreta_de_colisao_verificada_por_voxels(){
+        let o=Voxel::novo(0,0,0);let mut n=0;
+        for a in 1..=4u64{for b in 1..=4u64{
+            let r=(a+b-2) as i64;
+            for x in -r..=r{for y in -r..=r{for z in -r..=r{
+                let p=Voxel::novo(x,y,z);
+                if !soma_ustr_impossibilita_caixa(o,Caixa::ponto(p),a,b){continue;}
+                // Testemunho discreto independente: varrer a esfera
+                // menor. Não usa a fórmula geométrica testada.
+                let mut w=false;
+                let ai=a as i64;
+                'prova:for qx in -ai..=ai{for qy in -ai..=ai{for qz in -ai..=ai{
+                    let q=Voxel::novo(qx,qy,qz);
+                    if dist2(o,q).unwrap()<=u128::from(a).pow(2)&&dist2(p,q).unwrap()<=u128::from(b).pow(2){w=true;break 'prova;}
+                }}}
+                assert!(w);n+=1;
+            }}}
+        }}
+        let r=11_499_998i64;
+        assert!(soma_ustr_impossibilita_caixa(o,Caixa::ponto(Voxel::novo(r,0,0)),4_000_000,7_500_000));
+        assert!(!soma_ustr_impossibilita_caixa(o,Caixa::ponto(Voxel::novo(r+1,0,0)),4_000_000,7_500_000));
+        let b=Caixa::nova(Voxel::novo(-1,-1,-1),Voxel::novo(1,1,1)).unwrap();
+        assert!(soma_ustr_impossibilita_caixa(o,b,3,3));
+        println!("S421 {n} centros com interseção garantida cotejados por busca de voxel independente; cota 2pm segura, não regra de contato");
+    }
     #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s417_dominio_material_inclui_todo_corpo_um_pm(){
