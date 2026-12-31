@@ -1525,6 +1525,144 @@ impl<'a> MotorCandidato<'a>{
         if primeiros.is_empty(){return None;}
         Some((primeiros,avaliadas,autorizadas))
     }
+    /// S414: terceiro prefixo de TRILHOS até a primeira
+    /// janela de resposta prospectivamente provada. Nenhum
+    /// gate desconhecido é escolhido, nenhum terminal
+    /// verdadeiro novo é abreviado: ficam na agenda mesmo
+    /// quando precedem o corte. Os já fisicamente consumidos
+    /// são aferidos pelo inventário de pedidos/pacotes.
+    /// A ausência de constituição antes do corte decorre do
+    /// mínimo físico de TODAS as possíveis janelas (S412),
+    /// não de ausência global consultada pela Ustr.
+    #[cfg(feature="certificacao-numerica")]
+    fn materializar_prefixo_janela_gate(&mut self)->Option<(usize,usize,usize,usize,usize)>{
+        use crate::adam::pcrt::{intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada},dispersao::DISPONIBILIDADE};
+        use crate::espaco::influencia::Caixa;
+        let (primeiros,_,_)=self.planejar_primeira_janela_estatica()?;
+        let plano=self.plano_coorte_estatica.as_ref()?;
+        let corte=primeiros.first()?.1.fim_resposta;
+        if self.instante()!=plano.instante||self.bloqueado||self.uints.quantidade()!=0||
+            !self.janelas_vencidas_sem_resposta.is_empty()||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.registros_estacao.is_empty(){return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let p=self.ustrs.plano_regional()?;
+        let g=self.gate_ril.as_ref()?;
+        let li=o.limites(corte).ok()?;
+        if self.ultimo_intervalar.is_none_or(|t|t>=li.minimo)||li.maximo>=plano.horizonte||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo)){return None;}
+        let mut vistos=BTreeMap::new();let mut registros:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
+        let(mut limite,mut ultimos)=(Instante::ZERO,vec![]);
+        for (&s,&(base,r)) in &plano.entradas{
+            if !matches!(s,Sinal::Ida(_)){return None;}
+            let dados=self.sinais.dados(s)?;
+            for (&u,&d) in &plano.mapas[&r]{
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{continue;}
+                let chegou=o.limites(tempo).ok()?;
+                if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
+                let centro=p.material().snapshot().centro(u)?;
+                let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
+                if chegou.maximo>limite{limite=chegou.maximo;ultimos.clear();}
+                if chegou.maximo==limite{ultimos.push(tempo);}
+            }
+        }
+        let mut decisoes=BTreeMap::new();
+        let mut janelas=BTreeMap::new();let mut cache=self.cache_geometria_resposta.clone();
+        for (&u,rs) in &registros{
+            if !plano.alvos_ril.contains(&u){
+                for m in rs{decisoes.insert((u,m.sinal),false);}
+                continue;
+            }
+            let centro=p.material().snapshot().centro(u)?;
+            // Todas as marcas que poderiam preceder cada
+            // observação, inclusive as ainda não publicadas.
+            let mut ms=vec![];
+            for (&s,&(base,r)) in &plano.entradas{
+                let Some(&d)=plano.mapas[&r].get(&u)else{continue;};
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(tempo).ok()?;
+                if chegou.minimo>li.maximo{continue;}
+                let dados=self.sinais.dados(s)?;
+                ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+            }
+            for m in rs{
+                let sim=match g.autoriza_grupo_intervalar(centro,&ms,m.tempo,m.marca.id,o).ok()?{
+                    Ok(ids)=>ids.contains(&m.marca.id),
+                    Err(bs)=>{println!("S414 gate do prefixo ainda incerto: {u} {:?}, bases={bs:?}",m.sinal);return None;}
+                };
+                decisoes.insert((u,m.sinal),sim);
+                if !sim{continue;}
+                let(n,d,volta)=if let Some(&v)=cache.get(&u){v}else{let v=self.duracao_resposta_mediadora(u,30_000_000_000_000_000)?;cache.insert(u,v);v};
+                let fim_ida=m.tempo.somar(d).ok()?;let fim_resposta=fim_ida.somar(volta).ok()?;
+                let limites=o.limites(fim_resposta).ok()?;
+                match o.ordem_tempos(fim_resposta,corte).ok()?{
+                    OrdemProvada::Depois=>{},
+                    OrdemProvada::MesmoQuantum=>if !primeiros.iter().any(|(k,v)|*k==(u,m.sinal)&&v.fim_resposta==fim_resposta){return None;},
+                    _=>return None,
+                }
+                if limites.maximo>=m.marca.fonte.somar(super::parametros::VIDA_MARCA)?{return None;}
+                janelas.insert((u,m.sinal),CotaRespostaPartida{captadoras:n,fim_ida,retorno:volta,fim_resposta,limites});
+            }
+        }
+        for (&u,ms) in &self.registros_intervalares_estacao{for m in ms{
+            let n=registros.get(&u)?.iter().find(|x|x.sinal==m.sinal)?;
+            if m.tempo!=n.tempo||m.centro!=n.centro||(m.marca.id,m.marca.fonte,m.marca.magnitude)!=(n.marca.id,n.marca.fonte,n.marca.magnitude)||
+                n.marca.chegou.minimo<m.marca.chegou.minimo||n.marca.chegou.maximo>m.marca.chegou.maximo{return None;}
+        }}
+        for (&k,&v) in &g.decisoes{if decisoes.get(&k)!=Some(&v){return None;}}
+        for (&k,v) in &self.janelas_resposta_gate{
+            let n=janelas.get(&k)?;
+            if (n.captadoras,n.fim_ida,n.retorno,n.fim_resposta)!=(v.captadoras,v.fim_ida,v.retorno,v.fim_resposta)||
+                n.limites.minimo<v.limites.minimo||n.limites.maximo>v.limites.maximo{return None;}
+        }
+        for (k,v) in &primeiros{if janelas.get(k)?.fim_resposta!=v.fim_resposta{return None;}}
+        // Todos os pedidos consumidos identificados pelo
+        // consumidor físico, não pela projeção de Dijkstra.
+        let mut consumidos=BTreeMap::new();
+        for q in &self.terminais_ustr_sem_exposicao{
+            if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}
+        }
+        for e in self.emissoes_ustr_ativas_sem_candidato.iter().chain(&self.emissoes_ustr_expiradas_sem_receptor){
+            let q=e.pedido;
+            if e.dados!=self.sinais.dados(q.sinal)?||e.fim_disponibilidade!=q.tempo.somar(DISPONIBILIDADE).ok()?||
+                consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}
+        }
+        // Expirações de pacotes JÁ emitidos, somente se
+        // fisicamente anteriores ao corte e sem possibilidade
+        // de receptor antes da primeira janela; preservar
+        // o próprio tempo de fim e revalidar crivo local.
+        let mut expirar=vec![];
+        for (i,e) in self.emissoes_ustr_ativas_sem_candidato.iter().enumerate(){
+            if o.ordem_tempos(e.fim_disponibilidade,corte).ok()?!=OrdemProvada::Antes{continue;}
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).ok()?;
+            let (a,b)=disco.caixa_faces_exteriores().ok()?;
+            let cx=Caixa::nova(a,b).ok()?;
+            if !self.uints.somas_possiveis_na_caixa(cx,RAIO_OPERACIONAL_PM,li.maximo).ok()?.is_empty(){return None;}
+            let l=o.limites(e.fim_disponibilidade).ok()?;
+            if l.maximo>li.maximo{return None;}
+            if l.maximo>limite{limite=l.maximo;ultimos.clear();}
+            if l.maximo==limite{ultimos.push(e.fim_disponibilidade);}
+            expirar.push(i);
+        }
+        let n=vistos.len();let sim=janelas.len();let consumidos_n=consumidos.len();let exp_n=expirar.len();
+        let (onda,inibidos,_,preservados)=match o.preparar_prefixo_com_gate_retendo(p,&plano.entradas,vistos,corte,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()){
+            Ok(v)=>v,Err(e)=>{println!("S414 reconstrução com retenção recusada: {e:?}");return None;}
+        };
+        if let Some(t)=self.ultimo_intervalar{if t>limite{limite=t;ultimos=self.ultimo_lote_intervalar.clone();}}
+        self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;
+        self.gate_ril.as_mut()?.decisoes=decisoes;
+        self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
+        self.ultimo_intervalar=Some(limite);self.ultimo_lote_intervalar=ultimos;
+        for i in expirar.into_iter().rev(){
+            let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);
+            self.emissoes_ustr_expiradas_sem_receptor.push(e);
+        }
+        println!("S414 TERCEIRO PREFIXO REAL DE TRILHOS MATERIALIZADO: visitas={n}, janelas={sim}, inibidos={inibidos}, pendentes preservados={preservados}, terminais já consumidos={consumidos_n}, expirações físicas={exp_n}, corte={corte:?}; nenhum novo terminal emitido nem janela vencida");
+        Some((n,sim,preservados,consumidos_n,exp_n))
+    }
     /// Consultar um terminal inibido abreviado, sem reconstruir
     /// toda a fila. Cada visita já registra relógio e identidade.
     #[cfg(feature="certificacao-numerica")]
@@ -4545,6 +4683,17 @@ mod tests{
                         println!("S406 primeira convergência observada: grupo={} magnitude={}, participantes de relações={} magnitude={}, com predecessoras={} magnitude={:?}, predecessoras externas={:?}; nenhuma escolha de referência",v.grupo.len(),v.magnitude_grupo,v.relacoes.len(),v.magnitude_relacoes,v.relacoes_e_predecessoras.len(),v.magnitude_relacoes_e_predecessoras,v.predecessoras_fora_do_grupo);
                     }
                 }else{println!("S404 cota física de resposta ainda não provada para algum local; não escolher prazo");}
+            }
+            if std::env::var_os("V21_PREFIXO_JANELA_GATE").is_some()&&motor.corte_prefixo_terminal.is_some(){
+                let t=motor.instante();
+                let antes=motor.registros_intervalares_estacao.values().map(|v|v.len()).sum::<usize>();
+                if let Some((n,sim,_,_,_))=motor.materializar_prefixo_janela_gate(){
+                    assert_eq!(motor.instante(),t);assert_eq!(motor.uints.quantidade(),0);
+                    assert!(n>antes&&sim>0&&motor.janelas_vencidas_sem_resposta.is_empty());
+                    let xs=motor.limites_ida_partidas_gate().expect("S414 nenhum pedido autorizado perdido");
+                    assert_eq!(xs.len(),sim);
+                    println!("S414 inventário após transação: {} partidas, {} filhos, {} idas resolvidas",xs.len(),xs.values().map(|v|v.estados.len()).sum::<usize>(),xs.values().filter(|v|v.ida_resolvida).count());
+                }else{println!("S414 terceiro prefixo não publicado, prova insuficiente");}
             }
             if std::env::var_os("V21_PLANEJAR_JANELA_ESTATICA").is_some()&&motor.corte_prefixo_terminal.is_some(){
                 if let Some((js,n,a))=motor.planejar_primeira_janela_estatica(){
