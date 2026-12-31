@@ -13,6 +13,18 @@ pub fn volume_uint_local(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,p:Voxel)->R
     let mapa=MapaFormasCandidato::novo(formas,USTR_CREATION_RADIUS_PM,1024).map_err(ErroVolumeMalha::Mapa)?;
     consultar_volume_uint(&mapa,p).map_err(ErroVolumeMalha::Volume)
 }
+
+/// S428: mantém a resposta já decidida de S173/S120, e só
+/// refina Indeterminado por voxel. Não troca índice, geometria
+/// nem classificação; falha/orçamento mantém a pendência.
+pub(crate) fn volume_uint_local_refinado(m:&impl FonteMaterialUstr,lado:UtrdAuditiva,p:Voxel,max:u64)->Result<VolumeCandidato,ErroVolumeMalha>{
+    let formas=m.formas_relevantes(lado,p,UINT_DIAMETRO_PM/2).map_err(ErroVolumeMalha::Fonte)?;
+    let mapa=MapaFormasCandidato::novo(formas,USTR_CREATION_RADIUS_PM,1024).map_err(ErroVolumeMalha::Mapa)?;
+    let original=consultar_volume_uint(&mapa,p).map_err(ErroVolumeMalha::Volume)?;
+    if max==0||!matches!(original,VolumeCandidato::Indeterminado{..}){return Ok(original);}
+    super::ustr_volume_uint::consultar_volume_uint_refinado(&mapa,p,max).map_err(ErroVolumeMalha::Volume)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -57,4 +69,31 @@ mod tests{
         println!("S173 consultas={} livres_quanto_ustr={} colisoes_certificadas={} indeterminadas={} fronteira_pendente={} (não criar Uint)",verificados,livres,colisao,indeterminados,pendente);
         if let Ok(path)=std::env::var("V21_UINT_VOLUME_TRACE"){std::fs::write(path,trace).unwrap();}
     }
+
+    #[test]
+    fn s428_refino_local_preserva_respostas_decididas(){
+        use super::super::ustr_morfologia::{FormaUstr,Prolongamento,Extremidade};
+        struct Fonte(FormaUstr);
+        impl FonteMaterialUstr for Fonte{
+            fn formas_relevantes(&self,_:UtrdAuditiva,_:Voxel,_:i64)->Result<Vec<(u64,FormaUstr)>,ErroFonteMaterial>{
+                Ok(vec![(7,self.0.clone())])
+            }
+        }
+        let o=Voxel::novo(0,0,0);
+        let mut e=vec![[21_000_000,0,0],[-21_000_000,0,0],[0,21_000_000,0],[0,-21_000_000,0],[0,0,21_000_000],[0,0,-21_000_000]];
+        for x in [-10_500_000,10_500_000]{for y in [-10_500_000,10_500_000]{for z in [-10_500_000,10_500_000]{e.push([x,y,z]);}}}
+        let m=Fonte(FormaUstr::nova(o,e.into_iter().enumerate().map(|(i,v)|Prolongamento{id:i as u8,extremidade:Extremidade::Livre{ponta:Voxel::novo(v[0],v[1],v[2])}}).collect()).unwrap());
+        let lado=UtrdAuditiva::Esquerda;
+        for p in [o,Voxel::novo(20_000_000,0,0),Voxel::novo(100_000_000,0,0)]{
+            let old=volume_uint_local(&m,lado,p).unwrap();
+            assert!(!matches!(old,VolumeCandidato::Indeterminado{..}));
+            assert_eq!(volume_uint_local_refinado(&m,lado,p,512).unwrap(),old);
+        }
+        let p=Voxel::novo(28_600_000,0,0);let old=volume_uint_local(&m,lado,p).unwrap();
+        assert!(matches!(old,VolumeCandidato::Indeterminado{..}));
+        assert_eq!(volume_uint_local_refinado(&m,lado,p,0).unwrap(),old);
+        assert_eq!(volume_uint_local_refinado(&m,lado,p,512).unwrap(),VolumeCandidato::LivreQuantoAsUstrsCandidatas);
+        println!("S428 3 respostas previamente decididas idênticas; refino de pendência pela forma real, orçamento zero não decide");
+    }
+
 }

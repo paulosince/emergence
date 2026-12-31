@@ -82,7 +82,7 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
     // com a Carta e com o mapa material, nunca "amostragem livre".
     for &q in sondas{
         let a=xyz(q);if (0..3).any(|i|a[i]<l[i]||a[i]>h[i])||!dentro(q)?{continue;}
-        let d=dist2(origem,q)?;if d<piso||melhor.is_some_and(|m|d>m){continue;}
+        let d=dist2(origem,q)?;if d<piso||melhor.is_some_and(|m|d>m)||!pode(Caixa::ponto(q))?{continue;}
         if let AvaliacaoCentro::Livre{owner}=material(q)?{
             if melhor.is_none_or(|x|d<x){melhor=Some(d);mais.clear();}
             mais.push(CentroLivre{centro:q,owner,distancia2_pm:d});
@@ -132,10 +132,10 @@ where F:FnMut(Caixa)->Result<bool,ErroPesquisaVolume>,G:FnMut(Voxel)->Result<boo
 #[cfg(feature="certificacao-numerica")]
 fn sondas_radiais(origem:Voxel,c:Caixa,minimo:u64)->Result<Vec<Voxel>,ErroPesquisaVolume>{
     let mut out=Vec::<Voxel>::new();
-    for x in -2i64..=2{for y in -2i64..=2{for z in -2i64..=2{
+    for x in -3i64..=3{for y in -3i64..=3{for z in -3i64..=3{
         if [x,y,z]==[0;3]{continue;}
         let n=(x*x+y*y+z*z) as u128;
-        for adicional in [0u64,1_000_000,3_000_000,6_000_000]{
+        for adicional in (0u64..=12).map(|n|n*250_000).chain([6_000_000]){
             let alvo=minimo.checked_add(adicional).ok_or(ErroPesquisaVolume::Capacidade)?;
             let(mut a,mut b)=(0u64,alvo);
             let alvo2=u128::from(alvo).pow(2);
@@ -354,10 +354,28 @@ pub(super) fn pesquisar_ril_misto_intervalar(
     let segmentos=segmentos_internos(&forma)?;
     println!("S427 {} segmentos internos com cubos de extremos certificados; margens {:?}pm",segmentos.len(),segmentos.iter().map(|s|s.margem).min().zip(segmentos.iter().map(|s|s.margem).max()));
     println!("S423 domínio real {:?}, origem {:?}, piso de distância² {piso}, {} sondas não decisórias",c,origem,sondas.len());
-    buscar_por_cota(origem,c,r,limite,piso,&sondas,
+    let(mut refinadas,mut livres_refinadas)=(0u64,0u64);
+    let result=buscar_por_cota(origem,c,r,limite,piso,&sondas,
         |b|{if soma_ustr_impossibilita_caixa(origem,b,ru,r)||caixa_impedida_segmentos(b,&segmentos,r){Ok(false)}else{campo.caixa_pode_ter_celula(celula,b).map_err(ErroPesquisaVolume::Carta)}},
         |p|Ok(campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?==Some(celula)),
-        |p|Ok(avaliar(super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?,p,&[]))).map(Some)
+        |p|{
+            let mut q=super::uint_volume_regional::consultar_misto(m,reg,lado,p,li.minimo,max_caixas_material).map_err(ErroPesquisaVolume::Volume)?;
+            // S428: refinar apenas sondas (testemunho superior),
+            // e só se o resto do crivo material está resolvido.
+            // Todas as caixas potencialmente melhores/empatadas
+            // continuam na busca; pendências não viram ausência.
+            if matches!(q.ustr,VolumeCandidato::Indeterminado{..})
+                &&matches!(q.upro,VolumeUpro::LivreQuantoUpros)&&matches!(q.owner,OwnerCentro::Unico{..})
+                &&sondas.binary_search_by_key(&xyz(p),|q|xyz(*q)).is_ok(){
+                refinadas+=1;
+                q.ustr=super::malha_volume_ril::volume_uint_local_refinado(m,lado,p,max_caixas_material.min(512))
+                    .map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?;
+                livres_refinadas+=u64::from(q.ustr==VolumeCandidato::LivreQuantoAsUstrsCandidatas);
+            }
+            Ok(avaliar(q,p,&[]))
+        })?;
+    println!("S428 sondas refinadas={refinadas} livres comprovadas={livres_refinadas}; nenhum testemunho escolhe posição");
+    Ok(Some(result))
 }
 #[cfg(test)]
 mod tests{
