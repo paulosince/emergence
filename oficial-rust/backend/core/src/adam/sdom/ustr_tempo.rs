@@ -123,9 +123,72 @@ impl ProgressoMaterialIntervalar{
     }
 }
 
+/// S444: cota local candidata do fator métrico de um trilho
+/// Bézier com o MESMO parâmetro material s nas duas formas.
+/// A hipótese de movimento neste instrumento é interpolação
+/// linear dos controles durante o bloco, com extremos fixos.
+/// B'(s) pertence ao fecho convexo das três diferenças de
+/// controles multiplicadas por 3; durante a interpolação,
+/// o fecho das seis diferenças cobre todos os tempos.
+/// Caixa de diferenças fornece limite inferior e superior de
+/// norma. Limite inferior zero => não certifica, subdividir;
+/// não força alongamento nem assume elasticidade uniforme.
+#[cfg(feature="certificacao-numerica")]
+pub(crate) fn metrica_bezier_intervalar(a:[crate::Voxel;4],b:[crate::Voxel;4])
+    ->Result<Option<(u128,u128)>,ErroAtraso>{
+    if a[0]!=b[0]||a[3]!=b[3]{return Err(ErroAtraso::Capacidade);}
+    let mut lo=[i128::MAX;3];let mut hi=[i128::MIN;3];
+    for forma in [a,b]{
+        let p=forma.map(|v|[i128::from(v.x),i128::from(v.y),i128::from(v.z)]);
+        for i in 0..3{for k in 0..3{
+            let d=3*(p[i+1][k]-p[i][k]);
+            lo[k]=lo[k].min(d);hi[k]=hi[k].max(d);
+        }}
+    }
+    let(mut qlo,mut qhi)=(0u128,0u128);
+    for k in 0..3{
+        let l=if lo[k]<=0&&hi[k]>=0{0}else{lo[k].unsigned_abs().min(hi[k].unsigned_abs())};
+        let h=lo[k].unsigned_abs().max(hi[k].unsigned_abs());
+        qlo=qlo.checked_add(l.checked_mul(l).ok_or(ErroAtraso::Capacidade)?).ok_or(ErroAtraso::Capacidade)?;
+        qhi=qhi.checked_add(h.checked_mul(h).ok_or(ErroAtraso::Capacidade)?).ok_or(ErroAtraso::Capacidade)?;
+    }
+    let(l,_)=crate::medidas::raiz_limites_escalada(qlo,0).ok_or(ErroAtraso::Capacidade)?;
+    let(_,h)=crate::medidas::raiz_limites_escalada(qhi,0).ok_or(ErroAtraso::Capacidade)?;
+    Ok((l>0).then_some((l,h)))
+}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s444_metrica_local_da_curva_nao_e_comprimento_final(){
+        use crate::Voxel;
+        let a=[Voxel::novo(0,0,0),Voxel::novo(10,0,0),Voxel::novo(20,0,0),Voxel::novo(30,0,0)];
+        let b=[a[0],Voxel::novo(10,5,0),Voxel::novo(20,-4,3),a[3]];
+        assert_eq!(metrica_bezier_intervalar(a,a).unwrap(),Some((30,30)));
+        let (l,h)=metrica_bezier_intervalar(a,b).unwrap().unwrap();
+        assert_eq!(l,30);assert!(h>30);
+        // Cotejo racional independente: interpolar controles
+        // no tempo t e avaliar derivada Bernstein em s.
+        let v=|p:Voxel|[p.x as i128,p.y as i128,p.z as i128];
+        let (a0,b0)=(a.map(v),b.map(v));let mut n=0;
+        for ti in 0..=16i128{for si in 0..=32i128{
+            let p=std::array::from_fn::<_,4,_>(|i|std::array::from_fn::<_,3,_>(|k|(16-ti)*a0[i][k]+ti*b0[i][k]));
+            let j=32-si;let w=[j*j,2*j*si,si*si];
+            let d=std::array::from_fn::<_,3,_>(|k|3*(0..3).map(|i|w[i]*(p[i+1][k]-p[i][k])).sum::<i128>());
+            let q=d.iter().map(|v|v.unsigned_abs().pow(2)).sum::<u128>();
+            let den=(16u128*32*32).pow(2);
+            assert!(l*l*den<=q&&q<=h*h*den);n+=1;
+        }}
+        // Se a curva faz retorno e a caixa de derivadas
+        // inclui zero, não presumir uma métrica positiva.
+        let amb=[a[0],Voxel::novo(40,0,0),Voxel::novo(-10,0,0),a[3]];
+        assert_eq!(metrica_bezier_intervalar(a,amb).unwrap(),None);
+        let mut sem_ent= a;sem_ent[3]=Voxel::novo(31,0,0);
+        assert_eq!(metrica_bezier_intervalar(a,sem_ent),Err(ErroAtraso::Capacidade));
+        println!("S444 {n} cotejos métricos racionais, trilho estacionário exato e singularidade pendente; nenhuma deformação executada");
+    }
+
     #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s443_frente_material_preserva_progresso_ao_deformar(){
