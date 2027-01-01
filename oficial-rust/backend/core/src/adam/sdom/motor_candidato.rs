@@ -3783,6 +3783,76 @@ impl<'a> MotorCandidato<'a>{
         Some(fins)
     }
 
+    /// S650: primeiro deslocamento de uma semente realmente
+    /// formada. Consumidor conservador: sem outra fronteira
+    /// material/sinal anterior ou simultânea, e sem visitas
+    /// prospectivas que ainda precisem ser publicadas. Não
+    /// transforma a sonda de destino em ocupação do destino.
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_primeiro_desprendimento(&mut self,id:u64,max:u64,max_checkpoint:usize,max_n:u64)
+        ->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        use crate::adam::{pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante},transducao::transdutor_candidato::UtrdAuditiva};
+        use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,
+            uint_volume_regional::varredura_primeiro_passo_broto};
+        if self.brotos_desprendidos.quantidade()!=0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+            self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+        let b=self.brotos_em_curso.get(id)?;let k=self.brotos_em_curso.camada(id)?;
+        if k.checked_add(1)?!=b.quantidade_camadas(){return None;}
+        let fim=b.fim_formacao()?;let o=self.onda_intervalar.as_ref()?;
+        if !self.ultimo_lote_intervalar.contains(&fim){return None;}
+        let plano=self.plano_coorte_estatica.as_ref()?;let reg=&self.regional.as_ref()?.1;
+        if self.instante()!=plano.instante||!reg.pendentes().is_empty(){return None;}
+        let malha=self.ustrs.malha_regional()?;let g=self.gate_ril.as_ref()?;let (_,demanda)=self.demandas_brotos_ativos.get(&id)?;
+        let mut campos=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).filter(|(_,c)|c.localizar(b.mae_centro()).ok()==Some(Some(demanda.celula)));
+        let (lado,campo)=campos.next()?;if campos.next().is_some(){return None;}
+        let q=b.centro();let c=b.mae_centro();let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).ok()?;
+        let outras=self.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        let origem=o.limites(fim).ok()?;
+        let radial=super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,demanda.celula,origem.minimo,20_000_000,1_000_000,max).ok()?;
+        let Some((destino,passos,true))=radial.0 else{return None;};
+        let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
+        if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
+        let t=mig.tempo_passo(1)?;let li=o.limites(t).ok()?;
+        if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
+            reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
+        for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        let mut externas=Vec::new();
+        for (ch,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(ch){
+            if o.ordem_tempos(t,j.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
+            externas.push(j.fim_resposta);
+        }}
+        // O prefixo confirmando visitas deve cobrir exatamente o
+        // estrito anterior à saída. A primeira omitida tem de
+        // ser posterior. Se não, passar primeiro pelo consumidor da onda.
+        let mut total=0usize;
+        for (&s,&(base,raiz)) in &plano.entradas{
+            let n=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
+            total=total.checked_add(n)?;
+            for &(d,u) in &plano.ordenado.get(&raiz)?[..n]{
+                let esperado=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if o.tempo_visita_confirmada(s,u)!=Some(esperado){return None;}
+            }
+        }
+        if total!=o.chaves_visitas_confirmadas().len(){return None;}
+        let ps=self.brotos_em_curso.propor_prefixos_desprendimento(id,o.relogios_para_prova(),t)?;
+        for (j,r,k) in self.brotos_em_curso.iter(){
+            let old=o.limites(r.camada(k)?).ok()?.minimo;
+            if !reg.material_estavel_em_caixa(r.envolvente()?,old,li.maximo).ok()?{return None;}
+            if j==id&&self.trilhos_maternos_preservados(r,max)!=Some(true){return None;}
+        }
+        let d=mig.centro_no_passo(1)?;let raio=b.raio_semente();
+        let intervalo=IntervaloInstante::novo(origem.minimo,li.maximo).ok()?;
+        if !varredura_primeiro_passo_broto(malha,reg,b,d,&outras,intervalo,max).ok()??.0{return None;}
+        // Só agora a mudança de inventário torna-se efetiva.
+        self.brotos_desprendidos.desprender_com_prefixos(&mut self.brotos_em_curso,id,mig,
+            o.relogios_para_prova(),t,max,max_checkpoint,max_n,&externas,|x|x==ps.as_slice(),|a,z,r|a==q&&z==d&&r==raio)?;
+        self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![t];
+        println!("S650 primeiro deslocamento efetivo id={id}, tempo={t:?}, destino radial candidato={:?}; ainda não é Uint madura",destino.centro);
+        Some(t)
+    }
+
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
@@ -12642,6 +12712,9 @@ pub(crate) mod checkpoint_motor_composto{
         let max=64usize<<20;let max_n=100_000;let cfg=[0x67;32];
         assert!(m.inventario_brotos_coerente());assert_eq!(m.brotos_desprendidos.quantidade(),0);
         let legado=m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap();
+        assert!(m.publicar_primeiro_desprendimento(0,300000,max,max_n).is_none());
+        assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
+        println!("S650 recusa sem broto formado preserva motor integral; consumidor candidato, ainda sem saída real");
         let novo=m.checkpoint_motor_codec(cfg,max,max_n,15).unwrap();
         assert_eq!(novo.len(),legado.len()+1);
         let r=MotorCandidato::restaurar_motor(&novo,cfg,criar(),&c,&esc,None,None,max,max_n,120000).unwrap();
