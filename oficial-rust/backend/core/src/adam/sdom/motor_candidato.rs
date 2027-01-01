@@ -7997,6 +7997,71 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s632_sonda_janela_apos_trecho(){
+        if std::env::var_os("V21_S632_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("s630-incremental.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use crate::adam::pcrt::{grupos_locais::{Localidade,BordaJanelaFonte,IdentidadeMarca},intervalo_causal::{BaseTemporal,TempoDependente,OrdemProvada,certificar_registro_ril_dependente},busca_constitutiva::InsumosProcuraDependente};
+        let o=m.onda_intervalar.as_ref().unwrap();let g=m.gate_ril.as_ref().unwrap();let p=m.ustrs.plano_regional().unwrap();let plano=m.plano_coorte_estatica.as_ref().unwrap();
+        let q=TempoDependente{base:BaseTemporal(11),atraso:crate::Duracao::de_femtossegundos(22940803998406372)};
+        let js=m.janelas_resposta_gate.iter().filter(|(k,_)|!m.janelas_vencidas_sem_resposta.contains_key(k)).collect::<Vec<_>>();
+        let (k,w)=js.iter().copied().min_by_key(|(_,w)|o.limites(w.fim_resposta).unwrap().maximo).unwrap();
+        let fim=w.fim_resposta;assert!(m.emissoes_ustr_ativas_sem_candidato.is_empty());println!("S632 ida resolvida={:?}, sem retorno anterior={}",m.limites_ida_partidas_gate().and_then(|x|x.get(k).map(|v|v.ida_resolvida)),!o.voltas_podem_preceder(fim).unwrap());let mut iguais=0;let mut inc=0;let mut anteriores=0;
+        for &(_,x) in &js{match o.ordem_tempos(x.fim_resposta,fim).unwrap(){
+            OrdemProvada::MesmoQuantum=>iguais+=1,OrdemProvada::Indeterminada=>inc+=1,OrdemProvada::Antes=>anteriores+=1,OrdemProvada::Depois=>{},
+        }}
+        println!("S632 testemunha janela {k:?}, fim={fim:?}/{:?}, iguais={iguais}, incertas={inc}, anteriores={anteriores}, depois de q={:?}",o.limites(fim).unwrap(),o.ordem_tempos(q,fim).unwrap());
+        let cotas=super::super::ustr_volume_uint::CotasBrotosNoCorte::propor(&m.brotos_em_curso,o.relogios_para_prova(),fim);
+        println!("S632 cotas da janela={cotas:?}");
+        let mut novas=0usize;let mut relevantes=0;
+        for (&s,&(base,r)) in &plano.entradas{
+            let x=plano.quantidade_por_limite(r,base,q,None,o).unwrap();let y=plano.quantidade_por_limite(r,base,fim,None,o).unwrap();assert!(y>=x);novas+=y-x;
+            for &u in &plano.alvos_ril{if let Some(&d)=plano.mapas.get(&r).unwrap().get(&u){
+                let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if !o.visita_confirmada(s,u)&&o.ordem_tempos(t,fim).unwrap()!=OrdemProvada::Depois{relevantes+=1;}
+            }}
+        }
+        println!("S632 novas visitas após q antes janela={novas}, novos alvos até janela={relevantes}");
+        let rs=m.registros_intervalares_estacao.get(&k.0).unwrap();let x=rs.iter().find(|m|m.sinal==k.1).unwrap();
+        let ms=rs.iter().map(|r|(r.marca,r.tempo)).collect::<Vec<_>>();
+        let pares=|r:&std::collections::BTreeSet<(IdentidadeMarca,IdentidadeMarca)>|r.iter().map(|(a,b)|((a.origem,a.ramo),(b.origem,b.ramo))).collect::<std::collections::BTreeSet<_>>();
+        let origens=|r:&InsumosProcuraDependente|r.marcas.iter().map(|(m,_)|(m.id.origem,m.id.ramo)).collect::<std::collections::BTreeSet<_>>();
+        let mut iguais_gr=vec![];let mut distintos=0;let mut ambiguos=0;
+        for campo in &g.campos{
+            if campo.localizar(x.centro).unwrap().is_none(){continue;}
+            let Some(r)=certificar_registro_ril_dependente(Localidade::SomaUstr{id:k.0,voxel:x.centro},&ms,x.tempo,BordaJanelaFonte::AteLimite,campo,&g.escalas,|a,b|o.ordem_tempos(a,b),|t|o.limites_tempos(t)).unwrap()else{ambiguos+=1;continue;};
+            for (i,gr) in r.grupos.iter().enumerate(){
+                if !gr.ids.contains(&x.marca.id)||gr.relacoes.is_empty(){continue;}
+                let d=InsumosProcuraDependente::de_registro(&r,i).unwrap();
+                let rel=d.relacoes.iter().copied().collect::<std::collections::BTreeSet<_>>();
+                let pd=pares(&rel);let od=origens(&d);let mut eq=vec![];let mut amb=false;
+                for (&id,(_,d0)) in &m.demandas_brotos_ativos{
+                    if d.local!=d0.local||d.celula!=d0.celula{continue;}
+                    let r0=d0.relacoes.iter().copied().collect::<std::collections::BTreeSet<_>>();let p0=pares(&r0);
+                    if !rel.is_disjoint(&r0)&&pd==p0&&od==origens(d0){eq.push(id);}else if !rel.is_disjoint(&r0)||pd==p0{amb=true;}
+                }
+                if amb||eq.len()>1{ambiguos+=1;}else if eq.is_empty(){distintos+=1;}else{iguais_gr.push(eq[0]);}
+            }
+        }
+        println!("S632 grupos hipotéticos nesta testemunha: repetidos={iguais_gr:?}, distintos={distintos}, indeterminados={ambiguos}; não encerrou janela, não afirmou ausência de SPI");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        println!("S632 estado integral intacto");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s629_cotas_trecho(){
         if std::env::var_os("V21_S629_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
