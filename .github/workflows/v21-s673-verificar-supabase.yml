@@ -1,0 +1,55 @@
+name: V21 S673 verificar contingência Supabase sem payload
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    if: github.ref == 'refs/heads/auditoria/v21-t25-influencia'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Verificar somente identidade, privilégios e capacidade
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os, psycopg
+          from psycopg.conninfo import conninfo_to_dict
+          url=os.environ.get("EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL","")
+          if not url:
+              raise SystemExit("S673: secret de contingência ausente; nenhuma conexão")
+          try:
+              cfg=conninfo_to_dict(url)
+              host=cfg.get("host","")
+              user=cfg.get("user","")
+              # Sessão pooler, sem endpoint Neon, conta postgres ou service_role.
+              if not (host.endswith(".pooler.supabase.com") and user.startswith("checkpoint_runner.") and cfg.get("dbname")=="postgres" and str(cfg.get("port"))=="5432"):
+                  raise ValueError("destino")
+              with psycopg.connect(url,sslmode="require",connect_timeout=15) as con:
+                  con.read_only=True
+                  with con.cursor() as cur:
+                      cur.execute("SELECT current_user, current_setting('transaction_read_only'), rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls FROM pg_roles WHERE rolname=current_user")
+                      assert cur.fetchone()==("checkpoint_runner","on",True,False,False,False,False,False)
+                      cur.execute("SELECT pg_has_role(current_user,'emergence_checkpoint_rw','MEMBER')")
+                      assert cur.fetchone()==(True,)
+                      for t in ("manifesto","bloco","auditoria"):
+                          name="emergence_checkpoint."+t
+                          cur.execute("SELECT has_table_privilege(current_user,%s,'SELECT'),has_table_privilege(current_user,%s,'INSERT'),has_table_privilege(current_user,%s,'UPDATE'),has_table_privilege(current_user,%s,'DELETE'),has_table_privilege(current_user,%s,'TRUNCATE')",(name,)*5)
+                          assert cur.fetchone()==(True,t!="auditoria",False,False,False)
+                      cur.execute("SELECT pg_get_functiondef('emergence_checkpoint.guardar_manifesto()'::regprocedure)")
+                      definition=cur.fetchone()[0]
+                      assert ">268435456" in definition and ">536870912" not in definition
+                      cur.execute("SELECT count(*),coalesce(sum(bytes_comprimidos),0) FROM emergence_checkpoint.manifesto")
+                      count,size=cur.fetchone()
+                      assert 0<=size<=268435456
+                      print("S673 PASS: runner restrito, leitura de metadados somente; manifestos=%d bytes declarados=%d limite=268435456"%(count,size))
+          except Exception:
+              # Não divulgar DSN, host, usuário do pooler, senha ou erro que os contenha.
+              raise SystemExit("S673: conexão ou verificação recusada; nenhum payload lido ou gravado") from None
+          PY
