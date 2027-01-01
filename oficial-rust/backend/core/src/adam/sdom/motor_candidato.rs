@@ -5368,6 +5368,72 @@ mod tests{
     }
 
     #[cfg(feature="certificacao-numerica")]
+    fn s571_hex<const N:usize>(k:&str)->[u8;N]{
+        let v=std::env::var(k).unwrap();assert_eq!(v.len(),2*N);
+        std::array::from_fn(|i|u8::from_str_radix(&v[2*i..2*i+2],16).unwrap())
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s571_retomar_versao_previa(){
+        if std::env::var_os("V21_RESTAURAR_VERSAO_PREVIA").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("agenda.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),512usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap(),d);
+        assert_eq!(m.brotos_em_curso.quantidade(),3);assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),1);
+        let (tipo,corte)=m.prefixo_proxima_fronteira_brotos().expect("S545 prefixo até expiração");assert_eq!(tipo,1);
+        assert_eq!(m.expirar_fronteira_brotos(corte).unwrap(),Some(1));
+        assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),0);assert_eq!(m.uints.quantidade(),0);
+        let x=m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join("retomado.bin"),&x).unwrap();
+        println!("S571 checkpoint de versão anterior reconstituído bytewise, próxima expiração reproduzida");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s571_comparar_continuacao(){
+        if std::env::var_os("V21_COMPARAR_CONTINUACAO_PREVIA").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("retomado.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),512usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap(),d);
+        assert_eq!(m.brotos_em_curso.quantidade(),3);assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),0);
+        let mut cont=[0usize;2];
+        for _ in 0..12{let e=continuar_s556_um_efeito(&mut m).expect("S571 efeito físico adicional");assert!(e<2);cont[e as usize]+=1;}
+        assert_eq!(cont,[7,5]);assert_eq!(m.uints.quantidade(),0);
+        // Apenas comparador no arquivo temporário: reencodificar
+        // com identidade de referência S562 para retirar diferença
+        // de versão/rodada dos bytes. NUNCA persistir como rodada.
+        let cmp=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_COMPARADOR_RODADA"),versao:s571_hex("V21_COMPARADOR_VERSAO"),
+            cfg:s571_hex("V21_COMPARADOR_CFG"),estimulo:id.estimulo,trecho:0,anterior:[0;32],
+        };
+        let x=m.checkpoint_sessao(&tr,cmp,512usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join("comparador.bin"),&x).unwrap();
+        println!("S571 12 efeitos desde a retomada: {cont:?}; bytes reencodificados somente para comparação S562");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s564_retomar_codec_compacto(){
         if std::env::var_os("V21_RESTAURAR_CODEC_COMPACTO").is_none(){return;}
