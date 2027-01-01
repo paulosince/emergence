@@ -2900,8 +2900,9 @@ impl<'a> MotorCandidato<'a>{
         if auditar_limite{println!("S570 seleção e limites idênticos: {limites_verificados} visitas, ref {tr:?}, índice {ts:?}, busca por diferença {tempo_limite:?}");}
         let mut positivos=0usize;let mut novos=vec![];
         let mut decisoes=BTreeMap::new();
+        let gate_implicito=std::env::var_os("V21_GATE_PASSIVO_IMPLICITO").is_some();
         for (&u,rs) in &registros{
-            if !plano.alvos_ril.contains(&u){for m in rs{decisoes.insert((u,m.sinal),false);}continue;}
+            if !plano.alvos_ril.contains(&u){if !gate_implicito{for m in rs{decisoes.insert((u,m.sinal),false);}}continue;}
             let centro=p.material().snapshot().centro(u)?;let mut ms=vec![];
             for (&s,&(base,r)) in &entradas{
                 let Some(&d)=plano.mapas.get(&r)?.get(&u)else{continue;};
@@ -2923,7 +2924,7 @@ impl<'a> MotorCandidato<'a>{
             if m.tempo!=n.tempo||m.centro!=n.centro||(m.marca.id,m.marca.fonte,m.marca.magnitude)!=(n.marca.id,n.marca.fonte,n.marca.magnitude)||
                 n.marca.chegou.minimo<m.marca.chegou.minimo||n.marca.chegou.maximo>m.marca.chegou.maximo{return None;}
         }}
-        for (&k,&v) in &g.decisoes{if decisoes.get(&k)!=Some(&v){println!("S528 decisão histórica divergente {k:?}");return None;}}
+        for (&k,&v) in &g.decisoes{let d=if gate_implicito&&!plano.alvos_ril.contains(&k.0)&&vistos.contains_key(&(k.1,k.0)){Some(false)}else{decisoes.get(&k).copied()};if d!=Some(v){println!("S528 decisão histórica divergente {k:?}");return None;}}
         let n=vistos.len();let anteriores=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
         println!("S533 auditou {n} primeiras visitas, anteriores {anteriores}, positivos={positivos}, novos positivos={}; amostra={:?}",novos.len(),novos.iter().take(8).collect::<Vec<_>>());
         use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
@@ -3003,7 +3004,7 @@ impl<'a> MotorCandidato<'a>{
                     }
                 }
             }
-            let mut ord_gate=BTreeMap::new();for (&(s,u),_) in &anteriores{ord_gate.insert((u,s),*decisoes.get(&(u,s))?);}
+            let mut ord_gate=BTreeMap::new();for (&(s,u),_) in &anteriores{let d=if gate_implicito&&!plano.alvos_ril.contains(&u){false}else{*decisoes.get(&(u,s))?};ord_gate.insert((u,s),d);}
             for (&k,&v) in &g.decisoes{if ord_gate.get(&k)!=Some(&v){return None;}}
             for (&u,rs) in &self.registros_intervalares_estacao{for m in rs{
                 if !ord_reg.get(&u)?.iter().any(|x|x.sinal==m.sinal&&x.tempo==m.tempo){return None;}
@@ -5591,6 +5592,38 @@ mod tests{
         assert_eq!(m.uints.quantidade(),0);
         assert_eq!(m.checkpoint_sessao_codec(&tr,id,768usize<<20,10_000_000,10).unwrap(),d);
         println!("S580 estado íntegro após sondas");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s581_gate_passivo_implicito(){
+        if std::env::var_os("V21_COMPARAR_GATE_PASSIVO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),768usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,768usize<<20,10_000_000,10).unwrap(),d);
+        let modo=std::env::var("V21_COMPARAR_GATE_PASSIVO").unwrap();
+        let inicio=std::time::Instant::now();let mut trace=vec![];
+        for _ in 0..12{
+            let e=continuar_s556_um_efeito(&mut m).expect("S581 efeito da fronteira física");
+            let t=m.ultimo_intervalar.unwrap();
+            trace.push((e,t,m.ultimo_lote_intervalar.clone(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>()));
+        }
+        println!("S581 {modo} 12 efeitos em {:?}",inicio.elapsed());
+        let x=m.checkpoint_sessao(&tr,id,768usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();
+        std::fs::write(dir.join(format!("{modo}.trace")),format!("{trace:?}")).unwrap();
+        assert_eq!(m.uints.quantidade(),0);
     }
 
     #[cfg(feature="certificacao-numerica")]
