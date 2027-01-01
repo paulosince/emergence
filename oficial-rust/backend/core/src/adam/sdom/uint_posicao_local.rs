@@ -244,14 +244,35 @@ pub(super) fn sondar_primeiro_radial_maduro(m:&MalhaRegionalIndexada,reg:&super:
         if d<=u128::from(4_000_000+r-2).pow(2){lo=mid;}else{hi=mid-1;}
     }
     if dist2(c,ponto(lo)?)?<=u128::from(4_000_000+r-2).pow(2){k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;}
+    // S580: usar apenas segmentos internos já certificados S427/S433.
+    // A soma de um fecho convexo de bolas internas com outra bola é
+    // convexa; duas posições na mesma envolvente interna provada
+    // excluem todos os centros intermediários, sem inspeção pontual.
+    // Diagnóstico de posição, não autoriza deslocamento da filha.
+    let segmentos=if std::env::var_os("V21_S580_SEGMENTOS_RADIAIS").is_some(){
+        let a=ponto(k.min(max_passo))?;let z=ponto(max_passo)?;
+        let caixa=Caixa::nova(v(std::array::from_fn(|i|xyz(a)[i].min(xyz(z)[i]))),v(std::array::from_fn(|i|xyz(a)[i].max(xyz(z)[i])))).map_err(|_|ErroPesquisaVolume::Capacidade)?.expandir(r as u128).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let formas=m.formas_para_caixa(caixa.min(),caixa.max(),100000).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let mut segs=vec![];for (_,f) in formas{segs.extend(segmentos_internos(&f)?);}
+        println!("S580 segmentos internos certificados: {}",segs.len());segs
+    }else{vec![]};
+    let mut saltos=0usize;
     while k<=max_passo&&n<max_consultas{
-        n+=1;let p=ponto(k)?;
+        let p=ponto(k)?;let mut fim=None::<u64>;
+        for &seg in &segmentos{
+            if !perto_segmento(p,seg,r){continue;}
+            let (mut a,mut b)=(k,max_passo);
+            while a<b{let mid=a+(b-a+1)/2;if perto_segmento(ponto(mid)?,seg,r){a=mid;}else{b=mid-1;}}
+            fim=Some(fim.map_or(a,|v|v.max(a)));
+        }
+        if let Some(lo)=fim{saltos+=1;k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;continue;}
+        n+=1;
         let Some(cel)=campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?else{return Ok((None,k,n));};
         let corpo=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroPesquisaVolume::Capacidade)?;
         if outras.iter().any(|&x|corpo.distancia_minima_pm(x)==0){return Ok((None,k,n));}
         let mat=super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_material).map_err(ErroPesquisaVolume::Volume)?;
         match avaliar(mat,p,&[]){
-            AvaliacaoCentro::Livre{owner}=>return Ok((Some((CentroLivre{centro:p,owner,distancia2_pm:dist2(q,p)?},k,cel==celula)),k,n)),
+            AvaliacaoCentro::Livre{owner}=>{println!("S580 saltos por segmentos: {saltos}");return Ok((Some((CentroLivre{centro:p,owner,distancia2_pm:dist2(q,p)?},k,cel==celula)),k,n));},
             AvaliacaoCentro::Indeterminado=>return Ok((None,k,n)),
             AvaliacaoCentro::Ocupado{voxel}=>{
                 let r2=u128::from(r).pow(2);
@@ -267,7 +288,7 @@ pub(super) fn sondar_primeiro_radial_maduro(m:&MalhaRegionalIndexada,reg:&super:
             }
         }
     }
-    Ok((None,k,n))
+    println!("S580 saltos por segmentos: {saltos}");Ok((None,k,n))
 }
 
 /// S421: se a distância dos centros é <= r_ustr+r_uint-2pm,
