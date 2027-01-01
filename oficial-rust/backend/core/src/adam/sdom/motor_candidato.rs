@@ -768,6 +768,32 @@ impl PlanoPrefixoTerminalGate{
         else{for (&u,&d) in self.mapas.get(&raiz)?{prova(u,d)?;}}
         Some((v,n))
     }
+    /// S570: para base fixa, a diferença corte−(base+d)
+    /// equivale à diferença corte−base menos d, inclusive
+    /// aliases. A desigualdade estrita no limite inferior
+    /// determina exatamente o prefixo anterior. Nenhum quantum
+    /// é arredondado; limite/soma excedidos recusam o candidato.
+    fn selecionar_por_limite(&self,raiz:u64,base:crate::adam::pcrt::intervalo_causal::BaseTemporal,
+        corte:crate::adam::pcrt::intervalo_causal::TempoDependente,testemunha:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
+        o:&super::ustr_onda_trilhos::OndaDependenteCandidata)->Option<BTreeMap<u64,u128>>{
+        use crate::adam::pcrt::intervalo_causal::TempoDependente;
+        let t0=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
+        let a=o.relogios_para_prova();
+        let (lo,_)=a.diferenca_limites(t0,corte).ok()?;
+        let xs=self.ordenado.get(&raiz)?;
+        if let Some(&(d,_))=xs.last(){
+            i128::try_from(d).ok()?;
+            o.limites(t0).ok()?.somar(crate::Duracao::de_femtossegundos(d)).ok()?;
+        }
+        let k=xs.partition_point(|&(d,_)|i128::try_from(d).is_ok_and(|x|x<lo));
+        if let (Some(t),Some(&(d,_)))=(testemunha,xs.get(k)){
+            let (_,hi)=a.diferenca_limites(t0,t).ok()?;
+            // O primeiro omitido deve ser comprovadamente posterior
+            // à testemunha. Todos os demais têm atraso >= esse.
+            if i128::try_from(d).ok()?<=hi{return None;}
+        }
+        Some(xs[..k].iter().map(|&(d,u)|(u,d)).collect())
+    }
 }
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
@@ -2687,6 +2713,56 @@ impl<'a> MotorCandidato<'a>{
         self.plano_coorte_estatica=Some(candidato);
         Some((teto,total,novas))
     }
+    /// S567: validar representação derivada de visitas passivas
+    /// sem criar objetos. Cada coordenada/identidade vem de
+    /// somas e catálogo imutáveis; o limite contemporâneo é
+    /// base+atraso exato. Não substituir limites históricos
+    /// refinados e não suprimir qualquer efeito da agenda.
+    #[cfg(feature="certificacao-numerica")]
+    fn sondar_descritor_passivo(&self,ate_antigo:u128)->Option<(usize,usize,Instante,usize)>{
+        use crate::adam::pcrt::intervalo_causal::TempoDependente;
+        let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;let p=self.ustrs.plano_regional()?;
+        let mut antigas=0usize;let mut estreitas=0usize;
+        for rs in self.registros_intervalares_estacao.values(){for m in rs{
+            let &(base,r)=plano.entradas.get(&m.sinal)?;let d=*plano.mapas.get(&r)?.get(&m.ustr)?;
+            if d>ate_antigo{return None;}
+            let atual=o.limites(m.tempo).ok()?;let base0=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?;
+            if atual!=base0.somar(crate::Duracao::de_femtossegundos(d)).ok()?||
+                atual.minimo<m.marca.chegou.minimo||atual.maximo>m.marca.chegou.maximo{return None;}
+            antigas+=1;if atual!=m.marca.chegou{estreitas+=1;}
+        }}
+        let mut maximo_por_raiz=BTreeMap::new();
+        for (&r,mapa) in &plano.mapas{
+            let mut maximo=0u128;
+            for (&u,&d) in mapa{
+                for pr in p.pontas(u).ok()?{
+                    let tr=p.trilho(pr).ok()?;
+                    let saida=d.checked_add(tr.duracao.femtossegundos())?;maximo=maximo.max(saida);
+                    if let Some((q,j))=tr.juncao{
+                        let k=p.trilho(q).ok()?.duracao.femtossegundos();
+                        maximo=maximo.max(saida.checked_add(j.femtossegundos())?.checked_add(k)?);
+                    }
+                }
+            }
+            maximo_por_raiz.insert(r,maximo);
+        }
+        let(mut novas,mut historicas)=(0usize,0usize);let mut ultimo=Instante::ZERO;
+        for (&s,&(base,r)) in &plano.entradas{
+            let base0=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?;
+            let dados=self.sinais.dados(s)?;
+            ultimo=ultimo.max(base0.maximo.somar(crate::Duracao::de_femtossegundos(*maximo_por_raiz.get(&r)?))?);
+            for (&u,&d) in plano.mapas.get(&r)?{
+                if d<=ate_antigo{historicas+=1;continue;}
+                if plano.alvos_ril.contains(&u)||p.material().snapshot().centro(u).is_none(){return None;}
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let li=o.limites(tempo).ok()?;
+                if li!=base0.somar(tempo.atraso).ok()?||dados.fonte>li.minimo{return None;}
+                novas+=1;
+            }
+        }
+        println!("S567 limites históricos: {antigas} registros, {estreitas} refinados, preservados sem perda");
+        Some((historicas,novas,ultimo,estreitas))
+    }
     #[cfg(feature="certificacao-numerica")]
     fn prefixo_proxima_fronteira_brotos(&mut self)->Option<(u8,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
@@ -2773,11 +2849,13 @@ impl<'a> MotorCandidato<'a>{
         println!("S533 horizonte coorte {:?}, corte físico candidato {corte:?}/{li:?}; {} raízes, {} sinais",plano.horizonte,plano.mapas.len(),entradas.len());
         let mut vistos=BTreeMap::new();let mut registros:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
         let auditar_indice=std::env::var_os("V21_AUDITAR_INDICE_COORTE").is_some();let usar_indice=std::env::var_os("V21_USAR_INDICE_COORTE").is_some();
+        let auditar_limite=std::env::var_os("V21_AUDITAR_INDICE_LIMITE").is_some();let usar_limite=std::env::var_os("V21_USAR_INDICE_LIMITE").is_some();
+        let mut tempo_limite=std::time::Duration::ZERO;let mut limites_verificados=0usize;
         let(mut ns,mut nr,mut ts,mut tr)=(0usize,0usize,std::time::Duration::ZERO,std::time::Duration::ZERO);
         for (&s,&(base,r)) in &entradas{
             if !matches!(s,Sinal::Ida(_)){return None;}
             let dados=self.sinais.dados(s)?;
-            if !auditar_indice&&!usar_indice{
+            if !auditar_indice&&!usar_indice&&!auditar_limite&&!usar_limite{
                 // Caminho de referência original, sem alocar
                 // a segunda coleção ou pagar o custo do índice.
                 for (&u,&d) in plano.mapas.get(&r)?{
@@ -2795,16 +2873,23 @@ impl<'a> MotorCandidato<'a>{
                 }
                 continue;
             }
-            let refv=if auditar_indice||!usar_indice{let a=std::time::Instant::now();let v=plano.selecionar_visitas(r,base,corte,testemunha,o,false);tr+=a.elapsed();Some(v)}else{None};
-            let idx=if auditar_indice||usar_indice{let a=std::time::Instant::now();let v=plano.selecionar_visitas(r,base,corte,testemunha,o,true);ts+=a.elapsed();Some(v)}else{None};
+            let refv=if auditar_indice||auditar_limite||(!usar_indice&&!usar_limite){let a=std::time::Instant::now();let v=plano.selecionar_visitas(r,base,corte,testemunha,o,false);tr+=a.elapsed();Some(v)}else{None};
+            let idx=if auditar_indice||auditar_limite||(usar_indice&&!usar_limite){let a=std::time::Instant::now();let v=plano.selecionar_visitas(r,base,corte,testemunha,o,true);ts+=a.elapsed();Some(v)}else{None};
             if auditar_indice{assert_eq!(refv.as_ref()?.as_ref().map(|x|&x.0),idx.as_ref()?.as_ref().map(|x|&x.0),"S557 seleção de primeiras visitas divergente");}
             if let Some(Some((_,n)))=&refv{nr+=*n;}if let Some(Some((_,n)))=&idx{ns+=*n;}
-            let selecionadas=if usar_indice{idx??.0}else{refv??.0};
+            let limite=if usar_limite||auditar_limite{let t=std::time::Instant::now();let v=plano.selecionar_por_limite(r,base,corte,testemunha,o);tempo_limite+=t.elapsed();Some(v)}else{None};
+            if auditar_limite{
+                assert_eq!(refv.as_ref()?.as_ref().map(|x|&x.0),limite.as_ref()?.as_ref(),"S570 seleção por diferença divergiu da referência");
+                assert_eq!(idx.as_ref()?.as_ref().map(|x|&x.0),limite.as_ref()?.as_ref(),"S570 seleção por diferença divergiu do índice");
+            }
+            let selecionadas=if usar_limite{limite??}else if usar_indice{idx??.0}else{refv??.0};
+            let base0=if usar_limite{Some(o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?)}else{None};
             // BTreeMap reconstitui exatamente ordem por id, como
             // na implementação de referência, antes do gate.
             for (u,d) in selecionadas{
                 let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                let chegou=o.limites(tempo).ok()?;
+                let chegou=if let Some(b)=base0{b.somar(tempo.atraso).ok()?}else{o.limites(tempo).ok()?};
+                if auditar_limite{assert_eq!(chegou,o.limites(tempo).ok()?,"S570 limite de visita divergente");limites_verificados+=1;}
                 if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
                 let centro=p.material().snapshot().centro(u)?;
                 let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
@@ -2812,6 +2897,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         if auditar_indice{println!("S557 igualdade de todas primeiras visitas: referência {nr} consultas/{tr:?}, índice {ns}/{ts:?}; relógios e identidades iguais");}
+        if auditar_limite{println!("S570 seleção e limites idênticos: {limites_verificados} visitas, ref {tr:?}, índice {ts:?}, busca por diferença {tempo_limite:?}");}
         let mut positivos=0usize;let mut novos=vec![];
         let mut decisoes=BTreeMap::new();
         for (&u,rs) in &registros{
@@ -6915,6 +7001,14 @@ mod tests{
                                                                             let o=motor.onda_intervalar.as_ref().unwrap();
                                                                             assert!(motor.brotos_em_curso.iter().all(|(_,r,_)|o.limites(r.fim_formacao().unwrap()).unwrap().maximo<t));
                                                                             println!("S566 catálogo suficiente para fim dos brotos: total={total}, novas={novas}; nenhuma camada, marca ou efeito publicado");
+                                                                            if std::env::var_os("V21_SONDA_DESCRITOR_PASSIVO").is_some(){
+                                                                                let r=motor.sondar_descritor_passivo(30_000_000_000_000_000).expect("S567 reconstrução exata de todas visitas");
+                                                                                assert_eq!(r.0+r.1,total);assert_eq!(r.1,novas);
+                                                                                let o=motor.onda_intervalar.as_ref().unwrap();
+                                                                                let fim=motor.brotos_em_curso.iter().map(|(_,b,_)|o.limites(b.fim_formacao().unwrap()).unwrap().minimo).min().unwrap();
+                                                                                println!("S567 descritor passivo: {r:?}; primeiro fim de formação inferior={fim:?}, cauda estritamente anterior={}",r.2<fim);
+                                                                                assert_eq!(antes,(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),motor.gate_ril.as_ref().unwrap().decisoes.clone()));
+                                                                            }
                                                                         }
                                                                         if std::env::var_os("V21_TESTAR_GUARDA_FIM_FORMACAO").is_some(){
                                                                             let t=motor.brotos_em_curso.iter().next().unwrap().1.fim_formacao().unwrap();
