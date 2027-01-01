@@ -5563,6 +5563,47 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s585_codec_gate(){
+        if std::env::var_os("V21_TESTAR_CODEC_GATE").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let modo=std::env::var("V21_TESTAR_CODEC_GATE").unwrap();let d=std::fs::read(dir.join(if modo=="produzir"{"ancora.bin"}else{"ref.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),768usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,768usize<<20,10_000_000,if modo=="produzir"{10}else{12}).unwrap(),d);
+        let max=768usize<<20;
+        assert_eq!(m.brotos_em_curso.quantidade(),4);
+        let raw=m.checkpoint_sessao(&tr,id,max,10_000_000).unwrap();
+        if modo=="produzir"{
+            let c=m.checkpoint_sessao_codec(&tr,id,max,10_000_000,12).unwrap();
+            assert!(c.len()<d.len());
+            let o=m.onda_intervalar.as_ref().unwrap();let(mut trf,mut lrf,mut total)=(0usize,0usize,0usize);
+            for (&u,rs) in &m.registros_intervalares_estacao{for r in rs{
+                total+=1;if o.tempo_visita_confirmada(r.sinal,u)==Some(r.tempo){trf+=1;}
+                if o.limites(r.tempo).unwrap()==r.marca.chegou{lrf+=1;}
+            }}
+            std::fs::write(dir.join("ref.bin"),&c).unwrap();std::fs::write(dir.join("legado.bin"),&raw).unwrap();
+            println!("S585 gate: {} decisões, {} bytes original, {} bytes candidato",m.gate_ril.as_ref().unwrap().decisoes.len(),m.checkpoint_gate_intervalar(max).unwrap().len(),m.checkpoint_gate_formato(max,true).unwrap().len());
+            println!("S585 estado real: {total} marcas, {trf} referências de tempo, {lrf} referências de limite; codec10 {} bytes, codec12 {} bytes, legado {} bytes",d.len(),c.len(),raw.len());
+        }else{
+            assert_eq!(raw,std::fs::read(dir.join("legado.bin")).unwrap());
+        }
+        assert_eq!(continuar_s556_um_efeito(&mut m),Some(1));
+        let x=m.checkpoint_sessao(&tr,id,max,10_000_000).unwrap();
+        std::fs::write(dir.join(if modo=="produzir"{"continuo.bin"}else{"retomado_novo.bin"}),&x).unwrap();
+        println!("S585 referência histórica e expiração reproduzidas: {modo}");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s580_radial_segmentos(){
         if std::env::var_os("V21_TESTAR_RADIAL_SEGMENTOS").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
@@ -8557,8 +8598,33 @@ mod checkpoint_gate{
     }
     impl MotorCandidato<'_>{
         pub(crate) fn checkpoint_gate_intervalar(&self,max:usize)->Option<Vec<u8>>{
-            let mut b=b"V21GAT01".to_vec();
-            opt(&mut b,self.gate_ril.as_ref(),|b,g|{n(b,g.decisoes.len()as u64);for (&(u,s),&d) in &g.decisoes{n(b,u);codificar_sinal(b,s);b.push(u8::from(d));if b.len()>max{return None;}}Some(())})?;
+            self.checkpoint_gate_formato(max,false)
+        }
+        pub(super) fn checkpoint_gate_formato(&self,max:usize,compacto:bool)->Option<Vec<u8>>{
+            let mut b=if compacto{b"V21GAT02".to_vec()}else{b"V21GAT01".to_vec()};
+            opt(&mut b,self.gate_ril.as_ref(),|b,g|{
+                n(b,g.decisoes.len()as u64);
+                if compacto{
+                    // S585: só referenciar o inventário de chaves se
+                    // ele for exatamente igual ao do gate. Cada bit é
+                    // uma decisão real explícita, inclusive falsas.
+                    let iguais=self.onda_intervalar.as_ref().is_some_and(|o|{
+                        let it=o.chaves_visitas_confirmadas();
+                        it.len()==g.decisoes.len()&&it.into_iter().all(|(s,u)|g.decisoes.contains_key(&(u,s)))
+                    });
+                    b.push(u8::from(iguais));
+                    if iguais{
+                        let o=self.onda_intervalar.as_ref()?;let mut bits=0u8;
+                        for (i,(s,u)) in o.chaves_visitas_confirmadas().enumerate(){
+                            if *g.decisoes.get(&(u,s))?{bits|=1u8<<(i%8);}
+                            if i%8==7{b.push(bits);bits=0;}
+                        }
+                        if g.decisoes.len()%8!=0{b.push(bits);}
+                        return (b.len()<=max).then_some(());
+                    }
+                }
+                for (&(u,s),&d) in &g.decisoes{n(b,u);codificar_sinal(b,s);b.push(u8::from(d));if b.len()>max{return None;}}Some(())
+            })?;
             opt(&mut b,self.prefixo_gate,|b,p|{put_t(b,p.corte);n(b,p.mediadora);codificar_sinal(b,p.gatilho);ti(b,p.limite);for x in [p.visitas,p.terminais_abreviados,p.redundantes,p.pendentes_originais_preservados]{n(b,x as u64);}Some(())})?;
             for p in [&self.plano_prefixo_terminal,&self.plano_coorte_estatica]{opt(&mut b,p.as_ref(),|b,p|plano(b,p,max))?;}
             for t in [self.corte_prefixo_terminal,self.corte_prefixo_janela]{opt(&mut b,t,|b,t|{put_t(b,t);Some(())})?;}
@@ -8577,15 +8643,31 @@ mod checkpoint_gate{
         /// Onda, catálogo de sinais e plano material precisam estar
         /// restaurados antes deste bloco. Nenhuma janela é rearmada.
         pub(crate) fn restaurar_gate_intervalar(&mut self,d:&[u8],c:&ConfiguracaoRilCandidata,esc:&EscalasRil,max:usize,max_n:u64)->Option<()>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21GAT01"{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let tag=l.ler(8)?;let compacto=tag==b"V21GAT02";if !compacto&&tag!=b"V21GAT01"{return None;}
             let onda=self.onda_intervalar.as_ref();let geom=self.ustrs.plano_regional()?;
             let s_val=|s|self.sinais.dados(s).is_some();let u_val=|u|geom.existe(u);
             let rel=|t:TempoDependente|onda?.limites(t).ok();
             let lim=|t:TempoDependente,i:IntervaloInstante|rel(t).is_some_and(|v|v.minimo>=i.minimo&&v.maximo<=i.maximo);
             let term_ok=|e:&TerminalIntervalarPendente|u_val(e.fonte.ustr)&&s_val(e.sinal)&&lim(e.tempo,e.limites);
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: decisoes");}
-            let gate=read_opt(&mut l,|l|{let mut g=GateRilLocal::novo(c,esc);for _ in 0..quant(l,max_n)?{
-                let u=l.u64()?;let s=l.sinal()?;let d=match l.u8()?{0=>false,1=>true,_=>return None};if !u_val(u)||!s_val(s)||g.decisoes.insert((u,s),d).is_some(){return None;}}Some(g)})?;
+            let gate=read_opt(&mut l,|l|{let mut g=GateRilLocal::novo(c,esc);let n=quant(l,max_n)?;
+                let modo=if compacto{l.u8()?}else{0};
+                if modo==1{
+                    let o=onda?;let it=o.chaves_visitas_confirmadas();
+                    if it.len()as u64!=n{return None;}
+                    let bytes=l.ler(usize::try_from(n.checked_add(7)?/8).ok()?)?;
+                    if n%8!=0&&bytes.last().is_none_or(|x|x>>(n%8)!=0){return None;}
+                    for (i,(s,u)) in it.enumerate(){
+                        let d=bytes[i/8]&(1u8<<(i%8))!=0;
+                        if !u_val(u)||!s_val(s)||g.decisoes.insert((u,s),d).is_some(){return None;}
+                    }
+                }else if modo==0{
+                    for _ in 0..n{
+                        let u=l.u64()?;let s=l.sinal()?;let d=match l.u8()?{0=>false,1=>true,_=>return None};
+                        if !u_val(u)||!s_val(s)||g.decisoes.insert((u,s),d).is_some(){return None;}
+                    }
+                }else{return None;}Some(g)
+            })?;
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S505 gate: prefixo");}
             let prefixo=read_opt(&mut l,|l|{let corte=get_t(l)?;let mediadora=l.u64()?;let gatilho=l.sinal()?;let limite=l.instante()?;
                 let p=ResumoPrefixoGate{corte,mediadora,gatilho,limite,visitas:usize::try_from(l.u64()?).ok()?,terminais_abreviados:usize::try_from(l.u64()?).ok()?,redundantes:usize::try_from(l.u64()?).ok()?,pendentes_originais_preservados:usize::try_from(l.u64()?).ok()?};
@@ -8779,7 +8861,7 @@ pub(crate) mod checkpoint_motor_composto{
         fn checkpoint_motor_codec(&self,cfg:[u8;32],max:usize,max_n:u64,codec:u8)->Option<Vec<u8>>{
             let compacto=codec>=10;
             if self.aproximacao.is_some(){return None;} // contrato legado não utilizado em V21
-            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
+            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),12=>b"V21MOT12".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
             for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
             b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
             n(&mut b,self.proxima_base);opt(&mut b,self.utrd_amostras,|b,x|{n(b,x);Some(())})?;
@@ -8791,7 +8873,7 @@ pub(crate) mod checkpoint_motor_composto{
             opt(&mut b,self.regional_agendada,|b,x|{t(b,x);Some(())})?;
             blob(&mut b,&self.sinais.checkpoint(max)?,max)?;
             opt(&mut b,self.onda_intervalar.as_ref(),|b,x|blob(b,&x.checkpoint(cfg,max,max_n)?,max))?;
-            blob(&mut b,&self.checkpoint_gate_intervalar(max)?,max)?;
+            blob(&mut b,&self.checkpoint_gate_formato(max,codec>=12)?,max)?;
             blob(&mut b,&self.brotos_em_curso.checkpoint(max)?,max)?;opt(&mut b,self.primeiro_broto,|b,id|{n(b,id);Some(())})?;n(&mut b,self.repeticoes_brotamento.len()as u64);for (&(u,s),&broto) in &self.repeticoes_brotamento{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,broto);}
             n(&mut b,self.demandas_nascimento_pendentes.len()as u64);for (&(u,s),ds) in &self.demandas_nascimento_pendentes{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,ds.len()as u64);for d in ds{blob(&mut b,&d.checkpoint(max)?,max)?;}}
             n(&mut b,self.demandas_brotos_ativos.len()as u64);for (&id,((u,s),d)) in &self.demandas_brotos_ativos{n(&mut b,id);n(&mut b,*u);codificar_sinal(&mut b,*s);blob(&mut b,&d.checkpoint(max)?,max)?;}
@@ -8814,7 +8896,7 @@ pub(crate) mod checkpoint_motor_composto{
                         if r.centro!=centro||(r.marca.id,r.marca.fonte,r.marca.magnitude)!=(d.id,d.fonte,d.magnitude)||
                            i.minimo<r.marca.chegou.minimo||i.maximo>r.marca.chegou.maximo{return None;}
                         codificar_sinal(&mut b,r.sinal);
-                        if codec==11{
+                        if codec>=11{
                             // S579: tempo só referenciado se a onda já confirma
                             // exatamente a visita; limites históricos só omitidos
                             // se idênticos aos limites atuais, não mero subconjunto.
@@ -8852,7 +8934,7 @@ pub(crate) mod checkpoint_motor_composto{
         /// entregar após todas as partes se validarem.
         pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
             perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,b"V21MOT12"=>12,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
             let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
             m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
             m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
@@ -8917,7 +8999,7 @@ pub(crate) mod checkpoint_motor_composto{
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let mut rs=vec![];for _ in 0..quant(&mut l,max_n)?{
                 let (centro,sinal,marca,tempo)=if compacto{
                     let centro=p.material().snapshot().centro(u)?;let sinal=l.sinal()?;let d=m.sinais.dados(sinal)?;
-                    let (chegou,tempo)=if codec==11{
+                    let (chegou,tempo)=if codec>=11{
                         let tag=l.u8()?;if tag>3{return None;}
                         let li=if tag&2==0{Some(get_l(&mut l)?)}else{None};
                         let o=m.onda_intervalar.as_ref()?;
