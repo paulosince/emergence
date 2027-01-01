@@ -9575,6 +9575,97 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s679_continuar_brotos_em_trechos(){
+        if std::env::var_os("V21_S679_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let modo=std::env::var("V21_S679_MODO").unwrap();let d=std::fs::read(dir.join("entrada679.bin")).unwrap();
+        let limite:usize=std::env::var("V21_S679_MAX_EFEITOS").ok().map(|s|s.parse().unwrap()).unwrap_or(128);assert!((1..=128).contains(&limite));
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert!(modo=="incremental"||modo=="referencia");
+        let max=1024usize<<20;let max_n=10_000_000;let rapido=modo=="incremental";
+        assert!(m.checkpoint_sessao_codec(&tr,id,max,max_n,12).unwrap()==d,"estado serializado divergente; não imprimir payload");
+        assert_eq!(m.brotos_desprendidos.quantidade(),0);
+        let qtd=m.brotos_em_curso.quantidade();assert!(qtd>=9);
+        println!("S679 camadas iniciais (id, publicadas, total): {:?}",m.brotos_em_curso.iter().map(|(i,r,k)|(i,k,r.quantidade_camadas())).collect::<Vec<_>>());
+        let o=m.onda_intervalar.as_ref().unwrap();
+        let antigo=m.plano_coorte_estatica.as_ref().unwrap().horizonte;
+        let horizonte_fins=m.brotos_em_curso.iter().map(|(_,r,_)|o.limites(r.fim_formacao().unwrap()).unwrap().maximo).max().unwrap();
+        if antigo<=horizonte_fins{
+            let (h,total,novas)=m.ampliar_coorte_passiva_completa(60_000_000_000_000_000,150_000_000_000_000_000).expect("S679 extensão só após crivo do grafo completo");
+            println!("S679 catálogo ampliado {total} primeiras visitas potenciais, {novas} novas, horizonte={h:?}; não são efeitos publicados");
+        }
+        let mut trace=vec![];
+        // Caráter de bancada: limite de efeitos, não tempo simulado.
+        // O job não deve ultrapassar a inspeção de 3h reais.
+        for passo in 0..limite{
+            if !m.demandas_nascimento_pendentes.is_empty(){println!("S679 demanda pendente antes da saída");break;}
+            let completos=m.brotos_em_curso.iter().filter(|(_,r,k)|k.checked_add(1)==Some(r.quantidade_camadas())).map(|(id,_,_)|id).collect::<Vec<_>>();
+            if !completos.is_empty(){
+                // Dois fins simultâneos não podem escolher qual sai
+                // primeiro por ID. O consumidor atual é unitário.
+                if completos.len()!=1{println!("S679 mais de um fim, requer consumidor conjunto");break;}
+                let q=completos[0];
+                if let Some(t)=m.publicar_primeiro_desprendimento(q,300000,max,max_n){
+                    println!("S679 primeiro movimento real da semente id={q} t={t:?}; sem Uint adulta");
+                    trace.push((7,m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.emissoes_ustr_ativas_sem_candidato.len(),m.janelas_vencidas_sem_resposta.len()));
+                }else{panic!("S679 saída ainda exige prova de prefixo/varredura; nenhum checkpoint novo autorizado");}
+                break;
+            }
+            let e=if let Some(q)=escolher_trecho_s641(&m){if m.executar_trecho_sem_receptor(q,rapido).is_some(){Some(6u8)}else{None}}else{None};
+            let e=e.or_else(||tentar_lote_s625(&mut m,rapido));
+            let efeito=if let Some(e)=e{Some(e)}else{
+                if let Some((tipo,corte))=m.prefixo_proxima_fronteira_brotos(){
+                    match tipo{
+                        0=>{
+                            let l=m.processar_novos_terminais_brotos().ok().flatten();
+                            if let Some(l)=l{
+                                let x=m.admitir_emissoes_ustr_intervalares(300000).ok().flatten();
+                                if let Some((n,b))=x{
+                                    if n+b==l.terminais.len()&&(n==0||m.ativar_emissoes_ustr_sem_candidato().ok().flatten()==Some(n)){Some(0)}else{None}
+                                }else{None}
+                            }else{None}
+                        },
+                        1=>m.expirar_fronteira_brotos(corte).ok().flatten().map(|_|1),
+                        2=>{
+                            let q=m.resolver_janela_varios_brotos();
+                            if let Some((_,_,nd))=q{
+                                if nd>0{
+                                    let next=m.brotos_em_curso.iter().map(|(id,_,_)|id).max().and_then(|x|x.checked_add(1));
+                                    if let Some(id)=next{let _=m.publicar_novo_broto_simultaneo(id,0x53444f4d,300000);}
+                                }
+                                Some(2)
+                            }else{None}
+                        },
+                        3=>m.publicar_ultima_camada_formacao(corte).map(|_|3),
+                        _=>None,
+                    }
+                }else{None}
+            };
+            let Some(e)=efeito else{panic!("S679 guarda seguinte sem prova de integridade; preservar âncora anterior, não gravar estado possivelmente parcial");};
+            trace.push((e,m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.emissoes_ustr_ativas_sem_candidato.len(),m.janelas_vencidas_sem_resposta.len()));
+            if passo%16==15{println!("S679 efeito {}: {e}, {} formações, {} janelas, {} visitas",passo+1,m.brotos_em_curso.quantidade(),m.janelas_vencidas_sem_resposta.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());}
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        let codec=if m.brotos_desprendidos.quantidade()>0{15}else{12};
+        println!("S679 camadas finais (id, publicadas, total): {:?}",m.brotos_em_curso.iter().map(|(i,r,k)|(i,k,r.quantidade_camadas())).collect::<Vec<_>>());
+        let bytes=m.checkpoint_sessao_codec(&tr,id,max,max_n,codec).unwrap();
+        std::fs::write(dir.join(format!("s679-{modo}.bin")),&bytes).unwrap();
+        std::fs::write(dir.join(format!("s679-{modo}.trace")),format!("{trace:?}")).unwrap();
+        println!("S679 {modo}: {} efeitos, {} brotos em formação, {} desprendidos, {} Uints, {} visitas",trace.len(),m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.uints.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s638_estender_catalogo_sete_brotos(){
         if std::env::var_os("V21_S638_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
