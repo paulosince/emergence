@@ -1,6 +1,9 @@
 name: V21 S636 persistir novo trecho pós janela em duas máquinas
 on:
   workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s636-checkpoint-janela.yml']
 permissions:
   contents: read
 env:
@@ -20,6 +23,7 @@ jobs:
       V21_SESSAO_VERSAO_ANTIGA: '4474cb549b0178b34ee21bc7543a35cf6d0fb4c5'
       V21_SESSAO_CFG: '1987fcc27f5f9ab61bf83290fb3219a40437c1e7b4e5edbddef811e367281967'
       V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      SHA_S635_EXPECTED: '90d3b6dcb5e07714052bc1d0a974e83dcb562fb34bff8e168128afc2ef672c14'
       SHA_BRUTO: '204ea981c90b0990862467131ab41e9d2a5c284a7274c88228e58ba99136832a'
       SHA_CONTINUO: 'facbb6b637579a1459e798d33c41fc08ac2983ac85c69d68f19d55a53a0ff64a'
       SHA_COMPARADOR: '86c2190d450b5e0d7a3c31a39bdb73bf93d94965d149e4bdf4a17d79ee63441c'
