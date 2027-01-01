@@ -1993,7 +1993,27 @@ impl PosBrotoMaterial{
     pub(super) fn broto_original(&self)->&RegistroBrotamentoMaterial{&self.recuperacao.broto}
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
-    /// Nesta etapa, somente continuação sem pausas. Colisão ou
+    /// A recusa de uma envolvente não é impedimento. Só um
+    /// voxel pertencente à esfera filha proposta E à matéria
+    /// efetiva da mãe (considerando débito e recuperação) é
+    /// testemunha positiva de colisão. Ausência de testemunha
+    /// aqui NÃO prova estado livre.
+    pub(super) fn testemunha_materna(&self,f:FrentePosBroto,max:u64)->Option<Voxel>{
+        let b=&self.recuperacao.broto;let m=&b.geometria.forma;
+        if f.recuperadas<self.recuperacao.recuperadas||f.recuperadas>self.recuperacao.quantidade_camadas(){return None;}
+        let (p,_)=intersecao_duas_esferas(m.mae,m.rm as u64,f.centro,f.raio,max).ok()?;
+        let p=p?;
+        (esfera_inteira(f.centro,p,f.raio)&&self.recuperacao.materna_na_camada(p,f.recuperadas)?).then_some(p)
+    }
+    /// Sonda espacial da próxima expansão pausada, no centro e
+    /// volume atualmente publicados. Não é evento nem confirma
+    /// matéria: o consumidor prova liberação para reiniciar relógio.
+    pub(super) fn sonda_expansao_pausada(&self)->Option<FrentePosBroto>{
+        if !self.expansao.pausada(){return None;}
+        Some(FrentePosBroto{tempo:self.publicado,recuperadas:self.recuperacao.recuperadas,passos:self.migracao.passos_confirmados(),
+            raio:self.expansao.raio().checked_add(1)?,centro:self.migracao.centro()?})
+    }
+    /// Continuação dos relógios ativos. Colisão ou
     /// precedência desconhecida mantém o estado anterior; a
     /// agenda consumidor deve decidir a matéria, inclusive
     /// outras unidades, em todo o intervalo varrido.

@@ -6700,19 +6700,39 @@ mod tests{
                                                                                     if !varredura_primeiro_passo_broto(malha,reg,b,d,&outras,li,300000).unwrap().is_some_and(|(l,_)|l){continue;}
                                                                                     let raw=b.checkpoint();
                                                                                     let mut pos=PosBrotoMaterial::novo(RegistroBrotamentoMaterial::restaurar_checkpoint(&raw).unwrap(),b.quantidade_camadas()-1,mig,a,t,300000,|x,y,r|x==q&&y==d&&r==b.raio_semente()).unwrap();
-                                                                                    npos+=1;let mut count=0;
-                                                                                    for _ in 0..24{
+                                                                                    npos+=1;let mut count=0;let(mut pausas,mut retomadas)=(0usize,0usize);
+                                                                                    let tentar_pausas=std::env::var_os("V21_SONDA_PAUSA_POS_BROTO").is_some();
+                                                                                    for _ in 0..if tentar_pausas{64}else{24}{
+                                                                                        if tentar_pausas{
+                                                                                            if let Some(f)=pos.sonda_expansao_pausada(){
+                                                                                                if varredura_frente_pos_broto(malha,reg,&pos,f,&outras,li,300000).unwrap()==Some(true){
+                                                                                                    assert!(pos.retomar_relogios(a,pos.tempo_publicado(),false,true,|_,_,_|true));
+                                                                                                    retomadas+=1;println!("S559 expansão liberada prospectivamente id={id}, centro={:?}, próximo raio={}",f.centro,f.raio);
+                                                                                                }
+                                                                                            }
+                                                                                        }
                                                                                         let f=pos.proxima_frente(a).unwrap();let raw=pos.checkpoint();
-                                                                                        // Teste de outra ocupação: não aceitar uma
-                                                                                        // envolvente que contém a futura filha.
                                                                                         let mut bloq=outras.clone();bloq.push(crate::espaco::influencia::Caixa::ponto(f.centro));
                                                                                         assert!(varredura_frente_pos_broto(malha,reg,&pos,f,&bloq,li,300000).unwrap().is_none());
                                                                                         assert_eq!(raw,pos.checkpoint());
                                                                                         let livre=varredura_frente_pos_broto(malha,reg,&pos,f,&outras,li,300000).unwrap()==Some(true);
-                                                                                        if !livre{println!("S555 não certificada fronteira {f:?} de geometria prospectiva id={id}");break;}
+                                                                                        if !livre{
+                                                                                            if tentar_pausas{
+                                                                                                let (c,r,n)=pos.estado_fisico().unwrap();
+                                                                                                if f.centro==c&&f.raio==r+1&&f.recuperadas==n{
+                                                                                                    if let Some(voxel)=pos.testemunha_materna(f,300000){
+                                                                                                        assert!(pos.pausar_frente_unica(a,f,|p,x|p.testemunha_materna(x,300000)==Some(voxel)));
+                                                                                                        pausas+=1;println!("S559 impedimento materno POSITIVO id={id}, voxel={voxel:?}, raio candidato={}, relógio pausado sem avanço",f.raio);
+                                                                                                        continue;
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                            println!("S555 não certificada fronteira {f:?} de geometria prospectiva id={id}");break;
+                                                                                        }
                                                                                         assert!(pos.confirmar_frente(a,f,|_,_|livre));count+=1;
                                                                                     }
-                                                                                    frentes+=count;println!("S555 geometria prospectiva id={id}, {count}/24 fronteiras, nenhuma publicação no motor");
+                                                                                    frentes+=count;println!("S555 geometria prospectiva id={id}, {count} fronteiras, nenhuma publicação no motor");
+                                                                                    if tentar_pausas{println!("S559 id={id}: matéria certificada={count}, pausas positivas={pausas}, retomadas livres={retomadas}, geometria prospectiva");}
                                                                                 }
                                                                                 assert!(npos>0);assert_eq!(motor.uints.quantidade(),0);
                                                                                 println!("S555 prova prospectiva de {npos} brotos, {frentes} fronteiras; matéria estática no instante observado, não desprendimento efetivo");
