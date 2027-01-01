@@ -7876,7 +7876,7 @@ mod tests{
             for &(s,p0,t) in &termos{if p0!=pr{continue;}
                 let l=o.limites(t).unwrap();minimo=minimo.min(l.minimo);
                 let dados=m.sinais.dados(s).unwrap();
-                assert!(dados.fonte<=l.minimo&&dados.fonte.somar(super::parametros::VIDA_MARCA).unwrap()>l.maximo);
+                assert!(dados.fonte<=l.minimo&&dados.fonte.somar(crate::adam::sdom::parametros::VIDA_MARCA).unwrap()>l.maximo);
                 assert!(g.autoriza(pr.ustr,s).unwrap()&&m.janelas_resposta_gate.contains_key(&(pr.ustr,s)));
                 provas+=1;
             }
