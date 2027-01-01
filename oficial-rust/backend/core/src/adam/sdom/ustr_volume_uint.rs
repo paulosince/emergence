@@ -1990,6 +1990,56 @@ impl BrotosEmCurso{
         if !l.fim()||m.checkpoint(max)?.as_slice()!=d{return None;}Some(m)
     }
 }
+
+/// S604: descrição explícita de matéria no corte dependente.
+/// A cota inferior contabiliza somente camadas estritamente
+/// anteriores; a superior inclui iguais e indeterminadas.
+/// NÃO é estado exato, nem autorização de publicar a camada
+/// inferior como se fosse toda a matéria efetiva no corte.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(super) struct CotasBrotosNoCorte{
+    pub(super) corte:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    pub(super) cotas:Vec<(u64,u128,u128)>,
+}
+#[cfg(feature="certificacao-numerica")]
+impl CotasBrotosNoCorte{
+    pub(super) fn propor<E:Copy+Eq>(bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        corte:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut cotas=vec![];
+        for (id,r,k) in bs.iter(){
+            if a.ordem(r.camada(k)?,corte).ok()?!=OrdemProvada::Antes{return None;}
+            if a.ordem(corte,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return None;}
+            let ultimo=r.quantidade_camadas().checked_sub(1)?;
+            let buscar=|estrito:bool|->Option<u128>{
+                let(mut l,mut h)=(k,ultimo);
+                while l<h{let m=l+(h-l+1)/2;let x=a.ordem(r.camada(m)?,corte).ok()?;
+                    let valido=if estrito{x==OrdemProvada::Antes}else{x!=OrdemProvada::Depois};
+                    if valido{l=m;}else{h=m-1;}
+                }Some(l)
+            };
+            let inf=buscar(true)?;let sup=buscar(false)?;
+            if inf>sup||sup>=ultimo{return None;}
+            cotas.push((id,inf,sup));
+        }
+        Some(Self{corte,cotas})
+    }
+    pub(super) fn checkpoint(&self)->Vec<u8>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
+        let mut b=b"V21COT01".to_vec();put_t(&mut b,self.corte);b.extend((self.cotas.len()as u64).to_le_bytes());
+        for &(id,l,h) in &self.cotas{b.extend(id.to_le_bytes());b.extend(l.to_le_bytes());b.extend(h.to_le_bytes());}b
+    }
+    pub(super) fn restaurar<E:Copy+Eq>(d:&[u8],bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
+        use super::ustr_encaminhamento::LeitorSinal;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21COT01"{return None;}let corte=get_t(&mut l)?;
+        let n=l.u64()?;if n!=bs.quantidade()as u64{return None;}
+        let mut cotas=vec![];for _ in 0..n{let id=l.u64()?;let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let b=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);cotas.push((id,a,b));}
+        if !l.fim(){return None;}let x=Self{corte,cotas};if Self::propor(bs,a,corte)?!=x||x.checkpoint()!=d{return None;}Some(x)
+    }
+}
+
 #[test]
 fn s508_cadastro_brotos_sem_teto(){
     use crate::adam::pcrt::intervalo_causal::{TempoDependente,BaseTemporal};
