@@ -2038,6 +2038,27 @@ impl BrotosEmCurso{
         let ps=self.propor_lote_ultima_camada(a,t)?;if !prova(self,&ps){return None;}
         self.publicar_prefixos_conjuntos(&ps).ok()?;Some(ps)
     }
+    /// S652: prefixos de formações ainda não completas antes de
+    /// uma fronteira de sementes desprendidas. Não atravessar fim,
+    /// empate ou camada cuja precedência ainda seja indeterminada.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn propor_prefixos_antes_corte<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Vec<(u64,u128)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.cotas().is_some(){return None;}
+        let mut ps=Vec::new();
+        for (id,r,k) in self.iter(){
+            if a.ordem(r.camada(k)?,t).ok()?!=OrdemProvada::Antes||a.ordem(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return None;}
+            let (mut lo,mut hi)=(k,r.quantidade_camadas().checked_sub(1)?);
+            while lo<hi{
+                let mid=lo+(hi-lo+1)/2;
+                if a.ordem(r.camada(mid)?,t).ok()?==OrdemProvada::Antes{lo=mid;}else{hi=mid-1;}
+            }
+            if a.ordem(t,r.camada(lo.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+            ps.push((id,lo));
+        }
+        Some(ps)
+    }
     /// S648: um broto já completou a última camada. Enquanto
     /// sua velocidade parte de zero, outras formações continuam.
     /// Escolher somente prefixos estritamente anteriores à saída;
@@ -2641,12 +2662,10 @@ impl BrotosDesprendidos{
     /// S646: fronteira global das sementes já desprendidas. Não
     /// impõe ordem por id nem atravessa uma camada ativa, chegada,
     /// dispersão ou outra fronteira fornecida pelo Motor.
-    pub(super) fn proximo_lote<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+    pub(super) fn proximo_lote_pos<E:Copy+Eq>(&self,
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente])->Option<Vec<(u64,FrentePosBroto)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-        // Cotas ainda não resolvidas não são a matéria exata.
-        if ativos.cotas().is_some(){return None;}
         let mut candidatos=Vec::new();let mut primeiro=None;
         for (&id,r) in &self.estados{
             let f=r.proxima_frente(a)?;
@@ -2659,18 +2678,42 @@ impl BrotosDesprendidos{
         }
         let t=primeiro?;
         for &x in externos{if a.ordem(t,x).ok()?!=OrdemProvada::Antes{return None;}}
-        for (_,r,k) in ativos.iter(){
-            // Última camada atingida mas ainda não desprendida é
-            // fronteira pendente, não uma permissão para seguir.
-            let prox=r.camada(k.checked_add(1)?)?;
-            if a.ordem(t,prox).ok()?!=OrdemProvada::Antes{return None;}
-        }
         let mut lote=Vec::new();
         for (id,f) in candidatos{match a.ordem(t,f.tempo).ok()?{
             OrdemProvada::MesmoQuantum=>lote.push((id,f)),
             OrdemProvada::Antes=>{},_=>return None,
         }}
         (!lote.is_empty()).then_some(lote)
+    }
+    pub(super) fn proximo_lote<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente])->Option<Vec<(u64,FrentePosBroto)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if ativos.cotas().is_some(){return None;}
+        let lote=self.proximo_lote_pos(a,externos)?;let t=lote.first()?.1.tempo;
+        for (_,r,k) in ativos.iter(){
+            let prox=r.camada(k.checked_add(1)?)?;
+            if a.ordem(t,prox).ok()?!=OrdemProvada::Antes{return None;}
+        }
+        Some(lote)
+    }
+    /// S652: calcular o lote candidato das sementes desprendidas
+    /// e todos prefixos estritamente anteriores de formações.
+    /// Avançar ambos apenas após as provas materiais completas.
+    pub(super) fn confirmar_lote_com_prefixos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        lote:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool,
+        guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        if self.proximo_lote_pos(a,externos)?.as_slice()!=lote{return None;}
+        let t=lote.first()?.1.tempo;let ps=ativos.propor_prefixos_antes_corte(a,t)?;
+        if !prova(&ps){return None;}
+        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
+        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        aa.publicar_prefixos_conjuntos(&ps).ok()?;
+        dd.confirmar_lote(&aa,a,externos,lote,guarda)?;
+        *ativos=aa;*self=dd;Some(ps)
     }
     /// Toda a matéria de cada varredura do lote precisa ser
     /// externa disjunta. Só depois de provar TODAS as propostas
@@ -2892,6 +2935,28 @@ fn s526_pos_broto_consulta_materia(){
     let esperado=aa.get(4).unwrap().consultar(&a,saida,centro2,vazio()).unwrap();
     assert_eq!(pp.consultar_no_corte(&aa,&a,saida,centro2,vazio()),Some(esperado));
     println!("S651 consulta conjunta no corte: filha desprendida, formação concorrente e recusa de projeção futura");
+    // S652: fase pós-saída, duas agendas cooperam. A próxima
+    // frente da filha não apaga camadas da segunda formação.
+    let mut aa=aa;let mut pp=pp;
+    let mut executadas=0usize;let mut prefixos=0usize;
+    for _ in 0..24{
+        let lote=pp.proximo_lote_pos(&a,&[]).unwrap();let t=lote[0].1.tempo;
+        let Some(ps)=aa.propor_prefixos_antes_corte(&a,t)else{break;};
+        let xa=aa.checkpoint(1<<20).unwrap();let xp=pp.checkpoint(1<<20).unwrap();
+        assert!(pp.confirmar_lote_com_prefixos(&mut aa,&a,&[],&lote,1<<20,1000,|_|false,|_,_,_|true).is_none());
+        assert!(pp.confirmar_lote_com_prefixos(&mut aa,&a,&[],&lote,1<<20,1000,|_|true,|_,_,_|false).is_none());
+        assert_eq!(aa.checkpoint(1<<20).unwrap(),xa);assert_eq!(pp.checkpoint(1<<20).unwrap(),xp);
+        let old=aa.camada(4).unwrap();
+        assert_eq!(pp.confirmar_lote_com_prefixos(&mut aa,&a,&[],&lote,1<<20,1000,|v|v==ps.as_slice(),|_,_,_|true),Some(ps));
+        if aa.camada(4).unwrap()>old{prefixos+=1;}
+        let x=aa.checkpoint(1<<20).unwrap();let y=pp.checkpoint(1<<20).unwrap();
+        aa=BrotosEmCurso::restaurar_checkpoint(&x,1<<20,1000).unwrap();
+        pp=BrotosDesprendidos::restaurar_checkpoint(&y,&aa,&a,1<<20,1000).unwrap();
+        assert_eq!(aa.checkpoint(1<<20).unwrap(),x);assert_eq!(pp.checkpoint(1<<20).unwrap(),y);
+        executadas+=1;
+    }
+    assert!(executadas>0&&prefixos>0);println!("S652 {executadas} fronteiras pós-saída conjuntas, {prefixos} prefixos adicionais; outros relógios, recusas e restauração exatos");
+
 
 
     println!("S565 transferência atômica do inventário: mesma identidade, sem dupla propriedade, restauração consistente");
