@@ -5058,6 +5058,55 @@ mod tests{
         println!("S545 restaurado pacote ativo, três brotos e próxima expiração real; comparar SHA e bytes fora do processo");
     }
 
+    #[cfg(feature="certificacao-numerica")]
+    fn continuar_s556_um_efeito(m:&mut MotorCandidato<'_>)->Option<u8>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let (tipo,corte)=m.prefixo_proxima_fronteira_brotos()?;
+        if tipo==0{
+            let l=m.processar_novos_terminais_brotos().ok()??;
+            if !l.terminais.iter().all(|q|m.onda_intervalar.as_ref().unwrap().ordem_tempos(q.tempo,corte).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
+            let(n,b)=m.admitir_emissoes_ustr_intervalares(300000).ok()??;
+            if n+b!=l.terminais.len(){return None;}
+            if n>0&&m.ativar_emissoes_ustr_sem_candidato().ok()?!=Some(n){return None;}
+        }else if tipo==1{
+            m.expirar_fronteira_brotos(corte).ok()??;
+        }else if tipo==2{
+            let (_,_,nd)=m.resolver_janela_varios_brotos()?;
+            if nd>0{
+                let id=m.brotos_em_curso.iter().map(|(id,_,_)|id).max()?.checked_add(1)?;
+                // Se não houver prova seguinte, demanda permanece
+                // pendente. A janela anterior já foi executada.
+                let _=m.publicar_novo_broto_simultaneo(id,0x53444f4d,300000);
+            }
+        }else{return None;}
+        Some(tipo)
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s556_retomar_quatro_brotos(){
+        if std::env::var_os("V21_RESTAURAR_CONTINUACAO_REAL").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let id=identidade_s512();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("agenda.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),512usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap(),d);
+        assert!(m.brotos_em_curso.quantidade()>=4);
+        let efeito=continuar_s556_um_efeito(&mut m);
+        let x=m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join("retomado.bin"),&x).unwrap();
+        println!("S556 restaurado estado de quatro ou mais formações: efeito seguinte={efeito:?}; comparar SHA e bytes fora do processo");
+    }
+
     /// Controle de entrada no soma (não é uma execução física
     /// da cóclea). A malha e a célula são reais, os instantes
     /// abaixo são escolhidos para exercitar a agenda exata.
@@ -6758,7 +6807,7 @@ mod tests{
                                                                                                                         println!("S553 demanda preservada: id candidato={id}, grupos={n}, geometrias={geometrias:?}; próxima camada não provada");break;
                                                                                                                     }
                                                                                                                 }
-                                                                                                                if janelas_posteriores>=6{break;}
+                                                                                                                if janelas_posteriores>=std::env::var("V21_CONTAGEM_JANELAS_CONTROLE").ok().and_then(|x|x.parse::<usize>().ok()).unwrap_or(6){break;}
                                                                                                                 continue;
                                                                                                             }
                                                                                                             break;
@@ -6770,6 +6819,7 @@ mod tests{
                                                                                                     }
                                                                                                     println!("S535 controle de até {limite} fronteiras adicionais: executadas={executadas}, terminais={novos_term}, expiradas={novas_exp}; nenhuma janela suprimida");
                                                                                                     println!("S553 janelas posteriores efetivas={janelas_posteriores}, novos brotos={novos_brotos}, formações={}",motor.brotos_em_curso.quantidade());
+                                                                                                    if std::env::var_os("V21_CONTAGEM_JANELAS_CONTROLE").is_some(){println!("S556 estado após continuação: visitas={}, ativos={}, janelas pendentes={}, camadas={:?}, demandas distintas={}",motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.emissoes_ustr_ativas_sem_candidato.len(),motor.janelas_resposta_gate.keys().filter(|k|!motor.janelas_vencidas_sem_resposta.contains_key(k)).count(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),motor.demandas_nascimento_pendentes.values().map(Vec::len).sum::<usize>());}
                                                                                                 }
 
                                                                                             }}
@@ -6819,6 +6869,15 @@ mod tests{
                                                                                     }
                                                                                     std::fs::remove_file(&p).unwrap();
                                                                                     let z=z.unwrap();assert!(z.status.success());
+                                                                                    if std::env::var_os("V21_PRESERVAR_CONTINUACAO").is_some(){
+                                                                                        assert!(motor.brotos_em_curso.quantidade()>=4);
+                                                                                        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();
+                                                                                        std::fs::write(dir.join("agenda.bin"),&d).unwrap();
+                                                                                        let efeito=continuar_s556_um_efeito(&mut motor);
+                                                                                        let x=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).unwrap();
+                                                                                        std::fs::write(dir.join("continuo.bin"),&x).unwrap();
+                                                                                        println!("S556 referência de continuidade: efeito seguinte={efeito:?}, formações={}, nenhum dado bruto público",motor.brotos_em_curso.quantidade());
+                                                                                    }
                                                                                     println!("S525 sessão completa posterior: {} bytes, gzip {} bytes; nenhuma publicação bruta",d.len(),z.stdout.len());
                                                                                 }
                                                                                 if let Some((k,ds))=motor.demandas_nascimento_pendentes.iter().next(){
