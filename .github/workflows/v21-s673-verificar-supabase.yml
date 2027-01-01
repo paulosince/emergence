@@ -1,6 +1,9 @@
 name: V21 S673 verificar contingência Supabase sem payload
 on:
   workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s673-verificar-supabase.yml']
 permissions:
   contents: read
 jobs:
