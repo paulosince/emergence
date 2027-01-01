@@ -2602,3 +2602,8 @@ S691 (run53198875969, job164741186311) PASS: restaurado trecho3 em máquina dist
 ### 2027-01-01 18h31 BRT · S692 quarta âncora
 
 S692 (run53200054374, job164744904089) PASS: 13 passos desde trecho3, 14 brotos em formação, 2.887.788 visitas, zero desprendidos e Uints, bytes e trace idênticos. S130/S143 PASS. Quarto trecho privado persistido: 421.257.116 bytes originais, 19.314.676 comprimidos, cinco blocos ordinais 0..4; verificação independente no servidor confirmou soma, hashes individuais e SHA-256 concatenado, identidade e pai previamente auditado. Auditoria aprovada. O próximo efeito também foi comprovado na reidentificação, tipo2, segundo as guardas originais. S693 (HEADbc1bcdf53bf663f64f4169ab9d56a94681cae0ab) testa só retomada em máquina distinta, sem avançar além da fronteira segura. Não resolver a recusa S520 antes da manifestação de Paulo. Nenhum novo check mestre.
+
+
+### 2027-01-01 18h33 BRT · S693 quarta âncora recuperável
+
+S693 (run53202310449, job164752052051) PASS: quarto checkpoint restaurado em outra máquina, SHA-256 bruto, estado na identidade anterior e estado após próximo efeito (tipo2) exatamente iguais aos de S692. Após a próxima fronteira, 2.893.712 visitas, 14 brotos. Não persistiu esse avanço de um efeito. Âncora4 permanece auditada e recuperável. Não há como avançar além da próxima janela mista sem definir a regra constitutiva apontada por S690; aguardamos a decisão expressa de Paulo. Nenhuma Uint, nenhum novo check mestre, nenhuma rodada oficial.
