@@ -8681,6 +8681,54 @@ mod tests{
         std::fs::write(dir.join(format!("s649-{modo}.trace")),format!("{trace:?}")).unwrap();
     }
 
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s655_continuar_nove_brotos(){
+        if std::env::var_os("V21_S655_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let modo=std::env::var("V21_S655_MODO").unwrap();let d=std::fs::read(dir.join(if modo=="compacto"{"s655-compacto-inicial.bin"}else{"s649-compacto.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        let codec=if modo=="compacto"{14}else{12};
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,codec).unwrap(),d);
+        let legado=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        if modo=="codificar"{
+            let compacto=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,14).unwrap();
+            println!("S655 codec real: legado {} bytes, compacto {} bytes",legado.len(),compacto.len());
+            assert!(compacto.len()<=legado.len());
+            std::fs::write(dir.join("s655-compacto-inicial.bin"),compacto).unwrap();return;
+        }
+        assert_eq!(legado,std::fs::read(dir.join("s649-compacto.bin")).unwrap());
+        let rapido=modo=="compacto";let mut trace=vec![];
+        assert_eq!(m.brotos_em_curso.quantidade(),9);
+        for passo in 0..64{
+            let antes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+            let e=if let Some(q)=escolher_trecho_s641(&m){if m.executar_trecho_sem_receptor(q,rapido).is_some(){Some(6)}else{None}}else{None};
+            let e=e.or_else(||tentar_lote_s625(&mut m,rapido)).or_else(||continuar_s556_um_efeito(&mut m));
+            let Some(e)=e else{assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),antes);println!("S655 guarda seguinte intacta");break;};
+            assert!(e<=2||e==4||e==5||e==6);
+            if passo%12==11{println!("S655 fronteira auditada após {} passos: {} visitas, {} brotos, {} demandas",passo+1,m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade(),m.demandas_nascimento_pendentes.len());}
+            trace.push((e,m.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),m.brotos_em_curso.cotas().cloned(),m.janelas_vencidas_sem_resposta.len(),m.demandas_nascimento_pendentes.len(),m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
+            if !m.demandas_nascimento_pendentes.is_empty(){println!("S655 fronteira de demanda pendente, preservar");break;}
+        }
+        if trace.is_empty(){println!("S655 guarda inicial intacta, não é avanço");}
+        assert_eq!(m.uints.quantidade(),0);
+        // Não imprimir milhares de referências; o arquivo local mantém o traço completo.
+        println!("S655 {modo}: {} passos, {} brotos, {} janelas resolvidas, {} demandas, {} ativos, {} expirados, {} visitas; tipos={:?}",trace.len(),m.brotos_em_curso.quantidade(),m.janelas_vencidas_sem_resposta.len(),m.demandas_nascimento_pendentes.len(),m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),trace.iter().map(|x|x.0).collect::<Vec<_>>());
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("s655-{modo}.bin")),&bytes).unwrap();
+        std::fs::write(dir.join(format!("s655-{modo}.trace")),format!("{trace:?}")).unwrap();
+    }
+
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
