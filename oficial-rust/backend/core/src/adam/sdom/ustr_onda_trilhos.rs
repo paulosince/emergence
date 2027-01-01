@@ -811,6 +811,7 @@ impl OndaDependenteCandidata{
         self.passo_lote(p,lote,false,false)
     }
     pub(super) fn visita_confirmada(&self,sinal:Sinal,ustr:u64)->bool{self.vistos.contains_key(&(sinal,ustr))}
+    pub(super) fn tempo_visita_confirmada(&self,sinal:Sinal,ustr:u64)->Option<TempoDependente>{self.vistos.get(&(sinal,ustr)).copied()}
     /// S365: o Motor já provou que cada soma do componente
     /// é constitutivamente inelegível neste prefixo.
     pub(super) fn passo_prefixo_separado(&mut self,p:&PlanoRegionalCandidato,lote:&[EventoDependente<EfeitoDependente>])->Result<PassoDependente,ErroOndaDependente>{

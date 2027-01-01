@@ -5522,6 +5522,46 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s579_codec_referencias(){
+        if std::env::var_os("V21_TESTAR_CODEC_REFERENCIAS").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let modo=std::env::var("V21_TESTAR_CODEC_REFERENCIAS").unwrap();let d=std::fs::read(dir.join(if modo=="produzir"{"ancora.bin"}else{"ref.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),768usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,768usize<<20,10_000_000,if modo=="produzir"{10}else{11}).unwrap(),d);
+        let max=768usize<<20;
+        assert_eq!(m.brotos_em_curso.quantidade(),4);
+        let raw=m.checkpoint_sessao(&tr,id,max,10_000_000).unwrap();
+        if modo=="produzir"{
+            let c=m.checkpoint_sessao_codec(&tr,id,max,10_000_000,11).unwrap();
+            assert!(c.len()<d.len());
+            let o=m.onda_intervalar.as_ref().unwrap();let(mut trf,mut lrf,mut total)=(0usize,0usize,0usize);
+            for (&u,rs) in &m.registros_intervalares_estacao{for r in rs{
+                total+=1;if o.tempo_visita_confirmada(r.sinal,u)==Some(r.tempo){trf+=1;}
+                if o.limites(r.tempo).unwrap()==r.marca.chegou{lrf+=1;}
+            }}
+            std::fs::write(dir.join("ref.bin"),&c).unwrap();std::fs::write(dir.join("legado.bin"),&raw).unwrap();
+            println!("S579 estado real: {total} marcas, {trf} referências de tempo, {lrf} referências de limite; codec10 {} bytes, codec11 {} bytes, legado {} bytes",d.len(),c.len(),raw.len());
+        }else{
+            assert_eq!(raw,std::fs::read(dir.join("legado.bin")).unwrap());
+        }
+        assert_eq!(continuar_s556_um_efeito(&mut m),Some(1));
+        let x=m.checkpoint_sessao(&tr,id,max,10_000_000).unwrap();
+        std::fs::write(dir.join(if modo=="produzir"{"continuo.bin"}else{"retomado_novo.bin"}),&x).unwrap();
+        println!("S579 referência histórica e expiração reproduzidas: {modo}");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s576_retomar_trecho(){
         if std::env::var_os("V21_RESTAURAR_TRECHO_PRIVADO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
@@ -8635,8 +8675,12 @@ pub(crate) mod checkpoint_motor_composto{
             self.checkpoint_motor_formato(cfg,max,max_n,false)
         }
         fn checkpoint_motor_formato(&self,cfg:[u8;32],max:usize,max_n:u64,compacto:bool)->Option<Vec<u8>>{
+            self.checkpoint_motor_codec(cfg,max,max_n,if compacto{10}else{9})
+        }
+        fn checkpoint_motor_codec(&self,cfg:[u8;32],max:usize,max_n:u64,codec:u8)->Option<Vec<u8>>{
+            let compacto=codec>=10;
             if self.aproximacao.is_some(){return None;} // contrato legado não utilizado em V21
-            let mut b=if compacto{b"V21MOT10".to_vec()}else{b"V21MOT09".to_vec()};b.extend(cfg);t(&mut b,self.instante());
+            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
             for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
             b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
             n(&mut b,self.proxima_base);opt(&mut b,self.utrd_amostras,|b,x|{n(b,x);Some(())})?;
@@ -8670,7 +8714,18 @@ pub(crate) mod checkpoint_motor_composto{
                         let d=self.sinais.dados(r.sinal)?;let i=self.onda_intervalar.as_ref()?.limites(r.tempo).ok()?;
                         if r.centro!=centro||(r.marca.id,r.marca.fonte,r.marca.magnitude)!=(d.id,d.fonte,d.magnitude)||
                            i.minimo<r.marca.chegou.minimo||i.maximo>r.marca.chegou.maximo{return None;}
-                        codificar_sinal(&mut b,r.sinal);put_l(&mut b,r.marca.chegou);put_t(&mut b,r.tempo);
+                        codificar_sinal(&mut b,r.sinal);
+                        if codec==11{
+                            // S579: tempo só referenciado se a onda já confirma
+                            // exatamente a visita; limites históricos só omitidos
+                            // se idênticos aos limites atuais, não mero subconjunto.
+                            let o=self.onda_intervalar.as_ref()?;
+                            let ref_t=o.tempo_visita_confirmada(r.sinal,u)==Some(r.tempo);
+                            let ref_l=i==r.marca.chegou;
+                            b.push(u8::from(ref_t)|u8::from(ref_l)<<1);
+                            if !ref_l{put_l(&mut b,r.marca.chegou);}
+                            if !ref_t{put_t(&mut b,r.tempo);}
+                        }else{put_l(&mut b,r.marca.chegou);put_t(&mut b,r.tempo);}
                     }else{v(&mut b,r.centro);codificar_sinal(&mut b,r.sinal);put_m(&mut b,r.marca);put_t(&mut b,r.tempo);}
                     if b.len()>max{return None;}
                 }
@@ -8698,7 +8753,7 @@ pub(crate) mod checkpoint_motor_composto{
         /// entregar após todas as partes se validarem.
         pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
             perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let compacto=v==b"V21MOT10";if !compacto&&v!=b"V21MOT09"||l.ler(32)?!=cfg{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
             let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
             m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
             m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
@@ -8763,7 +8818,14 @@ pub(crate) mod checkpoint_motor_composto{
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let mut rs=vec![];for _ in 0..quant(&mut l,max_n)?{
                 let (centro,sinal,marca,tempo)=if compacto{
                     let centro=p.material().snapshot().centro(u)?;let sinal=l.sinal()?;let d=m.sinais.dados(sinal)?;
-                    let marca=MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou:get_l(&mut l)?};let tempo=get_t(&mut l)?;
+                    let (chegou,tempo)=if codec==11{
+                        let tag=l.u8()?;if tag>3{return None;}
+                        let li=if tag&2==0{Some(get_l(&mut l)?)}else{None};
+                        let o=m.onda_intervalar.as_ref()?;
+                        let tempo=if tag&1!=0{o.tempo_visita_confirmada(sinal,u)?}else{get_t(&mut l)?};
+                        (if let Some(x)=li{x}else{o.limites(tempo).ok()?},tempo)
+                    }else{(get_l(&mut l)?,get_t(&mut l)?)};
+                    let marca=MarcaIntervalar{id:d.id,fonte:d.fonte,magnitude:d.magnitude,chegou};
                     (centro,sinal,marca,tempo)
                 }else{
                     let centro=gv(&mut l)?;if p.material().snapshot().centro(u)!=Some(centro){return None;}
@@ -8817,7 +8879,7 @@ pub(crate) mod checkpoint_motor_composto{
             }
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: canonicidade");}
             if m.prefixo_gate.is_some_and(|p|m.ultimo_intervalar.is_none_or(|x|x<p.limite)){return None;}
-            if m.checkpoint_motor_formato(cfg,max,max_n,compacto)?.as_slice()!=d{return None;}Some(m)
+            if m.checkpoint_motor_codec(cfg,max,max_n,codec)?.as_slice()!=d{return None;}Some(m)
         }
     }
     /// S501: envelope da sessão; liga a identidade experimental
@@ -8846,9 +8908,12 @@ pub(crate) mod checkpoint_motor_composto{
             self.checkpoint_sessao_formato(tr,i,max,max_n,false)
         }
         pub(crate) fn checkpoint_sessao_formato(&self,tr:&TransdutorAuditivoCandidato,i:IdentidadeSessao,max:usize,max_n:u64,compacto:bool)->Option<Vec<u8>>{
+            self.checkpoint_sessao_codec(tr,i,max,max_n,if compacto{10}else{9})
+        }
+        pub(crate) fn checkpoint_sessao_codec(&self,tr:&TransdutorAuditivoCandidato,i:IdentidadeSessao,max:usize,max_n:u64,codec:u8)->Option<Vec<u8>>{
             if !i.valida()||self.utrd_amostras!=Some(tr.cursor_checkpoint())||!self.utrd_instalada{return None;}
             let mut b=b"V21SES01".to_vec();put_sessao(&mut b,i);n(&mut b,LIMITE_TRECHO_REAL.as_secs());n(&mut b,tr.cursor_checkpoint());t(&mut b,self.instante());
-            blob(&mut b,&tr.checkpoint(max)?,max)?;blob(&mut b,&self.checkpoint_motor_formato(i.cfg,max,max_n,compacto)?,max)?;Some(b)
+            blob(&mut b,&tr.checkpoint(max)?,max)?;blob(&mut b,&self.checkpoint_motor_codec(i.cfg,max,max_n,codec)?,max)?;Some(b)
         }
         pub(crate) fn restaurar_sessao(d:&[u8],esperado:IdentidadeSessao,hw:HardwareAuditivoV18,bd:HardwareBordaV18,
             ustr:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,
