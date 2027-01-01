@@ -5085,6 +5085,31 @@ mod tests{
         }
         println!("S373 {n} caixas/centros contra enumeração integral, igualdade e 1pm preservados");
     }
+    // S537: somente bancada de codec, índices de blocos definidos
+    // pelo conteúdo. Nenhuma alteração ao formato do motor ou à
+    // dinâmica. Arquivos exclusivamente transitórios do runner.
+    #[cfg(feature="certificacao-numerica")]
+    fn s537_exportar_blocos_transitorios(nome:&str,d:&[u8]){
+        use std::io::Write;
+        let dir=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s537-blocos");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut raw=std::fs::File::create(dir.join(format!("{nome}.bin"))).unwrap();raw.write_all(d).unwrap();
+        let mut ix=std::fs::File::create(dir.join(format!("{nome}.ix"))).unwrap();
+        let gear:[u64;256]=std::array::from_fn(|i|{
+            let mut z=(i as u64).wrapping_add(0x9e3779b97f4a7c15);
+            z=(z^(z>>30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z=(z^(z>>27)).wrapping_mul(0x94d049bb133111eb);z^(z>>31)
+        });
+        let(mut h,mut inicio)=(0u64,0usize);
+        for (i,&v) in d.iter().enumerate(){
+            h=(h<<1).wrapping_add(gear[v as usize]);
+            let n=i+1-inicio;
+            if n>=4*(1<<20)||(n>=1<<18&&h&((1<<20)-1)==0){
+                writeln!(ix,"{inicio} {n}").unwrap();inicio=i+1;h=0;
+            }
+        }
+        if inicio<d.len(){writeln!(ix,"{inicio} {}",d.len()-inicio).unwrap();}
+    }
     #[test]
     fn s229_motor_regional_real_cpro_crescimento_incidencia_mesma_agenda(){
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ril_configuracao::carregar_fixture,
@@ -6512,6 +6537,10 @@ mod tests{
                                                                                                 }else{println!("S532 ordem/material do próximo terminal ainda não decidível; fila preservada");}
                                                                                                 assert_eq!(motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),antes);
                                                                                                 assert_eq!(motor.uints.quantidade(),0);
+                                                                                                if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){
+                                                                                                    let id=identidade_s512();let d=motor.checkpoint_sessao(tr.expect("sessão"),id,512usize<<20,10_000_000).expect("sessão antes da fronteira");
+                                                                                                    s537_exportar_blocos_transitorios("antes",&d);
+                                                                                                }
                                                                                                 if std::env::var_os("V21_PROXIMA_FRONTEIRA_BROTOS").is_some(){
                                                                                                     let estado=motor.ultimo_intervalar;let ativos=motor.emissoes_ustr_ativas_sem_candidato.len();
                                                                                                     if let Some((tipo,corte))=motor.prefixo_proxima_fronteira_brotos(){
@@ -6568,6 +6597,7 @@ mod tests{
                                                                                     let tr=tr.expect("cóclea da sessão real");let id=identidade_s512();
                                                                                     let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("sessão real três brotos");
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
+                                                                                    if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){s537_exportar_blocos_transitorios("depois",&d);}
                                                                                     std::fs::write(&p,&d).unwrap();
                                                                                     let z=std::process::Command::new("gzip").args(["-n","-c"]).arg(&p).output();
                                                                                     if std::env::var_os("V21_COMPARAR_COMPRESSAO_PRIVADA").is_some(){
