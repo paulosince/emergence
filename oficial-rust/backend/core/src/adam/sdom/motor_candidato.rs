@@ -6537,6 +6537,30 @@ mod tests{
                                                                                                     if std::env::var_os("V21_EXECUTAR_FRONTEIRA_BROTOS").is_none(){assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),ativos);}
                                                                                                     assert_eq!(motor.uints.quantidade(),0);
                                                                                                 }
+                                                                                                if std::env::var_os("V21_CONTINUAR_FRONTEIRAS_BROTOS").is_some(){
+                                                                                                    let mut executadas=0usize;let mut novas_exp=0usize;let mut novos_term=0usize;
+                                                                                                    for _ in 0..12{
+                                                                                                        let antes=motor.ultimo_intervalar;
+                                                                                                        let Some((tipo,corte))=motor.prefixo_proxima_fronteira_brotos()else{println!("S535 próximo prefixo ainda não decidido");break;};
+                                                                                                        if tipo==1{
+                                                                                                            if let Some(n)=motor.expirar_fronteira_brotos(corte).unwrap(){novas_exp+=n;}
+                                                                                                            else{println!("S535 expiração ainda exige prova");break;}
+                                                                                                        }else if tipo==0{
+                                                                                                            let Some(l)=motor.processar_novos_terminais_brotos().unwrap()else{println!("S535 terminal ainda exige prova");break;};
+                                                                                                            assert!(l.terminais.iter().all(|q|motor.onda_intervalar.as_ref().unwrap().ordem_tempos(q.tempo,corte).unwrap()==crate::adam::pcrt::intervalo_causal::OrdemProvada::MesmoQuantum));
+                                                                                                            let Some((n,bloq))=motor.admitir_emissoes_ustr_intervalares(300000).unwrap()else{println!("S535 exposição ainda exige prova");break;};
+                                                                                                            assert_eq!(n+bloq,l.terminais.len());
+                                                                                                            if n>0&&motor.ativar_emissoes_ustr_sem_candidato().unwrap()!=Some(n){println!("S535 receptor exige prova");break;}
+                                                                                                            novos_term+=l.terminais.len();
+                                                                                                        }else{println!("S535 outra fronteira exige consumidor");break;}
+                                                                                                        executadas+=1;
+                                                                                                        assert!(motor.ultimo_intervalar>antes);
+                                                                                                        assert_eq!(motor.uints.quantidade(),0);
+                                                                                                        println!("S535 efeito real {executadas}: tipo={tipo}, ativos={}, camadas={:?}",motor.emissoes_ustr_ativas_sem_candidato.len(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
+                                                                                                    }
+                                                                                                    println!("S535 controle de até 12 fronteiras adicionais: executadas={executadas}, terminais={novos_term}, expiradas={novas_exp}; nenhuma janela suprimida");
+                                                                                                }
+
                                                                                             }}
                                                                                             else{println!("S528 prefixo prospectivo {visitas} visitas, {positivos} positivos, {novos} novos; corte={corte:?}; nenhuma visita publicada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
                                                                                         }else{println!("S529 prefixo prospectivo não certificado; fila preservada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
