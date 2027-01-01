@@ -8,7 +8,13 @@ use super::{upro_peca_universo::{PrefixoPeca,ErroPeca},upro_arco_certificado::Ma
 const FACES:[[i64;3];6]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 fn xyz(p:Voxel)->[i64;3]{[p.x,p.y,p.z]}
 fn v(p:[i64;3])->Voxel{Voxel::novo(p[0],p[1],p[2])}
-pub fn face_mais_proxima_curva<F>(p:&PrefixoPeca,alvo:Voxel,max:u64,mut exp:F)->Result<BuscaFace,ErroPeca>
+pub fn face_mais_proxima_curva<F>(p:&PrefixoPeca,alvo:Voxel,max:u64,exp:F)->Result<BuscaFace,ErroPeca>
+where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
+    face_mais_proxima_curva_limitada(p,alvo,u128::MAX,max,exp)
+}
+/// S659: uma esfera é limite de procura, não testemunho de contato.
+/// Caixas fora do raio são excluídas por prova, faces ainda exigem matéria.
+pub(super) fn face_mais_proxima_curva_limitada<F>(p:&PrefixoPeca,alvo:Voxel,raio2:u128,max:u64,mut exp:F)->Result<BuscaFace,ErroPeca>
 where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
     let (l,h)=p.limites();
     // Um centro do corpo pode pertencer à peça anterior e ficar
@@ -24,12 +30,13 @@ where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
     // face sugerida precisa de exposição material efetiva.
     let limite=p.limite_terminal()?;
     let global=limite.distancia2_exterior(v(alvo),v(alvo)).map_err(|_|ErroPeca::Capacidade)?;
+    if global>raio2{return Ok(BuscaFace{melhor:None,provada:true,caixas:0,menor_pendente:None});}
     if max>=500{
         for face in limite.sementes_exterior(v(alvo)).map_err(|_|ErroPeca::Capacidade)?.into_iter().take(160){
             if p.face_terminal(face.corpo,face.exterior)?==MateriaArco::Fora{continue;}
-            if exp(face)?!=Exposicao::Livre{continue;}
             let ex=xyz(face.exterior);
             let d=(0..3).try_fold(0u128,|s,i|s.checked_add(u128::from(alvo[i].abs_diff(ex[i])).pow(2))).ok_or(ErroPeca::Capacidade)?;
+            if d>raio2||exp(face)?!=Exposicao::Livre{continue;}
             melhor=Some(FaceMinima{face,distancia2_pm:d});break;
         }
     }
@@ -43,7 +50,7 @@ where F:FnMut(FaceMaterial)->Result<Exposicao,ErroPeca>{
             let ext=q[i].checked_add(dir[i]).ok_or(ErroPeca::Capacidade)?;
             d=d.checked_add(u128::from(alvo[i].abs_diff(ext)).pow(2)).ok_or(ErroPeca::Capacidade)?;
         }
-        Ok(Some((d.max(global),q)))
+        let d=d.max(global);Ok((d<=raio2).then_some((d,q)))
     };
     for f in 0..6{if let Some((d,q))=chave(f,xyz(l),xyz(h))?{fila.push(Reverse((d,f,xyz(l),xyz(h),q)));}}
     while let Some(Reverse((d,f,l,h,q)))=fila.pop(){

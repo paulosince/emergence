@@ -436,18 +436,11 @@ impl CrescimentoRegionalCandidato{
         let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
         super::upro_busca_face_curva::face_mais_proxima_curva(&p,alvo,max,|f|self.face_exposta_curva(malha,e,f).map_err(|_|super::upro_peca_universo::ErroPeca::Material)).map_err(|_|ErroPrimario::Capacidade)
     }
-    /// S658: verificar a face terminal da Upro SEM depender de
-    /// uma incidência passando pela ponta. Uma geometria histórica
-    /// qualquer não é a ponta ativa. Em intervalo não exato, só
-    /// a pose imóvel certificada e matéria estável são elegíveis.
     #[cfg(feature="certificacao-numerica")]
-    pub(super) fn certificar_face_ponta_contato(&self,upro:u64,
-        li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
-        face:crate::adam::pcrt::dispersao::FaceMaterial)->Result<ResultadoFacePonta,ErroPrimario>{
-        use super::{upro_arco_certificado::MateriaArco,upro_peca_universo::PecaMaterialRef};
-        use ResultadoFacePonta::*;
-        use crate::adam::pcrt::dispersao::FaceMaterial;
-        if !self.ramos.contains_key(&upro)||li.minimo>li.maximo||FaceMaterial::nova(face.corpo,face.exterior).is_err(){return Ok(Impedida);}
+    fn pose_ponta_contato(&self,upro:u64,li:crate::adam::pcrt::intervalo_causal::IntervaloInstante)
+      ->Result<Option<(super::upro_peca_universo::PecaMaterialRef<'_>,Instante)>,ErroPrimario>{
+        use super::upro_peca_universo::PecaMaterialRef;
+        if !self.ramos.contains_key(&upro)||li.minimo>li.maximo{return Ok(None);}
         let mut possiveis=Vec::new();
         if let Some(a)=self.curva_ativa.get(&upro){possiveis.push((PecaMaterialRef::Inteira(a),li.minimo,false));}
         if let Some(a)=self.fracionarias_ativas.get(&upro){possiveis.push((PecaMaterialRef::Fracionaria(a),li.minimo,false));}
@@ -457,12 +450,48 @@ impl CrescimentoRegionalCandidato{
             if ps.next().is_some(){return Err(ErroPrimario::Identidade);}
             possiveis.push((p,pose,true));
         }
-        if possiveis.len()!=1{return Ok(Refinar);}
+        if possiveis.len()!=1{return Ok(None);}
         let (peca,pose,imovel)=possiveis.pop().unwrap();
-        let (id,u,ramo,_)=peca.identidade();
+        let (_,u,_,_)=peca.identidade();
         if u!=upro||pose>li.minimo||pose<peca.inicio().map_err(|_|ErroPrimario::Causalidade)?||
-            pose>peca.fim().map_err(|_|ErroPrimario::Causalidade)?{return Ok(Refinar);}
-        if !imovel&&(li.minimo!=li.maximo||pose>=peca.fim().map_err(|_|ErroPrimario::Causalidade)?){return Ok(Refinar);}
+            pose>peca.fim().map_err(|_|ErroPrimario::Causalidade)?{return Ok(None);}
+        if !imovel&&(li.minimo!=li.maximo||pose>=peca.fim().map_err(|_|ErroPrimario::Causalidade)?){return Ok(None);}
+        Ok(Some((peca,pose)))
+    }
+    /// Retorna prova de ausência somente quando TODAS as faces
+    /// dentro da esfera foram excluídas; testemunho não é adesão.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn buscar_contato_ponta<F>(&self,upro:u64,li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
+      centro:Voxel,raio:u64,max:u64,mut material:F)->Result<Option<crate::adam::pcrt::disco_terminal::BuscaFace>,ErroPrimario>
+    where F:FnMut(crate::adam::pcrt::dispersao::FaceMaterial)->crate::adam::pcrt::disco_terminal::Exposicao{
+        use crate::adam::pcrt::disco_terminal::Exposicao;
+        use super::upro_peca_universo::ErroPeca;
+        let Some((peca,pose))=self.pose_ponta_contato(upro,li)?else{return Ok(None);};
+        let Some(p)=peca.certificar(pose,192).map_err(|_|ErroPrimario::Capacidade)?else{return Ok(None);};
+        let b=super::upro_busca_face_curva::face_mais_proxima_curva_limitada(&p,centro,u128::from(raio).pow(2),max,|f|{
+            Ok(match self.certificar_face_ponta_contato(upro,li,f).map_err(|_|ErroPeca::Material)?{
+                ResultadoFacePonta::Certificada(_)=>material(f),
+                ResultadoFacePonta::Impedida=>Exposicao::Impedida,
+                ResultadoFacePonta::Refinar=>Exposicao::Indeterminada,
+            })
+        }).map_err(|_|ErroPrimario::Capacidade)?;
+        Ok(Some(b))
+    }
+
+    /// S658: verificar a face terminal da Upro SEM depender de
+    /// uma incidência passando pela ponta. Uma geometria histórica
+    /// qualquer não é a ponta ativa. Em intervalo não exato, só
+    /// a pose imóvel certificada e matéria estável são elegíveis.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn certificar_face_ponta_contato(&self,upro:u64,
+        li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
+        face:crate::adam::pcrt::dispersao::FaceMaterial)->Result<ResultadoFacePonta,ErroPrimario>{
+        use super::upro_arco_certificado::MateriaArco;
+        use ResultadoFacePonta::*;
+        use crate::adam::pcrt::dispersao::FaceMaterial;
+        if !self.ramos.contains_key(&upro)||li.minimo>li.maximo||FaceMaterial::nova(face.corpo,face.exterior).is_err(){return Ok(Impedida);}
+        let Some((peca,pose))=self.pose_ponta_contato(upro,li)?else{return Ok(Refinar);};
+        let (id,_,ramo,_)=peca.identidade();
         if li.minimo<li.maximo{
             let a=face.corpo;let b=face.exterior;
             let c=crate::espaco::influencia::Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroPrimario::Capacidade)?;
@@ -1401,8 +1430,17 @@ mod tests{
         let inv=crate::adam::pcrt::dispersao::FaceMaterial::nova(f.exterior,f.corpo).unwrap();
         assert!(!matches!(reg.certificar_face_ponta_contato(u,li,inv).unwrap(),ResultadoFacePonta::Certificada(_)));
         let antes=IntervaloInstante::novo(t,t).unwrap();assert!(!matches!(reg.certificar_face_ponta_contato(u,antes,f).unwrap(),ResultadoFacePonta::Certificada(_)));
+        let perto=reg.buscar_contato_ponta(u,li,f.exterior,0,100000,|_|Exposicao::Livre).unwrap().unwrap();
+        assert!(perto.melhor.is_some()&&perto.provada);
+        assert_eq!(perto.melhor.unwrap().distancia2_pm,0);
+        let longe=reg.buscar_contato_ponta(u,li,p.deslocar(1_000_000,1_000_000,0).unwrap(),0,0,|_|panic!("fora da esfera")).unwrap().unwrap();
+        assert!(longe.melhor.is_none()&&longe.provada);
+        let desconhecido=reg.buscar_contato_ponta(u,li,f.exterior,0,100000,|_|Exposicao::Indeterminada).unwrap().unwrap();
+        assert!(desconhecido.melhor.is_none()&&!desconhecido.provada);
         reg.imoveis_curvos.remove(&u);
+        assert!(reg.buscar_contato_ponta(u,li,f.exterior,0,100000,|_|Exposicao::Livre).unwrap().is_none());
         assert_eq!(reg.certificar_face_ponta_contato(u,li,f).unwrap(),ResultadoFacePonta::Refinar);
+        println!("S659 busca restrita ao corpo: testemunho, ausência provada, indeterminação e ponta histórica separados");
         println!("S658 mesma face física certificada sem incidência; face invertida, instante anterior e peça histórica não autorizam contato");
     }
     #[cfg(feature="certificacao-numerica")]

@@ -3897,6 +3897,37 @@ impl<'a> MotorCandidato<'a>{
         Some(ContatoSementeCandidato{broto,ponta,face,tempo:t})
     }
 
+    /// S659: procurar contato no corpo existente no corte, sem
+    /// escolher uma coordenada de contato de antemão. None é
+    /// indeterminação, Some(Err(())) é ausência geométrica provada.
+    #[cfg(feature="certificacao-numerica")]
+    fn buscar_contato_semente(&self,broto:u64,upro:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
+      ->Option<Result<ContatoSementeCandidato,()>>{
+        use crate::adam::pcrt::{intervalo_causal::OrdemProvada,disco_terminal::Exposicao};
+        use super::ustr_volume_uint::ConsultaBrotamentoMaterial;
+        let o=self.onda_intervalar.as_ref()?;
+        if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
+        let s=self.brotos_desprendidos.get(broto)?;
+        if o.ordem_tempos(s.tempo_publicado(),t).ok()?!=OrdemProvada::MesmoQuantum{return None;}
+        let (c,r,_)=s.estado_fisico()?;
+        let li=o.limites(t).ok()?;
+        let reg=&self.regional.as_ref()?.1;
+        let b=reg.buscar_contato_ponta(upro,li,c,r,max,|f|{
+            let a=self.consultar_corpos_constitutivos_no_corte(f.corpo,t);
+            let b=self.consultar_corpos_constitutivos_no_corte(f.exterior,t);
+            match(a,b){
+                (Some(ConsultaBrotamentoMaterial::Definida{ustrs:ma,broto:ba}),Some(ConsultaBrotamentoMaterial::Definida{ustrs:mb,broto:bb}))=>{
+                    if !ma.indeterminados.is_empty()||!mb.indeterminados.is_empty(){Exposicao::Indeterminada}
+                    else if ba.is_none()&&bb==Some(broto)&&ma.certos.is_empty()&&mb.certos.is_empty(){Exposicao::Livre}
+                    else{Exposicao::Impedida}
+                }
+                _=>Exposicao::Indeterminada,
+            }
+        }).ok()??;
+        if let Some(f)=b.melhor{return self.certificar_contato_semente(broto,upro,f.face,t).map(Ok);}
+        if b.provada{Some(Err(()))}else{None}
+    }
+
     /// Consumidor conservador de frentes pós-desprendimento.
     /// Nenhum sinal, camada de término ou visita anterior será
     /// omitido. Uma varredura não certificada é guarda fechada:
@@ -12910,6 +12941,7 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.retomar_expansao_pos_broto(0,300000).is_none());
         let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(crate::Voxel::novo(0,0,0),crate::Voxel::novo(1,0,0)).unwrap();
         assert!(m.certificar_contato_semente(0,1,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
+        assert!(m.buscar_contato_semente(0,1,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
