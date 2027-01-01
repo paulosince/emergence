@@ -220,6 +220,56 @@ pub fn pesquisar_ril_misto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regi
 }
 
 
+/// S572: primeira posição madura livre ao longo da direção
+/// radial que o broto já possui, no material OBSERVADO.
+/// Não define destino físico futuro nem desloca a semente.
+/// Um testemunho de voxel ocupado exclui todos centros
+/// sucessivos que ainda o contêm, por convexidade na reta.
+/// Indeterminação impede escolher um centro mais distante.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_primeiro_radial_maduro(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    b:&super::ustr_volume_uint::RegistroBrotamentoMaterial,outras:&[Caixa],lado:UtrdAuditiva,campo:&CampoRilCandidato,
+    celula:CelulaRil,t:crate::Instante,max_passo:u64,max_consultas:u64,max_material:u64)
+    ->Result<(Option<(CentroLivre,u64,bool)>,u64,u64),ErroPesquisaVolume>{
+    use super::upro_avanco_tempo::DirecaoLocal;
+    let q=b.centro();let c=b.mae_centro();let r=(UINT_DIAMETRO_PM/2)as u64;
+    let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    let ponto=|k|dir.ponto(q,k).map_err(|_|ErroPesquisaVolume::Capacidade);
+    let (mut k,mut n)=(0u64,0u64);
+    // A mãe recuperada é o superconjunto exigido no destino
+    // maduro; o limite interior pode ser excluído por S421.
+    let mut lo=0u64;let mut hi=max_passo;
+    while lo<hi{let mid=lo+(hi-lo+1)/2;
+        let d=dist2(c,ponto(mid)?)?;
+        if d<=u128::from(4_000_000+r-2).pow(2){lo=mid;}else{hi=mid-1;}
+    }
+    if dist2(c,ponto(lo)?)?<=u128::from(4_000_000+r-2).pow(2){k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;}
+    while k<=max_passo&&n<max_consultas{
+        n+=1;let p=ponto(k)?;
+        let Some(cel)=campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?else{return Ok((None,k,n));};
+        let corpo=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        if outras.iter().any(|&x|corpo.distancia_minima_pm(x)==0){return Ok((None,k,n));}
+        let mat=super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_material).map_err(ErroPesquisaVolume::Volume)?;
+        match avaliar(mat,p,&[]){
+            AvaliacaoCentro::Livre{owner}=>return Ok((Some((CentroLivre{centro:p,owner,distancia2_pm:dist2(q,p)?},k,cel==celula)),k,n)),
+            AvaliacaoCentro::Indeterminado=>return Ok((None,k,n)),
+            AvaliacaoCentro::Ocupado{voxel}=>{
+                let r2=u128::from(r).pow(2);
+                if dist2(p,voxel)?>r2{return Err(ErroPesquisaVolume::Capacidade);}
+                let (mut lo,mut hi)=(k,max_passo);
+                while lo<hi{let mid=lo+(hi-lo+1)/2;
+                    if dist2(ponto(mid)?,voxel)?<=r2{lo=mid;}else{hi=mid-1;}
+                }
+                // Todas as posições de k até lo contêm este
+                // voxel de matéria real. Nenhuma foi ignorada
+                // por amostragem ou tolerância.
+                k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;
+            }
+        }
+    }
+    Ok((None,k,n))
+}
+
 /// S421: se a distância dos centros é <= r_ustr+r_uint-2pm,
 /// há um voxel compartilhado: escolha racional no segmento
 /// entre centros na proporção (r_ustr−1):(r_uint−1);

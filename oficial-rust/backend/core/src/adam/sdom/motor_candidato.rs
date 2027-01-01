@@ -7091,6 +7091,19 @@ mod tests{
                                                                                 assert_eq!(antes,(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>()));
                                                                             }
                                                                         }
+                                                                        if std::env::var_os("V21_SONDA_DESTINO_RADIAL").is_some(){
+                                                                            use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+                                                                            let o=motor.onda_intervalar.as_ref().unwrap();let t=*motor.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
+                                                                            let malha=motor.ustrs.malha_regional().unwrap();let reg=&motor.regional.as_ref().unwrap().1;let g=motor.gate_ril.as_ref().unwrap();
+                                                                            for (id,b,_) in motor.brotos_em_curso.iter(){
+                                                                                let (_,d)=motor.demandas_brotos_ativos.get(&id).unwrap();
+                                                                                let (lado,campo)=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).find(|(_,c)|c.localizar(b.mae_centro()).unwrap()==Some(d.celula)).unwrap();
+                                                                                let outras=motor.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,b,_)|b.envolvente().unwrap()).collect::<Vec<_>>();
+                                                                                let r=super::super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,d.celula,li.minimo,20_000_000,256,300000).unwrap();
+                                                                                println!("S572 direção do broto {id}: {r:?}; primeiro lugar maduro CERTIFICADO ao longo da reta se Some, não destino escolhido nem deslocamento");
+                                                                            }
+                                                                            assert_eq!(motor.uints.quantidade(),0);
+                                                                        }
                                                                         if std::env::var_os("V21_SONDA_SAIDA_BROTOS").is_some(){
                                                                             let o=motor.onda_intervalar.as_ref().unwrap();let t=*motor.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
                                                                             let malha=motor.ustrs.malha_regional().unwrap();let reg=&motor.regional.as_ref().unwrap().1;
