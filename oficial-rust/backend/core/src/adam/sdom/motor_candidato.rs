@@ -5024,6 +5024,32 @@ mod tests{
         println!("S512 sessão restaurada e continuada; comparar SHA e bytes fora do processo");
     }
 
+    #[test]
+    fn s545_retomar_fronteira_real(){
+        if std::env::var_os("V21_RESTAURAR_FRONTEIRA_REAL").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let id=identidade_s512();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("agenda.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),512usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap(),d);
+        assert_eq!(m.brotos_em_curso.quantidade(),3);assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),1);
+        let (tipo,corte)=m.prefixo_proxima_fronteira_brotos().expect("S545 prefixo até expiração");assert_eq!(tipo,1);
+        assert_eq!(m.expirar_fronteira_brotos(corte).unwrap(),Some(1));
+        assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),0);assert_eq!(m.uints.quantidade(),0);
+        let x=m.checkpoint_sessao(&tr,id,512usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join("retomado.bin"),&x).unwrap();
+        println!("S545 restaurado pacote ativo, três brotos e próxima expiração real; comparar SHA e bytes fora do processo");
+    }
+
     /// Controle de entrada no soma (não é uma execução física
     /// da cóclea). A malha e a célula são reais, os instantes
     /// abaixo são escolhidos para exercitar a agenda exata.
@@ -6613,6 +6639,13 @@ mod tests{
                                                                                                 }else{println!("S532 ordem/material do próximo terminal ainda não decidível; fila preservada");}
                                                                                                 assert_eq!(motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),antes);
                                                                                                 assert_eq!(motor.uints.quantidade(),0);
+                                                                                                if std::env::var_os("V21_CHECKPOINT_FRONTEIRA_REAL").is_some(){
+                                                                                                    let id=identidade_s512();
+                                                                                                    let d=motor.checkpoint_sessao(tr.expect("cóclea"),id,512usize<<20,10_000_000).expect("sessão antes de expirar");
+                                                                                                    let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();std::fs::write(dir.join("agenda.bin"),&d).unwrap();
+                                                                                                    assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),1);assert_eq!(motor.brotos_em_curso.quantidade(),3);
+                                                                                                    println!("S545 sessão com três brotos e pacote ativo: {} bytes",d.len());
+                                                                                                }
                                                                                                 if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){
                                                                                                     let id=identidade_s512();let d=motor.checkpoint_sessao(tr.expect("sessão"),id,512usize<<20,10_000_000).expect("sessão antes da fronteira");
                                                                                                     s537_exportar_blocos_transitorios("antes",&d);
@@ -6673,6 +6706,11 @@ mod tests{
                                                                                     }
                                                                                     let tr=tr.expect("cóclea da sessão real");let id=identidade_s512();
                                                                                     let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("sessão real três brotos");
+                                                                                    if std::env::var_os("V21_CHECKPOINT_FRONTEIRA_REAL").is_some(){
+                                                                                        assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),0);assert_eq!(motor.brotos_em_curso.quantidade(),3);
+                                                                                        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::write(dir.join("continuo.bin"),&d).unwrap();
+                                                                                        println!("S545 referência após expiração real preservada");
+                                                                                    }
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
                                                                                     if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){s537_exportar_blocos_transitorios("depois",&d);}
                                                                                     std::fs::write(&p,&d).unwrap();
