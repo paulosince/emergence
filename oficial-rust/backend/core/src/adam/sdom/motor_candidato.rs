@@ -65,6 +65,15 @@ enum EfeitoPosBrotoCandidato{
     Avanco(Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>),
     PausaExpansao{broto:u64,tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,voxel:crate::Voxel},
 }
+/// S669: efeitos distintos, sem transformar prefixo
+/// preparado em deslocamento ou expiração consumidos.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+enum PassoPosBrotoCandidato{
+    Materia(EfeitoPosBrotoCandidato),
+    Expiracao{tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,quantidade:usize},
+    Prefixo{tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,visitas:usize,camadas:usize},
+}
 /// S658: geometria observada, ainda não adesão nem aceite.
 #[cfg(feature="certificacao-numerica")]
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -4278,6 +4287,48 @@ impl<'a> MotorCandidato<'a>{
         self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=ts;
         println!("S653 fronteira real pós-desprendimento: {} sementes, {} prefixos; sem inventar contato/disparo",lote.len(),ps.len());
         Some(EfeitoPosBrotoCandidato::Avanco(lote))
+    }
+
+    /// S669: selecionar a próxima fronteira após a saída,
+    /// entre frentes materiais e expirações. Terminal novo,
+    /// janela, mudança de matéria ou ordem indeterminada são
+    /// guardas fechadas para este consumidor. Nunca desempatar
+    /// efeito por identidade, magnitude ou limite inferior.
+    #[cfg(feature="certificacao-numerica")]
+    fn proximo_passo_pos_broto(&mut self,max:u64,max_checkpoint:usize,max_n:u64,rapido:bool)
+      ->Option<PassoPosBrotoCandidato>{
+        use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente};
+        if self.brotos_desprendidos.quantidade()==0{return None;}
+        let o=self.onda_intervalar.as_ref()?;
+        let mut proximo=None::<(bool,TempoDependente)>;
+        {
+            let mut considerar=|materia:bool,t:TempoDependente|->Option<()>{
+                if let Some((antigo,q))=proximo{
+                    match o.ordem_tempos(t,q).ok()?{
+                        OrdemProvada::Antes=>proximo=Some((materia,t)),
+                        OrdemProvada::Depois=>{},
+                        OrdemProvada::MesmoQuantum if antigo==materia=>{},
+                        // Empate entre categorias exige consumidor
+                        // simultâneo específico, não escolher uma.
+                        _=>return None,
+                    }
+                }else{proximo=Some((materia,t));}
+                Some(())
+            };
+            for (_,r) in self.brotos_desprendidos.iter(){considerar(true,r.proxima_frente(o.relogios_para_prova())?.tempo)?;}
+            for e in &self.emissoes_ustr_ativas_sem_candidato{considerar(false,e.fim_disponibilidade)?;}
+        }
+        let (materia,t)=proximo?;
+        let (visitas,camadas)=self.preparar_prefixo_passivo_pos_broto(t,rapido)?;
+        let efeito=if materia{
+            self.publicar_proxima_frente_desprendida(max,max_checkpoint,max_n).map(PassoPosBrotoCandidato::Materia)
+        }else{
+            self.expirar_fronteira_brotos(t).ok().flatten().map(|quantidade|PassoPosBrotoCandidato::Expiracao{tempo:t,quantidade})
+        };
+        if efeito.is_some(){return efeito;}
+        // Se o prefixo estritamente anterior foi publicado,
+        // relatá-lo explicitamente; o evento alvo continua vivo.
+        if visitas!=0||camadas!=0{Some(PassoPosBrotoCandidato::Prefixo{tempo:t,visitas,camadas})}else{None}
     }
 
     /// S657: só rearmar a expansão pausada quando a consulta
@@ -13314,6 +13365,7 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.publicar_primeiro_desprendimento(0,300000,max,max_n).is_none());
         assert!(m.publicar_proxima_frente_desprendida(300000,max,max_n).is_none());
         assert!(m.preparar_prefixo_passivo_pos_broto(TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},true).is_none());
+        assert!(m.proximo_passo_pos_broto(300000,max,max_n,true).is_none());
         assert!(m.retomar_expansao_pos_broto(0,300000).is_none());
         let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(crate::Voxel::novo(0,0,0),crate::Voxel::novo(1,0,0)).unwrap();
         assert!(m.certificar_contato_semente(0,1,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
