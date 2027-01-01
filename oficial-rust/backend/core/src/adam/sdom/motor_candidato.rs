@@ -8290,6 +8290,89 @@ mod tests{
         std::fs::write(dir.join(format!("s639-{modo}.bin")),&bytes).unwrap();
         std::fs::write(dir.join(format!("s639-{modo}.trace")),format!("{ok:?}")).unwrap();
     }
+    /// S641: escolher somente limite auxiliar de cálculo; jamais
+    /// escolher a ordem de efeitos. Qualquer fronteira não provada
+    /// posterior ao limite deve ser incluída ou o trecho recusado.
+    #[cfg(feature="certificacao-numerica")]
+    fn escolher_trecho_s641(m:&MotorCandidato<'_>)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        use crate::adam::pcrt::{intervalo_causal::{OrdemProvada,TempoDependente},dispersao::DISPONIBILIDADE};
+        let o=m.onda_intervalar.as_ref()?;let g=m.gate_ril.as_ref()?;let p=m.ustrs.plano_regional()?;let plano=m.plano_coorte_estatica.as_ref()?;
+        let velho=m.brotos_em_curso.cotas()?.corte;
+        let mut guardas=vec![];for (k,w) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){guardas.push(w.fim_resposta);}}
+        for (_,r,_) in m.brotos_em_curso.iter(){guardas.push(r.fim_formacao()?);}
+        // Uma visita ainda não decidida em alvo RIL é uma fronteira.
+        for (&s,&(base,r)) in &plano.entradas{
+            for &u in &plano.alvos_ril{if let Some(&d)=plano.mapas.get(&r)?.get(&u){
+                if !o.visita_confirmada(s,u){guardas.push(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)});}
+            }}
+        }
+        let mut teto=plano.horizonte;
+        if let Some(t)=m.proximo_instante(){teto=teto.min(t);}
+        if let Some(t)=m.regional.as_ref()?.1.proxima_fronteira(){teto=teto.min(t);}
+        for &g in &guardas{teto=teto.min(o.limites(g).ok()?.minimo);}
+        let mut consumidos=std::collections::BTreeSet::new();
+        for q in &m.terminais_ustr_sem_exposicao{if !consumidos.insert((q.sinal,q.fonte)){return None;}}
+        for e in m.emissoes_ustr_ativas_sem_candidato.iter().chain(&m.emissoes_ustr_expiradas_sem_receptor){if !consumidos.insert((e.pedido.sinal,e.pedido.fonte)){return None;}}
+        let mut refs=vec![];let mut termos=vec![];
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let r=m.registros_intervalares_estacao.get(&u)?.iter().find(|r|r.sinal==s)?;
+            for pr in p.pontas(u).ok()?{if !consumidos.contains(&(s,pr)){
+                let t=r.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?;termos.push(t);refs.push(t);refs.push(t.somar(DISPONIBILIDADE).ok()?);
+            }}
+        }}
+        for e in &m.emissoes_ustr_ativas_sem_candidato{refs.push(e.fim_disponibilidade);}
+        let mut candidatos=refs.iter().filter_map(|&t|{
+            let q=t.somar(crate::Duracao::de_femtossegundos(1)).ok()?;let li=o.limites(q).ok()?;
+            (li.maximo<teto&&o.ordem_tempos(velho,q).ok()==Some(OrdemProvada::Antes)).then_some((li.maximo,q))
+        }).collect::<Vec<_>>();
+        candidatos.sort_unstable_by_key(|x|std::cmp::Reverse(x.0));
+        for (_,q) in candidatos{
+            if !guardas.iter().all(|&x|o.ordem_tempos(q,x).ok()==Some(OrdemProvada::Antes)){continue;}
+            let mut n=0;let mut ok=true;
+            for &x in &refs{match o.ordem_tempos(x,q).ok()?{OrdemProvada::Antes=>n+=1,OrdemProvada::Depois=>{},_=>{ok=false;break;}}}
+            if n>=3&&ok&&termos.iter().any(|&x|o.ordem_tempos(x,q).ok()==Some(OrdemProvada::Antes)){
+                println!("S641 testemunha de cálculo para {n} referências, q={q:?}; não ordem física");
+                return Some(q);
+            }
+        }
+        None
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s641_avancar_por_trechos(){
+        if std::env::var_os("V21_S641_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("s639-preparado.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S641_MODO").unwrap();let rapido=modo=="incremental";let mut trace=vec![];
+        for _ in 0..12{
+            let antes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+            let e=if let Some(q)=escolher_trecho_s641(&m){if m.executar_trecho_sem_receptor(q,rapido).is_some(){Some(6)}else{None}}else{None};
+            let e=e.or_else(||tentar_lote_s625(&mut m,rapido)).or_else(||continuar_s556_um_efeito(&mut m));
+            let Some(e)=e else{assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),antes);println!("S641 guarda seguinte intacta");break;};
+            assert!(e<=2||e==4||e==5||e==6);
+            trace.push((e,m.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),m.brotos_em_curso.cotas().cloned(),m.janelas_vencidas_sem_resposta.len(),m.demandas_nascimento_pendentes.len(),m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        // Não imprimir milhares de referências; o arquivo local mantém o traço completo.
+        println!("S641 {modo}: {} passos, {} brotos, {} janelas resolvidas, {} demandas, {} ativos, {} expirados, {} visitas; tipos={:?}",trace.len(),m.brotos_em_curso.quantidade(),m.janelas_vencidas_sem_resposta.len(),m.demandas_nascimento_pendentes.len(),m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),trace.iter().map(|x|x.0).collect::<Vec<_>>());
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("s641-{modo}.bin")),&bytes).unwrap();
+        std::fs::write(dir.join(format!("s641-{modo}.trace")),format!("{trace:?}")).unwrap();
+    }
+
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
