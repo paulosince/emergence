@@ -9439,6 +9439,78 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s680_reancorar_trecho_um(){
+        let Ok(modo)=std::env::var("V21_S680_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:1,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S680 restaurar estado real")
+            }}
+        }
+        macro_rules! efeito {
+            ($m:expr)=>{{
+                let a=if let Some(q)=escolher_trecho_s641(&($m)){
+                    if ($m).executar_trecho_sem_receptor(q,true).is_some(){Some(6)}else{None}
+                }else{None};
+                a.or_else(||tentar_lote_s625(&mut ($m),true)).or_else(||continuar_s556_um_efeito(&mut ($m)))
+            }}
+        }
+        assert!(modo=="preparar"||modo=="retomar");
+        if modo=="preparar"{
+            let d=std::fs::read(dir.join("s668-incremental.bin")).unwrap();
+            assert!(std::fs::read(dir.join("s668-referencia.bin")).unwrap()==d,"S680 candidatos divergentes, sem log de bytes");
+            let (tr,mut m)=restaurar!(&d,antigo);
+            assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,12).unwrap()==d,"estado serializado divergente; não imprimir payload");
+            assert_eq!(m.brotos_em_curso.quantidade(),9);
+            assert_eq!(m.uints.quantidade(),0);
+            let bytes=m.checkpoint_sessao_codec(&tr,novo,max,n,12).unwrap();
+            let ev=efeito!(m);
+            let ref_cont=m.checkpoint_sessao_codec(&tr,novo,max,n,12).unwrap();
+            if ev.is_none(){assert!(ref_cont==bytes,"guarda modificou estado");}
+            drop(m);drop(tr);
+            let (tr,mut rest)=restaurar!(&bytes,novo);
+            // A reidentificação de transporte não pode modificar a dinâmica.
+            assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,12).unwrap()==d,"estado serializado divergente; não imprimir payload");
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,12).unwrap()==bytes,"estado serializado divergente; não imprimir payload");
+            let e2=efeito!(rest);assert_eq!(e2,ev);
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,12).unwrap()==ref_cont,"estado serializado divergente; não imprimir payload");
+            assert_eq!(rest.uints.quantidade(),0);
+            std::fs::write(dir.join("nova680.bin"),&bytes).unwrap();
+            std::fs::write(dir.join("continuo680.bin"),&ref_cont).unwrap();
+            println!("S680 nova identidade de transporte, retorno integral à identidade anterior e efeito seguinte={ev:?}; {} bytes, sem resultado inventado",bytes.len());
+        }else{
+            let bytes=std::fs::read(dir.join("nova680.bin")).unwrap();
+            let (tr,mut m)=restaurar!(&bytes,novo);
+            assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,12).unwrap()==bytes,"estado serializado divergente; não imprimir payload");
+            assert_eq!(m.brotos_em_curso.quantidade(),9);assert_eq!(m.uints.quantidade(),0);
+            std::fs::write(dir.join("antigo680.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,12).unwrap()).unwrap();
+            let ev=efeito!(m);
+            let cont=m.checkpoint_sessao_codec(&tr,novo,max,n,12).unwrap();
+            if ev.is_none(){assert!(cont==bytes,"guarda modificou estado");}
+            assert_eq!(m.uints.quantidade(),0);
+            std::fs::write(dir.join("retomado680.bin"),&cont).unwrap();
+            println!("S680 retomada real; próximo efeito={ev:?}, {} visitas, {} brotos",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade());
+        }
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s677_continuar_primeira_semente(){
         let Ok(modo)=std::env::var("V21_S677_MODO") else {return;};
         assert!(modo=="incremental"||modo=="referencia");
