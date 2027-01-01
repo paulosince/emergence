@@ -4089,6 +4089,118 @@ impl<'a> MotorCandidato<'a>{
         Some(out)
     }
 
+    /// S666: prefixo estrito de visitas passivas entre frentes
+    /// materiais pós-desprendimento. Não cria grupo novo, não
+    /// consome terminal, expiração nem a frente testemunha.
+    /// A mesma prova também publica as camadas anteriores das
+    /// formações concorrentes; falha deixa todo estado intacto.
+    #[cfg(feature="certificacao-numerica")]
+    fn preparar_prefixo_passivo_pos_broto(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,rapido:bool)
+      ->Option<(usize,usize)>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
+        if self.brotos_desprendidos.quantidade()==0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+            self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return None;}
+        let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;
+        let reg=&self.regional.as_ref()?.1;let li=o.limites(t).ok()?;
+        if self.instante()!=plano.instante||li.maximo>=plano.horizonte||!reg.pendentes().is_empty()||
+            self.agenda.proximo().is_some_and(|x|x<=li.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||
+            o.voltas_podem_preceder(t).ok()?||self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let mut testemunha=false;
+        // Apenas uma fronteira realmente pendente autoriza o corte.
+        for (_,r) in self.brotos_desprendidos.iter(){
+            let f=r.proxima_frente(o.relogios_para_prova())?;
+            match o.ordem_tempos(t,f.tempo).ok()?{OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>testemunha=true,_=>return None;}
+            if o.ordem_tempos(r.tempo_publicado(),t).ok()?!=OrdemProvada::Antes{return None;}
+        }
+        for e in &self.emissoes_ustr_ativas_sem_candidato{
+            match o.ordem_tempos(t,e.fim_disponibilidade).ok()?{OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>testemunha=true,_=>return None;}
+        }
+        for (k,w) in &self.janelas_resposta_gate{
+            if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
+        }
+        if !testemunha{return None;}
+        let ps=self.brotos_em_curso.propor_prefixos_antes_corte(o.relogios_para_prova(),t)?;
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
+        }
+        // Todos os sinais disponíveis não podem interagir com
+        // nenhum corpo durante este prefixo. Não confundir isso
+        // com a prova de expiração no corte.
+        let mut corpos=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        corpos.extend(self.brotos_desprendidos.iter().map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
+        for e in &self.emissoes_ustr_ativas_sem_candidato{
+            let d=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).ok()?;
+            let(a,b)=d.caixa_faces_exteriores().ok()?;let c=crate::espaco::influencia::Caixa::nova(a,b).ok()?.expandir(RAIO_OPERACIONAL_PM+1).ok()?;
+            if corpos.iter().any(|&q|c.distancia_minima_pm(q)==0){return None;}
+        }
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        let mut consumidos=BTreeMap::new();
+        for x in &self.terminais_ustr_sem_exposicao{if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){return None;}}
+        for e in self.emissoes_ustr_ativas_sem_candidato.iter().chain(&self.emissoes_ustr_expiradas_sem_receptor){
+            let x=e.pedido;if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){return None;}
+        }
+        let mut ncons=0usize;
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let m=self.registros_intervalares_estacao.get(&u)?.iter().find(|m|m.sinal==s)?;
+            for pr in p.pontas(u).ok()?{
+                let q=m.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                if let Some(&a)=consumidos.get(&(s,pr)){if a!=q||o.ordem_tempos(q,t).ok()?!=OrdemProvada::Antes{return None;}ncons+=1;}
+                else if o.ordem_tempos(t,q).ok()?!=OrdemProvada::Antes{return None;}
+            }
+        }}
+        if ncons!=consumidos.len(){return None;}
+        // Sem novas visitas, não copiar o estado de milhões de
+        // registros. O consumidor físico ainda verifica o prefixo
+        // completo e publica as camadas concorrentes; aqui é no-op.
+        let mut previsto=0usize;
+        for &(base,raiz) in entradas.values(){previsto=previsto.checked_add(plano.quantidade_por_limite(raiz,base,t,Some(t),o)?)?;}
+        let atual=o.chaves_visitas_confirmadas().len();
+        if previsto==atual{return Some((0,0));}
+        if previsto<atual{return None;}
+        let mut vistos=o.copiar_visitas_confirmadas();let n0=vistos.len();let mut registros=self.registros_intervalares_estacao.clone();let mut decisoes=g.decisoes.clone();
+        let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();
+        let mut atualizar=|t0:TempoDependente,h:Instante|{
+            if h>ultimo{ultimo=h;lote.clear();}
+            if h==ultimo&&!lote.contains(&t0){lote.push(t0);}
+        };
+        let mut novos=0usize;let mut total=0usize;let mut mudaram=std::collections::BTreeSet::new();
+        for (&s,&(base,raiz)) in &entradas{
+            let k=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
+            total=total.checked_add(k)?;
+            let dados=self.sinais.dados(s)?;
+            for &(d,u) in plano.ordenado.get(&raiz)?.get(..k)?{
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if let Some(&ant)=vistos.get(&(s,u)){if ant!=tempo{return None;}continue;}
+                if plano.alvos_ril.contains(&u){return None;}
+                // Uma visita nova anterior ao watermark anterior
+                // não pode ser silenciosamente inserida.
+                if self.ultimo_lote_intervalar.iter().any(|&a|o.ordem_tempos(a,tempo).ok()!=Some(OrdemProvada::Antes)){return None;}
+                let chegou=o.limites(tempo).ok()?;if dados.fonte>chegou.minimo||o.ordem_tempos(tempo,t).ok()?!=OrdemProvada::Antes{return None;}
+                if vistos.insert((s,u),tempo).is_some()||decisoes.insert((u,s),false).is_some(){return None;}
+                let centro=p.material().snapshot().centro(u)?;let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
+                mudaram.insert(u);novos=novos.checked_add(1)?;atualizar(tempo,chegou.maximo);
+            }
+        }
+        if total!=vistos.len()||total!=n0.checked_add(novos)?||decisoes.len()!=total||registros.values().map(Vec::len).sum::<usize>()!=total{return None;}
+        for u in mudaram{registros.get_mut(&u)?.sort_unstable_by_key(|m|m.sinal);}
+        for &(id,k) in &ps{let q=self.brotos_em_curso.get(id)?.camada(k)?;atualizar(q,o.limites(q).ok()?.maximo);}
+        if lote.iter().any(|&q|o.ordem_tempos(q,t).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let onda=if rapido{o.preparar_prefixo_incremental_auditado(p,&entradas,vistos,t,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()).ok()?}
+          else{o.preparar_prefixo_com_gate_retendo(p,&entradas,vistos,t,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()).ok()?.0};
+        if !onda.fila_estritamente_posterior(t).ok()?{return None;}
+        self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+        self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;self.gate_ril.as_mut().expect("gate verificado antes do commit").decisoes=decisoes;
+        self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
+        println!("S666 prefixo passivo pos-broto: {novos} visitas e {} prefixos; fronteira ainda não consumida",ps.len());
+        Some((novos,ps.len()))
+    }
+
     /// Consumidor conservador de frentes pós-desprendimento.
     /// Nenhum sinal, camada de término ou visita anterior será
     /// omitido. Uma varredura não certificada é guarda fechada:
@@ -13113,6 +13225,7 @@ pub(crate) mod checkpoint_motor_composto{
         let legado=m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap();
         assert!(m.publicar_primeiro_desprendimento(0,300000,max,max_n).is_none());
         assert!(m.publicar_proxima_frente_desprendida(300000,max,max_n).is_none());
+        assert!(m.preparar_prefixo_passivo_pos_broto(TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},true).is_none());
         assert!(m.retomar_expansao_pos_broto(0,300000).is_none());
         let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(crate::Voxel::novo(0,0,0),crate::Voxel::novo(1,0,0)).unwrap();
         assert!(m.certificar_contato_semente(0,1,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
