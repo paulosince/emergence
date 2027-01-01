@@ -2,7 +2,7 @@ name: V21 S552 persistência real diferencial isolada com identidade sucessiva
 on:
   push:
     branches: [auditoria/v21-t25-influencia]
-    paths: ['.github/workflows/v21-s552-primeira-broto.yml']
+    paths: ['.github/workflows/v21-s552-delta-real-db.yml']
   workflow_dispatch:
 permissions:
   contents: read
