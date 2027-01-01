@@ -1,0 +1,79 @@
+name: V21 S675 comparar conexão direta sem payload
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s675-conexao-direta.yml']
+permissions:
+  contents: read
+jobs:
+  verificar:
+    if: github.ref == 'refs/heads/auditoria/v21-t25-influencia'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Verificar somente identidade, privilégios e capacidade
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os, re, socket, psycopg
+          from psycopg.conninfo import conninfo_to_dict
+          url=os.environ.get("EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL","")
+          pwd=os.environ.get("EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD","")
+          if not url or not pwd:
+              raise SystemExit("S673: secret de contingência ausente; nenhuma conexão")
+          stage='format'
+          try:
+              cfg=conninfo_to_dict(url)
+              host=cfg.get("host","")
+              user=cfg.get("user","")
+              # Sessão pooler, sem endpoint Neon, conta postgres ou service_role.
+              if not (host.endswith(".pooler.supabase.com") and user.startswith("checkpoint_runner.") and cfg.get("dbname")=="postgres" and str(cfg.get("port"))=="5432"):
+                  raise ValueError("destino")
+              ref=user.split('.',1)[1]
+              if not re.fullmatch('[a-z0-9]{20}',ref): raise ValueError('referência')
+              direct=f'db.{ref}.supabase.co'
+              stage='dns'
+              addrs=socket.getaddrinfo(direct,5432,type=socket.SOCK_STREAM)
+              print('S675 DNS direto: IPv4=%s IPv6=%s'%(any(a[0]==socket.AF_INET for a in addrs),any(a[0]==socket.AF_INET6 for a in addrs)))
+              print('S675 senha bruta com espaços externos=%s'%(pwd!=pwd.strip()))
+              stage='connect_direct'
+              with psycopg.connect(host=direct,port=5432,user='checkpoint_runner',dbname="postgres",password=pwd,sslmode="require",connect_timeout=15) as con:
+                  stage='readonly'
+                  con.read_only=True
+                  with con.cursor() as cur:
+                      stage='identity'
+                      cur.execute("SELECT current_user, current_setting('transaction_read_only'), rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls FROM pg_roles WHERE rolname=current_user")
+                      assert cur.fetchone()==("checkpoint_runner","on",True,False,False,False,False,False)
+                      stage='membership'
+                      cur.execute("SELECT pg_has_role(current_user,'emergence_checkpoint_rw','MEMBER')")
+                      assert cur.fetchone()==(True,)
+                      for t in ("manifesto","bloco","auditoria"):
+                          stage='privileges_'+t
+                          name="emergence_checkpoint."+t
+                          cur.execute("SELECT has_table_privilege(current_user,%s,'SELECT'),has_table_privilege(current_user,%s,'INSERT'),has_table_privilege(current_user,%s,'UPDATE'),has_table_privilege(current_user,%s,'DELETE'),has_table_privilege(current_user,%s,'TRUNCATE')",(name,)*5)
+                          assert cur.fetchone()==(True,t!="auditoria",False,False,False)
+                      stage='cap'
+                      cur.execute("SELECT pg_get_functiondef('emergence_checkpoint.guardar_manifesto()'::regprocedure)")
+                      definition=cur.fetchone()[0]
+                      assert ">268435456" in definition and ">536870912" not in definition
+                      stage='metadata'
+                      cur.execute("SELECT count(*),coalesce(sum(bytes_comprimidos),0) FROM emergence_checkpoint.manifesto")
+                      count,size=cur.fetchone()
+                      assert 0<=size<=268435456
+                      print("S673 PASS: runner restrito, leitura de metadados somente; manifestos=%d bytes declarados=%d limite=268435456"%(count,size))
+          except Exception as exc:
+              # Não divulgar DSN, host, usuário do pooler, senha ou erro que os contenha.
+              msg=str(exc).lower()
+              category=next((label for label, phrases in (("authentication",("password authentication failed","invalid password","authentication failed")),("tenant_or_user",("tenant or user not found","role does not exist","user not found")),("network",("timeout","timed out","connection refused","could not translate host","network is unreachable","no route to host")),("tls",("ssl","tls","certificate")),("connection_limit",("too many connections","max clients","pool exhausted")),("database",("database does not exist",))) if any(p in msg for p in phrases)),"other")
+              code=getattr(exc,"sqlstate",None)
+              if not isinstance(code,str) or len(code)!=5 or not code.isalnum(): code="none"
+              raise SystemExit("S673 recusado; fase=%s; tipo=%s; SQLSTATE=%s; categoria=%s; nenhum payload"%(stage,type(exc).__name__,code,category)) from None
+          PY
