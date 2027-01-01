@@ -2108,33 +2108,44 @@ impl CotasBrotosNoCorte{
         if referencias.iter().any(|&r|a.ordem(r,corte).ok()!=Some(OrdemProvada::Antes)){return None;}
         let mut x=Self::propor(bs,a,corte)?;x.referencias=referencias.to_vec();Some(x)
     }
+    /// S629: limite de cálculo posterior a várias referências
+    /// reais; não diz que seus efeitos são simultâneos ou ordenados.
+    /// A lista canônica de referências não substitui o inventário
+    /// físico de cada emissão, expiração e visita.
+    pub(super) fn propor_trecho<E:Copy+Eq>(bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        corte:crate::adam::pcrt::intervalo_causal::TempoDependente,referencias:&[crate::adam::pcrt::intervalo_causal::TempoDependente])->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if referencias.len()<3||referencias.windows(2).any(|w|(w[0].base,w[0].atraso)>=(w[1].base,w[1].atraso))||
+            referencias.iter().any(|&r|a.ordem(r,corte).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let mut x=Self::propor(bs,a,corte)?;x.referencias=referencias.to_vec();Some(x)
+    }
     pub(super) fn revalidar<E:Copy+Eq>(&self,bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->bool{
-        let novo=if self.referencias.is_empty(){Self::propor(bs,a,self.corte)}else{Self::propor_lote(bs,a,self.corte,&self.referencias)};
+        let novo=if self.referencias.is_empty(){Self::propor(bs,a,self.corte)}else if self.referencias.len()==2{Self::propor_lote(bs,a,self.corte,&self.referencias)}else{Self::propor_trecho(bs,a,self.corte,&self.referencias)};
         novo.as_ref()==Some(self)
     }
     pub(super) fn checkpoint(&self)->Vec<u8>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
-        let mut b=if self.referencias.is_empty(){b"V21COT01".to_vec()}else{b"V21COT02".to_vec()};put_t(&mut b,self.corte);b.extend((self.cotas.len()as u64).to_le_bytes());
+        let mut b=if self.referencias.is_empty(){b"V21COT01".to_vec()}else if self.referencias.len()==2{b"V21COT02".to_vec()}else{b"V21COT03".to_vec()};put_t(&mut b,self.corte);b.extend((self.cotas.len()as u64).to_le_bytes());
         for &(id,l,h) in &self.cotas{b.extend(id.to_le_bytes());b.extend(l.to_le_bytes());b.extend(h.to_le_bytes());}
         if !self.referencias.is_empty(){b.extend((self.referencias.len()as u64).to_le_bytes());for &r in &self.referencias{put_t(&mut b,r);}}b
     }
     fn ler(d:&[u8],bs:&BrotosEmCurso)->Option<Self>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
         use super::ustr_encaminhamento::LeitorSinal;
-        let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21COT01"&&v!=b"V21COT02"{return None;}let corte=get_t(&mut l)?;
+        let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21COT01"&&v!=b"V21COT02"&&v!=b"V21COT03"{return None;}let corte=get_t(&mut l)?;
         let n=l.u64()?;if n!=bs.quantidade()as u64{return None;}
         let mut cotas=vec![];for _ in 0..n{let id=l.u64()?;let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let b=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
             if a>b||b>=bs.get(id)?.quantidade_camadas()-1||bs.camada(id)?!=a||cotas.last().is_some_and(|&(j,_,_)|j>=id){return None;}cotas.push((id,a,b));}
-        let mut referencias=vec![];if v==b"V21COT02"{if l.u64()?!=2{return None;}for _ in 0..2{referencias.push(get_t(&mut l)?);}}
+        let mut referencias=vec![];if v!=b"V21COT01"{let nr=l.u64()?;if (v==b"V21COT02"&&nr!=2)||(v==b"V21COT03"&&(nr<3||nr>d.len()as u64/24)){return None;}for _ in 0..nr{referencias.push(get_t(&mut l)?);}if v==b"V21COT03"&&referencias.windows(2).any(|w|(w[0].base,w[0].atraso)>=(w[1].base,w[1].atraso)){return None;}}
         if !l.fim(){return None;}let x=Self{corte,cotas,referencias};if x.checkpoint()!=d{return None;}Some(x)
     }
     pub(super) fn restaurar<E:Copy+Eq>(d:&[u8],bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
         use super::ustr_encaminhamento::LeitorSinal;
-        let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21COT01"&&v!=b"V21COT02"{return None;}let corte=get_t(&mut l)?;
+        let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21COT01"&&v!=b"V21COT02"&&v!=b"V21COT03"{return None;}let corte=get_t(&mut l)?;
         let n=l.u64()?;if n!=bs.quantidade()as u64{return None;}
         for _ in 0..n{l.ler(40)?;}
-        let x=if v==b"V21COT01"{Self::propor(bs,a,corte)?}else{if l.u64()?!=2{return None;}let refs=[get_t(&mut l)?,get_t(&mut l)?];Self::propor_lote(bs,a,corte,&refs)?};
+        let x=if v==b"V21COT01"{Self::propor(bs,a,corte)?}else if v==b"V21COT02"{if l.u64()?!=2{return None;}let refs=[get_t(&mut l)?,get_t(&mut l)?];Self::propor_lote(bs,a,corte,&refs)?}else{let nr=l.u64()?;if nr<3||nr>d.len()as u64/24{return None;}let mut refs=vec![];for _ in 0..nr{refs.push(get_t(&mut l)?);}Self::propor_trecho(bs,a,corte,&refs)?};
         if !l.fim()||x.checkpoint()!=d{return None;}Some(x)
     }
 }
