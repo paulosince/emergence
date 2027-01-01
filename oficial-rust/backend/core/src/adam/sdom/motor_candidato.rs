@@ -8225,6 +8225,46 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s638_estender_catalogo_sete_brotos(){
+        if std::env::var_os("V21_S638_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("nova636.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        assert_eq!(m.brotos_em_curso.quantidade(),7);assert!(m.demandas_nascimento_pendentes.is_empty());
+        let antes_b=m.brotos_em_curso.checkpoint(1<<24).unwrap();
+        let antes_j=m.janelas_resposta_gate.clone();let antes_v=m.janelas_vencidas_sem_resposta.clone();
+        let antes_g=m.gate_ril.as_ref().unwrap().decisoes.clone();let antes_r=m.registros_intervalares_estacao.clone();
+        let antes_o=m.onda_intervalar.as_ref().unwrap().inventario_fisico_s631();
+        let antes_t=m.ultimo_intervalar;let antes_l=m.ultimo_lote_intervalar.clone();
+        let (limite,total,novas)=m.ampliar_coorte_passiva_completa(60_000_000_000_000_000,150_000_000_000_000_000).expect("S638 catálogo fechado, conservando passado");
+        assert_eq!(m.brotos_em_curso.checkpoint(1<<24).unwrap(),antes_b);
+        assert_eq!(m.janelas_resposta_gate,antes_j);assert_eq!(m.janelas_vencidas_sem_resposta,antes_v);
+        assert!(m.gate_ril.as_ref().unwrap().decisoes==antes_g,"S638 gate divergente");
+        assert!(m.registros_intervalares_estacao==antes_r,"S638 visitas divergentes");
+        assert_eq!(m.onda_intervalar.as_ref().unwrap().inventario_fisico_s631(),antes_o);
+        assert_eq!(m.ultimo_intervalar,antes_t);assert_eq!(m.ultimo_lote_intervalar,antes_l);
+        assert_eq!(m.uints.quantidade(),0);
+        let o=m.onda_intervalar.as_ref().unwrap();
+        let fins=m.brotos_em_curso.iter().map(|(id,r,_)|(id,o.limites(r.fim_formacao().unwrap()).unwrap())).collect::<Vec<_>>();
+        println!("S638 catálogo estendido: horizonte={limite:?}, {total} visitas possíveis, {novas} novas fora alvos RIL, fins={fins:?}, horizonte regional={:?}, nenhuma visita publicada",m.regional.as_ref().unwrap().1.proxima_fronteira());
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        println!("S638 estado codificado {} bytes; não armazenado",bytes.len());
+        // Descritor de cálculo posterior, não avanço físico.
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s632_sonda_janela_apos_trecho(){
         if std::env::var_os("V21_S632_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
