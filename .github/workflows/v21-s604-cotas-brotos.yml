@@ -68,7 +68,7 @@ jobs:
           set -o pipefail
           export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s604-state"
           export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
-          V21_S604_COTAS=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s604_sonda_cotas-brotos -- --nocapture | tee "$RUNNER_TEMP/s604.log"
+          V21_S604_COTAS=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s604_cotas_brotos -- --nocapture | tee "$RUNNER_TEMP/s604.log"
           grep -q 'S604 estado íntegro' "$RUNNER_TEMP/s604.log"
       - name: Limpar temporários
         if: always()
