@@ -62,7 +62,9 @@ jobs:
                       print("S673 PASS: runner restrito, leitura de metadados somente; manifestos=%d bytes declarados=%d limite=268435456"%(count,size))
           except Exception as exc:
               # Não divulgar DSN, host, usuário do pooler, senha ou erro que os contenha.
+              msg=str(exc).lower()
+              category=next((label for label, phrases in (("authentication",("password authentication failed","invalid password","authentication failed")),("tenant_or_user",("tenant or user not found","role does not exist","user not found")),("network",("timeout","timed out","connection refused","could not translate host","network is unreachable","no route to host")),("tls",("ssl","tls","certificate")),("connection_limit",("too many connections","max clients","pool exhausted")),("database",("database does not exist",))) if any(p in msg for p in phrases)),"other")
               code=getattr(exc,"sqlstate",None)
               if not isinstance(code,str) or len(code)!=5 or not code.isalnum(): code="none"
-              raise SystemExit("S673 recusado; fase=%s; tipo=%s; SQLSTATE=%s; nenhum payload"%(stage,type(exc).__name__,code)) from None
+              raise SystemExit("S673 recusado; fase=%s; tipo=%s; SQLSTATE=%s; categoria=%s; nenhum payload"%(stage,type(exc).__name__,code,category)) from None
           PY
