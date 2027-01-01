@@ -3951,6 +3951,67 @@ impl<'a> MotorCandidato<'a>{
         Some((contatos,refinar,ausentes))
     }
 
+    /// S661: proposta de alcance de um SPP já emitido, usando
+    /// um testemunho da face emissora (não procura mínima de todas
+    /// as faces) e a superfície real da semente no corte de chegada.
+    /// Só aceita o caminho direto se TODA a matéria concorrente
+    /// estiver certificada. Não consome o SPP nem publica SPI/aceite.
+    #[cfg(feature="certificacao-numerica")]
+    fn testemunhar_spp_na_semente(&self,indice:usize,broto:u64,receptor:crate::adam::pcrt::dispersao::FaceMaterial,
+      t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
+      ->Option<(crate::adam::pcrt::intervalo_causal::TempoDependente,u128,u64)>{
+        use crate::{espaco::influencia::Caixa,medidas::DistanciaEntreVoxels,adam::pcrt::{
+            dispersao::{PacotePlasticidade,FaceMaterial,atraso_caracteristico},intervalo_causal::OrdemProvada}};
+        use super::{acesso_extracelular_temporal::{certificar_temporal_misto_com_guarda,AcessoTemporal,ErroAcessoTemporal},ustr_volume_uint::ConsultaBrotamentoMaterial};
+        if self.entrada_instrumental_usada||self.bloqueado||self.uints.quantidade()!=0{return None;}
+        FaceMaterial::nova(receptor.corpo,receptor.exterior).ok()?;
+        let e=self.emissoes_ustr_ativas_sem_candidato.get(indice)?;
+        let Sinal::Ida(_)=e.pedido.sinal else{return None;};
+        let o=self.onda_intervalar.as_ref()?;
+        let d=DistanciaEntreVoxels::medir(e.testemunho.exterior,receptor.exterior)?.quadrado_pm2();
+        let chegada=e.pedido.tempo.somar(atraso_caracteristico(d).ok()??).ok()?;
+        if o.ordem_tempos(chegada,t).ok()?!=OrdemProvada::MesmoQuantum||
+          o.ordem_tempos(chegada,e.fim_disponibilidade).ok()?!=OrdemProvada::Antes{return None;}
+        let li=o.limites(e.pedido.tempo).ok()?;let lf=o.limites(chegada).ok()?;
+        if lf.maximo>=e.dados.fonte.somar(super::parametros::VIDA_MARCA)?{return None;}
+        self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+        let corpo=self.consultar_corpos_constitutivos_no_corte(receptor.corpo,t)?;
+        let exterior=self.consultar_corpos_constitutivos_no_corte(receptor.exterior,t)?;
+        let ConsultaBrotamentoMaterial::Definida{ustrs:a,broto:Some(j)}=corpo else{return None;};
+        let ConsultaBrotamentoMaterial::Definida{ustrs:b,broto:None}=exterior else{return None;};
+        if j!=broto||!a.certos.is_empty()||!a.indeterminados.is_empty()||!b.certos.is_empty()||!b.indeterminados.is_empty(){return None;}
+        let u=e.testemunho.exterior;let v=receptor.exterior;
+        let c=Caixa::nova(crate::Voxel::novo(u.x.min(v.x),u.y.min(v.y),u.z.min(v.z)),crate::Voxel::novo(u.x.max(v.x),u.y.max(v.y),u.z.max(v.z))).ok()?.expandir(1).ok()?;
+        let reg=&self.regional.as_ref()?.1;let malha=self.ustrs.malha_regional()?;
+        if !reg.material_estavel_em_caixa(c,li.minimo,lf.maximo).ok()?{return None;}
+        let rc=reg.material_historico_misto(receptor.corpo,lf.minimo).ok()?;
+        if !rc.certos.is_empty()||!rc.refinar.is_empty(){return None;}
+        // Brotos ainda ligados podem ocupar qualquer ponto da
+        // envolvente; se houver interseção, requer prova mais fina.
+        for (_,r,_) in self.brotos_em_curso.iter(){if c.distancia_minima_pm(r.envolvente()?)==0{return None;}}
+        let mut esferas=vec![];
+        for (_,r) in self.brotos_desprendidos.iter(){
+            let a=r.estado_fisico_no_corte(o.relogios_para_prova(),e.pedido.tempo)?;
+            let b=r.estado_fisico_no_corte(o.relogios_para_prova(),chegada)?;
+            if a!=b{return None;}
+            esferas.push((a.0,a.1));
+        }
+        // A forma Ustr nominal continua sendo superconjunto
+        // conservador da mãe em recuperação; não liberar dívida
+        // materna pela fórmula da esfera da filha.
+        let guarda=|c:Caixa|->Result<bool,ErroAcessoTemporal>{
+            let lo=c.min();let hi=c.max();
+            for &(p,r) in &esferas{
+                let ds=[p.x.abs_diff(p.x.clamp(lo.x,hi.x)),p.y.abs_diff(p.y.clamp(lo.y,hi.y)),p.z.abs_diff(p.z.clamp(lo.z,hi.z))];
+                if ds.iter().all(|&d|d<=r)&&ds.iter().map(|&d|u128::from(d).pow(2)).sum::<u128>()<=u128::from(r).pow(2){return Ok(false);}
+            }Ok(true)
+        };
+        let pacote=PacotePlasticidade::novo(e.pedido.sinal.into(),e.dados.fonte,li.minimo,e.dados.magnitude,e.testemunho).ok()?;
+        let AcessoTemporal::DiretoCertificado{caixas,chegada:x}=certificar_temporal_misto_com_guarda(malha,reg,pacote,receptor,lf.maximo,max,guarda).ok()?else{return None;};
+        if x!=lf.minimo{return None;}
+        Some((chegada,d,caixas))
+    }
+
     /// Consumidor conservador de frentes pós-desprendimento.
     /// Nenhum sinal, camada de término ou visita anterior será
     /// omitido. Uma varredura não certificada é guarda fechada:
@@ -12966,6 +13027,7 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.certificar_contato_semente(0,1,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert!(m.buscar_contato_semente(0,1,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         assert!(m.inventariar_contatos_semente(0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
+        assert!(m.testemunhar_spp_na_semente(0,0,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);

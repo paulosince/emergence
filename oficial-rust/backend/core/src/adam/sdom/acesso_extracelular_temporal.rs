@@ -78,9 +78,10 @@ fn livre(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidad
     }
     u.ponto_livre(q,instante(p,q)?)
 }
-fn folha(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidade,a:Voxel,b:Voxel)->Result<bool,ErroAcessoTemporal>{
+fn folha(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidade,a:Voxel,b:Voxel,
+    extra:&impl Fn(Caixa)->Result<bool,ErroAcessoTemporal>)->Result<bool,ErroAcessoTemporal>{
     let mut pts=vec![];for x in a.x.min(b.x)..=a.x.max(b.x){for y in a.y.min(b.y)..=a.y.max(b.y){for z in a.z.min(b.z)..=a.z.max(b.z){
-        let q=Voxel::novo(x,y,z);if livre(fs,u,p,q)?{pts.push((q,instante(p,q)?));}
+        let q=Voxel::novo(x,y,z);if extra(Caixa::ponto(q))?&&livre(fs,u,p,q)?{pts.push((q,instante(p,q)?));}
     }}}
     let mut vistos=vec![(a,instante(p,a)?)];let mut i=0;
     while i<vistos.len(){
@@ -88,35 +89,46 @@ fn folha(fs:&[(u64,FormaUstr)],u:&impl FonteMaterialTemporal,p:PacotePlasticidad
         for &(v,w) in &pts{if w>=t&&!vistos.iter().any(|x|x.0==v)&&v.x.abs_diff(q.x)+v.y.abs_diff(q.y)+v.z.abs_diff(q.z)==1{vistos.push((v,w));}}
     }Ok(false)
 }
-fn certificar_fonte_temporal(m:&MalhaRegionalIndexada,u:&impl FonteMaterialTemporal,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
+fn certificar_fonte_temporal(m:&MalhaRegionalIndexada,u:&impl FonteMaterialTemporal,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64,
+    extra:impl Fn(Caixa)->Result<bool,ErroAcessoTemporal>)->Result<AcessoTemporal,ErroAcessoTemporal>{
     let Some(r)=p.propor_recepcao(receptor).map_err(ErroAcessoTemporal::Dispersao)?else{return Ok(AcessoTemporal::DiretoNaoCertificado);};
     let a=p.face.exterior;let b=receptor.exterior;
     // A agenda deve ter alcançado o instante proposto; não usar
     // previsão de matéria futura como prova de recepção efetiva.
     if agora<r.quantum_caracteristico||u.fronteira().is_some_and(|t|t<=r.quantum_caracteristico){return Ok(AcessoTemporal::TempoPendente);}
     let fs=m.formas_para_esfera(a,RAIO_OPERACIONAL_PM as i64+2).map_err(ErroAcessoTemporal::Indice)?;
-    if !livre(&fs,u,p,a)?||!livre(&fs,u,p,b)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}
+    if !extra(Caixa::ponto(a))?||!extra(Caixa::ponto(b))?||!livre(&fs,u,p,a)?||!livre(&fs,u,p,b)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}
     let mut pilha=vec![(a,b)];let mut caixas=0;
     while let Some((a,b))=pilha.pop(){
         if caixas>=max_caixas{return Ok(AcessoTemporal::DiretoNaoCertificado);}caixas+=1;
-        if caixa_livre(&fs,u,p,a,b)?{continue;}
+        if extra(caixa(a,b)?)?&&caixa_livre(&fs,u,p,a,b)?{continue;}
         if a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)).max(a.z.abs_diff(b.z))<=1{
-            if !folha(&fs,u,p,a,b)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}continue;
+            if !folha(&fs,u,p,a,b,&extra)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}continue;
         }
         let mid=|a:i64,b:i64|((i128::from(a)+i128::from(b))/2) as i64;
         let q=Voxel::novo(mid(a.x,b.x),mid(a.y,b.y),mid(a.z,b.z));
-        if q==a||q==b||!livre(&fs,u,p,q)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}
+        if q==a||q==b||!extra(Caixa::ponto(q))?||!livre(&fs,u,p,q)?{return Ok(AcessoTemporal::DiretoNaoCertificado);}
         pilha.push((a,q));pilha.push((q,b));
     }
     Ok(AcessoTemporal::DiretoCertificado{caixas,chegada:r.quantum_caracteristico})
 }
 pub fn certificar_temporal(m:&MalhaRegionalIndexada,u:&MapaAvancosCandidato,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
-    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas)
+    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas,|_|Ok(true))
 }
 /// S337: o chamador deve fornecer quantum já alcançado ou
 /// horizonte material explicitamente provado na agenda do Motor.
 pub fn certificar_temporal_misto(m:&MalhaRegionalIndexada,u:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64)->Result<AcessoTemporal,ErroAcessoTemporal>{
-    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas)
+    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas,|_|Ok(true))
+}
+/// S661: mesma régua de dispersão, mas com guarda adicional
+/// de matéria variável certificada pelo chamador durante TODO
+/// o intervalo. Uma caixa negada exige subdivisão; não é prova
+/// de ausência de toda recepção, nem autorização para atravessar.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn certificar_temporal_misto_com_guarda(m:&MalhaRegionalIndexada,u:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    p:PacotePlasticidade,receptor:FaceMaterial,agora:Instante,max_caixas:u64,
+    extra:impl Fn(Caixa)->Result<bool,ErroAcessoTemporal>)->Result<AcessoTemporal,ErroAcessoTemporal>{
+    certificar_fonte_temporal(m,u,p,receptor,agora,max_caixas,extra)
 }
 #[cfg(test)]
 mod tests{
@@ -143,5 +155,14 @@ mod tests{
         let x=certificar_temporal(&m,&u,p,receptor,r.quantum_caracteristico,10000).unwrap();
         let AcessoTemporal::DiretoCertificado{chegada,caixas}=x else{panic!("{x:?}")};assert_eq!(chegada,r.quantum_caracteristico);
         println!("S235 caminho temporal certificado em {} caixas; exterior da fonte ocupado depois da travessia mas livre no quantum efetivo",caixas);
+        // S661: a mesma prova deve perder validade diante de um
+        // corpo adicional no percurso (nem atravessar nem declarar
+        // que outra rota é impossível).
+        let ob=Caixa::ponto(Voxel::novo(500_000,0,0));
+        let guarda=|c:Caixa|Ok(c.distancia_minima_pm(ob)>0);
+        assert_eq!(certificar_fonte_temporal(&m,&u,p,receptor,chegada,10000,guarda).unwrap(),AcessoTemporal::DiretoNaoCertificado);
+        let longe=Caixa::ponto(Voxel::novo(500_000,100,0));
+        assert_eq!(certificar_fonte_temporal(&m,&u,p,receptor,chegada,10000,|c|Ok(c.distancia_minima_pm(longe)>0)).unwrap(),x);
+        println!("S661 obstáculo variável interceptado impede testemunho direto; corpo alheio não muda a prova anterior");
     }
 }
