@@ -2716,6 +2716,28 @@ impl BrotosDesprendidos{
         dd.confirmar_lote(&aa,a,externos,lote,guarda)?;
         *ativos=aa;*self=dd;Some(ps)
     }
+    /// S654: uma expansão isolada pode ser pausada somente por
+    /// testemunha voxel positiva da própria mãe. A recusa genérica
+    /// de varredura nunca significa colisão. A camada de crescimento
+    /// não é materializada e os outros prefixos anteriores não somem.
+    pub(super) fn pausar_expansao_materna_com_prefixos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        id:u64,f:FrentePosBroto,max:u64,max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool)->Option<(Voxel,Vec<(u64,u128)>)>{
+        if self.proximo_lote_pos(a,externos)?.as_slice()!=[(id,f)]{return None;}
+        let r=self.get(id)?;let (centro,raio,rec)=r.estado_fisico()?;
+        if f.centro!=centro||f.raio!=raio.checked_add(1)?||f.recuperadas!=rec{return None;}
+        let voxel=r.testemunha_materna(f,max)?;
+        let ps=ativos.propor_prefixos_antes_corte(a,f.tempo)?;
+        if !prova(&ps){return None;}
+        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
+        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        aa.publicar_prefixos_conjuntos(&ps).ok()?;
+        let r=dd.estados.get_mut(&id)?;
+        if !r.pausar_frente_unica(a,f,|z,x|z.testemunha_materna(x,max)==Some(voxel)){return None;}
+        *ativos=aa;*self=dd;Some((voxel,ps))
+    }
     /// Toda a matéria de cada varredura do lote precisa ser
     /// externa disjunta. Só depois de provar TODAS as propostas
     /// troca-se o inventário; uma recusa nunca publica metade.
@@ -2957,6 +2979,35 @@ fn s526_pos_broto_consulta_materia(){
         executadas+=1;
     }
     assert!(executadas>0&&prefixos>0);println!("S652 {executadas} fronteiras pós-saída conjuntas, {prefixos} prefixos adicionais; outros relógios, recusas e restauração exatos");
+    // S654: a filha deslocou um quantum para fora da mãe e
+    // permanece perto dela; não instalar uma Uint madura.
+    let b=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(baseforma,ini).unwrap());
+    let mut aa=BrotosEmCurso::novo();let mut pp=BrotosDesprendidos::novo();let n=b.quantidade_camadas();
+    let mig=MigracaoSuaveUint::nova(b.fim_formacao().unwrap(),b.centro(),DirecaoLocal::nova([1,1,0]).unwrap(),1).unwrap();
+    let t=mig.tempo_passo(1).unwrap();aa.admitir(b).ok().unwrap();aa.publicar_prefixo(2,n-1).unwrap();pp.desprender(&mut aa,2,mig,&a,t,300000,|_,_,_|true).unwrap();
+    let mut pausou=false;
+    for _ in 0..128{
+        let lote=pp.proximo_lote_pos(&a,&[]).unwrap();let (id,f)=lote[0];let estado=pp.get(id).unwrap();
+        let (c,r,n)=estado.estado_fisico().unwrap();let antes=pp.checkpoint(1<<20).unwrap();
+        if f.centro==c&&f.raio==r+1&&f.recuperadas==n{
+            if let Some(voxel)=estado.testemunha_materna(f,300000){
+                assert!(pp.pausar_expansao_materna_com_prefixos(&mut aa,&a,&[f.tempo],id,f,300000,1<<20,1000,|_|true).is_none());
+                assert!(pp.pausar_expansao_materna_com_prefixos(&mut aa,&a,&[],id,f,300000,1<<20,1000,|_|false).is_none());
+                assert_eq!(pp.checkpoint(1<<20).unwrap(),antes);
+                let (v,_)=pp.pausar_expansao_materna_com_prefixos(&mut aa,&a,&[],id,f,300000,1<<20,1000,|_|true).unwrap();
+                assert_eq!(v,voxel);assert_eq!(pp.get(id).unwrap().estado_fisico().unwrap(),(c,r,n));
+                let d=pp.checkpoint(1<<20).unwrap();let rr=BrotosDesprendidos::restaurar_checkpoint(&d,&aa,&a,1<<20,1000).unwrap();assert_eq!(rr.checkpoint(1<<20).unwrap(),d);
+                assert!(rr.get(id).unwrap().sonda_expansao_pausada().is_some());
+                println!("S654 testemunha de colisão positiva {voxel:?}, pausa sem crescer nem perder os relógios");
+                pausou=true;break;
+            }
+        }
+        let (id,f)=lote[0];assert!(pp.pausar_expansao_materna_com_prefixos(&mut aa,&a,&[],id,f,300000,1<<20,1000,|_|true).is_none());
+        assert_eq!(antes,pp.checkpoint(1<<20).unwrap());
+        pp.confirmar_lote_com_prefixos(&mut aa,&a,&[],&lote,1<<20,1000,|_|true,|_,_,_|true).unwrap();
+    }
+    assert!(pausou,"S654 exige testemunha positiva, não uma colisão presumida");
+
 
 
 
