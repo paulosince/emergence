@@ -6873,7 +6873,7 @@ mod tests{
                                                                                         assert!(motor.brotos_em_curso.quantidade()>=4);
                                                                                         let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();
                                                                                         std::fs::write(dir.join("agenda.bin"),&d).unwrap();
-                                                                                        let efeito=continuar_s556_um_efeito(&mut motor);
+                                                                                        let efeito=continuar_s556_um_efeito(motor);
                                                                                         let x=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).unwrap();
                                                                                         std::fs::write(dir.join("continuo.bin"),&x).unwrap();
                                                                                         println!("S556 referência de continuidade: efeito seguinte={efeito:?}, formações={}, nenhum dado bruto público",motor.brotos_em_curso.quantidade());

@@ -148,3 +148,5 @@ jobs:
       - name: Limpar temporários da VM
         if: always()
         run: rm -rf "$RUNNER_TEMP/s556-state" "$RUNNER_TEMP/s556-retomada.log"
+
+# Corrige reempréstimo do motor já mutável.
