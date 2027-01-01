@@ -6107,6 +6107,79 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s599_migracao_radial_real(){
+        if std::env::var_os("V21_S599_MIGRACAO_RADIAL").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use super::super::{ustr_volume_uint::{RegistroBrotamentoMaterial,PosBrotoMaterial},uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,uint_volume_regional::{varredura_primeiro_passo_broto,varredura_frente_pos_broto}};
+        let o=m.onda_intervalar.as_ref().unwrap();let t=*m.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
+        let malha=m.ustrs.malha_regional().unwrap();let reg=&m.regional.as_ref().unwrap().1;
+        assert_eq!(m.brotos_em_curso.quantidade(),6);
+        let g=m.gate_ril.as_ref().unwrap();
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        let a=o.relogios_para_prova();let mut npos=0;let mut frentes=0;
+        for (id,b,_) in m.brotos_em_curso.iter(){
+            let q=b.centro();let c=b.mae_centro();let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).unwrap();
+            let outras=m.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente().unwrap()).collect::<Vec<_>>();
+            let (_,demanda)=m.demandas_brotos_ativos.get(&id).unwrap();
+            let (lado,campo)=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).find(|(_,c)|c.localizar(b.mae_centro()).unwrap()==Some(demanda.celula)).unwrap();
+            let radial=super::super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,demanda.celula,li.minimo,20_000_000,1_000_000,300000).unwrap();
+            println!("S599 destino radial prospectivo id={id}: {radial:?}");
+            let Some((destino,passos,true))=radial.0 else{continue;};
+            let mig=MigracaoSuaveUint::nova(b.fim_formacao().unwrap(),q,dir,passos).unwrap();
+            assert_eq!(mig.centro_no_passo(passos),Some(destino.centro));
+            println!("S599 trajeto integral parametrizado id={id}, passos={passos}, fim={:?}",mig.tempo_passo(passos));
+            let d=mig.centro_no_passo(1).unwrap();let t=mig.tempo_passo(1).unwrap();
+            let saida=varredura_primeiro_passo_broto(malha,reg,b,d,&outras,li,300000).unwrap();
+            println!("S599 primeira saída prospectiva id={id}: {saida:?}");
+            if !saida.is_some_and(|(l,_)|l){continue;}
+            let raw=b.checkpoint();
+            let mut pos=PosBrotoMaterial::novo(RegistroBrotamentoMaterial::restaurar_checkpoint(&raw).unwrap(),b.quantidade_camadas()-1,mig,a,t,300000,|x,y,r|x==q&&y==d&&r==b.raio_semente()).unwrap();
+            npos+=1;let mut count=0;let(mut pausas,mut retomadas)=(0usize,0usize);
+            for _ in 0..512 {
+                if let Some(f)=pos.sonda_expansao_pausada(){
+                    if varredura_frente_pos_broto(malha,reg,&pos,f,&outras,li,300000).unwrap()==Some(true){
+                        assert!(pos.retomar_relogios(a,pos.tempo_publicado(),false,true,|_,_,_|true));retomadas+=1;
+                    }
+                }
+                let f=pos.proxima_frente(a).unwrap();let raw=pos.checkpoint();
+                let mut bloq=outras.clone();bloq.push(crate::espaco::influencia::Caixa::ponto(f.centro));
+                assert!(varredura_frente_pos_broto(malha,reg,&pos,f,&bloq,li,300000).unwrap().is_none());
+                assert_eq!(raw,pos.checkpoint());
+                let livre=varredura_frente_pos_broto(malha,reg,&pos,f,&outras,li,300000).unwrap()==Some(true);
+                if !livre{
+                    let (c,r,n)=pos.estado_fisico().unwrap();
+                    if f.centro==c&&f.raio==r+1&&f.recuperadas==n{
+                        if let Some(voxel)=pos.testemunha_materna(f,300000){
+                            assert!(pos.pausar_frente_unica(a,f,|p,x|p.testemunha_materna(x,300000)==Some(voxel)));
+                            pausas+=1;continue;
+                        }
+                    }
+                    println!("S599 fronteira não certificada id={id}: {f:?}");break;
+                }
+                assert!(pos.confirmar_frente(a,f,|_,_|livre));count+=1;
+            }
+            frentes+=count;println!("S599 broto {id}: {count} fronteiras, pausas={pausas}, retomadas={retomadas}, estado prospectivo={:?}",pos.estado_fisico());
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        println!("S599 {npos}/6 saídas, {frentes} fronteiras de matéria; estado integral intacto; sem desprendimento publicado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s596_guarda_temporal(){
         if std::env::var_os("V21_S596_GUARDA_TEMPORAL").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
