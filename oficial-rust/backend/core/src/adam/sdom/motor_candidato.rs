@@ -8653,6 +8653,113 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s684_prova_serial_sobreposicao(){
+        if std::env::var_os("V21_S684_PROVA").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let restaurar=|d:&[u8],id|{
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+            MotorCandidato::restaurar_sessao(d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).unwrap()
+        };
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let d=std::fs::read(dir.join("entrada679.bin")).unwrap();let(tr,mut m)=restaurar(&d,id);
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let antigo=m.onda_intervalar.as_ref().unwrap().inventario_fisico_s631();
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,OrdemProvada};
+        let q=escolher_trecho_s641(&m).expect("S684 corte provado");
+        let inicio=std::time::Instant::now();
+        m.executar_trecho_sem_receptor(q,true).expect("S684 sonda de sobreposição");
+        let tempo_lote=inicio.elapsed();
+        let alvo_a=m.emissoes_ustr_ativas_sem_candidato.len();
+        let alvo_e=m.emissoes_ustr_expiradas_sem_receptor.len();
+        let total=m.terminais_ustr_sem_exposicao.len()+alvo_a+alvo_e;
+        let (rtr,mut r)=restaurar(&d,id);
+        assert!(r.checkpoint_sessao_codec(&rtr,id,1024usize<<20,10_000_000,12).unwrap()==d);
+        let catalogo=|x:&MotorCandidato<'_>|x.emissoes_ustr_ativas_sem_candidato.iter().chain(&x.emissoes_ustr_expiradas_sem_receptor).map(|e|((e.pedido.sinal,e.pedido.fonte),e.clone())).collect::<std::collections::BTreeMap<_,_>>();
+        let alvo=catalogo(&m);
+        assert_eq!(alvo.len(),alvo_a+alvo_e);
+        let ini=std::time::Instant::now();
+        let mut passos=0;
+        for _ in 0..600{
+            let a=r.emissoes_ustr_ativas_sem_candidato.len();let e=r.emissoes_ustr_expiradas_sem_receptor.len();
+            if a==alvo_a&&e==alvo_e&&r.terminais_ustr_sem_exposicao.len()+a+e==total{break;}
+            assert!(e<=alvo_e&&r.terminais_ustr_sem_exposicao.len()+a+e<=total,"S684 serial cruzou limite");
+            // Caminho anterior, nunca a sonda ampla; os únicos lotes
+            // permitidos são pares comprovadamente concorrentes.
+            let Some(efeito)=tentar_lote_s625(&mut r,true).or_else(||continuar_s556_um_efeito(&mut r)) else {panic!("S684 referência serial parou; não aceitar equivalência");};
+            assert!(efeito<=1||efeito==4||efeito==5,"S684 fronteira distinta antes do corte");
+            passos+=1;
+            if passos%32==0{println!("S684 serial {passos} passos, {} ativos, {} expirados",r.emissoes_ustr_ativas_sem_candidato.len(),r.emissoes_ustr_expiradas_sem_receptor.len());}
+        }
+        assert_eq!(r.emissoes_ustr_ativas_sem_candidato.len(),alvo_a);
+        assert_eq!(r.emissoes_ustr_expiradas_sem_receptor.len(),alvo_e);
+        assert!(catalogo(&r)==alvo,"S684 pacote, tempo, magnitude ou testemunho divergente");
+        let comparar=|a:&Vec<EmissaoDiscoUstrDependente>,b:&Vec<EmissaoDiscoUstrDependente>|{
+            let mut aa=a.clone();let mut bb=b.clone();aa.sort_unstable_by_key(|e|(e.pedido.sinal,e.pedido.fonte));bb.sort_unstable_by_key(|e|(e.pedido.sinal,e.pedido.fonte));assert!(aa==bb,"S684 disponibilidade divergente");
+        };
+        comparar(&m.emissoes_ustr_ativas_sem_candidato,&r.emissoes_ustr_ativas_sem_candidato);
+        comparar(&m.emissoes_ustr_expiradas_sem_receptor,&r.emissoes_ustr_expiradas_sem_receptor);
+        assert!(m.terminais_ustr_sem_exposicao==r.terminais_ustr_sem_exposicao);
+        assert!(m.janelas_resposta_gate==r.janelas_resposta_gate&&m.janelas_vencidas_sem_resposta==r.janelas_vencidas_sem_resposta);
+        assert!(m.demandas_nascimento_pendentes.is_empty()&&r.demandas_nascimento_pendentes.is_empty());
+        assert_eq!(m.sinais.checkpoint(1<<24).unwrap(),r.sinais.checkpoint(1<<24).unwrap());
+        assert_eq!(m.uints.quantidade(),0);assert_eq!(r.uints.quantidade(),0);
+        assert_eq!(m.brotos_desprendidos.quantidade(),0);assert_eq!(r.brotos_desprendidos.quantidade(),0);
+        let o=m.onda_intervalar.as_ref().unwrap();let ro=r.onda_intervalar.as_ref().unwrap();
+        let corte=r.brotos_em_curso.cotas().unwrap().corte;
+        assert!(o.ordem_tempos(corte,q).unwrap()==OrdemProvada::Antes);
+        assert_eq!(m.brotos_em_curso.quantidade(),r.brotos_em_curso.quantidade());
+        for (id,b,k) in m.brotos_em_curso.iter(){let rb=r.brotos_em_curso.get(id).unwrap();assert!(b.checkpoint()==rb.checkpoint());assert!(r.brotos_em_curso.camada(id).unwrap()<=k);}
+        let cq=super::super::ustr_volume_uint::CotasBrotosNoCorte::propor(&r.brotos_em_curso,ro.relogios_para_prova(),q).unwrap();
+        assert_eq!(cq.cotas,m.brotos_em_curso.cotas().unwrap().cotas);
+        let rv=ro.copiar_visitas_confirmadas();let mv=o.copiar_visitas_confirmadas();
+        let mut adicionais=std::collections::BTreeSet::new();
+        for (&(s,u),&t) in &rv{assert_eq!(mv.get(&(s,u)),Some(&t));assert_eq!(m.gate_ril.as_ref().unwrap().decisoes.get(&(u,s)),r.gate_ril.as_ref().unwrap().decisoes.get(&(u,s)));}
+        for (&(s,u),&t) in &mv{if !rv.contains_key(&(s,u)){
+            assert!(o.ordem_tempos(corte,t).unwrap()!=OrdemProvada::Depois);
+            assert_eq!(o.ordem_tempos(t,q).unwrap(),OrdemProvada::Antes);
+            assert_eq!(m.gate_ril.as_ref().unwrap().decisoes.get(&(u,s)),Some(&false));
+            assert!(!m.plano_coorte_estatica.as_ref().unwrap().alvos_ril.contains(&u));
+            adicionais.insert((s,u,t.base,t.atraso));
+        }}
+        for (&u,rs) in &r.registros_intervalares_estacao{let rr=m.registros_intervalares_estacao.get(&u).unwrap();for x in rs{assert!(rr.contains(x),"S684 marca serial diverge");}}
+        assert_eq!(m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),r.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()+adicionais.len());
+        let a=o.inventario_fisico_s631();let b=ro.inventario_fisico_s631();
+        let fisico=|v:&Vec<_>|v.iter().map(|&(s,e,b,t,_)|(s,e,b,t)).collect::<Vec<_>>();
+        // Comparação exata do inventário no próximo efeito, não
+        // eliminar arbitrariamente eventos descendentes passivos.
+        let antigos=antigo.iter().map(|x|x.4).collect::<std::collections::BTreeSet<_>>();
+        let bases=m.plano_coorte_estatica.as_ref().unwrap().entradas.values().map(|&(base,_)|TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).collect::<Vec<_>>();
+        for &t in &bases{assert_eq!(o.limites(t).unwrap(),ro.limites(t).unwrap());for &u in &bases{assert_eq!(o.relogios_para_prova().diferenca_limites(t,u).unwrap(),ro.relogios_para_prova().diferenca_limites(t,u).unwrap());}}
+        println!("S684 corte: {passos} passos seriais, {total} terminais, {} visitas extras passivas comprovadas, cotas iguais, lote {:?}, serial {:?}",adicionais.len(),tempo_lote,ini.elapsed());
+        if adicionais.is_empty(){assert!(fisico(&a)==fisico(&b),"S684 inventário físico no corte diverge");let ia=a.iter().filter(|x|antigos.contains(&x.4)).collect::<Vec<_>>();let ib=b.iter().filter(|x|antigos.contains(&x.4)).collect::<Vec<_>>();assert!(ia==ib,"S684 IDs preexistentes divergentes");}
+        drop(rv);drop(mv);drop(a);drop(b);drop(alvo);drop(adicionais);
+        let e1=tentar_lote_s625(&mut m,true).or_else(||continuar_s556_um_efeito(&mut m));
+        let e2=tentar_lote_s625(&mut r,true).or_else(||continuar_s556_um_efeito(&mut r));
+        assert!(e1.is_some()&&e1==e2,"S684 próximo efeito não comparável");
+        comparar(&m.emissoes_ustr_ativas_sem_candidato,&r.emissoes_ustr_ativas_sem_candidato);
+        comparar(&m.emissoes_ustr_expiradas_sem_receptor,&r.emissoes_ustr_expiradas_sem_receptor);
+        assert!(m.registros_intervalares_estacao==r.registros_intervalares_estacao,"S684 visitas no próximo efeito divergem");
+        assert!(m.gate_ril.as_ref().unwrap().decisoes==r.gate_ril.as_ref().unwrap().decisoes);
+        assert!(m.janelas_resposta_gate==r.janelas_resposta_gate&&m.janelas_vencidas_sem_resposta==r.janelas_vencidas_sem_resposta);
+        assert!(m.brotos_em_curso.checkpoint(1<<24)==r.brotos_em_curso.checkpoint(1<<24),"S684 matéria/cotas no próximo efeito divergentes");
+        let a=m.onda_intervalar.as_ref().unwrap().inventario_fisico_s631();let b=r.onda_intervalar.as_ref().unwrap().inventario_fisico_s631();
+        assert!(fisico(&a)==fisico(&b),"S684 inventário físico após próximo efeito diverge");
+        let ia=a.iter().filter(|x|antigos.contains(&x.4)).collect::<Vec<_>>();let ib=b.iter().filter(|x|antigos.contains(&x.4)).collect::<Vec<_>>();assert!(ia==ib,"S684 IDs preexistentes divergentes após próximo efeito");
+        assert_eq!(m.sinais.checkpoint(1<<24).unwrap(),r.sinais.checkpoint(1<<24).unwrap());
+        println!("S684 PASS: referência serial e lote conservam pacotes, matéria, visitas, relógios, inventário físico e efeito seguinte; sem persistência.");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s631_comparar_prefixo_serial(){
         if std::env::var_os("V21_S631_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
