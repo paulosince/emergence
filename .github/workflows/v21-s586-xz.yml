@@ -1,0 +1,69 @@
+name: V21 S586 persistencia privada checkpoint - controle sintético
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s586-xz.yml','oficial-rust/checkpoint/persistencia_codec.py','oficial-rust/checkpoint/controle_codec.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      pg:
+        image: postgres:16
+        env:
+          POSTGRES_USER: controle
+          POSTGRES_PASSWORD: somente-controle-sintetico
+          POSTGRES_DB: controle
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Validar fronteira de auditoria e cadeia de hashes local à VM GitHub
+        env:
+          TEST_DSN: postgresql://controle:somente-controle-sintetico@localhost:5432/controle
+        run: python oficial-rust/checkpoint/controle_codec.py
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Medir compressão do checkpoint real S578 sem publicar
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DATABASE_URL }}
+        run: |
+          set +x
+          mkdir -p "$RUNNER_TEMP/s586"
+          export S586_DIR="$RUNNER_TEMP/s586"
+          python3 - <<'PY'
+          import os,json,pathlib
+          d=pathlib.Path(os.environ['S586_DIR'])
+          d.joinpath('meta.json').write_text(json.dumps(dict(rodada='00000000-0000-0000-0000-000c5c584121',trecho=0,versao='18a55abb23ede62e1e06df33512fa633e62981cf',configuracao='ac0bdcdda752822cf4bc55d8a93f2bf2da57ec9d2c50b4118d6ec22afe9b6b66',estimulo='61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c')))
+          PY
+          python oficial-rust/checkpoint/persistencia_codec.py retomar "$S586_DIR/meta.json" "$S586_DIR/ancora.bin"
+          printf '%s  %s\n' '84d109d99dfac603e6db04999fc923bc7bfef5a7f350c66ed6b930109a018e28' "$S586_DIR/ancora.bin" | sha256sum -c -
+          PYTHONPATH=oficial-rust/checkpoint python3 - <<'PY'
+          import pathlib,os,time,persistencia_codec as p
+          d=pathlib.Path(os.environ['S586_DIR']);a=d/'ancora.bin';z=d/'xz';r=d/'retorno.bin'
+          t=time.monotonic();p.compactar(a,z,'xz');c=time.monotonic()-t
+          t=time.monotonic();p.expandir(z,r,a.stat().st_size);e=time.monotonic()-t
+          assert p.hash_file(a)==p.hash_file(r)
+          print(f'S586 XZ real {z.stat().st_size} bytes vs gzip S578 84463780, raw {a.stat().st_size}; compactar {c:.2f}s, expandir {e:.2f}s, igualdade hash')
+          PY
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s586"
