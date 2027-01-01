@@ -2025,14 +2025,47 @@ impl PosBrotoMaterial{
         if f.raio!=exp.raio()&&!exp.confirmar(a,f.tempo,f.raio,|_,_|true){return false;}
         self.recuperacao=rec;self.migracao=mig;self.expansao=exp;self.publicado=f.tempo;true
     }
+    /// S558: somente impedimento físico comprovado de UMA
+    /// fronteira isolada permite pausar. Se há movimentos
+    /// simultâneos, avaliar todos juntos; não inferir bloqueio de
+    /// uma simples recusa de certificação. A migração não recebe
+    /// pausa/reinício arbitrário (precisa novo trecho certificado).
+    pub(super) fn pausar_frente_unica<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        f:FrentePosBroto,impedimento:impl FnOnce(&Self,FrentePosBroto)->bool)->bool{
+        if self.proxima_frente(a)!=Some(f)||f.passos!=self.migracao.passos_confirmados(){return false;}
+        let rec=f.recuperadas!=self.recuperacao.recuperadas;let exp=f.raio!=self.expansao.raio();
+        if rec==exp||!impedimento(self,f){return false;}
+        if rec{if !self.recuperacao.pausar(a,f.tempo){return false;}}
+        else if !self.expansao.pausar(a,f.tempo){return false;}
+        self.publicado=f.tempo;true
+    }
+    /// Retomada física da(s) dinâmica(s) pausada(s) sem recuperar
+    /// atraso. Nenhum outro relógio pode vencer antes ou no mesmo
+    /// quantum; nesse caso exige consumidor de lote simultâneo.
+    pub(super) fn retomar_relogios<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,rec:bool,exp:bool,
+        livre:impl FnOnce(&Self,bool,bool)->bool)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if (!rec&&!exp)||(rec&&!self.recuperacao.pausada)||(exp&&!self.expansao.pausada())||
+            !matches!(a.ordem(self.publicado,t).ok(),Some(OrdemProvada::Antes|OrdemProvada::MesmoQuantum)){return false;}
+        let Some(k)=self.migracao.passos_confirmados().checked_add(1)else{return false;};
+        for p in [self.recuperacao.proxima(),self.migracao.tempo_passo(k),self.expansao.proximo()].into_iter().flatten(){
+            if a.ordem(t,p).ok()!=Some(OrdemProvada::Antes){return false;}
+        }
+        if !livre(self,rec,exp){return false;}
+        let Some(mut r)=RecuperacaoMaterna::restaurar_checkpoint(&self.recuperacao.checkpoint(),a)else{return false;};
+        let mut e=self.expansao;
+        if rec&&!r.retomar(a,t){return false;}if exp&&!e.retomar(a,t){return false;}
+        self.recuperacao=r;self.expansao=e;self.publicado=t;true
+    }
     pub(super) fn checkpoint(&self)->Vec<u8>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
-        let mut b=if self.publicado==self.recuperacao.inicio{b"V21POS01".to_vec()}else{b"V21POS02".to_vec()};for x in [self.recuperacao.checkpoint(),self.migracao.checkpoint(),self.expansao.checkpoint()]{b.extend((x.len()as u64).to_le_bytes());b.extend(x);}
+        let mut b=if self.recuperacao.epoca!=self.recuperacao.inicio||self.expansao.epoca()!=self.recuperacao.inicio{b"V21POS03".to_vec()}else if self.publicado==self.recuperacao.inicio{b"V21POS01".to_vec()}else{b"V21POS02".to_vec()};for x in [self.recuperacao.checkpoint(),self.migracao.checkpoint(),self.expansao.checkpoint()]{b.extend((x.len()as u64).to_le_bytes());b.extend(x);}
         put_t(&mut b,self.publicado);b
     }
     pub(super) fn restaurar_checkpoint<E:Copy+Eq>(raw:&[u8],a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
         use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::{OrdemProvada,checkpoint_intervalos::get_t};
-        let mut l=LeitorSinal::novo(raw);let v=l.ler(8)?;let inicial=v==b"V21POS01";if !inicial&&v!=b"V21POS02"{return None;}
+        let mut l=LeitorSinal::novo(raw);let v=l.ler(8)?;let inicial=v==b"V21POS01";let pausas=v==b"V21POS03";if !inicial&&!pausas&&v!=b"V21POS02"{return None;}
         let n=usize::try_from(l.u64()?).ok()?;let rec=RecuperacaoMaterna::restaurar_checkpoint(l.ler(n)?,a)?;
         let n=usize::try_from(l.u64()?).ok()?;let mig=super::uint_material_candidato::MigracaoSuaveUint::restaurar_checkpoint(l.ler(n)?)?;
         let n=usize::try_from(l.u64()?).ok()?;let exp=super::uint_material_candidato::RelogioExpansaoUint::restaurar_checkpoint(l.ler(n)?)?;
@@ -2040,7 +2073,7 @@ impl PosBrotoMaterial{
         // POS01 conserva o formato inaugural. POS02 valida a
         // continuidade dos três relógios sem pausa, não substitui
         // a certificação material do registro anterior.
-        if !l.fim()||rec.pausada||rec.epoca!=rec.inicio||rec.base!=0||mig.passos_confirmados()<1||
+        if !l.fim()||(!pausas&&(rec.pausada||rec.epoca!=rec.inicio||rec.base!=0))||mig.passos_confirmados()<1||
             mig.centro_no_passo(0)?!=rec.broto.centro()||
             a.ordem(mig.tempo_passo(1)?,rec.inicio).ok()?!=OrdemProvada::MesmoQuantum||
             !matches!(a.ordem(rec.broto.fim_formacao()?,mig.tempo_passo(0)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
@@ -2048,6 +2081,13 @@ impl PosBrotoMaterial{
         let mut ex=super::uint_material_candidato::RelogioExpansaoUint::novo(rec.inicio);
         if inicial{
             if rec.inicio!=t||rec.recuperadas!=0||mig.passos_confirmados()!=1||exp!=ex{return None;}
+        }else if pausas{
+            if a.ordem(rec.inicio,t).ok()?!=OrdemProvada::Antes||
+                !matches!(a.ordem(rec.inicio,exp.epoca()).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                !matches!(a.ordem(exp.epoca(),t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                !matches!(a.ordem(rec.epoca,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                rec.limite_proposto(a,t)?!=rec.recuperadas||mig.limite_proposto(a,t)?!=mig.passos_confirmados()||exp.limite_proposto(a,t)?!=exp.raio(){return None;}
+            for p in [rec.proxima(),mig.tempo_passo(mig.passos_confirmados().checked_add(1)?),exp.proximo()].into_iter().flatten(){if a.ordem(t,p).ok()?!=OrdemProvada::Antes{return None;}}
         }else{
             if a.ordem(rec.inicio,t).ok()?!=OrdemProvada::Antes||
                 rec.limite_proposto(a,t)?!=rec.recuperadas||
@@ -2106,6 +2146,27 @@ fn s526_pos_broto_consulta_materia(){
         rr=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(rr.checkpoint(),raw);
         assert!(!rr.confirmar_frente(&a,f,|_,_|true));assert_eq!(rr.checkpoint(),raw);
     }
+    let raw=rr.checkpoint();
+    for rec in [true,false]{
+        let mut z=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();let mut achou=false;
+        for _ in 0..48{
+            let f=z.proxima_frente(&a).unwrap();
+            let unica=f.passos==z.migracao.passos_confirmados()&&if rec{f.recuperadas!=z.recuperacao.recuperadas&&f.raio==z.expansao.raio()}else{f.recuperadas==z.recuperacao.recuperadas&&f.raio!=z.expansao.raio()};
+            if !unica{assert!(z.confirmar_frente(&a,f,|_,_|true));continue;}
+            let antigo=z.checkpoint();assert!(!z.pausar_frente_unica(&a,f,|_,_|false));assert_eq!(z.checkpoint(),antigo);
+            let n=z.recuperacao.recuperadas;let r=z.expansao.raio();
+            assert!(z.pausar_frente_unica(&a,f,|_,_|true));let x=z.checkpoint();assert_eq!(&x[..8],b"V21POS03");
+            z=PosBrotoMaterial::restaurar_checkpoint(&x,&a).unwrap();assert_eq!(z.checkpoint(),x);
+            for _ in 0..4{let p=z.proxima_frente(&a).unwrap();assert!(z.confirmar_frente(&a,p,|_,_|true));if rec{assert_eq!(z.recuperacao.recuperadas,n);}else{assert_eq!(z.expansao.raio(),r);}}
+            let t=z.publicado.somar(dt(1)).unwrap();let before=z.checkpoint();
+            assert!(!z.retomar_relogios(&a,t,rec,!rec,|_,_,_|false));assert_eq!(z.checkpoint(),before);
+            assert!(z.retomar_relogios(&a,t,rec,!rec,|_,_,_|true));
+            if rec{assert_eq!(z.recuperacao.limite_proposto(&a,t),Some(n));}else{assert_eq!(z.expansao.limite_proposto(&a,t),Some(r));}
+            let x=z.checkpoint();z=PosBrotoMaterial::restaurar_checkpoint(&x,&a).unwrap();assert_eq!(x,z.checkpoint());achou=true;break;
+        }
+        assert!(achou);
+    }
+    println!("S558 duas pausas isoladas e retomadas auditadas; demais relógios avançam, sem backlog, POS03 byte a byte");
     println!("S554 24 fronteiras conjuntas: reposição/migração/expansão {:?}; recusa atomicamente, restaura relógios e não reexecuta",cont);
     println!("S526 fase inicial pós-desprendimento: antiga ocupação removida, nova semente, débito e relógios preservados; guardas de fase e material obrigatórias");
 }

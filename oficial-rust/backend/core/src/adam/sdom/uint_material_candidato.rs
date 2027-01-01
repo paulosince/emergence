@@ -198,6 +198,8 @@ impl RelogioExpansaoUint{
         Self{epoca:desprendimento,raio_base:r,raio:r,pausado:false}
     }
     pub(super) fn raio(self)->u64{self.raio}
+    pub(super) fn epoca(self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.epoca}
+    pub(super) fn pausada(self)->bool{self.pausado}
     pub(super) fn proximo(self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
         if self.pausado||self.raio>=super::parametros::UINT_DIAMETRO_PM as u64/2{return None;}
         let passo=(self.raio.checked_sub(self.raio_base)?.checked_add(1)? as u128).checked_mul(super::parametros::UINT_EXPANSAO_RAIO_FS_PM)?;
