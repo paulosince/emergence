@@ -7559,6 +7559,88 @@ mod tests{
         println!("S624 {modo} estado completo preservado");
     }
 
+    // S625: escolhe apenas um *candidato a prova*. A escolha do
+    // menor limite superior não significa escolher o primeiro evento.
+    // Ambos consumidores exigem todas as outras fronteiras, matéria e gate.
+    #[cfg(feature="certificacao-numerica")]
+    fn tentar_lote_s625(m:&mut MotorCandidato<'_>,rapido:bool)->Option<u8>{
+        use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente};
+        let o=m.onda_intervalar.as_ref()?;let g=m.gate_ril.as_ref()?;let p=m.ustrs.plano_regional()?;
+        let mut consumidos=std::collections::BTreeSet::new();
+        for q in &m.terminais_ustr_sem_exposicao{if !consumidos.insert((q.sinal,q.fonte)){return None;}}
+        for e in m.emissoes_ustr_ativas_sem_candidato.iter().chain(&m.emissoes_ustr_expiradas_sem_receptor){if !consumidos.insert((e.pedido.sinal,e.pedido.fonte)){return None;}}
+        let mut fs:Vec<(u8,TempoDependente)>=vec![];
+        for (&(u,s),&sim) in &g.decisoes{
+            if !sim{continue;}
+            let r=m.registros_intervalares_estacao.get(&u)?.iter().find(|r|r.sinal==s)?;
+            for pr in p.pontas(u).ok()?{
+                if consumidos.contains(&(s,pr)){continue;}
+                fs.push((0,r.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?));
+            }
+        }
+        for e in &m.emissoes_ustr_ativas_sem_candidato{fs.push((1,e.fim_disponibilidade));}
+        for (k,w) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){fs.push((2,w.fim_resposta));}}
+        for (_,r,_) in m.brotos_em_curso.iter(){fs.push((3,r.fim_formacao()?));}
+        let ix=fs.iter().enumerate().map(|(i,&(_,t))|Some((i,o.limites(t).ok()?.maximo))).collect::<Option<Vec<_>>>()?.into_iter().min_by_key(|x|x.1)?.0;
+        let primeira=fs[ix];let mut outro=None;
+        for (j,&x) in fs.iter().enumerate(){
+            if j==ix{continue;}
+            match o.ordem_tempos(x.1,primeira.1).ok()?{
+                OrdemProvada::Depois=>{},
+                OrdemProvada::Indeterminada if outro.is_none()=>outro=Some(x),
+                _=>return None,
+            }
+        }
+        let segunda=outro?;
+        println!("S625 candidato a lote, não ordem física: {primeira:?}/{segunda:?}");
+        match (primeira.0,segunda.0){
+            (0,0)=>m.executar_lote_terminais_independentes(primeira.1,segunda.1,rapido).map(|_|4),
+            (0,1)=>m.executar_lote_misto_independente(primeira.1,segunda.1,rapido).map(|_|5),
+            (1,0)=>m.executar_lote_misto_independente(segunda.1,primeira.1,rapido).map(|_|5),
+            _=>None,
+        }
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s625_retomar_delta_e_continuar(){
+        if std::env::var_os("V21_S625_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("nova.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S625_MODO").unwrap();let rapido=modo=="incremental";
+        assert_eq!(m.brotos_em_curso.quantidade(),6);assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),18);
+        assert_eq!(m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),1941763);
+        let mut trace=vec![];
+        for _ in 0..20{
+            let antes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+            let e=tentar_lote_s625(&mut m,rapido).or_else(||continuar_s556_um_efeito(&mut m));
+            let Some(e)=e else{
+                assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),antes,"S625 guarda não pode alterar estado");
+                println!("S625 guarda seguinte não resolvida");break;
+            };
+            assert!(e<=1||e==4||e==5);
+            let c=m.brotos_em_curso.cotas().unwrap().clone();
+            trace.push((e,c,m.emissoes_ustr_ativas_sem_candidato.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
+        }
+        assert!(trace.first().is_some_and(|x|x.0==4));assert_eq!(m.uints.quantidade(),0);
+        println!("S625 {modo}: {} lotes/efeitos após delta S622, trace={trace:?}",trace.len());
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("s625-{modo}.bin")),&bytes).unwrap();
+        std::fs::write(dir.join(format!("s625-{modo}.trace")),format!("{trace:?}")).unwrap();
+    }
+
     #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s621_retomar_lote(){
