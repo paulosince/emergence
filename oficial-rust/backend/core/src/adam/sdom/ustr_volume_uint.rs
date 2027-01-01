@@ -2375,6 +2375,7 @@ impl PosBrotoMaterial{
         if let Some(f)=f{unir(u,Caixa::ponto(f.centro).expandir(f.raio as u128).ok()?)}else{Some(u)}
     }
     pub(super) fn broto_original(&self)->&RegistroBrotamentoMaterial{&self.recuperacao.broto}
+    pub(super) fn envolvente_atual(&self)->Option<crate::espaco::influencia::Caixa>{self.envolvente_corpos(None)}
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
     /// A recusa de uma envolvente não é impedimento. Só um

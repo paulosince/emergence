@@ -3853,6 +3853,71 @@ impl<'a> MotorCandidato<'a>{
         Some(t)
     }
 
+    /// S653: consulta material no corte atual do Motor. Não
+    /// adiantar corpos até a próxima fronteira só para encontrar
+    /// um receptor. A consulta de trace histórico continua distinta.
+    #[cfg(feature="certificacao-numerica")]
+    fn consultar_corpos_constitutivos_no_corte(&self,p:crate::Voxel,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<super::ustr_volume_uint::ConsultaBrotamentoMaterial>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let o=self.onda_intervalar.as_ref()?;
+        if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
+        self.brotos_desprendidos.consultar_no_corte(&self.brotos_em_curso,o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?)
+    }
+    /// Consumidor conservador de frentes pós-desprendimento.
+    /// Nenhum sinal, camada de término ou visita anterior será
+    /// omitido. Uma varredura não certificada é guarda fechada:
+    /// não equivale a colisão positiva nem autorização de pausa.
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_proxima_frente_desprendida(&mut self,max:u64,max_checkpoint:usize,max_n:u64)
+        ->Option<Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>>{
+        use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante};
+        use super::uint_volume_regional::varredura_frente_pos_broto;
+        if self.brotos_desprendidos.quantidade()==0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+            self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+        let o=self.onda_intervalar.as_ref()?;let plano=self.plano_coorte_estatica.as_ref()?;let reg=&self.regional.as_ref()?.1;
+        if self.instante()!=plano.instante||!reg.pendentes().is_empty(){return None;}
+        let externas=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+        let lote=self.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&externas)?;
+        let t=lote.first()?.1.tempo;let li=o.limites(t).ok()?;
+        if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
+            reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
+        for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        let mut total=0usize;
+        for (&s,&(base,raiz)) in &plano.entradas{
+            let n=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;total=total.checked_add(n)?;
+            for &(d,u) in &plano.ordenado.get(&raiz)?[..n]{
+                if o.tempo_visita_confirmada(s,u)!=Some(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}){return None;}
+            }
+        }
+        if total!=o.chaves_visitas_confirmadas().len(){return None;}
+        let ps=self.brotos_em_curso.propor_prefixos_antes_corte(o.relogios_para_prova(),t)?;
+        let malha=self.ustrs.malha_regional()?;
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
+        }
+        let mut provadas=std::collections::BTreeSet::new();
+        for &(id,f) in &lote{
+            let estado=self.brotos_desprendidos.get(id)?;
+            let mut outras=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+            outras.extend(self.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
+            let ini=o.limites(estado.tempo_publicado()).ok()?.minimo;
+            let intervalo=IntervaloInstante::novo(ini,li.maximo).ok()?;
+            if varredura_frente_pos_broto(malha,reg,estado,f,&outras,intervalo,max).ok()?!=Some(true){return None;}
+            provadas.insert(id);
+        }
+        // Confirmação conjunta também testa as envolventes varridas
+        // de todos movimentos do mesmo quantum, sem publicar metade.
+        let mut ts=Vec::new();let mut ultimo=li.maximo;
+        for &(_,f) in &lote{if !ts.contains(&f.tempo){ts.push(f.tempo);}ultimo=ultimo.max(o.limites(f.tempo).ok()?.maximo);}
+        self.brotos_desprendidos.confirmar_lote_com_prefixos(&mut self.brotos_em_curso,o.relogios_para_prova(),
+            &externas,&lote,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,_,_|provadas.contains(&id))?;
+        self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=ts;
+        println!("S653 fronteira real pós-desprendimento: {} sementes, {} prefixos; sem inventar contato/disparo",lote.len(),ps.len());
+        Some(lote)
+    }
+
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
@@ -12713,6 +12778,8 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.inventario_brotos_coerente());assert_eq!(m.brotos_desprendidos.quantidade(),0);
         let legado=m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap();
         assert!(m.publicar_primeiro_desprendimento(0,300000,max,max_n).is_none());
+        assert!(m.publicar_proxima_frente_desprendida(300000,max,max_n).is_none());
+        assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
         println!("S650 recusa sem broto formado preserva motor integral; consumidor candidato, ainda sem saída real");
         let novo=m.checkpoint_motor_codec(cfg,max,max_n,15).unwrap();
