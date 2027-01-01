@@ -73,3 +73,5 @@ jobs:
       - name: Limpar temporários privados
         if: always()
         run: rm -rf "$RUNNER_TEMP/s573-state" "$RUNNER_TEMP/s573.log"
+
+# Corrigir inclusão única da função de controle.
