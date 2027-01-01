@@ -12166,6 +12166,38 @@ pub(crate) mod checkpoint_motor_composto{
         Some(PesquisaCaptacaoCurva::de_checkpoint(sp,caixas,fonte,sementes,buscas))
     }
 
+    // S644: índice de serialização, nunca identidade dinâmica. A ordem
+    // canônica das chaves já existe no catálogo V21SIG01 autenticado.
+    fn put_sinal_indexado(b:&mut Vec<u8>,chaves:&[Sinal],s:Sinal)->Option<()>{
+        let i=u32::try_from(chaves.binary_search(&s).ok()?).ok()?;
+        b.extend(i.to_le_bytes());Some(())
+    }
+    fn get_sinal_indexado(l:&mut LeitorSinal<'_>,chaves:&[Sinal])->Option<Sinal>{
+        let i=u32::from_le_bytes(l.ler(4)?.try_into().ok()?);
+        chaves.get(usize::try_from(i).ok()?).copied()
+    }
+    #[test]
+    fn s644_indice_catalogo_sinais(){
+        use crate::adam::{sdom::{ustr_encaminhamento::Ida,cpro_estado_candidato::IncidenciaCpro},transducao::transdutor_candidato::{OrigemTransdutiva,UtrdAuditiva}};
+        let mut c=CatalogoSinais::novo();let mut seq=Vec::new();
+        for i in (0..200u64).rev(){
+            let fonte=Instante::de_femtossegundos(100+i as u128);
+            let s=c.registrar_incidencia(300,1,IncidenciaCpro{origem:OrigemTransdutiva{utrd:UtrdAuditiva::Direita,faixa:2,ponto:9},ordinal:i,fonte,magnitude:i+1},RegiaoFuncional(1)).unwrap();
+            let Sinal::Ida(ida)=s else{panic!()};
+            let v=c.registrar_spi_observado(40,i,ida,Instante::de_femtossegundos(1000+i as u128),i+2,RegiaoFuncional(1)).unwrap();seq.extend([s,v]);
+        }
+        let raw=c.checkpoint(1<<20).unwrap();let r=CatalogoSinais::retomar(&raw,1<<20,1000).unwrap();
+        let chaves=c.chaves_checkpoint();assert_eq!(chaves,r.chaves_checkpoint());assert_eq!(chaves.len(),400);
+        let mut legado=Vec::new();let mut compacto=Vec::new();
+        for k in 0..100000usize{let s=seq[(k*131)%seq.len()];codificar_sinal(&mut legado,s);put_sinal_indexado(&mut compacto,&chaves,s).unwrap();}
+        let chaves_restauradas=r.chaves_checkpoint();let mut l=LeitorSinal::novo(&compacto);let mut reconstruido=Vec::new();
+        for k in 0..100000usize{let s=get_sinal_indexado(&mut l,&chaves_restauradas).unwrap();assert_eq!(s,seq[(k*131)%seq.len()]);assert_eq!(r.dados(s),c.dados(s));codificar_sinal(&mut reconstruido,s);}
+        assert!(l.fim());assert_eq!(reconstruido,legado);
+        assert!(put_sinal_indexado(&mut Vec::new(),&chaves,Sinal::Ida(Ida{upro:999,ramo:0,emissao:0})).is_none());
+        assert!(get_sinal_indexado(&mut LeitorSinal::novo(&[255;4]),&chaves).is_none());
+        assert!(get_sinal_indexado(&mut LeitorSinal::novo(&[0;3]),&chaves).is_none());
+        println!("S644 referência de identidade: 100000 registros, legado {} bytes, índice {} bytes, metadados e ordem exatos",legado.len(),compacto.len());
+    }
     impl<'a> MotorCandidato<'a>{
         /// S496: composição versionada dos mecanismos já
         /// testados. Falha fechada em estados de pesquisa ainda
@@ -12179,7 +12211,7 @@ pub(crate) mod checkpoint_motor_composto{
         fn checkpoint_motor_codec(&self,cfg:[u8;32],max:usize,max_n:u64,codec:u8)->Option<Vec<u8>>{
             let compacto=codec>=10;
             if self.aproximacao.is_some(){return None;} // contrato legado não utilizado em V21
-            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),12=>b"V21MOT12".to_vec(),13=>b"V21MOT13".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
+            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),12=>b"V21MOT12".to_vec(),13=>b"V21MOT13".to_vec(),14=>b"V21MOT14".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
             for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
             b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
             n(&mut b,self.proxima_base);opt(&mut b,self.utrd_amostras,|b,x|{n(b,x);Some(())})?;
@@ -12200,6 +12232,7 @@ pub(crate) mod checkpoint_motor_composto{
             n(&mut b,self.ultimo_lote_intervalar.len()as u64);for &x in &self.ultimo_lote_intervalar{put_t(&mut b,x);}
             n(&mut b,self.refinos_intervalares.len()as u64);for &(x,l,y) in &self.refinos_intervalares{n(&mut b,x.0);put_l(&mut b,l);t(&mut b,y);}
             n(&mut b,self.registros_estacao.len()as u64);for (&u,r) in &self.registros_estacao{n(&mut b,u);blob(&mut b,&r.checkpoint(max)?,max)?;}
+            let indice_sinais=if codec>=14{self.sinais.chaves_checkpoint()}else{Vec::new()};
             n(&mut b,self.registros_intervalares_estacao.len()as u64);for (&u,rs) in &self.registros_intervalares_estacao{
                 n(&mut b,u);n(&mut b,rs.len()as u64);for r in rs{
                     if r.ustr!=u{return None;}
@@ -12213,7 +12246,7 @@ pub(crate) mod checkpoint_motor_composto{
                         let d=self.sinais.dados(r.sinal)?;let i=self.onda_intervalar.as_ref()?.limites(r.tempo).ok()?;
                         if r.centro!=centro||(r.marca.id,r.marca.fonte,r.marca.magnitude)!=(d.id,d.fonte,d.magnitude)||
                            i.minimo<r.marca.chegou.minimo||i.maximo>r.marca.chegou.maximo{return None;}
-                        codificar_sinal(&mut b,r.sinal);
+                        if codec>=14{put_sinal_indexado(&mut b,&indice_sinais,r.sinal)?;}else{codificar_sinal(&mut b,r.sinal);}
                         if codec>=11{
                             // S579: tempo só referenciado se a onda já confirma
                             // exatamente a visita; limites históricos só omitidos
@@ -12252,7 +12285,7 @@ pub(crate) mod checkpoint_motor_composto{
         /// entregar após todas as partes se validarem.
         pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
             perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,b"V21MOT12"=>12,b"V21MOT13"=>13,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,b"V21MOT12"=>12,b"V21MOT13"=>13,b"V21MOT14"=>14,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
             let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
             m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
             m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
@@ -12314,9 +12347,10 @@ pub(crate) mod checkpoint_motor_composto{
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: estacoes");}
             let p=m.ustrs.plano_regional()?;
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;if !p.existe(u)||m.registros_estacao.insert(u,RegistroPcrtLocal::restaurar_checkpoint(gb(&mut l,max)?,c.raizes(),max,max_n)?).is_some(){return None;}}
+            let indice_sinais=if codec>=14{m.sinais.chaves_checkpoint()}else{Vec::new()};
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let mut rs=vec![];for _ in 0..quant(&mut l,max_n)?{
                 let (centro,sinal,marca,tempo)=if compacto{
-                    let centro=p.material().snapshot().centro(u)?;let sinal=l.sinal()?;let d=m.sinais.dados(sinal)?;
+                    let centro=p.material().snapshot().centro(u)?;let sinal=if codec>=14{get_sinal_indexado(&mut l,&indice_sinais)?}else{l.sinal()?};let d=m.sinais.dados(sinal)?;
                     let (chegou,tempo)=if codec>=11{
                         let tag=l.u8()?;if tag>3{return None;}
                         let li=if tag&2==0{Some(get_l(&mut l)?)}else{None};

@@ -19,6 +19,8 @@ pub struct CatalogoSinais{dados:BTreeMap<Sinal,DadosSinal>,origens:BTreeMap<u64,
 impl CatalogoSinais{
     pub fn novo()->Self{Self::default()}
     pub fn dados(&self,s:Sinal)->Option<DadosSinal>{self.dados.get(&s).copied()}
+    /// Ordem canônica do catálogo persistido, apenas para codec.
+    pub(crate) fn chaves_checkpoint(&self)->Vec<Sinal>{self.dados.keys().copied().collect()}
     /// Registrar metadado da incidência real, desde que a identidade
     /// de Upro vinculada a essa origem já seja inequívoca. Não emitir
     /// SPP até uma chegada efetiva em superfície de terminal.
