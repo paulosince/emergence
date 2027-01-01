@@ -1174,6 +1174,63 @@ impl<'a> MotorCandidato<'a>{
         println!("S396 TERMINAL AUTORIZADO REAL DA AGENDA: {terminais:?}; concorrentes preservados={concorrentes}; nenhuma escolha de quantum");
         Ok(Some(LoteIntervalar{marcas:vec![],terminais,terminais_inibidos_ril:vec![]}))
     }
+    /// S532: consumir a primeira fronteira de terminal novo
+    /// enquanto a formação material continua. As camadas de
+    /// TODOS os brotos que precedem a emissão devem estar
+    /// publicadas. Se a próxima coincide, resolver a composição
+    /// simultânea antes de publicar (não escolher ordem).
+    #[cfg(feature="certificacao-numerica")]
+    fn processar_novos_terminais_brotos(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
+        if self.brotos_em_curso.vazio()||self.bloqueado||self.uints.quantidade()!=0||
+            self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return Ok(None);}
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let mut cs=vec![];
+        for (&(u,s),&sim) in &g.decisoes{
+            if !sim||self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){continue;}
+            for (pr,t) in o.pedidos_de_partida(s,u){cs.push((s,pr,t,o.limites(t).map_err(ErroMotor::OndaIntervalar)?));}
+        }
+        let Some(q)=cs.iter().min_by_key(|x|x.3.maximo).copied()else{return Ok(None);};let corte=q.2;let li=q.3;
+        let mut esperados=vec![];
+        for x in cs{match o.ordem_tempos(x.2,corte).map_err(ErroMotor::Intervalo)?{
+            OrdemProvada::MesmoQuantum=>esperados.push((x.0,x.1,x.2)),
+            OrdemProvada::Depois=>{},_=>return Ok(None),
+        }}
+        if li.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
+            self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo))||
+            o.voltas_podem_preceder(corte).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            let t=r.camada(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            let prox=r.camada(k.checked_add(1).ok_or(ErroMotor::FronteiraProcuraPendente)?).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            if !matches!(o.ordem_tempos(t,corte).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
+        }
+        for &(s,pr,t) in &esperados{
+            let dados=self.sinais.dados(s).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
+            let l=o.limites(t).map_err(ErroMotor::OndaIntervalar)?;
+            if dados.fonte>l.minimo||!g.autoriza(pr.ustr,s)?||!self.janelas_resposta_gate.contains_key(&(pr.ustr,s)){return Ok(None);}
+        }
+        let o=self.onda_intervalar.as_mut().unwrap();
+        let Some((passo,concorrentes))=o.passo_primeiros_terminais_gate(p,corte,&esperados,|s,u|g.autoriza(u,s).ok()).map_err(ErroMotor::OndaIntervalar)?else{return Ok(None);};
+        let PassoDependente::Efeitos(es)=passo else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+        let mut terminais=vec![];
+        for e in es{
+            let EfeitoOnda::Ponta(fonte)=e.efeito.efeito else{return Err(ErroMotor::CaptacaoInicialInconsistente);};
+            terminais.push(TerminalIntervalarPendente{fonte,sinal:e.efeito.sinal,tempo:e.tempo,limites:o.limites(e.tempo).map_err(ErroMotor::OndaIntervalar)?});
+        }
+        let ultimos=terminais.iter().map(|q|q.tempo).collect::<Vec<_>>();
+        self.terminais_intervalares.extend_from_slice(&terminais);
+        if self.ultimo_intervalar.is_none_or(|t|t<li.maximo){self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=ultimos;}
+        else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.extend(ultimos);}
+        println!("S532 novos pedidos de terminal efetivos: {:?}; concorrentes preservados={concorrentes}; exposição ainda pendente",terminais);
+        Ok(Some(LoteIntervalar{marcas:vec![],terminais,terminais_inibidos_ril:vec![]}))
+    }
+
     /// S398: inventário causal dos filhos da primeira partida.
     /// Exige exatamente um estado por prolongamento (agenda,
     /// terminal efetivo, emissão pendente, disponível, expirada
@@ -3121,6 +3178,18 @@ impl<'a> MotorCandidato<'a>{
             let disco=DiscoUstr::novo(&forma,q.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let (lo,hi)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let caixa=Caixa::nova(lo,hi).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            // S532: a antiga consulta estática é válida apenas
+            // se TODA a caixa das faces (corpo e exterior) está
+            // separada da matéria possivelmente alterada por brotos.
+            // Sobreposição de caixas exige refino local; não
+            // significa disco impedido nem ausência de emissão.
+            if !self.brotos_em_curso.vazio(){
+                let disco_corpo=caixa.expandir(1).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                for (_,b,_) in self.brotos_em_curso.iter(){
+                    let c=b.envolvente().ok_or(ErroMotor::FronteiraProcuraPendente)?;
+                    if disco_corpo.distancia_minima_pm(c)==0{println!("S532 exposição exige overlay de matéria do broto");return Ok(None);}
+                }
+            }
             if !reg.material_estavel_em_caixa(caixa,li.minimo,li.maximo).map_err(ErroMotor::Crescimento)?||
                 !reg.caixa_material_mista_livre(caixa,li.maximo).map_err(ErroMotor::Crescimento)?{return Ok(None);}
             let fs=ix.formas_para_caixa(lo,hi,1000).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?.into_iter().map(|x|x.1).collect::<Vec<_>>();
@@ -6157,7 +6226,20 @@ mod tests{
                                                                                         let t=motor.ultimo_intervalar;
                                                                                         let publicar=std::env::var_os("V21_PUBLICAR_PREFIXO_TRILHOS").is_some();
                                                                                         if let Some((visitas,positivos,novos,corte))=motor.auditar_prefixo_trilhos_multibrotos(publicar){
-                                                                                            if (publicar&&novos==0)||std::env::var_os("V21_PUBLICAR_ATE_NOVO_TERMINAL").is_some()&&motor.ultimo_intervalar>t{assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),visitas);assert!(motor.ultimo_intervalar>t);println!("S531 corpo e grafo avançados juntos, novos pedidos preservados");}
+                                                                                            if (publicar&&novos==0)||std::env::var_os("V21_PUBLICAR_ATE_NOVO_TERMINAL").is_some()&&motor.ultimo_intervalar>t{assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),visitas);assert!(motor.ultimo_intervalar>t);println!("S531 corpo e grafo avançados juntos, novos pedidos preservados");
+                                                                                            if std::env::var_os("V21_EMITIR_NOVO_TERMINAL_BROTOS").is_some(){
+                                                                                                let antes=motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>();
+                                                                                                if let Some(l)=motor.processar_novos_terminais_brotos().unwrap(){
+                                                                                                    assert!(!l.terminais.is_empty());
+                                                                                                    if let Some((n,bloq))=motor.admitir_emissoes_ustr_intervalares(300000).unwrap(){
+                                                                                                        assert_eq!(n+bloq,l.terminais.len());
+                                                                                                        let ativados=if n>0{motor.ativar_emissoes_ustr_sem_candidato().unwrap().unwrap_or(0)}else{0};
+                                                                                                        println!("S532 exposição real: pedidos={}, emissores={n}, impedidos={bloq}, disponíveis={ativados}; sem receptor artificial",l.terminais.len());
+                                                                                                    }else{println!("S532 disco ainda exige refino físico; pedido conservado");}
+                                                                                                }else{println!("S532 ordem/material do próximo terminal ainda não decidível; fila preservada");}
+                                                                                                assert_eq!(motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),antes);
+                                                                                                assert_eq!(motor.uints.quantidade(),0);
+                                                                                            }}
                                                                                             else{println!("S528 prefixo prospectivo {visitas} visitas, {positivos} positivos, {novos} novos; corte={corte:?}; nenhuma visita publicada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
                                                                                         }else{println!("S529 prefixo prospectivo não certificado; fila preservada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
                                                                                     }
@@ -7414,6 +7496,8 @@ pub(crate) mod checkpoint_motor_composto{
                 }
                 fronteira|=m.repeticoes_brotamento.keys().chain(m.repeticoes_multibrotos.keys()).chain(m.demandas_nascimento_pendentes.keys()).any(|k|m.janelas_vencidas_sem_resposta.get(k).is_some_and(|x|m.ultimo_lote_intervalar.contains(x)));
                 fronteira|=m.registros_intervalares_estacao.values().flatten().any(|x|m.ultimo_lote_intervalar.contains(&x.tempo));
+                fronteira|=m.terminais_intervalares.iter().chain(m.terminais_ustr_sem_exposicao.iter()).any(|x|m.ultimo_lote_intervalar.contains(&x.tempo));
+                fronteira|=m.emissoes_ustr_pendentes.iter().chain(&m.emissoes_ustr_ativas_sem_candidato).chain(&m.emissoes_ustr_expiradas_sem_receptor).any(|x|m.ultimo_lote_intervalar.contains(&x.pedido.tempo)||m.ultimo_lote_intervalar.contains(&x.fim_disponibilidade));
                 if !fronteira{return None;}
             }
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: canonicidade");}
