@@ -8225,6 +8225,74 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s639_proximo_trecho_amplo(){
+        if std::env::var_os("V21_S639_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join(if std::env::var("V21_S639_MODO").unwrap()=="preparar"{"nova636.bin"}else{"s639-preparado.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S639_MODO").unwrap();
+        use crate::adam::pcrt::{intervalo_causal::{OrdemProvada,TempoDependente},dispersao::DISPONIBILIDADE};
+        assert_eq!(m.brotos_em_curso.quantidade(),7);assert!(m.demandas_nascimento_pendentes.is_empty());
+        if modo=="preparar"{
+            for _ in 0..12{let e=tentar_lote_s625(&mut m,true).or_else(||continuar_s556_um_efeito(&mut m)).expect("S639 replay S637");assert!(e<=2||e==4||e==5);}
+            assert_eq!(m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),2146965);assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),10);
+            // Re-encode ONLY for comparison against the older test's identity.
+            // This is not a saved state under that identity.
+            let comp=super::checkpoint_motor_composto::IdentidadeSessao{
+                rodada:s571_hex("V21_COMP_RODADA"),versao:s571_hex("V21_COMP_VERSAO"),cfg:s571_hex("V21_COMP_CFG"),estimulo:id.estimulo,trecho:0,anterior:[0;32],
+            };
+            std::fs::write(dir.join("s639-comparador.bin"),m.checkpoint_sessao_codec(&tr,comp,1024usize<<20,10_000_000,12).unwrap()).unwrap();
+            std::fs::write(dir.join("s639-preparado.bin"),m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap()).unwrap();
+            return;
+        }
+        let o=m.onda_intervalar.as_ref().unwrap();let g=m.gate_ril.as_ref().unwrap();let p=m.ustrs.plano_regional().unwrap();
+        let mut consumidos=std::collections::BTreeSet::new();
+        for q in &m.terminais_ustr_sem_exposicao{assert!(consumidos.insert((q.sinal,q.fonte)));}
+        for e in m.emissoes_ustr_ativas_sem_candidato.iter().chain(&m.emissoes_ustr_expiradas_sem_receptor){assert!(consumidos.insert((e.pedido.sinal,e.pedido.fonte)));}
+        let(mut termos,mut refs)=(vec![],vec![]);
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let r=m.registros_intervalares_estacao.get(&u).unwrap().iter().find(|r|r.sinal==s).unwrap();
+            for pr in p.pontas(u).unwrap(){
+                if consumidos.contains(&(s,pr)){continue;}
+                let t=r.tempo.somar(p.trilho(pr).unwrap().duracao).unwrap();termos.push((s,pr,t));refs.push(t);refs.push(t.somar(DISPONIBILIDADE).unwrap());
+            }
+        }}
+        for e in &m.emissoes_ustr_ativas_sem_candidato{refs.push(e.fim_disponibilidade);}
+        let a=refs[0];let hi=refs.iter().map(|&t|o.relogios_para_prova().diferenca_limites(a,t).unwrap().1).max().unwrap();let q=a.somar(crate::Duracao::de_femtossegundos(hi.max(0)as u128+1)).unwrap();
+        let li=o.limites(q).unwrap();
+        let janelas=m.janelas_resposta_gate.iter().filter(|(k,w)|!m.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(q,w.fim_resposta).unwrap()!=OrdemProvada::Antes).count();
+        let alvos=m.plano_coorte_estatica.as_ref().unwrap();
+        let mut novos=0;let mut relevantes=0;let mut indeterminados=0;
+        for (&s,&(base,r)) in &alvos.entradas{
+            for &u in &alvos.alvos_ril{if let Some(&d)=alvos.mapas.get(&r).unwrap().get(&u){
+                let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if !o.visita_confirmada(s,u)&&o.ordem_tempos(t,q).unwrap()!=OrdemProvada::Depois{relevantes+=1;}
+            }}
+            let old=m.brotos_em_curso.cotas().unwrap().corte;
+            if let (Some(x),Some(y))=(alvos.quantidade_por_limite(r,base,old,None,o),alvos.quantidade_por_limite(r,base,q,None,o)){if y>=x{novos+=y-x;}else{indeterminados+=1;}}else{indeterminados+=1;}
+        }
+        println!("S639 candidato: {} terminais, {} referências, q={q:?}/{li:?}, janelas não posteriores={janelas}, novas visitas={novos}, alvos={relevantes}, faixas incertas={indeterminados}",termos.len(),refs.len());
+        let ok=m.executar_trecho_sem_receptor(q,modo=="incremental").is_some();
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        if !ok{assert_eq!(bytes,d);println!("S639 guarda de trecho amplo, nenhum efeito executado");}
+        else{println!("S639 lote amplo seguinte efetivo, visitas={}, ativos={}, brotos={}",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.emissoes_ustr_ativas_sem_candidato.len(),m.brotos_em_curso.quantidade());}
+        std::fs::write(dir.join(format!("s639-{modo}.bin")),&bytes).unwrap();
+        std::fs::write(dir.join(format!("s639-{modo}.trace")),format!("{ok:?}")).unwrap();
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s638_estender_catalogo_sete_brotos(){
         if std::env::var_os("V21_S638_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
