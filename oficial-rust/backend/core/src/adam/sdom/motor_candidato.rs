@@ -6692,7 +6692,7 @@ mod tests{
                                                                                                     assert_eq!(motor.uints.quantidade(),0);
                                                                                                 }
                                                                                                 if std::env::var_os("V21_CONTINUAR_FRONTEIRAS_BROTOS").is_some(){
-                                                                                                    let mut executadas=0usize;let mut novas_exp=0usize;let mut novos_term=0usize;
+                                                                                                    let mut executadas=0usize;let mut novas_exp=0usize;let mut novos_term=0usize;let mut janelas_posteriores=0usize;let mut novos_brotos=0usize;
                                                                                                     let limite=std::env::var("V21_CONTAGEM_FRONTEIRAS_CONTROLE").ok().and_then(|x|x.parse::<usize>().ok()).unwrap_or(12);
                                                                                                     for _ in 0..limite{
                                                                                                         let antes=motor.ultimo_intervalar;
@@ -6711,7 +6711,25 @@ mod tests{
                                                                                                             let Some((ch,nr,nd))=motor.resolver_janela_varios_brotos()else{println!("S550 janela posterior ainda exige prova, preservar");break;};
                                                                                                             assert_eq!(motor.janelas_vencidas_sem_resposta.get(&ch),Some(&corte));assert!(nr+nd>0);
                                                                                                             println!("S550 primeira janela posterior efetiva: {ch:?}, repetidas={nr}, distintas={nd}, camadas={:?}",motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
-                                                                                                            assert_eq!(motor.uints.quantidade(),0);break;
+                                                                                                            assert_eq!(motor.uints.quantidade(),0);
+                                                                                                            if std::env::var_os("V21_CONTINUAR_JANELAS_POSTERIORES").is_some(){
+                                                                                                                janelas_posteriores+=1;
+                                                                                                                if nd>0{
+                                                                                                                    let id=motor.brotos_em_curso.iter().map(|(id,_,_)|id).max().unwrap().checked_add(1).unwrap();
+                                                                                                                    let n=motor.demandas_nascimento_pendentes.values().map(Vec::len).sum::<usize>();
+                                                                                                                    if let Some((raiz,t))=motor.publicar_novo_broto_simultaneo(id,0x53444f4d,300000){
+                                                                                                                        assert!(matches!(motor.consultar_primeira_camada_broto(raiz,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(x),..})if x==id));
+                                                                                                                        novos_brotos+=1;
+                                                                                                                        println!("S553 novo broto efetivo id={id}, raiz={raiz:?}, tempo={t:?}, formações={}",motor.brotos_em_curso.quantidade());
+                                                                                                                    }else{
+                                                                                                                        let geometrias=motor.preparar_brotamento_demanda_distinta(id,300000).map(|ps|ps.len());
+                                                                                                                        println!("S553 demanda preservada: id candidato={id}, grupos={n}, geometrias={geometrias:?}; próxima camada não provada");break;
+                                                                                                                    }
+                                                                                                                }
+                                                                                                                if janelas_posteriores>=6{break;}
+                                                                                                                continue;
+                                                                                                            }
+                                                                                                            break;
                                                                                                         }else{println!("S535 outra fronteira exige consumidor");break;}
                                                                                                         executadas+=1;
                                                                                                         assert!(motor.ultimo_intervalar>antes);
@@ -6719,6 +6737,7 @@ mod tests{
                                                                                                         println!("S535 efeito real {executadas}: tipo={tipo}, ativos={}, camadas={:?}",motor.emissoes_ustr_ativas_sem_candidato.len(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
                                                                                                     }
                                                                                                     println!("S535 controle de até {limite} fronteiras adicionais: executadas={executadas}, terminais={novos_term}, expiradas={novas_exp}; nenhuma janela suprimida");
+                                                                                                    println!("S553 janelas posteriores efetivas={janelas_posteriores}, novos brotos={novos_brotos}, formações={}",motor.brotos_em_curso.quantidade());
                                                                                                 }
 
                                                                                             }}
