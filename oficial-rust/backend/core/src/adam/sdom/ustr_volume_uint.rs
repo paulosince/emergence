@@ -1594,6 +1594,24 @@ impl RegistroBrotamentoMaterial{
         if !esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,f.rs as u64,max)?{return Ok(false);}
         self.certificar_separacao_soma(destino,f.rs as u64,max)
     }
+    /// S561: extensão da prova radial S522 para passos
+    /// posteriores, com o MAIOR raio do lote. Cada voxel do
+    /// soma original satisfaz distância monotonicamente
+    /// crescente ao centro móvel quando sua projeção radial é
+    /// positiva. A disjunção inicial é discreta, não distância
+    /// contínua arredondada. Recuperações só repõem subconjuntos
+    /// desse soma; trilhos e demais corpos seguem consultados.
+    pub(super) fn certificar_afastamento_soma(&self,a:Voxel,b:Voxel,raio:u64,max:u64)->Result<bool,ErroVolume>{
+        let f=&self.geometria.forma;let d=delta(a,b);
+        if raio==0||raio>RS as u64||d==[0;3]||d.iter().any(|x|x.abs()>1){return Ok(false);}
+        let r=delta(f.mae,a);let proj=dot(r,d);let ns=dot(d,d);
+        if proj<=0||proj.checked_mul(proj).ok_or(ErroVolume::Limite)?<=f.rm.checked_mul(f.rm).and_then(|x|x.checked_mul(ns)).ok_or(ErroVolume::Limite)?{return Ok(false);}
+        // Para todo p no soma, (a-p).d>0. Logo, se o maior
+        // raio não contém p em a, nenhum centro sobre a
+        // trajetória até b o contém. Não é uma prova de
+        // exposição terminal nem de face de contato posterior.
+        esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,raio,max)
+    }
     pub(super) fn raio_semente(&self)->u64{self.geometria.forma.rs as u64}
     pub(super) fn fim_formacao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.fim().ok()}
     pub(super) fn checkpoint(&self)->Vec<u8>{

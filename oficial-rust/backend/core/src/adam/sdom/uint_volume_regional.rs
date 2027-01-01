@@ -337,7 +337,28 @@ pub(super) fn varredura_frente_pos_broto(m:&MalhaRegionalIndexada,reg:&super::cr
     let caixa=Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroVolumeRegional::Capacidade)?;
     let filha=caixa.expandir(frente.raio as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
     if outras.iter().any(|&c|filha.distancia_minima_pm(c)==0){return Ok(None);}
-    if !varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre){return Ok(None);}
+    let br=pos.broto_original();
+    if a!=b&&br.certificar_afastamento_soma(a,b,frente.raio,max).map_err(erro)?{
+        // Prova radial permite retirar SOMENTE o soma, não
+        // remover a Ustr de seu próprio inventário de trilhos.
+        use super::ustr_volume_uint::{varrer_bezier_com,esfera_livre_trilhos_maternos};
+        if !reg.material_estavel_em_caixa(filha,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+        let c=caixa.expandir((2*R) as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+        let mut fs=m.formas_para_caixa(c.min(),c.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+        let i=fs.iter().position(|x|x.0==br.mae_id()).ok_or(ErroVolumeRegional::Capacidade)?;
+        let (_,f)=fs.swap_remove(i);if f.centro()!=br.mae_centro(){return Ok(None);}
+        let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+            .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+        let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
+        let (livre,_)=varrer_bezier_com([a,a,b,b],frente.raio,4096,max,|c,r,max|{
+            if !esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?{return Ok(false);}
+            if consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
+            Ok(cache.consultar_esfera_auxiliar(c,r as i64,max)?==VolumeUpro::LivreQuantoUpros)
+        },erro)?;
+        if !livre{return Ok(None);}
+        #[cfg(test)]
+        if std::env::var_os("V21_SONDA_PAUSA_POS_BROTO").is_some(){println!("S561 varredura radial provada: {a:?} -> {b:?}, raio {}",frente.raio);}
+    }else if !varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre){return Ok(None);}
     if frente.recuperadas>n{
         let br=pos.broto_original();let mae=br.mae_id();let c=br.mae_centro();let r=4_000_000u64; // soma nominal 8µm
         let corpo=Caixa::ponto(c).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
