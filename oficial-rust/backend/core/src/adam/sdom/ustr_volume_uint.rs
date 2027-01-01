@@ -1949,6 +1949,15 @@ impl BrotosEmCurso{
         for &(id,l,_) in &c.cotas{self.estados.get_mut(&id)?.1=l;}
         self.cotas=Some(c);Some(())
     }
+    /// S634: resolver cotas somente quando todas as próximas
+    /// camadas estão provadamente depois da fronteira física.
+    /// A publicação monotônica continua a exigir a prova anterior.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn publicar_cotas_exatas<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,c:CotasBrotosNoCorte)->Option<()>{
+        if !c.referencias.is_empty()||c.cotas.iter().any(|&(_,l,h)|l!=h){return None;}
+        self.publicar_cotas(a,c,|_|true)?;
+        self.cotas=None;Some(())
+    }
     pub(super) fn vazio(&self)->bool{self.estados.is_empty()}
     pub(super) fn quantidade(&self)->usize{self.estados.len()}
     pub(super) fn get(&self,id:u64)->Option<&RegistroBrotamentoMaterial>{self.estados.get(&id).map(|x|&x.0)}

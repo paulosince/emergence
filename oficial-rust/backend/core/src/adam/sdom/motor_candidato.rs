@@ -3277,6 +3277,8 @@ impl<'a> MotorCandidato<'a>{
                     }
                 }
                 if n>0&&separados{super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct)}else{None}
+            }else if tipo==2&&renovar&&std::env::var_os("V21_S634_JANELA_COTA_EXATA").is_some()&&self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+                super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct).filter(|c|c.cotas.iter().all(|&(_,l,h)|l==h))
             }else{None};
             if self.brotos_em_curso.cotas().is_some()&&cotas.is_none(){println!("S607 fronteira exige resolver cotas antes de prosseguir, tipo={tipo}");return None;}
             for (id,r,atual) in self.brotos_em_curso.iter(){
@@ -3298,7 +3300,10 @@ impl<'a> MotorCandidato<'a>{
             // Nesta fase guardar inclusive o primeiro terminal
             // autorizado na fila; publicar visitas e camadas
             // apenas após a prova completa.
-            if let Some(c)=cotas{println!("S605 cotas explícitas, sem atribuir ordem: {c:?}");self.brotos_em_curso.publicar_cotas(o.relogios_para_prova(),c,|_|true)?;}else if let Err(e)=self.brotos_em_curso.publicar_prefixos_conjuntos(&ps){println!("S596 recusa publicar camadas {e:?}");return None;}
+            if let Some(c)=cotas{
+                if tipo==2{println!("S634 cotas exatas da janela: {c:?}");self.brotos_em_curso.publicar_cotas_exatas(o.relogios_para_prova(),c)?;}
+                else{println!("S605 cotas explícitas, sem atribuir ordem: {c:?}");self.brotos_em_curso.publicar_cotas(o.relogios_para_prova(),c,|_|true)?;}
+            }else if let Err(e)=self.brotos_em_curso.publicar_prefixos_conjuntos(&ps){println!("S596 recusa publicar camadas {e:?}");return None;}
             self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=ord_reg;
             self.gate_ril.as_mut().expect("gate verificado").decisoes=ord_gate;
             self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
@@ -12079,4 +12084,41 @@ pub(crate) mod checkpoint_motor_composto{
         if produzir{std::fs::write(dir.join("continuo.bin"),x).unwrap();println!("S496 referência composta com próximo lote e terminais");}
         else{assert_eq!(x,std::fs::read(dir.join("continuo.bin")).unwrap());println!("S496 retomada composta: efeitos e bytes posteriores idênticos");}
     }
-}
+}    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s634_resolver_janela_exata(){
+        if std::env::var_os("V21_S634_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join(if std::env::var("V21_S634_MODO").unwrap()=="retomar"{"s634-incremental.bin"}else{"s630-incremental.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use crate::adam::pcrt::intervalo_causal::{BaseTemporal,TempoDependente};
+        let modo=std::env::var("V21_S634_MODO").unwrap();
+        if modo=="retomar"{
+            assert_eq!(m.demandas_nascimento_pendentes.len(),1);assert_eq!(m.brotos_em_curso.quantidade(),6);assert_eq!(m.uints.quantidade(),0);
+            println!("S634 restauração de janela e demanda reais, sem nova Uint");return;
+        }
+        let fim=TempoDependente{base:BaseTemporal(16),atraso:crate::Duracao::de_femtossegundos(22883344779271118)};
+        let janelas=m.janelas_vencidas_sem_resposta.len();let exp=m.emissoes_ustr_expiradas_sem_receptor.len();
+        assert_eq!(m.prefixo_proxima_fronteira_brotos(),Some((2,fim)));
+        assert!(m.brotos_em_curso.cotas().is_none());assert_eq!(m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),1966969);
+        let (k,nr,nd)=m.resolver_janela_varios_brotos().expect("S634 janela física resolvida");
+        assert_eq!(k.0,69966);assert_eq!((nr,nd),(0,1));assert_eq!(m.janelas_vencidas_sem_resposta.len(),janelas+1);
+        assert_eq!(m.emissoes_ustr_expiradas_sem_receptor.len(),exp);assert!(m.emissoes_ustr_ativas_sem_candidato.is_empty());
+        assert_eq!(m.brotos_em_curso.quantidade(),6);assert_eq!(m.uints.quantidade(),0);assert_eq!(m.demandas_nascimento_pendentes.len(),1);
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("s634-{modo}.bin")),&bytes).unwrap();
+        println!("S634 {modo}: janela resolvida {k:?}, demanda distinta, seis brotos preservados");
+    }
+
+
