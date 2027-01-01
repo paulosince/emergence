@@ -1,5 +1,8 @@
 name: V21 S516 retomada real entre máquinas via checkpoint privado
 on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s516-retomada-real-privada.yml']
   workflow_dispatch:
 permissions:
   contents: read
