@@ -1,0 +1,70 @@
+name: Publicar interfaces do EMERGENCE
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '*.html'
+      - '*.css'
+      - '*.js'
+      - 'manifest.webmanifest'
+      - 'app/**'
+      - 'atlas-v21/**'
+      - 'bancada-v20/**'
+      - 'campaigns/**'
+      - 'ensaios/**'
+      - 'experiments/**'
+      - 'icons/**'
+      - 'oficial-rust/interface/**'
+      - 'src/**'
+      - 'toy-experiments/**'
+      - 'vendor/**'
+      - 'docs/**/*.svg'
+      - 'docs/**/*.png'
+      - 'auditoria/**/*.svg'
+      - 'auditoria/**/*.csv'
+      - 'auditoria/**/*.tsv'
+# O LOG-EXPERIMENTAL.md e o motor não disparam publicações.
+# Publicação manual permanece disponível para atualizações explícitas
+# de documentos públicos ou manutenção do próprio workflow.
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: .
+          destination: ./_site
+      - name: Conferir entradas existentes antes de publicar
+        run: |
+          test -s _site/index.html
+          test -s _site/atlas-v21/index.html
+          test -s _site/oficial-rust/interface/index.html
+          test -s _site/bancada-v20/index.html
+          test -s _site/room.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+          retention-days: 1
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no mesmo endereço existente
+        id: deployment
+        uses: actions/deploy-pages@v4
