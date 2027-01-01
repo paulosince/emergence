@@ -2763,6 +2763,64 @@ impl<'a> MotorCandidato<'a>{
         println!("S567 limites históricos: {antigas} registros, {estreitas} refinados, preservados sem perda");
         Some((historicas,novas,ultimo,estreitas))
     }
+    /// S589: sondagem de próxima fronteira pelo inventário de
+    /// alvos relevantes, sem materializar visitas passivas.
+    /// Não autoriza efeito ou salto; o motor referencial ainda
+    /// prova matéria, concorrência e prefixo real.
+    #[cfg(feature="certificacao-numerica")]
+    fn proxima_fronteira_relevante_sonda(&self)->Option<(u8,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+        use crate::adam::pcrt::intervalo_causal::{MarcaIntervalar,TempoDependente,OrdemProvada};
+        let o=self.onda_intervalar.as_ref()?;let g=self.gate_ril.as_ref()?;let p=self.ustrs.plano_regional()?;
+        let plano=self.plano_coorte_estatica.as_ref()?;
+        if self.uints.quantidade()!=0||self.instante()!=plano.instante||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente(){return None;}
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        let mut positivos=BTreeMap::new();
+        for &u in &plano.alvos_ril{
+            let centro=p.material().snapshot().centro(u)?;let mut ms=vec![];
+            for (&s,&(base,raiz)) in &entradas{
+                if let Some(&atraso)=plano.mapas.get(&raiz)?.get(&u){
+                    let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(atraso)};
+                    let dados=self.sinais.dados(s)?;let chegou=o.limites(t).ok()?;
+                    ms.push((s,MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},t));
+                }
+            }
+            let marcas=ms.iter().map(|(_,m,t)|(*m,*t)).collect::<Vec<_>>();
+            for &(s,marca,t) in &ms{
+                let sim=g.autoriza_grupo_intervalar(centro,&marcas,t,marca.id,o).ok()?.ok()?.contains(&marca.id);
+                if g.decisoes.get(&(u,s)).is_some_and(|&ant|ant!=sim){return None;}
+                if sim{positivos.insert((u,s),t);}
+            }
+        }
+        let mut consumidos=BTreeMap::new();
+        for q in &self.terminais_ustr_sem_exposicao{if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}}
+        for e in self.emissoes_ustr_expiradas_sem_receptor.iter().chain(&self.emissoes_ustr_ativas_sem_candidato){
+            let q=e.pedido;if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}
+        }
+        let mut fs=vec![];let mut validos=0usize;
+        for (&(u,s),&t) in &positivos{
+            for pr in p.pontas(u).ok()?{
+                let tt=t.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                if let Some(&ant)=consumidos.get(&(s,pr)){if tt!=ant{return None;}validos+=1;continue;}
+                if self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){return None;}
+                fs.push((0u8,tt,o.limites(tt).ok()?));
+            }
+        }
+        if validos!=consumidos.len(){return None;}
+        for e in &self.emissoes_ustr_ativas_sem_candidato{fs.push((1,e.fim_disponibilidade,o.limites(e.fim_disponibilidade).ok()?));}
+        for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k){fs.push((2,j.fim_resposta,o.limites(j.fim_resposta).ok()?));}}
+        // Uma janela ainda não publicada não pode vencer antes
+        // da própria partida/terminal autorizado. O referencial
+        // ainda precisa checar todas de fato.
+        let &(tipo,t,li)=fs.iter().min_by_key(|x|x.2.maximo)?;
+        if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo){return None;}
+        for (_,r,_) in self.brotos_em_curso.iter(){if o.ordem_tempos(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return None;}}
+        for &(k,x,_) in &fs{match o.ordem_tempos(x,t).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum if k==tipo=>{},_=>return None,}}
+        Some((tipo,t))
+    }
+
     #[cfg(feature="certificacao-numerica")]
     fn prefixo_proxima_fronteira_brotos(&mut self)->Option<(u8,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
@@ -5740,6 +5798,36 @@ mod tests{
         println!("S588 inventário estático: alvos {}, visitas relevantes {vistos}, decisões positivas {}, indeterminadas {inc}, terminais consumidos verificados {validos}/{}, potenciais restantes {restantes}, primeira/última cotas {primeiro:?}/{ultimo:?}, janelas abertas {}",plano.alvos_ril.len(),positivos.len(),consumidos.len(),m.janelas_resposta_gate.keys().filter(|k|!m.janelas_vencidas_sem_resposta.contains_key(k)).count());
         assert_eq!(m.checkpoint_sessao_formato(&tr,id,768usize<<20,10_000_000,true).unwrap(),d);
         println!("S588 estado íntegro, nenhuma visita ou terminal publicado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s589_proxima_fronteira_relevante(){
+        if std::env::var_os("V21_SONDA_FRONTEIRA_RELEVANTE").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),768usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,768usize<<20,10_000_000,10).unwrap(),d);
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut tempo_sonda=std::time::Duration::ZERO;let mut tempo_ref=std::time::Duration::ZERO;
+        for _ in 0..12{
+            let a=std::time::Instant::now();let (tipo,t)=m.proxima_fronteira_relevante_sonda().expect("S589 sonda resolvida");tempo_sonda+=a.elapsed();
+            let a=std::time::Instant::now();let x=continuar_s556_um_efeito(&mut m).expect("S589 referência");tempo_ref+=a.elapsed();
+            assert_eq!(x,tipo);
+            let o=m.onda_intervalar.as_ref().unwrap();
+            assert!(m.ultimo_lote_intervalar.iter().any(|&v|o.ordem_tempos(v,t).ok()==Some(OrdemProvada::MesmoQuantum)));
+        }
+        println!("S589 12 fronteiras relevantes iguais: seleção estática {tempo_sonda:?}, referência com execução {tempo_ref:?}; não motor alternativo");
     }
 
     #[cfg(feature="certificacao-numerica")]
