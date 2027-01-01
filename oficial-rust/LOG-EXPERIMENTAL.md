@@ -2597,3 +2597,8 @@ S684 (run53189068411, job164709963778) PASS: todo corte de 511 passos seriais e 
 ### 2027-01-01 18h13 BRT · S691 restauração independente e S692
 
 S691 (run53198875969, job164741186311) PASS: restaurado trecho3 em máquina distinta, identidade antiga e estado após próximo efeito iguais aos certificados; após a primeira fronteira 2.771.177 visitas e 12 brotos. Com oito passos a partir da âncora, ambos os calculadores produziram 13 brotos em formação, 2.881.788 visitas, zero desprendidos/Uint; estados e traces idênticos. Sem gravação nessa bancada. S692 (HEAD5ee92f91813a49f46d83921ce46717ce190ca5ea) avança 13 passos desde a âncora3 com as mesmas guardas, dentro do prefixo anterior à recusa observada S690; compara estado e rastro, prova transporte e próximo efeito e só então guarda trecho4 privadamente sob teto. Não altera resolução da convergência ampliada. Aguardamos a decisão de Paulo; nenhum check mestre novo.
+
+
+### 2027-01-01 18h31 BRT · S692 quarta âncora
+
+S692 (run53200054374, job164744904089) PASS: 13 passos desde trecho3, 14 brotos em formação, 2.887.788 visitas, zero desprendidos e Uints, bytes e trace idênticos. S130/S143 PASS. Quarto trecho privado persistido: 421.257.116 bytes originais, 19.314.676 comprimidos, cinco blocos ordinais 0..4; verificação independente no servidor confirmou soma, hashes individuais e SHA-256 concatenado, identidade e pai previamente auditado. Auditoria aprovada. O próximo efeito também foi comprovado na reidentificação, tipo2, segundo as guardas originais. S693 (HEADbc1bcdf53bf663f64f4169ab9d56a94681cae0ab) testa só retomada em máquina distinta, sem avançar além da fronteira segura. Não resolver a recusa S520 antes da manifestação de Paulo. Nenhum novo check mestre.
