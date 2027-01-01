@@ -2448,7 +2448,10 @@ impl<'a> MotorCandidato<'a>{
                     if !rel.is_disjoint(&r0)&&pd==p0&&od==origens(d0){
                         if igual.replace(id).is_some(){println!("S520 grupo compatível com mais de um broto; refinar");return None;}
                     }else if !rel.is_disjoint(&r0)||pd==p0{
-                        println!("S520 grupo misto ou equivalência indeterminada; janela preservada");return None;
+                        println!("S520 grupo misto ou equivalência indeterminada; janela preservada");
+                        if std::env::var_os("V21_S690_DIAGNOSTICO").is_some(){
+                            println!("S690 conflito no broto id={id} janela={k:?} local={:?} celula={:?}: marcas nova/antiga={}/{} relações nova/antiga={}/{} interseção={} pares nova/antiga={}/{} interseção={} origens nova/antiga={}/{} interseção={} nova_sub_antiga={} antiga_sub_nova={} pares_iguais={} origens_iguais={}",d.local,d.celula,d.marcas.len(),d0.marcas.len(),rel.len(),r0.len(),rel.intersection(&r0).count(),pd.len(),p0.len(),pd.intersection(&p0).count(),od.len(),origens(d0).len(),od.intersection(&origens(d0)).count(),rel.is_subset(&r0),r0.is_subset(&rel),pd==p0,od==origens(d0));
+                        }return None;
                     }
                 }
                 if let Some(id)=igual{repetidas.push((id,d));}else{demandas.push(d);}
