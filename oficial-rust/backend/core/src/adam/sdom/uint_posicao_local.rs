@@ -267,13 +267,27 @@ pub(super) fn sondar_primeiro_radial_maduro(m:&MalhaRegionalIndexada,reg:&super:
         }
         if let Some(lo)=fim{saltos+=1;k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;continue;}
         n+=1;
-        let Some(cel)=campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?else{return Ok((None,k,n));};
+        let Some(cel)=campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?else{println!("S584 radial interrompida: sem célula RIL em {p:?}");return Ok((None,k,n));};
         let corpo=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroPesquisaVolume::Capacidade)?;
-        if outras.iter().any(|&x|corpo.distancia_minima_pm(x)==0){return Ok((None,k,n));}
-        let mat=super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_material).map_err(ErroPesquisaVolume::Volume)?;
+        let refino=std::env::var_os("V21_S584_RADIAL_REFINO").is_some();
+        for &x in outras{
+            if corpo.distancia_minima_pm(x)!=0{continue;}
+            if refino&&dist2(p,vizinho(p,xyz(x.min()),xyz(x.max())))?>u128::from(r).pow(2){continue;}
+            println!("S584 radial interrompida: envolvente de outro broto não excluída em {p:?}, {x:?}");
+            return Ok((None,k,n));
+        }
+        let mut mat=super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_material).map_err(ErroPesquisaVolume::Volume)?;
+        if refino&&matches!(mat.ustr,VolumeCandidato::Indeterminado{..})
+           &&matches!(mat.upro,VolumeUpro::LivreQuantoUpros)&&matches!(mat.owner,OwnerCentro::Unico{..}){
+            for lim in [512u64,4096,65536]{
+                mat.ustr=super::malha_volume_ril::volume_uint_local_refinado(m,lado,p,lim.min(max_material)).map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?;
+                if !matches!(mat.ustr,VolumeCandidato::Indeterminado{..}){break;}
+            }
+        }
+        let diag=mat.clone();
         match avaliar(mat,p,&[]){
             AvaliacaoCentro::Livre{owner}=>{println!("S580 saltos por segmentos: {saltos}");return Ok((Some((CentroLivre{centro:p,owner,distancia2_pm:dist2(q,p)?},k,cel==celula)),k,n));},
-            AvaliacaoCentro::Indeterminado=>return Ok((None,k,n)),
+            AvaliacaoCentro::Indeterminado=>{println!("S584 radial interrompida: {diag:?}, passo {k}, centro {p:?}, {saltos} saltos");return Ok((None,k,n));},
             AvaliacaoCentro::Ocupado{voxel}=>{
                 let r2=u128::from(r).pow(2);
                 if dist2(p,voxel)?>r2{return Err(ErroPesquisaVolume::Capacidade);}
