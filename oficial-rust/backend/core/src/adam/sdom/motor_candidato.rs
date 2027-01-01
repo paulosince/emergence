@@ -830,6 +830,7 @@ pub struct MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")] instante_exato_janelas:Option<Instante>,
     #[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:Option<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>,
     #[cfg(feature="certificacao-numerica")] brotos_em_curso:super::ustr_volume_uint::BrotosEmCurso,
+    #[cfg(feature="certificacao-numerica")] brotos_desprendidos:super::ustr_volume_uint::BrotosDesprendidos,
     #[cfg(feature="certificacao-numerica")] primeiro_broto:Option<u64>,
     #[cfg(feature="certificacao-numerica")] repeticoes_brotamento:BTreeMap<(u64,Sinal),u64>,
     #[cfg(feature="certificacao-numerica")] demandas_nascimento_pendentes:BTreeMap<(u64,Sinal),Vec<crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente>>,
@@ -1244,6 +1245,7 @@ impl<'a> MotorCandidato<'a>{
     /// simultânea antes de publicar (não escolher ordem).
     #[cfg(feature="certificacao-numerica")]
     fn terminal_separado_brotos(&self,pr:PontaRef)->Option<bool>{
+        if self.brotos_desprendidos.quantidade()!=0{return None;}
         use crate::espaco::influencia::Caixa;
         let forma=self.ustrs.plano_regional()?.forma(pr.ustr).ok()?;
         let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).ok()?;
@@ -1920,6 +1922,7 @@ impl<'a> MotorCandidato<'a>{
     /// seu próprio broto, nunca porque alguma outra teve sucesso.
     #[cfg(feature="certificacao-numerica")]
     fn publicar_novo_broto_simultaneo(&mut self,broto:u64,semente:u64,max:u64)->Option<(crate::Voxel,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+        if self.brotos_desprendidos.quantidade()!=0{return None;}
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let (b,ps)=self.planejar_novo_broto_e_prefixos(broto,semente,max)?;
         if self.demandas_brotos_ativos.len()!=self.brotos_em_curso.quantidade()||self.demandas_brotos_ativos.contains_key(&broto){return None;}
@@ -1986,10 +1989,26 @@ impl<'a> MotorCandidato<'a>{
     }
     #[cfg(feature="certificacao-numerica")]
     fn consultar_primeira_camada_broto(&self,p:crate::Voxel,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<super::ustr_volume_uint::ConsultaBrotamentoMaterial>{
+        // Até o consumidor pós-desprendimento ser ligado, nunca
+        // consultar apenas a matéria antiga como se fosse integral.
+        if self.brotos_desprendidos.quantidade()!=0{return None;}
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let o=self.onda_intervalar.as_ref()?;
         if self.brotos_em_curso.vazio(){return None;}
         self.brotos_em_curso.consultar(o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?)
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    fn registro_broto(&self,id:u64)->Option<&super::ustr_volume_uint::RegistroBrotamentoMaterial>{
+        match (self.brotos_em_curso.get(id),self.brotos_desprendidos.get(id)){
+            (Some(r),None)=>Some(r),(None,Some(r))=>Some(r.broto_original()),_=>None,
+        }
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn inventario_brotos_coerente(&self)->bool{
+        self.brotos_em_curso.quantidade().checked_add(self.brotos_desprendidos.quantidade())==Some(self.demandas_brotos_ativos.len())&&
+        self.demandas_brotos_ativos.iter().all(|(&id,((u,_),d))|self.registro_broto(id).is_some_and(|r|
+            r.mae_id()==*u&&d.local==crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:*u,voxel:r.mae_centro()}))
     }
 
     /// S497: avançar somente um prefixo de camadas que tenha
@@ -2860,6 +2879,7 @@ impl<'a> MotorCandidato<'a>{
 
     #[cfg(feature="certificacao-numerica")]
     fn prefixo_proxima_fronteira_brotos(&mut self)->Option<(u8,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+        if self.brotos_desprendidos.quantidade()!=0{return None;}
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
         let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;
         let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;let reg=&self.regional.as_ref()?.1;
@@ -3571,6 +3591,7 @@ impl<'a> MotorCandidato<'a>{
 
     #[cfg(feature="certificacao-numerica")]
     fn executar_trecho_sem_receptor(&mut self,q:crate::adam::pcrt::intervalo_causal::TempoDependente,rapido:bool)->Option<()>{
+        if self.brotos_desprendidos.quantidade()!=0{return None;}
         use crate::adam::pcrt::{intervalo_causal::{TempoDependente,OrdemProvada,MarcaIntervalar},disco_terminal::Exposicao,dispersao::{FaceMaterial,DISPONIBILIDADE}};
         use super::{ustr_onda_trilhos::{PassoDependente,EfeitoOnda},ustr_disco_terminal::{DiscoUstr,DiscoExposto,ErroDiscoUstr,caixa_exterior_ocupada},ustr_volume_uint::CotasBrotosNoCorte};
         use crate::espaco::influencia::Caixa;
@@ -3721,6 +3742,7 @@ impl<'a> MotorCandidato<'a>{
     /// de saída ser certificado por outro consumidor.
     #[cfg(feature="certificacao-numerica")]
     fn publicar_ultima_camada_formacao(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<usize>{
+        if self.brotos_desprendidos.quantidade()!=0{return None;}
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
@@ -4116,7 +4138,7 @@ impl<'a> MotorCandidato<'a>{
     pub fn novo(ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>)->Result<Self,ErroMotor>{
         if let Some(t)=uints.proximo_prazo(){return Err(ErroMotor::PrazoNaoAgendado(t));}
         Ok(Self{agenda:Agenda::nova(),ustrs,uints,bloqueado:false,
-            utrd_instalada:false,utrd_amostras:None,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotos_em_curso:super::ustr_volume_uint::BrotosEmCurso::novo(),#[cfg(feature="certificacao-numerica")] primeiro_broto:None,#[cfg(feature="certificacao-numerica")] repeticoes_brotamento:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] demandas_nascimento_pendentes:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] demandas_brotos_ativos:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] repeticoes_multibrotos:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
+            utrd_instalada:false,utrd_amostras:None,#[cfg(feature="certificacao-numerica")] tateamento_automatico:false,cpro:None,aproximacao:None,regional:None,regional_agendada:None,sinais:CatalogoSinais::novo(),dispersoes_pendentes:vec![],#[cfg(feature="certificacao-numerica")] spp_curvos_pendentes:vec![],#[cfg(feature="certificacao-numerica")] pesquisas_curvas:BTreeMap::new(),captacoes_iniciais:vec![],terminais_pendentes:vec![],horizonte_causal_ativo:false,limites_pendentes:BTreeMap::new(),registros_estacao:BTreeMap::new(),gate_ril:None,#[cfg(feature="certificacao-numerica")] prefixo_gate:None,#[cfg(feature="certificacao-numerica")] plano_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] plano_coorte_estatica:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_terminal:None,#[cfg(feature="certificacao-numerica")] corte_prefixo_janela:None,#[cfg(feature="certificacao-numerica")] primeiros_terminais_gate:vec![],#[cfg(feature="certificacao-numerica")] janelas_resposta_gate:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] janelas_vencidas_sem_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] cache_geometria_resposta:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] instante_exato_janelas:None,#[cfg(feature="certificacao-numerica")] demanda_prefixo_gate:None,#[cfg(feature="certificacao-numerica")] brotos_em_curso:super::ustr_volume_uint::BrotosEmCurso::novo(),#[cfg(feature="certificacao-numerica")] brotos_desprendidos:super::ustr_volume_uint::BrotosDesprendidos::novo(),#[cfg(feature="certificacao-numerica")] primeiro_broto:None,#[cfg(feature="certificacao-numerica")] repeticoes_brotamento:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] demandas_nascimento_pendentes:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] demandas_brotos_ativos:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] repeticoes_multibrotos:BTreeMap::new(),#[cfg(feature="certificacao-numerica")] terminais_gate_abreviados:BTreeMap::new(),bases_gate_refino:vec![],onda_intervalar:None,proxima_base:0,#[cfg(feature="certificacao-numerica")] bases_curvas_intervalares:vec![],bases_intervalares:vec![],terminais_intervalares:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_pendentes:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_ativas_sem_candidato:vec![],#[cfg(feature="certificacao-numerica")] emissoes_ustr_expiradas_sem_receptor:vec![],#[cfg(feature="certificacao-numerica")] terminais_ustr_sem_exposicao:vec![],ultimo_intervalar:None,ultimo_lote_intervalar:vec![],refinos_intervalares:vec![],registros_intervalares_estacao:BTreeMap::new(),fontes_sessao_fechada:None,entrada_instrumental_usada:false,escopo_dispersao_ustr:None,terminais_sem_receptor_representacional:vec![],
         })
     }
     #[cfg(feature="certificacao-numerica")]
@@ -5889,7 +5911,7 @@ impl<'a> MotorCandidato<'a>{
         self.admitir_primeira_curva_real(upro,sonda,tat,planos[lado])?;Ok(true)
     }
     pub fn proximo(&mut self)->Result<Option<LoteMotor>,ErroMotor>{
-        #[cfg(feature="certificacao-numerica")] if !self.brotos_em_curso.vazio(){return Err(ErroMotor::FronteiraProcuraPendente);}
+        #[cfg(feature="certificacao-numerica")] if !self.brotos_em_curso.vazio()||self.brotos_desprendidos.quantidade()!=0{return Err(ErroMotor::FronteiraProcuraPendente);}
         #[cfg(feature="certificacao-numerica")]
         if self.tateamento_automatico&&!self.bloqueado&&self.regional.as_ref().is_some_and(|(_,r)|!r.pendentes().is_empty()){
             match self.tentar_tateamento_automatico(){Ok(_)=>{},Err(ErroMotor::CrescimentoPendente)=>{},Err(e)=>return Err(e)}
@@ -12257,7 +12279,8 @@ pub(crate) mod checkpoint_motor_composto{
         fn checkpoint_motor_codec(&self,cfg:[u8;32],max:usize,max_n:u64,codec:u8)->Option<Vec<u8>>{
             let compacto=codec>=10;
             if self.aproximacao.is_some(){return None;} // contrato legado não utilizado em V21
-            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),12=>b"V21MOT12".to_vec(),13=>b"V21MOT13".to_vec(),14=>b"V21MOT14".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
+            if self.brotos_desprendidos.quantidade()!=0&&(codec<15||!self.inventario_brotos_coerente()){return None;}
+            let mut b=match codec{9=>b"V21MOT09".to_vec(),10=>b"V21MOT10".to_vec(),11=>b"V21MOT11".to_vec(),12=>b"V21MOT12".to_vec(),13=>b"V21MOT13".to_vec(),14=>b"V21MOT14".to_vec(),15=>b"V21MOT15".to_vec(),_=>return None};b.extend(cfg);t(&mut b,self.instante());
             for x in [self.bloqueado,self.utrd_instalada,self.tateamento_automatico,self.horizonte_causal_ativo,self.entrada_instrumental_usada]{b.push(u8::from(x));}
             b.push(match self.escopo_dispersao_ustr{None=>0,Some(EscopoDispersaoUstr::RedeRepresentacional)=>1,Some(EscopoDispersaoUstr::IncluiUstr)=>2});
             n(&mut b,self.proxima_base);opt(&mut b,self.utrd_amostras,|b,x|{n(b,x);Some(())})?;
@@ -12270,7 +12293,9 @@ pub(crate) mod checkpoint_motor_composto{
             blob(&mut b,&self.sinais.checkpoint(max)?,max)?;
             opt(&mut b,self.onda_intervalar.as_ref(),|b,x|{let onda=if codec>=13{x.checkpoint_compacto(cfg,max,max_n)?}else{x.checkpoint(cfg,max,max_n)?};blob(b,&onda,max)})?;
             blob(&mut b,&self.checkpoint_gate_formato(max,codec>=12)?,max)?;
-            blob(&mut b,&self.brotos_em_curso.checkpoint(max)?,max)?;opt(&mut b,self.primeiro_broto,|b,id|{n(b,id);Some(())})?;n(&mut b,self.repeticoes_brotamento.len()as u64);for (&(u,s),&broto) in &self.repeticoes_brotamento{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,broto);}
+            blob(&mut b,&self.brotos_em_curso.checkpoint(max)?,max)?;
+            if codec>=15{let tem=self.brotos_desprendidos.quantidade()!=0;b.push(u8::from(tem));if tem{blob(&mut b,&self.brotos_desprendidos.checkpoint(max)?,max)?;}}
+            opt(&mut b,self.primeiro_broto,|b,id|{n(b,id);Some(())})?;n(&mut b,self.repeticoes_brotamento.len()as u64);for (&(u,s),&broto) in &self.repeticoes_brotamento{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,broto);}
             n(&mut b,self.demandas_nascimento_pendentes.len()as u64);for (&(u,s),ds) in &self.demandas_nascimento_pendentes{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,ds.len()as u64);for d in ds{blob(&mut b,&d.checkpoint(max)?,max)?;}}
             n(&mut b,self.demandas_brotos_ativos.len()as u64);for (&id,((u,s),d)) in &self.demandas_brotos_ativos{n(&mut b,id);n(&mut b,*u);codificar_sinal(&mut b,*s);blob(&mut b,&d.checkpoint(max)?,max)?;}
             n(&mut b,self.repeticoes_multibrotos.len()as u64);for (&(u,s),ds) in &self.repeticoes_multibrotos{n(&mut b,u);codificar_sinal(&mut b,s);n(&mut b,ds.len()as u64);for (id,d) in ds{n(&mut b,*id);blob(&mut b,&d.checkpoint(max)?,max)?;}}
@@ -12331,7 +12356,7 @@ pub(crate) mod checkpoint_motor_composto{
         /// entregar após todas as partes se validarem.
         pub(crate) fn restaurar_motor(d:&[u8],cfg:[u8;32],ustrs:ProcessadorUstrCandidato,c:&ConfiguracaoRilCandidata,esc:&EscalasRil,
             perfis:Option<BTreeMap<OrigemTransdutiva,TemposCproCompleta>>,plano_regional:Option<PlanoCrescimentoRegional>,max:usize,max_n:u64,max_caixas:u64)->Option<Self>{
-            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,b"V21MOT12"=>12,b"V21MOT13"=>13,b"V21MOT14"=>14,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
+            if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;let codec=match v{b"V21MOT09"=>9,b"V21MOT10"=>10,b"V21MOT11"=>11,b"V21MOT12"=>12,b"V21MOT13"=>13,b"V21MOT14"=>14,b"V21MOT15"=>15,_=>return None};let compacto=codec>=10;if l.ler(32)?!=cfg{return None;}
             let agora=l.instante()?;let mut m=Self::novo(ustrs,EstadoUintsCandidato::novo_regional()).ok()?;
             m.bloqueado=bool_l(&mut l)?;m.utrd_instalada=bool_l(&mut l)?;m.tateamento_automatico=bool_l(&mut l)?;m.horizonte_causal_ativo=bool_l(&mut l)?;m.entrada_instrumental_usada=bool_l(&mut l)?;
             m.escopo_dispersao_ustr=match l.u8()?{0=>None,1=>Some(EscopoDispersaoUstr::RedeRepresentacional),2=>Some(EscopoDispersaoUstr::IncluiUstr),_=>return None};
@@ -12356,11 +12381,13 @@ pub(crate) mod checkpoint_motor_composto{
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: gate");}
             m.restaurar_gate_intervalar(gb(&mut l,max)?,c,esc,max,max_n)?;
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: broto");}
-            m.brotos_em_curso=super::super::ustr_volume_uint::BrotosEmCurso::restaurar_checkpoint(gb(&mut l,max)?,max,max_n)?;m.primeiro_broto=go(&mut l,|l|l.u64())?;if m.primeiro_broto.is_some_and(|x|m.brotos_em_curso.get(x).is_none())||m.primeiro_broto.is_none()&&!m.brotos_em_curso.vazio(){return None;}
+            m.brotos_em_curso=super::super::ustr_volume_uint::BrotosEmCurso::restaurar_checkpoint(gb(&mut l,max)?,max,max_n)?;
+            if codec>=15&&bool_l(&mut l)?{m.brotos_desprendidos=super::super::ustr_volume_uint::BrotosDesprendidos::restaurar_checkpoint(gb(&mut l,max)?,&m.brotos_em_curso,m.onda_intervalar.as_ref()?.relogios_para_prova(),max,max_n)?;if m.brotos_desprendidos.quantidade()==0{return None;}}
+            m.primeiro_broto=go(&mut l,|l|l.u64())?;if m.primeiro_broto.is_some_and(|x|m.registro_broto(x).is_none())||m.primeiro_broto.is_none()&&(!m.brotos_em_curso.vazio()||m.brotos_desprendidos.quantidade()!=0){return None;}
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let s=l.sinal()?;let b=l.u64()?;if !m.janelas_vencidas_sem_resposta.contains_key(&(u,s))||m.repeticoes_brotamento.insert((u,s),b).is_some(){return None;}}
             for _ in 0..quant(&mut l,max_n)?{let u=l.u64()?;let s=l.sinal()?;if !m.janelas_vencidas_sem_resposta.contains_key(&(u,s)){return None;}let n=quant(&mut l,max_n)?;if n==0{return None;}let mut ds=vec![];for _ in 0..n{let d=crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente::restaurar_checkpoint(gb(&mut l,max)?,m.onda_intervalar.as_ref()?.relogios_para_prova(),c.raizes(),max,max_n)?;ds.push(d);}if m.demandas_nascimento_pendentes.insert((u,s),ds).is_some(){return None;}}
             for _ in 0..quant(&mut l,max_n)?{
-                let id=l.u64()?;let u=l.u64()?;let s=l.sinal()?;let k=(u,s);let r=m.brotos_em_curso.get(id)?;
+                let id=l.u64()?;let u=l.u64()?;let s=l.sinal()?;let k=(u,s);let r=m.registro_broto(id)?;
                 let &fim=m.janelas_vencidas_sem_resposta.get(&k)?;let o=m.onda_intervalar.as_ref()?;
                 let d=crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente::restaurar_checkpoint(gb(&mut l,max)?,o.relogios_para_prova(),c.raizes(),max,max_n)?;
                 if r.mae_id()!=u||d.local!=(crate::adam::pcrt::grupos_locais::Localidade::SomaUstr{id:u,voxel:r.mae_centro()})||
@@ -12368,7 +12395,7 @@ pub(crate) mod checkpoint_motor_composto{
                     o.ordem_tempos(fim,r.primeira()?).ok()?!=crate::adam::pcrt::intervalo_causal::OrdemProvada::Antes||
                     m.demandas_nascimento_pendentes.contains_key(&k)||m.demandas_brotos_ativos.insert(id,(k,d)).is_some(){return None;}
             }
-            if m.demandas_brotos_ativos.len()!=m.brotos_em_curso.quantidade(){return None;}
+            if !m.inventario_brotos_coerente(){return None;}
             if m.repeticoes_brotamento.values().any(|id|!m.demandas_brotos_ativos.contains_key(id)){return None;}
             for _ in 0..quant(&mut l,max_n)?{
                 let u=l.u64()?;let s=l.sinal()?;let k=(u,s);let &fim=m.janelas_vencidas_sem_resposta.get(&k)?;
@@ -12376,7 +12403,7 @@ pub(crate) mod checkpoint_motor_composto{
                 let mut ds=vec![];for _ in 0..nn{
                     let id=l.u64()?;let (_,d0)=m.demandas_brotos_ativos.get(&id)?;
                     let d=crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente::restaurar_checkpoint(gb(&mut l,max)?,o.relogios_para_prova(),c.raizes(),max,max_n)?;
-                    let r=m.brotos_em_curso.get(id)?;
+                    let r=m.registro_broto(id)?;
                     let pares=|d:&crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente|d.relacoes.iter().map(|(a,b)|((a.origem,a.ramo),(b.origem,b.ramo))).collect::<std::collections::BTreeSet<_>>();
                     let origens=|d:&crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente|d.marcas.iter().map(|(m,_)|(m.id.origem,m.id.ramo)).collect::<std::collections::BTreeSet<_>>();
                     if r.mae_id()!=u||d.local!=d0.local||d.celula!=d0.celula||!d.relacoes.iter().any(|x|d0.relacoes.contains(x))||pares(&d)!=pares(d0)||origens(&d)!=origens(d0)||
@@ -12437,7 +12464,7 @@ pub(crate) mod checkpoint_motor_composto{
             for _ in 0..quant(&mut l,max_n)?{let b=BaseTemporal(l.u64()?);let s=l.sinal()?;let p=gpack(&mut l)?;let r=grlim(&mut l,malha,cat)?;if Sinal::from(p.sinal)!=s||Sinal::from(r.testemunho.recepcao.pacote.sinal)!=s||!base_ok(b,&r){return None;}m.bases_intervalares.push((b,s,p,r));}
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: fechamento");}
             if !l.fim(){return None;}
-            if !m.brotos_em_curso.vazio(){
+            if !m.brotos_em_curso.vazio()||m.brotos_desprendidos.quantidade()!=0{
                 use crate::adam::pcrt::intervalo_causal::OrdemProvada;
                 let o=m.onda_intervalar.as_ref()?;let mut fronteira=false;
                 let parcial=if let Some(c)=m.brotos_em_curso.cotas(){
@@ -12452,6 +12479,11 @@ pub(crate) mod checkpoint_motor_composto{
                             if !parcial&&!matches!(o.ordem_tempos(x,prox).ok()?,OrdemProvada::Antes){return None;}
                         }
                     }
+                }
+                for (_,r) in m.brotos_desprendidos.iter(){
+                    let t=r.tempo_publicado();let li=o.limites(t).ok()?;
+                    if m.ultimo_intervalar.is_none_or(|z|z<li.maximo){return None;}
+                    fronteira|=m.ultimo_lote_intervalar.contains(&t);
                 }
                 fronteira|=m.repeticoes_brotamento.keys().chain(m.repeticoes_multibrotos.keys()).chain(m.demandas_nascimento_pendentes.keys()).any(|k|m.janelas_vencidas_sem_resposta.get(k).is_some_and(|x|m.ultimo_lote_intervalar.contains(x)));
                 fronteira|=m.registros_intervalares_estacao.values().flatten().any(|x|m.ultimo_lote_intervalar.contains(&x.tempo));
@@ -12535,6 +12567,29 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(qtd>0);let mut x=trace.into_bytes();x.extend(m.checkpoint_sessao(&tr,id,max,max_n).unwrap());
         if produzir{std::fs::write(dir.join("continuo.bin"),x).unwrap();println!("S501 referência sessão, cursor e eventos");}
         else{assert_eq!(x,std::fs::read(dir.join("continuo.bin")).unwrap());println!("S501 sessão retomada em VM separada, cursor e efeitos iguais; pausa operacional 3h");}
+    }
+    #[test]
+    fn s647_codec_motor_pos_broto_vazio(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,ustr_transporte_candidato::RegraTempo};
+        let c=super::super::ril_configuracao::carregar_fixture();
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let esc=EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let criar=||ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(SnapshotMalhaCandidata::ler(&std::fs::read(&path).unwrap()).unwrap(),RegraTempo::TetoGeometricoDiretoFs));
+        let mut m=MotorCandidato::novo(criar(),EstadoUintsCandidato::novo_regional()).unwrap();
+        m.configurar_gate_liberacao_ril(&c,&esc).unwrap();
+        let max=64usize<<20;let max_n=100_000;let cfg=[0x67;32];
+        assert!(m.inventario_brotos_coerente());assert_eq!(m.brotos_desprendidos.quantidade(),0);
+        let legado=m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap();
+        let novo=m.checkpoint_motor_codec(cfg,max,max_n,15).unwrap();
+        assert_eq!(novo.len(),legado.len()+1);
+        let r=MotorCandidato::restaurar_motor(&novo,cfg,criar(),&c,&esc,None,None,max,max_n,120000).unwrap();
+        assert_eq!(r.checkpoint_motor_codec(cfg,max,max_n,15).unwrap(),novo);
+        assert_eq!(r.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
+        let rr=MotorCandidato::restaurar_motor(&legado,cfg,criar(),&c,&esc,None,None,max,max_n,120000).unwrap();
+        assert_eq!(rr.checkpoint_motor_codec(cfg,max,max_n,15).unwrap(),novo);
+        assert!(MotorCandidato::restaurar_motor(&novo[..novo.len()-1],cfg,criar(),&c,&esc,None,None,max,max_n,120000).is_none());
+        println!("S647 codec opcional 15, inventário vazio: compatibilidade com 14 exata; sementes ativas continuam em codec antigo");
     }
     #[test]
     fn s496_checkpoint_motor_composto(){

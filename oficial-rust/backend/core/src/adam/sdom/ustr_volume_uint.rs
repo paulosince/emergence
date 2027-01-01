@@ -2524,6 +2524,7 @@ impl BrotosDesprendidos{
     pub(super) fn novo()->Self{Self::default()}
     pub(super) fn quantidade(&self)->usize{self.estados.len()}
     pub(super) fn get(&self,id:u64)->Option<&PosBrotoMaterial>{self.estados.get(&id)}
+    pub(super) fn iter(&self)->impl Iterator<Item=(u64,&PosBrotoMaterial)>{self.estados.iter().map(|(&id,r)|(id,r))}
     fn livres(&self,ativos:&BrotosEmCurso,id:u64,caixa:crate::espaco::influencia::Caixa)->bool{
         ativos.iter().filter(|(i,_,_)|*i!=id).all(|(_,r,_)|r.envolvente().is_some_and(|c|BrotosEmCurso::separadas(c,caixa)))&&
         self.estados.iter().filter(|(i,_)|**i!=id).all(|(_,r)|r.envolvente_corpos(None).is_some_and(|c|BrotosEmCurso::separadas(c,caixa)))
