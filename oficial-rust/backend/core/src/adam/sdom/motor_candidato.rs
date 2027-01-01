@@ -2332,11 +2332,21 @@ impl<'a> MotorCandidato<'a>{
         if self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
             !reg.pendentes().is_empty()||reg.proxima_fronteira().is_some_and(|t|t<=li.maximo){return None;}
         for &t in &self.ultimo_lote_intervalar{if o.ordem_tempos(t,fim).ok()?!=OrdemProvada::Antes{return None;}}
+        let cotas=self.brotos_em_curso.cotas();
+        if let Some(c)=cotas{
+            // S649: uma janela de procura não observa a microcamada
+            // de uma semente sem receptor. Mantém-se a cota explícita
+            // e exige-se todo o crivo de envelopes, onda e ausência de SPI.
+            if std::env::var_os("V21_S649_JANELA_COTA_PARCIAL").is_none()||self.uints.quantidade()!=0||
+                self.brotos_desprendidos.quantidade()!=0||c.corte!=fim||!c.revalidar(&self.brotos_em_curso,o.relogios_para_prova()){return None;}
+        }
         let mut caixas=vec![];
-        for (_,b,camada) in self.brotos_em_curso.iter(){
+        for (id,b,camada) in self.brotos_em_curso.iter(){
             let t=b.camada(camada)?;let c=b.envolvente()?;
-            if o.ordem_tempos(t,fim).ok()?!=OrdemProvada::Antes||
-                o.ordem_tempos(b.camada(camada+1)?,fim).ok()?!=OrdemProvada::Depois||
+            let prox_ok=if let Some(q)=cotas{
+                q.cotas.iter().any(|&(j,l,h)|j==id&&camada==l&&h>=l&&h+1<b.quantidade_camadas())
+            }else{o.ordem_tempos(b.camada(camada+1)?,fim).ok()?==OrdemProvada::Depois};
+            if o.ordem_tempos(t,fim).ok()?!=OrdemProvada::Antes||!prox_ok||
                 !reg.material_estavel_em_caixa(c,o.limites(t).ok()?.minimo,li.maximo).ok()?{return None;}
             caixas.push(c);
         }
@@ -2383,6 +2393,8 @@ impl<'a> MotorCandidato<'a>{
         }}
         if seguros.values().any(|v|!*v)||o.concorrentes_independentes_do_fim(p,fim,|s,u|seguros.get(&(s,u)).copied().unwrap_or(false)).ok()?.is_none(){return None;}
         let nr=repetidas.len();let nd=demandas.len();
+        if cotas.is_some(){println!("S649 janela autorizada com cotas preservadas: {:?}, repetidas={nr}, distintas={nd}",cotas?);}
+        // Uma demanda distinta fica pendente, sem criação até resolver as cotas.
         self.janelas_vencidas_sem_resposta.insert(k,fim);
         if nr>0{self.repeticoes_multibrotos.insert(k,repetidas);}
         if nd>0{self.demandas_nascimento_pendentes.insert(k,demandas);}
@@ -3298,7 +3310,7 @@ impl<'a> MotorCandidato<'a>{
                 }
                 if n>0&&separados{super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct)}else{None}
             }else if tipo==2&&renovar&&std::env::var_os("V21_S634_JANELA_COTA_EXATA").is_some()&&self.emissoes_ustr_ativas_sem_candidato.is_empty(){
-                super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct).filter(|c|c.cotas.iter().all(|&(_,l,h)|l==h))
+                super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct).filter(|c|c.cotas.iter().all(|&(_,l,h)|l==h)||std::env::var_os("V21_S649_JANELA_COTA_PARCIAL").is_some()&&self.uints.quantidade()==0&&self.brotos_desprendidos.quantidade()==0)
             }else{None};
             if self.brotos_em_curso.cotas().is_some()&&cotas.is_none(){println!("S607 fronteira exige resolver cotas antes de prosseguir, tipo={tipo}");return None;}
             for (id,r,atual) in self.brotos_em_curso.iter(){
@@ -3321,7 +3333,7 @@ impl<'a> MotorCandidato<'a>{
             // autorizado na fila; publicar visitas e camadas
             // apenas após a prova completa.
             if let Some(c)=cotas{
-                if tipo==2{println!("S634 cotas exatas da janela: {c:?}");self.brotos_em_curso.publicar_cotas_exatas(o.relogios_para_prova(),c)?;}
+                if tipo==2&&c.cotas.iter().all(|&(_,l,h)|l==h){println!("S634 cotas exatas da janela: {c:?}");self.brotos_em_curso.publicar_cotas_exatas(o.relogios_para_prova(),c)?;}
                 else{println!("S605 cotas explícitas, sem atribuir ordem: {c:?}");self.brotos_em_curso.publicar_cotas(o.relogios_para_prova(),c,|_|true)?;}
             }else if let Err(e)=self.brotos_em_curso.publicar_prefixos_conjuntos(&ps){println!("S596 recusa publicar camadas {e:?}");return None;}
             self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=ord_reg;
@@ -8483,6 +8495,55 @@ mod tests{
         let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
         std::fs::write(dir.join(format!("s645-{modo}.bin")),&bytes).unwrap();
         std::fs::write(dir.join(format!("s645-{modo}.trace")),format!("{trace:?}")).unwrap();
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s649_janela_cotas_real(){
+        if std::env::var_os("V21_S649_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let modo=std::env::var("V21_S649_MODO").unwrap();let d=std::fs::read(dir.join(if modo=="compacto"{"s649-compacto-inicial.bin"}else{"s645-compacto.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        let codec=if modo=="compacto"{14}else{12};
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,codec).unwrap(),d);
+        let legado=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        if modo=="codificar"{
+            let compacto=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,14).unwrap();
+            println!("S649 codec real: legado {} bytes, compacto {} bytes",legado.len(),compacto.len());
+            assert!(compacto.len()<=legado.len());
+            std::fs::write(dir.join("s649-compacto-inicial.bin"),compacto).unwrap();return;
+        }
+        assert_eq!(legado,std::fs::read(dir.join("s645-compacto.bin")).unwrap());
+        let rapido=modo=="compacto";let mut trace=vec![];
+        assert_eq!(m.brotos_em_curso.quantidade(),9);
+        for passo in 0..24{
+            let antes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+            let e=if let Some(q)=escolher_trecho_s641(&m){if m.executar_trecho_sem_receptor(q,rapido).is_some(){Some(6)}else{None}}else{None};
+            let e=e.or_else(||tentar_lote_s625(&mut m,rapido)).or_else(||continuar_s556_um_efeito(&mut m));
+            let Some(e)=e else{assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),antes);println!("S649 guarda seguinte intacta");break;};
+            assert!(e<=2||e==4||e==5||e==6);
+            if passo%12==11{println!("S649 fronteira auditada após {} passos: {} visitas, {} brotos, {} demandas",passo+1,m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade(),m.demandas_nascimento_pendentes.len());}
+            trace.push((e,m.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),m.brotos_em_curso.cotas().cloned(),m.janelas_vencidas_sem_resposta.len(),m.demandas_nascimento_pendentes.len(),m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
+            if !m.demandas_nascimento_pendentes.is_empty(){println!("S649 fronteira de demanda pendente, preservar");break;}
+        }
+        assert!(!trace.is_empty(),"S649 precisa atravessar a fronteira real; guarda intacta não é validação de avanço");
+        assert_eq!(trace[0].0,2);assert!(trace[0].2.as_ref().is_some_and(|c|c.cotas.iter().any(|&(_,l,h)|l<h)),"S649 deve preservar cota realmente ambígua");
+        assert_eq!(m.uints.quantidade(),0);
+        // Não imprimir milhares de referências; o arquivo local mantém o traço completo.
+        println!("S649 {modo}: {} passos, {} brotos, {} janelas resolvidas, {} demandas, {} ativos, {} expirados, {} visitas; tipos={:?}",trace.len(),m.brotos_em_curso.quantidade(),m.janelas_vencidas_sem_resposta.len(),m.demandas_nascimento_pendentes.len(),m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),trace.iter().map(|x|x.0).collect::<Vec<_>>());
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("s649-{modo}.bin")),&bytes).unwrap();
+        std::fs::write(dir.join(format!("s649-{modo}.trace")),format!("{trace:?}")).unwrap();
     }
 
 

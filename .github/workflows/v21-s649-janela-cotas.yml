@@ -1,0 +1,95 @@
+name: V21 S649 janela com cotas certificadas
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s649-janela-cotas.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      V21_SESSAO_RODADA_UUID: '00000000-0000-0000-0000-000c5dfda426'
+      V21_SESSAO_VERSAO_ANTIGA: '446d9673e53547672283666e18f3e8ef9c269031'
+      V21_SESSAO_CFG: '04d41eece7636521c9319c6d89c0aa0b08d69cad392075d637f5bcdd8cfa2326'
+      V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      V21_COMP_RODADA: '00000000000000000000000c5d73a220'
+      V21_COMP_VERSAO: '4474cb549b0178b34ee21bc7543a35cf6d0fb4c5'
+      V21_COMP_CFG: '1987fcc27f5f9ab61bf83290fb3219a40437c1e7b4e5edbddef811e367281967'
+      SHA_BRUTO: '40827334b75692cfa3e96260369316c3ce66b2ef1d41197b81ff50c125111a60'
+      SHA_CONTINUO: '3ed2d1532e818a2909d42d9214c98ea1eccde782ab19e54df9b7e7a39d26d30d'
+      SHA_COMPARADOR: '86c2190d450b5e0d7a3c31a39bdb73bf93d94965d149e4bdf4a17d79ee63441c'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Restaurar delta S636 previamente auditado sem publicar bytes
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DATABASE_URL }}
+        run: |
+          set +x
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s649-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          python3 - <<'PY'
+          import os,json,pathlib
+          d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+          m=dict(rodada=os.environ['V21_SESSAO_RODADA_UUID'],trecho=0,versao=os.environ['V21_SESSAO_VERSAO_ANTIGA'],configuracao=os.environ['V21_SESSAO_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'])
+          (d/'manifesto.json').write_text(json.dumps(m))
+          PY
+          python oficial-rust/checkpoint/persistencia_delta_envelope_candidata.py retomar "$V21_CHECKPOINT_DIR/manifesto.json" "$V21_CHECKPOINT_DIR/nova636.bin" --base-cache "$V21_CHECKPOINT_DIR/base-verificada.bin"
+          printf '%s  %s\n' "$SHA_BRUTO" "$V21_CHECKPOINT_DIR/nova636.bin" | sha256sum -c -
+      - name: Verificar malha de referência
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s649-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+      - name: Inventariar fronteiras físicas sem mudar estado
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s649-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1
+          V21_S639_MODO=preparar V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s639_proximo_trecho_amplo -- --nocapture
+          printf '%s  %s\n' 3823e09ddac62a206669bc456ed6306104031c49bddc6cf4945da85104d23f46 "$V21_CHECKPOINT_DIR/s639-comparador.bin" | sha256sum -c -
+          V21_S641_MODO=incremental V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s641_avancar_por_trechos -- --nocapture
+          printf '%s  %s\n' 4f0ced59f40300aedc8c8a75f198bcb9079e482338619225e7487d7d412db1cf "$V21_CHECKPOINT_DIR/s641-incremental.bin" | sha256sum -c -
+          V21_S643_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s643_codec_onda_real -- --nocapture
+          V21_S643_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s643_codec_onda_real -- --nocapture
+          printf '%s  %s\n' 30c5a2e98921988ab537a5e408256d0b0835a1fec54ce4f218b5394605a88e0d "$V21_CHECKPOINT_DIR/s643-compacto.bin" | sha256sum -c -
+          V21_S645_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s645_indice_real_continuar -- --nocapture
+          V21_S645_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s645_indice_real_continuar -- --nocapture
+          printf '%s  %s\n' ef415037a4e2e442c98d4b5a283e78a4d35c1f0d90accd0a221a8dfd755a4f18 "$V21_CHECKPOINT_DIR/s645-compacto.bin" | sha256sum -c -
+          V21_S649_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s649_janela_cotas_real -- --nocapture
+          V21_S649_JANELA_COTA_PARCIAL=1 V21_S649_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s649_janela_cotas_real -- --nocapture
+          V21_S649_JANELA_COTA_PARCIAL=1 V21_S649_MODO=referencia cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s649_janela_cotas_real -- --nocapture
+          cmp "$V21_CHECKPOINT_DIR/s649-compacto.bin" "$V21_CHECKPOINT_DIR/s649-referencia.bin"
+          cmp "$V21_CHECKPOINT_DIR/s649-compacto.trace" "$V21_CHECKPOINT_DIR/s649-referencia.trace"
+          sha256sum "$V21_CHECKPOINT_DIR/"s649-*.bin
+          echo 'S649 PASS janela com cotas preservadas e continuidade'
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s649-state" "$RUNNER_TEMP/s619.log"
