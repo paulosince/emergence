@@ -2213,6 +2213,35 @@ impl PosBrotoMaterial{
         if f.raio!=exp.raio()&&!exp.confirmar(a,f.tempo,f.raio,|_,_|true){return false;}
         self.recuperacao=rec;self.migracao=mig;self.expansao=exp;self.publicado=f.tempo;true
     }
+    /// S601: lote de recuperação isolada. A filha está imóvel,
+    /// expansão pausada por testemunha ainda ocupada pela mãe.
+    /// Como a matéria recuperada só cresce, essa testemunha não
+    /// desaparece no bloco. Não atravessar fronteira de migração,
+    /// nem confirmar sem guarda de todo o volume e intervalo.
+    /// Consumidor deve excluir TODAS interações externas no bloco.
+    pub(super) fn confirmar_lote_recuperacao<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        f:FrentePosBroto,guarda:impl FnOnce(&Self,FrentePosBroto)->bool)->bool{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if a.ordem(self.publicado,f.tempo).ok()!=Some(OrdemProvada::Antes)||
+            !self.expansao.pausada()||self.recuperacao.pausada||f.recuperadas<=self.recuperacao.recuperadas||
+            self.recuperacao.limite_proposto(a,f.tempo)!=Some(f.recuperadas)||
+            f.passos!=self.migracao.passos_confirmados()||f.raio!=self.expansao.raio()||
+            Some(f.centro)!=self.migracao.centro(){return false;}
+        if let Some(p)=self.migracao.tempo_passo(self.migracao.passos_confirmados().saturating_add(1)){
+            if a.ordem(f.tempo,p).ok()!=Some(OrdemProvada::Antes){return false;}
+        }
+        let Some(k)=f.recuperadas.checked_sub(self.recuperacao.base)else{return false;};
+        let Some(z)=k.checked_mul(super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos())else{return false;};
+        let n=self.recuperacao.quantidade_camadas();if n==0{return false;}
+        let Ok(t)=self.recuperacao.epoca.somar(crate::Duracao::de_femtossegundos(z/n+u128::from(z%n!=0)))else{return false;};
+        if a.ordem(t,f.tempo).ok()!=Some(OrdemProvada::MesmoQuantum){return false;}
+        let Some(sonda)=self.sonda_expansao_pausada()else{return false;};
+        if self.testemunha_materna(sonda,300000).is_none()||!guarda(self,f){return false;}
+        let Some(mut rec)=RecuperacaoMaterna::restaurar_checkpoint(&self.recuperacao.checkpoint(),a)else{return false;};
+        if !rec.confirmar(a,f.tempo,f.recuperadas,|_,_,_|true){return false;}
+        self.recuperacao=rec;self.publicado=f.tempo;true
+    }
+
     /// S558: somente impedimento físico comprovado de UMA
     /// fronteira isolada permite pausar. Se há movimentos
     /// simultâneos, avaliar todos juntos; não inferir bloqueio de
