@@ -1237,6 +1237,15 @@ impl<'a> MotorCandidato<'a>{
     /// publicadas. Se a próxima coincide, resolver a composição
     /// simultânea antes de publicar (não escolher ordem).
     #[cfg(feature="certificacao-numerica")]
+    fn terminal_separado_brotos(&self,pr:PontaRef)->Option<bool>{
+        use crate::espaco::influencia::Caixa;
+        let forma=self.ustrs.plano_regional()?.forma(pr.ustr).ok()?;
+        let disco=super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).ok()?;
+        let (lo,hi)=disco.caixa_faces_exteriores().ok()?;
+        let cx=Caixa::nova(lo,hi).ok()?.expandir(RAIO_OPERACIONAL_PM+1).ok()?;
+        Some(self.brotos_em_curso.iter().all(|(_,b,_)|b.envolvente().is_some_and(|q|cx.distancia_minima_pm(q)>0)))
+    }
+    #[cfg(feature="certificacao-numerica")]
     fn processar_novos_terminais_brotos(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
@@ -1270,11 +1279,16 @@ impl<'a> MotorCandidato<'a>{
             self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
             self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo))||
             o.voltas_podem_preceder(corte).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        let parcial=if let Some(c)=self.brotos_em_curso.cotas(){
+            if c.corte!=corte||super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),corte).as_ref()!=Some(c)||esperados.is_empty(){return Ok(None);}
+            for &(_,pr,_) in &esperados{if self.terminal_separado_brotos(pr)!=Some(true){return Ok(None);}}
+            true
+        }else{false};
         for (_,r,k) in self.brotos_em_curso.iter(){
             let t=r.camada(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
             let prox=r.camada(k.checked_add(1).ok_or(ErroMotor::FronteiraProcuraPendente)?).ok_or(ErroMotor::FronteiraProcuraPendente)?;
             if !matches!(o.ordem_tempos(t,corte).map_err(ErroMotor::Intervalo)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
-                o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
+                (!parcial&&o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois){return Ok(None);}
         }
         for &(s,pr,t) in &esperados{
             let dados=self.sinais.dados(s).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
@@ -2826,7 +2840,7 @@ impl<'a> MotorCandidato<'a>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
         let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;
         let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;let reg=&self.regional.as_ref()?.1;
-        if self.brotos_em_curso.vazio()||self.instante()!=plano.instante||self.bloqueado||self.entrada_instrumental_usada||
+        if self.brotos_em_curso.cotas().is_some()||self.brotos_em_curso.vazio()||self.instante()!=plano.instante||self.bloqueado||self.entrada_instrumental_usada||
             self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
             !self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.terminais_pendentes.is_empty()||
             !self.emissoes_ustr_pendentes.is_empty()||!reg.pendentes().is_empty(){return None;}
@@ -3174,13 +3188,19 @@ impl<'a> MotorCandidato<'a>{
             // Se a próxima coincide com o disco, fica pendente para
             // o consumidor simultâneo, sem ordem inventada.
             let mut ps=vec![];let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();let mut empate=false;
+            let cotas=if tipo==0&&std::env::var_os("V21_S605_COTAS_TERMINAL").is_some(){
+                let mut separados=!primeiros.is_empty();
+                for &(_,pr,_) in &primeiros{separados&=self.terminal_separado_brotos(pr)?;}
+                if separados{super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct)}else{None}
+            }else{None};
             for (id,r,atual) in self.brotos_em_curso.iter(){
                 let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
+                if let Some(c)=&cotas{let (_,l,h)=*c.cotas.iter().find(|x|x.0==id)?;lo=l;hi=l;empate|=l!=h;}
                 while lo<hi{let mid=lo+(hi-lo+1)/2;match o.ordem_tempos(r.camada(mid)?,ct).ok()?{
                     OrdemProvada::Antes=>lo=mid,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>hi=mid-1,x=>{println!("S596 camada indeterminada id={id} k={mid} ordem={x:?} t={:?} corte={ct:?} limites={:?}",r.camada(mid)?,o.limites(r.camada(mid)?).ok());return None;}}}
                 let t=r.camada(lo)?;let prox=r.camada(lo.checked_add(1)?)?;
                 if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{println!("S596 camada anterior não provada id={id} lo={lo} t={t:?} corte={ct:?}");return None;}
-                match o.ordem_tempos(prox,ct).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum=>empate=true,x=>{println!("S596 próxima camada indeterminada id={id} lo={lo} ordem={x:?} t={prox:?} corte={ct:?}");return None;}}
+                if cotas.is_none(){match o.ordem_tempos(prox,ct).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum=>empate=true,x=>{println!("S596 próxima camada indeterminada id={id} lo={lo} ordem={x:?} t={prox:?} corte={ct:?}");return None;}}}
                 let h=o.limites(t).ok()?.maximo;
                 if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&t){lote.push(t);}
                 ps.push((id,lo));
@@ -3192,7 +3212,7 @@ impl<'a> MotorCandidato<'a>{
             // Nesta fase guardar inclusive o primeiro terminal
             // autorizado na fila; publicar visitas e camadas
             // apenas após a prova completa.
-            if let Err(e)=self.brotos_em_curso.publicar_prefixos_conjuntos(&ps){println!("S596 recusa publicar camadas {e:?}");return None;}
+            if let Some(c)=cotas{println!("S605 cotas explícitas, sem atribuir ordem: {c:?}");self.brotos_em_curso.publicar_cotas(o.relogios_para_prova(),c,|_|true)?;}else if let Err(e)=self.brotos_em_curso.publicar_prefixos_conjuntos(&ps){println!("S596 recusa publicar camadas {e:?}");return None;}
             self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=ord_reg;
             self.gate_ril.as_mut().expect("gate verificado").decisoes=ord_gate;
             self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
@@ -6488,6 +6508,35 @@ mod tests{
         println!("S604 descrição dependente certificada: {:?}, {} bytes; todas camadas ambíguas retidas, nenhuma ordem publicada",x,d0.len());
         assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
         println!("S604 estado íntegro");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s605_terminal_cotas(){
+        if std::env::var_os("V21_S605_COMPARAR").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S605_COMPARAR").unwrap();
+        let e=continuar_s556_um_efeito(&mut m);
+        println!("S605 {modo}: efeito={e:?}, cotas={:?}, ativos={}, visitas={}",m.brotos_em_curso.cotas(),m.emissoes_ustr_ativas_sem_candidato.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());
+        assert_eq!(e,Some(0));assert!(m.brotos_em_curso.cotas().is_some());assert_eq!(m.uints.quantidade(),0);
+        let x=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();
+        // O motor não retorna uma segunda fronteira sem consumir ou
+        // renovar as cotas: nenhum trecho fica livre para saltar.
+        assert_eq!(m.prefixo_proxima_fronteira_brotos(),None);
     }
 
     #[cfg(feature="certificacao-numerica")]
@@ -9999,13 +10048,16 @@ pub(crate) mod checkpoint_motor_composto{
             if !m.brotos_em_curso.vazio(){
                 use crate::adam::pcrt::intervalo_causal::OrdemProvada;
                 let o=m.onda_intervalar.as_ref()?;let mut fronteira=false;
+                let parcial=if let Some(c)=m.brotos_em_curso.cotas(){
+                    if super::super::ustr_volume_uint::CotasBrotosNoCorte::propor(&m.brotos_em_curso,o.relogios_para_prova(),c.corte).as_ref()!=Some(c)||!m.ultimo_lote_intervalar.contains(&c.corte){return None;}true
+                }else{false};
                 for (_,r,k) in m.brotos_em_curso.iter(){
                     let t=r.camada(k)?;let i=o.limites(t).ok()?;
                     if m.ultimo_intervalar.is_none_or(|z|z<i.maximo){return None;}
                     fronteira|=m.ultimo_lote_intervalar.contains(&t);
                     for &x in &m.ultimo_lote_intervalar{
                         if let Some(prox)=r.camada(k.checked_add(1)?){
-                            if !matches!(o.ordem_tempos(x,prox).ok()?,OrdemProvada::Antes){return None;}
+                            if !parcial&&!matches!(o.ordem_tempos(x,prox).ok()?,OrdemProvada::Antes){return None;}
                         }
                     }
                 }

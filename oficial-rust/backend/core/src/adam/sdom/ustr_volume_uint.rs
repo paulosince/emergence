@@ -1884,11 +1884,19 @@ fn s499_recuperacao_materna(){
 /// não transforma sobreposição de CAIXAS em colisão física:
 /// nesse caso conservar proposta para refinamento local.
 #[derive(Default)]
-pub(super) struct BrotosEmCurso{estados:std::collections::BTreeMap<u64,(RegistroBrotamentoMaterial,u128)>}
+pub(super) struct BrotosEmCurso{estados:std::collections::BTreeMap<u64,(RegistroBrotamentoMaterial,u128)>,#[cfg(feature="certificacao-numerica")] cotas:Option<CotasBrotosNoCorte>}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) enum ErroCadastroBroto{Identidade,RefinarVolume,Capacidade,Causalidade}
 impl BrotosEmCurso{
     pub(super) fn novo()->Self{Self::default()}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn cotas(&self)->Option<&CotasBrotosNoCorte>{self.cotas.as_ref()}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn publicar_cotas<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,c:CotasBrotosNoCorte,guarda:impl FnOnce(&CotasBrotosNoCorte)->bool)->Option<()> {
+        if self.cotas.is_some()||CotasBrotosNoCorte::propor(self,a,c.corte)?!=c||!guarda(&c){return None;}
+        for &(id,l,_) in &c.cotas{self.estados.get_mut(&id)?.1=l;}
+        self.cotas=Some(c);Some(())
+    }
     pub(super) fn vazio(&self)->bool{self.estados.is_empty()}
     pub(super) fn quantidade(&self)->usize{self.estados.len()}
     pub(super) fn get(&self,id:u64)->Option<&RegistroBrotamentoMaterial>{self.estados.get(&id).map(|x|&x.0)}
@@ -1899,6 +1907,8 @@ impl BrotosEmCurso{
         y.x<z.x||w.x<x.x||y.y<z.y||w.y<x.y||y.z<z.z||w.z<x.z
     }
     pub(super) fn admitir(&mut self,b:RegistroBrotamentoMaterial)->Result<(),(ErroCadastroBroto,RegistroBrotamentoMaterial)>{
+        #[cfg(feature="certificacao-numerica")]
+        if self.cotas.is_some(){return Err((ErroCadastroBroto::Causalidade,b));}
         let id=b.identidade_broto();if self.estados.contains_key(&id){return Err((ErroCadastroBroto::Identidade,b));}
         let Some(c)=b.envolvente()else{return Err((ErroCadastroBroto::Capacidade,b));};
         for (_,r,_) in self.iter(){if !r.envolvente().is_some_and(|x|Self::separadas(c,x)){return Err((ErroCadastroBroto::RefinarVolume,b));}}
@@ -1922,10 +1932,14 @@ impl BrotosEmCurso{
     /// Somente o Motor pode provar a guarda causal/material
     /// do prefixo. O registro nunca avança autonomamente.
     pub(super) fn publicar_prefixo(&mut self,id:u64,k:u128)->Result<(),ErroCadastroBroto>{
+        #[cfg(feature="certificacao-numerica")]
+        if self.cotas.is_some(){return Err(ErroCadastroBroto::Causalidade);}
         let (b,atual)=self.estados.get_mut(&id).ok_or(ErroCadastroBroto::Identidade)?;
         if k<*atual||b.camada(k).is_none(){return Err(ErroCadastroBroto::Causalidade);}*atual=k;Ok(())
     }
     pub(super) fn publicar_prefixos_conjuntos(&mut self,prefixos:&[(u64,u128)])->Result<(),ErroCadastroBroto>{
+        #[cfg(feature="certificacao-numerica")]
+        if self.cotas.is_some(){return Err(ErroCadastroBroto::Causalidade);}
         if prefixos.len()!=self.estados.len(){return Err(ErroCadastroBroto::Causalidade);}
         let mut vistos=std::collections::BTreeSet::new();
         for &(id,k) in prefixos{let (r,atual)=self.estados.get(&id).ok_or(ErroCadastroBroto::Identidade)?;
@@ -1973,20 +1987,29 @@ impl BrotosEmCurso{
             if (x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z){if hit.is_some(){return Some(ConsultaBrotamentoMaterial::Conflito);}hit=Some((b,k));}
         }
         if let Some((b,k))=hit{
-            if !matches!(a.ordem(t,b.camada(k)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            let limite=b.camada(k)?;
+            #[cfg(feature="certificacao-numerica")]
+            let limite=self.cotas.as_ref().map_or(limite,|c|c.corte);
+            if !matches!(a.ordem(t,limite).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
             b.consultar(a,t,p,estatico).ok()
         }else{Some(ConsultaBrotamentoMaterial::Definida{ustrs:estatico,broto:None})}
     }
     pub(super) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
-        let mut b=b"V21BRM01".to_vec();b.extend((self.estados.len()as u64).to_le_bytes());
+        let mut b=b"V21BRM01".to_vec();
+        #[cfg(feature="certificacao-numerica")]
+        if self.cotas.is_some(){b=b"V21BRM02".to_vec();}b.extend((self.estados.len()as u64).to_le_bytes());
         for (_,r,k) in self.iter(){let d=r.checkpoint();if b.len().checked_add(24)?.checked_add(d.len())?>max{return None;}b.extend((d.len()as u64).to_le_bytes());b.extend(d);b.extend(k.to_le_bytes());}
+        #[cfg(feature="certificacao-numerica")]
+        if let Some(c)=&self.cotas{let d=c.checkpoint();b.extend((d.len()as u64).to_le_bytes());b.extend(d);}
         (b.len()<=max).then_some(b)
     }
     pub(super) fn restaurar_checkpoint(d:&[u8],max:usize,max_n:u64)->Option<Self>{
         use super::ustr_encaminhamento::LeitorSinal;
-        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21BRM01"{return None;}let n=l.u64()?;if n>max_n{return None;}
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21BRM01"&&v!=b"V21BRM02"{return None;}#[cfg(not(feature="certificacao-numerica"))] if v!=b"V21BRM01"{return None;}let n=l.u64()?;if n>max_n{return None;}
         let mut m=Self::novo();for _ in 0..n{let k=usize::try_from(l.u64()?).ok()?;if k>max{return None;}let r=RegistroBrotamentoMaterial::restaurar_checkpoint(l.ler(k)?)?;let id=r.identidade_broto();
             let camada=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);m.admitir(r).ok()?;m.publicar_prefixo(id,camada).ok()?;}
+        #[cfg(feature="certificacao-numerica")]
+        if v==b"V21BRM02"{let n=usize::try_from(l.u64()?).ok()?;let c=CotasBrotosNoCorte::ler(l.ler(n)?,&m)?;m.cotas=Some(c);}
         if !l.fim()||m.checkpoint(max)?.as_slice()!=d{return None;}Some(m)
     }
 }
@@ -2030,13 +2053,20 @@ impl CotasBrotosNoCorte{
         let mut b=b"V21COT01".to_vec();put_t(&mut b,self.corte);b.extend((self.cotas.len()as u64).to_le_bytes());
         for &(id,l,h) in &self.cotas{b.extend(id.to_le_bytes());b.extend(l.to_le_bytes());b.extend(h.to_le_bytes());}b
     }
-    pub(super) fn restaurar<E:Copy+Eq>(d:&[u8],bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
+    fn ler(d:&[u8],bs:&BrotosEmCurso)->Option<Self>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
         use super::ustr_encaminhamento::LeitorSinal;
         let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21COT01"{return None;}let corte=get_t(&mut l)?;
         let n=l.u64()?;if n!=bs.quantidade()as u64{return None;}
-        let mut cotas=vec![];for _ in 0..n{let id=l.u64()?;let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let b=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);cotas.push((id,a,b));}
-        if !l.fim(){return None;}let x=Self{corte,cotas};if Self::propor(bs,a,corte)?!=x||x.checkpoint()!=d{return None;}Some(x)
+        let mut cotas=vec![];for _ in 0..n{let id=l.u64()?;let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let b=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
+            if a>b||b>=bs.get(id)?.quantidade_camadas()-1||bs.camada(id)?!=a||cotas.last().is_some_and(|&(j,_,_)|j>=id){return None;}cotas.push((id,a,b));}
+        if !l.fim(){return None;}let x=Self{corte,cotas};if x.checkpoint()!=d{return None;}Some(x)
+    }
+    pub(super) fn restaurar<E:Copy+Eq>(d:&[u8],bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
+        use super::ustr_encaminhamento::LeitorSinal;
+        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21COT01"{return None;}let corte=get_t(&mut l)?;
+        let x=Self::propor(bs,a,corte)?;if x.checkpoint()!=d{return None;}Some(x)
     }
 }
 
