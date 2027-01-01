@@ -22,7 +22,7 @@ def verificar_clone():
         if q.fetchone()!=('checkpoint_runner',True,False,False,False):
             raise ValueError('conexão candidata não tem schema e privilégios restritos esperados')
 
-def gravar_delta(meta,raw,base,delta,cap=256<<20,base_seq=0):
+def gravar_delta(meta,raw,base,delta,cap=512<<20,base_seq=0):
     rodada,seq,v,c,s,ant=p.identity(meta)
     # O chamador verificou a identidade do envelope e o SHA bruto.
     if d.sha(raw)!=delta.target_sha or len(raw)!=delta.target_len or d.sha(delta.payload)!=delta.payload_sha or base.raw_sha!=delta.base_sha:raise ValueError('delta inválido')

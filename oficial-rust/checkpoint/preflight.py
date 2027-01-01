@@ -4,7 +4,7 @@ Bytes are measured, not an ETA; 3h real cut is unchanged.
 """
 import argparse, json, os
 
-CAP_ATUAL = 268435456
+CAP_ATUAL = 536870912
 
 def projetar(ocupado, cap, reservas, maior, margem, extras_egresso, egresso_disponivel, branch_disponivel, fator_armazenamento):
     vals=(ocupado,cap,reservas,maior,margem,extras_egresso,egresso_disponivel,branch_disponivel,fator_armazenamento)
@@ -37,7 +37,7 @@ def consultar():
         definicao=q.fetchone()[0]
         # Fail closed if guard was changed: explicitly confirm and
         # revise this version of the preflight before allowing a run.
-        if ">268435456" not in "".join(definicao.split()):
+        if f">{CAP_ATUAL}" not in "".join(definicao.split()):
             raise RuntimeError("limite implantado não confirmado; revisar preflight")
     return int(ocupado), int(maior or 0)
 
@@ -46,11 +46,15 @@ def controle():
     a=projetar(0,CAP_ATUAL,10,s,0,0,10**10,10**10,100)
     b=projetar(0,CAP_ATUAL,11,s,0,0,10**10,10**10,100)
     c=projetar(0,CAP_ATUAL,16,s,0,0,10**10,10**10,100)
-    assert a["pronto"] and not b["pronto"] and c["manifesto_projetado"]==427424928 and not c["pronto"]
-    assert not projetar(s,CAP_ATUAL,10,s,0,0,10**10,10**10,100)["pronto"]
+    assert a["pronto"] and b["pronto"] and c["manifesto_projetado"]==427424928 and c["pronto"]
+    assert projetar(0,CAP_ATUAL,20,s,0,0,10**10,10**10,100)["pronto"]
+    assert not projetar(0,CAP_ATUAL,21,s,0,0,10**10,10**10,100)["pronto"]
+    assert projetar(267302537,CAP_ATUAL,10,s,0,0,10**10,10**10,100)["pronto"]
+    assert not projetar(267302537,CAP_ATUAL,11,s,0,0,10**10,10**10,100)["pronto"]
+    assert not projetar(0,256<<20,11,s,0,0,10**10,10**10,100)["pronto"]
     assert not projetar(0,CAP_ATUAL,2,s,25,3,100,10**10,110)["pronto"]
     assert not projetar(0,CAP_ATUAL,2,s,25,3,10**10,1,110)["pronto"]
-    print("S517 preflight: 10 cabem, 11 não; 16 cortes hipotéticos=427424928 bytes; overhead/retentativas verificados; nenhum dado alterado.")
+    print("S672 preflight: teto 512 MiB, 20 estados hipotéticos cabem, 21 não; 16=427424928 bytes; egress/branch independentes, nenhum dado alterado.")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()

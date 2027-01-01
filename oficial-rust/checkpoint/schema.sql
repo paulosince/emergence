@@ -50,14 +50,14 @@ CREATE POLICY checkpoint_manifesto_rw ON emergence_checkpoint.manifesto TO emerg
 CREATE POLICY checkpoint_bloco_rw ON emergence_checkpoint.bloco TO emergence_checkpoint_rw USING (true) WITH CHECK (true);
 CREATE POLICY checkpoint_auditoria_leitura ON emergence_checkpoint.auditoria FOR SELECT TO emergence_checkpoint_rw USING (true);
 
--- Capacidade operacional inicial conservadora: 256 MiB de payload
+-- Capacidade operacional aprovada em 01/01/2027: 512 MiB de payload
 -- comprimido (não é orçamento de faturamento nem parâmetro da física).
 -- Falha fechada antes da escrita; não apagar snapshot anterior.
 CREATE FUNCTION emergence_checkpoint.guardar_manifesto() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,emergence_checkpoint AS $$
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('emergence_checkpoint_storage'));
-  IF (SELECT coalesce(sum(bytes_comprimidos),0) FROM emergence_checkpoint.manifesto)+NEW.bytes_comprimidos>268435456 THEN
+  IF (SELECT coalesce(sum(bytes_comprimidos),0) FROM emergence_checkpoint.manifesto)+NEW.bytes_comprimidos>536870912 THEN
     RAISE EXCEPTION 'limite operacional de armazenamento';
   END IF;
   IF NEW.trecho>0 AND NOT EXISTS (

@@ -7,10 +7,10 @@ import argparse,hashlib,json,pathlib,tempfile
 import persistencia_codec as p
 import delta_envelope_candidato as d
 
-def save(meta,target,base_meta,cap=256<<20,base_cache=None):
+def save(meta,target,base_meta,cap=512<<20,base_cache=None):
     rid,seq,v,c,s,prev=p.identity(meta)
     if seq!=0 or prev is not None:raise ValueError("S615 apenas nova identidade derivada")
-    if not 0<cap<=256<<20:raise ValueError("cap fora do limite")
+    if not 0<cap<=512<<20:raise ValueError("cap fora do limite")
     with tempfile.TemporaryDirectory() as td:
         td=pathlib.Path(td);base=td/"base";patch=td/"patch";recon=td/"recon"
         if base_cache is None:p.restore(base_meta,base)

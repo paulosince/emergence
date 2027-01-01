@@ -166,10 +166,10 @@ def restore(meta, output):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("acao",choices=["salvar","retomar"]);p.add_argument("manifesto",type=pathlib.Path);p.add_argument("arquivo",type=pathlib.Path)
-    p.add_argument("--limite-bytes",type=int,default=256*1024*1024)
+    p.add_argument("--limite-bytes",type=int,default=512*1024*1024)
     p.add_argument("--codec",choices=["gzip","xz"],default="gzip")
     a=p.parse_args()
     if a.acao=="salvar":
-        if a.limite_bytes<1: raise ValueError("limite inválido")
+        if not 0<a.limite_bytes<=512*1024*1024: raise ValueError("limite inválido")
         save(a.manifesto,a.arquivo,a.limite_bytes,a.codec)
     else: restore(a.manifesto,a.arquivo)
