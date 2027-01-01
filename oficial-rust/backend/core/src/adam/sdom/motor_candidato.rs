@@ -5024,6 +5024,7 @@ mod tests{
         println!("S512 sessão restaurada e continuada; comparar SHA e bytes fora do processo");
     }
 
+    #[cfg(feature="certificacao-numerica")]
     #[test]
     fn s545_retomar_fronteira_real(){
         if std::env::var_os("V21_RESTAURAR_FRONTEIRA_REAL").is_none(){return;}
