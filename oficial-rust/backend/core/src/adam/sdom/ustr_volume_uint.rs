@@ -2213,6 +2213,32 @@ impl PosBrotoMaterial{
         if f.raio!=exp.raio()&&!exp.confirmar(a,f.tempo,f.raio,|_,_|true){return false;}
         self.recuperacao=rec;self.migracao=mig;self.expansao=exp;self.publicado=f.tempo;true
     }
+    /// S603: escolher a ÚLTIMA fronteira de recuperação antes
+    /// de uma fronteira independente. O limite externo é a
+    /// primeira interação possível, nunca um prazo arbitrário.
+    /// A proposta não publica matéria nem autoriza o salto.
+    pub(super) fn propor_lote_recuperacao<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        limite_externo:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<FrentePosBroto>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if !self.expansao.pausada()||self.recuperacao.pausada{return None;}
+        let s=self.sonda_expansao_pausada()?;self.testemunha_materna(s,300000)?;
+        let m=self.migracao.tempo_passo(self.migracao.passos_confirmados().checked_add(1)?);
+        let n=self.recuperacao.quantidade_camadas();if n==0{return None;}
+        let tempo=|k:u128|{let z=k.checked_sub(self.recuperacao.base)?.checked_mul(super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos())?;
+            self.recuperacao.epoca.somar(crate::Duracao::de_femtossegundos(z/n+u128::from(z%n!=0))).ok()};
+        let (mut lo,mut hi)=(self.recuperacao.recuperadas,n);
+        while lo<hi{
+            let mid=lo+(hi-lo+1)/2;let t=tempo(mid)?;
+            let livre=a.ordem(t,limite_externo).ok()?==OrdemProvada::Antes&&
+                m.is_none_or(|p|a.ordem(t,p).ok()==Some(OrdemProvada::Antes));
+            if livre{lo=mid;}else{hi=mid-1;}
+        }
+        if lo<=self.recuperacao.recuperadas{return None;}
+        let t=tempo(lo)?;
+        if a.ordem(self.publicado,t).ok()?!=OrdemProvada::Antes{return None;}
+        Some(FrentePosBroto{tempo:t,recuperadas:lo,passos:self.migracao.passos_confirmados(),raio:self.expansao.raio(),centro:self.migracao.centro()?})
+    }
+
     /// S601: lote de recuperação isolada. A filha está imóvel,
     /// expansão pausada por testemunha ainda ocupada pela mãe.
     /// Como a matéria recuperada só cresce, essa testemunha não
