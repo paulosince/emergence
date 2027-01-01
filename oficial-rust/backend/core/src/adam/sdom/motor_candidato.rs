@@ -8105,6 +8105,49 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s635_setimo_broto(){
+        if std::env::var_os("V21_S635_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join(if std::env::var("V21_S635_MODO").unwrap()=="retomar"{"s635-estado.bin"}else{"s634-incremental.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S635_MODO").unwrap();
+        if modo=="retomar"{
+            assert_eq!(m.uints.quantidade(),0);
+            println!("S635 restore: {} brotos, {} demandas",m.brotos_em_curso.quantidade(),m.demandas_nascimento_pendentes.len());return;
+        }
+        assert_eq!(m.brotos_em_curso.quantidade(),6);assert_eq!(m.demandas_nascimento_pendentes.len(),1);
+        assert!(m.brotos_em_curso.cotas().is_none());assert_eq!(m.uints.quantidade(),0);
+        assert_eq!(m.demandas_nascimento_pendentes.keys().next().unwrap().0,69966);
+        let resultado=m.publicar_novo_broto_simultaneo(6,0x53444f4d,300000);
+        if let Some((raiz,t))=resultado{
+            assert_eq!(m.brotos_em_curso.quantidade(),7);assert_eq!(m.demandas_nascimento_pendentes.len(),0);
+            let b=m.brotos_em_curso.get(6).unwrap();assert_eq!(b.mae_id(),69966);assert_eq!(m.brotos_em_curso.camada(6),Some(0));
+            let p=m.ustrs.plano_regional().unwrap();
+            let forma=p.forma(b.mae_id()).unwrap();
+            for pr in p.pontas(b.mae_id()).unwrap(){let trilho=p.trilho(pr).unwrap();assert!(b.provar_trilho_preservado(&forma,pr.prolongamento,trilho.terminal,300000).unwrap().0);}
+            println!("S635 sétimo broto efetivo, mãe69966 raiz={raiz:?}, tempo={t:?}, 14 trilhos preservados");
+        }else{
+            assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+            println!("S635 guarda material/temporal conservou demanda e seis brotos, sem fabricar corpo");
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        let bytes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join("s635-estado.bin"),&bytes).unwrap();
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s632_sonda_janela_apos_trecho(){
         if std::env::var_os("V21_S632_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
