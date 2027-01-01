@@ -2692,7 +2692,14 @@ impl<'a> MotorCandidato<'a>{
             if !matches!(o.ordem_tempos(ct,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
             println!("S538 fronteira preservada dentro do limite testemunhado: {ct:?}; visitas prospectivas={n}");
         }
-        if tipo==2{return None;} // retorno exige resolução constitutiva separada
+        if tipo==2{
+            // S550: a resposta só pode vencer como janela única,
+            // depois de todas disponibilidades anteriores resolvidas;
+            // nenhuma janela coincidente recebe ordem artificial.
+            if std::env::var_os("V21_RESOLVER_JANELA_POSTERIOR").is_none()||
+                !self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+                fronteiras.iter().filter(|x|x.0==2&&o.ordem_tempos(x.1,ct).ok()==Some(OrdemProvada::MesmoQuantum)).count()!=1{return None;}
+        }
         // S539: o limite superior conservador do último lote
         // não é seu instante físico. Sobreposição dos intervalos
         // não impede avanço se a ordem DEPENDENTE estiver provada.
@@ -6692,6 +6699,11 @@ mod tests{
                                                                                                             assert_eq!(n+bloq,l.terminais.len());
                                                                                                             if n>0&&motor.ativar_emissoes_ustr_sem_candidato().unwrap()!=Some(n){println!("S535 receptor exige prova");break;}
                                                                                                             novos_term+=l.terminais.len();
+                                                                                                        }else if tipo==2&&std::env::var_os("V21_RESOLVER_JANELA_POSTERIOR").is_some(){
+                                                                                                            let Some((ch,nr,nd))=motor.resolver_janela_varios_brotos()else{println!("S550 janela posterior ainda exige prova, preservar");break;};
+                                                                                                            assert_eq!(motor.janelas_vencidas_sem_resposta.get(&ch),Some(&corte));assert!(nr+nd>0);
+                                                                                                            println!("S550 primeira janela posterior efetiva: {ch:?}, repetidas={nr}, distintas={nd}, camadas={:?}",motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
+                                                                                                            assert_eq!(motor.uints.quantidade(),0);break;
                                                                                                         }else{println!("S535 outra fronteira exige consumidor");break;}
                                                                                                         executadas+=1;
                                                                                                         assert!(motor.ultimo_intervalar>antes);
