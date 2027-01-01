@@ -6886,6 +6886,96 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s616_comutar_emissao_expiracao(){
+        if std::env::var_os("V21_S616_COMUTAR").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,BaseTemporal,OrdemProvada};
+        use crate::espaco::influencia::Caixa;
+        let o=m.onda_intervalar.as_ref().unwrap();let g=m.gate_ril.as_ref().unwrap();let p=m.ustrs.plano_regional().unwrap();
+        let a=TempoDependente{base:BaseTemporal(11),atraso:crate::Duracao::de_femtossegundos(22820687010698407)};
+        let b=TempoDependente{base:BaseTemporal(5),atraso:crate::Duracao::de_femtossegundos(22820886418341022)};
+        assert_eq!(o.ordem_tempos(a,b).unwrap(),OrdemProvada::Indeterminada);
+        let mut consumidos=std::collections::BTreeSet::new();
+        for q in &m.terminais_ustr_sem_exposicao{consumidos.insert((q.sinal,q.fonte));}
+        for e in m.emissoes_ustr_ativas_sem_candidato.iter().chain(&m.emissoes_ustr_expiradas_sem_receptor){consumidos.insert((e.pedido.sinal,e.pedido.fonte));}
+        let depois=|t|o.ordem_tempos(a,t).unwrap()==OrdemProvada::Antes&&o.ordem_tempos(b,t).unwrap()==OrdemProvada::Antes;
+        let mut term=vec![];let mut exp=vec![];let mut concorrentes=vec![];
+        for (&(u,s),&sim) in &g.decisoes{
+            if !sim{continue;}
+            let r=m.registros_intervalares_estacao.get(&u).unwrap().iter().find(|r|r.sinal==s).unwrap();
+            for pr in p.pontas(u).unwrap(){
+                if consumidos.contains(&(s,pr)){continue;}
+                let t=r.tempo.somar(p.trilho(pr).unwrap().duracao).unwrap();
+                if o.ordem_tempos(t,a).unwrap()==OrdemProvada::MesmoQuantum{term.push((s,pr,t));}
+                else if !depois(t){concorrentes.push((0,t));}
+            }
+        }
+        for e in &m.emissoes_ustr_ativas_sem_candidato{
+            if o.ordem_tempos(e.fim_disponibilidade,b).unwrap()==OrdemProvada::MesmoQuantum{exp.push((e.pedido.sinal,e.pedido.fonte,e.fim_disponibilidade));}
+            else if !depois(e.fim_disponibilidade){concorrentes.push((1,e.fim_disponibilidade));}
+        }
+        for (k,w) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k)&&!depois(w.fim_resposta){concorrentes.push((2,w.fim_resposta));}}
+        for (_,r,_) in m.brotos_em_curso.iter(){assert!(depois(r.fim_formacao().unwrap()));}
+        println!("S616 fronteiras terminal={term:?}, expiração={exp:?}, outras concorrentes={concorrentes:?}, limites={:?}/{:?}",o.limites(a).unwrap(),o.limites(b).unwrap());
+        for &(s,pr,_) in term.iter().chain(&exp){println!("S616 fonte={pr:?} sinal={s:?}, separada dos brotos={:?}",m.terminal_separado_brotos(pr));}
+        let caixa=|pr:PontaRef|{let f=p.forma(pr.ustr).unwrap();let d=super::super::ustr_disco_terminal::DiscoUstr::novo(&f,pr.prolongamento).unwrap();let(l,h)=d.caixa_faces_exteriores().unwrap();Caixa::nova(l,h).unwrap().expandir(super::RAIO_OPERACIONAL_PM+1).unwrap()};
+        for &(s,pr,_) in &term{for &(v,qr,_) in &exp{
+            println!("S616 par distinto={}, distância campos={}pm",s!=v,caixa(pr).distancia_minima_pm(caixa(qr)));
+        }}
+        assert_eq!(term.len(),1);assert_eq!(exp.len(),1);assert!(concorrentes.is_empty());assert_eq!(m.uints.quantidade(),0);
+        let (s,pr,t)=term[0];let (s0,pr0,fim0)=exp[0];assert_ne!(s,s0);
+        assert_eq!(m.terminal_separado_brotos(pr),Some(true));assert_eq!(m.terminal_separado_brotos(pr0),Some(true));
+        assert!(caixa(pr).distancia_minima_pm(caixa(pr0))>0);
+        let reg=&m.regional.as_ref().unwrap().1;let li=o.limites(t).unwrap();let fim=o.limites(fim0).unwrap();let teto=li.maximo.max(fim.maximo);
+        assert!(m.proximo_instante().is_none_or(|q|q>teto));assert!(reg.proxima_fronteira().is_none_or(|q|q>teto));assert!(!o.voltas_podem_preceder(t).unwrap()&&!o.voltas_podem_preceder(fim0).unwrap());
+        let idx=m.emissoes_ustr_ativas_sem_candidato.iter().position(|e|e.pedido.sinal==s0&&e.pedido.fonte==pr0&&e.fim_disponibilidade==fim0).unwrap();
+        let anterior=&m.emissoes_ustr_ativas_sem_candidato[idx];
+        assert!(reg.material_estavel_em_caixa(caixa(pr0),anterior.pedido.limites.minimo,fim.maximo).unwrap());
+        assert_eq!(m.preparar_expiracoes_ustr(&[fim0],teto).unwrap(),vec![idx]);
+        use super::super::ustr_disco_terminal::{DiscoUstr,DiscoExposto,ErroDiscoUstr,caixa_exterior_ocupada};
+        use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::{FaceMaterial,DISPONIBILIDADE}};
+        let f=p.forma(pr.ustr).unwrap();let disco=DiscoUstr::novo(&f,pr.prolongamento).unwrap();
+        let (lo,hi)=disco.caixa_faces_exteriores().unwrap();let cx=Caixa::nova(lo,hi).unwrap();let ix=p.material();
+        assert!(reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).unwrap());
+        assert!(reg.caixa_material_mista_livre(cx,li.maximo).unwrap());
+        let fs=ix.formas_para_caixa(lo,hi,1000).unwrap().into_iter().map(|x|x.1).collect::<Vec<_>>();
+        let ext=|face:FaceMaterial|{
+            let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
+            let b=ix.material_local(face.exterior).map_err(|_|ErroDiscoUstr::Capacidade)?;
+            if !a.indeterminados.is_empty()||!b.indeterminados.is_empty(){return Ok(Exposicao::Indeterminada);}
+            if !a.unico().is_some_and(|v|v.unidade==pr.ustr&&v.prolongamentos.contains(&pr.prolongamento)){return Ok(Exposicao::Impedida);}
+            Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
+        };
+        let DiscoExposto::Existe(w)=disco.testar_exposicao(300000,ext,|a,b|caixa_exterior_ocupada(&fs,a,b)).unwrap()else{panic!("S616 exposição terminal não comprovada")};
+        assert_eq!(ext(w).unwrap(),Exposicao::Livre);assert_eq!(disco.e_terminal(w).unwrap(),Exposicao::Livre);
+        let novo=EmissaoDiscoUstrDependente{pedido:TerminalIntervalarPendente{fonte:pr,sinal:s,tempo:t,limites:li},dados:m.sinais.dados(s).unwrap(),forma:f,testemunho:w,fim_disponibilidade:t.somar(DISPONIBILIDADE).unwrap()};
+        assert!(m.emissoes_ustr_ativas_sem_candidato.iter().all(|e|(e.pedido.sinal,e.pedido.fonte)!=(s,pr)));
+        let mut ativos1=m.emissoes_ustr_ativas_sem_candidato.clone();let mut exp1=m.emissoes_ustr_expiradas_sem_receptor.clone();
+        let mut ativos2=ativos1.clone();let mut exp2=exp1.clone();
+        ativos1.push(novo.clone());exp1.push(ativos1.remove(idx));
+        exp2.push(ativos2.remove(idx));ativos2.push(novo.clone());
+        assert_eq!(ativos1,ativos2);assert_eq!(exp1,exp2);
+        assert_eq!(ativos1.len(),m.emissoes_ustr_ativas_sem_candidato.len());assert_eq!(exp1.len(),m.emissoes_ustr_expiradas_sem_receptor.len()+1);
+        println!("S616 PASS comutação no inventário de sinais: emissão {:?}, expiração {:?}; identidade e tempo dependente preservados",novo.pedido,anterior.pedido);
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        println!("S616 estado íntegro; não executou agenda nem escolheu ordem");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s608_consultar_cotas(){
         if std::env::var_os("V21_S608_CONSULTAR").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
