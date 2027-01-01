@@ -2595,6 +2595,49 @@ impl BrotosDesprendidos{
         if ativos.get(id).is_some()||!r.envolvente_corpos(Some(f)).is_some_and(|c|self.livres(ativos,id,c)){return false;}
         self.estados.get_mut(&id).expect("estado verificado").confirmar_frente(a,f,guarda)
     }
+    /// S651: consulta material numa fronteira global já consumida.
+    /// Nenhum corpo é projetado para além de sua próxima fronteira.
+    /// A posição e os raios são os publicados, não a curva futura.
+    pub(super) fn consultar_no_corte<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,
+        estatico:super::ustr_material_rede::ConsultaMaterial)->Option<ConsultaBrotamentoMaterial>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use ConsultaBrotamentoMaterial::*;
+        if ativos.cotas().is_some(){return Some(Refinar);}
+        let dentro=|c:crate::espaco::influencia::Caixa|{let x=c.min();let y=c.max();(x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z)};
+        let mut hit_ativo=None;let mut hit_pos=None;
+        for (_,r,k) in ativos.iter(){
+            let atual=r.camada(k)?;
+            match a.ordem(atual,t).ok()?{
+                OrdemProvada::MesmoQuantum=>{},
+                OrdemProvada::Antes=>{
+                    if !r.camada(k.checked_add(1)?).is_some_and(|prox|a.ordem(t,prox).ok()==Some(OrdemProvada::Antes)){return Some(FasePosteriorPendente);}
+                },
+                OrdemProvada::Indeterminada=>return Some(Refinar),
+                OrdemProvada::Depois=>return Some(FasePosteriorPendente),
+            }
+            if dentro(r.envolvente()?){if hit_ativo.is_some(){return Some(Conflito);}hit_ativo=Some(r);}
+        }
+        for (_,r) in self.iter(){
+            let atual=r.tempo_publicado();
+            match a.ordem(atual,t).ok()?{
+                OrdemProvada::MesmoQuantum=>{},
+                OrdemProvada::Antes=>{
+                    if !r.proxima_frente(a).is_some_and(|f|a.ordem(t,f.tempo).ok()==Some(OrdemProvada::Antes)){return Some(FasePosteriorPendente);}
+                },
+                OrdemProvada::Indeterminada=>return Some(Refinar),
+                OrdemProvada::Depois=>return Some(FasePosteriorPendente),
+            }
+            if dentro(r.envolvente_corpos(None)?){if hit_pos.is_some(){return Some(Conflito);}hit_pos=Some(r);}
+        }
+        match (hit_ativo,hit_pos){
+            (Some(_),Some(_))=>Some(Conflito),
+            (Some(r),None)=>r.consultar(a,t,p,estatico).ok(),
+            (None,Some(r))=>r.consultar_atual(a,r.tempo_publicado(),p,estatico),
+            (None,None)=>Some(Definida{ustrs:estatico,broto:None}),
+        }
+    }
     /// S646: fronteira global das sementes já desprendidas. Não
     /// impõe ordem por id nem atravessa uma camada ativa, chegada,
     /// dispersão ou outra fronteira fornecida pelo Motor.
@@ -2838,6 +2881,18 @@ fn s526_pos_broto_consulta_materia(){
     let pp=BrotosDesprendidos::restaurar_checkpoint(&xp,&aa,&a,1<<20,1000).unwrap();
     assert_eq!(aa.checkpoint(1<<20).unwrap(),xa);assert_eq!(pp.checkpoint(1<<20).unwrap(),xp);
     println!("S648 saída e prefixo concorrente certificados na bancada: outra formação avança até camada {}, sem travar relógio; recusa atômica e restauração",ps[1].1);
+    // S651: no corte da saída, matéria da filha já existe no novo
+    // centro e o prefixo da outra formação é mantido. Uma consulta
+    // no próximo evento antes de publicar não pode prever ocupação.
+    let centro=pp.get(2).unwrap().estado_fisico().unwrap().0;
+    assert!(matches!(pp.consultar_no_corte(&aa,&a,saida,centro,vazio()),Some(Definida{broto:Some(2),..})));
+    let f=pp.get(2).unwrap().proxima_frente(&a).unwrap();
+    assert!(matches!(pp.consultar_no_corte(&aa,&a,f.tempo,centro,vazio()),Some(FasePosteriorPendente)|Some(Refinar)));
+    let centro2=aa.get(4).unwrap().raiz();
+    let esperado=aa.get(4).unwrap().consultar(&a,saida,centro2,vazio()).unwrap();
+    assert_eq!(pp.consultar_no_corte(&aa,&a,saida,centro2,vazio()),Some(esperado));
+    println!("S651 consulta conjunta no corte: filha desprendida, formação concorrente e recusa de projeção futura");
+
 
     println!("S565 transferência atômica do inventário: mesma identidade, sem dupla propriedade, restauração consistente");
     println!("S558 duas pausas isoladas e retomadas auditadas; demais relógios avançam, sem backlog, POS03 byte a byte");
