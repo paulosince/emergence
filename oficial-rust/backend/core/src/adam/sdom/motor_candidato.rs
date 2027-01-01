@@ -2252,6 +2252,115 @@ impl<'a> MotorCandidato<'a>{
                 println!("S530 primeira fronteira de novos pedidos autorizados comprovada: {:?}; simultâneos={}, de {} pedidos; não é emissão",q,mesmos.len(),candidatos.len());
             }else{println!("S530 primeira fronteira ainda não decidível: anteriores={anterior}, bases={refinar:?}, candidato={q:?}; nenhuma emissão");}
         }
+        if std::env::var_os("V21_PUBLICAR_ATE_NOVO_TERMINAL").is_some()&&!novos.is_empty(){
+            use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
+            use super::ustr_onda_trilhos::EfeitoOnda;
+            let mut candidatos=vec![];for &(u,s,t) in &novos{
+                for pr in p.pontas(u).ok()?{let tempo=t.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                    candidatos.push((s,pr,tempo,o.limites(tempo).ok()?));
+                }
+            }
+            let q=*candidatos.iter().min_by_key(|x|x.3.maximo)?;let ct=q.2;let lc=q.3;
+            let mut primeiros=vec![];
+            for x in candidatos{match o.ordem_tempos(x.2,ct).ok()?{
+                OrdemProvada::MesmoQuantum=>primeiros.push((x.0,x.1,x.2)),
+                OrdemProvada::Depois=>{},_=>{println!("S531 primeira ordem ainda não certificada");return None;}
+            }}
+            if self.ultimo_intervalar.is_none_or(|x|x>=lc.minimo)||o.voltas_podem_preceder(ct).ok()?||
+                lc.maximo>=plano.horizonte{return None;}
+            // Somente visitas estritamente anteriores ao primeiro
+            // novo pedido. Nenhuma futura decisão pretendida é
+            // publicada como se já tivesse chegado.
+            let mut anteriores=BTreeMap::new();let mut ord_reg:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
+            for (&u,rs) in &registros{
+                for &m in rs{
+                    if o.ordem_tempos(m.tempo,ct).ok()?==OrdemProvada::Antes{
+                        anteriores.insert((m.sinal,u),m.tempo);ord_reg.entry(u).or_default().push(m);
+                    }
+                }
+            }
+            let mut ord_gate=BTreeMap::new();for (&(s,u),_) in &anteriores{ord_gate.insert((u,s),*decisoes.get(&(u,s))?);}
+            for (&k,&v) in &g.decisoes{if ord_gate.get(&k)!=Some(&v){return None;}}
+            for (&u,rs) in &self.registros_intervalares_estacao{for m in rs{
+                if !ord_reg.get(&u)?.iter().any(|x|x.sinal==m.sinal&&x.tempo==m.tempo){return None;}
+            }}
+            let mut janelas=self.janelas_resposta_gate.clone();let mut cache=self.cache_geometria_resposta.clone();let mut nov_j=0;
+            for (&(u,s),&sim) in &ord_gate{
+                if !sim{continue;}
+                if janelas.contains_key(&(u,s)){continue;}
+                let t=*anteriores.get(&(s,u))?;
+                let (n,d,volta)=if let Some(&v)=cache.get(&u){v}else{let v=self.duracao_resposta_mediadora(u,30_000_000_000_000_000)?;cache.insert(u,v);v};
+                let fim_ida=t.somar(d).ok()?;let fim_resposta=fim_ida.somar(volta).ok()?;let limites=o.limites(fim_resposta).ok()?;
+                if o.ordem_tempos(fim_resposta,ct).ok()?!=OrdemProvada::Depois||
+                    limites.maximo>=self.sinais.dados(s)?.fonte.somar(super::parametros::VIDA_MARCA)?{return None;}
+                janelas.insert((u,s),CotaRespostaPartida{captadoras:n,fim_ida,retorno:volta,fim_resposta,limites});nov_j+=1;
+            }
+            let mut consumidos=BTreeMap::new();
+            for q in &self.terminais_ustr_sem_exposicao{if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}}
+            for e in &self.emissoes_ustr_expiradas_sem_receptor{
+                let q=e.pedido;if e.dados!=self.sinais.dados(q.sinal)?||e.fim_disponibilidade!=q.tempo.somar(DISPONIBILIDADE).ok()?||
+                    o.ordem_tempos(e.fim_disponibilidade,ct).ok()?!=OrdemProvada::Antes||
+                    consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}
+            }
+            let mut npos=0;
+            for (&(u,s),&sim) in &ord_gate{
+                if !sim{continue;}let t=*anteriores.get(&(s,u))?;
+                for pr in p.pontas(u).ok()?{
+                    let tempo=t.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                    if self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){
+                        if o.ordem_tempos(tempo,ct).ok()?!=OrdemProvada::Antes||consumidos.get(&(s,pr))!=Some(&tempo){return None;}npos+=1;
+                    }else{
+                        match o.ordem_tempos(tempo,ct).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum=>{if !primeiros.contains(&(s,pr,tempo)){return None;}},_=>return None}
+                    }
+                }
+            }
+            if npos!=consumidos.len(){return None;}
+            let total=anteriores.len();
+            let (onda,inibidos,_,preservados)=match o.preparar_prefixo_com_gate_retendo(p,&entradas,anteriores,ct,&self.terminais_gate_abreviados,&consumidos,|s,u|ord_gate.get(&(u,s)).copied()){
+                Ok(v)=>v,Err(e)=>{println!("S531 reconstrução prefixo recusada: {e:?}");return None;}
+            };
+            let mut conf=vec![];
+            for e in onda.efeitos_podem_preceder(ct).ok()?{
+                if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
+                    if ord_gate.get(&(pr.ustr,e.efeito.sinal))==Some(&true){
+                        if o.ordem_tempos(e.tempo,ct).ok()?!=OrdemProvada::MesmoQuantum||
+                            !primeiros.contains(&(e.efeito.sinal,pr,e.tempo)){return None;}
+                        conf.push((e.efeito.sinal,pr,e.tempo));
+                    }
+                }
+            }
+            if conf.len()!=primeiros.len()||!primeiros.iter().all(|x|conf.contains(x))||
+                onda.concorrentes_independentes_do_fim(p,ct,|s,u|ord_gate.contains_key(&(u,s))).ok()?.is_none(){return None;}
+            // Últimas camadas estritamente anteriores à emissão.
+            // Se a próxima coincide com o disco, fica pendente para
+            // o consumidor simultâneo, sem ordem inventada.
+            let mut ps=vec![];let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();let mut empate=false;
+            for (id,r,atual) in self.brotos_em_curso.iter(){
+                let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
+                while lo<hi{let mid=lo+(hi-lo+1)/2;match o.ordem_tempos(r.camada(mid)?,ct).ok()?{
+                    OrdemProvada::Antes=>lo=mid,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>hi=mid-1,_=>return None}}
+                let t=r.camada(lo)?;let prox=r.camada(lo.checked_add(1)?)?;
+                if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{return None;}
+                match o.ordem_tempos(prox,ct).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum=>empate=true,_=>return None}
+                let h=o.limites(t).ok()?.maximo;
+                if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&t){lote.push(t);}
+                ps.push((id,lo));
+            }
+            for rs in ord_reg.values(){for m in rs{
+                let h=m.marca.chegou.maximo;if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&m.tempo){lote.push(m.tempo);}
+            }}
+            for &t in &lote{if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{return None;}}
+            // Nesta fase guardar inclusive o primeiro terminal
+            // autorizado na fila; publicar visitas e camadas
+            // apenas após a prova completa.
+            self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+            self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=ord_reg;
+            self.gate_ril.as_mut().expect("gate verificado").decisoes=ord_gate;
+            self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
+            self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
+            println!("S531 prefixo real antes novos terminais: visitas={total}, novas janelas={nov_j}, inibidos={inibidos}, preservados={preservados}, camadas={ps:?}; fronteira={ct:?}/{lc:?}, terminais simultâneos={}, camada coincide={empate}; emissão pendente",primeiros.len());
+            return Some((total,positivos,novos.len(),ct));
+        }
         if publicar&&novos.is_empty(){
             use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
             let mut consumidos=BTreeMap::new();
@@ -6048,7 +6157,7 @@ mod tests{
                                                                                         let t=motor.ultimo_intervalar;
                                                                                         let publicar=std::env::var_os("V21_PUBLICAR_PREFIXO_TRILHOS").is_some();
                                                                                         if let Some((visitas,positivos,novos,corte))=motor.auditar_prefixo_trilhos_multibrotos(publicar){
-                                                                                            if publicar&&novos==0{assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),visitas);assert!(motor.ultimo_intervalar>t);println!("S529 corpo e grafo avançados juntos");}
+                                                                                            if (publicar&&novos==0)||std::env::var_os("V21_PUBLICAR_ATE_NOVO_TERMINAL").is_some()&&motor.ultimo_intervalar>t{assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),visitas);assert!(motor.ultimo_intervalar>t);println!("S531 corpo e grafo avançados juntos, novos pedidos preservados");}
                                                                                             else{println!("S528 prefixo prospectivo {visitas} visitas, {positivos} positivos, {novos} novos; corte={corte:?}; nenhuma visita publicada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
                                                                                         }else{println!("S529 prefixo prospectivo não certificado; fila preservada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
                                                                                     }
@@ -7304,6 +7413,7 @@ pub(crate) mod checkpoint_motor_composto{
                     }
                 }
                 fronteira|=m.repeticoes_brotamento.keys().chain(m.repeticoes_multibrotos.keys()).chain(m.demandas_nascimento_pendentes.keys()).any(|k|m.janelas_vencidas_sem_resposta.get(k).is_some_and(|x|m.ultimo_lote_intervalar.contains(x)));
+                fronteira|=m.registros_intervalares_estacao.values().flatten().any(|x|m.ultimo_lote_intervalar.contains(&x.tempo));
                 if !fronteira{return None;}
             }
             if std::env::var_os("V21_CHECKPOINT_COORTE_REAL").is_some(){eprintln!("S498 restaurar seção: canonicidade");}
