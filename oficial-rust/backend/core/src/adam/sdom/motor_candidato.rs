@@ -9254,7 +9254,8 @@ mod tests{
             if !guardas.iter().all(|&x|o.ordem_tempos(q,x).ok()==Some(OrdemProvada::Antes)){continue;}
             let mut n=0;let mut ok=true;
             for &x in &refs{match o.ordem_tempos(x,q).ok()?{OrdemProvada::Antes=>n+=1,OrdemProvada::Depois=>{},_=>{ok=false;break;}}}
-            if n>=3&&ok&&termos.iter().any(|&x|o.ordem_tempos(x,q).ok()==Some(OrdemProvada::Antes)){
+            let max_refs=std::env::var("V21_S686_MAX_REFS").ok().and_then(|s|s.parse::<usize>().ok()).unwrap_or(usize::MAX);
+            if n>=3&&n<=max_refs&&ok&&termos.iter().any(|&x|o.ordem_tempos(x,q).ok()==Some(OrdemProvada::Antes)){
                 println!("S641 testemunha de cálculo para {n} referências, q={q:?}; não ordem física");
                 return Some(q);
             }
