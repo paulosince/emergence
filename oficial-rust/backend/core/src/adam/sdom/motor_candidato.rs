@@ -7643,6 +7643,68 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s626_inventario_fronteiras(){
+        if std::env::var_os("V21_S626_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("nova.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente};
+        let o=m.onda_intervalar.as_ref().unwrap();let g=m.gate_ril.as_ref().unwrap();let p=m.ustrs.plano_regional().unwrap();let plano=m.plano_coorte_estatica.as_ref().unwrap();
+        let mut consumidos=std::collections::BTreeSet::new();let mut pontos=std::collections::BTreeSet::new();
+        for q in &m.terminais_ustr_sem_exposicao{assert!(consumidos.insert((q.sinal,q.fonte)));}
+        for e in m.emissoes_ustr_ativas_sem_candidato.iter().chain(&m.emissoes_ustr_expiradas_sem_receptor){assert!(consumidos.insert((e.pedido.sinal,e.pedido.fonte)));}
+        let mut termos=vec![];let mut ativos=vec![];let mut janelas=vec![];let mut fins=vec![];
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let r=m.registros_intervalares_estacao.get(&u).unwrap().iter().find(|r|r.sinal==s).unwrap();
+            for pr in p.pontas(u).unwrap(){
+                if consumidos.contains(&(s,pr)){continue;}
+                let t=r.tempo.somar(p.trilho(pr).unwrap().duracao).unwrap();termos.push((s,pr,t));pontos.insert(pr);
+            }
+        }}
+        for e in &m.emissoes_ustr_ativas_sem_candidato{ativos.push((e.pedido.sinal,e.pedido.fonte,e.fim_disponibilidade));pontos.insert(e.pedido.fonte);}
+        for (&k,w) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(&k){janelas.push((k,w.fim_resposta));}}
+        for (id,r,_) in m.brotos_em_curso.iter(){fins.push((id,r.fim_formacao().unwrap()));}
+        let jw=janelas.iter().min_by_key(|x|o.limites(x.1).unwrap().maximo).map(|x|x.1);
+        let fw=fins.iter().min_by_key(|x|o.limites(x.1).unwrap().maximo).map(|x|x.1).unwrap();
+        let contar=|v:&Vec<(Sinal,PontaRef,TempoDependente)>,h:TempoDependente|{
+            let mut n=[0usize;4];for &(_,_,t) in v{n[match o.ordem_tempos(t,h).unwrap(){OrdemProvada::Antes=>0,OrdemProvada::MesmoQuantum=>1,OrdemProvada::Indeterminada=>2,OrdemProvada::Depois=>3}]+=1;}n
+        };
+        println!("S626 inventário conhecidos: terminais={}, ativos={}, janelas={}, brotos={}, discos distintos={}; horizonte coorte={:?}, agenda real={:?}, regional={:?}",termos.len(),ativos.len(),janelas.len(),fins.len(),pontos.len(),plano.horizonte,m.proximo_instante(),m.regional.as_ref().unwrap().1.proxima_fronteira());
+        println!("S626 primeira testemunha fim formação={fw:?}/{:?}; terminais antes/igual/incerto/depois={:?}; expirações={:?}",o.limites(fw).unwrap(),contar(&termos,fw),contar(&ativos,fw));
+        if let Some(jw)=jw{println!("S626 primeira testemunha janela={jw:?}/{:?}; terminais antes/igual/incerto/depois={:?}; expirações={:?}; relação com formação={:?}",o.limites(jw).unwrap(),contar(&termos,jw),contar(&ativos,jw),o.ordem_tempos(jw,fw).unwrap());}
+        let mut separados=0;let mut incertos=0;for pr in pontos{match m.terminal_separado_brotos(pr){Some(true)=>separados+=1,_=>incertos+=1}}
+        println!("S626 discos separados dos brotos={separados}, não comprovados={incertos}");
+        // Limites de um possível trecho de visitas, não publicação.
+        // Usar testemunha e conferir relação individual, sem escolher quantum.
+        let antigo=m.brotos_em_curso.cotas().unwrap().corte;
+        for q in [jw,Some(fw)].into_iter().flatten(){
+            let mut novas=0;let mut relevantes=0;let mut incompletos=0;
+            for (_,&(base,r)) in &plano.entradas{
+                let a=plano.quantidade_por_limite(r,base,antigo,None,o).unwrap();
+                let Some(b)=plano.quantidade_por_limite(r,base,q,None,o)else{incompletos+=1;continue;};
+                if b<a{incompletos+=1;continue;}
+                novas+=b-a;for &(_,u) in &plano.ordenado.get(&r).unwrap()[a..b]{if plano.alvos_ril.contains(&u){relevantes+=1;}}
+            }
+            println!("S626 horizonte testemunha={q:?}, visitas provadas novas={novas}, possíveis alvos RIL={relevantes}, faixas não resolvidas={incompletos}");
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        println!("S626 inventário e contagens apenas; estado integral preservado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s621_retomar_lote(){
         if std::env::var_os("V21_S621_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
