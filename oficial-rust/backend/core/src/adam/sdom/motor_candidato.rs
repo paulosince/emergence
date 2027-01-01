@@ -3054,15 +3054,41 @@ impl<'a> MotorCandidato<'a>{
             // Somente visitas estritamente anteriores ao primeiro
             // novo pedido. Nenhuma futura decisão pretendida é
             // publicada como se já tivesse chegado.
-            let mut anteriores=BTreeMap::new();let mut ord_reg:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
-            for (&u,rs) in &registros{
-                for &m in rs{
-                    if o.ordem_tempos(m.tempo,ct).ok()?==OrdemProvada::Antes{
-                        anteriores.insert((m.sinal,u),m.tempo);ord_reg.entry(u).or_default().push(m);
+            let reaproveitar=std::env::var_os("V21_S591_RETER_PREFIXO").is_some();
+            let (anteriores,ord_reg,ord_gate)=if reaproveitar{
+                // S591: mesmas chaves e vetores já calculados, apenas
+                // reter o prefixo pela MESMA ordem provada. Erro de
+                // comparação cancela a transação, sem mutar o motor.
+                let mut erro=false;
+                let mut antigos=vistos;
+                antigos.retain(|_,t|match o.ordem_tempos(*t,ct){Ok(x)=>x==OrdemProvada::Antes,Err(_)=>{erro=true;false}});
+                let mut rr=registros;
+                rr.retain(|_,rs|{
+                    rs.retain(|m|match o.ordem_tempos(m.tempo,ct){Ok(x)=>x==OrdemProvada::Antes,Err(_)=>{erro=true;false}});
+                    !rs.is_empty()
+                });
+                if erro{return None;}
+                let mut dg=decisoes;
+                dg.retain(|&(u,s),_|antigos.contains_key(&(s,u)));
+                if gate_implicito{
+                    for (&(s,u),_) in &antigos{
+                        if !plano.alvos_ril.contains(&u){dg.insert((u,s),false);}
                     }
                 }
-            }
-            let mut ord_gate=BTreeMap::new();for (&(s,u),_) in &anteriores{let d=if gate_implicito&&!plano.alvos_ril.contains(&u){false}else{*decisoes.get(&(u,s))?};ord_gate.insert((u,s),d);}
+                if dg.len()!=antigos.len()||rr.values().map(Vec::len).sum::<usize>()!=antigos.len(){return None;}
+                (antigos,rr,dg)
+            }else{
+                let mut anteriores=BTreeMap::new();let mut ord_reg:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
+                for (&u,rs) in &registros{
+                    for &m in rs{
+                        if o.ordem_tempos(m.tempo,ct).ok()?==OrdemProvada::Antes{
+                            anteriores.insert((m.sinal,u),m.tempo);ord_reg.entry(u).or_default().push(m);
+                        }
+                    }
+                }
+                let mut ord_gate=BTreeMap::new();for (&(s,u),_) in &anteriores{let d=if gate_implicito&&!plano.alvos_ril.contains(&u){false}else{*decisoes.get(&(u,s))?};ord_gate.insert((u,s),d);}
+                (anteriores,ord_reg,ord_gate)
+            };
             for (&k,&v) in &g.decisoes{if ord_gate.get(&k)!=Some(&v){return None;}}
             for (&u,rs) in &self.registros_intervalares_estacao{for m in rs{
                 if !ord_reg.get(&u)?.iter().any(|x|x.sinal==m.sinal&&x.tempo==m.tempo){return None;}
@@ -5922,6 +5948,38 @@ mod tests{
             trace.push((e,t,m.ultimo_lote_intervalar.clone(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>()));
         }
         println!("S581 {modo} 12 efeitos em {:?}",inicio.elapsed());
+        let x=m.checkpoint_sessao(&tr,id,768usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();
+        std::fs::write(dir.join(format!("{modo}.trace")),format!("{trace:?}")).unwrap();
+        assert_eq!(m.uints.quantidade(),0);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s591_reter_prefixo(){
+        if std::env::var_os("V21_S591_COMPARAR_PREFIXO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),768usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,768usize<<20,10_000_000,10).unwrap(),d);
+        let modo=std::env::var("V21_S591_COMPARAR_PREFIXO").unwrap();
+        let inicio=std::time::Instant::now();let mut trace=vec![];
+        for _ in 0..12{
+            let e=continuar_s556_um_efeito(&mut m).expect("S591 efeito da fronteira física");
+            let t=m.ultimo_intervalar.unwrap();
+            trace.push((e,t,m.ultimo_lote_intervalar.clone(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>()));
+        }
+        println!("S591 {modo} 12 efeitos em {:?}",inicio.elapsed());
         let x=m.checkpoint_sessao(&tr,id,768usize<<20,10_000_000).unwrap();
         std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();
         std::fs::write(dir.join(format!("{modo}.trace")),format!("{trace:?}")).unwrap();
