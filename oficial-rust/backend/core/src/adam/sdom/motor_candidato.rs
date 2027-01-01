@@ -72,6 +72,8 @@ enum EfeitoPosBrotoCandidato{
 enum PassoPosBrotoCandidato{
     Materia(EfeitoPosBrotoCandidato),
     Expiracao{tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,quantidade:usize},
+    Terminais{tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,quantidade:usize},
+    Emissoes{emitidas:usize,impedidas:usize,disponiveis:usize},
     Prefixo{tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,visitas:usize,camadas:usize},
 }
 /// S658: geometria observada, ainda não adesão nem aceite.
@@ -1281,7 +1283,7 @@ impl<'a> MotorCandidato<'a>{
     fn processar_novos_terminais_brotos(&mut self)->Result<Option<LoteIntervalar>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
-        if self.brotos_em_curso.vazio()||self.bloqueado||self.uints.quantidade()!=0||
+        if (self.brotos_em_curso.vazio()&&self.brotos_desprendidos.quantidade()==0)||self.bloqueado||self.uints.quantidade()!=0||
             self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
             !self.emissoes_ustr_pendentes.is_empty(){return Ok(None);}
         let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -1311,6 +1313,28 @@ impl<'a> MotorCandidato<'a>{
             self.agenda.proximo().is_some_and(|t|t<=li.maximo)||
             self.regional.as_ref().is_none_or(|(_,r)|!r.pendentes().is_empty()||r.proxima_fronteira().is_some_and(|t|t<=li.maximo))||
             o.voltas_podem_preceder(corte).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        if self.brotos_desprendidos.quantidade()!=0{
+            if self.brotos_em_curso.cotas().is_some()||self.entrada_instrumental_usada||!self.inventario_brotos_coerente(){return Ok(None);}
+            let Some(plano)=self.plano_coorte_estatica.as_ref()else{return Ok(None);};
+            if self.instante()!=plano.instante||li.maximo>=plano.horizonte||
+                self.ultimo_lote_intervalar.iter().any(|&t|o.ordem_tempos(t,corte).ok()!=Some(OrdemProvada::Antes)){return Ok(None);}
+            let mut n=0usize;
+            for (&s,&(base,raiz)) in &plano.entradas{
+                let Some(k)=plano.quantidade_por_limite(raiz,base,corte,Some(corte),o)else{return Ok(None);};
+                n=n.checked_add(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+                let Some(xs)=plano.ordenado.get(&raiz).and_then(|v|v.get(..k))else{return Ok(None);};
+                for &(d,u) in xs{
+                    let t=crate::adam::pcrt::intervalo_causal::TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                    if o.tempo_visita_confirmada(s,u)!=Some(t){return Ok(None);}
+                }
+            }
+            if n!=o.chaves_visitas_confirmadas().len(){return Ok(None);}
+            let Some(corpos)=self.corpos_estaveis_pos_no_corte(corte)else{return Ok(None);};
+            for &(_,pr,_) in &esperados{
+                let forma=p.forma(pr.ustr).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                if self.campo_terminal_remoto(&forma,pr,&corpos)!=Some(true){return Ok(None);}
+            }
+        }
         let parcial=if let Some(c)=self.brotos_em_curso.cotas(){
             if c.corte!=corte||super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),corte).as_ref()!=Some(c)||esperados.is_empty(){return Ok(None);}
             for &(_,pr,_) in &esperados{if self.terminal_separado_brotos(pr)!=Some(true){return Ok(None);}}
@@ -4129,7 +4153,6 @@ impl<'a> MotorCandidato<'a>{
         for (k,w) in &self.janelas_resposta_gate{
             if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
         }
-        if !testemunha{return None;}
         let ps=self.brotos_em_curso.propor_prefixos_antes_corte(o.relogios_para_prova(),t)?;
         for (_,r,k) in self.brotos_em_curso.iter(){
             if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
@@ -4153,23 +4176,31 @@ impl<'a> MotorCandidato<'a>{
         for e in self.emissoes_ustr_ativas_sem_candidato.iter().chain(&self.emissoes_ustr_expiradas_sem_receptor){
             let x=e.pedido;if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){return None;}
         }
-        let mut ncons=0usize;
+        let mut ncons=0usize;let mut terminais_alvo=vec![];
         for (&(u,s),&sim) in &g.decisoes{if sim{
             let m=self.registros_intervalares_estacao.get(&u)?.iter().find(|m|m.sinal==s)?;
             for pr in p.pontas(u).ok()?{
                 let q=m.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?;
                 if let Some(&a)=consumidos.get(&(s,pr)){if a!=q||o.ordem_tempos(q,t).ok()?!=OrdemProvada::Antes{return None;}ncons+=1;}
-                else if o.ordem_tempos(t,q).ok()?!=OrdemProvada::Antes{return None;}
+                else{match o.ordem_tempos(t,q).ok()?{
+                    OrdemProvada::Antes=>{},
+                    OrdemProvada::MesmoQuantum=>{
+                        let forma=p.forma(pr.ustr).ok()?;
+                        if self.campo_terminal_remoto(&forma,pr,&corpos)!=Some(true){return None;}
+                        terminais_alvo.push((s,pr,q));testemunha=true;
+                    },
+                    _=>return None,
+                }}
             }
         }}
-        if ncons!=consumidos.len(){return None;}
+        if ncons!=consumidos.len()||!testemunha{return None;}
         // Sem novas visitas, não copiar o estado de milhões de
         // registros. O consumidor físico ainda verifica o prefixo
         // completo e publica as camadas concorrentes; aqui é no-op.
         let mut previsto=0usize;
         for &(base,raiz) in entradas.values(){previsto=previsto.checked_add(plano.quantidade_por_limite(raiz,base,t,Some(t),o)?)?;}
         let atual=o.chaves_visitas_confirmadas().len();
-        if previsto==atual{return Some((0,0));}
+        if previsto==atual&&ps.iter().all(|&(id,k)|self.brotos_em_curso.camada(id)==Some(k)){return Some((0,0));}
         if previsto<atual{return None;}
         let mut vistos=o.copiar_visitas_confirmadas();let n0=vistos.len();let mut registros=self.registros_intervalares_estacao.clone();let mut decisoes=g.decisoes.clone();
         let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();
@@ -4202,7 +4233,23 @@ impl<'a> MotorCandidato<'a>{
         if lote.iter().any(|&q|o.ordem_tempos(q,t).ok()!=Some(OrdemProvada::Antes)){return None;}
         let onda=if rapido{o.preparar_prefixo_incremental_auditado(p,&entradas,vistos,t,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()).ok()?}
           else{o.preparar_prefixo_com_gate_retendo(p,&entradas,vistos,t,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()).ok()?.0};
-        if !onda.fila_estritamente_posterior(t).ok()?{return None;}
+        if terminais_alvo.is_empty(){
+            if !onda.fila_estritamente_posterior(t).ok()?{return None;}
+        }else{
+            use super::ustr_onda_trilhos::EfeitoOnda;
+            let mut conf=vec![];
+            for e in onda.efeitos_podem_preceder(t).ok()?{
+                if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
+                    if decisoes.get(&(pr.ustr,e.efeito.sinal))==Some(&true){
+                        if o.ordem_tempos(e.tempo,t).ok()?!=OrdemProvada::MesmoQuantum||
+                            !terminais_alvo.contains(&(e.efeito.sinal,pr,e.tempo)){return None;}
+                        conf.push((e.efeito.sinal,pr,e.tempo));
+                    }
+                }
+            }
+            if conf.len()!=terminais_alvo.len()||!terminais_alvo.iter().all(|e|conf.contains(e)){return None;}
+            if onda.concorrentes_independentes_do_fim(p,t,|s,u|decisoes.contains_key(&(u,s))).ok()?.is_none(){return None;}
+        }
         self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
         self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;self.gate_ril.as_mut().expect("gate verificado antes do commit").decisoes=decisoes;
         self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
@@ -4289,6 +4336,29 @@ impl<'a> MotorCandidato<'a>{
         Some(EfeitoPosBrotoCandidato::Avanco(lote))
     }
 
+    /// S670: matéria publicada e estável de todas as filhas
+    /// no corte; formações ainda ligadas conservam envolvente.
+    #[cfg(feature="certificacao-numerica")]
+    fn corpos_estaveis_pos_no_corte(&self,t:crate::adam::pcrt::intervalo_causal::TempoDependente)
+      ->Option<Vec<crate::espaco::influencia::Caixa>>{
+        let o=self.onda_intervalar.as_ref()?;
+        if self.brotos_em_curso.cotas().is_some(){return None;}
+        let mut out=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        for (_,r) in self.brotos_desprendidos.iter(){
+            r.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+            out.push(r.envolvente_atual()?);
+        }
+        Some(out)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn campo_terminal_remoto(&self,forma:&super::ustr_morfologia::FormaUstr,pr:PontaRef,
+        corpos:&[crate::espaco::influencia::Caixa])->Option<bool>{
+        let d=super::ustr_disco_terminal::DiscoUstr::novo(forma,pr.prolongamento).ok()?;
+        let (a,b)=d.caixa_faces_exteriores().ok()?;
+        let c=crate::espaco::influencia::Caixa::nova(a,b).ok()?.expandir(RAIO_OPERACIONAL_PM+1).ok()?;
+        Some(corpos.iter().all(|&b|c.distancia_minima_pm(b)>0))
+    }
+
     /// S669: selecionar a próxima fronteira após a saída,
     /// entre frentes materiais e expirações. Terminal novo,
     /// janela, mudança de matéria ou ordem indeterminada são
@@ -4299,10 +4369,21 @@ impl<'a> MotorCandidato<'a>{
       ->Option<PassoPosBrotoCandidato>{
         use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente};
         if self.brotos_desprendidos.quantidade()==0{return None;}
+        // Solicitação efetiva conserva identidade até comprovar
+        // exposição e ativação; não saltar parte pendente.
+        if !self.terminais_intervalares.is_empty(){
+            let (emitidas,impedidas)=self.admitir_emissoes_ustr_intervalares(max).ok()??;
+            let disponiveis=if emitidas==0{0}else{self.ativar_emissoes_ustr_sem_candidato().ok().flatten().unwrap_or(0)};
+            return Some(PassoPosBrotoCandidato::Emissoes{emitidas,impedidas,disponiveis});
+        }
+        if !self.emissoes_ustr_pendentes.is_empty(){
+            let n=self.ativar_emissoes_ustr_sem_candidato().ok()??;
+            return Some(PassoPosBrotoCandidato::Emissoes{emitidas:0,impedidas:0,disponiveis:n});
+        }
         let o=self.onda_intervalar.as_ref()?;
-        let mut proximo=None::<(bool,TempoDependente)>;
+        let mut proximo=None::<(u8,TempoDependente)>;
         {
-            let mut considerar=|materia:bool,t:TempoDependente|->Option<()>{
+            let mut considerar=|materia:u8,t:TempoDependente|->Option<()>{
                 if let Some((antigo,q))=proximo{
                     match o.ordem_tempos(t,q).ok()?{
                         OrdemProvada::Antes=>proximo=Some((materia,t)),
@@ -4315,15 +4396,21 @@ impl<'a> MotorCandidato<'a>{
                 }else{proximo=Some((materia,t));}
                 Some(())
             };
-            for (_,r) in self.brotos_desprendidos.iter(){considerar(true,r.proxima_frente(o.relogios_para_prova())?.tempo)?;}
-            for e in &self.emissoes_ustr_ativas_sem_candidato{considerar(false,e.fim_disponibilidade)?;}
+            for (_,r) in self.brotos_desprendidos.iter(){considerar(0,r.proxima_frente(o.relogios_para_prova())?.tempo)?;}
+            for e in &self.emissoes_ustr_ativas_sem_candidato{considerar(1,e.fim_disponibilidade)?;}
+            for (&(u,s),&sim) in &self.gate_ril.as_ref()?.decisoes{
+                if sim&&!self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){
+                    for (_,t) in o.pedidos_de_partida(s,u){considerar(2,t)?;}
+                }
+            }
         }
         let (materia,t)=proximo?;
         let (visitas,camadas)=self.preparar_prefixo_passivo_pos_broto(t,rapido)?;
-        let efeito=if materia{
-            self.publicar_proxima_frente_desprendida(max,max_checkpoint,max_n).map(PassoPosBrotoCandidato::Materia)
-        }else{
-            self.expirar_fronteira_brotos(t).ok().flatten().map(|quantidade|PassoPosBrotoCandidato::Expiracao{tempo:t,quantidade})
+        let efeito=match materia{
+            0=>self.publicar_proxima_frente_desprendida(max,max_checkpoint,max_n).map(PassoPosBrotoCandidato::Materia),
+            1=>self.expirar_fronteira_brotos(t).ok().flatten().map(|quantidade|PassoPosBrotoCandidato::Expiracao{tempo:t,quantidade}),
+            2=>self.processar_novos_terminais_brotos().ok().flatten().map(|l|PassoPosBrotoCandidato::Terminais{tempo:t,quantidade:l.terminais.len()}),
+            _=>None,
         };
         if efeito.is_some(){return efeito;}
         // Se o prefixo estritamente anterior foi publicado,
@@ -5073,6 +5160,11 @@ impl<'a> MotorCandidato<'a>{
                     if disco_corpo.distancia_minima_pm(c)==0{println!("S532 exposição exige overlay de matéria do broto");return Ok(None);}
                 }
             }
+            if self.brotos_desprendidos.quantidade()!=0{
+                let Some(corpos)=self.corpos_estaveis_pos_no_corte(q.tempo)else{return Ok(None);};
+                let caixa_corpo=caixa.expandir(1).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                if corpos.iter().any(|&c|caixa_corpo.distancia_minima_pm(c)==0){return Ok(None);}
+            }
             if !reg.material_estavel_em_caixa(caixa,li.minimo,li.maximo).map_err(ErroMotor::Crescimento)?||
                 !reg.caixa_material_mista_livre(caixa,li.maximo).map_err(ErroMotor::Crescimento)?{return Ok(None);}
             let fs=ix.formas_para_caixa(lo,hi,1000).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?.into_iter().map(|x|x.1).collect::<Vec<_>>();
@@ -5131,6 +5223,12 @@ impl<'a> MotorCandidato<'a>{
         if self.emissoes_ustr_pendentes.is_empty(){return Ok(None);}
         let xs=self.receptores_possiveis_emissoes_ustr()?;
         if xs.len()!=self.emissoes_ustr_pendentes.len()||xs.iter().any(|(_,_,v)|!v.is_empty()){return Ok(None);}
+        if self.brotos_desprendidos.quantidade()!=0{
+            for e in &self.emissoes_ustr_pendentes{
+                let Some(corpos)=self.corpos_estaveis_pos_no_corte(e.pedido.tempo)else{return Ok(None);};
+                if self.campo_terminal_remoto(&e.forma,e.pedido.fonte,&corpos)!=Some(true){return Ok(None);}
+            }
+        }
         let n=self.emissoes_ustr_pendentes.len();
         self.emissoes_ustr_ativas_sem_candidato.append(&mut self.emissoes_ustr_pendentes);
         Ok(Some(n))
@@ -13401,6 +13499,9 @@ pub(crate) mod checkpoint_motor_composto{
         m.emissoes_ustr_ativas_sem_candidato.push(EmissaoDiscoUstrDependente{pedido:TerminalIntervalarPendente{fonte:pr,sinal:sig,tempo:ta,limites:li},dados,forma,testemunho:face,fim_disponibilidade:fim});
         let perto=crate::espaco::influencia::Caixa::ponto(p);let longe=crate::espaco::influencia::Caixa::ponto(p.deslocar(1_000_000_000,0,0).unwrap());
         assert_eq!(m.spp_remotos_antes_da_fronteira(ta,&[longe]),Some(vec![fim]));
+        let forma=&m.emissoes_ustr_ativas_sem_candidato[0].forma;
+        assert_eq!(m.campo_terminal_remoto(forma,pr,&[longe]),Some(true));
+        assert_eq!(m.campo_terminal_remoto(forma,pr,&[perto]),Some(false));
         assert!(m.spp_remotos_antes_da_fronteira(ta,&[longe,perto]).is_none());
         assert!(m.spp_remotos_antes_da_fronteira(fim,&[longe]).is_none());
         assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),1);
