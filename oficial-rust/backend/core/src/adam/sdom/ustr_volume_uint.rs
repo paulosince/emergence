@@ -1929,6 +1929,18 @@ fn s524_recuperacao_sem_backlog(){
 /// inteiro permanece, não reinicia a aceleração a cada voxel.
 /// Não libera a fase antes da última camada e da prova de
 /// toda a varredura material pelo consumidor da agenda comum.
+/// S554: candidato à próxima fronteira das três dinâmicas
+/// pós-desprendimento. Uma única proposta conjunta, sem decidir
+/// colisão pela ordem arbitrária dos relógios.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(super) struct FrentePosBroto{
+    pub(super) tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,
+    pub(super) recuperadas:u128,
+    pub(super) passos:u64,
+    pub(super) raio:u64,
+    pub(super) centro:Voxel,
+}
 #[cfg(feature="certificacao-numerica")]
 pub(super) struct PosBrotoMaterial{
     recuperacao:RecuperacaoMaterna,
@@ -1978,25 +1990,67 @@ impl PosBrotoMaterial{
         }else{None};
         Some(Definida{ustrs:estatico,broto:filha})
     }
+    /// Nesta etapa, somente continuação sem pausas. Colisão ou
+    /// precedência desconhecida mantém o estado anterior; a
+    /// agenda consumidor deve decidir a matéria, inclusive
+    /// outras unidades, em todo o intervalo varrido.
+    pub(super) fn proxima_frente<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<FrentePosBroto>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let ts=[self.recuperacao.proxima(),self.migracao.tempo_passo(self.migracao.passos_confirmados().checked_add(1)?),self.expansao.proximo()];
+        let mut t=None;
+        for x in ts.into_iter().flatten(){
+            if a.ordem(self.publicado,x).ok()?!=OrdemProvada::Antes{return None;}
+            if let Some(y)=t{match a.ordem(x,y).ok()?{
+                OrdemProvada::Antes=>t=Some(x),OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>return None,
+            }}else{t=Some(x);}
+        }
+        let t=t?;
+        let r=self.recuperacao.limite_proposto(a,t)?;let m=self.migracao.limite_proposto(a,t)?;let e=self.expansao.limite_proposto(a,t)?;
+        if r>self.recuperacao.recuperadas.checked_add(1)?||m>self.migracao.passos_confirmados().checked_add(1)?||e>self.expansao.raio().checked_add(1)?||
+            (r==self.recuperacao.recuperadas&&m==self.migracao.passos_confirmados()&&e==self.expansao.raio()){return None;}
+        Some(FrentePosBroto{tempo:t,recuperadas:r,passos:m,raio:e,centro:self.migracao.centro_no_passo(m)?})
+    }
+    pub(super) fn confirmar_frente<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        f:FrentePosBroto,guarda:impl FnOnce(&Self,FrentePosBroto)->bool)->bool{
+        if self.proxima_frente(a)!=Some(f)||!guarda(self,f){return false;}
+        // A guarda conjunta é a única autoridade material. Ensaiar
+        // todas mudanças em cópias, sem publicar estado parcial.
+        let Some(mut rec)=RecuperacaoMaterna::restaurar_checkpoint(&self.recuperacao.checkpoint(),a)else{return false;};
+        let mut mig=self.migracao;let mut exp=self.expansao;
+        if f.recuperadas!=rec.recuperadas&&!rec.confirmar(a,f.tempo,f.recuperadas,|_,_,_|true){return false;}
+        if f.passos!=mig.passos_confirmados()&&!mig.confirmar(a,f.tempo,f.passos,|_,_,_|true){return false;}
+        if f.raio!=exp.raio()&&!exp.confirmar(a,f.tempo,f.raio,|_,_|true){return false;}
+        self.recuperacao=rec;self.migracao=mig;self.expansao=exp;self.publicado=f.tempo;true
+    }
     pub(super) fn checkpoint(&self)->Vec<u8>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
-        let mut b=b"V21POS01".to_vec();for x in [self.recuperacao.checkpoint(),self.migracao.checkpoint(),self.expansao.checkpoint()]{b.extend((x.len()as u64).to_le_bytes());b.extend(x);}
+        let mut b=if self.publicado==self.recuperacao.inicio{b"V21POS01".to_vec()}else{b"V21POS02".to_vec()};for x in [self.recuperacao.checkpoint(),self.migracao.checkpoint(),self.expansao.checkpoint()]{b.extend((x.len()as u64).to_le_bytes());b.extend(x);}
         put_t(&mut b,self.publicado);b
     }
     pub(super) fn restaurar_checkpoint<E:Copy+Eq>(raw:&[u8],a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
         use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::{OrdemProvada,checkpoint_intervalos::get_t};
-        let mut l=LeitorSinal::novo(raw);if l.ler(8)?!=b"V21POS01"{return None;}
+        let mut l=LeitorSinal::novo(raw);let v=l.ler(8)?;let inicial=v==b"V21POS01";if !inicial&&v!=b"V21POS02"{return None;}
         let n=usize::try_from(l.u64()?).ok()?;let rec=RecuperacaoMaterna::restaurar_checkpoint(l.ler(n)?,a)?;
         let n=usize::try_from(l.u64()?).ok()?;let mig=super::uint_material_candidato::MigracaoSuaveUint::restaurar_checkpoint(l.ler(n)?)?;
         let n=usize::try_from(l.u64()?).ok()?;let exp=super::uint_material_candidato::RelogioExpansaoUint::restaurar_checkpoint(l.ler(n)?)?;
         let t=get_t(&mut l)?;
-        // V21POS01 apenas estado inicial do desprendimento.
-        if !l.fim()||rec.inicio!=t||rec.recuperadas!=0||rec.pausada||mig.passos_confirmados()!=1||
+        // POS01 conserva o formato inaugural. POS02 valida a
+        // continuidade dos três relógios sem pausa, não substitui
+        // a certificação material do registro anterior.
+        if !l.fim()||rec.pausada||rec.epoca!=rec.inicio||rec.base!=0||mig.passos_confirmados()<1||
             mig.centro_no_passo(0)?!=rec.broto.centro()||
-            a.ordem(mig.tempo_passo(1)?,t).ok()?!=OrdemProvada::MesmoQuantum||
+            a.ordem(mig.tempo_passo(1)?,rec.inicio).ok()?!=OrdemProvada::MesmoQuantum||
             !matches!(a.ordem(rec.broto.fim_formacao()?,mig.tempo_passo(0)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
-            exp!=super::uint_material_candidato::RelogioExpansaoUint::novo(t)||
-            !rec.broto.certificar_saida_soma(mig.centro()?,300000).ok()?{return None;}
+            !rec.broto.certificar_saida_soma(mig.centro_no_passo(1)?,300000).ok()?{return None;}
+        let mut ex=super::uint_material_candidato::RelogioExpansaoUint::novo(rec.inicio);
+        if inicial{
+            if rec.inicio!=t||rec.recuperadas!=0||mig.passos_confirmados()!=1||exp!=ex{return None;}
+        }else{
+            if a.ordem(rec.inicio,t).ok()?!=OrdemProvada::Antes||
+                rec.limite_proposto(a,t)?!=rec.recuperadas||
+                mig.limite_proposto(a,t)?!=mig.passos_confirmados()||
+                !ex.confirmar(a,t,exp.raio(),|_,_|true)||ex!=exp{return None;}
+        }
         let r=Self{recuperacao:rec,migracao:mig,expansao:exp,publicado:t};
         (r.checkpoint()==raw).then_some(r)
     }
@@ -2036,5 +2090,19 @@ fn s526_pos_broto_consulta_materia(){
     assert!(matches!(r.consultar_atual(&a,p,deb,materna),Some(Definida{ustrs,broto:None})if ustrs.certos.is_empty()));
     assert!(matches!(r.consultar_atual(&a,p.somar(dt(1)).unwrap(),lead,vazio()),Some(FasePosteriorPendente)));
     let raw=r.checkpoint();let rr=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(rr.checkpoint(),raw);
+    // S554: controles da agenda conjunta, sem alegar que a
+    // guarda instrumental é um certificado da matéria regional.
+    let mut rr=rr;let mut cont=[0u64;3];
+    for _ in 0..24{
+        let f=rr.proxima_frente(&a).unwrap();let antes=rr.checkpoint();
+        assert!(!rr.confirmar_frente(&a,f,|_,_|false));assert_eq!(rr.checkpoint(),antes);
+        let old=(rr.recuperacao.recuperadas,rr.migracao.passos_confirmados(),rr.expansao.raio());
+        assert!(rr.confirmar_frente(&a,f,|r,x|r.proxima_frente(&a)==Some(x)));
+        cont[0]+=u64::from(f.recuperadas!=old.0);cont[1]+=u64::from(f.passos!=old.1);cont[2]+=u64::from(f.raio!=old.2);
+        let raw=rr.checkpoint();assert_eq!(&raw[..8],b"V21POS02");
+        rr=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(rr.checkpoint(),raw);
+        assert!(!rr.confirmar_frente(&a,f,|_,_|true));assert_eq!(rr.checkpoint(),raw);
+    }
+    println!("S554 24 fronteiras conjuntas: reposição/migração/expansão {:?}; recusa atomicamente, restaura relógios e não reexecuta",cont);
     println!("S526 fase inicial pós-desprendimento: antiga ocupação removida, nova semente, débito e relógios preservados; guardas de fase e material obrigatórias");
 }
