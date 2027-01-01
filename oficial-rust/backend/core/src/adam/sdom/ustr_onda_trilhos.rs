@@ -225,6 +225,70 @@ impl OndaDependenteCandidata{
     /// anterior já tenha sido construída pelo prefixo integral,
     /// sem alteração de entradas, geometria, relógios ou gate.
     /// Não substitui a implementação referencial neste controle.
+    /// S574: prova suficiente para uma cauda fechada, sem
+    /// nova liberação. Não altera vistos/fila/IDs. A referência
+    /// incremental não criaria evento algum para o sufixo
+    /// passivo se TODOS os discos e filhos já forem anteriores
+    /// ao corte, destinos tiverem chegada mais antiga ou igual,
+    /// e todos efeitos pendentes forem visitas redundantes ou
+    /// terminais efetivamente inibidos. Retém a exigência de
+    /// reconstrução de todas visitas antes de aceitar descritor.
+    pub(super) fn provar_cauda_sem_ids<F,G>(&self,p:&PlanoRegionalCandidato,
+        entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,mapas:&BTreeMap<u64,BTreeMap<u64,u128>>,corte:TempoDependente,
+        compactados:&BTreeMap<(Sinal,u64),u16>,consumidos:&BTreeMap<(Sinal,PontaRef),TempoDependente>,
+        passiva:F,decisao:G)->Option<(usize,usize,u64)>
+    where F:Fn(u64)->bool,G:Fn(Sinal,u64)->Option<bool>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let tempo=|s:Sinal,u:u64|->Option<TempoDependente>{let &(base,r)=entradas.get(&s)?;let &d=mapas.get(&r)?.get(&u)?;Some(TempoDependente{base,atraso:Duracao::de_femtossegundos(d)})};
+        for (&(s,u),&t) in &self.vistos{if tempo(s,u)?!=t{return None;}}
+        let mut pendentes=0usize;
+        for e in self.agenda.eventos_pendentes(){
+            let s=e.efeito.sinal;
+            if self.agenda.ordem(e.tempo,corte).ok()?!=OrdemProvada::Antes{return None;}
+            match e.efeito.efeito{
+                EfeitoOnda::Soma(u)=>{
+                    if !matches!(self.agenda.ordem(tempo(s,u)?,e.tempo).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+                },
+                EfeitoOnda::Ponta(pr)=>{
+                    let &t=self.vistos.get(&(s,pr.ustr))?;
+                    if decisao(s,pr.ustr)?||pr.prolongamento>=14||
+                        compactados.get(&(s,pr.ustr)).is_some_and(|v|v&(1<<pr.prolongamento)!=0)||consumidos.contains_key(&(s,pr))||
+                        t.somar(p.trilho(pr).ok()?.duracao).ok()?!=e.tempo{return None;}
+                }
+            }
+            pendentes+=1;
+        }
+        for (&(s,pr),&t) in consumidos{
+            let a=tempo(s,pr.ustr)?;
+            if !decisao(s,pr.ustr)?||pr.prolongamento>=14||
+                compactados.get(&(s,pr.ustr)).is_some_and(|v|v&(1<<pr.prolongamento)!=0)||
+                a.somar(p.trilho(pr).ok()?.duracao).ok()?!=t||
+                self.agenda.ordem(t,corte).ok()?!=OrdemProvada::Antes{return None;}
+        }
+        let mut novas=0usize;
+        for (&s,&(base,r)) in entradas{
+            let mapa=mapas.get(&r)?;if mapa.get(&r)!=Some(&0){return None;}
+            for (&u,&d) in mapa{
+                let t=TempoDependente{base,atraso:Duracao::de_femtossegundos(d)};
+                if self.agenda.ordem(t,corte).ok()?!=OrdemProvada::Antes{return None;}
+                if self.vistos.contains_key(&(s,u)){continue;}
+                if !passiva(u)||!p.existe(u){return None;}novas+=1;
+                for pr in p.pontas(u).ok()?{
+                    if pr.prolongamento>=14||consumidos.contains_key(&(s,pr))||
+                        compactados.get(&(s,u)).is_some_and(|v|v&(1<<pr.prolongamento)!=0){return None;}
+                    let tr=p.trilho(pr).ok()?;let saida=t.somar(tr.duracao).ok()?;
+                    if self.agenda.ordem(saida,corte).ok()?!=OrdemProvada::Antes{return None;}
+                    if let Some((q,j))=tr.juncao{
+                        let filho=saida.somar(j).ok()?.somar(p.trilho(q).ok()?.duracao).ok()?;
+                        if self.agenda.ordem(filho,corte).ok()?!=OrdemProvada::Antes||
+                           !matches!(self.agenda.ordem(tempo(s,q.ustr)?,filho).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+                    }
+                }
+            }
+        }
+        Some((novas,pendentes,self.proximo_id))
+    }
+
     pub(super) fn preparar_prefixo_incremental_auditado<F>(&self,p:&PlanoRegionalCandidato,
         entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,vistos:BTreeMap<(Sinal,u64),TempoDependente>,corte:TempoDependente,
         compactados:&BTreeMap<(Sinal,u64),u16>,consumidos:&BTreeMap<(Sinal,PontaRef),TempoDependente>,decisao:F)
@@ -746,6 +810,33 @@ mod tests{
     use super::*;
     use crate::tempo::agenda::Agenda;
     use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_transporte_candidato::{ProcessadorUstrCandidato,Evento,RegraTempo},ustr_encaminhamento::{Recepcao,Sinal,Ida}};
+    /// S574: controle de uma onda inteiramente inibida no
+    /// grafo REAL, não teste de formação ou intervenção no
+    /// motor. Materializar toda a referência para confirmar
+    /// que o descritor não muda IDs nem inventa efeitos.
+    #[test]
+    fn s574_cauda_passiva_sem_novos_ids(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);
+        let base=BaseTemporal(0);let raiz=240057;let s=Sinal::Ida(Ida{upro:1495,ramo:0,emissao:14});
+        let t=Instante::de_femtossegundos;let dur=Duracao::de_femtossegundos;
+        let mut o=OndaDependenteCandidata::nova();o.entrada(base,IntervaloInstante::novo(t(1),t(100)).unwrap(),raiz,s).unwrap();
+        let entradas=BTreeMap::from([(s,(base,raiz))]);
+        let mapa=atrasos_primeiras_visitas(&p,raiz,60_000_000_000_000_000).unwrap();
+        let mapas=BTreeMap::from([(raiz,mapa)]);
+        let corte=TempoDependente{base,atraso:dur(150_000_000_000_000_000)};
+        let c=BTreeMap::new();let co=BTreeMap::new();
+        assert!(o.provar_cauda_sem_ids(&p,&entradas,&mapas,corte,&c,&co,|u|u!=raiz,|_,_|Some(false)).is_none());
+        assert!(o.provar_cauda_sem_ids(&p,&entradas,&mapas,TempoDependente{base,atraso:dur(0)},&c,&co,|_|true,|_,_|Some(false)).is_none());
+        let (n,pend,id)=o.provar_cauda_sem_ids(&p,&entradas,&mapas,corte,&c,&co,|_|true,|_,_|Some(false)).expect("S574 prova suficiente");
+        let vistos=mapas[&raiz].iter().map(|(&u,&d)|((s,u),TempoDependente{base,atraso:dur(d)})).collect::<BTreeMap<_,_>>();
+        let refv=o.preparar_prefixo_incremental_auditado(&p,&entradas,vistos.clone(),corte,&c,&co,|_,_|Some(false)).unwrap();
+        assert_eq!(refv.vistos,vistos);assert_eq!(refv.proximo_id,id);assert_eq!(id,o.proximo_id);assert_eq!(refv.agenda.eventos_pendentes().count(),0);
+        assert_eq!(n,vistos.len());assert_eq!(o.vistos.len(),0);
+        println!("S574 prova e referência: {n} visitas passivas reais, {pend} efeitos anteriores, nenhum novo ID, fila vazia; controle de onda inibida");
+    }
+
     /// S388: verificação independente da transação de prefixo
     /// comprimido contra a agenda literal da mesma malha real.
     /// Controle de uma onda inibida, não uma rodada constitutiva.
