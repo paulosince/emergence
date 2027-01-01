@@ -19,13 +19,15 @@ jobs:
       - name: Verificar somente identidade, privilégios e capacidade
         env:
           EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
         run: |
           set +x
           python - <<'PY'
           import os, psycopg
           from psycopg.conninfo import conninfo_to_dict
           url=os.environ.get("EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL","")
-          if not url:
+          pwd=os.environ.get("EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD","")
+          if not url or not pwd:
               raise SystemExit("S673: secret de contingência ausente; nenhuma conexão")
           stage='format'
           try:
@@ -36,7 +38,7 @@ jobs:
               if not (host.endswith(".pooler.supabase.com") and user.startswith("checkpoint_runner.") and cfg.get("dbname")=="postgres" and str(cfg.get("port"))=="5432"):
                   raise ValueError("destino")
               stage='connect'
-              with psycopg.connect(url,sslmode="require",connect_timeout=15) as con:
+              with psycopg.connect(host=host,port=5432,user=user,dbname="postgres",password=pwd,sslmode="require",connect_timeout=15) as con:
                   stage='readonly'
                   con.read_only=True
                   with con.cursor() as cur:
