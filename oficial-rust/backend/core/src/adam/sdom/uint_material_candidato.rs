@@ -342,3 +342,85 @@ fn s510_migracao_suave_relogio(){
     }
     println!("S510 curva de deslocamento suave candidata: 300 quantas de passos certificados, velocidade limitada, guarda física obrigatória");
 }
+
+/// S662: mínimo geométrico de uma face exterior da esfera inteira
+/// no raio efetivo, em relação a UM testemunho de fonte. A prova
+/// não abrange outras faces da fonte nem declara recepção física.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn buscar_face_esfera<F>(centro:Voxel,raio:u64,fonte:Voxel,max_d2:u128,max:u64,mut prova:F)
+    ->Option<crate::adam::pcrt::disco_terminal::BuscaFace>
+where F:FnMut(crate::adam::pcrt::dispersao::FaceMaterial)->crate::adam::pcrt::disco_terminal::Exposicao{
+    use std::{cmp::Reverse,collections::BinaryHeap};
+    use crate::adam::pcrt::{disco_terminal::{BuscaFace,FaceMinima,Exposicao},dispersao::FaceMaterial};
+    let xyz=|p:Voxel|[p.x,p.y,p.z];let v=|x:[i64;3]|Voxel::novo(x[0],x[1],x[2]);
+    let dirs=[[1i64,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let c=xyz(centro);let s=xyz(fonte);let r=i64::try_from(raio).ok()?;let r2=u128::from(raio).pow(2);
+    let l=xyz(centro.deslocar(-r,-r,-r)?);let h=xyz(centro.deslocar(r,r,r)?);
+    let sq=|a:[i64;3],b:[i64;3]|(0..3).fold(0u128,|d,i|d.saturating_add(u128::from(a[i].abs_diff(b[i])).pow(2)));
+    let dentro=|a:[i64;3]|sq(a,c)<=r2;
+    let global=crate::medidas::raiz_inteira_teto(sq(s,c));
+    // ceil(dist)-1 <= dist; exterior da esfera a no máximo r+1.
+    let global=global.saturating_sub(u128::from(raio)+2).pow(2);
+    let mut fila=BinaryHeap::new();let mut melhor=None::<FaceMinima>;let mut inc=None::<u128>;let mut caixas=0u64;
+    let chave=|k:usize,l:[i64;3],h:[i64;3]|->Option<Option<(u128,[i64;3])>>{
+        let d=dirs[k];let perto=std::array::from_fn(|i|c[i].clamp(l[i],h[i]));
+        if sq(c,perto)>r2{return Some(None);}
+        let mut q=[0;3];let mut ext=[0;3];let mut longe=[0;3];
+        for i in 0..3{
+            let a=l[i].checked_add(d[i])?;let b=h[i].checked_add(d[i])?;
+            longe[i]=if c[i].abs_diff(a)>c[i].abs_diff(b){a}else{b};
+            q[i]=s[i].checked_sub(d[i])?.clamp(l[i],h[i]);ext[i]=q[i].checked_add(d[i])?;
+        }
+        if sq(c,longe)<=r2{return Some(None);}
+        let lb=sq(s,ext).max(global);Some((lb<=max_d2).then_some((lb,q)))
+    };
+    for k in 0..6{if let Some((d,q))=chave(k,l,h)?{fila.push(Reverse((d,k,l,h,q)));}}
+    while let Some(Reverse((d,k,l,h,q)))=fila.pop(){
+        if melhor.is_some_and(|m|d>=m.distancia2_pm){break;}
+        if caixas>=max{inc=Some(inc.map_or(d,|x|x.min(d)));break;}caixas+=1;
+        let b=v(q);let dir=dirs[k];let ex=b.deslocar(dir[0],dir[1],dir[2])?;
+        let real=sq(s,xyz(ex));
+        if dentro(q)&&!dentro(xyz(ex))&&real<=max_d2{
+            let f=FaceMaterial::nova(b,ex).ok()?;
+            match prova(f){
+                Exposicao::Livre=>{
+                    // q é o ponto da caixa que minimiza a distância.
+                    // O limite global deve ser efetivamente inferior.
+                    if real<d{return None;}
+                    if melhor.is_none_or(|m|real<m.distancia2_pm){melhor=Some(FaceMinima{face:f,distancia2_pm:real});}
+                    continue;
+                }
+                Exposicao::Indeterminada if l==h=>{inc=Some(inc.map_or(real,|x|x.min(real)));continue;}
+                _=>{}
+            }
+        }
+        if l==h{continue;}
+        let i=(0..3).max_by_key(|&i|l[i].abs_diff(h[i]))?;
+        let mid=i64::try_from(i128::from(l[i])+i128::from(l[i].abs_diff(h[i])/2)).ok()?;
+        let(mut he,mut ld)=(h,l);he[i]=mid;ld[i]=mid.checked_add(1)?;
+        for (a,b) in [(l,he),(ld,h)]{if let Some((d,q))=chave(k,a,b)?{if melhor.is_none_or(|m|d<m.distancia2_pm){fila.push(Reverse((d,k,a,b,q)));}}}
+    }
+    Some(BuscaFace{melhor,provada:inc.is_none_or(|x|melhor.is_some_and(|m|x>=m.distancia2_pm)),caixas,menor_pendente:inc})
+}
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s662_face_esfera_contra_enumeracao(){
+    use crate::adam::pcrt::disco_terminal::Exposicao;
+    let c=Voxel::novo(10,-20,30);let dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let sq=|a:Voxel,b:Voxel|u128::from(a.x.abs_diff(b.x)).pow(2)+u128::from(a.y.abs_diff(b.y)).pow(2)+u128::from(a.z.abs_diff(b.z)).pow(2);
+    for r in 1i64..=5{for f in [c,c.deslocar(8,0,0).unwrap(),c.deslocar(-8,3,-4).unwrap(),c.deslocar(5,5,5).unwrap()]{
+        for limite in [0u128,9,400]{for bloqueio in [false,true]{
+            let livre=|p:Voxel|!bloqueio||p.y>=c.y;
+            let mut ref_min=None;for x in -r..=r{for y in -r..=r{for z in -r..=r{
+                let b=c.deslocar(x,y,z).unwrap();if sq(b,c)>u128::from(r as u64).pow(2){continue;}
+                for d in dirs{let ex=b.deslocar(d[0],d[1],d[2]).unwrap();let q=sq(f,ex);if sq(ex,c)>u128::from(r as u64).pow(2)&&q<=limite&&livre(ex){ref_min=Some(ref_min.map_or(q,|v:u128|v.min(q)));}}
+            }}}
+            let b=buscar_face_esfera(c,r as u64,f,limite,100000,|p|if livre(p.exterior){Exposicao::Livre}else{Exposicao::Impedida}).unwrap();
+            assert!(b.provada);assert_eq!(b.melhor.map(|x|x.distancia2_pm),ref_min);
+        }}
+    }}
+    let f=c.deslocar(500_002,0,0).unwrap();let b=buscar_face_esfera(c,500_000,f,1,10000,|_|Exposicao::Livre).unwrap();
+    assert!(b.provada);assert_eq!(b.melhor.unwrap().distancia2_pm,1);
+    let b=buscar_face_esfera(c,500_000,f,1,10000,|_|Exposicao::Indeterminada).unwrap();assert!(!b.provada&&b.melhor.is_none());
+    println!("S662 120 controles exaustivos da superfície inteira, face do raio real 1µm e incerteza separada");
+}

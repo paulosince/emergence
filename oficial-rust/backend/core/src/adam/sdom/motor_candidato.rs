@@ -4012,6 +4012,31 @@ impl<'a> MotorCandidato<'a>{
         Some((chegada,d,caixas))
     }
 
+    /// S662: encontrar uma face da semente para a mesma
+    /// disponibilidade e o mesmo corte. O mínimo geométrico
+    /// usa apenas a face de emissão já comprovada. Não autoriza
+    /// uma captura antes de comparar todos os candidatos causais.
+    #[cfg(feature="certificacao-numerica")]
+    fn buscar_testemunho_spp_semente(&self,indice:usize,broto:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
+      ->Option<crate::adam::pcrt::disco_terminal::BuscaFace>{
+        use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::{D_NUM_PM2_FS,D_DEN_PM2_FS,RAIO_OPERACIONAL_PM,DISPONIBILIDADE}};
+        use crate::medidas::DistanciaEntreVoxels;
+        let o=self.onda_intervalar.as_ref()?;
+        let e=self.emissoes_ustr_ativas_sem_candidato.get(indice)?;
+        let (l,h)=o.relogios_para_prova().diferenca_limites(e.pedido.tempo,t).ok()?;
+        // Não reduzir intervalo indeterminado a um instante.
+        if l!=h||l<0||l as u128>=DISPONIBILIDADE.femtossegundos(){return None;}
+        let dt=l as u128;let den=6*D_NUM_PM2_FS;
+        let minimo=if dt==0{0}else{(dt-1).checked_mul(den)?/D_DEN_PM2_FS+1};
+        let maximo=(dt.checked_mul(den)?/D_DEN_PM2_FS).min(RAIO_OPERACIONAL_PM.pow(2));
+        let (c,r,_)=self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+        super::uint_material_candidato::buscar_face_esfera(c,r,e.testemunho.exterior,maximo,max,|f|{
+            let Some(d)=DistanciaEntreVoxels::medir(e.testemunho.exterior,f.exterior).map(|v|v.quadrado_pm2())else{return Exposicao::Indeterminada;};
+            if d<minimo{return Exposicao::Impedida;}
+            if self.testemunhar_spp_na_semente(indice,broto,f,t,max).is_some(){Exposicao::Livre}else{Exposicao::Indeterminada}
+        })
+    }
+
     /// Consumidor conservador de frentes pós-desprendimento.
     /// Nenhum sinal, camada de término ou visita anterior será
     /// omitido. Uma varredura não certificada é guarda fechada:
@@ -13028,6 +13053,7 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.buscar_contato_semente(0,1,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         assert!(m.inventariar_contatos_semente(0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         assert!(m.testemunhar_spp_na_semente(0,0,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
+        assert!(m.buscar_testemunho_spp_semente(0,0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
