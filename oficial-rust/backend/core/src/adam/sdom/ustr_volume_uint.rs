@@ -2038,6 +2038,32 @@ impl BrotosEmCurso{
         let ps=self.propor_lote_ultima_camada(a,t)?;if !prova(self,&ps){return None;}
         self.publicar_prefixos_conjuntos(&ps).ok()?;Some(ps)
     }
+    /// S648: um broto já completou a última camada. Enquanto
+    /// sua velocidade parte de zero, outras formações continuam.
+    /// Escolher somente prefixos estritamente anteriores à saída;
+    /// fronteira coincidente/indeterminada exige outro consumidor.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn propor_prefixos_desprendimento<E:Copy+Eq>(&self,id:u64,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Vec<(u64,u128)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.cotas().is_some(){return None;}
+        let b=self.get(id)?;let k=self.camada(id)?;
+        if k.checked_add(1)?!=b.quantidade_camadas()||a.ordem(b.fim_formacao()?,t).ok()?!=OrdemProvada::Antes{return None;}
+        let mut ps=Vec::new();
+        for (j,r,k) in self.iter(){
+            if j==id{ps.push((j,k));continue;}
+            if a.ordem(r.camada(k)?,t).ok()?!=OrdemProvada::Antes||a.ordem(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return None;}
+            let (mut lo,mut hi)=(k,r.quantidade_camadas().checked_sub(1)?);
+            while lo<hi{
+                let mid=lo+(hi-lo+1)/2;
+                if a.ordem(r.camada(mid)?,t).ok()?==OrdemProvada::Antes{lo=mid;}else{hi=mid-1;}
+            }
+            if a.ordem(t,r.camada(lo.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+            ps.push((j,lo));
+        }
+        Some(ps)
+    }
     /// Consulta a união da matéria nos brotos efetivos; cada
     /// ponto pode pertencer no máximo a uma envolvente admitida.
     /// A geometria futura não é matéria, mesmo se conhecida.
@@ -2543,6 +2569,26 @@ impl BrotosDesprendidos{
         ativos.estados.remove(&id)?;
         self.estados.insert(id,candidato);Some(())
     }
+    /// Transação de saída e camadas simultâneas anteriores.
+    /// Os crivos externos (matéria real e todas interações)
+    /// são de responsabilidade do consumidor do motor. O lote
+    /// não afirma que as outras camadas ocorrem no mesmo instante.
+    pub(super) fn desprender_com_prefixos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,id:u64,
+        mig:super::uint_material_candidato::MigracaoSuaveUint,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,
+        max_checkpoint:usize,max_n:u64,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        prova:impl FnOnce(&[(u64,u128)])->bool,
+        guarda:impl FnOnce(Voxel,Voxel,u64)->bool)->Option<Vec<(u64,u128)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let ps=ativos.propor_prefixos_desprendimento(id,a,t)?;
+        if !prova(&ps){return None;}
+        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
+        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        aa.publicar_prefixos_conjuntos(&ps).ok()?;
+        dd.desprender(&mut aa,id,mig,a,t,max,guarda)?;
+        *ativos=aa;*self=dd;Some(ps)
+    }
     pub(super) fn confirmar_frente<E:Copy+Eq>(&mut self,ativos:&BrotosEmCurso,id:u64,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         f:FrentePosBroto,guarda:impl FnOnce(&PosBrotoMaterial,FrentePosBroto)->bool)->bool{
         let Some(r)=self.get(id)else{return false;};
@@ -2769,6 +2815,30 @@ fn s526_pos_broto_consulta_materia(){
     assert_eq!(restaurado.checkpoint(1<<20).unwrap(),depois);
     assert_eq!(grupo.proximo_lote(&ativos,&a,&[]),restaurado.proximo_lote(&ativos,&a,&[]));
     println!("S646 duas sementes simultâneas, guarda externa, recusa de lote parcial ou colisão e restauração; sem ordem escolhida por id");
+    // S648: a fase de aceleração da primeira semente não congela
+    // a segunda formação. Bancada sem agenda sensorial.
+    let ini2=ini.somar(dt(1_000_000_000_000_000)).unwrap();
+    let b=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(baseforma,ini).unwrap());
+    let b2=RegistroBrotamentoMaterial::novo(3,4,BrotoDependenteCandidato::novo(forma2,ini2).unwrap());
+    let mut ativos=BrotosEmCurso::novo();let mut pos=BrotosDesprendidos::novo();let n=b.quantidade_camadas();
+    let mig=MigracaoSuaveUint::nova(b.fim_formacao().unwrap(),b.centro(),DirecaoLocal::nova([1,1,0]).unwrap(),100).unwrap();
+    let saida=mig.tempo_passo(1).unwrap();
+    ativos.admitir(b).ok().unwrap();ativos.admitir(b2).ok().unwrap();ativos.publicar_prefixo(2,n-1).unwrap();
+    let ps=ativos.propor_prefixos_desprendimento(2,&a,saida).unwrap();
+    assert_eq!(ps[0],(2,n-1));assert_eq!(ps[1].0,4);assert!(ps[1].1>0&&ps[1].1<ativos.get(4).unwrap().quantidade_camadas()-1);
+    let antes=ativos.checkpoint(1<<20).unwrap();let pantes=pos.checkpoint(1<<20).unwrap();
+    assert!(pos.desprender_com_prefixos(&mut ativos,2,mig,&a,saida,300000,16<<20,100000,&[saida],|_|true,|_,_,_|true).is_none());
+    assert!(pos.desprender_com_prefixos(&mut ativos,2,mig,&a,saida,300000,16<<20,100000,&[],|_|false,|_,_,_|true).is_none());
+    assert!(pos.desprender_com_prefixos(&mut ativos,2,mig,&a,saida,300000,16<<20,100000,&[],|_|true,|_,_,_|false).is_none());
+    assert_eq!(ativos.checkpoint(1<<20).unwrap(),antes);assert_eq!(pos.checkpoint(1<<20).unwrap(),pantes);
+    assert_eq!(pos.desprender_com_prefixos(&mut ativos,2,mig,&a,saida,300000,16<<20,100000,&[],|v|v==ps.as_slice(),|_,_,_|true),Some(ps.clone()));
+    assert_eq!(ativos.quantidade(),1);assert_eq!(ativos.camada(4),Some(ps[1].1));assert_eq!(pos.quantidade(),1);
+    let xa=ativos.checkpoint(1<<20).unwrap();let xp=pos.checkpoint(1<<20).unwrap();
+    let aa=BrotosEmCurso::restaurar_checkpoint(&xa,1<<20,1000).unwrap();
+    let pp=BrotosDesprendidos::restaurar_checkpoint(&xp,&aa,&a,1<<20,1000).unwrap();
+    assert_eq!(aa.checkpoint(1<<20).unwrap(),xa);assert_eq!(pp.checkpoint(1<<20).unwrap(),xp);
+    println!("S648 saída e prefixo concorrente certificados na bancada: outra formação avança até camada {}, sem travar relógio; recusa atômica e restauração",ps[1].1);
+
     println!("S565 transferência atômica do inventário: mesma identidade, sem dupla propriedade, restauração consistente");
     println!("S558 duas pausas isoladas e retomadas auditadas; demais relógios avançam, sem backlog, POS03 byte a byte");
     println!("S554 24 fronteiras conjuntas: reposição/migração/expansão {:?}; recusa atomicamente, restaura relógios e não reexecuta",cont);
