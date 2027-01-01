@@ -6301,6 +6301,58 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s602_sonda_independencia(){
+        if std::env::var_os("V21_S602_INDEPENDENCIA").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use crate::espaco::influencia::Caixa;
+        let o=m.onda_intervalar.as_ref().unwrap();let g=m.gate_ril.as_ref().unwrap();let p=m.ustrs.plano_regional().unwrap();
+        let (tipo,corte)=m.proxima_fronteira_relevante_sonda().unwrap();assert_eq!(tipo,0);
+        let mut candidatos=0;let mut livres=0;
+        for (&(u,s),&sim) in &g.decisoes{
+            if !sim{continue;}
+            let Some(r)=m.registros_intervalares_estacao.get(&u).and_then(|v|v.iter().find(|r|r.sinal==s))else{continue;};
+            for pr in p.pontas(u).unwrap(){
+                let t=r.tempo.somar(p.trilho(pr).unwrap().duracao).unwrap();
+                if o.ordem_tempos(t,corte).unwrap()!=OrdemProvada::MesmoQuantum{continue;}
+                candidatos+=1;
+                let forma=p.forma(u).unwrap();let disco=super::super::ustr_disco_terminal::DiscoUstr::novo(&forma,pr.prolongamento).unwrap();
+                let (lo,hi)=disco.caixa_faces_exteriores().unwrap();let cx=Caixa::nova(lo,hi).unwrap().expandir(super::RAIO_OPERACIONAL_PM+1).unwrap();
+                let mut sep=true;
+                for (id,b,_) in m.brotos_em_curso.iter(){
+                    let d=cx.distancia_minima_pm(b.envolvente().unwrap());sep&=d>0;
+                    println!("S602 terminal={pr:?} sinal={s:?} broto={id}, distância mínima entre envolventes={d}pm");
+                }
+                if sep{livres+=1;}
+            }
+        }
+        let mut camadas=vec![];
+        for (id,b,k) in m.brotos_em_curso.iter(){
+            let mut limite=k;while limite+1<b.quantidade_camadas()&&o.ordem_tempos(b.camada(limite+1).unwrap(),corte).unwrap()==OrdemProvada::Antes{limite+=1;}
+            let mut superior=limite;
+            while superior+1<b.quantidade_camadas()&&o.ordem_tempos(b.camada(superior+1).unwrap(),corte).unwrap()!=OrdemProvada::Depois{superior+=1;}
+            camadas.push((id,limite,superior));
+        }
+        println!("S602 candidatos={candidatos}, separados de todos brotos={livres}; cotas de camadas no terminal={camadas:?}; nenhum avanço");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        println!("S602 estado íntegro");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s598_refino_base_seis(){
         if std::env::var_os("V21_S598_REFINO_BASE").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
