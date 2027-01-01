@@ -773,9 +773,9 @@ impl PlanoPrefixoTerminalGate{
     /// aliases. A desigualdade estrita no limite inferior
     /// determina exatamente o prefixo anterior. Nenhum quantum
     /// é arredondado; limite/soma excedidos recusam o candidato.
-    fn selecionar_por_limite(&self,raiz:u64,base:crate::adam::pcrt::intervalo_causal::BaseTemporal,
+    fn quantidade_por_limite(&self,raiz:u64,base:crate::adam::pcrt::intervalo_causal::BaseTemporal,
         corte:crate::adam::pcrt::intervalo_causal::TempoDependente,testemunha:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
-        o:&super::ustr_onda_trilhos::OndaDependenteCandidata)->Option<BTreeMap<u64,u128>>{
+        o:&super::ustr_onda_trilhos::OndaDependenteCandidata)->Option<usize>{
         use crate::adam::pcrt::intervalo_causal::TempoDependente;
         let t0=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
         let a=o.relogios_para_prova();
@@ -792,7 +792,13 @@ impl PlanoPrefixoTerminalGate{
             // à testemunha. Todos os demais têm atraso >= esse.
             if i128::try_from(d).ok()?<=hi{return None;}
         }
-        Some(xs[..k].iter().map(|&(d,u)|(u,d)).collect())
+        Some(k)
+    }
+    fn selecionar_por_limite(&self,raiz:u64,base:crate::adam::pcrt::intervalo_causal::BaseTemporal,
+        corte:crate::adam::pcrt::intervalo_causal::TempoDependente,testemunha:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
+        o:&super::ustr_onda_trilhos::OndaDependenteCandidata)->Option<BTreeMap<u64,u128>>{
+        let k=self.quantidade_por_limite(raiz,base,corte,testemunha,o)?;
+        Some(self.ordenado.get(&raiz)?[..k].iter().map(|&(d,u)|(u,d)).collect())
     }
 }
 pub struct MotorCandidato<'a>{
@@ -2955,6 +2961,58 @@ impl<'a> MotorCandidato<'a>{
         let auditar_limite=std::env::var_os("V21_AUDITAR_INDICE_LIMITE").is_some();let usar_limite=std::env::var_os("V21_USAR_INDICE_LIMITE").is_some();
         let mut tempo_limite=std::time::Duration::ZERO;let mut limites_verificados=0usize;
         let(mut ns,mut nr,mut ts,mut tr)=(0usize,0usize,std::time::Duration::ZERO,std::time::Duration::ZERO);
+        // S612: depois de um corte de cotas confirmado, reaproveitar
+        // os registros históricos SEM estreitar seus limites. Validar
+        // todos registros antigos e sua cobertura exata por cardinalidade
+        // da faixa ordenada; materializar apenas o novo sufixo.
+        let reuso=self.brotos_em_curso.cotas().filter(|_|std::env::var_os("V21_S612_REUSAR_VISITAS").is_some()&&!auditar_indice&&!auditar_limite);
+        if let Some(c)=reuso{
+            let inicio=std::time::Instant::now();
+            if o.ordem_tempos(c.corte,corte).ok()?!=OrdemProvada::Antes{return None;}
+            let mut bases=BTreeMap::new();let mut n0=0usize;let mut n1=0usize;
+            for (&s,&(base,r)) in &entradas{
+                let k0=plano.quantidade_por_limite(r,base,c.corte,None,o)?;
+                let k1=plano.quantidade_por_limite(r,base,corte,testemunha,o)?;
+                if k1<k0{return None;}
+                n0=n0.checked_add(k0)?;n1=n1.checked_add(k1)?;
+                let b=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?;
+                bases.insert(s,(base,r,b,k0,k1));
+            }
+            vistos=o.copiar_visitas_confirmadas();
+            if vistos.len()!=n0{return None;}
+            registros=self.registros_intervalares_estacao.clone();
+            let mut n=0usize;
+            for (&u,rs) in &registros{
+                let mut ultimo=None;
+                for x in rs{
+                    if ultimo.is_some_and(|s|s>=x.sinal){return None;}ultimo=Some(x.sinal);
+                    let &(base,r,b,_,_)=bases.get(&x.sinal)?;
+                    let d=*plano.mapas.get(&r)?.get(&u)?;
+                    let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                    let dados=self.sinais.dados(x.sinal)?;
+                    if x.ustr!=u||x.tempo!=t||vistos.get(&(x.sinal,u))!=Some(&t)||
+                        (x.marca.id,x.marca.fonte,x.marca.magnitude)!=(dados.id,dados.fonte,dados.magnitude)||
+                        x.marca.chegou!=b.somar(t.atraso).ok()?||o.ordem_tempos(t,c.corte).ok()?!=OrdemProvada::Antes{return None;}
+                    n+=1;
+                }
+            }
+            if n!=n0{return None;}
+            let mut mudaram=std::collections::BTreeSet::new();
+            for (&s,&(base,r,b,k0,k1)) in &bases{
+                let dados=self.sinais.dados(s)?;
+                for &(d,u) in &plano.ordenado.get(&r)?[k0..k1]{
+                    let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                    let chegou=b.somar(tempo.atraso).ok()?;
+                    if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
+                    let centro=p.material().snapshot().centro(u)?;
+                    let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                    registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});mudaram.insert(u);
+                }
+            }
+            for u in mudaram{registros.get_mut(&u)?.sort_unstable_by_key(|m|m.sinal);}
+            if vistos.len()!=n1{return None;}
+            println!("S612 reuso de {n0} visitas, novas={}, duração {:?}",n1-n0,inicio.elapsed());
+        }else{
         for (&s,&(base,r)) in &entradas{
             if !matches!(s,Sinal::Ida(_)){return None;}
             let dados=self.sinais.dados(s)?;
@@ -2998,6 +3056,7 @@ impl<'a> MotorCandidato<'a>{
                 let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
                 registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
             }
+        }
         }
         if auditar_indice{println!("S557 igualdade de todas primeiras visitas: referência {nr} consultas/{tr:?}, índice {ns}/{ts:?}; relógios e identidades iguais");}
         if auditar_limite{println!("S570 seleção e limites idênticos: {limites_verificados} visitas, ref {tr:?}, índice {ts:?}, busca por diferença {tempo_limite:?}");}
@@ -6703,6 +6762,39 @@ mod tests{
             trace.push((e,c,m.emissoes_ustr_ativas_sem_candidato.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
         }
         println!("S607 {modo}: efeitos={}, trace={trace:?}",trace.len());
+        assert!(trace.len()>1);assert_eq!(m.uints.quantidade(),0);
+        let x=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();
+        std::fs::write(dir.join(format!("{modo}.trace")),format!("{trace:?}")).unwrap();
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s612_reusar_visitas(){
+        if std::env::var_os("V21_S612_COMPARAR").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S612_COMPARAR").unwrap();
+        let mut trace=vec![];
+        for _ in 0..12{
+            let e=continuar_s556_um_efeito(&mut m);
+            let Some(e)=e else{println!("S612 guarda seguinte, preservar estado");break;};
+            assert!(e<=1);let c=m.brotos_em_curso.cotas().unwrap().clone();
+            trace.push((e,c,m.emissoes_ustr_ativas_sem_candidato.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
+        }
+        println!("S612 {modo}: efeitos={}, trace={trace:?}",trace.len());
         assert!(trace.len()>1);assert_eq!(m.uints.quantidade(),0);
         let x=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
         std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();

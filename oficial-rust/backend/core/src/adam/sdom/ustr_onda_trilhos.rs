@@ -812,6 +812,7 @@ impl OndaDependenteCandidata{
     }
     pub(super) fn visita_confirmada(&self,sinal:Sinal,ustr:u64)->bool{self.vistos.contains_key(&(sinal,ustr))}
     pub(super) fn tempo_visita_confirmada(&self,sinal:Sinal,ustr:u64)->Option<TempoDependente>{self.vistos.get(&(sinal,ustr)).copied()}
+    pub(super) fn copiar_visitas_confirmadas(&self)->BTreeMap<(Sinal,u64),TempoDependente>{self.vistos.clone()}
     pub(super) fn chaves_visitas_confirmadas(&self)->impl ExactSizeIterator<Item=(Sinal,u64)>+'_ {self.vistos.keys().copied()}
     /// S365: o Motor já provou que cada soma do componente
     /// é constitutivamente inelegível neste prefixo.
