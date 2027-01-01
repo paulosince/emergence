@@ -1823,6 +1823,35 @@ impl BrotosEmCurso{
         for &(id,k) in prefixos{self.estados.get_mut(&id).expect("prefixo previamente validado").1=k;}
         Ok(())
     }
+    /// S568: última camada é uma fronteira própria. Um lote
+    /// simultâneo contém TODAS as próximas camadas no mesmo
+    /// quantum. Não atravessar camadas anteriores ainda pendentes
+    /// nem escolher ordem entre dois brotos sobrepostos no tempo.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn propor_lote_ultima_camada<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Vec<(u64,u128)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut out=vec![];let mut fim=false;
+        for (id,r,k) in self.iter(){
+            if a.ordem(r.camada(k)?,t).ok()?!=OrdemProvada::Antes{return None;}
+            let prox=k.checked_add(1)?;let tempo=r.camada(prox)?;
+            match a.ordem(tempo,t).ok()?{
+                OrdemProvada::Depois=>out.push((id,k)),
+                OrdemProvada::MesmoQuantum=>{
+                    out.push((id,prox));
+                    if prox.checked_add(1)?==r.quantidade_camadas(){fim=true;}
+                }
+                _=>return None,
+            }
+        }
+        fim.then_some(out)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn publicar_lote_ultima_camada<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,prova:impl FnOnce(&Self,&[(u64,u128)])->bool)->Option<Vec<(u64,u128)>>{
+        let ps=self.propor_lote_ultima_camada(a,t)?;if !prova(self,&ps){return None;}
+        self.publicar_prefixos_conjuntos(&ps).ok()?;Some(ps)
+    }
     /// Consulta a união da matéria nos brotos efetivos; cada
     /// ponto pode pertencer no máximo a uma envolvente admitida.
     /// A geometria futura não é matéria, mesmo se conhecida.
@@ -2206,6 +2235,32 @@ impl BrotosDesprendidos{
         }
         if !l.fim()||r.checkpoint(max)?.as_slice()!=raw{return None;}Some(r)
     }
+}
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s568_ultima_camada_lote_conjunto(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,IntervaloInstante,TempoDependente};
+    let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let mut a=AgendaDependente::<u64>::nova();let base=BaseTemporal(0);let outra=BaseTemporal(1);
+    a.base(base,IntervaloInstante::novo(t(1),t(100)).unwrap()).unwrap();
+    a.base(outra,IntervaloInstante::novo(t(1),t(100)).unwrap()).unwrap();
+    let novo=|id,x:i64,base|{
+        let o=Voxel::novo(x,0,0);let f=BrotoRetiradaSuperficial::nova(o,8,Voxel::novo(x+10,0,0),1,Voxel::novo(x+9,0,0),Voxel::novo(x+8,0,0),Voxel::novo(x-7,0,0),0).unwrap();
+        RegistroBrotamentoMaterial::novo(id,id,BrotoDependenteCandidato::novo(f,TempoDependente{base,atraso:dt(0)}).unwrap())
+    };
+    let mut r=BrotosEmCurso::novo();let b=novo(0,0,base);let n=b.quantidade_camadas();let fim=b.fim_formacao().unwrap();assert!(n>=2);
+    r.admitir(b).ok().unwrap();r.admitir(novo(1,13_000_000,base)).ok().unwrap();
+    // A guarda não pode saltar as camadas anteriores.
+    if n>2{assert!(r.propor_lote_ultima_camada(&a,fim).is_none());}
+    r.publicar_prefixos_conjuntos(&[(0,n-2),(1,n-2)]).unwrap();
+    let ps=r.propor_lote_ultima_camada(&a,fim).unwrap();assert_eq!(ps,vec![(0,n-1),(1,n-1)]);
+    let before=r.checkpoint(1<<20).unwrap();
+    assert!(r.publicar_lote_ultima_camada(&a,fim,|_,_|false).is_none());assert_eq!(r.checkpoint(1<<20).unwrap(),before);
+    assert_eq!(r.publicar_lote_ultima_camada(&a,fim,|_,x|x==ps.as_slice()),Some(ps));
+    assert!(r.publicar_lote_ultima_camada(&a,fim,|_,_|true).is_none());
+    let mut indef=BrotosEmCurso::novo();indef.admitir(novo(0,0,base)).ok().unwrap();indef.admitir(novo(1,13_000_000,outra)).ok().unwrap();indef.publicar_prefixos_conjuntos(&[(0,n-2),(1,n-2)]).unwrap();
+    assert!(indef.propor_lote_ultima_camada(&a,fim).is_none());
+    println!("S568 última camada simultânea: guardas de prefixo, ordem dependente, ausência de publicação parcial e replay");
 }
 #[cfg(all(test,feature="certificacao-numerica"))]
 #[test]
