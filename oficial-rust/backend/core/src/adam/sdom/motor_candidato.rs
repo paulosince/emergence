@@ -6616,6 +6616,50 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s608_consultar_cotas(){
+        if std::env::var_os("V21_S608_CONSULTAR").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("incremental.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        use super::super::ustr_volume_uint::ConsultaBrotamentoMaterial;
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let x=m.brotos_em_curso.cotas().unwrap();let o=m.onda_intervalar.as_ref().unwrap();let malha=m.ustrs.malha_regional().unwrap();
+        let mut ambiguos=0;let mut certos=0;
+        for &(id,l,h) in &x.cotas{
+            let b=m.brotos_em_curso.get(id).unwrap();
+            let raiz=b.raiz();let centro=b.centro();
+            let consulta=m.brotos_em_curso.consultar(o.relogios_para_prova(),x.corte,raiz,malha.material_local(raiz).unwrap());
+            assert!(matches!(consulta,Some(ConsultaBrotamentoMaterial::Definida{broto:Some(j),..}) if j==id));certos+=1;
+            for k in l+1..=h{
+                if o.ordem_tempos(b.camada(k).unwrap(),x.corte).unwrap()!=OrdemProvada::Indeterminada{continue;}
+                let mut falta=u64::try_from(k).unwrap();let mut d=[0i64;3];
+                let qa=[raiz.x,raiz.y,raiz.z];let ca=[centro.x,centro.y,centro.z];
+                for i in 0..3{let n=falta.min(qa[i].abs_diff(ca[i]));d[i]=i64::try_from(n).unwrap()*(ca[i]-qa[i]).signum();falta-=n;}
+                assert_eq!(falta,0);let p=raiz.deslocar(d[0],d[1],d[2]).unwrap();
+                assert_eq!(crate::medidas::DistanciaEntreVoxels::medir(raiz,p).unwrap().ortogonal_pm(),k);
+                let q=m.brotos_em_curso.consultar(o.relogios_para_prova(),x.corte,p,malha.material_local(p).unwrap());
+                assert!(matches!(q,Some(ConsultaBrotamentoMaterial::Refinar)),"S608 consulta ambígua não pode escolher matéria: {q:?}");
+                ambiguos+=1;
+            }
+        }
+        assert_eq!(certos,6);assert!(ambiguos>0);assert_eq!(m.uints.quantidade(),0);
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        println!("S608 PASS {certos} voxels certos, {ambiguos} voxels fisicamente ambíguos exigem refino; nenhum estado alterado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s598_refino_base_seis(){
         if std::env::var_os("V21_S598_REFINO_BASE").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
