@@ -2229,6 +2229,29 @@ impl<'a> MotorCandidato<'a>{
         for (&k,&v) in &g.decisoes{if decisoes.get(&k)!=Some(&v){println!("S528 decisão histórica divergente {k:?}");return None;}}
         let n=vistos.len();let anteriores=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
         println!("S528 auditou {n} primeiras visitas, anteriores {anteriores}, positivos={positivos}, novos positivos={}; amostra={:?}",novos.len(),novos.iter().take(8).collect::<Vec<_>>());
+        if std::env::var_os("V21_PRIMEIRO_NOVO_TERMINAL").is_some()&&!novos.is_empty(){
+            let mut candidatos=vec![];for &(u,s,t) in &novos{
+                for pr in p.pontas(u).ok()?{let tempo=t.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                    candidatos.push((s,pr,tempo,o.limites(tempo).ok()?));
+                }
+            }
+            // Encontrar um limite superior mínimo, como testemunha
+            // de candidato, não escolher por limite inferior.
+            let q=candidatos.iter().min_by_key(|x|x.3.maximo)?;
+            let mut mesmos=vec![];let mut refinar=std::collections::BTreeSet::new();
+            let mut anterior=0usize;
+            for x in &candidatos{
+                match o.ordem_tempos(x.2,q.2).ok()?{
+                    OrdemProvada::MesmoQuantum=>mesmos.push(*x),
+                    OrdemProvada::Depois=>{},
+                    OrdemProvada::Antes=>anterior+=1,
+                    OrdemProvada::Indeterminada=>{refinar.insert(x.2.base);refinar.insert(q.2.base);}
+                }
+            }
+            if anterior==0&&refinar.is_empty(){
+                println!("S530 primeira fronteira de novos pedidos autorizados comprovada: {:?}; simultâneos={}, de {} pedidos; não é emissão",q,mesmos.len(),candidatos.len());
+            }else{println!("S530 primeira fronteira ainda não decidível: anteriores={anterior}, bases={refinar:?}, candidato={q:?}; nenhuma emissão");}
+        }
         if publicar&&novos.is_empty(){
             use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
             let mut consumidos=BTreeMap::new();
