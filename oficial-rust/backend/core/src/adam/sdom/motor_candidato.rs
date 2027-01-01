@@ -6569,7 +6569,26 @@ mod tests{
                                                                                     let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("sessão real três brotos");
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
                                                                                     std::fs::write(&p,&d).unwrap();
-                                                                                    let z=std::process::Command::new("gzip").args(["-n","-c"]).arg(&p).output();std::fs::remove_file(&p).unwrap();
+                                                                                    let z=std::process::Command::new("gzip").args(["-n","-c"]).arg(&p).output();
+                                                                                    if std::env::var_os("V21_COMPARAR_COMPRESSAO_PRIVADA").is_some(){
+                                                                                        let cases:[(&str,&[&str],&[&str]);4]=[
+                                                                                            ("gzip",&["-n","-c"],&["-d","-c"]),
+                                                                                            ("zstd",&["-q","-3","-c"],&["-q","-d","-c"]),
+                                                                                            ("zstd",&["-q","-9","-c"],&["-q","-d","-c"]),
+                                                                                            ("xz",&["-3","-T2","-c"],&["-d","-c"])
+                                                                                        ];
+                                                                                        for (nome,enc,dec) in cases{
+                                                                                            let inicio=std::time::Instant::now();
+                                                                                            let ar=match std::process::Command::new(nome).args(enc).arg(&p).output(){
+                                                                                                Ok(a)=>a,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{println!("S536 compressor indisponível: {nome}");continue;},Err(e)=>panic!("compressor: {e:?}"),
+                                                                                            };assert!(ar.status.success());
+                                                                                            let dt=inicio.elapsed();let cp=p.with_extension("compressao-teste");std::fs::write(&cp,&ar.stdout).unwrap();
+                                                                                            let inicio=std::time::Instant::now();let dr=std::process::Command::new(nome).args(dec).arg(&cp).output();std::fs::remove_file(&cp).unwrap();
+                                                                                            let dr=dr.unwrap();assert!(dr.status.success());assert_eq!(dr.stdout.len(),d.len());assert!(dr.stdout==d);
+                                                                                            println!("S536 {nome} {enc:?}: {} bytes, codificação {:?}, decodificação {:?}, bytes integrais idênticos",ar.stdout.len(),dt,inicio.elapsed());
+                                                                                        }
+                                                                                    }
+                                                                                    std::fs::remove_file(&p).unwrap();
                                                                                     let z=z.unwrap();assert!(z.status.success());
                                                                                     println!("S525 sessão completa posterior: {} bytes, gzip {} bytes; nenhuma publicação bruta",d.len(),z.stdout.len());
                                                                                 }
