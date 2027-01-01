@@ -1,6 +1,9 @@
 name: V21 S625 retomar delta auditado e avançar lotes físicos
 on:
   workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s625-delta-continuar.yml']
 permissions:
   contents: read
 env:
