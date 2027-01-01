@@ -2700,11 +2700,28 @@ impl<'a> MotorCandidato<'a>{
         for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
         for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
         if entradas!=plano.entradas{return None;}
+        let admitir_fim=std::env::var_os("V21_ADMITIR_FIM_FORMACAO").is_some();
+        let mut primeiro_fim=None;
+        if admitir_fim{
+            for (_,r,_) in self.brotos_em_curso.iter(){
+                let t=r.fim_formacao()?;
+                if let Some(ant)=primeiro_fim{match o.ordem_tempos(t,ant).ok()?{
+                    OrdemProvada::Antes=>primeiro_fim=Some(t),OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>return None
+                }}else{primeiro_fim=Some(t);}
+            }
+        }
         let mut corte=None;
-        let fisico=|t:TempoDependente|->Option<bool>{
+        let fisico_base=|t:TempoDependente|->Option<bool>{
             let li=o.limites(t).ok()?;
-            if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo){return Some(false);}
-            for (_,r,_) in self.brotos_em_curso.iter(){if o.ordem_tempos(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return Some(false);}}
+            Some(li.maximo<plano.horizonte&&!self.agenda.proximo().is_some_and(|x|x<=li.maximo)&&!reg.proxima_fronteira().is_some_and(|x|x<=li.maximo))
+        };
+        let fisico=|t:TempoDependente|->Option<bool>{
+            if !fisico_base(t)?{return Some(false);}
+            for (_,r,_) in self.brotos_em_curso.iter(){
+                match o.ordem_tempos(t,r.fim_formacao()?).ok()?{
+                    OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum if admitir_fim=>{},_=>return Some(false)
+                }
+            }
             Some(true)
         };
         for (_,r,k) in self.brotos_em_curso.iter(){
@@ -2715,6 +2732,14 @@ impl<'a> MotorCandidato<'a>{
             else{corte=Some(t);}
         }
         let mut corte=corte?;
+        if let Some(f)=primeiro_fim{
+            // Só o limite de cálculo ultrapassa uma unidade de
+            // tempo. A fronteira física permanece no fim exato.
+            if o.ordem_tempos(corte,f).ok()?==OrdemProvada::MesmoQuantum{
+                let c=f.somar(crate::Duracao::de_femtossegundos(1)).ok()?;
+                if fisico_base(c)?{corte=c;}
+            }
+        }
         // S538: uma fronteira já conhecida é testemunha de um
         // limite de busca, nunca escolha de instante. Não precisamos
         // materializar toda a coorte prospectiva: cada visita que
@@ -2842,6 +2867,9 @@ impl<'a> MotorCandidato<'a>{
         for (k,x) in &self.janelas_resposta_gate{
             if !self.janelas_vencidas_sem_resposta.contains_key(k){fronteiras.push((2,x.fim_resposta,o.limites(x.fim_resposta).ok()?));}
         }
+        if let Some(f)=primeiro_fim{
+            if o.ordem_tempos(f,corte).ok()?==OrdemProvada::Antes{fronteiras.push((3,f,o.limites(f).ok()?));}
+        }
         let &(tipo,ct,lc)=fronteiras.iter().min_by_key(|x|x.2.maximo)?;
         for &(k,t,_) in &fronteiras{match o.ordem_tempos(t,ct).ok()?{
             OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum if k==tipo=>{},_=>{println!("S533 fronteira concorrente ainda não decidida {tipo} {ct:?} {k} {t:?}");return None;}
@@ -2859,6 +2887,7 @@ impl<'a> MotorCandidato<'a>{
                 !self.emissoes_ustr_ativas_sem_candidato.is_empty()||
                 fronteiras.iter().filter(|x|x.0==2&&o.ordem_tempos(x.1,ct).ok()==Some(OrdemProvada::MesmoQuantum)).count()!=1{return None;}
         }
+        if tipo==3&&!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
         // S539: o limite superior conservador do último lote
         // não é seu instante físico. Sobreposição dos intervalos
         // não impede avanço se a ordem DEPENDENTE estiver provada.
@@ -2988,6 +3017,41 @@ impl<'a> MotorCandidato<'a>{
             println!("S533 prefixo conjunto: tipo={tipo}, visitas={total}, novas janelas={nov_j}, inibidos={inibidos}, preservados={preservados}, camadas={ps:?}, empate={empate}; nenhum novo efeito executado");
             }else{println!("S544 prefixo incremental efetivo: tipo={tipo}, visitas={total}, novas janelas={nov_j}, camadas={ps:?}, empate={empate}; contagem agregada de abreviações será auditada pela referência");}
             Some((tipo,ct))
+    }
+
+    /// S569: consumidor da última camada, NÃO desprendimento.
+    /// Só depois de prefixo anterior efetivo, todas chegadas
+    /// e janelas anteriores resolvidas e guarda material local.
+    /// A próxima semente ainda está ligada à mãe até o passo
+    /// de saída ser certificado por outro consumidor.
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_ultima_camada_formacao(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<usize>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.terminais_pendentes.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;let plano=self.plano_coorte_estatica.as_ref()?;
+        if self.instante()!=plano.instante||!reg.pendentes().is_empty()||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?||
+           self.ultimo_lote_intervalar.is_empty(){return None;}
+        for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(j.fim_resposta,t).ok()?!=OrdemProvada::Depois{return None;}}
+        let ps=self.brotos_em_curso.propor_lote_ultima_camada(o.relogios_para_prova(),t)?;
+        let mut lote=vec![];let mut maximo=o.limites(t).ok()?.maximo;let mut fins=0usize;
+        for &(id,k) in &ps{
+            let r=self.brotos_em_curso.get(id)?;let atual=self.brotos_em_curso.camada(id)?;
+            if k>atual{let x=r.camada(k)?;
+                if o.ordem_tempos(x,t).ok()?!=OrdemProvada::MesmoQuantum{return None;}
+                maximo=maximo.max(o.limites(x).ok()?.maximo);if !lote.contains(&x){lote.push(x);}
+                if k.checked_add(1)?==r.quantidade_camadas(){fins+=1;}
+            }
+        }
+        if fins==0||self.ultimo_intervalar.is_none_or(|x|x>maximo)||maximo>=plano.horizonte||
+           self.agenda.proximo().is_some_and(|x|x<=maximo)||reg.proxima_fronteira().is_some_and(|x|x<=maximo){return None;}
+        for (_,r,k) in self.brotos_em_curso.iter(){if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,maximo).ok()?{return None;}}
+        self.brotos_em_curso.publicar_lote_ultima_camada(o.relogios_para_prova(),t,|_,v|v==ps.as_slice())?;
+        self.ultimo_intervalar=Some(maximo);self.ultimo_lote_intervalar=lote;
+        println!("S569 última camada efetiva: {fins} formações completas, ainda sem desprendimento; prefixos={ps:?}");
+        Some(fins)
     }
 
     /// S417: leitura de volume da primeira ausência comprovada
@@ -6852,6 +6916,13 @@ mod tests{
                                                                             assert!(motor.brotos_em_curso.iter().all(|(_,r,_)|o.limites(r.fim_formacao().unwrap()).unwrap().maximo<t));
                                                                             println!("S566 catálogo suficiente para fim dos brotos: total={total}, novas={novas}; nenhuma camada, marca ou efeito publicado");
                                                                         }
+                                                                        if std::env::var_os("V21_TESTAR_GUARDA_FIM_FORMACAO").is_some(){
+                                                                            let t=motor.brotos_em_curso.iter().next().unwrap().1.fim_formacao().unwrap();
+                                                                            let antes=(motor.ultimo_intervalar,motor.brotos_em_curso.checkpoint(1<<20).unwrap());
+                                                                            assert!(motor.publicar_ultima_camada_formacao(t).is_none());
+                                                                            assert_eq!(antes,(motor.ultimo_intervalar,motor.brotos_em_curso.checkpoint(1<<20).unwrap()));
+                                                                            println!("S569 guarda da última camada recusou salto de formação real e preservou estado");
+                                                                        }
                                                                         if std::env::var_os("V21_SONDA_EXTENDER_COORTE").is_some(){
                                                                             let antes=(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
                                                                             for ate in [35_000_000_000_000_000u128,60_000_000_000_000_000,120_000_000_000_000_000]{
@@ -7073,6 +7144,8 @@ mod tests{
                                                                                                                 continue;
                                                                                                             }
                                                                                                             break;
+                                                                                                        }else if tipo==3&&std::env::var_os("V21_ADMITIR_FIM_FORMACAO").is_some(){
+                                                                                                            if motor.publicar_ultima_camada_formacao(corte).is_none(){println!("S569 última camada exige crivo, preservar");}break;
                                                                                                         }else{println!("S535 outra fronteira exige consumidor");break;}
                                                                                                         executadas+=1;
                                                                                                         assert!(motor.ultimo_intervalar>antes);
