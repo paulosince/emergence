@@ -1,4 +1,4 @@
-name: V21 S634 resolver janela com cotas exatas
+name: V21 S634b resolver janela com cotas exatas
 on:
   workflow_dispatch:
   push:
