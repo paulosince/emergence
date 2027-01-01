@@ -6628,7 +6628,8 @@ mod tests{
                                                                                                 }
                                                                                                 if std::env::var_os("V21_CONTINUAR_FRONTEIRAS_BROTOS").is_some(){
                                                                                                     let mut executadas=0usize;let mut novas_exp=0usize;let mut novos_term=0usize;
-                                                                                                    for _ in 0..12{
+                                                                                                    let limite=std::env::var("V21_CONTAGEM_FRONTEIRAS_CONTROLE").ok().and_then(|x|x.parse::<usize>().ok()).unwrap_or(12);
+                                                                                                    for _ in 0..limite{
                                                                                                         let antes=motor.ultimo_intervalar;
                                                                                                         let Some((tipo,corte))=motor.prefixo_proxima_fronteira_brotos()else{println!("S535 próximo prefixo ainda não decidido");break;};
                                                                                                         if tipo==1{
@@ -6647,7 +6648,7 @@ mod tests{
                                                                                                         assert_eq!(motor.uints.quantidade(),0);
                                                                                                         println!("S535 efeito real {executadas}: tipo={tipo}, ativos={}, camadas={:?}",motor.emissoes_ustr_ativas_sem_candidato.len(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
                                                                                                     }
-                                                                                                    println!("S535 controle de até 12 fronteiras adicionais: executadas={executadas}, terminais={novos_term}, expiradas={novas_exp}; nenhuma janela suprimida");
+                                                                                                    println!("S535 controle de até {limite} fronteiras adicionais: executadas={executadas}, terminais={novos_term}, expiradas={novas_exp}; nenhuma janela suprimida");
                                                                                                 }
 
                                                                                             }}
