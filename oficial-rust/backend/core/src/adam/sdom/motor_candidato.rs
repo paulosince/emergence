@@ -2575,7 +2575,33 @@ impl<'a> MotorCandidato<'a>{
             if let Some(x)=corte{match o.ordem_tempos(t,x).ok()?{OrdemProvada::Depois=>corte=Some(t),OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>{},_=>return None}}
             else{corte=Some(t);}
         }
-        let corte=corte?;let li=o.limites(corte).ok()?;
+        let mut corte=corte?;
+        // S538: uma fronteira já conhecida é testemunha de um
+        // limite de busca, nunca escolha de instante. Não precisamos
+        // materializar toda a coorte prospectiva: cada visita que
+        // ficar fora deverá ser provada posterior à testemunha.
+        let mut testemunha=None;
+        if std::env::var_os("V21_PREFIXO_LOCAL_CERTIFICADO").is_some(){
+            let mut ks=vec![];
+            for (&(u,s),&sim) in &g.decisoes{
+                if sim&&!self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){
+                    for (_,t) in o.pedidos_de_partida(s,u){ks.push((t,o.limites(t).ok()?.maximo));}
+                }
+            }
+            for e in &self.emissoes_ustr_ativas_sem_candidato{ks.push((e.fim_disponibilidade,o.limites(e.fim_disponibilidade).ok()?.maximo));}
+            for (k,x) in &self.janelas_resposta_gate{
+                if !self.janelas_vencidas_sem_resposta.contains_key(k){ks.push((x.fim_resposta,o.limites(x.fim_resposta).ok()?.maximo));}
+            }
+            if let Some(&(t,_))=ks.iter().min_by_key(|x|x.1){
+                // Margem de cálculo de 1ms, não prazo do universo.
+                let q=t.somar(crate::Duracao::de_femtossegundos(1_000_000_000_000)).ok()?;
+                if fisico(q)?&&o.ordem_tempos(q,corte).ok()?==OrdemProvada::Antes{
+                    println!("S538 horizonte local: testemunha={t:?}; novo limite de cálculo={q:?}, anterior={corte:?}");
+                    corte=q;testemunha=Some(t);
+                }
+            }
+        }
+        let li=o.limites(corte).ok()?;
         if self.ultimo_intervalar.is_none_or(|t|t>=li.minimo)||o.voltas_podem_preceder(corte).ok()?{return None;}
         for (_,r,k) in self.brotos_em_curso.iter(){
             if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
@@ -2587,7 +2613,14 @@ impl<'a> MotorCandidato<'a>{
             let dados=self.sinais.dados(s)?;
             for (&u,&d) in plano.mapas.get(&r)?{
                 let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{continue;}
+                if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{
+                    if let Some(t)=testemunha{
+                        if o.ordem_tempos(tempo,t).ok()?!=OrdemProvada::Depois{
+                            println!("S538 visita externa não provada posterior; preservar fronteira {u} {s:?}");return None;
+                        }
+                    }
+                    continue;
+                }
                 let chegou=o.limites(tempo).ok()?;
                 if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
                 let centro=p.material().snapshot().centro(u)?;
@@ -2655,6 +2688,10 @@ impl<'a> MotorCandidato<'a>{
             OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum if k==tipo=>{},_=>{println!("S533 fronteira concorrente ainda não decidida {tipo} {ct:?} {k} {t:?}");return None;}
         }}
         println!("S533 primeira fronteira comprovada: tipo={tipo}, tempo={ct:?}, limites={lc:?}; {} fronteiras, {} consumidos",fronteiras.len(),consumidos.len());
+        if let Some(t)=testemunha{
+            if !matches!(o.ordem_tempos(ct,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            println!("S538 fronteira preservada dentro do limite testemunhado: {ct:?}; visitas prospectivas={n}");
+        }
         if tipo==2{return None;} // retorno exige resolução constitutiva separada
         if self.ultimo_intervalar.is_none_or(|x|x>=lc.minimo)||o.voltas_podem_preceder(ct).ok()?||
             o.ordem_tempos(ct,corte).ok()?!=OrdemProvada::Antes||!fisico(ct)?{return None;}
