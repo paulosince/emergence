@@ -112,6 +112,48 @@ fn s590_perfil_axial_oraculo(){
     assert!(n>0);
     println!("S590 {n} provas de afastamento, nenhum conflito no oráculo pequeno");
 }
+/// S593: sondas inteiras perto do ponto mais próximo da lateral
+/// do frusto afunilado. Aritmética intervalar aqui orienta a busca,
+/// não classifica matéria. Somente os classificadores exatos
+/// esfera/frusto podem transformar uma sonda em testemunho.
+fn sondas_lateral_frusto(a:Voxel,c:Voxel,n:[i128;3])->Option<Vec<Voxel>>{
+    use crate::medidas::raiz_limites_escalada;
+    let s=256i128;let d=delta(a,c);
+    if d.iter().any(|x|x.abs()>AL+RU)||n.iter().any(|x|x.abs()>2*AL){return None;}
+    let nn=dot(n,n);if nn<=0{return None;}let h=dot(d,n);
+    let (nl,nu)=raiz_limites_escalada(u128::try_from(nn).ok()?,8)?;
+    let (bl,bh)=raiz_limites_escalada(u128::try_from(RS*RS-RB*RB).ok()?,8)?;
+    let rv=std::array::from_fn::<_,3,_>(|i|d[i]*s-(h*n[i]*s).div_euclid(nn));
+    let rr=dot(rv,rv);
+    if rr==0{return Some(vec![]);}
+    let (rl,rh)=raiz_limites_escalada(rr as u128,0)?;
+    let rt=i128::from(super::parametros::USTR_PROTUBERANCIA_PONTA_DIAM_PM/2)*s;
+    let rb=RB*s;let mut out=vec![];
+    for nl in [nl,nu]{
+        let nl=i128::try_from(nl).ok()?;if nl==0{return None;}
+        let z=h.checked_mul(s)?.checked_mul(s)?.div_euclid(nl);
+        for b in [bl,bh]{
+            let b=i128::try_from(b).ok()?;let e=nl/2;let dz=e-b;let dr=rt-rb;
+            if dz<=0{return None;}
+            for r in [rl,rh]{
+                let r=i128::try_from(r).ok()?;if r<=0{return None;}
+                let den=dz*dz+dr*dr;
+                let num=((z-b)*dz+(r-rb)*dr).clamp(0,den);
+                let zz=b+(num*dz).div_euclid(den);let rad=rb+(num*dr).div_euclid(den);
+                // A lateral arredondada pode cair de qualquer lado.
+                // Experimentar alguns pontos na direção interna e
+                // vizinhanças, sempre certificar material integral.
+                for interno in [0i128,s,2*s,4*s]{
+                    let zz=zz.clamp(b+interno.min(dz/2),e-interno.min(dz/2));
+                    let rad=(rad-interno).max(0);
+                    let q=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(zz*n[i]).div_euclid(nl)+(rad*rv[i]).div_euclid(r*s));
+                    out.extend(vizinhanca(q));
+                }
+            }
+        }
+    }
+    out.sort_unstable_by_key(|p|(p.x,p.y,p.z));out.dedup();Some(out)
+}
 fn colisao_forma_raio(f:&FormaUstr,c:Voxel,ru:i128)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
     let a=f.centro();let d=delta(a,c);
     if d.iter().any(|x|x.abs()>AL+ru)||dot(d,d)>(AL+ru)*(AL+ru){return Ok((None,false));}
@@ -147,6 +189,11 @@ fn colisao_forma_raio(f:&FormaUstr,c:Voxel,ru:i128)->Result<(Option<(ParteUstr,V
         let base=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(n[i]*h).div_euclid(2*nn));
         for v in vizinhanca(base){
             if ocupa(p,v)?{return Ok((Some((ParteUstr::Prolongamento(p.id),v)),false));}
+        }
+        if std::env::var_os("V21_S593_TESTEMUNHO_FRUSTO").is_some(){
+            if let Some(xs)=sondas_lateral_frusto(a,c,n){for v in xs{
+                if ocupa(p,v)?{return Ok((Some((ParteUstr::Prolongamento(p.id),v)),false));}
+            }}
         }
         radiais.push((p,base));inc=true;
     }
