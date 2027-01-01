@@ -2693,8 +2693,21 @@ impl<'a> MotorCandidato<'a>{
             println!("S538 fronteira preservada dentro do limite testemunhado: {ct:?}; visitas prospectivas={n}");
         }
         if tipo==2{return None;} // retorno exige resolução constitutiva separada
-        if self.ultimo_intervalar.is_none_or(|x|x>=lc.minimo)||o.voltas_podem_preceder(ct).ok()?||
+        // S539: o limite superior conservador do último lote
+        // não é seu instante físico. Sobreposição dos intervalos
+        // não impede avanço se a ordem DEPENDENTE estiver provada.
+        // Manter o watermark não decrescente e exigir a precedência
+        // de cada efeito real do último lote; não inventar instante.
+        let anterior=self.ultimo_intervalar?;
+        if anterior>lc.maximo||self.ultimo_lote_intervalar.is_empty()||
+            o.voltas_podem_preceder(ct).ok()?||
             o.ordem_tempos(ct,corte).ok()?!=OrdemProvada::Antes||!fisico(ct)?{return None;}
+        for &t in &self.ultimo_lote_intervalar{
+            if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{
+                println!("S539 precedência do último lote ainda não provada {t:?} → {ct:?}");return None;
+            }
+        }
+        if anterior>=lc.minimo{println!("S539 intervalos sobrepostos, precedência dependente provada: watermark={anterior:?}, novo={lc:?}, corte={ct:?}");}
         let primeiros=candidatos.iter().filter(|x|o.ordem_tempos(x.2,ct).ok()==Some(OrdemProvada::MesmoQuantum)).map(|x|(x.0,x.1,x.2)).collect::<Vec<_>>();
         // Não publicar prefixo se uma disponibilidade já teria vencido.
         for e in &self.emissoes_ustr_expiradas_sem_receptor{if o.ordem_tempos(e.fim_disponibilidade,ct).ok()?!=OrdemProvada::Antes{return None;}}
