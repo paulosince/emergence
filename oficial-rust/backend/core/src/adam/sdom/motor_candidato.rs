@@ -7386,6 +7386,10 @@ mod tests{
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
                                                                                     if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){s537_exportar_blocos_transitorios("depois",&d);}
                                                                                     std::fs::write(&p,&d).unwrap();
+                                                                                    if let Ok(destino)=std::env::var("V21_DIGEST_SECOES"){
+                                                                                        let script=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../checkpoint/digest_secoes.py");
+                                                                                        let out=std::process::Command::new("python3").arg(script).arg(&p).arg(destino).status().unwrap();assert!(out.success());
+                                                                                    }
                                                                                     if std::env::var_os("V21_HASH_CONTROLE").is_some(){
                                                                                         let z=std::process::Command::new("sha256sum").arg(&p).output().unwrap();assert!(z.status.success());
                                                                                         let t=std::str::from_utf8(&z.stdout).unwrap();println!("S544 SHA integral {}",t.split_whitespace().next().unwrap());
