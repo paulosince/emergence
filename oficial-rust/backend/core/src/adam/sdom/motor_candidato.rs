@@ -6036,6 +6036,89 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s622_continuar_em_trecho(){
+        if std::env::var_os("V21_CONTINUAR_TRECHO_S622").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        assert_eq!(m.brotos_em_curso.quantidade(),6);
+        let p=m.ustrs.plano_regional().unwrap();
+        for (_,b,_) in m.brotos_em_curso.iter(){let forma=p.forma(b.mae_id()).unwrap();for pr in p.pontas(b.mae_id()).unwrap(){let trilho=p.trilho(pr).unwrap();assert!(b.provar_trilho_preservado(&forma,pr.prolongamento,trilho.terminal,300000).unwrap().0);}}
+        println!("S622 84 trilhos maternos preservados");
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,BaseTemporal};
+        let a=TempoDependente{base:BaseTemporal(11),atraso:crate::Duracao::de_femtossegundos(22820687010698407)};
+        let b=TempoDependente{base:BaseTemporal(5),atraso:crate::Duracao::de_femtossegundos(22820886418341022)};
+        m.executar_lote_misto_independente(a,b,true).expect("S622 lote misto certificado");
+        std::fs::write(dir.join("verificar_ancora.bin"),m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap()).unwrap();
+        println!("S622 lote misto da âncora restaurado");
+        if std::env::var_os("V21_VERIFICAR_ANCORA_S622").is_some(){return;}
+        let mut cont=[0usize;3];let limite=48usize;
+        for _ in 0..limite{
+            let Some(e)=continuar_s556_um_efeito(&mut m)else{println!("S622 guarda posterior pendente, conservar estado");break;};
+            assert!(e<2);cont[e as usize]+=1;
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        println!("S622 trecho efetivo: efeitos={cont:?}, visitas={}, brotos={:?}, ativos={}, demandas={}",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.iter().map(|(id,_,k)|(id,k+1)).collect::<Vec<_>>(),m.emissoes_ustr_ativas_sem_candidato.len(),m.demandas_nascimento_pendentes.len());
+        // Nova identidade experimental, não rebatizar o estado
+        // como se a versão anterior tivesse executado este trecho.
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("GITHUB_SHA"),
+            cfg:s571_hex("V21_NOVA_CFG"),estimulo:id.estimulo,trecho:0,anterior:[0;32],
+        };
+        let max=1024usize<<20;
+        let raw=m.checkpoint_sessao(&tr,novo,max,10_000_000).expect("S622 legado diagnóstico, limite bruto operacional");
+        let c=m.checkpoint_sessao_codec(&tr,novo,max,10_000_000,12).expect("S622 trecho compacto");
+        std::fs::write(dir.join("nova.bin"),&c).unwrap();std::fs::write(dir.join("nova_legado.bin"),&raw).unwrap();
+        println!("S622 estado salvo localmente: legado {} bytes, compacto {} bytes; novo teste deriva de âncora S610",raw.len(),c.len());
+        let e=continuar_s556_um_efeito(&mut m);let x=m.checkpoint_sessao(&tr,novo,max,10_000_000).unwrap();
+        std::fs::write(dir.join("continuo.bin"),&x).unwrap();
+        println!("S622 referência após fronteira seguinte={e:?}, nenhuma publicação bruta");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s622_retomar_trecho(){
+        if std::env::var_os("V21_RESTAURAR_TRECHO_PRIVADO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let id=identidade_s512();let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("nova.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,100000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        if let Ok(legado)=std::fs::read(dir.join("nova_legado.bin")){
+            assert_eq!(legado,m.checkpoint_sessao(&tr,id,1024usize<<20,10_000_000).unwrap());
+        }
+        assert_eq!(m.brotos_em_curso.quantidade(),6);
+        let p=m.ustrs.plano_regional().unwrap();
+        for (_,b,_) in m.brotos_em_curso.iter(){let forma=p.forma(b.mae_id()).unwrap();for pr in p.pontas(b.mae_id()).unwrap(){let trilho=p.trilho(pr).unwrap();assert!(b.provar_trilho_preservado(&forma,pr.prolongamento,trilho.terminal,300000).unwrap().0);}}
+        println!("S622 84 trilhos maternos preservados");
+        let e=continuar_s556_um_efeito(&mut m);
+        let x=m.checkpoint_sessao(&tr,id,1024usize<<20,10_000_000).unwrap();
+        std::fs::write(dir.join("retomado_novo.bin"),&x).unwrap();
+        println!("S622 trecho compacto retomado: efeito seguinte={e:?}, formações={}",m.brotos_em_curso.quantidade());
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s578_continuar_em_trecho(){
         if std::env::var_os("V21_CONTINUAR_TRECHO_S578").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
