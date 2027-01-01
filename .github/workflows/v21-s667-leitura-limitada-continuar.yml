@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'psycopg[binary]==3.2.9'
-      - name: Restaurar UMA vez, somente após conferir limite de 20 MiB
+      - name: Restaurar UMA vez, preflight confirmado e chamada corrigida
         env:
           EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DATABASE_URL }}
         run: |

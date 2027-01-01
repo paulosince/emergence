@@ -30,5 +30,5 @@ def main():
             total+=size
     if total>MAX:raise ValueError("limite binário")
     print(f"S667 preflight somente metadados: {total} bytes de payload, teto {MAX}")
-    d.restore(meta= dado,out=out,base_cache=base)
+    d.restore(meta=meta,out=out,base_cache=base)
 if __name__=="__main__":main()
