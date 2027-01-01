@@ -1,0 +1,158 @@
+name: V21 S674 recuperar estado auditado e guardar âncora privada
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s674-reancorar-supabase.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      V21_SESSAO_RODADA_UUID: '00000000-0000-0000-0000-000c5dfda426'
+      V21_SESSAO_VERSAO_ANTIGA: '446d9673e53547672283666e18f3e8ef9c269031'
+      V21_SESSAO_CFG: '04d41eece7636521c9319c6d89c0aa0b08d69cad392075d637f5bcdd8cfa2326'
+      V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      V21_COMP_RODADA: '00000000000000000000000c5d73a220'
+      V21_COMP_VERSAO: '4474cb549b0178b34ee21bc7543a35cf6d0fb4c5'
+      V21_COMP_CFG: '1987fcc27f5f9ab61bf83290fb3219a40437c1e7b4e5edbddef811e367281967'
+      SHA_BRUTO: '40827334b75692cfa3e96260369316c3ce66b2ef1d41197b81ff50c125111a60'
+      SHA_CONTINUO: 'b5c0f821dd60235674736f2dabdd29362f6b8b32b65edcd1a5ec66c2ea6ef377'
+      SHA_COMPARADOR: '86c2190d450b5e0d7a3c31a39bdb73bf93d94965d149e4bdf4a17d79ee63441c'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Confirmar acesso e capacidade antes de reconstrução demorada
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os,psycopg
+          try:
+              pwd=os.environ['EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD']
+              cfg=psycopg.conninfo.conninfo_to_dict(os.environ['EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL'])
+              assert pwd and cfg.get('host','').endswith('.pooler.supabase.com') and cfg.get('user','').startswith('checkpoint_runner.') and cfg.get('dbname')=='postgres' and str(cfg.get('port'))=='5432'
+              with psycopg.connect(host=cfg['host'],port=5432,user=cfg['user'],dbname='postgres',password=pwd,sslmode='require',connect_timeout=15) as c:
+                  c.read_only=True
+                  with c.cursor() as q:
+                      q.execute("SELECT current_user,pg_get_functiondef('emergence_checkpoint.guardar_manifesto()'::regprocedure),(SELECT coalesce(sum(bytes_comprimidos),0) FROM emergence_checkpoint.manifesto)")
+                      u,g,ocupado=q.fetchone()
+                      assert u=='checkpoint_runner' and '>268435456' in ''.join(g.split()) and '>536870912' not in ''.join(g.split())
+                      assert ocupado<=128*1024*1024
+                      print("S674 preflight: capacidade conservadora disponível, somente metadados")
+          except Exception as exc:
+              raise SystemExit('S674 preflight recusado: '+type(exc).__name__) from None
+          PY
+      - name: Reconstruir âncoras históricas verificando todos os SHA sem Neon
+        run: |
+          set -o pipefail
+          cp oficial-rust/checkpoint/replay_s665_candidato.sh "$RUNNER_TEMP/replay_s665_candidato.sh"
+          bash "$RUNNER_TEMP/replay_s665_candidato.sh"
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s656-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          cp "$RUNNER_TEMP/s656-replay/636/nova636.bin" "$V21_CHECKPOINT_DIR/nova636.bin"
+          printf '%s  %s\n' "$SHA_BRUTO" "$V21_CHECKPOINT_DIR/nova636.bin" | sha256sum -c -
+          rm -rf "$RUNNER_TEMP/s656-replay"
+      - name: Verificar malha de referência
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s656-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+      - name: Inventariar fronteiras físicas sem mudar estado
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s656-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1
+          V21_S639_MODO=preparar V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s639_proximo_trecho_amplo -- --nocapture
+          printf '%s  %s\n' 3823e09ddac62a206669bc456ed6306104031c49bddc6cf4945da85104d23f46 "$V21_CHECKPOINT_DIR/s639-comparador.bin" | sha256sum -c -
+          V21_S641_MODO=incremental V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s641_avancar_por_trechos -- --nocapture
+          printf '%s  %s\n' 4f0ced59f40300aedc8c8a75f198bcb9079e482338619225e7487d7d412db1cf "$V21_CHECKPOINT_DIR/s641-incremental.bin" | sha256sum -c -
+          V21_S643_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s643_codec_onda_real -- --nocapture
+          V21_S643_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s643_codec_onda_real -- --nocapture
+          printf '%s  %s\n' 30c5a2e98921988ab537a5e408256d0b0835a1fec54ce4f218b5394605a88e0d "$V21_CHECKPOINT_DIR/s643-compacto.bin" | sha256sum -c -
+          V21_S645_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s645_indice_real_continuar -- --nocapture
+          V21_S645_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s645_indice_real_continuar -- --nocapture
+          printf '%s  %s\n' ef415037a4e2e442c98d4b5a283e78a4d35c1f0d90accd0a221a8dfd755a4f18 "$V21_CHECKPOINT_DIR/s645-compacto.bin" | sha256sum -c -
+          V21_S649_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s649_janela_cotas_real -- --nocapture
+          V21_S649_JANELA_COTA_PARCIAL=1 V21_S649_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s649_janela_cotas_real -- --nocapture
+          printf '%s  %s\n' e6d4720de5cdcb49da7671bc8c63160b1cefb6fbb1406273c985d56ea186ce39 "$V21_CHECKPOINT_DIR/s649-compacto.bin" | sha256sum -c -
+          V21_S655_MODO=codificar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s655_continuar_nove_brotos -- --nocapture
+          V21_S649_JANELA_COTA_PARCIAL=1 V21_S655_MODO=compacto V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s655_continuar_nove_brotos -- --nocapture
+          printf '%s  %s\n' 9ab6e57ade974503f1d2414c68597b4da853a59bc342525560b6f74cdb75e5f5 "$V21_CHECKPOINT_DIR/s655-compacto.bin" | sha256sum -c -
+          echo 'S674 igualdade com S655 já certificado'
+      - name: Reidentificar somente envelope e provar equivalência com S655
+        run: |
+          set -euo pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s656-state"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_NOVA_RODADA="$(printf '%032x' "$GITHUB_RUN_ID")"
+          export V21_NOVA_CFG="$(printf '%s' "$GITHUB_SHA|S674|RIL|coorte-E7-p0-p1|8h|sem-modulacao|S655" | sha256sum | cut -d' ' -f1)"
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1 V21_S649_JANELA_COTA_PARCIAL=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1
+          V21_S674_MODO=preparar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s674_reancorar_contingencia -- --nocapture
+          python3 - <<'PY'
+          import json,os,pathlib,uuid
+          d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+          m=dict(rodada=str(uuid.UUID(hex=os.environ['V21_NOVA_RODADA'])),trecho=0,versao=os.environ['GITHUB_SHA'],configuracao=os.environ['V21_NOVA_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'])
+          (d/'manifesto674.json').write_text(json.dumps(m))
+          print('S674 identidade do manifesto:',json.dumps(m))
+          PY
+          sha256sum "$V21_CHECKPOINT_DIR/nova674.bin" "$V21_CHECKPOINT_DIR/continuo674.bin"
+      - name: Guardar somente a âncora privada integral com teto de 256 MiB
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os,pathlib,sys,psycopg
+          password=os.environ.get('EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD','')
+          if not password: raise SystemExit('Secret ausente; nenhum estado escrito')
+          # Mesma origem verificada pelo S673; não aceitar DSN externo ou Neon.
+          try:
+              old=psycopg.conninfo.conninfo_to_dict(os.environ['EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL'])
+              assert old.get('host','').endswith('.pooler.supabase.com') and old.get('user','').startswith('checkpoint_runner.') and old.get('dbname')=='postgres' and str(old.get('port'))=='5432'
+              params=dict(host=old['host'],port=5432,dbname='postgres',user=old['user'],password=password,sslmode='require',connect_timeout=15)
+              os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL']=psycopg.conninfo.make_conninfo(**params)
+              with psycopg.connect(**params) as c,c.cursor() as q:
+                  q.execute("SELECT current_user,pg_get_functiondef('emergence_checkpoint.guardar_manifesto()'::regprocedure)")
+                  u,guard=q.fetchone()
+                  assert u=='checkpoint_runner' and '>268435456' in ''.join(guard.split()) and '>536870912' not in ''.join(guard.split())
+              sys.path.insert(0,'oficial-rust/checkpoint')
+              import persistencia_codec as p
+              d=pathlib.Path(os.environ['RUNNER_TEMP'])/'s656-state'
+              p.save(d/'manifesto674.json',d/'nova674.bin',256*1024*1024,'xz')
+          except Exception as exc:
+              raise SystemExit('S674 gravação recusada; '+type(exc).__name__) from None
+          PY
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s656-state" "$RUNNER_TEMP/s656-replay" "$RUNNER_TEMP/replay_s665_candidato.sh" "$RUNNER_TEMP/s619.log"
