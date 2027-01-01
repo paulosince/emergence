@@ -2532,7 +2532,7 @@ impl BrotosDesprendidos{
         mig:super::uint_material_candidato::MigracaoSuaveUint,
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,
         guarda:impl FnOnce(Voxel,Voxel,u64)->bool)->Option<()>{
-        if self.estados.contains_key(&id){return None;}
+        if self.estados.contains_key(&id)||ativos.cotas().is_some(){return None;}
         let r=ativos.get(id)?;let k=ativos.camada(id)?;
         let c=RegistroBrotamentoMaterial::restaurar_checkpoint(&r.checkpoint())?;
         let candidato=PosBrotoMaterial::novo(c,k,mig,a,t,max,guarda)?;
@@ -2547,6 +2547,61 @@ impl BrotosDesprendidos{
         let Some(r)=self.get(id)else{return false;};
         if ativos.get(id).is_some()||!r.envolvente_corpos(Some(f)).is_some_and(|c|self.livres(ativos,id,c)){return false;}
         self.estados.get_mut(&id).expect("estado verificado").confirmar_frente(a,f,guarda)
+    }
+    /// S646: fronteira global das sementes já desprendidas. Não
+    /// impõe ordem por id nem atravessa uma camada ativa, chegada,
+    /// dispersão ou outra fronteira fornecida pelo Motor.
+    pub(super) fn proximo_lote<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente])->Option<Vec<(u64,FrentePosBroto)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        // Cotas ainda não resolvidas não são a matéria exata.
+        if ativos.cotas().is_some(){return None;}
+        let mut candidatos=Vec::new();let mut primeiro=None;
+        for (&id,r) in &self.estados{
+            let f=r.proxima_frente(a)?;
+            if let Some(t)=primeiro{match a.ordem(f.tempo,t).ok()?{
+                OrdemProvada::Antes=>primeiro=Some(f.tempo),
+                OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},
+                _=>return None,
+            }}else{primeiro=Some(f.tempo);}
+            candidatos.push((id,f));
+        }
+        let t=primeiro?;
+        for &x in externos{if a.ordem(t,x).ok()?!=OrdemProvada::Antes{return None;}}
+        for (_,r,k) in ativos.iter(){
+            // Última camada atingida mas ainda não desprendida é
+            // fronteira pendente, não uma permissão para seguir.
+            let prox=r.camada(k.checked_add(1)?)?;
+            if a.ordem(t,prox).ok()?!=OrdemProvada::Antes{return None;}
+        }
+        let mut lote=Vec::new();
+        for (id,f) in candidatos{match a.ordem(t,f.tempo).ok()?{
+            OrdemProvada::MesmoQuantum=>lote.push((id,f)),
+            OrdemProvada::Antes=>{},_=>return None,
+        }}
+        (!lote.is_empty()).then_some(lote)
+    }
+    /// Toda a matéria de cada varredura do lote precisa ser
+    /// externa disjunta. Só depois de provar TODAS as propostas
+    /// troca-se o inventário; uma recusa nunca publica metade.
+    pub(super) fn confirmar_lote<E:Copy+Eq>(&mut self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        lote:&[(u64,FrentePosBroto)],
+        mut guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<()>{
+        if self.proximo_lote(ativos,a,externos)?.as_slice()!=lote{return None;}
+        let mut caixas=Vec::new();let mut atualizados=Vec::new();
+        for &(id,f) in lote{
+            let estado=self.get(id)?;let c=estado.envolvente_corpos(Some(f))?;
+            if !self.livres(ativos,id,c)||caixas.iter().any(|&x|!BrotosEmCurso::separadas(x,c))||
+                !guarda(id,estado,f){return None;}
+            let mut novo=PosBrotoMaterial::restaurar_checkpoint(&estado.checkpoint(),a)?;
+            if !novo.confirmar_frente(a,f,|_,_|true){return None;}
+            caixas.push(c);atualizados.push((id,novo));
+        }
+        for (id,novo) in atualizados{self.estados.insert(id,novo);}
+        Some(())
     }
     pub(super) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
         let mut b=b"V21BRP01".to_vec();b.extend((self.estados.len()as u64).to_le_bytes());
@@ -2683,6 +2738,36 @@ fn s526_pos_broto_consulta_materia(){
     let restored=BrotosDesprendidos::restaurar_checkpoint(&x,&ativos,&a,1<<20,100000).unwrap();assert_eq!(restored.checkpoint(1<<20).unwrap(),x);
     let mut outro=BrotosEmCurso::novo();outro.admitir(RegistroBrotamentoMaterial::restaurar_checkpoint(&original).unwrap()).ok().unwrap();
     assert!(BrotosDesprendidos::restaurar_checkpoint(&x,&outro,&a,1<<20,100000).is_none());
+    // S646: duas sementes reais da bancada, espacialmente
+    // separadas, com relógios da mesma base. Não é nascimento
+    // do motor, apenas controle de seleção e publicação conjunta.
+    let original=RegistroBrotamentoMaterial::restaurar_checkpoint(&original).unwrap();
+    let ini=original.geometria.inicio;let baseforma=original.geometria.forma;
+    let deslocar=|p:Voxel|p.deslocar(30_000_000,0,0).unwrap();
+    let forma2=BrotoRetiradaSuperficial::nova(deslocar(baseforma.mae),baseforma.rm as u64,deslocar(baseforma.centro),baseforma.rs as u64,
+        deslocar(baseforma.raiz),deslocar(baseforma.face),deslocar(baseforma.doador),baseforma.eixo).unwrap();
+    let segundo=RegistroBrotamentoMaterial::novo(3,4,BrotoDependenteCandidato::novo(forma2,ini).unwrap());
+    let mut ativos=BrotosEmCurso::novo();let mut grupo=BrotosDesprendidos::novo();
+    for b in [original,segundo]{
+        let id=b.identidade_broto();let n=b.quantidade_camadas();
+        let mig=MigracaoSuaveUint::nova(b.fim_formacao().unwrap(),b.centro(),DirecaoLocal::nova([1,1,0]).unwrap(),100).unwrap();
+        let t=mig.tempo_passo(1).unwrap();ativos.admitir(b).ok().unwrap();ativos.publicar_prefixo(id,n-1).unwrap();
+        grupo.desprender(&mut ativos,id,mig,&a,t,300000,|_,_,_|true).unwrap();
+    }
+    let lote=grupo.proximo_lote(&ativos,&a,&[]).unwrap();assert_eq!(lote.len(),2);
+    assert!(grupo.proximo_lote(&ativos,&a,&[lote[0].1.tempo]).is_none());
+    let externo=lote[0].1.tempo.somar(dt(1)).unwrap();
+    assert_eq!(grupo.proximo_lote(&ativos,&a,&[externo]),Some(lote.clone()));
+    let antes=grupo.checkpoint(1<<20).unwrap();
+    assert!(grupo.confirmar_lote(&ativos,&a,&[externo],&lote,|id,_,_|id!=4).is_none());
+    assert_eq!(grupo.checkpoint(1<<20).unwrap(),antes);
+    assert!(grupo.confirmar_lote(&ativos,&a,&[externo],&lote[..1],|_,_,_|true).is_none());
+    assert_eq!(grupo.checkpoint(1<<20).unwrap(),antes);
+    grupo.confirmar_lote(&ativos,&a,&[externo],&lote,|_,_,_|true).unwrap();
+    let depois=grupo.checkpoint(1<<20).unwrap();let restaurado=BrotosDesprendidos::restaurar_checkpoint(&depois,&ativos,&a,1<<20,1000).unwrap();
+    assert_eq!(restaurado.checkpoint(1<<20).unwrap(),depois);
+    assert_eq!(grupo.proximo_lote(&ativos,&a,&[]),restaurado.proximo_lote(&ativos,&a,&[]));
+    println!("S646 duas sementes simultâneas, guarda externa, recusa de lote parcial ou colisão e restauração; sem ordem escolhida por id");
     println!("S565 transferência atômica do inventário: mesma identidade, sem dupla propriedade, restauração consistente");
     println!("S558 duas pausas isoladas e retomadas auditadas; demais relógios avançam, sem backlog, POS03 byte a byte");
     println!("S554 24 fronteiras conjuntas: reposição/migração/expansão {:?}; recusa atomicamente, restaura relógios e não reexecuta",cont);
