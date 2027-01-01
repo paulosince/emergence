@@ -2752,9 +2752,19 @@ impl<'a> MotorCandidato<'a>{
             }
             if npos!=consumidos.len(){return None;}
             let total=anteriores.len();
+            let candidato=if std::env::var_os("V21_AUDITAR_PREFIXO_INCREMENTAL").is_some(){
+                let inicio=std::time::Instant::now();
+                let v=o.preparar_prefixo_incremental_auditado(p,&entradas,anteriores.clone(),ct,&self.terminais_gate_abreviados,&consumidos,|s,u|ord_gate.get(&(u,s)).copied());
+                match v{Ok(x)=>{println!("S540 candidato incremental em {:?}",inicio.elapsed());Some(x)},Err(e)=>{println!("S540 candidato incremental recusado: {e:?}");None}}
+            }else{None};
+            let inicio_integral=std::time::Instant::now();
             let (onda,inibidos,_,preservados)=match o.preparar_prefixo_com_gate_retendo(p,&entradas,anteriores,ct,&self.terminais_gate_abreviados,&consumidos,|s,u|ord_gate.get(&(u,s)).copied()){
                 Ok(v)=>v,Err(e)=>{println!("S531 reconstrução prefixo recusada: {e:?}");return None;}
             };
+            if let Some(c)=candidato{
+                assert!(onda.mesmos_eventos_e_ids(&c),"S540 divergência em visitas, eventos pendentes, relógios dependentes ou IDs");
+                println!("S540 igualdade integral de visitas, relógios dependentes, efeitos e IDs; referência {:?}",inicio_integral.elapsed());
+            }
             let mut conf=vec![];
             for e in onda.efeitos_podem_preceder(ct).ok()?{
                 if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
