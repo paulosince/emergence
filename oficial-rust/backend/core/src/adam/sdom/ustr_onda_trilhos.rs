@@ -88,6 +88,69 @@ pub struct OndaDependenteCandidata{
     vistos:BTreeMap<(Sinal,u64),TempoDependente>,
     proximo_id:u64,
 }
+/// S577: catálogo fechado, candidato de memória compartilhada. Não é
+/// uma autorização para avançar relógio nem para apagar marcas históricas.
+/// Os limites de cada base são os da publicação, não de um refinamento futuro.
+/// Metadados de fonte, magnitude e marcas explícitas permanecem no Motor.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(super) struct CaudaPassivaCertificada{
+    entradas:BTreeMap<Sinal,(BaseTemporal,u64,IntervaloInstante)>,
+    mapas:BTreeMap<u64,BTreeMap<u64,u128>>,
+    corte:TempoDependente,
+    proximo_id:u64,
+}
+impl CaudaPassivaCertificada{
+    pub(super) fn visita(&self,s:Sinal,u:u64)->Option<(TempoDependente,IntervaloInstante)>{
+        let &(base,r,lim)=self.entradas.get(&s)?;
+        let atraso=Duracao::de_femtossegundos(*self.mapas.get(&r)?.get(&u)?);
+        Some((TempoDependente{base,atraso},lim.somar(atraso).ok()?))
+    }
+    pub(super) fn estacao(&self,u:u64)->Vec<(Sinal,TempoDependente,IntervaloInstante)>{
+        self.entradas.keys().filter_map(|&s|self.visita(s,u).map(|(t,l)|(s,t,l))).collect()
+    }
+    fn checkpoint(&self,config:[u8;32],max:usize)->Option<Vec<u8>>{
+        use super::ustr_encaminhamento::codificar_sinal;
+        let mut b=b"V21CAU01".to_vec();b.extend(config);
+        b.extend(self.corte.base.0.to_le_bytes());b.extend(self.corte.atraso.femtossegundos().to_le_bytes());
+        b.extend(self.proximo_id.to_le_bytes());b.extend((self.entradas.len()as u64).to_le_bytes());
+        for (&s,&(base,r,i)) in &self.entradas{
+            codificar_sinal(&mut b,s);b.extend(base.0.to_le_bytes());b.extend(r.to_le_bytes());
+            b.extend(i.minimo.femtossegundos().to_le_bytes());b.extend(i.maximo.femtossegundos().to_le_bytes());
+            if b.len()>max{return None;}
+        }
+        b.extend((self.mapas.len()as u64).to_le_bytes());
+        for (&r,m) in &self.mapas{
+            b.extend(r.to_le_bytes());b.extend((m.len()as u64).to_le_bytes());
+            for (&u,&d) in m{b.extend(u.to_le_bytes());b.extend(d.to_le_bytes());if b.len()>max{return None;}}
+        }
+        (b.len()<=max).then_some(b)
+    }
+    /// O leitor não confere novamente a malha (responsabilidade da
+    /// restauração científica). Não transforma dados em prova autônoma.
+    fn ler(d:&[u8],config:[u8;32],max:usize,max_n:u64)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);
+        if l.ler(8)?!=b"V21CAU01"||l.ler(32)?!=config{return None;}
+        let corte=TempoDependente{base:BaseTemporal(l.u64()?),atraso:Duracao::de_femtossegundos(l.instante()?.femtossegundos())};
+        let proximo_id=l.u64()?;let n=l.u64()?;if n>max_n{return None;}let mut entradas=BTreeMap::new();let mut ant=None;
+        for _ in 0..n{
+            let s=l.sinal()?;if ant.is_some_and(|x|s<=x){return None;}ant=Some(s);
+            let base=BaseTemporal(l.u64()?);let r=l.u64()?;let i=IntervaloInstante::novo(l.instante()?,l.instante()?).ok()?;
+            entradas.insert(s,(base,r,i));
+        }
+        let n=l.u64()?;if n>max_n{return None;}let mut mapas=BTreeMap::new();let mut ant=None;let mut total=0u64;
+        for _ in 0..n{
+            let r=l.u64()?;if ant.is_some_and(|x|r<=x){return None;}ant=Some(r);
+            let m=l.u64()?;total=total.checked_add(m)?;if total>max_n{return None;}
+            let mut mapa=BTreeMap::new();let mut au=None;
+            for _ in 0..m{let u=l.u64()?;if au.is_some_and(|x|u<=x){return None;}au=Some(u);mapa.insert(u,l.instante()?.femtossegundos());}
+            if mapa.get(&r)!=Some(&0){return None;}mapas.insert(r,mapa);
+        }
+        if !l.fim()||entradas.values().any(|(_,r,_)|!mapas.contains_key(r))||
+            mapas.keys().any(|r|!entradas.values().any(|(_,x,_)|x==r)){return None;}
+        Some(Self{entradas,mapas,corte,proximo_id})
+    }
+}
 impl OndaDependenteCandidata{
     pub(super) fn relogios_para_prova(&self)->&AgendaDependente<EfeitoDependente>{&self.agenda}
     /// S385: reconstrução transacional de um prefixo estático
@@ -287,6 +350,21 @@ impl OndaDependenteCandidata{
             }
         }
         Some((novas,pendentes,self.proximo_id))
+    }
+
+    /// S577: só construir após a prova S574 e conservar os limites históricos.
+    pub(super) fn certificar_cauda<F,G>(&self,p:&PlanoRegionalCandidato,
+        entradas:&BTreeMap<Sinal,(BaseTemporal,u64)>,mapas:&BTreeMap<u64,BTreeMap<u64,u128>>,corte:TempoDependente,
+        compactados:&BTreeMap<(Sinal,u64),u16>,consumidos:&BTreeMap<(Sinal,PontaRef),TempoDependente>,
+        passiva:F,decisao:G)->Option<CaudaPassivaCertificada>
+    where F:Fn(u64)->bool,G:Fn(Sinal,u64)->Option<bool>{
+        let (_,_,proximo_id)=self.provar_cauda_sem_ids(p,entradas,mapas,corte,compactados,consumidos,passiva,decisao)?;
+        let mut e=BTreeMap::new();let mut m=BTreeMap::new();
+        for (&s,&(base,r)) in entradas{
+            let lim=self.agenda.limites(TempoDependente{base,atraso:Duracao::de_femtossegundos(0)}).ok()?;
+            e.insert(s,(base,r,lim));if !m.contains_key(&r){m.insert(r,mapas.get(&r)?.clone());}
+        }
+        Some(CaudaPassivaCertificada{entradas:e,mapas:m,corte,proximo_id})
     }
 
     pub(super) fn preparar_prefixo_incremental_auditado<F>(&self,p:&PlanoRegionalCandidato,
@@ -814,6 +892,39 @@ mod tests{
     /// grafo REAL, não teste de formação ou intervenção no
     /// motor. Materializar toda a referência para confirmar
     /// que o descritor não muda IDs nem inventa efeitos.
+    #[test]
+    fn s577_catalogo_passivo_compartilhado(){
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let z=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let p=PlanoRegionalCandidato::novo(z,RegraTempo::TetoGeometricoDiretoFs);
+        let raiz=240057;let t=Instante::de_femtossegundos;let d=Duracao::de_femtossegundos;
+        let mut o=OndaDependenteCandidata::nova();let mut entradas=BTreeMap::new();
+        for k in 0..3u64{
+            let b=BaseTemporal(k);let s=Sinal::Ida(Ida{upro:1495,ramo:0,emissao:14+k});
+            o.entrada(b,IntervaloInstante::novo(t(1+1000*k as u128),t(100+1000*k as u128)).unwrap(),raiz,s).unwrap();
+            entradas.insert(s,(b,raiz));
+        }
+        let mapas=BTreeMap::from([(raiz,atrasos_primeiras_visitas(&p,raiz,60_000_000_000_000_000).unwrap())]);
+        let corte=TempoDependente{base:BaseTemporal(0),atraso:d(150_000_000_000_000_000)};
+        let c=BTreeMap::new();let co=BTreeMap::new();
+        assert!(o.certificar_cauda(&p,&entradas,&mapas,corte,&c,&co,|u|u!=raiz,|_,_|Some(false)).is_none());
+        let cat=o.certificar_cauda(&p,&entradas,&mapas,corte,&c,&co,|_|true,|_,_|Some(false)).unwrap();
+        let mut vistos=BTreeMap::new();for (&s,&(base,r)) in &entradas{for (&u,&atraso) in &mapas[&r]{vistos.insert((s,u),TempoDependente{base,atraso:d(atraso)});}}
+        let refv=o.preparar_prefixo_incremental_auditado(&p,&entradas,vistos,corte,&c,&co,|_,_|Some(false)).unwrap();
+        assert_eq!(refv.proximo_id,cat.proximo_id);assert_eq!(refv.agenda.eventos_pendentes().count(),0);
+        let cfg=[57;32];let l=128<<20;let b=cat.checkpoint(cfg,l).unwrap();let rest=CaudaPassivaCertificada::ler(&b,cfg,l,2_000_000).unwrap();
+        assert_eq!(cat,rest);assert_eq!(rest.checkpoint(cfg,l).unwrap(),b);
+        assert!(CaudaPassivaCertificada::ler(&b,[58;32],l,2_000_000).is_none());
+        assert!(CaudaPassivaCertificada::ler(&b[..b.len()-1],cfg,l,2_000_000).is_none());
+        for (&(s,u),&tempo) in &refv.vistos{
+            assert_eq!(rest.visita(s,u),Some((tempo,refv.agenda.limites(tempo).unwrap())));
+        }
+        for &u in mapas[&raiz].keys(){assert_eq!(rest.estacao(u).len(),3);}
+        assert!(rest.estacao(u64::MAX).is_empty());
+        let bruto=refv.checkpoint(cfg,l,2_000_000).unwrap();
+        println!("S577 catálogo passivo íntegro: {} visitas, {} raízes, {} bytes descritor vs {} bytes onda literal, todos tempos e limites iguais, 0 novos IDs",refv.vistos.len(),rest.mapas.len(),b.len(),bruto.len());
+    }
+
     #[test]
     fn s574_cauda_passiva_sem_novos_ids(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
