@@ -298,6 +298,8 @@ impl MigracaoSuaveUint{
         (x==y&&x>=self.confirmados).then_some(x)
     }
     pub(super) fn centro(self)->Option<Voxel>{self.direcao.ponto(self.origem,self.confirmados).ok()}
+    pub(super) fn centro_no_passo(self,k:u64)->Option<Voxel>{if k>self.passos{return None;}self.direcao.ponto(self.origem,k).ok()}
+    pub(super) fn passos_confirmados(self)->u64{self.confirmados}
     // O consumidor prova a varredura do corpo completo, inclusive
     // raio variável e tempo, antes de chamar confirmar. Não
     // concluir ausência de obstáculos a partir da curva matemática.

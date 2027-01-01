@@ -1920,3 +1920,121 @@ fn s524_recuperacao_sem_backlog(){
     assert!(r.confirmar(&a,final_rec,n,|_,_,_|true));assert!(r.materna(debitado).unwrap());assert!(r.proxima().is_none());
     println!("S524 recuperação materna bloqueada: sem reposição na espera, reinício da próxima camada e checkpoint preservados");
 }
+
+ 
+/// S526: fronteira de matéria no primeiro desprendimento.
+/// É uma transição proposta e validável, não um integrador
+/// funcional. Preserva o débito da mãe e substitui a esfera
+/// antiga pela esfera efetivamente deslocada. O segmento suave
+/// inteiro permanece, não reinicia a aceleração a cada voxel.
+/// Não libera a fase antes da última camada e da prova de
+/// toda a varredura material pelo consumidor da agenda comum.
+#[cfg(feature="certificacao-numerica")]
+pub(super) struct PosBrotoMaterial{
+    recuperacao:RecuperacaoMaterna,
+    migracao:super::uint_material_candidato::MigracaoSuaveUint,
+    expansao:super::uint_material_candidato::RelogioExpansaoUint,
+    publicado:crate::adam::pcrt::intervalo_causal::TempoDependente,
+}
+#[cfg(feature="certificacao-numerica")]
+impl PosBrotoMaterial{
+    pub(super) fn novo<E:Copy+Eq>(b:RegistroBrotamentoMaterial,camada:u128,
+        mut mig:super::uint_material_candidato::MigracaoSuaveUint,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,
+        guarda:impl FnOnce(Voxel,Voxel,u64)->bool)->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if camada.checked_add(1)?!=b.quantidade_camadas()||mig.passos_confirmados()!=0||mig.centro()?!=b.centro()||
+            !matches!(a.ordem(b.fim_formacao()?,mig.tempo_passo(0)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+            a.ordem(mig.tempo_passo(1)?,t).ok()?!=OrdemProvada::MesmoQuantum{return None;}
+        let c=b.centro();let destino=mig.centro_no_passo(1)?;let raio=b.raio_semente();
+        if raio!=super::parametros::UINT_SEMENTE_DIAMETRO_PM as u64/2||
+            !b.certificar_saida_soma(destino,max).ok()?{return None;}
+        if !mig.confirmar(a,t,1,|_,l,h|l==0&&h==1&&guarda(c,destino,raio)){return None;}
+        let recuperacao=RecuperacaoMaterna::nova(b,t,a)?;
+        Some(Self{recuperacao,migracao:mig,expansao:super::uint_material_candidato::RelogioExpansaoUint::novo(t),publicado:t})
+    }
+    pub(super) fn consultar_atual<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,mut estatico:super::ustr_material_rede::ConsultaMaterial)
+        ->Option<ConsultaBrotamentoMaterial>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use ConsultaBrotamentoMaterial::*;
+        // Não revelar posição presumida futura nem retroprojetar.
+        if a.ordem(self.publicado,t).ok()?!=OrdemProvada::MesmoQuantum{return Some(FasePosteriorPendente);}
+        let b=&self.recuperacao.broto;let f=&b.geometria.forma;
+        if esfera_inteira(f.mae,p,f.rm as u64){
+            if estatico.indeterminados.iter().any(|v|v.unidade==b.mae){return Some(Refinar);}
+            let mut achou=false;let materna=self.recuperacao.materna(p)?;
+            for v in &mut estatico.certos{if v.unidade==b.mae&&v.soma{
+                achou=true;v.soma=materna;if !materna&&!v.prolongamentos.is_empty(){return Some(Conflito);}
+            }}
+            if !achou{return Some(Refinar);}
+            estatico.certos.retain(|v|v.soma||!v.prolongamentos.is_empty());
+        }
+        let filha=if esfera_inteira(self.migracao.centro()?,p,self.expansao.raio()){
+            if !estatico.certos.is_empty(){return Some(Conflito);}
+            if !estatico.indeterminados.is_empty(){return Some(Refinar);}
+            Some(b.broto)
+        }else{None};
+        Some(Definida{ustrs:estatico,broto:filha})
+    }
+    pub(super) fn checkpoint(&self)->Vec<u8>{
+        use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
+        let mut b=b"V21POS01".to_vec();for x in [self.recuperacao.checkpoint(),self.migracao.checkpoint(),self.expansao.checkpoint()]{b.extend((x.len()as u64).to_le_bytes());b.extend(x);}
+        put_t(&mut b,self.publicado);b
+    }
+    pub(super) fn restaurar_checkpoint<E:Copy+Eq>(raw:&[u8],a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
+        use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::{OrdemProvada,checkpoint_intervalos::get_t};
+        let mut l=LeitorSinal::novo(raw);if l.ler(8)?!=b"V21POS01"{return None;}
+        let n=usize::try_from(l.u64()?).ok()?;let rec=RecuperacaoMaterna::restaurar_checkpoint(l.ler(n)?,a)?;
+        let n=usize::try_from(l.u64()?).ok()?;let mig=super::uint_material_candidato::MigracaoSuaveUint::restaurar_checkpoint(l.ler(n)?)?;
+        let n=usize::try_from(l.u64()?).ok()?;let exp=super::uint_material_candidato::RelogioExpansaoUint::restaurar_checkpoint(l.ler(n)?)?;
+        let t=get_t(&mut l)?;
+        // V21POS01 apenas estado inicial do desprendimento.
+        if !l.fim()||rec.inicio!=t||rec.recuperadas!=0||rec.pausada||mig.passos_confirmados()!=1||
+            mig.centro_no_passo(0)?!=rec.broto.centro()||
+            a.ordem(mig.tempo_passo(1)?,t).ok()?!=OrdemProvada::MesmoQuantum||
+            !matches!(a.ordem(rec.broto.fim_formacao()?,mig.tempo_passo(0)?).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+            exp!=super::uint_material_candidato::RelogioExpansaoUint::novo(t)||
+            !rec.broto.certificar_saida_soma(mig.centro()?,300000).ok()?{return None;}
+        let r=Self{recuperacao:rec,migracao:mig,expansao:exp,publicado:t};
+        (r.checkpoint()==raw).then_some(r)
+    }
+}
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s526_pos_broto_consulta_materia(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use super::{ustr_material_rede::{ConsultaMaterial,Atribuicao},uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal};
+    use ConsultaBrotamentoMaterial::*;
+    let o=Voxel::novo(0,0,0);let t=crate::Instante::de_femtossegundos;let dt=crate::Duracao::de_femtossegundos;
+    let base=BaseTemporal(0);let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(t(1),t(10000000)).unwrap()).unwrap();let ini=TempoDependente{base,atraso:dt(0)};
+    let k=crate::medidas::raiz_inteira_teto(4_500_000u128.pow(2)/2)as i64;
+    let mut geo=None;
+    for (u,w) in [(0,0),(-1,0),(0,-1),(1,-1),(-1,1),(-1,-1)]{
+        let c=Voxel::novo(k+u,k+w,0);
+        if let Some((p,r))=testemunhar_face_broto_refinada(o,4_000_000,c,500_000,300000).unwrap(){
+            if let Some(f)=BrotoRetiradaSuperficial::nova(o,4_000_000,c,500_000,r,p,Voxel::novo(-2_474_873,-2_474_873,0),0){
+                geo=Some(f);break;
+            }
+        }
+    }
+    let f=geo.unwrap();let b=RegistroBrotamentoMaterial::novo(1,2,BrotoDependenteCandidato::novo(f,ini).unwrap());
+    let raw=b.checkpoint();let n=b.quantidade_camadas();let c=b.centro();let fim=b.fim_formacao().unwrap();
+    let mig=MigracaoSuaveUint::nova(fim,c,DirecaoLocal::nova([1,1,0]).unwrap(),100).unwrap();let p=mig.tempo_passo(1).unwrap();
+    let novo=|camada,ok|PosBrotoMaterial::novo(RegistroBrotamentoMaterial::restaurar_checkpoint(&raw).unwrap(),camada,mig,&a,p,300000,|_,_,_|ok);
+    assert!(novo(n-2,true).is_none());assert!(novo(n-1,false).is_none());let r=novo(n-1,true).expect("controle de fase");
+    let d=r.migracao.centro().unwrap();assert_eq!(d,c.deslocar(1,1,0).unwrap());assert_eq!(r.migracao.passos_confirmados(),1);
+    let vazio=||ConsultaMaterial{certos:vec![],indeterminados:vec![]};
+    let fr=c.deslocar(-500_000,0,0).unwrap();let lead=d.deslocar(500_000,0,0).unwrap();
+    assert!(matches!(r.consultar_atual(&a,p,fr,vazio()),Some(Definida{broto:None,..})));
+    assert!(matches!(r.consultar_atual(&a,p,lead,vazio()),Some(Definida{broto:Some(2),..})));
+    let f=&r.recuperacao.broto.geometria.forma;
+    let y=f.proj(f.doador)[1];let z=f.proj(f.doador)[2];let h=BrotoRetiradaSuperficial::raiz_i(f.rm*f.rm-y*y-z*z);let deb=f.mundo([-h,y,z]).unwrap();
+    assert!(!r.recuperacao.materna(deb).unwrap());
+    let materna=ConsultaMaterial{certos:vec![Atribuicao{unidade:1,soma:true,prolongamentos:vec![]}],indeterminados:vec![]};
+    assert!(matches!(r.consultar_atual(&a,p,deb,materna),Some(Definida{ustrs,broto:None})if ustrs.certos.is_empty()));
+    assert!(matches!(r.consultar_atual(&a,p.somar(dt(1)).unwrap(),lead,vazio()),Some(FasePosteriorPendente)));
+    let raw=r.checkpoint();let rr=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(rr.checkpoint(),raw);
+    println!("S526 fase inicial pós-desprendimento: antiga ocupação removida, nova semente, débito e relógios preservados; guardas de fase e material obrigatórias");
+}
