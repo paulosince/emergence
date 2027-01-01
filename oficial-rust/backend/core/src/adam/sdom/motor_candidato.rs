@@ -4111,11 +4111,11 @@ impl<'a> MotorCandidato<'a>{
         // Apenas uma fronteira realmente pendente autoriza o corte.
         for (_,r) in self.brotos_desprendidos.iter(){
             let f=r.proxima_frente(o.relogios_para_prova())?;
-            match o.ordem_tempos(t,f.tempo).ok()?{OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>testemunha=true,_=>return None;}
+            match o.ordem_tempos(t,f.tempo).ok()?{OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>testemunha=true,_=>return None,}
             if o.ordem_tempos(r.tempo_publicado(),t).ok()?!=OrdemProvada::Antes{return None;}
         }
         for e in &self.emissoes_ustr_ativas_sem_candidato{
-            match o.ordem_tempos(t,e.fim_disponibilidade).ok()?{OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>testemunha=true,_=>return None;}
+            match o.ordem_tempos(t,e.fim_disponibilidade).ok()?{OrdemProvada::Antes=>{},OrdemProvada::MesmoQuantum=>testemunha=true,_=>return None,}
         }
         for (k,w) in &self.janelas_resposta_gate{
             if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}

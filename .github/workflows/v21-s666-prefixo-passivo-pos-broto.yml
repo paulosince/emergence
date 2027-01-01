@@ -22,7 +22,7 @@ jobs:
             ~/.cache/gmp-mpfr-sys
             oficial-rust/backend/core/target
           key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
-      - name: Prefixo passivo e recusa sem fronteira
+      - name: Prefixo passivo e recusa sem fronteira (correção sintática)
         run: |
           set -o pipefail
           gzip -dc oficial-rust/ensaios/transducao-v18-rust/hardware/malha-regional.bin.gz > "$RUNNER_TEMP/malha-regional.bin"
