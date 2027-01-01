@@ -3676,7 +3676,7 @@ impl<'a> MotorCandidato<'a>{
 
     #[cfg(feature="certificacao-numerica")]
     fn executar_trecho_sem_receptor(&mut self,q:crate::adam::pcrt::intervalo_causal::TempoDependente,rapido:bool)->Option<()>{
-        if self.brotos_desprendidos.quantidade()!=0{return None;}
+        if self.brotos_desprendidos.quantidade()!=0{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G1");}return None;}
         use crate::adam::pcrt::{intervalo_causal::{TempoDependente,OrdemProvada,MarcaIntervalar},disco_terminal::Exposicao,dispersao::{FaceMaterial,DISPONIBILIDADE}};
         use super::{ustr_onda_trilhos::{PassoDependente,EfeitoOnda},ustr_disco_terminal::{DiscoUstr,DiscoExposto,ErroDiscoUstr,caixa_exterior_ocupada},ustr_volume_uint::CotasBrotosNoCorte};
         use crate::espaco::influencia::Caixa;
@@ -3685,24 +3685,24 @@ impl<'a> MotorCandidato<'a>{
         if self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.instante()!=plano.instante||
             self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||!reg.pendentes().is_empty()||
             self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional)||!self.demandas_nascimento_pendentes.is_empty()||
-            !self.terminais_intervalares.is_empty()||!self.terminais_pendentes.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return None;}
+            !self.terminais_intervalares.is_empty()||!self.terminais_pendentes.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G2");}return None;}
         if !antigo.revalidar(&self.brotos_em_curso,o.relogios_para_prova())||
-            o.ordem_tempos(antigo.corte,q).ok()?!=OrdemProvada::Antes{return None;}
+            o.ordem_tempos(antigo.corte,q).ok()?!=OrdemProvada::Antes{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G3");}return None;}
         let novo_tempo=|t|o.ordem_tempos(antigo.corte,t).ok()==Some(OrdemProvada::Antes)&&self.ultimo_lote_intervalar.iter().all(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::Antes));
         let antes=|t|o.ordem_tempos(t,q).ok()==Some(OrdemProvada::Antes);
         let liq=o.limites(q).ok()?;let depois=|t|o.ordem_tempos(q,t).ok()==Some(OrdemProvada::Antes);
-        if liq.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|t|t<=liq.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=liq.maximo)||o.voltas_podem_preceder(q).ok()?{return None;}
+        if liq.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|t|t<=liq.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=liq.maximo)||o.voltas_podem_preceder(q).ok()?{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G4");}return None;}
         for (_,r,k) in self.brotos_em_curso.iter(){
-            if !depois(r.fim_formacao()?)||!reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,liq.maximo).ok()?{return None;}
+            if !depois(r.fim_formacao()?)||!reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,liq.maximo).ok()?{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G5");}return None;}
         }
         let mut entradas=BTreeMap::new();
-        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
-        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
-        if entradas!=plano.entradas{return None;}
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G6");}return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G7");}return None;}}
+        if entradas!=plano.entradas{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G8");}return None;}
         let mut consumidos=BTreeMap::new();
-        for x in &self.terminais_ustr_sem_exposicao{if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){return None;}}
+        for x in &self.terminais_ustr_sem_exposicao{if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G9");}return None;}}
         for e in self.emissoes_ustr_ativas_sem_candidato.iter().chain(&self.emissoes_ustr_expiradas_sem_receptor){
-            let x=e.pedido;if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){return None;}
+            let x=e.pedido;if consumidos.insert((x.sinal,x.fonte),x.tempo).is_some(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G10");}return None;}
         }
         let mut term=vec![];let mut refs=vec![];let mut campos=BTreeMap::new();let mut ncons=0;
         for (&(u,s),&sim) in &g.decisoes{
@@ -3710,76 +3710,82 @@ impl<'a> MotorCandidato<'a>{
             let r=self.registros_intervalares_estacao.get(&u)?.iter().find(|r|r.sinal==s)?;
             for pr in p.pontas(u).ok()?{
                 let t=r.tempo.somar(p.trilho(pr).ok()?.duracao).ok()?;
-                if let Some(&v)=consumidos.get(&(s,pr)){if v!=t||!antes(t){return None;}ncons+=1;continue;}
+                if let Some(&v)=consumidos.get(&(s,pr)){if v!=t||!antes(t){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G11");}return None;}ncons+=1;continue;}
                 if antes(t){
-                    if !novo_tempo(t)||!self.janelas_resposta_gate.contains_key(&(u,s))||self.terminal_separado_brotos(pr)!=Some(true){return None;}
+                    if !novo_tempo(t)||!self.janelas_resposta_gate.contains_key(&(u,s))||self.terminal_separado_brotos(pr)!=Some(true){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G12");}return None;}
                     let fim=t.somar(DISPONIBILIDADE).ok()?;
-                    if !antes(fim)&&!depois(fim){return None;}
+                    if !antes(fim)&&!depois(fim){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G13");}return None;}
                     term.push((s,pr,t));refs.push(t);if antes(fim){refs.push(fim);}
                     let l=o.limites(t).ok()?.minimo;
                     campos.entry(pr).and_modify(|v:&mut crate::Instante|*v=(*v).min(l)).or_insert(l);
-                }else if !depois(t){return None;}
+                }else if !depois(t){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G14");}return None;}
             }
         }
-        if ncons!=consumidos.len()||term.is_empty(){return None;}
+        if ncons!=consumidos.len()||term.is_empty(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G15");}return None;}
         let mut exp=vec![];
         for (i,e) in self.emissoes_ustr_ativas_sem_candidato.iter().enumerate(){
-            let t=e.fim_disponibilidade;if !antes(t)&&!depois(t){return None;}
-            if self.terminal_separado_brotos(e.pedido.fonte)!=Some(true){return None;}
+            let t=e.fim_disponibilidade;if !antes(t)&&!depois(t){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G16");}return None;}
+            if self.terminal_separado_brotos(e.pedido.fonte)!=Some(true){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G17");}return None;}
             campos.entry(e.pedido.fonte).and_modify(|v|*v=(*v).min(e.pedido.limites.minimo)).or_insert(e.pedido.limites.minimo);
-            if antes(t){if !novo_tempo(t){return None;}exp.push(i);refs.push(t);}
+            if antes(t){if !novo_tempo(t){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G18");}return None;}exp.push(i);refs.push(t);}
         }
-        for (k,w) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&!depois(w.fim_resposta){return None;}}
+        for (k,w) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&!depois(w.fim_resposta){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G19");}return None;}}
         refs.sort_unstable_by_key(|t|(t.base,t.atraso));refs.dedup();
+        if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E1");}
         let cotas=CotasBrotosNoCorte::propor_trecho(&self.brotos_em_curso,o.relogios_para_prova(),q,&refs)?;
         let campo=|pr:PontaRef|->Option<Caixa>{let f=p.forma(pr.ustr).ok()?;let d=DiscoUstr::novo(&f,pr.prolongamento).ok()?;let(l,h)=d.caixa_faces_exteriores().ok()?;Caixa::nova(l,h).ok()?.expandir(RAIO_OPERACIONAL_PM+1).ok()};
+        if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E2");}
         let cs=campos.iter().map(|(&pr,&t)|Some((pr,t,campo(pr)?))).collect::<Option<Vec<_>>>()?;
         for (i,&(_,t,c)) in cs.iter().enumerate(){
-            if !reg.material_estavel_em_caixa(c,t,liq.maximo).ok()?||cs[i+1..].iter().any(|&(_,_,d)|c.distancia_minima_pm(d)==0){return None;}
+            if !reg.material_estavel_em_caixa(c,t,liq.maximo).ok()?||cs[i+1..].iter().any(|&(_,_,d)|c.distancia_minima_pm(d)==0){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G20");}return None;}
         }
-        if self.preparar_expiracoes_ustr(&[q],liq.maximo).ok()?!=exp{return None;}
+        if self.preparar_expiracoes_ustr(&[q],liq.maximo).ok()?!=exp{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G21");}return None;}
         // Todas novas visitas anteriores a q são passivas. Nenhum
         // alvo RIL omitido pode coincidir com q e mudar uma decisão.
+        if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E3");}
         let mut vistos=o.copiar_visitas_confirmadas();let mut registros=self.registros_intervalares_estacao.clone();let mut decisoes=g.decisoes.clone();
         let mut n0=0usize;let mut n1=0usize;let mut novas=vec![];let mut mudaram=std::collections::BTreeSet::new();
         for (&s,&(base,r)) in &entradas{
             let k0=plano.quantidade_por_limite(r,base,antigo.corte,None,o)?;
             let k1=plano.quantidade_por_limite(r,base,q,None,o)?;
-            if k1<k0{return None;}n0=n0.checked_add(k0)?;n1=n1.checked_add(k1)?;
+            if k1<k0{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G22");}return None;}n0=n0.checked_add(k0)?;n1=n1.checked_add(k1)?;
             for &u in &plano.alvos_ril{if let Some(&d)=plano.mapas.get(&r)?.get(&u){
                 let t=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                if !vistos.contains_key(&(s,u))&&!depois(t){return None;}
+                if !vistos.contains_key(&(s,u))&&!depois(t){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G23");}return None;}
             }}
             let dados=self.sinais.dados(s)?;
             for &(d,u) in &plano.ordenado.get(&r)?[k0..k1]{
-                if plano.alvos_ril.contains(&u){return None;}
+                if plano.alvos_ril.contains(&u){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G24");}return None;}
                 let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                let chegou=o.limites(tempo).ok()?;if chegou.maximo>liq.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some()||decisoes.insert((u,s),false).is_some(){return None;}
+                let chegou=o.limites(tempo).ok()?;if chegou.maximo>liq.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some()||decisoes.insert((u,s),false).is_some(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G25");}return None;}
                 let centro=p.material().snapshot().centro(u)?;let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
                 registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});mudaram.insert(u);novas.push(tempo);
             }
         }
-        if n0!=o.chaves_visitas_confirmadas().len()||n1!=vistos.len()||n1!=registros.values().map(Vec::len).sum::<usize>()||decisoes.len()!=n1{return None;}
+        if n0!=o.chaves_visitas_confirmadas().len()||n1!=vistos.len()||n1!=registros.values().map(Vec::len).sum::<usize>()||decisoes.len()!=n1{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G26");}return None;}
         for u in mudaram{registros.get_mut(&u)?.sort_unstable_by_key(|m|m.sinal);}
         // Validar toda história anterior, mesmo sem reordená-la.
         for (&u,rs) in &self.registros_intervalares_estacao{for x in rs{
             let &(base,r)=entradas.get(&x.sinal)?;let d=*plano.mapas.get(&r)?.get(&u)?;
             let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-            if x.tempo!=tempo||o.limites(tempo).ok()?!=x.marca.chegou||o.tempo_visita_confirmada(x.sinal,u)!=Some(tempo)||o.ordem_tempos(tempo,antigo.corte).ok()?!=OrdemProvada::Antes{return None;}
+            if x.tempo!=tempo||o.limites(tempo).ok()?!=x.marca.chegou||o.tempo_visita_confirmada(x.sinal,u)!=Some(tempo)||o.ordem_tempos(tempo,antigo.corte).ok()?!=OrdemProvada::Antes{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G27");}return None;}
         }}
+        if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E4");}
         let mut onda=if rapido{
             o.preparar_prefixo_incremental_auditado(p,&entradas,vistos,q,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()).ok()?
         }else{
             o.preparar_prefixo_com_gate_retendo(p,&entradas,vistos,q,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()).ok()?.0
         };
+        if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E5");}
         let (passo,_)=onda.passo_terminais_trecho_gate(p,q,&term,|s,u|decisoes.get(&(u,s)).copied()).ok()??;
-        let PassoDependente::Efeitos(es)=passo else{return None;};
-        if es.len()!=term.len()||!term.iter().all(|&(s,pr,t)|es.iter().filter(|e|e.efeito.efeito==EfeitoOnda::Ponta(pr)&&e.efeito.sinal==s&&e.tempo==t).count()==1){return None;}
-        if onda.concorrentes_independentes_do_fim(p,q,|s,u|!plano.alvos_ril.contains(&u)||decisoes.get(&(u,s))==Some(&false)).ok()?.is_none(){return None;}
+        let PassoDependente::Efeitos(es)=passo else{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G28");}return None;};
+        if es.len()!=term.len()||!term.iter().all(|&(s,pr,t)|es.iter().filter(|e|e.efeito.efeito==EfeitoOnda::Ponta(pr)&&e.efeito.sinal==s&&e.tempo==t).count()==1){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G29");}return None;}
+        if onda.concorrentes_independentes_do_fim(p,q,|s,u|!plano.alvos_ril.contains(&u)||decisoes.get(&(u,s))==Some(&false)).ok()?.is_none(){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G30");}return None;}
         // As emissões não ativam nem modificam outros SPPs. Para este
         // escopo o único consumidor extracelular é uma Uint; inexistente
         // e nenhum broto alcançável ao longo de todo o trecho.
         // Cada pacote permanece individual, com testemunho e ambos tempos.
+        if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E6");}
         term.sort_unstable_by_key(|&(s,pr,_)|(s,pr));
         let mut ativos=self.emissoes_ustr_ativas_sem_candidato.clone();let mut expirados=self.emissoes_ustr_expiradas_sem_receptor.clone();
         for &idx in exp.iter().rev(){expirados.push(ativos.remove(idx));}
@@ -3787,7 +3793,7 @@ impl<'a> MotorCandidato<'a>{
         for &(s,pr,t) in &term{
         let li=o.limites(t).ok()?;let forma=p.forma(pr.ustr).ok()?;let disco=DiscoUstr::novo(&forma,pr.prolongamento).ok()?;
         let(lo,hi)=disco.caixa_faces_exteriores().ok()?;let cx=Caixa::nova(lo,hi).ok()?;let ix=p.material();
-        if !reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).ok()?||!reg.caixa_material_mista_livre(cx,li.maximo).ok()?{return None;}
+        if !reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).ok()?||!reg.caixa_material_mista_livre(cx,li.maximo).ok()?{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G31");}return None;}
         let fs=ix.formas_para_caixa(lo,hi,1000).ok()?.into_iter().map(|x|x.1).collect::<Vec<_>>();
         let ext=|face:FaceMaterial|{
             let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
@@ -3796,12 +3802,12 @@ impl<'a> MotorCandidato<'a>{
             if !a.unico().is_some_and(|v|v.unidade==pr.ustr&&v.prolongamentos.contains(&pr.prolongamento)){return Ok(Exposicao::Impedida);}
             Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
         };
-        let DiscoExposto::Existe(w)=disco.testar_exposicao(300000,ext,|a,b|caixa_exterior_ocupada(&fs,a,b)).ok()?else{return None;};
-        if ext(w).ok()?!=Exposicao::Livre||disco.e_terminal(w).ok()?!=Exposicao::Livre{return None;}
-        let dados=self.sinais.dados(s)?;if dados.fonte>li.minimo||dados.fonte.somar(super::parametros::VIDA_MARCA)?<=li.maximo{return None;}
+        let DiscoExposto::Existe(w)=disco.testar_exposicao(300000,ext,|a,b|caixa_exterior_ocupada(&fs,a,b)).ok()?else{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G32");}return None;};
+        if ext(w).ok()?!=Exposicao::Livre||disco.e_terminal(w).ok()?!=Exposicao::Livre{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G33");}return None;}
+        let dados=self.sinais.dados(s)?;if dados.fonte>li.minimo||dados.fonte.somar(super::parametros::VIDA_MARCA)?<=li.maximo{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G34");}return None;}
         let novo=EmissaoDiscoUstrDependente{pedido:TerminalIntervalarPendente{fonte:pr,sinal:s,tempo:t,limites:li},dados,forma,testemunho:w,fim_disponibilidade:t.somar(DISPONIBILIDADE).ok()?};
-            if ativos.iter().chain(&expirados).any(|e|(e.pedido.sinal,e.pedido.fonte)==(s,pr)){return None;}
-            if antes(novo.fim_disponibilidade){expirados.push(novo);novos_expirados+=1;}else if depois(novo.fim_disponibilidade){ativos.push(novo);}else{return None;}
+            if ativos.iter().chain(&expirados).any(|e|(e.pedido.sinal,e.pedido.fonte)==(s,pr)){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G35");}return None;}
+            if antes(novo.fim_disponibilidade){expirados.push(novo);novos_expirados+=1;}else if depois(novo.fim_disponibilidade){ativos.push(novo);}else{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G36");}return None;}
         }
         // Canonicalização somente do sufixo novo, jamais cronologia.
         expirados[self.emissoes_ustr_expiradas_sem_receptor.len()..].sort_unstable_by_key(|e|(e.pedido.sinal,e.pedido.fonte));
@@ -3811,7 +3817,7 @@ impl<'a> MotorCandidato<'a>{
         for t in novas{if chaves.insert((t.base,t.atraso)){lote.push(t);}}
         for &(id,l,_) in &cotas.cotas{let t=self.brotos_em_curso.get(id)?.camada(l)?;if chaves.insert((t.base,t.atraso)){lote.push(t);}}
         let mut ultimo=self.ultimo_intervalar?;
-        for &t in &lote{if o.ordem_tempos(t,q).ok()?!=OrdemProvada::Antes{return None;}ultimo=ultimo.max(o.limites(t).ok()?.maximo);}
+        for &t in &lote{if o.ordem_tempos(t,q).ok()?!=OrdemProvada::Antes{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G37");}return None;}ultimo=ultimo.max(o.limites(t).ok()?.maximo);}
         self.brotos_em_curso.publicar_cotas(o.relogios_para_prova(),cotas,|_|true)?;
         self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;
         self.gate_ril.as_mut()?.decisoes=decisoes;self.emissoes_ustr_ativas_sem_candidato=ativos;self.emissoes_ustr_expiradas_sem_receptor=expirados;
