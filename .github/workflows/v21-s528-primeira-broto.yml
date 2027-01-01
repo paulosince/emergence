@@ -1,0 +1,56 @@
+name: V21 S528 auditoria de trilhos além das janelas resolvidas
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s528-primeira-broto.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  s363:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Observar coorte real sem fabricar convergência
+        run: |
+          set -o pipefail
+          mkdir -p evidencias-s528
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          export V21_SESSAO_RODADA="$(printf '%032x' "$GITHUB_RUN_ID")"
+          export V21_SESSAO_CFG="$(printf '%s' "$GITHUB_SHA|S528|RIL|coorte-E7-p0-p1|8h|sem-modulacao" | sha256sum | cut -d' ' -f1)"
+          export V21_SESSAO_ESTIMULO="$( { sha256sum "$d/pressao-fixture.bin"; printf '48000Hz|fixture|silencio:8h|fixture'; } | sha256sum | cut -d' ' -f1)"
+          V21_REFERENCIA_SEM_MODULACAO=1 V21_UPROS_CONSTITUINTES=1 V21_PICOS_PARTICIPANTES=1 V21_COORTE_CONTIGUA=1 V21_CURVA_AUTOMATICA=1 V21_CURVA_IMOVEL=1 V21_COORTE_CONVERGENCIA_MISTA=1 V21_DIAGNOSTICO_PAREDE_S=300 V21_REFINAR_BASES_CAUSAIS=1 V21_REFINO_POR_ETAPAS=1 V21_CORRELACAO_MATERIAL=1 V21_TERMINAIS_RETIDOS=1 V21_GATE_RIL_REAL=1 V21_MATERIALIZAR_PREFIXO_GATE=1 V21_EMISSAO_DISCO_REAL=1 V21_CRIVO_RECEPTOR_USTR=1 V21_COMPACTAR_GATE=1 V21_ATIVAR_SPP_SEM_RECEPTOR=1 V21_PLANEJAR_TERMINAL_GATE=1 V21_MATERIALIZAR_TERMINAL_GATE=1 V21_EXECUTAR_TERMINAL_GATE=1 V21_INVENTARIO_PROCURA_GATE=1 V21_TERMINAIS_GATE_CONCORRENTES=1 V21_AUDITAR_TODAS_PROCURA=1 V21_EXPIRAR_GATE_SEPARADO=1 V21_LIMITE_IDA_CONCORRENTE=1 V21_GUARDAR_FRONTEIRA_PROCURA=1 V21_COTAS_RESPOSTA_TODAS=1 V21_EXPIRAR_IDA_CONCORRENTE=1 V21_INVENTARIO_MAGNITUDES=1 V21_JANELAS_GATE_REAL=1 V21_AVANCAR_JANELA_GATE=1 V21_VENCER_JANELA_GATE=1 V21_PREFIXO_JANELA_GATE=1 V21_CONSUMIR_PONTAS_JANELA=1 V21_CONCORRENCIA_NASCIMENTO=1 V21_PUBLICAR_PRIMEIRA_CAMADA=1 V21_PREFIXO_BROTAMENTO=1 V21_AUDITAR_PROCURA_SEGUINTE=1 V21_RESOLVER_REPETICAO_BROTO=1 V21_AVANCAR_REPETICOES=1 V21_DEMANDA_DISTINTA_BROTO=1 V21_GEOMETRIA_DEMANDA_DISTINTA=1 V21_ADMITIR_SEGUNDO_BROTO=1 V21_PREFIXOS_SIMULTANEOS=1 V21_JANELAS_MULTIBROTOS=1 V21_CONTINUAR_MULTIBROTOS=1 V21_DIAG_MULTIBROTO=1 V21_AUDITAR_PREFIXO_TRILHOS=1 V21_TETO_OBSERVACAO_GATE_S=180 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee evidencias-s528/auditoria.log
+          grep -q 'S528 .*' evidencias-s528/auditoria.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s528
+          path: evidencias-s528
+
+# Reexecuta depois de fornecer tempo total no teste de disco inicial.
+
+
+
+
+
+
+

@@ -2148,6 +2148,90 @@ impl<'a> MotorCandidato<'a>{
         Some((k,nr,nd))
     }
 
+    /// S528: o corte material não pode ignorar filhos de
+    /// visitas ainda em curso. Auditar o próximo prefixo da
+    /// coorte estática inteira, no horizonte já certificado do
+    /// grafo, antes de permitir novos passos de brotamento.
+    /// Não publicar visitas nem formar corpos neste diagnóstico.
+    #[cfg(feature="certificacao-numerica")]
+    fn auditar_prefixo_trilhos_multibrotos(&self)->Option<(usize,usize,usize,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
+        let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;
+        let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;let reg=&self.regional.as_ref()?.1;
+        if self.brotos_em_curso.vazio()||self.instante()!=plano.instante||self.bloqueado||self.entrada_instrumental_usada||
+            self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            self.janelas_resposta_gate.keys().any(|k|!self.janelas_vencidas_sem_resposta.contains_key(k))||!reg.pendentes().is_empty(){return None;}
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        let mut corte=None;
+        let fisico=|t:TempoDependente|->Option<bool>{
+            let li=o.limites(t).ok()?;
+            if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo){return Some(false);}
+            for (_,r,_) in self.brotos_em_curso.iter(){if o.ordem_tempos(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return Some(false);}}
+            Some(true)
+        };
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            let mut lo=k;let mut hi=r.quantidade_camadas().checked_sub(1)?;
+            while lo<hi{let mid=lo+(hi-lo+1)/2;if fisico(r.camada(mid)?)?{lo=mid;}else{hi=mid-1;}}
+            let t=r.camada(lo)?;if !fisico(t)?{return None;}
+            if let Some(x)=corte{match o.ordem_tempos(t,x).ok()?{OrdemProvada::Depois=>corte=Some(t),OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>{},_=>return None}}
+            else{corte=Some(t);}
+        }
+        let corte=corte?;let li=o.limites(corte).ok()?;
+        if self.ultimo_intervalar.is_none_or(|t|t>=li.minimo)||o.voltas_podem_preceder(corte).ok()?{return None;}
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
+        }
+        println!("S528 horizonte coorte {:?}, corte físico candidato {corte:?}/{li:?}; {} raízes, {} sinais",plano.horizonte,plano.mapas.len(),entradas.len());
+        let mut vistos=BTreeMap::new();let mut registros:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
+        for (&s,&(base,r)) in &entradas{
+            if !matches!(s,Sinal::Ida(_)){return None;}
+            let dados=self.sinais.dados(s)?;
+            for (&u,&d) in plano.mapas.get(&r)?{
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{continue;}
+                let chegou=o.limites(tempo).ok()?;
+                if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
+                let centro=p.material().snapshot().centro(u)?;
+                let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
+            }
+        }
+        let mut positivos=0usize;let mut novos=vec![];
+        let mut decisoes=BTreeMap::new();
+        for (&u,rs) in &registros{
+            if !plano.alvos_ril.contains(&u){for m in rs{decisoes.insert((u,m.sinal),false);}continue;}
+            let centro=p.material().snapshot().centro(u)?;let mut ms=vec![];
+            for (&s,&(base,r)) in &entradas{
+                let Some(&d)=plano.mapas.get(&r)?.get(&u)else{continue;};
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                let chegou=o.limites(tempo).ok()?;if chegou.minimo>li.maximo{continue;}
+                let dados=self.sinais.dados(s)?;
+                ms.push((MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou},tempo));
+            }
+            for m in rs{
+                let sim=match g.autoriza_grupo_intervalar(centro,&ms,m.tempo,m.marca.id,o).ok()?{
+                    Ok(ids)=>ids.contains(&m.marca.id),
+                    Err(bs)=>{println!("S528 gate prospectivo indeterminado {u} {:?} bases={bs:?}",m.sinal);return None;}
+                };
+                decisoes.insert((u,m.sinal),sim);if sim{positivos+=1;if !g.decisoes.get(&(u,m.sinal)).is_some_and(|v|*v){novos.push((u,m.sinal,m.tempo));}}
+            }
+        }
+        for (&u,rs) in &self.registros_intervalares_estacao{for m in rs{
+            let n=registros.get(&u)?.iter().find(|x|x.sinal==m.sinal)?;
+            if m.tempo!=n.tempo||m.centro!=n.centro||(m.marca.id,m.marca.fonte,m.marca.magnitude)!=(n.marca.id,n.marca.fonte,n.marca.magnitude)||
+                n.marca.chegou.minimo<m.marca.chegou.minimo||n.marca.chegou.maximo>m.marca.chegou.maximo{return None;}
+        }}
+        for (&k,&v) in &g.decisoes{if decisoes.get(&k)!=Some(&v){println!("S528 decisão histórica divergente {k:?}");return None;}}
+        let n=vistos.len();let anteriores=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
+        println!("S528 auditou {n} primeiras visitas, anteriores {anteriores}, positivos={positivos}, novos positivos={}; amostra={:?}",novos.len(),novos.iter().take(8).collect::<Vec<_>>());
+        Some((n,positivos,novos.len(),corte))
+    }
+
     /// S417: leitura de volume da primeira ausência comprovada
     /// no relógio de resposta. Não converte MarcaIntervalar em
     /// MarcaLocal, não cria Ownership, integrador, relógio ou corpo.
@@ -5882,6 +5966,14 @@ mod tests{
                                                                                     println!("S525 trilhos compactados={n}, lotes={lotes}, marcas={marcas}");
                                                                                     if motor.avancar_prefixos_simultaneos().is_some(){println!("S525 novo avanço após trilhos");}
                                                                                     else{println!("S525 próxima fronteira sem avanço; preservar todos efeitos");}
+                                                                                    if std::env::var_os("V21_AUDITAR_PREFIXO_TRILHOS").is_some(){
+                                                                                        let n=motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
+                                                                                        let t=motor.ultimo_intervalar;
+                                                                                        if let Some((visitas,positivos,novos,corte))=motor.auditar_prefixo_trilhos_multibrotos(){println!("S528 prefixo prospectivo {visitas} visitas, {positivos} positivos, {novos} novos; corte={corte:?}; nenhuma visita publicada");}
+                                                                                        else{println!("S528 prefixo prospectivo ainda não certificado; fila preservada");}
+                                                                                        assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);
+                                                                                        assert_eq!(motor.ultimo_intervalar,t);
+                                                                                    }
                                                                                     let tr=tr.expect("cóclea da sessão real");let id=identidade_s512();
                                                                                     let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("sessão real três brotos");
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
