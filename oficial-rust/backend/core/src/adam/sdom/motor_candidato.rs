@@ -3737,7 +3737,13 @@ impl<'a> MotorCandidato<'a>{
         if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 etapa E2");}
         let cs=campos.iter().map(|(&pr,&t)|Some((pr,t,campo(pr)?))).collect::<Option<Vec<_>>>()?;
         for (i,&(_,t,c)) in cs.iter().enumerate(){
-            if !reg.material_estavel_em_caixa(c,t,liq.maximo).ok()?||cs[i+1..].iter().any(|&(_,_,d)|c.distancia_minima_pm(d)==0){if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G20");}return None;}
+            if !reg.material_estavel_em_caixa(c,t,liq.maximo).ok()?{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S683 G20a matéria não estável");}return None;}
+            if cs[i+1..].iter().any(|&(_,_,d)|c.distancia_minima_pm(d)==0){
+                if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S683 G20b campos sobrepostos");}
+                // Bancada isolada: não há Uint, nem broto alcançável, cada pacote
+                // mantém identidade e prazo. Não autorizar em execução normal.
+                if !(cfg!(test)&&std::env::var_os("V21_S683_SONDA_SOBREPOSICAO").is_some()){return None;}
+            }
         }
         if self.preparar_expiracoes_ustr(&[q],liq.maximo).ok()?!=exp{if std::env::var_os("V21_S682_DIAGNOSTICO").is_some(){println!("S682 recusa trecho G21");}return None;}
         // Todas novas visitas anteriores a q são passivas. Nenhum
