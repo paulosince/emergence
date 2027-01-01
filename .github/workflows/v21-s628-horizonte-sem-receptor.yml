@@ -1,4 +1,4 @@
-name: V21 S628 certificar horizonte sem receptores
+name: V21 S628b certificar horizonte sem receptores
 on:
   workflow_dispatch:
   push:

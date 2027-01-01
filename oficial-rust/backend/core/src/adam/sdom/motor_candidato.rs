@@ -7824,7 +7824,7 @@ mod tests{
                 assert!(dados.fonte<=l.minimo&&dados.fonte.somar(super::parametros::VIDA_MARCA).unwrap()>l.maximo);
                 assert!(g.autoriza(pr.ustr,s).unwrap()&&m.janelas_resposta_gate.contains_key(&(pr.ustr,s)));
                 provas+=1;
-            }}
+            }
             for e in &m.emissoes_ustr_ativas_sem_candidato{if e.pedido.fonte==pr{
                 minimo=minimo.min(e.pedido.limites.minimo);assert!(antes(e.fim_disponibilidade));
             }}
