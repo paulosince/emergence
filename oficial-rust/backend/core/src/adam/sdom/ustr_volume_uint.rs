@@ -1940,7 +1940,7 @@ impl BrotosEmCurso{
     pub(super) fn cotas(&self)->Option<&CotasBrotosNoCorte>{self.cotas.as_ref()}
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn publicar_cotas<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,c:CotasBrotosNoCorte,guarda:impl FnOnce(&CotasBrotosNoCorte)->bool)->Option<()> {
-        if CotasBrotosNoCorte::propor(self,a,c.corte)?!=c||!guarda(&c){return None;}
+        if !c.revalidar(self,a)||!guarda(&c){return None;}
         if let Some(old)=&self.cotas{
             use crate::adam::pcrt::intervalo_causal::OrdemProvada;
             if a.ordem(old.corte,c.corte).ok()?!=OrdemProvada::Antes||old.cotas.len()!=c.cotas.len(){return None;}
@@ -2076,6 +2076,7 @@ impl BrotosEmCurso{
 pub(super) struct CotasBrotosNoCorte{
     pub(super) corte:crate::adam::pcrt::intervalo_causal::TempoDependente,
     pub(super) cotas:Vec<(u64,u128,u128)>,
+    pub(super) referencias:Vec<crate::adam::pcrt::intervalo_causal::TempoDependente>,
 }
 #[cfg(feature="certificacao-numerica")]
 impl CotasBrotosNoCorte{
@@ -2098,27 +2099,43 @@ impl CotasBrotosNoCorte{
             if inf>sup||sup>=ultimo{return None;}
             cotas.push((id,inf,sup));
         }
-        Some(Self{corte,cotas})
+        Some(Self{corte,cotas,referencias:vec![]})
+    }
+    pub(super) fn propor_lote<E:Copy+Eq>(bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        corte:crate::adam::pcrt::intervalo_causal::TempoDependente,referencias:&[crate::adam::pcrt::intervalo_causal::TempoDependente])->Option<Self>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if referencias.len()!=2||a.ordem(referencias[0],referencias[1]).ok()?!=OrdemProvada::Indeterminada{return None;}
+        if referencias.iter().any(|&r|a.ordem(r,corte).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let mut x=Self::propor(bs,a,corte)?;x.referencias=referencias.to_vec();Some(x)
+    }
+    pub(super) fn revalidar<E:Copy+Eq>(&self,bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->bool{
+        let novo=if self.referencias.is_empty(){Self::propor(bs,a,self.corte)}else{Self::propor_lote(bs,a,self.corte,&self.referencias)};
+        novo.as_ref()==Some(self)
     }
     pub(super) fn checkpoint(&self)->Vec<u8>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
-        let mut b=b"V21COT01".to_vec();put_t(&mut b,self.corte);b.extend((self.cotas.len()as u64).to_le_bytes());
-        for &(id,l,h) in &self.cotas{b.extend(id.to_le_bytes());b.extend(l.to_le_bytes());b.extend(h.to_le_bytes());}b
+        let mut b=if self.referencias.is_empty(){b"V21COT01".to_vec()}else{b"V21COT02".to_vec()};put_t(&mut b,self.corte);b.extend((self.cotas.len()as u64).to_le_bytes());
+        for &(id,l,h) in &self.cotas{b.extend(id.to_le_bytes());b.extend(l.to_le_bytes());b.extend(h.to_le_bytes());}
+        if !self.referencias.is_empty(){b.extend((self.referencias.len()as u64).to_le_bytes());for &r in &self.referencias{put_t(&mut b,r);}}b
     }
     fn ler(d:&[u8],bs:&BrotosEmCurso)->Option<Self>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
         use super::ustr_encaminhamento::LeitorSinal;
-        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21COT01"{return None;}let corte=get_t(&mut l)?;
+        let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21COT01"&&v!=b"V21COT02"{return None;}let corte=get_t(&mut l)?;
         let n=l.u64()?;if n!=bs.quantidade()as u64{return None;}
         let mut cotas=vec![];for _ in 0..n{let id=l.u64()?;let a=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let b=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);
             if a>b||b>=bs.get(id)?.quantidade_camadas()-1||bs.camada(id)?!=a||cotas.last().is_some_and(|&(j,_,_)|j>=id){return None;}cotas.push((id,a,b));}
-        if !l.fim(){return None;}let x=Self{corte,cotas};if x.checkpoint()!=d{return None;}Some(x)
+        let mut referencias=vec![];if v==b"V21COT02"{if l.u64()?!=2{return None;}for _ in 0..2{referencias.push(get_t(&mut l)?);}}
+        if !l.fim(){return None;}let x=Self{corte,cotas,referencias};if x.checkpoint()!=d{return None;}Some(x)
     }
     pub(super) fn restaurar<E:Copy+Eq>(d:&[u8],bs:&BrotosEmCurso,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>)->Option<Self>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
         use super::ustr_encaminhamento::LeitorSinal;
-        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21COT01"{return None;}let corte=get_t(&mut l)?;
-        let x=Self::propor(bs,a,corte)?;if x.checkpoint()!=d{return None;}Some(x)
+        let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21COT01"&&v!=b"V21COT02"{return None;}let corte=get_t(&mut l)?;
+        let n=l.u64()?;if n!=bs.quantidade()as u64{return None;}
+        for _ in 0..n{l.ler(40)?;}
+        let x=if v==b"V21COT01"{Self::propor(bs,a,corte)?}else{if l.u64()?!=2{return None;}let refs=[get_t(&mut l)?,get_t(&mut l)?];Self::propor_lote(bs,a,corte,&refs)?};
+        if !l.fim()||x.checkpoint()!=d{return None;}Some(x)
     }
 }
 
