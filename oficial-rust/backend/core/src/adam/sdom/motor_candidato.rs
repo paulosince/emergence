@@ -3908,8 +3908,7 @@ impl<'a> MotorCandidato<'a>{
         let o=self.onda_intervalar.as_ref()?;
         if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
         let s=self.brotos_desprendidos.get(broto)?;
-        if o.ordem_tempos(s.tempo_publicado(),t).ok()?!=OrdemProvada::MesmoQuantum{return None;}
-        let (c,r,_)=s.estado_fisico()?;
+        let (c,r,_)=s.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
         let li=o.limites(t).ok()?;
         let reg=&self.regional.as_ref()?.1;
         let b=reg.buscar_contato_ponta(upro,li,c,r,max,|f|{
@@ -3926,6 +3925,30 @@ impl<'a> MotorCandidato<'a>{
         }).ok()??;
         if let Some(f)=b.melhor{return self.certificar_contato_semente(broto,upro,f.face,t).map(Ok);}
         if b.provada{Some(Err(()))}else{None}
+    }
+
+    /// S660: inventário de todas as Upros existentes, sem filtro por
+    /// grupo conveniente. A ordem de IDs serve apenas ao registro;
+    /// nenhuma face, Upro ou semente ganha precedência causal.
+    /// Retorna também as que ainda não puderam ser classificadas.
+    #[cfg(feature="certificacao-numerica")]
+    fn inventariar_contatos_semente(&self,broto:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
+      ->Option<(Vec<ContatoSementeCandidato>,Vec<u64>,usize)>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let o=self.onda_intervalar.as_ref()?;
+        if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
+        self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+        let reg=&self.regional.as_ref()?.1;
+        let mut contatos=vec![];let mut refinar=vec![];let mut ausentes=0usize;
+        for upro in reg.identidades_upros(){
+            match self.buscar_contato_semente(broto,upro,t,max){
+                Some(Ok(c))=>contatos.push(c),
+                Some(Err(()))=>ausentes=ausentes.checked_add(1)?,
+                None=>refinar.push(upro),
+            }
+        }
+        if contatos.len().checked_add(refinar.len())?.checked_add(ausentes)?!=reg.quantidade(){return None;}
+        Some((contatos,refinar,ausentes))
     }
 
     /// Consumidor conservador de frentes pós-desprendimento.
@@ -12942,6 +12965,7 @@ pub(crate) mod checkpoint_motor_composto{
         let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(crate::Voxel::novo(0,0,0),crate::Voxel::novo(1,0,0)).unwrap();
         assert!(m.certificar_contato_semente(0,1,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert!(m.buscar_contato_semente(0,1,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
+        assert!(m.inventariar_contatos_semente(0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);

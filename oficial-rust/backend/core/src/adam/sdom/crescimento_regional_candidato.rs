@@ -209,6 +209,8 @@ impl CrescimentoRegionalCandidato{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn origem_da_upro(&self,id:u64)->Option<OrigemTransdutiva>{self.ramos.get(&id).map(|r|r.origem)}
     pub fn quantidade(&self)->usize{self.ramos.len()}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn identidades_upros(&self)->impl Iterator<Item=u64>+'_ {self.ramos.keys().copied()}
     pub fn pendentes(&self)->Vec<(u64,PendentePrimario)>{self.ramos.iter().filter_map(|(&id,r)|r.pendente.map(|p|(id,p))).collect()}
     pub fn ponta_confirmada(&self,id:u64)->Option<Voxel>{self.ramos.get(&id).map(|r|r.ponta)}
     pub fn pendentes_detalhe(&self)->Vec<(u64,Voxel,[i64;3],Option<DirecaoLocal>,PendentePrimario)>{self.ramos.iter().filter_map(|(&id,r)|r.pendente.map(|p|(id,r.ponta,r.preferencia,r.atual,p))).collect()}

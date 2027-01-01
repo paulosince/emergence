@@ -2378,6 +2378,20 @@ impl PosBrotoMaterial{
     pub(super) fn envolvente_atual(&self)->Option<crate::espaco::influencia::Caixa>{self.envolvente_corpos(None)}
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
+    /// S660: a mesma matéria certificada pode ser lida num corte
+    /// de OUTRA unidade, estritamente antes da próxima fronteira.
+    /// Nunca antecipa deslocamento, expansão ou recuperação.
+    pub(super) fn estado_fisico_no_corte<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<(Voxel,u64,u128)>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        match a.ordem(self.publicado,t).ok()?{
+            OrdemProvada::MesmoQuantum=>self.estado_fisico(),
+            OrdemProvada::Antes=>{
+                if a.ordem(t,self.proxima_frente(a)?.tempo).ok()?==OrdemProvada::Antes{self.estado_fisico()}else{None}
+            },
+            _=>None,
+        }
+    }
     /// A recusa de uma envolvente não é impedimento. Só um
     /// voxel pertencente à esfera filha proposta E à matéria
     /// efetiva da mãe (considerando débito e recuperação) é
@@ -2866,7 +2880,16 @@ fn s526_pos_broto_consulta_materia(){
     let materna=ConsultaMaterial{certos:vec![Atribuicao{unidade:1,soma:true,prolongamentos:vec![]}],indeterminados:vec![]};
     assert!(matches!(r.consultar_atual(&a,p,deb,materna),Some(Definida{ustrs,broto:None})if ustrs.certos.is_empty()));
     assert!(matches!(r.consultar_atual(&a,p.somar(dt(1)).unwrap(),lead,vazio()),Some(FasePosteriorPendente)));
+    let estado=r.estado_fisico().unwrap();
+    assert_eq!(r.estado_fisico_no_corte(&a,p),Some(estado));
+    let antes=p.somar(dt(1)).unwrap();let prox=r.proxima_frente(&a).unwrap().tempo;
+    assert_eq!(a.ordem(antes,prox).unwrap(),crate::adam::pcrt::intervalo_causal::OrdemProvada::Antes);
+    assert_eq!(r.estado_fisico_no_corte(&a,antes),Some(estado));
+    assert!(r.estado_fisico_no_corte(&a,prox).is_none());
+    assert!(r.estado_fisico_no_corte(&a,ini).is_none());
+    println!("S660 corpo preservado em corte alheio entre frentes; passado e próxima fronteira não aplicada recusados");
     let raw=r.checkpoint();let rr=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(rr.checkpoint(),raw);
+    assert_eq!(rr.estado_fisico_no_corte(&a,antes),Some(estado));
     // S554: controles da agenda conjunta, sem alegar que a
     // guarda instrumental é um certificado da matéria regional.
     let mut rr=rr;let mut cont=[0u64;3];
