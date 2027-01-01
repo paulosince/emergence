@@ -2579,6 +2579,52 @@ impl<'a> MotorCandidato<'a>{
         Some((n,positivos,novos.len(),corte))
     }
 
+    /// S563: sondar a extensão do catálogo do grafo estático.
+    /// Nenhuma visita futura é publicada, nem se infere estabilidade
+    /// da matéria a partir de uma distância. Cada distância antiga
+    /// tem que sobreviver exatamente, todas as novas após o teto
+    /// previamente certificado, com as bases e entradas originais.
+    #[cfg(feature="certificacao-numerica")]
+    fn sondar_extensao_coorte(&self,ate:u128)->Option<(Instante,usize,usize,usize)>{
+        use crate::adam::pcrt::intervalo_causal::TempoDependente;
+        use super::ustr_onda_trilhos::atrasos_primeiras_visitas;
+        let antigo=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;let p=self.ustrs.plano_regional()?;
+        if self.instante()!=antigo.instante||self.bloqueado||self.uints.quantidade()!=0||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||self.entrada_instrumental_usada{return None;}
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=antigo.entradas{return None;}
+        let mut mapas=BTreeMap::new();let mut teto=Instante::de_femtossegundos(u128::MAX);
+        for &(base,r) in entradas.values(){
+            if !mapas.contains_key(&r){
+                let novo=atrasos_primeiras_visitas(p,r,ate).ok()?;let velho=antigo.mapas.get(&r)?;
+                if velho.iter().any(|(u,d)|novo.get(u)!=Some(d)){println!("S563 distância histórica divergente, sondagem rejeitada");return None;}
+                mapas.insert(r,novo);
+            }
+            let lo=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?.minimo;
+            teto=teto.min(lo.somar(crate::Duracao::de_femtossegundos(ate))?);
+        }
+        if teto<=antigo.horizonte{return None;}
+        let(mut novos,mut anteriores,mut alvos)=(0usize,0usize,0usize);
+        for &(base,r) in entradas.values(){
+            let velho=antigo.mapas.get(&r)?;let novo=mapas.get(&r)?;
+            anteriores+=velho.len();
+            for (&u,&d) in novo{
+                if velho.contains_key(&u){continue;}
+                // Base + atraso provado não antecede o teto antigo.
+                if o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}).ok()?.minimo<antigo.horizonte{
+                    println!("S563 nova visita antes do teto antigo, sondagem rejeitada");return None;
+                }
+                novos+=1;if antigo.alvos_ril.contains(&u){alvos+=1;}
+            }
+        }
+        for rs in self.registros_intervalares_estacao.values(){for m in rs{
+            let &(base,r)=entradas.get(&m.sinal)?;let d=*mapas.get(&r)?.get(&m.ustr)?;
+            if m.tempo!=(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}){return None;}
+        }}
+        Some((teto,anteriores,novos,alvos))
+    }
     #[cfg(feature="certificacao-numerica")]
     fn prefixo_proxima_fronteira_brotos(&mut self)->Option<(u8,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
@@ -6707,6 +6753,14 @@ mod tests{
                                                                         assert_eq!(ps.len(),2);assert!(ps.iter().all(|(id,k)|*k>=antes[id]));
                                                                         assert!(ps.iter().any(|(id,k)|*k>antes[id]));
                                                                         println!("S519 dois prefixos publicados no mesmo corte causal");
+                                                                        if std::env::var_os("V21_SONDA_EXTENDER_COORTE").is_some(){
+                                                                            let antes=(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
+                                                                            for ate in [35_000_000_000_000_000u128,60_000_000_000_000_000,120_000_000_000_000_000]{
+                                                                                let r=motor.sondar_extensao_coorte(ate).expect("S563 extensão sem alteração histórica");
+                                                                                println!("S563 teto prospectivo {ate}fs: {r:?}; nenhuma visita/evento publicado");
+                                                                                assert_eq!(antes,(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>()));
+                                                                            }
+                                                                        }
                                                                         if std::env::var_os("V21_SONDA_SAIDA_BROTOS").is_some(){
                                                                             let o=motor.onda_intervalar.as_ref().unwrap();let t=*motor.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
                                                                             let malha=motor.ustrs.malha_regional().unwrap();let reg=&motor.regional.as_ref().unwrap().1;
