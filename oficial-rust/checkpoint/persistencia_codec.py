@@ -110,6 +110,34 @@ def save(meta, path, cap, codec='gzip'):
                 if f.read(1): raise ValueError("quantidade de blocos inconsistente")
         print(f"Checkpoint imutável persistido: {size} bytes comprimidos, {raw_n} originais, SHA256 {sha.hex()}. Aguardar auditoria.")
 
+def validar_base_cache(meta, raw):
+    """S640: revalidar âncora integral já baixada nesta VM.
+    Não confiar em cache por nome; verificar blobs dentro do banco,
+    sem enviar seu conteúdo, e hash bruto/identidade do arquivo.
+    """
+    rodada,seq,v,c,s,prev=identity(meta)
+    with conn() as cx,cx.cursor() as q:
+        q.execute("""SELECT m.versao,m.configuracao,m.estimulo,m.anterior,m.raw_sha256,m.bytes_originais,
+            m.sha256,m.bytes_comprimidos,m.blocos,a.aprovada,
+            count(b.ordinal),min(b.ordinal),max(b.ordinal),sum(octet_length(b.conteudo)),
+            bool_and(sha256(b.conteudo)=b.sha256),sha256(string_agg(b.conteudo,''::bytea ORDER BY b.ordinal)),
+            (SELECT substring(z.conteudo FROM 1 FOR 6) FROM emergence_checkpoint.bloco z
+               WHERE z.rodada=m.rodada AND z.trecho=m.trecho AND z.ordinal=0)
+            FROM emergence_checkpoint.manifesto m JOIN emergence_checkpoint.bloco b USING(rodada,trecho)
+            JOIN emergence_checkpoint.auditoria a ON a.rodada=m.rodada AND a.trecho=m.trecho AND a.sha256=m.sha256
+            WHERE m.rodada=%s AND m.trecho=%s GROUP BY m.rodada,m.trecho,a.aprovada""",(rodada,seq))
+        row=q.fetchone()
+    if not row or row[:4]!=(v,c,s,prev) or row[9] is not True:
+        raise ValueError("cache base não auditado ou identidade divergente")
+    rawsha,raw_n,sha,n,k=row[4:9]
+    count,first,last,size,ok,concat,magic=row[10:]
+    if not 0<raw_n<=MAX_RAW or not 0<k or (count,first,last,int(size or 0),ok,concat)!=(k,0,k-1,n,True,sha):
+        raise ValueError("blocos da base divergentes")
+    if not (magic[:2]==b"\x1f\x8b" or magic==b"\xfd7zXZ\x00"):
+        raise ValueError("cache não é âncora integral gzip/XZ")
+    if hash_file(raw)!=(rawsha,raw_n):raise ValueError("cache bruto divergente")
+    validar_envelope(raw,(rodada,seq,v,c,s,prev))
+
 def restore(meta, output):
     rodada,seq,versao,cfg,stim,prev=identity(meta)
     if output.exists(): raise FileExistsError("não sobrescrever checkpoint local")
@@ -125,7 +153,7 @@ def restore(meta, output):
             if not 0<raw_n<=MAX_RAW: raise ValueError("snapshot original fora do limite")
             with z.open("wb") as f:
                 for i in range(chunks):
-                    q.execute("SELECT conteudo,sha256 FROM emergence_checkpoint.bloco WHERE rodada=%s AND trecho=%s AND ordinal=%s",(rodada,seq,i))
+                    q.execute("SELECT conteudo,sha256 FROM emergence_checkpoint.bloco WHERE rodada=%s AND trecho=%s AND ordinal=%s",(rodada,seq,i),binary=True)
                     x=q.fetchone()
                     if not x or hashlib.sha256(x[0]).digest()!=x[1]: raise ValueError("bloco ausente ou inválido")
                     f.write(x[0])

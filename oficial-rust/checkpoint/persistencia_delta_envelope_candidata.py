@@ -7,13 +7,18 @@ import argparse,hashlib,json,pathlib,tempfile
 import persistencia_codec as p
 import delta_envelope_candidato as d
 
-def save(meta,target,base_meta,cap=256<<20):
+def save(meta,target,base_meta,cap=256<<20,base_cache=None):
     rid,seq,v,c,s,prev=p.identity(meta)
     if seq!=0 or prev is not None:raise ValueError("S615 apenas nova identidade derivada")
     if not 0<cap<=256<<20:raise ValueError("cap fora do limite")
     with tempfile.TemporaryDirectory() as td:
         td=pathlib.Path(td);base=td/"base";patch=td/"patch";recon=td/"recon"
-        p.restore(base_meta,base) # âncora integral auditada, rejeita delta recursivo
+        if base_cache is None:p.restore(base_meta,base)
+        else:
+            base=base_cache
+            if base.exists():p.validar_base_cache(base_meta,base)
+            else:p.restore(base_meta,base)
+        # âncora integral auditada, rejeita delta recursivo
         d.encode(base_meta,base,meta,target,patch)
         blob=patch.read_bytes();rawsha,raw_n=p.hash_file(target)
         d.decode(blob,base_meta,base,meta,recon,rawsha,raw_n)
@@ -42,7 +47,7 @@ def save(meta,target,base_meta,cap=256<<20):
         print(f"S615 delta persistido: {size} bytes, {raw_n} originais, SHA {sha.hex()} rawSHA {rawsha.hex()}")
         return sha
 
-def restore(meta,out):
+def restore(meta,out,base_cache=None):
     rid,seq,v,c,s,prev=p.identity(meta)
     if seq!=0 or prev is not None:raise ValueError("identidade delta não suportada")
     if out.exists():raise FileExistsError("não sobrescrever")
@@ -56,7 +61,7 @@ def restore(meta,out):
         if not 0<size<=256<<20 or not 0<raw_n<=d.MAX_RAW or n!=(size+p.CHUNK-1)//p.CHUNK:raise ValueError("limite")
         data=bytearray()
         for i in range(n):
-            q.execute("SELECT conteudo,sha256 FROM emergence_checkpoint.bloco WHERE rodada=%s AND trecho=%s AND ordinal=%s",(rid,seq,i))
+            q.execute("SELECT conteudo,sha256 FROM emergence_checkpoint.bloco WHERE rodada=%s AND trecho=%s AND ordinal=%s",(rid,seq,i),binary=True)
             z=q.fetchone()
             if not z or hashlib.sha256(z[0]).digest()!=z[1]:raise ValueError("bloco inválido")
             data.extend(z[0])
@@ -66,14 +71,19 @@ def restore(meta,out):
     bm,*_=d.parse(blob)
     with tempfile.TemporaryDirectory(dir=out.parent) as td:
         td=pathlib.Path(td);bmeta=td/"base.json";base=td/"base"
-        bmeta.write_text(json.dumps(bm));p.restore(bmeta,base)
+        bmeta.write_text(json.dumps(bm))
+        if base_cache is None:p.restore(bmeta,base)
+        else:
+            base=base_cache
+            if base.exists():p.validar_base_cache(bmeta,base)
+            else:p.restore(bmeta,base)
         d.decode(blob,bmeta,base,meta,out,rawsha,raw_n)
     print(f"S615 delta auditado restaurado: SHA {sha.hex()}")
 
 if __name__=="__main__":
-    ap=argparse.ArgumentParser();ap.add_argument("acao",choices=["salvar","retomar"]);ap.add_argument("meta",type=pathlib.Path);ap.add_argument("arquivo",type=pathlib.Path);ap.add_argument("--base-meta",type=pathlib.Path)
+    ap=argparse.ArgumentParser();ap.add_argument("acao",choices=["salvar","retomar"]);ap.add_argument("meta",type=pathlib.Path);ap.add_argument("arquivo",type=pathlib.Path);ap.add_argument("--base-meta",type=pathlib.Path);ap.add_argument("--base-cache",type=pathlib.Path)
     a=ap.parse_args()
     if a.acao=="salvar":
         if a.base_meta is None:raise ValueError("âncora obrigatória")
-        save(a.meta,a.arquivo,a.base_meta)
-    else:restore(a.meta,a.arquivo)
+        save(a.meta,a.arquivo,a.base_meta,base_cache=a.base_cache)
+    else:restore(a.meta,a.arquivo,base_cache=a.base_cache)
