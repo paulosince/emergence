@@ -446,6 +446,14 @@ impl OndaDependenteCandidata{
         a==b
     }
 
+    /// S631: inventário físico de agenda, com ID instrumental em
+    /// coluna separada para auditar os IDs preexistentes.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn inventario_fisico_s631(&self)->Vec<(Sinal,EfeitoOnda,BaseTemporal,Duracao,u64)>{
+        let mut out=self.agenda.eventos_pendentes().map(|e|(e.efeito.sinal,e.efeito.efeito,e.tempo.base,e.tempo.atraso,e.id)).collect::<Vec<_>>();
+        out.sort_unstable();out
+    }
+
     pub fn nova()->Self{Self{agenda:AgendaDependente::nova(),vistos:BTreeMap::new(),proximo_id:0}}
     pub fn entrada(&mut self,base:BaseTemporal,intervalo:IntervaloInstante,ustr:u64,sinal:Sinal)->Result<(),ErroOndaDependente>{
         self.agenda.base(base,intervalo).map_err(ErroOndaDependente::Agenda)?;
