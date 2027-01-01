@@ -50,6 +50,68 @@ fn segmento(w:[i128;3],n:[i128;3])->(i128,i128,i128){
     else if h>=nn{let d=std::array::from_fn::<_,3,_>(|i|w[i]-n[i]);(dot(d,d),1,nn)}
     else{(dot(w,w)*nn-h*h,nn,h)}
 }
+/// S590: prova suficiente de afastamento contínuo em coordenadas
+/// axiais (z,rho); a rotação do disco não altera a distância mínima.
+/// Os intervalos cobrem a base e a ponta algébricas; o frusto verdadeiro
+/// está dentro de cada cilindro de raio superior usado na subdivisão.
+/// Só `true` prova disjunção de voxels; false não prova colisão.
+fn perfil_fora_esfera(zlo:i128,zhi:i128,rho_lo:i128,blo:i128,bhi:i128,elo:i128,ehi:i128,rb:i128,rt:i128,r:i128,max:u64)->Option<bool>{
+    if blo>bhi||elo>ehi||bhi>=elo||rb<rt||rt<0||r<0||zlo>zhi||rho_lo<0{return None;}
+    let den=ehi.checked_sub(blo)?;let dif=rb.checked_sub(rt)?;let r2=r.checked_mul(r)?;
+    let mut fila=vec![(blo,ehi)];let mut n=0u64;
+    while let Some((l,h))=fila.pop(){
+        if n>=max{return Some(false);}n+=1;
+        let t=l.checked_sub(bhi)?.max(0).min(den);
+        let sup=rb.checked_sub(dif.checked_mul(t)?.div_euclid(den))?;
+        let dz=zlo.checked_sub(h)?.max(l.checked_sub(zhi)?).max(0);
+        let dr=rho_lo.checked_sub(sup)?.max(0);
+        let d2=dz.checked_mul(dz)?.checked_add(dr.checked_mul(dr)?)?;
+        if d2>r2{continue;}
+        if h-l<=1{return Some(false);}
+        let m=l+(h-l)/2;fila.push((m,h));fila.push((l,m));
+    }
+    Some(true)
+}
+fn frusto_fora_esfera_axial(a:Voxel,c:Voxel,n:[i128;3],ru:i128)->bool{
+    let f=||->Option<bool>{
+        use crate::medidas::raiz_limites_escalada;
+        let bits=8u32;let s=1i128<<bits;
+        let raiz=|x:i128|->Option<(i128,i128)>{let (l,h)=raiz_limites_escalada(u128::try_from(x).ok()?,bits)?;Some((i128::try_from(l).ok()?,i128::try_from(h).ok()?))};
+        let d=delta(a,c);
+        if n.iter().any(|x|x.abs()>2*AL)||d.iter().any(|x|x.abs()>AL+ru){return None;}
+        let nn=dot(n,n);let h=dot(d,n);let pp=nn.checked_mul(dot(d,d))?.checked_sub(h.checked_mul(h)?)?;
+        let (nl,nu)=raiz(nn)?;if nl<=0{return None;}
+        let (bl,bh)=raiz(RS*RS-RB*RB)?;let (pl,_)=raiz(pp)?;
+        let x=h.checked_mul(s)?.checked_mul(s)?;
+        let zl=x.div_euclid(nl).min(x.div_euclid(nu));
+        let zh=x.div_euclid(nl).max(x.div_euclid(nu)).checked_add(1)?;
+        let rho=pl.checked_mul(s)?.div_euclid(nu);
+        let rt=i128::from(super::parametros::USTR_PROTUBERANCIA_PONTA_DIAM_PM/2);
+        perfil_fora_esfera(zl,zh,rho,bl,bh,nl/2,(nu+1)/2,RB*s,rt*s,ru*s,4096)
+    };
+    f().unwrap_or(false)
+}
+#[cfg(test)]
+#[test]
+fn s590_perfil_axial_oraculo(){
+    // Frusto pequeno de z=3..13, raio linear 7..2.
+    // Sempre que a prova disser livre, nenhum ponto de uma
+    // malha fina independente do sólido contínuo pode intersectar.
+    let mut n=0usize;
+    for z in -4i128..=24{for rho in 0i128..=18{for r in 1i128..=5{
+        let livre=perfil_fora_esfera(z*20,z*20,rho*20,60,60,260,260,140,40,r*20,4096).unwrap();
+        if livre{
+            n+=1;
+            for a in 60i128..=260{let rr=(280-(a-60))/2;
+                for q in 0..=rr{
+                    assert!((a-z*20).pow(2)+(q-rho*20).pow(2)>(r*20).pow(2));
+                }
+            }
+        }
+    }}}
+    assert!(n>0);
+    println!("S590 {n} provas de afastamento, nenhum conflito no oráculo pequeno");
+}
 fn colisao_forma_raio(f:&FormaUstr,c:Voxel,ru:i128)->Result<(Option<(ParteUstr,Voxel)>,bool),ErroVolume>{
     let a=f.centro();let d=delta(a,c);
     if d.iter().any(|x|x.abs()>AL+ru)||dot(d,d)>(AL+ru)*(AL+ru){return Ok((None,false));}
@@ -79,6 +141,7 @@ fn colisao_forma_raio(f:&FormaUstr,c:Voxel,ru:i128)->Result<(Option<(ParteUstr,V
         let n=eixo(a,p.extremidade);let nn=dot(n,n);
         let (num,den,h)=segmento(w,n);
         if num>4*(ru+RB)*(ru+RB)*den{continue;}
+        if std::env::var_os("V21_S590_AXIAL_FRUSTO").is_some()&&frusto_fora_esfera_axial(a,c,n,ru){continue;}
         // Mesmo testemunho axial anterior, mesmo classificador
         // da identidade relevante, sem recalcular 13 outros frustos.
         let base=std::array::from_fn::<_,3,_>(|i|coords(a)[i]+(n[i]*h).div_euclid(2*nn));
@@ -177,6 +240,7 @@ fn colisao_forma_refinada_raio(f:&FormaUstr,c:Voxel,ru:i128,max:u64)->Result<(Op
     for p in f.prolongamentos(){
         let n=eixo(a,p.extremidade);let (num,den,_)=segmento(t,n);
         if num>4*(ru+RB)*(ru+RB)*den{continue;}
+        if std::env::var_os("V21_S590_AXIAL_FRUSTO").is_some()&&frusto_fora_esfera_axial(a,c,n,ru){continue;}
         let (w,inc)=refino_intersecao(c,a,AL,ru,|l,h|caixa_fora_frusto(a,n,l,h),|q|{
             match p.extremidade{
                 Extremidade::Livre{ponta}=>classificar_frusto_livre(a,ponta,q),
