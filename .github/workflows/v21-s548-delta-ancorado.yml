@@ -1,0 +1,24 @@
+name: V21 S548 protocolo candidato de delta ancorado
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s548-delta-ancorado.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prova sintética de reconstrução e falha fechada
+        run: |
+          set -o pipefail
+          python3 oficial-rust/checkpoint/delta_candidato.py | tee s548.log
+          grep -q 'S548 PASS' s548.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-s548
+          path: s548.log
