@@ -2752,19 +2752,33 @@ impl<'a> MotorCandidato<'a>{
             }
             if npos!=consumidos.len(){return None;}
             let total=anteriores.len();
-            let candidato=if std::env::var_os("V21_AUDITAR_PREFIXO_INCREMENTAL").is_some(){
+            // S544: usar candidato só no controle fechado, após
+            // o prefixo integral S531. O chamador conserva malha,
+            // entradas, relógios/gate e inventário; nenhum consumidor
+            // fora deste regime usa esta escolha experimental.
+            let rapido=std::env::var_os("V21_USAR_PREFIXO_INCREMENTAL").is_some();
+            let candidato=if rapido||std::env::var_os("V21_AUDITAR_PREFIXO_INCREMENTAL").is_some(){
                 let inicio=std::time::Instant::now();
                 let v=o.preparar_prefixo_incremental_auditado(p,&entradas,anteriores.clone(),ct,&self.terminais_gate_abreviados,&consumidos,|s,u|ord_gate.get(&(u,s)).copied());
-                match v{Ok(x)=>{println!("S540 candidato incremental em {:?}",inicio.elapsed());Some(x)},Err(e)=>{println!("S540 candidato incremental recusado: {e:?}");None}}
+                match v{
+                    Ok(x)=>{println!("S540 candidato incremental em {:?}",inicio.elapsed());Some(x)},
+                    Err(e)=>{println!("S540 candidato incremental recusado: {e:?}");None}
+                }
             }else{None};
-            let inicio_integral=std::time::Instant::now();
-            let (onda,inibidos,_,preservados)=match o.preparar_prefixo_com_gate_retendo(p,&entradas,anteriores,ct,&self.terminais_gate_abreviados,&consumidos,|s,u|ord_gate.get(&(u,s)).copied()){
-                Ok(v)=>v,Err(e)=>{println!("S531 reconstrução prefixo recusada: {e:?}");return None;}
+            let (onda,contagens)=if rapido{
+                let x=candidato?; // nunca prosseguir com candidato recusado
+                (x,None)
+            }else{
+                let inicio_integral=std::time::Instant::now();
+                let (onda,inibidos,_,preservados)=match o.preparar_prefixo_com_gate_retendo(p,&entradas,anteriores,ct,&self.terminais_gate_abreviados,&consumidos,|s,u|ord_gate.get(&(u,s)).copied()){
+                    Ok(v)=>v,Err(e)=>{println!("S531 reconstrução prefixo recusada: {e:?}");return None;}
+                };
+                if let Some(c)=candidato{
+                    assert!(onda.mesmos_eventos_e_ids(&c),"S540 divergência em visitas, eventos pendentes, relógios dependentes ou IDs");
+                    println!("S540 igualdade integral de visitas, relógios dependentes, efeitos e IDs; referência {:?}",inicio_integral.elapsed());
+                }
+                (onda,Some((inibidos,preservados)))
             };
-            if let Some(c)=candidato{
-                assert!(onda.mesmos_eventos_e_ids(&c),"S540 divergência em visitas, eventos pendentes, relógios dependentes ou IDs");
-                println!("S540 igualdade integral de visitas, relógios dependentes, efeitos e IDs; referência {:?}",inicio_integral.elapsed());
-            }
             let mut conf=vec![];
             for e in onda.efeitos_podem_preceder(ct).ok()?{
                 if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
@@ -2804,7 +2818,9 @@ impl<'a> MotorCandidato<'a>{
             self.gate_ril.as_mut().expect("gate verificado").decisoes=ord_gate;
             self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
             self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
+            if let Some((inibidos,preservados))=contagens{
             println!("S533 prefixo conjunto: tipo={tipo}, visitas={total}, novas janelas={nov_j}, inibidos={inibidos}, preservados={preservados}, camadas={ps:?}, empate={empate}; nenhum novo efeito executado");
+            }else{println!("S544 prefixo incremental efetivo: tipo={tipo}, visitas={total}, novas janelas={nov_j}, camadas={ps:?}, empate={empate}; contagem agregada de abreviações será auditada pela referência");}
             Some((tipo,ct))
     }
 
@@ -6660,6 +6676,11 @@ mod tests{
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
                                                                                     if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){s537_exportar_blocos_transitorios("depois",&d);}
                                                                                     std::fs::write(&p,&d).unwrap();
+                                                                                    if std::env::var_os("V21_HASH_CONTROLE").is_some(){
+                                                                                        let z=std::process::Command::new("sha256sum").arg(&p).output().unwrap();assert!(z.status.success());
+                                                                                        let t=std::str::from_utf8(&z.stdout).unwrap();println!("S544 SHA integral {}",t.split_whitespace().next().unwrap());
+                                                                                    }
+
                                                                                     let z=std::process::Command::new("gzip").args(["-n","-c"]).arg(&p).output();
                                                                                     if std::env::var_os("V21_COMPARAR_COMPRESSAO_PRIVADA").is_some(){
                                                                                         let cases:[(&str,&[&str],&[&str]);4]=[
