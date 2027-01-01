@@ -1,0 +1,43 @@
+name: V21 S551 persistência diferencial candidata em PostgreSQL descartável
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s551-delta-persistencia.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: controle
+          POSTGRES_PASSWORD: somente-controle-sintetico
+          POSTGRES_DB: controle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U controle"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Controle sintético isolado (não Neon)
+        env:
+          TEST_DSN: postgresql://controle:somente-controle-sintetico@localhost:5432/controle
+        run: |
+          set -o pipefail
+          python oficial-rust/checkpoint/controle_delta_db.py | tee s551.log
+          grep -q 'S551 PASS' s551.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-s551
+          path: s551.log
