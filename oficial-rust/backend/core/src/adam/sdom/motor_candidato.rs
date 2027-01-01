@@ -6647,6 +6647,14 @@ mod tests{
                                                                                                 }else{println!("S532 ordem/material do próximo terminal ainda não decidível; fila preservada");}
                                                                                                 assert_eq!(motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),antes);
                                                                                                 assert_eq!(motor.uints.quantidade(),0);
+                                                                                                if std::env::var_os("V21_REAL_DELTA_PERSIST").is_some(){
+                                                                                                    let id=identidade_s512();let d=motor.checkpoint_sessao(tr.expect("cóclea"),id,512usize<<20,10_000_000).expect("S552 âncora real");
+                                                                                                    let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::create_dir_all(&dir).unwrap();std::fs::write(dir.join("agenda.bin"),&d).unwrap();
+                                                                                                    // Mesmo codec/parametrização do transportador legado, sem senha nem acesso ao banco.
+                                                                                                    let z=std::process::Command::new("python3").args(["-c","import gzip,hashlib,sys,pathlib; p=pathlib.Path(sys.argv[1]); z=p.with_suffix('.gz');\nwith p.open('rb') as f,z.open('wb') as o,gzip.GzipFile(fileobj=o,mode='wb',filename='',mtime=0) as g:\n while data:=f.read(4*1024*1024):g.write(data)\nwith z.open('rb') as f: print(hashlib.file_digest(f,'sha256').hexdigest())\nz.unlink()"]).arg(dir.join("agenda.bin")).output().unwrap();
+                                                                                                    assert!(z.status.success());let hash=std::str::from_utf8(&z.stdout).unwrap().trim();assert_eq!(hash.len(),64);std::fs::write(dir.join("base.sha"),hash).unwrap();
+                                                                                                    println!("S552 âncora real de {} bytes, identidade trecho zero",d.len());
+                                                                                                }
                                                                                                 if std::env::var_os("V21_CHECKPOINT_FRONTEIRA_REAL").is_some(){
                                                                                                     let id=identidade_s512();
                                                                                                     let d=motor.checkpoint_sessao(tr.expect("cóclea"),id,512usize<<20,10_000_000).expect("sessão antes de expirar");
@@ -6723,6 +6731,13 @@ mod tests{
                                                                                         assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),0);assert_eq!(motor.brotos_em_curso.quantidade(),3);
                                                                                         let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());std::fs::write(dir.join("continuo.bin"),&d).unwrap();
                                                                                         println!("S545 referência após expiração real preservada");
+                                                                                    }
+                                                                                    if std::env::var_os("V21_REAL_DELTA_PERSIST").is_some(){
+                                                                                        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let hash=std::fs::read_to_string(dir.join("base.sha")).unwrap();
+                                                                                        let prev:[u8;32]=std::array::from_fn(|i|u8::from_str_radix(&hash[2*i..2*i+2],16).unwrap());
+                                                                                        let seguinte=id.seguinte(prev).expect("S552 identidade seguinte");
+                                                                                        let next=motor.checkpoint_sessao(tr,seguinte,512usize<<20,10_000_000).expect("S552 alvo real");
+                                                                                        std::fs::write(dir.join("target.bin"),&next).unwrap();println!("S552 alvo real de {} bytes, identidade trecho um",next.len());
                                                                                     }
                                                                                     let p=std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("s525-medida.bin");
                                                                                     if std::env::var_os("V21_MEDIR_BLOCOS_CHECKPOINT").is_some(){s537_exportar_blocos_transitorios("depois",&d);}
