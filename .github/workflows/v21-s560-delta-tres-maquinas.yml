@@ -1,0 +1,199 @@
+name: V21 S560 delta real entre três máquinas (clone privado)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  ancora:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      rodada: ${{ steps.meta.outputs.rodada }}
+      cfg: ${{ steps.meta.outputs.cfg }}
+      estimulo: ${{ steps.meta.outputs.estimulo }}
+      base_raw: ${{ steps.meta.outputs.base_raw }}
+      base_gzip: ${{ steps.meta.outputs.base_gzip }}
+      alvo_raw: ${{ steps.meta.outputs.alvo_raw }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Verificar secret separado e schema candidato
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DELTA_DATABASE_URL }}
+        run: |
+          test -n "$EMERGENCE_CHECKPOINT_DATABASE_URL" || { echo 'Secret do clone ausente; teste não iniciado'; exit 1; }
+          PYTHONPATH=oficial-rust/checkpoint python -c 'import persistencia_delta_candidata as d; d.verificar_clone()'
+      - name: Produzir âncora e alvo de referência sem publicar bytes
+        id: meta
+        run: |
+          set -o pipefail
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          export V21_SESSAO_RODADA="$(printf '%032x' "$GITHUB_RUN_ID")"
+          export V21_SESSAO_CFG="$(printf '%s' "$GITHUB_SHA|S560|RIL|coorte-E7-p0-p1|8h|sem-modulacao" | sha256sum | cut -d' ' -f1)"
+          export V21_SESSAO_ESTIMULO="$( { sha256sum "$d/pressao-fixture.bin"; printf '48000Hz|fixture|silencio:8h|fixture'; } | sha256sum | cut -d' ' -f1)"
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s560-state"
+          V21_REFERENCIA_SEM_MODULACAO=1 V21_UPROS_CONSTITUINTES=1 V21_PICOS_PARTICIPANTES=1 V21_COORTE_CONTIGUA=1 V21_CURVA_AUTOMATICA=1 V21_CURVA_IMOVEL=1 V21_COORTE_CONVERGENCIA_MISTA=1 V21_DIAGNOSTICO_PAREDE_S=300 V21_REFINAR_BASES_CAUSAIS=1 V21_REFINO_POR_ETAPAS=1 V21_CORRELACAO_MATERIAL=1 V21_TERMINAIS_RETIDOS=1 V21_GATE_RIL_REAL=1 V21_MATERIALIZAR_PREFIXO_GATE=1 V21_EMISSAO_DISCO_REAL=1 V21_CRIVO_RECEPTOR_USTR=1 V21_COMPACTAR_GATE=1 V21_ATIVAR_SPP_SEM_RECEPTOR=1 V21_PLANEJAR_TERMINAL_GATE=1 V21_MATERIALIZAR_TERMINAL_GATE=1 V21_EXECUTAR_TERMINAL_GATE=1 V21_INVENTARIO_PROCURA_GATE=1 V21_TERMINAIS_GATE_CONCORRENTES=1 V21_AUDITAR_TODAS_PROCURA=1 V21_EXPIRAR_GATE_SEPARADO=1 V21_LIMITE_IDA_CONCORRENTE=1 V21_GUARDAR_FRONTEIRA_PROCURA=1 V21_COTAS_RESPOSTA_TODAS=1 V21_EXPIRAR_IDA_CONCORRENTE=1 V21_INVENTARIO_MAGNITUDES=1 V21_JANELAS_GATE_REAL=1 V21_AVANCAR_JANELA_GATE=1 V21_VENCER_JANELA_GATE=1 V21_PREFIXO_JANELA_GATE=1 V21_CONSUMIR_PONTAS_JANELA=1 V21_CONCORRENCIA_NASCIMENTO=1 V21_PUBLICAR_PRIMEIRA_CAMADA=1 V21_PREFIXO_BROTAMENTO=1 V21_AUDITAR_PROCURA_SEGUINTE=1 V21_RESOLVER_REPETICAO_BROTO=1 V21_AVANCAR_REPETICOES=1 V21_DEMANDA_DISTINTA_BROTO=1 V21_GEOMETRIA_DEMANDA_DISTINTA=1 V21_ADMITIR_SEGUNDO_BROTO=1 V21_PREFIXOS_SIMULTANEOS=1 V21_JANELAS_MULTIBROTOS=1 V21_CONTINUAR_MULTIBROTOS=1 V21_DIAG_MULTIBROTO=1 V21_AUDITAR_PREFIXO_TRILHOS=1 V21_PRIMEIRO_NOVO_TERMINAL=1 V21_PUBLICAR_ATE_NOVO_TERMINAL=1 V21_EMITIR_NOVO_TERMINAL_BROTOS=1 V21_PROXIMA_FRONTEIRA_BROTOS=1 V21_EXECUTAR_FRONTEIRA_BROTOS=1 V21_REAL_DELTA_PERSIST=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_CONTINUAR_FRONTEIRAS_BROTOS=1 V21_CONTAGEM_FRONTEIRAS_CONTROLE=64 V21_TETO_OBSERVACAO_GATE_S=180 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s229 -- --nocapture | tee "$RUNNER_TEMP/s560.log"
+          grep -q 'S535 controle de até 64 fronteiras adicionais: executadas=64' "$RUNNER_TEMP/s560.log"
+          python3 - <<'PY'
+          import json,os,pathlib,uuid,hashlib
+          d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+          m=dict(rodada=str(uuid.UUID(hex=os.environ['V21_SESSAO_RODADA'])),trecho=0,versao=os.environ['GITHUB_SHA'],configuracao=os.environ['V21_SESSAO_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'])
+          (d/'base.json').write_text(json.dumps(m))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              for k,v in [('rodada',m['rodada']),('cfg',m['configuracao']),('estimulo',m['estimulo']),('base_gzip',(d/'base.sha').read_text().strip())]:print(f'{k}={v}',file=f)
+              for k,n in [('base_raw','agenda.bin'),('alvo_raw','target.bin')]:
+                  with (d/n).open('rb') as b:h=hashlib.file_digest(b,'sha256').hexdigest()
+                  print(f'{k}={h}',file=f);print(f'S560 referência {k}={h}')
+          PY
+      - name: Persistir âncora no clone restrito
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DELTA_DATABASE_URL }}
+        run: python oficial-rust/checkpoint/persistencia.py salvar "$RUNNER_TEMP/s560-state/base.json" "$RUNNER_TEMP/s560-state/agenda.bin"
+      - name: Remover temporários da VM
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s560-state" "$RUNNER_TEMP/s560.log"
+  delta:
+    needs: ancora
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      V21_SESSAO_RODADA_UUID: ${{ needs.ancora.outputs.rodada }}
+      V21_SESSAO_CFG: ${{ needs.ancora.outputs.cfg }}
+      V21_SESSAO_ESTIMULO: ${{ needs.ancora.outputs.estimulo }}
+      BASE_RAW: ${{ needs.ancora.outputs.base_raw }}
+      BASE_GZIP: ${{ needs.ancora.outputs.base_gzip }}
+      ALVO_RAW: ${{ needs.ancora.outputs.alvo_raw }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Restaurar âncora após auditoria independente
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DELTA_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s560-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          PYTHONPATH=oficial-rust/checkpoint python -c 'import persistencia_delta_candidata as d; d.verificar_clone()'
+          python3 - <<'PY'
+          import json,os,pathlib,time,uuid,psycopg
+          d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR']);rodada=uuid.UUID(os.environ['V21_SESSAO_RODADA_UUID'])
+          m=dict(rodada=str(rodada),trecho=0,versao=os.environ['GITHUB_SHA'],configuracao=os.environ['V21_SESSAO_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'])
+          (d/'base.json').write_text(json.dumps(m));(d/'base.sha').write_text(os.environ['BASE_GZIP'])
+          (d/'target.json').write_text(json.dumps({**m,'trecho':1,'anterior':os.environ['BASE_GZIP']}))
+          for _ in range(20):
+              with psycopg.connect(os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL'],sslmode='require') as c,c.cursor() as q:
+                  q.execute("SELECT a.aprovada,encode(m.raw_sha256,'hex'),encode(m.sha256,'hex'),m.codec FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256) WHERE m.rodada=%s AND m.trecho=0",(rodada,))
+                  row=q.fetchone()
+              if not row or row[1:]!=(os.environ['BASE_RAW'],os.environ['BASE_GZIP'],'gzip'):raise ValueError('âncora divergente')
+              if row[0] is False:raise ValueError('auditoria rejeitada')
+              if row[0] is True:break
+              print('S560 aguardando auditoria da âncora',flush=True);time.sleep(60)
+          else:raise ValueError('auditoria da âncora pendente')
+          PY
+          python oficial-rust/checkpoint/persistencia.py retomar "$V21_CHECKPOINT_DIR/base.json" "$V21_CHECKPOINT_DIR/agenda.bin"
+          printf '%s  %s\n' "$BASE_RAW" "$V21_CHECKPOINT_DIR/agenda.bin" | sha256sum -c -
+      - name: Reexecutar as 64 fronteiras a partir do checkpoint
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s560-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$RUNNER_TEMP/malha-regional.bin"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          expected=json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          actual=hashlib.sha256((pathlib.Path(os.environ['RUNNER_TEMP'])/'malha-regional.bin').read_bytes()).hexdigest()
+          assert actual == expected
+          PY
+          V21_RESTAURAR_ANCORA_DELTA=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s560_retomar_ancora_real -- --nocapture | tee "$RUNNER_TEMP/s560-retomado.log"
+          grep -q 'S560 retomada da âncora: 64 fronteiras físicas' "$RUNNER_TEMP/s560-retomado.log"
+          printf '%s  %s\n' "$ALVO_RAW" "$V21_CHECKPOINT_DIR/target.bin" | sha256sum -c -
+      - name: Persistir delta no clone privado
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DELTA_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s560-state"
+          python3 oficial-rust/checkpoint/persistencia_delta_candidata.py salvar "$V21_CHECKPOINT_DIR/target.json" "$V21_CHECKPOINT_DIR/target.bin" "$V21_CHECKPOINT_DIR/base.json" --ancora-arquivo "$V21_CHECKPOINT_DIR/agenda.bin"
+      - name: Remover temporários da segunda VM
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s560-state" "$RUNNER_TEMP/s560-retomado.log"
+  restaurar:
+    needs: [ancora,delta]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      V21_SESSAO_RODADA_UUID: ${{ needs.ancora.outputs.rodada }}
+      V21_SESSAO_CFG: ${{ needs.ancora.outputs.cfg }}
+      V21_SESSAO_ESTIMULO: ${{ needs.ancora.outputs.estimulo }}
+      BASE_RAW: ${{ needs.ancora.outputs.base_raw }}
+      BASE_GZIP: ${{ needs.ancora.outputs.base_gzip }}
+      ALVO_RAW: ${{ needs.ancora.outputs.alvo_raw }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Restaurar o alvo somente após auditoria
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DELTA_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s560-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          python3 - <<'PY'
+          import json,os,pathlib,time,uuid,psycopg
+          d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR']);rodada=uuid.UUID(os.environ['V21_SESSAO_RODADA_UUID'])
+          m=dict(rodada=str(rodada),trecho=0,versao=os.environ['GITHUB_SHA'],configuracao=os.environ['V21_SESSAO_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'])
+          (d/'base.json').write_text(json.dumps(m))
+          (d/'target.json').write_text(json.dumps({**m,'trecho':1,'anterior':os.environ['BASE_GZIP']}))
+          for _ in range(20):
+              with psycopg.connect(os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL'],sslmode='require') as c,c.cursor() as q:
+                  q.execute("SELECT a.aprovada,encode(m.raw_sha256,'hex'),m.codec,encode(m.base_raw_sha,'hex'),m.base_trecho FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256) WHERE m.rodada=%s AND m.trecho=1",(rodada,))
+                  row=q.fetchone()
+              if not row or row[1:]!=(os.environ['ALVO_RAW'],'zstd-patch-v1',os.environ['BASE_RAW'],0):raise ValueError('alvo divergente')
+              if row[0] is False:raise ValueError('auditoria rejeitada')
+              if row[0] is True:break
+              print('S560 aguardando auditoria do alvo',flush=True);time.sleep(60)
+          else:raise ValueError('auditoria do alvo pendente')
+          PY
+          python3 oficial-rust/checkpoint/persistencia_delta_candidata.py retomar "$V21_CHECKPOINT_DIR/target.json" "$V21_CHECKPOINT_DIR/target.bin" "$V21_CHECKPOINT_DIR/base.json"
+          printf '%s  %s\n' "$ALVO_RAW" "$V21_CHECKPOINT_DIR/target.bin" | sha256sum -c -
+          echo 'S560 PASS: referência física, retomada das 64 fronteiras e reconstrução diferencial em três máquinas; SHA alvo íntegro.'
+      - name: Remover temporários da terceira VM
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s560-state"
