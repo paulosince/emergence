@@ -71,7 +71,7 @@ jobs:
           export V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1
           V21_TESTAR_CODEC_GATE=produzir V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s585_codec_gate -- --nocapture | tee "$RUNNER_TEMP/s585.log"
           grep -q 'S585 estado real:' "$RUNNER_TEMP/s585.log"
-          V21_TESTAR_CODEC_REFERENCIAS=retomar V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s585_codec_gate -- --nocapture | tee "$RUNNER_TEMP/s585-retomada.log"
+          V21_TESTAR_CODEC_GATE=retomar V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin" cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s585_codec_gate -- --nocapture | tee "$RUNNER_TEMP/s585-retomada.log"
           grep -q 'S585 referência histórica e expiração reproduzidas: retomar' "$RUNNER_TEMP/s585-retomada.log"
           cmp "$V21_CHECKPOINT_DIR/continuo.bin" "$V21_CHECKPOINT_DIR/retomado_novo.bin"
           printf '%s  %s\n' "$SHA_CONTINUO" "$V21_CHECKPOINT_DIR/continuo.bin" | sha256sum -c -
