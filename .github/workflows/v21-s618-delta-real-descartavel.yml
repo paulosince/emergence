@@ -1,0 +1,55 @@
+name: V21 S618 provar envelope diferencial real no schema descartável
+on:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s618-delta-real-descartavel.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      pg:
+        image: postgres:16
+        env:
+          POSTGRES_USER: controle
+          POSTGRES_PASSWORD: somente-controle-sintetico
+          POSTGRES_DB: controle
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Restaurar duas âncoras auditadas sem publicar dados
+        env:
+          EMERGENCE_CHECKPOINT_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_DATABASE_URL }}
+        run: |
+          set +x
+          d="$RUNNER_TEMP/s618"; mkdir -p "$d"
+          cat > "$d/base.json" <<'JSON'
+          {"rodada":"00000000-0000-0000-0000-000c5cb6cf48","trecho":0,"versao":"50b953609305e6089d06cdee31fdf6a855e94971","configuracao":"196ecd9d61f55f7fa29ddab69be105b054adc9257eec28e7cfe50f308ccf1bd6","estimulo":"61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c"}
+          JSON
+          cat > "$d/target.json" <<'JSON'
+          {"rodada":"00000000-0000-0000-0000-000c5d2be3ad","trecho":0,"versao":"0b9c7b88360c37655babcc55e41283841f18e254","configuracao":"6cc7636af9c807fac3135b5afab0d430109c83214043081ac6360986e7161748","estimulo":"61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c"}
+          JSON
+          python oficial-rust/checkpoint/persistencia_codec.py retomar "$d/base.json" "$d/base.bin"
+          python oficial-rust/checkpoint/persistencia_codec.py retomar "$d/target.json" "$d/target.bin"
+          printf '%s  %s\n' 9bdf0e6df4fc39265c8ec4c893c6d01fbfa37b7ca7cd86d464139d146981fc19 "$d/base.bin" 67ab28b7becf550cad9d2bee12cbb51acfa893cc47025512c013e7e5e324f206 "$d/target.bin" | sha256sum -c -
+      - name: Validar transporte privado real em PostgreSQL descartável
+        env:
+          TEST_DSN: postgresql://controle:somente-controle-sintetico@localhost:5432/controle
+        run: |
+          set -o pipefail
+          python oficial-rust/checkpoint/controle_delta_real_descartavel.py "$RUNNER_TEMP/s618"
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s618"
