@@ -1278,9 +1278,37 @@ impl OndaDependenteCandidata{
             if b.len().checked_add(p.len())?>max{return None;}b.extend(p);
         }Some(b)
     }
+    /// S642: agrupar visitas explícitas por identidade do sinal
+    /// quando a base é única e os atrasos cabem exatamente em u64.
+    /// Não deduzir visita, não eliminar identidade nem qualquer ID
+    /// de evento. Fallback legado quando a precondição não vale.
+    #[cfg(feature="certificacao-numerica")]
+    pub(crate) fn checkpoint_compacto(&self,config:[u8;32],max:usize,max_n:u64)->Option<Vec<u8>>{
+        use super::ustr_encaminhamento::codificar_sinal;
+        let mut grupos=BTreeMap::new();
+        if self.vistos.len()as u64>max_n{return None;}
+        for (&(s,_),&t) in &self.vistos{
+            if t.atraso.femtossegundos()>u64::MAX as u128{return self.checkpoint(config,max,max_n);}
+            let x=grupos.entry(s).or_insert((t.base,0u64));
+            if x.0!=t.base{return self.checkpoint(config,max,max_n);}x.1=x.1.checked_add(1)?;
+            self.agenda.limites(t).ok()?;
+        }
+        let a=self.agenda.checkpoint(max,max_n,cod_efeito_dep).ok()?;
+        let mut b=b"V21OND02".to_vec();b.extend(config);b.extend(self.proximo_id.to_le_bytes());
+        if b.len().checked_add(24)?.checked_add(a.len())?>max{return None;}
+        b.extend((a.len()as u64).to_le_bytes());b.extend(a);
+        b.extend((self.vistos.len()as u64).to_le_bytes());b.extend((grupos.len()as u64).to_le_bytes());
+        let mut ultimo=None;
+        for (&(s,u),&t) in &self.vistos{
+            if ultimo!=Some(s){let(base,n)=grupos.get(&s)?;codificar_sinal(&mut b,s);b.extend(base.0.to_le_bytes());b.extend(n.to_le_bytes());ultimo=Some(s);}
+            b.extend(u.to_le_bytes());b.extend(u64::try_from(t.atraso.femtossegundos()).ok()?.to_le_bytes());
+            if b.len()>max{return None;}
+        }
+        Some(b)
+    }
     pub(crate) fn restaurar_checkpoint(d:&[u8],config:[u8;32],max:usize,max_n:u64,p:&PlanoRegionalCandidato)->Option<Self>{
         use super::ustr_encaminhamento::LeitorSinal;
-        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21OND01"||l.ler(32)?!=config{return None;}
+        if d.len()>max{return None;}let mut l=LeitorSinal::novo(d);let v=l.ler(8)?;if v!=b"V21OND01"&&v!=b"V21OND02"||l.ler(32)?!=config{return None;}
         let proximo_id=l.u64()?;let n=usize::try_from(l.u64()?).ok()?;
         let agenda=AgendaDependente::retomar(l.ler(n)?,max,max_n,dec_efeito_dep).ok()?;
         for e in agenda.eventos_pendentes(){
@@ -1288,8 +1316,24 @@ impl OndaDependenteCandidata{
             match e.efeito.efeito{EfeitoOnda::Soma(u)=>{if !p.existe(u){return None;}},EfeitoOnda::Ponta(r)=>{p.trilho(r).ok()?;}}
         }
         let n=l.u64()?;if n>max_n{return None;}let mut vistos=BTreeMap::new();let mut ant=None;
+        if v==b"V21OND02"{
+            let grupos=l.u64()?;if grupos>n{return None;}
+            let mut total=0u64;let mut ant_s=None;
+            for _ in 0..grupos{
+                let s=l.sinal()?;if ant_s.is_some_and(|x|s<=x){return None;}ant_s=Some(s);
+                let base=BaseTemporal(l.u64()?);let count=l.u64()?;total=total.checked_add(count)?;
+                if count==0||total>n{return None;}
+                let mut ant_u=None;for _ in 0..count{
+                    let u=l.u64()?;let t=TempoDependente{base,atraso:Duracao::de_femtossegundos(l.u64()? as u128)};
+                    if ant_u.is_some_and(|x|u<=x)||!p.existe(u){return None;}ant_u=Some(u);agenda.limites(t).ok()?;
+                    if vistos.insert((s,u),t).is_some(){return None;}
+                }
+            }
+            if total!=n{return None;}
+        }else{
         for _ in 0..n{let s=l.sinal()?;let u=l.u64()?;let t=TempoDependente{base:BaseTemporal(l.u64()?),atraso:Duracao::de_femtossegundos(u128::from_le_bytes(l.ler(16)?.try_into().ok()?))};
             if ant.is_some_and(|x|(s,u)<=x)||!p.existe(u){return None;}ant=Some((s,u));agenda.limites(t).ok()?;vistos.insert((s,u),t);
+        }
         }
         l.fim().then_some(Self{agenda,vistos,proximo_id})
     }
@@ -1323,6 +1367,22 @@ mod checkpoint_onda{
             }
         }
         assert!(efeitos>20);tr.extend(a.checkpoint(CFG,L,N).unwrap());println!("S481 {efeitos} efeitos dependentes no prefixo posterior");tr
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s642_onda_codec_compacto(){
+        if std::env::var_os("V21_MALHA_SNAPSHOT_LEITURA").is_none(){return;}
+        let p=plano();let mut a=preparar(&p);
+        for _ in 0..1000{match a.passo(&p).unwrap(){PassoDependente::Efeitos(_)=>{},PassoDependente::Vazio=>break,_=>panic!("base única")}}
+        let d=a.checkpoint(CFG,L,N).unwrap();let c=a.checkpoint_compacto(CFG,L,N).unwrap();
+        assert_eq!(&c[..8],b"V21OND02");assert!(c.len()<d.len());
+        let b=OndaDependenteCandidata::restaurar_checkpoint(&c,CFG,L,N,&p).unwrap();
+        assert_eq!(b.checkpoint(CFG,L,N).unwrap(),d);
+        assert_eq!(b.checkpoint_compacto(CFG,L,N).unwrap(),c);
+        assert!(a.mesmos_eventos_e_ids(&b));
+        for i in [0,8,c.len()/2,c.len()-1]{assert!(OndaDependenteCandidata::restaurar_checkpoint(&c[..i],CFG,L,N,&p).is_none());}
+        println!("S642 Onda explícita: {} visitas; legado {} bytes, compacto {} bytes; eventos/IDs e bytes restaurados",a.vistos.len(),d.len(),c.len());
+        assert_eq!(continuar(a,&p),continuar(b,&p));
     }
     #[test]
     fn s481_checkpoint_onda(){
