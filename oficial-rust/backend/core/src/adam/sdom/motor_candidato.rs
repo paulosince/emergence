@@ -8004,6 +8004,48 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s636_checkpoint_nova_janela(){
+        if std::env::var_os("V21_S636_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();if std::env::var("V21_S636_MODO").unwrap()=="salvar"{id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");}let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join(if std::env::var("V21_S636_MODO").unwrap()=="salvar"{"s635-estado.bin"}else{"nova636.bin"})).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let salvar=std::env::var("V21_S636_MODO").unwrap()=="salvar";
+        let n=m.brotos_em_curso.quantidade();assert!(n==6||n==7);assert_eq!(m.demandas_nascimento_pendentes.len(),7-n);assert!(m.emissoes_ustr_ativas_sem_candidato.is_empty());
+        assert_eq!(m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),1966969);
+        let p=m.ustrs.plano_regional().unwrap();
+        for (_,b,_) in m.brotos_em_curso.iter(){let forma=p.forma(b.mae_id()).unwrap();for pr in p.pontas(b.mae_id()).unwrap(){let trilho=p.trilho(pr).unwrap();assert!(b.provar_trilho_preservado(&forma,pr.prolongamento,trilho.terminal,300000).unwrap().0);}}
+        println!("S636 {} trilhos maternos preservados",14*n);
+        let novo=if salvar{super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("GITHUB_SHA"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:id.estimulo,trecho:0,anterior:[0;32],
+        }}else{id};
+        let max=1024usize<<20;
+        if salvar{
+            let c=m.checkpoint_sessao_codec(&tr,novo,max,10_000_000,12).unwrap();
+            std::fs::write(dir.join("nova636.bin"),&c).unwrap();
+            println!("S636 novo checkpoint de trecho verificado, {} bytes",c.len());
+        }
+        let antes=m.checkpoint_sessao_codec(&tr,novo,max,10_000_000,12).unwrap();
+        let e=tentar_lote_s625(&mut m,true).or_else(||continuar_s556_um_efeito(&mut m));
+        let x=m.checkpoint_sessao_codec(&tr,novo,max,10_000_000,12).unwrap();
+        if e.is_none(){assert_eq!(x,antes);}
+        assert_eq!(m.uints.quantidade(),0);
+        std::fs::write(dir.join(if salvar{"continuo636.bin"}else{"retomado636.bin"}),&x).unwrap();
+        println!("S636 {} fronteira seguinte={e:?}, visitas={}, ativos={}",if salvar{"referência"}else{"retomada"},m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.emissoes_ustr_ativas_sem_candidato.len());
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s626_inventario_fronteiras(){
         if std::env::var_os("V21_S626_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
