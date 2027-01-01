@@ -2380,6 +2380,19 @@ impl PosBrotoMaterial{
     /// materno nominal. Usada apenas para excluir interações;
     /// não certifica liberdade material de todo o paralelepípedo.
     pub(super) fn envolvente_varrida(&self,f:FrentePosBroto)->Option<crate::espaco::influencia::Caixa>{self.envolvente_corpos(Some(f))}
+    /// S664: superset histórico da formação e percurso radial
+    /// monotônico confirmado. Se houver futuro replanejamento,
+    /// conservar a união histórica; não presumir matéria na caixa.
+    pub(super) fn envolvente_historica_radial(&self)->Option<crate::espaco::influencia::Caixa>{
+        use crate::espaco::influencia::Caixa;
+        let (c,r,_)=self.estado_fisico()?;let origem=self.broto_original().centro();
+        if self.migracao.centro_no_passo(0)?!=origem{return None;}
+        let a=self.broto_original().envolvente()?;
+        let b=Caixa::nova(Voxel::novo(c.x.min(origem.x),c.y.min(origem.y),c.z.min(origem.z)),
+            Voxel::novo(c.x.max(origem.x),c.y.max(origem.y),c.z.max(origem.z))).ok()?.expandir(u128::from(r)).ok()?;
+        Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),
+            Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()
+    }
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
     /// S660: a mesma matéria certificada pode ser lida num corte
@@ -2885,6 +2898,9 @@ fn s526_pos_broto_consulta_materia(){
     assert!(matches!(r.consultar_atual(&a,p,deb,materna),Some(Definida{ustrs,broto:None})if ustrs.certos.is_empty()));
     assert!(matches!(r.consultar_atual(&a,p.somar(dt(1)).unwrap(),lead,vazio()),Some(FasePosteriorPendente)));
     let estado=r.estado_fisico().unwrap();
+    let hist=r.envolvente_historica_radial().unwrap();
+    let contem=|a:crate::espaco::influencia::Caixa,b:crate::espaco::influencia::Caixa|a.min().x<=b.min().x&&a.min().y<=b.min().y&&a.min().z<=b.min().z&&a.max().x>=b.max().x&&a.max().y>=b.max().y&&a.max().z>=b.max().z;
+    assert!(contem(hist,r.envolvente_atual().unwrap())&&contem(hist,r.broto_original().envolvente().unwrap()));
     assert_eq!(r.estado_fisico_no_corte(&a,p),Some(estado));
     let antes=p.somar(dt(1)).unwrap();let prox=r.proxima_frente(&a).unwrap().tempo;
     assert_eq!(a.ordem(antes,prox).unwrap(),crate::adam::pcrt::intervalo_causal::OrdemProvada::Antes);
@@ -2905,6 +2921,8 @@ fn s526_pos_broto_consulta_materia(){
         cont[0]+=u64::from(f.recuperadas!=old.0);cont[1]+=u64::from(f.passos!=old.1);cont[2]+=u64::from(f.raio!=old.2);
         let raw=rr.checkpoint();assert_eq!(&raw[..8],b"V21POS02");
         rr=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();assert_eq!(rr.checkpoint(),raw);
+        assert!(contem(rr.envolvente_historica_radial().unwrap(),hist));
+        assert!(contem(rr.envolvente_historica_radial().unwrap(),rr.envolvente_atual().unwrap()));
         assert!(!rr.confirmar_frente(&a,f,|_,_|true));assert_eq!(rr.checkpoint(),raw);
     }
     let raw=rr.checkpoint();

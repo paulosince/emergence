@@ -1341,7 +1341,7 @@ impl<'a> MotorCandidato<'a>{
     fn expirar_fronteira_brotos(&mut self,corte:crate::adam::pcrt::intervalo_causal::TempoDependente)->Result<Option<usize>,ErroMotor>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         use crate::espaco::influencia::Caixa;
-        if self.brotos_em_curso.vazio()||self.bloqueado||self.uints.quantidade()!=0||
+        if (self.brotos_em_curso.vazio()&&self.brotos_desprendidos.quantidade()==0)||self.bloqueado||self.uints.quantidade()!=0||
             self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
             !self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
             !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
@@ -1372,6 +1372,28 @@ impl<'a> MotorCandidato<'a>{
                 (!parcial&&o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois)||
                 o.ordem_tempos(r.fim_formacao().ok_or(ErroMotor::FronteiraProcuraPendente)?,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
         }
+        if self.brotos_desprendidos.quantidade()!=0{
+            // S664: exigir prefixo exato de visitas e não saltar
+            // a próxima fronteira de nenhuma semente.
+            if self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||self.entrada_instrumental_usada{return Ok(None);}
+            let Some(plano)=self.plano_coorte_estatica.as_ref()else{return Ok(None);};
+            if self.instante()!=plano.instante||li.maximo>=plano.horizonte||
+              self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,corte).ok()!=Some(OrdemProvada::Antes)){return Ok(None);}
+            for (_,r) in self.brotos_desprendidos.iter(){
+                if r.estado_fisico_no_corte(o.relogios_para_prova(),corte).is_none(){return Ok(None);}
+            }
+            let mut n=0usize;
+            for (&s,&(base,raiz)) in &plano.entradas{
+                let Some(k)=plano.quantidade_por_limite(raiz,base,corte,Some(corte),o)else{return Ok(None);};
+                n=n.checked_add(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+                let Some(xs)=plano.ordenado.get(&raiz).and_then(|v|v.get(..k))else{return Ok(None);};
+                for &(d,u) in xs{
+                    let t=crate::adam::pcrt::intervalo_causal::TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                    if o.tempo_visita_confirmada(s,u)!=Some(t){return Ok(None);}
+                }
+            }
+            if n!=o.chaves_visitas_confirmadas().len(){return Ok(None);}
+        }
         let mut indices=vec![];
         for (i,e) in self.emissoes_ustr_ativas_sem_candidato.iter().enumerate(){
             match o.ordem_tempos(e.fim_disponibilidade,corte).map_err(ErroMotor::Intervalo)?{
@@ -1385,9 +1407,12 @@ impl<'a> MotorCandidato<'a>{
             let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let (a,b)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let c=Caixa::nova(a,b).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
-            let campo=c.expandir(RAIO_OPERACIONAL_PM).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let campo=c.expandir(RAIO_OPERACIONAL_PM+u128::from(self.brotos_desprendidos.quantidade()!=0)).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             for (_,r,_) in self.brotos_em_curso.iter(){
                 if campo.distancia_minima_pm(r.envolvente().ok_or(ErroMotor::FronteiraProcuraPendente)?)==0{return Ok(None);}
+            }
+            for (_,r) in self.brotos_desprendidos.iter(){
+                if campo.distancia_minima_pm(r.envolvente_historica_radial().ok_or(ErroMotor::FronteiraProcuraPendente)?)==0{return Ok(None);}
             }
             if !reg.material_estavel_em_caixa(campo,e.pedido.limites.minimo,li.maximo).map_err(ErroMotor::Crescimento)?{return Ok(None);}
             indices.push(i);
@@ -5092,7 +5117,16 @@ impl<'a> MotorCandidato<'a>{
                 let ordem=o.ordem_tempos(e.fim_disponibilidade,t).map_err(ErroMotor::Intervalo)?;
                 if !matches!(ordem,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){expira=false;}
             }
-            if expira{out.push(i);}
+            if expira{
+                if self.brotos_desprendidos.quantidade()!=0{
+                    let campo=c.expandir(RAIO_OPERACIONAL_PM+1).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+                    for (_,r) in self.brotos_desprendidos.iter(){
+                        if campo.distancia_minima_pm(r.envolvente_historica_radial().ok_or(ErroMotor::FronteiraProcuraPendente)?)==0||
+                          r.estado_fisico_no_corte(o.relogios_para_prova(),e.fim_disponibilidade).is_none(){return Err(ErroMotor::DispersaoPendente);}
+                    }
+                }
+                out.push(i);
+            }
         }
         Ok(out)
     }
