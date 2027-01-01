@@ -9219,6 +9219,11 @@ mod tests{
     /// posterior ao limite deve ser incluída ou o trecho recusado.
     #[cfg(feature="certificacao-numerica")]
     fn escolher_trecho_s641(m:&MotorCandidato<'_>)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        let max_refs=std::env::var("V21_S686_MAX_REFS").ok().and_then(|s|s.parse::<usize>().ok()).unwrap_or(usize::MAX);
+        escolher_trecho_limite_s688(m,max_refs)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn escolher_trecho_limite_s688(m:&MotorCandidato<'_>,max_refs:usize)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
         use crate::adam::pcrt::{intervalo_causal::{OrdemProvada,TempoDependente},dispersao::DISPONIBILIDADE};
         let o=m.onda_intervalar.as_ref()?;let g=m.gate_ril.as_ref()?;let p=m.ustrs.plano_regional()?;let plano=m.plano_coorte_estatica.as_ref()?;
         let velho=m.brotos_em_curso.cotas()?.corte;
@@ -9254,11 +9259,23 @@ mod tests{
             if !guardas.iter().all(|&x|o.ordem_tempos(q,x).ok()==Some(OrdemProvada::Antes)){continue;}
             let mut n=0;let mut ok=true;
             for &x in &refs{match o.ordem_tempos(x,q).ok()?{OrdemProvada::Antes=>n+=1,OrdemProvada::Depois=>{},_=>{ok=false;break;}}}
-            let max_refs=std::env::var("V21_S686_MAX_REFS").ok().and_then(|s|s.parse::<usize>().ok()).unwrap_or(usize::MAX);
             if n>=3&&n<=max_refs&&ok&&termos.iter().any(|&x|o.ordem_tempos(x,q).ok()==Some(OrdemProvada::Antes)){
                 println!("S641 testemunha de cálculo para {n} referências, q={q:?}; não ordem física");
                 return Some(q);
             }
+        }
+        None
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    fn tentar_trecho_s688(m:&mut MotorCandidato<'_>,rapido:bool)->Option<u8>{
+        // Somente seleção de testemunhas de cálculo; não altera
+        // nenhuma guarda nem habilita a sonda de sobreposição.
+        let mut anteriores=vec![];
+        for max in [usize::MAX,32,8]{
+            let Some(q)=escolher_trecho_limite_s688(m,max)else{continue;};
+            if anteriores.contains(&q){continue;}anteriores.push(q);
+            if m.executar_trecho_sem_receptor(q,rapido).is_some(){return Some(6);}
         }
         None
     }
@@ -9842,6 +9859,79 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s688_reancorar_trecho_tres(){
+        let Ok(modo)=std::env::var("V21_S688_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:3,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S688 restaurar estado real")
+            }}
+        }
+        macro_rules! efeito {
+            ($m:expr)=>{{
+                let a=tentar_trecho_s688(&mut ($m),true);
+                a.or_else(||tentar_lote_s625(&mut ($m),true)).or_else(||continuar_s556_um_efeito(&mut ($m)))
+            }}
+        }
+        assert!(modo=="preparar"||modo=="retomar");
+        if modo=="preparar"{
+            let d=std::fs::read(dir.join("s679-incremental.bin")).unwrap();
+            assert!(std::fs::read(dir.join("s679-referencia.bin")).unwrap()==d,"S688 candidatos divergentes, sem log de bytes");
+            let (tr,mut m)=restaurar!(&d,antigo);
+            let codec=if m.brotos_desprendidos.quantidade()>0{15}else{12};
+            assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,codec).unwrap()==d,"estado serializado divergente; não imprimir payload");
+            assert!(m.brotos_em_curso.quantidade()+m.brotos_desprendidos.quantidade()>=9);
+            assert_eq!(m.uints.quantidade(),0);
+            let bytes=m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap();
+            let ev=if m.brotos_desprendidos.quantidade()==0{efeito!(m)}else{None};
+            let ref_cont=m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap();
+            if ev.is_none(){assert!(ref_cont==bytes,"guarda modificou estado");}
+            drop(m);drop(tr);
+            let (tr,mut rest)=restaurar!(&bytes,novo);
+            // A reidentificação de transporte não pode modificar a dinâmica.
+            assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,codec).unwrap()==d,"estado serializado divergente; não imprimir payload");
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap()==bytes,"estado serializado divergente; não imprimir payload");
+            let e2=if rest.brotos_desprendidos.quantidade()==0{efeito!(rest)}else{None};assert_eq!(e2,ev);
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap()==ref_cont,"estado serializado divergente; não imprimir payload");
+            assert_eq!(rest.uints.quantidade(),0);
+            std::fs::write(dir.join("nova688.bin"),&bytes).unwrap();
+            std::fs::write(dir.join("continuo688.bin"),&ref_cont).unwrap();
+            println!("S688 nova identidade de transporte, retorno integral à identidade anterior, codec={codec}, prova de próximo efeito={ev:?} (se codec15, consumidor físico separado); {} bytes",bytes.len());
+        }else{
+            let bytes=std::fs::read(dir.join("nova688.bin")).unwrap();
+            let (tr,mut m)=restaurar!(&bytes,novo);
+            let codec=if m.brotos_desprendidos.quantidade()>0{15}else{12};
+            assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap()==bytes,"estado serializado divergente; não imprimir payload");
+            assert!(m.brotos_em_curso.quantidade()+m.brotos_desprendidos.quantidade()>=9);assert_eq!(m.uints.quantidade(),0);
+            std::fs::write(dir.join("antigo688.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,codec).unwrap()).unwrap();
+            let ev=if m.brotos_desprendidos.quantidade()==0{efeito!(m)}else{None};
+            let cont=m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap();
+            if ev.is_none(){assert!(cont==bytes,"guarda modificou estado");}
+            assert_eq!(m.uints.quantidade(),0);
+            std::fs::write(dir.join("retomado688.bin"),&cont).unwrap();
+            println!("S688 retomada real; próximo efeito={ev:?}, {} visitas, {} brotos",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade());
+        }
+    }
+
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s679_continuar_brotos_em_trechos(){
         if std::env::var_os("V21_S679_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
@@ -9888,7 +9978,7 @@ mod tests{
                 }else{panic!("S679 saída ainda exige prova de prefixo/varredura; nenhum checkpoint novo autorizado");}
                 break;
             }
-            let e=if let Some(q)=escolher_trecho_s641(&m){if m.executar_trecho_sem_receptor(q,rapido).is_some(){Some(6u8)}else{None}}else{None};
+            let e=if std::env::var_os("V21_S688_ADAPTAR_TRECHO").is_some(){tentar_trecho_s688(&mut m,rapido)}else if let Some(q)=escolher_trecho_s641(&m){if m.executar_trecho_sem_receptor(q,rapido).is_some(){Some(6u8)}else{None}}else{None};
             let e=e.or_else(||tentar_lote_s625(&mut m,rapido));
             let efeito=if let Some(e)=e{Some(e)}else{
                 if let Some((tipo,corte))=m.prefixo_proxima_fronteira_brotos(){
