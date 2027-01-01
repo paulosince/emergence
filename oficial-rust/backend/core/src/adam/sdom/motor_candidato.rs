@@ -735,8 +735,39 @@ struct PlanoPrefixoTerminalGate{
     horizonte:Instante,
     entradas:BTreeMap<Sinal,(crate::adam::pcrt::intervalo_causal::BaseTemporal,u64)>,
     mapas:BTreeMap<u64,BTreeMap<u64,u128>>,
+    // Índice derivado; não é estado físico e não entra no checkpoint.
+    ordenado:BTreeMap<u64,Vec<(u128,u64)>>,
     alvos_ril:std::collections::BTreeSet<u64>,
     primeiros:Vec<TerminalIntervalarPendente>,
+}
+#[cfg(feature="certificacao-numerica")]
+impl PlanoPrefixoTerminalGate{
+    fn ordenar(mapas:&BTreeMap<u64,BTreeMap<u64,u128>>)->BTreeMap<u64,Vec<(u128,u64)>>{
+        mapas.iter().map(|(&u,m)|{let mut v=m.iter().map(|(&x,&d)|(d,x)).collect::<Vec<_>>();v.sort_unstable();(u,v)}).collect()
+    }
+    /// Todos os tempos de UMA raiz e sinal têm a mesma base.
+    /// A ordem por atraso é ordem física relativa exata. Depois
+    /// da primeira visita provadamente posterior ao corte e à
+    /// testemunha (se houver), todo sufixo é também posterior.
+    /// Indeterminação não permite interromper a busca.
+    fn selecionar_visitas(&self,raiz:u64,base:crate::adam::pcrt::intervalo_causal::BaseTemporal,
+        corte:crate::adam::pcrt::intervalo_causal::TempoDependente,testemunha:Option<crate::adam::pcrt::intervalo_causal::TempoDependente>,
+        o:&super::ustr_onda_trilhos::OndaDependenteCandidata,rapido:bool)->Option<(BTreeMap<u64,u128>,usize)>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,OrdemProvada};
+        let mut v=BTreeMap::new();let mut n=0;
+        let mut prova=|u,d|->Option<bool>{
+            n+=1;let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+            let ord=o.ordem_tempos(tempo,corte).ok()?;
+            if ord==OrdemProvada::Antes{v.insert(u,d);return Some(false);}
+            if let Some(t)=testemunha{
+                if o.ordem_tempos(tempo,t).ok()?!=OrdemProvada::Depois{println!("S538 visita externa não provada posterior; preservar fronteira {u}");return None;}
+            }
+            Some(matches!(ord,OrdemProvada::Depois|OrdemProvada::MesmoQuantum))
+        };
+        if rapido{for &(d,u) in self.ordenado.get(&raiz)?{if prova(u,d)?{break;}}}
+        else{for (&u,&d) in self.mapas.get(&raiz)?{prova(u,d)?;}}
+        Some((v,n))
+    }
 }
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
@@ -1000,7 +1031,7 @@ impl<'a> MotorCandidato<'a>{
                             let li=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).map_err(ErroMotor::OndaIntervalar)?;
                             horizonte=horizonte.min(li.minimo.somar(crate::Duracao::de_femtossegundos(ate)).ok_or(ErroMotor::CaptacaoInicialInconsistente)?);
                         }
-                        plano=Some(PlanoPrefixoTerminalGate{instante:self.instante(),horizonte,entradas:p.entradas.clone(),mapas:p.mapas.clone(),alvos_ril:p.alvos_ril.clone(),primeiros:xs});
+                        plano=Some(PlanoPrefixoTerminalGate{instante:self.instante(),horizonte,entradas:p.entradas.clone(),mapas:p.mapas.clone(),ordenado:PlanoPrefixoTerminalGate::ordenar(&p.mapas),alvos_ril:p.alvos_ril.clone(),primeiros:xs});
                     }
                 }else{println!("S393 ordem/autorização da primeira fronteira terminal ainda não provada");}
             }
@@ -2608,19 +2639,38 @@ impl<'a> MotorCandidato<'a>{
         }
         println!("S533 horizonte coorte {:?}, corte físico candidato {corte:?}/{li:?}; {} raízes, {} sinais",plano.horizonte,plano.mapas.len(),entradas.len());
         let mut vistos=BTreeMap::new();let mut registros:BTreeMap<u64,Vec<MarcaEstacaoIntervalar>>=BTreeMap::new();
+        let auditar_indice=std::env::var_os("V21_AUDITAR_INDICE_COORTE").is_some();let usar_indice=std::env::var_os("V21_USAR_INDICE_COORTE").is_some();
+        let(mut ns,mut nr,mut ts,mut tr)=(0usize,0usize,std::time::Duration::ZERO,std::time::Duration::ZERO);
         for (&s,&(base,r)) in &entradas{
             if !matches!(s,Sinal::Ida(_)){return None;}
             let dados=self.sinais.dados(s)?;
-            for (&u,&d) in plano.mapas.get(&r)?{
-                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
-                if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{
-                    if let Some(t)=testemunha{
-                        if o.ordem_tempos(tempo,t).ok()?!=OrdemProvada::Depois{
+            if !auditar_indice&&!usar_indice{
+                // Caminho de referência original, sem alocar
+                // a segunda coleção ou pagar o custo do índice.
+                for (&u,&d) in plano.mapas.get(&r)?{
+                    let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                    if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes{
+                        if let Some(t)=testemunha{if o.ordem_tempos(tempo,t).ok()?!=OrdemProvada::Depois{
                             println!("S538 visita externa não provada posterior; preservar fronteira {u} {s:?}");return None;
-                        }
+                        }}continue;
                     }
-                    continue;
+                    let chegou=o.limites(tempo).ok()?;
+                    if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
+                    let centro=p.material().snapshot().centro(u)?;
+                    let marca=MarcaIntervalar{id:dados.id,fonte:dados.fonte,magnitude:dados.magnitude,chegou};
+                    registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
                 }
+                continue;
+            }
+            let refv=if auditar_indice||!usar_indice{let a=std::time::Instant::now();let v=plano.selecionar_visitas(r,base,corte,testemunha,o,false);tr+=a.elapsed();Some(v)}else{None};
+            let idx=if auditar_indice||usar_indice{let a=std::time::Instant::now();let v=plano.selecionar_visitas(r,base,corte,testemunha,o,true);ts+=a.elapsed();Some(v)}else{None};
+            if auditar_indice{assert_eq!(refv.as_ref()?.as_ref().map(|x|&x.0),idx.as_ref()?.as_ref().map(|x|&x.0),"S557 seleção de primeiras visitas divergente");}
+            if let Some(Some((_,n)))=&refv{nr+=*n;}if let Some(Some((_,n)))=&idx{ns+=*n;}
+            let selecionadas=if usar_indice{idx??.0}else{refv??.0};
+            // BTreeMap reconstitui exatamente ordem por id, como
+            // na implementação de referência, antes do gate.
+            for (u,d) in selecionadas{
+                let tempo=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
                 let chegou=o.limites(tempo).ok()?;
                 if chegou.maximo>li.maximo||dados.fonte>chegou.minimo||vistos.insert((s,u),tempo).is_some(){return None;}
                 let centro=p.material().snapshot().centro(u)?;
@@ -2628,6 +2678,7 @@ impl<'a> MotorCandidato<'a>{
                 registros.entry(u).or_default().push(MarcaEstacaoIntervalar{ustr:u,centro,sinal:s,marca,tempo});
             }
         }
+        if auditar_indice{println!("S557 igualdade de todas primeiras visitas: referência {nr} consultas/{tr:?}, índice {ns}/{ts:?}; relógios e identidades iguais");}
         let mut positivos=0usize;let mut novos=vec![];
         let mut decisoes=BTreeMap::new();
         for (&u,rs) in &registros{
@@ -7747,7 +7798,7 @@ mod checkpoint_gate{
         let mut entradas=BTreeMap::new();for _ in 0..quant(l,max)?{let s=l.sinal()?;let b=BaseTemporal(l.u64()?);let u=l.u64()?;if entradas.insert(s,(b,u)).is_some(){return None;}}
         let mut mapas=BTreeMap::new();for _ in 0..quant(l,max)?{let u=l.u64()?;let mut m=BTreeMap::new();for _ in 0..quant(l,max)?{let v=l.u64()?;let d=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);if m.insert(v,d).is_some(){return None;}}if mapas.insert(u,m).is_some(){return None;}}
         let mut alvos_ril=std::collections::BTreeSet::new();for _ in 0..quant(l,max)?{if !alvos_ril.insert(l.u64()?){return None;}}
-        Some(PlanoPrefixoTerminalGate{instante,horizonte,entradas,mapas,alvos_ril,primeiros:gt(l,max)?})
+        Some(PlanoPrefixoTerminalGate{instante,horizonte,entradas,ordenado:PlanoPrefixoTerminalGate::ordenar(&mapas),mapas,alvos_ril,primeiros:gt(l,max)?})
     }
     struct GateGuardado{
         gate:Option<GateRilLocal>,prefixo:Option<ResumoPrefixoGate>,plano:Option<PlanoPrefixoTerminalGate>,coorte:Option<PlanoPrefixoTerminalGate>,
