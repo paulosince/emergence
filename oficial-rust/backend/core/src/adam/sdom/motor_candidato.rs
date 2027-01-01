@@ -65,6 +65,14 @@ enum EfeitoPosBrotoCandidato{
     Avanco(Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>),
     PausaExpansao{broto:u64,tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,voxel:crate::Voxel},
 }
+/// S658: geometria observada, ainda não adesão nem aceite.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+struct ContatoSementeCandidato{
+    broto:u64,ponta:super::crescimento_regional_candidato::ReferenciaMaterialUpro,
+    face:crate::adam::pcrt::dispersao::FaceMaterial,
+    tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,
+}
 /// S259: insumo observável de PCRT, não decisão constitutiva.
 /// A chegada efetiva no centro da estação conserva ramo, emissão,
 /// grandeza e fonte. Não há grupo fabricado nem Uint instalada.
@@ -3870,6 +3878,25 @@ impl<'a> MotorCandidato<'a>{
         if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
         self.brotos_desprendidos.consultar_no_corte(&self.brotos_em_curso,o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?)
     }
+    /// S658: contato de uma Upro na superfície REAL da semente
+    /// desprendida, não espera o diâmetro maduro, não exige uma
+    /// incidência instantânea e não cria o vínculo nem o SPI.
+    #[cfg(feature="certificacao-numerica")]
+    fn certificar_contato_semente(&self,broto:u64,upro:u64,face:crate::adam::pcrt::dispersao::FaceMaterial,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<ContatoSementeCandidato>{
+        use super::{crescimento_regional_candidato::ResultadoFacePonta,ustr_volume_uint::ConsultaBrotamentoMaterial};
+        self.brotos_desprendidos.get(broto)?;
+        let o=self.onda_intervalar.as_ref()?;let li=o.limites(t).ok()?;
+        let reg=&self.regional.as_ref()?.1;
+        let ResultadoFacePonta::Certificada(ponta)=reg.certificar_face_ponta_contato(upro,li,face).ok()?else{return None;};
+        let a=self.consultar_corpos_constitutivos_no_corte(face.corpo,t)?;
+        let b=self.consultar_corpos_constitutivos_no_corte(face.exterior,t)?;
+        let ConsultaBrotamentoMaterial::Definida{ustrs:ma,broto:None}=a else{return None;};
+        let ConsultaBrotamentoMaterial::Definida{ustrs:mb,broto:Some(id)}=b else{return None;};
+        if id!=broto||!ma.certos.is_empty()||!ma.indeterminados.is_empty()||!mb.certos.is_empty()||!mb.indeterminados.is_empty(){return None;}
+        Some(ContatoSementeCandidato{broto,ponta,face,tempo:t})
+    }
+
     /// Consumidor conservador de frentes pós-desprendimento.
     /// Nenhum sinal, camada de término ou visita anterior será
     /// omitido. Uma varredura não certificada é guarda fechada:
@@ -12881,6 +12908,8 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.publicar_primeiro_desprendimento(0,300000,max,max_n).is_none());
         assert!(m.publicar_proxima_frente_desprendida(300000,max,max_n).is_none());
         assert!(m.retomar_expansao_pos_broto(0,300000).is_none());
+        let face=crate::adam::pcrt::dispersao::FaceMaterial::nova(crate::Voxel::novo(0,0,0),crate::Voxel::novo(1,0,0)).unwrap();
+        assert!(m.certificar_contato_semente(0,1,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);

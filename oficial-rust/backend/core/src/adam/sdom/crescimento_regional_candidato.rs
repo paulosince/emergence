@@ -30,6 +30,9 @@ pub struct ReferenciaMaterialUpro{pub id:u64,pub upro:u64,pub ramo:u64}
 pub struct ConsultaMaterialUpro{pub certos:Vec<ReferenciaMaterialUpro>,pub refinar:Vec<ReferenciaMaterialUpro>}
 #[cfg(feature="certificacao-numerica")]
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(super) enum ResultadoFacePonta{Certificada(ReferenciaMaterialUpro),Impedida,Refinar}
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct IncidenciaNaPontaCurva{pub upro:u64,pub peca:u64,pub incidencia:IncidenciaCpro,pub instante:Instante,pub pose_em:Instante,pub elapsed:u128}
 struct RamoPrimario{
     origem:OrigemTransdutiva,ponta:Voxel,preferencia:[i64;3],atual:Option<DirecaoLocal>,impedida:Option<DirecaoLocal>,
@@ -433,6 +436,56 @@ impl CrescimentoRegionalCandidato{
         let p=a.certificar(e.pose_em,128).map_err(|_|ErroPrimario::Capacidade)?.ok_or(ErroPrimario::Causalidade)?;
         super::upro_busca_face_curva::face_mais_proxima_curva(&p,alvo,max,|f|self.face_exposta_curva(malha,e,f).map_err(|_|super::upro_peca_universo::ErroPeca::Material)).map_err(|_|ErroPrimario::Capacidade)
     }
+    /// S658: verificar a face terminal da Upro SEM depender de
+    /// uma incidência passando pela ponta. Uma geometria histórica
+    /// qualquer não é a ponta ativa. Em intervalo não exato, só
+    /// a pose imóvel certificada e matéria estável são elegíveis.
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn certificar_face_ponta_contato(&self,upro:u64,
+        li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,
+        face:crate::adam::pcrt::dispersao::FaceMaterial)->Result<ResultadoFacePonta,ErroPrimario>{
+        use super::{upro_arco_certificado::MateriaArco,upro_peca_universo::PecaMaterialRef};
+        use ResultadoFacePonta::*;
+        use crate::adam::pcrt::dispersao::FaceMaterial;
+        if !self.ramos.contains_key(&upro)||li.minimo>li.maximo||FaceMaterial::nova(face.corpo,face.exterior).is_err(){return Ok(Impedida);}
+        let mut possiveis=Vec::new();
+        if let Some(a)=self.curva_ativa.get(&upro){possiveis.push((PecaMaterialRef::Inteira(a),li.minimo,false));}
+        if let Some(a)=self.fracionarias_ativas.get(&upro){possiveis.push((PecaMaterialRef::Fracionaria(a),li.minimo,false));}
+        if let Some(&(id,pose))=self.imoveis_curvos.get(&upro){
+            let mut ps=self.pecas_materiais().filter(|a|a.identidade().0==id&&a.identidade().1==upro);
+            let Some(p)=ps.next()else{return Err(ErroPrimario::Identidade);};
+            if ps.next().is_some(){return Err(ErroPrimario::Identidade);}
+            possiveis.push((p,pose,true));
+        }
+        if possiveis.len()!=1{return Ok(Refinar);}
+        let (peca,pose,imovel)=possiveis.pop().unwrap();
+        let (id,u,ramo,_)=peca.identidade();
+        if u!=upro||pose>li.minimo||pose<peca.inicio().map_err(|_|ErroPrimario::Causalidade)?||
+            pose>peca.fim().map_err(|_|ErroPrimario::Causalidade)?{return Ok(Refinar);}
+        if !imovel&&(li.minimo!=li.maximo||pose>=peca.fim().map_err(|_|ErroPrimario::Causalidade)?){return Ok(Refinar);}
+        if li.minimo<li.maximo{
+            let a=face.corpo;let b=face.exterior;
+            let c=crate::espaco::influencia::Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroPrimario::Capacidade)?;
+            if !self.material_estavel_em_caixa(c,li.minimo,li.maximo)?{return Ok(Refinar);}
+        }
+        for bits in [96,192,384]{
+            let Some(p)=peca.certificar(pose,bits).map_err(|_|ErroPrimario::Capacidade)?else{return Ok(Refinar);};
+            match p.face_terminal(face.corpo,face.exterior).map_err(|_|ErroPrimario::Capacidade)?{
+                MateriaArco::Fora=>return Ok(Impedida),
+                MateriaArco::Refinar=>continue,
+                MateriaArco::Dentro=>{
+                    let c=self.material_historico_misto(face.corpo,li.minimo)?;
+                    let e=self.material_historico_misto(face.exterior,li.minimo)?;
+                    if !e.certos.is_empty()||c.certos.iter().any(|r|r.upro!=upro||r.ramo!=ramo){return Ok(Impedida);}
+                    if !c.refinar.is_empty()||!e.refinar.is_empty(){return Ok(Refinar);}
+                    if !c.certos.iter().any(|r|r.upro==upro&&r.ramo==ramo){return Ok(Impedida);}
+                    return Ok(Certificada(ReferenciaMaterialUpro{id,upro,ramo}));
+                }
+            }
+        }
+        Ok(Refinar)
+    }
+
     /// S319: exposição de uma face candidata no quantum efetivo.
     /// O corpo pode ser voxel do cilindro anterior: cap não exige
     /// centro inteiro na pose analítica. A face só existe se o
@@ -1320,6 +1373,37 @@ mod tests{
         assert_eq!(m.confirmar_encontro(x[0],chegada).unwrap(),Some(x[0]));
         assert_eq!(m.confirmar_encontro(x[0],chegada).unwrap(),None);
         println!("S228 mesma incidência chega uma vez à ponta real, sem buffer de repasses dentro da Cpro");
+    }
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s658_face_ponta_sem_incidencia(){
+        use super::super::{upro_peca_universo::{PecaUniverso,ErroPeca},upro_pose_curva::{TrajetoAnalitico,QuadroCurvo,PassoPose},upro_tateamento::EscalaAngular};
+        use crate::adam::pcrt::{intervalo_causal::IntervaloInstante,disco_terminal::Exposicao};
+        let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
+        let malha=MalhaRegionalIndexada::nova(SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap());
+        let mut reg=CrescimentoRegionalCandidato::novo(0x53444f4d).unwrap();
+        let t=Instante::de_femtossegundos(10*FS_PM_BASAL);
+        let p=Voxel::novo(-5576482585,6770000000,-68535427);
+        let ps=reg.preparar_controle_lote_curvo(&malha,p,t).unwrap();let u=ps[0].upro;
+        // Geometria instrumental analítica, sem inventar chegada
+        // do estímulo: prova do contrato, não formação do motor.
+        let e=Espessura::inicial();let esc=EscalaAngular::da_secao(e).unwrap();
+        let q=QuadroCurvo::de_eixos([[1,0,0],[0,1,0],[0,0,1]]).unwrap();
+        let a=PecaUniverso::nova(123,u,0,t,TrajetoAnalitico::novo(p,esc,e),PassoPose{quadro:q,k0:0,k1:1,pm:1}).unwrap();
+        let fim=a.fim().unwrap();let pre=a.certificar(fim,128).unwrap().unwrap();
+        reg.curvas.push(a);reg.imoveis_curvos.insert(u,(123,fim));
+        let li=IntervaloInstante::novo(fim,fim).unwrap();
+        let alvo=p.deslocar(10,-100000,0).unwrap();
+        let f=super::super::upro_busca_face_curva::face_mais_proxima_curva(&pre,alvo,100000,|x|Ok(match reg.certificar_face_ponta_contato(u,li,x).map_err(|_|ErroPeca::Material)?{
+            ResultadoFacePonta::Certificada(_)=>Exposicao::Livre,ResultadoFacePonta::Impedida=>Exposicao::Impedida,ResultadoFacePonta::Refinar=>Exposicao::Indeterminada,
+        })).unwrap().melhor.expect("face de ponta analítica efetiva").face;
+        assert_eq!(reg.certificar_face_ponta_contato(u,li,f).unwrap(),ResultadoFacePonta::Certificada(ReferenciaMaterialUpro{id:123,upro:u,ramo:0}));
+        let inv=crate::adam::pcrt::dispersao::FaceMaterial::nova(f.exterior,f.corpo).unwrap();
+        assert!(!matches!(reg.certificar_face_ponta_contato(u,li,inv).unwrap(),ResultadoFacePonta::Certificada(_)));
+        let antes=IntervaloInstante::novo(t,t).unwrap();assert!(!matches!(reg.certificar_face_ponta_contato(u,antes,f).unwrap(),ResultadoFacePonta::Certificada(_)));
+        reg.imoveis_curvos.remove(&u);
+        assert_eq!(reg.certificar_face_ponta_contato(u,li,f).unwrap(),ResultadoFacePonta::Refinar);
+        println!("S658 mesma face física certificada sem incidência; face invertida, instante anterior e peça histórica não autorizam contato");
     }
     #[cfg(feature="certificacao-numerica")]
     #[test]
