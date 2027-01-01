@@ -2489,3 +2489,8 @@ Paulo primeiro aprovou 1 min ("Sim, 1 minuto"), depois sugeriu "2min" pela anima
 
 ### 01/01 09h15 BRT — S666b correção sintática
 - S666 run53136386980 falhou em compilação: dois braços de match terminavam com ponto e vírgula em vez de vírgula. S130/S143 desta versão também falharam por compilação. S666b commit cf351357626e6d550ad56b701dc050068f8b4742 corrige exclusivamente os separadores e relança os controles. S665 independente continua; S130 anterior53135208919 PASS, S12053135209131 cancelado. Sem mudança física.
+
+### 01/01 09h26 BRT — margem de transferência confirmada e S667
+- A [documentação oficial Neon](https://neon.com/docs/guides/ai-agent-integration) especifica o limite Free de transferência em bytes: 5.368.709.120 por projeto/mês. Às 09h25, describe_project do checkpoint registrou 5.053.129.853 bytes, saldo 315.579.267. Sem mudança de plano, billing, teto interno ou gravação. Paulo informado.
+- S667 commit 82a04cffc56ad1460c71b58afe45f0476d1803dd: uma única recuperação binária de S636+S610, com preflight apenas de metadados/contagem/tamanho integral de blocos e hashes originais auditados, payload total 18.332.657 bytes, limite de payload 20 MiB, sem nova leitura automática. Se divergência, encerra antes dos blocos. Após leitura verifica SHA bruto, replays S637/641/643/645/649 e S655 ref/inc; não grava qualquer estado, não cacheia nem publica artefato. S665 continua de maneira independente sem Neon para demonstrar reconstrução. Não pressupor equivalência até resultados.
+- S666b run53137390040 PASS compilação/controles; S143 PASS, S130 ainda em curso. Nenhuma prova positiva do prefixo pós-desprendimento no estado real; nenhuma Uint madura.
