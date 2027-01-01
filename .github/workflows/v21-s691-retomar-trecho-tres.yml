@@ -1,0 +1,116 @@
+name: V21 S691 retomar trecho 3 auditado
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s691-retomar-trecho-tres.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  continuar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      V21_SESSAO_RODADA_UUID: '00000000-0000-0000-0000-000c5dfda426'
+      V21_SESSAO_VERSAO_ANTIGA: '446d9673e53547672283666e18f3e8ef9c269031'
+      V21_SESSAO_CFG: '04d41eece7636521c9319c6d89c0aa0b08d69cad392075d637f5bcdd8cfa2326'
+      V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      SHA_ANTIGO: 'c5f48bacc0232950591e9eb35abf8d3b911af30b77987f1e69e61a0a2146b747'
+      V21_NOVA_RODADA_UUID: '00000000-0000-0000-0000-000c601dfd45'
+      V21_NOVA_CFG: 'd4f50fa3f199a54049663e284e0017a16252a2338f8b6a9f23b3116f179180e0'
+      V21_NOVA_VERSAO: '3cc6791e77b190d793ef496b6c8dc0e8f63115d5'
+      SHA_NOVO: 'a3ffd9f36986aa82bc6843932768399bde0fc07660e46456e7f2f04a2326d356'
+      SHA_CONTINUO: '52c4a8e02852a22d6587938337cba88fbd2b9884247af769834f7b3b7b6c96f1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+
+      - name: Restaurar somente âncora previamente auditada
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          python - <<'PY'
+          import json,os,pathlib,sys,psycopg,uuid
+          try:
+              d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+              rodada=uuid.UUID(os.environ['V21_NOVA_RODADA_UUID'])
+              m=dict(rodada=str(rodada),trecho=3,versao=os.environ['V21_NOVA_VERSAO'],configuracao=os.environ['V21_NOVA_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'],anterior='fe7a87486ed43cccc514cfdbe3faeed8bba763ce0c7239d862eca500a534fc72')
+              (d/'manifesto.json').write_text(json.dumps(m))
+              old=psycopg.conninfo.conninfo_to_dict(os.environ['EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL'])
+              pwd=os.environ['EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD']
+              assert pwd and old.get('host','').endswith('.pooler.supabase.com') and old.get('user','').startswith('checkpoint_runner.') and old.get('dbname')=='postgres' and str(old.get('port'))=='5432'
+              params=dict(host=old['host'],port=5432,user=old['user'],dbname='postgres',password=pwd,sslmode='require',connect_timeout=15)
+              with psycopg.connect(**params) as c:
+                  c.read_only=True
+                  with c.cursor() as q:
+                      q.execute("SELECT current_user,a.aprovada,encode(m.raw_sha256,'hex'),m.bytes_comprimidos,m.bytes_originais,m.blocos FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256) WHERE m.rodada=%s AND m.trecho=3",(rodada,))
+                      row=q.fetchone()
+                      assert row and row[0]=='checkpoint_runner' and row[1] is True and row[2]==os.environ['SHA_NOVO']
+                      assert 0<row[3]<=128*1024*1024 and 0<row[4]<=1024*1024*1024 and 0<row[5]<=32
+              os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL']=psycopg.conninfo.make_conninfo(**params)
+              sys.path.insert(0,'oficial-rust/checkpoint')
+              import persistencia_codec as p
+              p.restore(d/'manifesto.json',d/'nova688.bin')
+          except Exception as exc:
+              raise SystemExit('S691 restauração recusada: '+type(exc).__name__) from None
+          PY
+          printf '%s  %s\n' "$SHA_NOVO" "$V21_CHECKPOINT_DIR/nova688.bin" | sha256sum -c -
+      - name: Provar identidade original e efeito seguinte em máquina distinta
+        env:
+          V21_NOVA_ANTERIOR: 'fe7a87486ed43cccc514cfdbe3faeed8bba763ce0c7239d862eca500a534fc72'
+        run: |
+          set -euo pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_NOVA_RODADA="${V21_NOVA_RODADA_UUID//-/}"
+          export GITHUB_SHA="$V21_NOVA_VERSAO"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$V21_MALHA_SNAPSHOT_LEITURA"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          assert hashlib.sha256(pathlib.Path(os.environ['V21_MALHA_SNAPSHOT_LEITURA']).read_bytes()).hexdigest()==json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          PY
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1 V21_S649_JANELA_COTA_PARCIAL=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 V21_ADMITIR_FIM_FORMACAO=1
+          V21_S688_MODO=retomar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s688_reancorar_trecho_tres -- --nocapture
+          printf '%s  %s\n' "$SHA_ANTIGO" "$V21_CHECKPOINT_DIR/antigo688.bin" | sha256sum -c -
+          printf '%s  %s\n' "$SHA_CONTINUO" "$V21_CHECKPOINT_DIR/retomado688.bin" | sha256sum -c -
+          echo 'S691 PASS: identidade original e próxima fronteira recuperadas integralmente em outra máquina'
+
+      - name: Avançar até 8 passos com todas guardas originais
+        run: |
+          set -euo pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          cp "$V21_CHECKPOINT_DIR/antigo688.bin" "$V21_CHECKPOINT_DIR/entrada679.bin"
+          printf '%s  %s\n' "$SHA_ANTIGO" "$V21_CHECKPOINT_DIR/entrada679.bin" | sha256sum -c -
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1 V21_S649_JANELA_COTA_PARCIAL=1 V21_ADMITIR_FIM_FORMACAO=1
+          V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 V21_S688_ADAPTAR_TRECHO=1 V21_S682_DIAGNOSTICO=1 V21_S679_MAX_EFEITOS=8 V21_S679_MODO=incremental timeout 20m cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s679_continuar_brotos_em_trechos -- --nocapture
+          V21_S688_ADAPTAR_TRECHO=1 V21_S682_DIAGNOSTICO=1 V21_S679_MAX_EFEITOS=8 V21_S679_MODO=referencia timeout 55m cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s679_continuar_brotos_em_trechos -- --nocapture
+          cmp -s "$V21_CHECKPOINT_DIR/s679-incremental.bin" "$V21_CHECKPOINT_DIR/s679-referencia.bin"
+          cmp -s "$V21_CHECKPOINT_DIR/s679-incremental.trace" "$V21_CHECKPOINT_DIR/s679-referencia.trace"
+          test "$(cat "$V21_CHECKPOINT_DIR/s679-incremental.trace")" != '[]'
+          sha256sum "$V21_CHECKPOINT_DIR/s679-incremental.bin" "$V21_CHECKPOINT_DIR/s679-incremental.trace"
+          echo 'S691 igualdade entre dois calculadores e guardas originais; sem persistência'
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s678-state" "$RUNNER_TEMP/malha-regional.bin"
