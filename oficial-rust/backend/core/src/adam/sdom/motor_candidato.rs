@@ -1185,7 +1185,7 @@ impl<'a> MotorCandidato<'a>{
         use super::ustr_onda_trilhos::{EfeitoOnda,PassoDependente};
         if self.brotos_em_curso.vazio()||self.bloqueado||self.uints.quantidade()!=0||
             self.tem_dispersao_pendente()||!self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
-            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return Ok(None);}
+            !self.emissoes_ustr_pendentes.is_empty(){return Ok(None);}
         let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
@@ -1195,6 +1195,15 @@ impl<'a> MotorCandidato<'a>{
             for (pr,t) in o.pedidos_de_partida(s,u){cs.push((s,pr,t,o.limites(t).map_err(ErroMotor::OndaIntervalar)?));}
         }
         let Some(q)=cs.iter().min_by_key(|x|x.3.maximo).copied()else{return Ok(None);};let corte=q.2;let li=q.3;
+        // S534: exposição concorrente só após excluir vencimentos
+        // e fins de todas as procuras anteriormente abertas.
+        for e in &self.emissoes_ustr_ativas_sem_candidato{
+            if o.ordem_tempos(e.fim_disponibilidade,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
+        }
+        for (k,x) in &self.janelas_resposta_gate{
+            if !self.janelas_vencidas_sem_resposta.contains_key(k)&&
+                o.ordem_tempos(x.fim_resposta,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
+        }
         let mut esperados=vec![];
         for x in cs{match o.ordem_tempos(x.2,corte).map_err(ErroMotor::Intervalo)?{
             OrdemProvada::MesmoQuantum=>esperados.push((x.0,x.1,x.2)),
@@ -1229,6 +1238,70 @@ impl<'a> MotorCandidato<'a>{
         else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.extend(ultimos);}
         println!("S532 novos pedidos de terminal efetivos: {:?}; concorrentes preservados={concorrentes}; exposição ainda pendente",terminais);
         Ok(Some(LoteIntervalar{marcas:vec![],terminais,terminais_inibidos_ril:vec![]}))
+    }
+
+    /// S534: após materializar o prefixo da próxima fronteira,
+    /// encerrar apenas disponibilidades cujo fim é o mesmo
+    /// quantum provado. Conservar a procura e todos outros efeitos.
+    #[cfg(feature="certificacao-numerica")]
+    fn expirar_fronteira_brotos(&mut self,corte:crate::adam::pcrt::intervalo_causal::TempoDependente)->Result<Option<usize>,ErroMotor>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use crate::espaco::influencia::Caixa;
+        if self.brotos_em_curso.vazio()||self.bloqueado||self.uints.quantidade()!=0||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
+            self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            self.escopo_dispersao_ustr!=Some(EscopoDispersaoUstr::RedeRepresentacional){return Ok(None);}
+        let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let g=self.gate_ril.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
+        let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1;
+        let li=o.limites(corte).map_err(ErroMotor::OndaIntervalar)?;
+        if li.minimo<=self.instante()||self.ultimo_intervalar.is_some_and(|t|t>li.maximo)||
+            self.agenda.proximo().is_some_and(|t|t<=li.maximo)||!reg.pendentes().is_empty()||
+            reg.proxima_fronteira().is_some_and(|t|t<=li.maximo)||
+            o.voltas_podem_preceder(corte).map_err(ErroMotor::OndaIntervalar)?{return Ok(None);}
+        for (k,x) in &self.janelas_resposta_gate{
+            if !self.janelas_vencidas_sem_resposta.contains_key(k)&&
+                o.ordem_tempos(x.fim_resposta,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
+        }
+        if o.concorrentes_independentes_do_fim(p,corte,|s,u|g.autoriza(u,s).ok()==Some(false)).map_err(ErroMotor::OndaIntervalar)?.is_none(){return Ok(None);}
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            let t=r.camada(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            let prox=r.camada(k.checked_add(1).ok_or(ErroMotor::FronteiraProcuraPendente)?).ok_or(ErroMotor::FronteiraProcuraPendente)?;
+            if o.ordem_tempos(t,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Antes||
+                o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois||
+                o.ordem_tempos(r.fim_formacao().ok_or(ErroMotor::FronteiraProcuraPendente)?,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
+        }
+        let mut indices=vec![];
+        for (i,e) in self.emissoes_ustr_ativas_sem_candidato.iter().enumerate(){
+            match o.ordem_tempos(e.fim_disponibilidade,corte).map_err(ErroMotor::Intervalo)?{
+                OrdemProvada::Depois=>continue,
+                OrdemProvada::MesmoQuantum=>{},
+                _=>return Ok(None),
+            }
+            // Uma semente em formação pode alterar matéria local.
+            // Excluir sua envolvente completa da área alcançável
+            // pelo pacote, inclusive o período anterior ao corte.
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let (a,b)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let c=Caixa::nova(a,b).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            let campo=c.expandir(RAIO_OPERACIONAL_PM).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
+            for (_,r,_) in self.brotos_em_curso.iter(){
+                if campo.distancia_minima_pm(r.envolvente().ok_or(ErroMotor::FronteiraProcuraPendente)?)==0{return Ok(None);}
+            }
+            if !reg.material_estavel_em_caixa(campo,e.pedido.limites.minimo,li.maximo).map_err(ErroMotor::Crescimento)?{return Ok(None);}
+            indices.push(i);
+        }
+        if indices.is_empty(){return Ok(None);}
+        if self.preparar_expiracoes_ustr(&[corte],li.maximo)?!=indices{return Ok(None);}
+        let n=indices.len();let mut lotes=vec![];
+        for i in indices.into_iter().rev(){let e=self.emissoes_ustr_ativas_sem_candidato.remove(i);lotes.push(e.fim_disponibilidade);self.emissoes_ustr_expiradas_sem_receptor.push(e);}
+        if self.ultimo_intervalar.is_none_or(|t|t<li.maximo){self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=lotes;}
+        else if self.ultimo_intervalar==Some(li.maximo){self.ultimo_lote_intervalar.extend(lotes);}
+        println!("S534 disponibilidades encerradas fisicamente: {n}, corte={corte:?}, ainda ativas={}; janela preservada",self.emissoes_ustr_ativas_sem_candidato.len());
+        Ok(Some(n))
     }
 
     /// S398: inventário causal dos filhos da primeira partida.
@@ -6444,8 +6517,24 @@ mod tests{
                                                                                                     if let Some((tipo,corte))=motor.prefixo_proxima_fronteira_brotos(){
                                                                                                         println!("S533 próximo efeito aguardando execução física: tipo={tipo}, corte={corte:?}");
                                                                                                         assert!(motor.ultimo_intervalar>=estado);
+                                                                                                        if std::env::var_os("V21_EXECUTAR_FRONTEIRA_BROTOS").is_some(){
+                                                                                                            if tipo==1{
+                                                                                                                if let Some(n)=motor.expirar_fronteira_brotos(corte).unwrap(){assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len()+n,ativos);}
+                                                                                                                else{println!("S534 expiração não decidida, disponibilidade preservada");assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),ativos);}
+                                                                                                            }else if tipo==0{
+                                                                                                                if let Some(l)=motor.processar_novos_terminais_brotos().unwrap(){
+                                                                                                                    assert!(l.terminais.iter().all(|q|motor.onda_intervalar.as_ref().unwrap().ordem_tempos(q.tempo,corte).unwrap()==crate::adam::pcrt::intervalo_causal::OrdemProvada::MesmoQuantum));
+                                                                                                                    if let Some((n,bloq))=motor.admitir_emissoes_ustr_intervalares(300000).unwrap(){
+                                                                                                                        assert_eq!(n+bloq,l.terminais.len());
+                                                                                                                        let ativados=if n>0{motor.ativar_emissoes_ustr_sem_candidato().unwrap().unwrap_or(0)}else{0};
+                                                                                                                        assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),ativos+ativados);
+                                                                                                                        println!("S534 novo terminal efetivo: pedidos={}, emissores={n}, impedidos={bloq}, disponíveis novos={ativados}, anteriores preservados={ativos}",l.terminais.len());
+                                                                                                                    }else{println!("S534 exposição pendente, terminal preservado");}
+                                                                                                                }else{println!("S534 terminal não decidido, fila preservada");}
+                                                                                                            }
+                                                                                                        }
                                                                                                     }else{println!("S533 prefixo não publicado; efeito conservado");assert_eq!(motor.ultimo_intervalar,estado);}
-                                                                                                    assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),ativos);
+                                                                                                    if std::env::var_os("V21_EXECUTAR_FRONTEIRA_BROTOS").is_none(){assert_eq!(motor.emissoes_ustr_ativas_sem_candidato.len(),ativos);}
                                                                                                     assert_eq!(motor.uints.quantidade(),0);
                                                                                                 }
                                                                                             }}
