@@ -2154,7 +2154,7 @@ impl<'a> MotorCandidato<'a>{
     /// grafo, antes de permitir novos passos de brotamento.
     /// Não publicar visitas nem formar corpos neste diagnóstico.
     #[cfg(feature="certificacao-numerica")]
-    fn auditar_prefixo_trilhos_multibrotos(&self)->Option<(usize,usize,usize,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
+    fn auditar_prefixo_trilhos_multibrotos(&mut self,publicar:bool)->Option<(usize,usize,usize,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
         let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;
         let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;let reg=&self.regional.as_ref()?.1;
@@ -2229,6 +2229,60 @@ impl<'a> MotorCandidato<'a>{
         for (&k,&v) in &g.decisoes{if decisoes.get(&k)!=Some(&v){println!("S528 decisão histórica divergente {k:?}");return None;}}
         let n=vistos.len();let anteriores=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
         println!("S528 auditou {n} primeiras visitas, anteriores {anteriores}, positivos={positivos}, novos positivos={}; amostra={:?}",novos.len(),novos.iter().take(8).collect::<Vec<_>>());
+        if publicar&&novos.is_empty(){
+            use crate::adam::pcrt::dispersao::DISPONIBILIDADE;
+            let mut consumidos=BTreeMap::new();
+            for q in &self.terminais_ustr_sem_exposicao{
+                if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}
+            }
+            for e in &self.emissoes_ustr_expiradas_sem_receptor{
+                let q=e.pedido;
+                if e.dados!=self.sinais.dados(q.sinal)?||e.fim_disponibilidade!=q.tempo.somar(DISPONIBILIDADE).ok()?||
+                    o.ordem_tempos(e.fim_disponibilidade,corte).ok()?!=OrdemProvada::Antes||
+                    consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}
+            }
+            // As partidas autorizadas já venceram suas janelas:
+            // provar todos terminais físicos previamente consumidos.
+            let mut npos=0;
+            for (&(u,s),&sim) in &decisoes{
+                if !sim{continue;}
+                if !self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){return None;}
+                let t=*vistos.get(&(s,u))?;
+                for pr in p.pontas(u).ok()?{
+                    let tempo=t.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                    if o.ordem_tempos(tempo,corte).ok()?!=OrdemProvada::Antes||consumidos.get(&(s,pr))!=Some(&tempo){
+                        println!("S529 terminal autorizado não provado consumido: {:?} {:?}",s,pr);return None;
+                    }
+                    npos+=1;
+                }
+            }
+            if npos!=consumidos.len(){return None;}
+            let (onda,inibidos,redundantes,preservados)=match o.preparar_prefixo_com_gate_retendo(p,&entradas,vistos,corte,&self.terminais_gate_abreviados,&consumidos,|s,u|decisoes.get(&(u,s)).copied()){
+                Ok(v)=>v,Err(e)=>{println!("S529 reconstrução preservando eventos recusada: {e:?}");return None;}
+            };
+            if onda.voltas_podem_preceder(corte).ok()?||
+                onda.concorrentes_independentes_do_fim(p,corte,|s,u|decisoes.get(&(u,s))==Some(&false)).ok()?.is_none(){
+                println!("S529 nova onda ainda contém efeito não independente do corte");return None;
+            }
+            let mut ps=vec![];let mut lote=vec![];let mut algum=false;
+            for (id,r,atual) in self.brotos_em_curso.iter(){
+                let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
+                while lo<hi{let mid=lo+(hi-lo+1)/2;match o.ordem_tempos(r.camada(mid)?,corte).ok()?{
+                    OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>lo=mid,OrdemProvada::Depois=>hi=mid-1,_=>return None}}
+                let t=r.camada(lo)?;let prox=r.camada(lo.checked_add(1)?)?;
+                if !matches!(o.ordem_tempos(t,corte).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||o.ordem_tempos(prox,corte).ok()?!=OrdemProvada::Depois{return None;}
+                if o.ordem_tempos(t,corte).ok()?==OrdemProvada::MesmoQuantum&&!lote.contains(&t){lote.push(t);}
+                ps.push((id,lo));algum|=lo>atual;
+            }
+            if !algum||lote.is_empty(){return None;}
+            // Uma única publicação depois de toda prova. As marcas
+            // e relógios dependentes não são convertidos a ponto.
+            self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+            self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=registros;
+            self.gate_ril.as_mut().expect("gate previamente verificado").decisoes=decisoes;
+            self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=lote;
+            println!("S529 prefixo físico completo publicado conjuntamente: visitas={n}, terminais inibidos={inibidos}, redundantes={redundantes}, pendentes originais preservados={preservados}, terminais autorizados já consumidos={npos}, camadas={ps:?}; nenhuma nova emissão");
+        }else if publicar{println!("S529 há {} novas autorizações potenciais, publicar primeiro efeito físico antes de ampliar prefixo",novos.len());}
         Some((n,positivos,novos.len(),corte))
     }
 
@@ -5969,10 +6023,11 @@ mod tests{
                                                                                     if std::env::var_os("V21_AUDITAR_PREFIXO_TRILHOS").is_some(){
                                                                                         let n=motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
                                                                                         let t=motor.ultimo_intervalar;
-                                                                                        if let Some((visitas,positivos,novos,corte))=motor.auditar_prefixo_trilhos_multibrotos(){println!("S528 prefixo prospectivo {visitas} visitas, {positivos} positivos, {novos} novos; corte={corte:?}; nenhuma visita publicada");}
-                                                                                        else{println!("S528 prefixo prospectivo ainda não certificado; fila preservada");}
-                                                                                        assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);
-                                                                                        assert_eq!(motor.ultimo_intervalar,t);
+                                                                                        let publicar=std::env::var_os("V21_PUBLICAR_PREFIXO_TRILHOS").is_some();
+                                                                                        if let Some((visitas,positivos,novos,corte))=motor.auditar_prefixo_trilhos_multibrotos(publicar){
+                                                                                            if publicar&&novos==0{assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),visitas);assert!(motor.ultimo_intervalar>t);println!("S529 corpo e grafo avançados juntos");}
+                                                                                            else{println!("S528 prefixo prospectivo {visitas} visitas, {positivos} positivos, {novos} novos; corte={corte:?}; nenhuma visita publicada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
+                                                                                        }else{println!("S529 prefixo prospectivo não certificado; fila preservada");assert_eq!(motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),n);assert_eq!(motor.ultimo_intervalar,t);}
                                                                                     }
                                                                                     let tr=tr.expect("cóclea da sessão real");let id=identidade_s512();
                                                                                     let d=motor.checkpoint_sessao(tr,id,512usize<<20,10_000_000).expect("sessão real três brotos");
