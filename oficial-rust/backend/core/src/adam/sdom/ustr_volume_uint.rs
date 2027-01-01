@@ -1893,7 +1893,12 @@ impl BrotosEmCurso{
     pub(super) fn cotas(&self)->Option<&CotasBrotosNoCorte>{self.cotas.as_ref()}
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn publicar_cotas<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,c:CotasBrotosNoCorte,guarda:impl FnOnce(&CotasBrotosNoCorte)->bool)->Option<()> {
-        if self.cotas.is_some()||CotasBrotosNoCorte::propor(self,a,c.corte)?!=c||!guarda(&c){return None;}
+        if CotasBrotosNoCorte::propor(self,a,c.corte)?!=c||!guarda(&c){return None;}
+        if let Some(old)=&self.cotas{
+            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+            if a.ordem(old.corte,c.corte).ok()?!=OrdemProvada::Antes||old.cotas.len()!=c.cotas.len(){return None;}
+            for (&(id,l,h),&(j,lo,hi)) in old.cotas.iter().zip(&c.cotas){if id!=j||lo<l||hi<h{return None;}}
+        }
         for &(id,l,_) in &c.cotas{self.estados.get_mut(&id)?.1=l;}
         self.cotas=Some(c);Some(())
     }

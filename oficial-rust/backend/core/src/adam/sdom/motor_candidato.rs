@@ -1338,11 +1338,15 @@ impl<'a> MotorCandidato<'a>{
                 o.ordem_tempos(x.fim_resposta,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
         }
         if o.concorrentes_independentes_do_fim(p,corte,|s,u|g.autoriza(u,s).ok()==Some(false)).map_err(ErroMotor::OndaIntervalar)?.is_none(){return Ok(None);}
+        let parcial=if let Some(c)=self.brotos_em_curso.cotas(){
+            if c.corte!=corte||super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),corte).as_ref()!=Some(c){return Ok(None);}
+            true
+        }else{false};
         for (_,r,k) in self.brotos_em_curso.iter(){
             let t=r.camada(k).ok_or(ErroMotor::FronteiraProcuraPendente)?;
             let prox=r.camada(k.checked_add(1).ok_or(ErroMotor::FronteiraProcuraPendente)?).ok_or(ErroMotor::FronteiraProcuraPendente)?;
             if o.ordem_tempos(t,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Antes||
-                o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois||
+                (!parcial&&o.ordem_tempos(prox,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois)||
                 o.ordem_tempos(r.fim_formacao().ok_or(ErroMotor::FronteiraProcuraPendente)?,corte).map_err(ErroMotor::Intervalo)?!=OrdemProvada::Depois{return Ok(None);}
         }
         let mut indices=vec![];
@@ -2840,7 +2844,8 @@ impl<'a> MotorCandidato<'a>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
         let plano=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;
         let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;let reg=&self.regional.as_ref()?.1;
-        if self.brotos_em_curso.cotas().is_some()||self.brotos_em_curso.vazio()||self.instante()!=plano.instante||self.bloqueado||self.entrada_instrumental_usada||
+        let renovar=std::env::var_os("V21_S607_RENOVAR_COTAS").is_some();
+        if (self.brotos_em_curso.cotas().is_some()&&!renovar)||self.brotos_em_curso.vazio()||self.instante()!=plano.instante||self.bloqueado||self.entrada_instrumental_usada||
             self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
             !self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.terminais_pendentes.is_empty()||
             !self.emissoes_ustr_pendentes.is_empty()||!reg.pendentes().is_empty(){return None;}
@@ -3188,11 +3193,20 @@ impl<'a> MotorCandidato<'a>{
             // Se a próxima coincide com o disco, fica pendente para
             // o consumidor simultâneo, sem ordem inventada.
             let mut ps=vec![];let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();let mut empate=false;
-            let cotas=if tipo==0&&std::env::var_os("V21_S605_COTAS_TERMINAL").is_some(){
+            let cotas=if tipo==0&&(std::env::var_os("V21_S605_COTAS_TERMINAL").is_some()||renovar){
                 let mut separados=!primeiros.is_empty();
                 for &(_,pr,_) in &primeiros{separados&=self.terminal_separado_brotos(pr)?;}
                 if separados{super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct)}else{None}
+            }else if tipo==1&&renovar{
+                let mut n=0;let mut separados=true;
+                for e in &self.emissoes_ustr_ativas_sem_candidato{
+                    if o.ordem_tempos(e.fim_disponibilidade,ct).ok()?==OrdemProvada::MesmoQuantum{
+                        n+=1;separados&=self.terminal_separado_brotos(e.pedido.fonte)?;
+                    }
+                }
+                if n>0&&separados{super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct)}else{None}
             }else{None};
+            if self.brotos_em_curso.cotas().is_some()&&cotas.is_none(){println!("S607 fronteira exige resolver cotas antes de prosseguir, tipo={tipo}");return None;}
             for (id,r,atual) in self.brotos_em_curso.iter(){
                 let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
                 if let Some(c)=&cotas{let (_,l,h)=*c.cotas.iter().find(|x|x.0==id)?;lo=l;hi=l;empate|=l!=h;}
@@ -6537,6 +6551,39 @@ mod tests{
         // O motor não retorna uma segunda fronteira sem consumir ou
         // renovar as cotas: nenhum trecho fica livre para saltar.
         assert_eq!(m.prefixo_proxima_fronteira_brotos(),None);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s607_renovar_cotas(){
+        if std::env::var_os("V21_S607_COMPARAR").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let modo=std::env::var("V21_S607_COMPARAR").unwrap();
+        let mut trace=vec![];
+        for _ in 0..12{
+            let e=continuar_s556_um_efeito(&mut m);
+            let Some(e)=e else{println!("S607 guarda seguinte, preservar estado");break;};
+            assert!(e<=1);let c=m.brotos_em_curso.cotas().unwrap().clone();
+            trace.push((e,c,m.emissoes_ustr_ativas_sem_candidato.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()));
+        }
+        println!("S607 {modo}: efeitos={}, trace={trace:?}",trace.len());
+        assert!(trace.len()>1);assert_eq!(m.uints.quantidade(),0);
+        let x=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        std::fs::write(dir.join(format!("{modo}.bin")),&x).unwrap();
+        std::fs::write(dir.join(format!("{modo}.trace")),format!("{trace:?}")).unwrap();
     }
 
     #[cfg(feature="certificacao-numerica")]
