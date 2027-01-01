@@ -4024,6 +4024,13 @@ impl<'a> MotorCandidato<'a>{
     fn testemunhar_spp_na_semente(&self,indice:usize,broto:u64,receptor:crate::adam::pcrt::dispersao::FaceMaterial,
       t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
       ->Option<(crate::adam::pcrt::intervalo_causal::TempoDependente,u128,u64)>{
+        let fonte=self.emissoes_ustr_ativas_sem_candidato.get(indice)?.testemunho;
+        self.testemunhar_spp_na_semente_por_face(indice,broto,fonte,receptor,t,max)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn testemunhar_spp_na_semente_por_face(&self,indice:usize,broto:u64,fonte:crate::adam::pcrt::dispersao::FaceMaterial,
+      receptor:crate::adam::pcrt::dispersao::FaceMaterial,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
+      ->Option<(crate::adam::pcrt::intervalo_causal::TempoDependente,u128,u64)>{
         use crate::{espaco::influencia::Caixa,medidas::DistanciaEntreVoxels,adam::pcrt::{
             dispersao::{PacotePlasticidade,FaceMaterial,atraso_caracteristico},intervalo_causal::OrdemProvada}};
         use super::{acesso_extracelular_temporal::{certificar_temporal_misto_com_guarda,AcessoTemporal,ErroAcessoTemporal},ustr_volume_uint::ConsultaBrotamentoMaterial};
@@ -4031,8 +4038,9 @@ impl<'a> MotorCandidato<'a>{
         FaceMaterial::nova(receptor.corpo,receptor.exterior).ok()?;
         let e=self.emissoes_ustr_ativas_sem_candidato.get(indice)?;
         let Sinal::Ida(_)=e.pedido.sinal else{return None;};
+        if self.certificar_face_outra_emissao(indice,fonte)!=Some(true){return None;}
         let o=self.onda_intervalar.as_ref()?;
-        let d=DistanciaEntreVoxels::medir(e.testemunho.exterior,receptor.exterior)?.quadrado_pm2();
+        let d=DistanciaEntreVoxels::medir(fonte.exterior,receptor.exterior)?.quadrado_pm2();
         let chegada=e.pedido.tempo.somar(atraso_caracteristico(d).ok()??).ok()?;
         if o.ordem_tempos(chegada,t).ok()?!=OrdemProvada::MesmoQuantum||
           o.ordem_tempos(chegada,e.fim_disponibilidade).ok()?!=OrdemProvada::Antes{return None;}
@@ -4044,7 +4052,7 @@ impl<'a> MotorCandidato<'a>{
         let ConsultaBrotamentoMaterial::Definida{ustrs:a,broto:Some(j)}=corpo else{return None;};
         let ConsultaBrotamentoMaterial::Definida{ustrs:b,broto:None}=exterior else{return None;};
         if j!=broto||!a.certos.is_empty()||!a.indeterminados.is_empty()||!b.certos.is_empty()||!b.indeterminados.is_empty(){return None;}
-        let u=e.testemunho.exterior;let v=receptor.exterior;
+        let u=fonte.exterior;let v=receptor.exterior;
         let c=Caixa::nova(crate::Voxel::novo(u.x.min(v.x),u.y.min(v.y),u.z.min(v.z)),crate::Voxel::novo(u.x.max(v.x),u.y.max(v.y),u.z.max(v.z))).ok()?.expandir(1).ok()?;
         let reg=&self.regional.as_ref()?.1;let malha=self.ustrs.malha_regional()?;
         if !reg.material_estavel_em_caixa(c,li.minimo,lf.maximo).ok()?{return None;}
@@ -4070,10 +4078,41 @@ impl<'a> MotorCandidato<'a>{
                 if ds.iter().all(|&d|d<=r)&&ds.iter().map(|&d|u128::from(d).pow(2)).sum::<u128>()<=u128::from(r).pow(2){return Ok(false);}
             }Ok(true)
         };
-        let pacote=PacotePlasticidade::novo(e.pedido.sinal.into(),e.dados.fonte,li.minimo,e.dados.magnitude,e.testemunho).ok()?;
+        let pacote=PacotePlasticidade::novo(e.pedido.sinal.into(),e.dados.fonte,li.minimo,e.dados.magnitude,fonte).ok()?;
         let AcessoTemporal::DiretoCertificado{caixas,chegada:x}=certificar_temporal_misto_com_guarda(malha,reg,pacote,receptor,lf.maximo,max,guarda).ok()?else{return None;};
         if x!=lf.minimo{return None;}
         Some((chegada,d,caixas))
+    }
+
+    /// S671: o testemunho original prova emissão do disco,
+    /// não reduz o disco a fonte pontual. Uma outra face deve
+    /// ser provada na geometria do instante de liberação.
+    #[cfg(feature="certificacao-numerica")]
+    fn certificar_face_outra_emissao(&self,indice:usize,f:crate::adam::pcrt::dispersao::FaceMaterial)->Option<bool>{
+        use crate::{espaco::influencia::Caixa,adam::pcrt::disco_terminal::Exposicao};
+        let e=self.emissoes_ustr_ativas_sem_candidato.get(indice)?;
+        if f==e.testemunho{return Some(true);}
+        let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).ok()?;
+        match disco.e_terminal(f).ok()?{Exposicao::Impedida=>return Some(false),Exposicao::Indeterminada=>return None,Exposicao::Livre=>{}}
+        let o=self.onda_intervalar.as_ref()?;let li=o.limites(e.pedido.tempo).ok()?;
+        let c=Caixa::nova(crate::Voxel::novo(f.corpo.x.min(f.exterior.x),f.corpo.y.min(f.exterior.y),f.corpo.z.min(f.exterior.z)),
+            crate::Voxel::novo(f.corpo.x.max(f.exterior.x),f.corpo.y.max(f.exterior.y),f.corpo.z.max(f.exterior.z))).ok()?;
+        let reg=&self.regional.as_ref()?.1;
+        if !reg.material_estavel_em_caixa(c,li.minimo,li.maximo).ok()?{return None;}
+        // Separação comprovada da fase materna e de todas as
+        // sementes nas coordenadas da fonte. Não inventar
+        // exposição onde o volume materno se modificou.
+        for b in self.corpos_estaveis_pos_no_corte(e.pedido.tempo)?{if c.distancia_minima_pm(b)==0{return None;}}
+        let ix=self.ustrs.malha_regional()?;
+        let a=ix.material_local(f.corpo).ok()?;let b=ix.material_local(f.exterior).ok()?;
+        if !a.indeterminados.is_empty()||!b.indeterminados.is_empty(){return None;}
+        if !a.unico().is_some_and(|v|v.unidade==e.pedido.fonte.ustr&&v.prolongamentos.contains(&e.pedido.fonte.prolongamento))||!b.certos.is_empty(){return Some(false);}
+        for p in [f.corpo,f.exterior]{
+            let v=reg.material_historico_misto(p,li.minimo).ok()?;
+            if !v.refinar.is_empty(){return None;}
+            if !v.certos.is_empty(){return Some(false);}
+        }
+        Some(true)
     }
 
     /// S662: encontrar uma face da semente para a mesma
@@ -4082,6 +4121,13 @@ impl<'a> MotorCandidato<'a>{
     /// uma captura antes de comparar todos os candidatos causais.
     #[cfg(feature="certificacao-numerica")]
     fn buscar_testemunho_spp_semente(&self,indice:usize,broto:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
+      ->Option<crate::adam::pcrt::disco_terminal::BuscaFace>{
+        let fonte=self.emissoes_ustr_ativas_sem_candidato.get(indice)?.testemunho;
+        self.buscar_testemunho_spp_semente_por_face(indice,broto,fonte,t,max)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn buscar_testemunho_spp_semente_por_face(&self,indice:usize,broto:u64,
+      fonte:crate::adam::pcrt::dispersao::FaceMaterial,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
       ->Option<crate::adam::pcrt::disco_terminal::BuscaFace>{
         use crate::adam::pcrt::{disco_terminal::Exposicao,dispersao::{D_NUM_PM2_FS,D_DEN_PM2_FS,RAIO_OPERACIONAL_PM,DISPONIBILIDADE}};
         use crate::medidas::DistanciaEntreVoxels;
@@ -4094,10 +4140,10 @@ impl<'a> MotorCandidato<'a>{
         let minimo=if dt==0{0}else{(dt-1).checked_mul(den)?/D_DEN_PM2_FS+1};
         let maximo=(dt.checked_mul(den)?/D_DEN_PM2_FS).min(RAIO_OPERACIONAL_PM.pow(2));
         let (c,r,_)=self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
-        super::uint_material_candidato::buscar_face_esfera(c,r,e.testemunho.exterior,maximo,max,|f|{
-            let Some(d)=DistanciaEntreVoxels::medir(e.testemunho.exterior,f.exterior).map(|v|v.quadrado_pm2())else{return Exposicao::Indeterminada;};
+        super::uint_material_candidato::buscar_face_esfera(c,r,fonte.exterior,maximo,max,|f|{
+            let Some(d)=DistanciaEntreVoxels::medir(fonte.exterior,f.exterior).map(|v|v.quadrado_pm2())else{return Exposicao::Indeterminada;};
             if d<minimo{return Exposicao::Impedida;}
-            if self.testemunhar_spp_na_semente(indice,broto,f,t,max).is_some(){Exposicao::Livre}else{Exposicao::Indeterminada}
+            if self.testemunhar_spp_na_semente_por_face(indice,broto,fonte,f,t,max).is_some(){Exposicao::Livre}else{Exposicao::Indeterminada}
         })
     }
 
@@ -4120,6 +4166,49 @@ impl<'a> MotorCandidato<'a>{
             out.push(e.fim_disponibilidade);
         }
         Some(out)
+    }
+
+    /// S671: busca de TODAS as faces potenciais do disco no
+    /// corte, usando a mesma face terminal inteira, exposição
+    /// e esfera receptora. Um resultado positivo é testemunho;
+    /// ausência/limite/ordem não resolvidos continuam pendentes.
+    /// NÃO equivale a primeira recepção global no tempo.
+    #[cfg(feature="certificacao-numerica")]
+    fn buscar_spp_semente_disco(&self,indice:usize,broto:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+      max_fonte:u64,max_receptor:u64)
+      ->Option<(crate::adam::pcrt::dispersao::FaceMaterial,crate::adam::pcrt::dispersao::FaceMaterial,u128,u64)>{
+        use crate::{espaco::influencia::Caixa,adam::pcrt::{disco_terminal::Exposicao,dispersao::{RAIO_OPERACIONAL_PM,DISPONIBILIDADE,D_NUM_PM2_FS,D_DEN_PM2_FS}}};
+        use super::ustr_disco_terminal::{DiscoUstr,ErroDiscoUstr};
+        let o=self.onda_intervalar.as_ref()?;let e=self.emissoes_ustr_ativas_sem_candidato.get(indice)?;
+        let (c,r,_)=self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+        let(l,h)=o.relogios_para_prova().diferenca_limites(e.pedido.tempo,t).ok()?;
+        if l!=h||l<0||l as u128>=DISPONIBILIDADE.femtossegundos(){return None;}
+        let d2=((l as u128).checked_mul(6*D_NUM_PM2_FS)?/D_DEN_PM2_FS).min(RAIO_OPERACIONAL_PM.pow(2));
+        let alcance=crate::medidas::raiz_inteira_teto(d2).checked_add(u128::from(r)+1)?;
+        let disco=DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).ok()?;
+        let mut encontrados=vec![];let mut consultas=0u64;
+        let ret=disco.face_mais_proxima_2d_com_exclusao(c,max_fonte,|f|{
+            if consultas>=max_fonte{return Ok(Exposicao::Indeterminada);}consultas+=1;
+            match self.certificar_face_outra_emissao(indice,f){
+                Some(false)=>return Ok(Exposicao::Impedida),
+                None=>return Ok(Exposicao::Indeterminada),
+                Some(true)=>{},
+            }
+            let Some(b)=self.buscar_testemunho_spp_semente_por_face(indice,broto,f,t,max_receptor)else{return Ok(Exposicao::Indeterminada);};
+            if let Some(v)=b.melhor{
+                if let Some((_,d,caixas))=self.testemunhar_spp_na_semente_por_face(indice,broto,f,v.face,t,max_receptor){
+                    encontrados.push((f,v.face,d,caixas));return Ok(Exposicao::Livre);
+                }
+            }
+            Ok(if b.provada&&b.melhor.is_none(){Exposicao::Impedida}else{Exposicao::Indeterminada})
+        },|lo,hi|{
+            let b=Caixa::nova(lo,hi).map_err(|_|ErroDiscoUstr::Capacidade)?;
+            // Somente fora de todo alcance da esfera, com
+            // margem de 1pm no seu exterior, pode excluir caixa.
+            Ok(b.distancia_minima_pm(Caixa::ponto(c))>alcance)
+        }).ok()?;
+        let origem=ret.melhor?.face;
+        encontrados.into_iter().find(|x|x.0==origem)
     }
 
     /// S666: prefixo estrito de visitas passivas entre frentes
@@ -13471,6 +13560,7 @@ pub(crate) mod checkpoint_motor_composto{
         assert!(m.inventariar_contatos_semente(0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         assert!(m.testemunhar_spp_na_semente(0,0,face,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
         assert!(m.buscar_testemunho_spp_semente(0,0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000).is_none());
+        assert!(m.buscar_spp_semente_disco(0,0,TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)},1000,1000).is_none());
         println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
