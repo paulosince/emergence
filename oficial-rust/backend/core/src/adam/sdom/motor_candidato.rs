@@ -7893,6 +7893,70 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s633_controle_serial_trecho_completo(){
+        if std::env::var_os("V21_S633_MODO").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let restaurar=|d:&[u8],id|{
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+            MotorCandidato::restaurar_sessao(d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).unwrap()
+        };
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let d=std::fs::read(dir.join("nova.bin")).unwrap();let(tr,mut m)=restaurar(&d,id);
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let antigo=m.onda_intervalar.as_ref().unwrap().inventario_fisico_s631();
+        let refd=std::fs::read(dir.join("s630-incremental.bin")).unwrap();let(rtr,r)=restaurar(&refd,id);
+        assert_eq!(r.checkpoint_sessao_codec(&rtr,id,1024usize<<20,10_000_000,12).unwrap(),refd);
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,OrdemProvada};
+        let t=r.brotos_em_curso.cotas().unwrap().corte;
+        let n0=m.emissoes_ustr_expiradas_sem_receptor.len();let n1=m.emissoes_ustr_ativas_sem_candidato.len();
+        let mut feitos=0usize;
+        for passo in 0..420{
+            if m.emissoes_ustr_ativas_sem_candidato.is_empty()&&m.emissoes_ustr_expiradas_sem_receptor.len()==n0+218{break;}
+            let antes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+            let e=tentar_lote_s625(&mut m,true).or_else(||continuar_s556_um_efeito(&mut m));
+            let Some(e)=e else{assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),antes);println!("S633 guarda serial pendente após {passo} lotes; não forçar ordem");break;};
+            assert!(e<=1||e==4||e==5);feitos+=if e==4||e==5{2}else{1};
+            if passo%25==0{println!("S633 progresso {passo} lotes, {feitos} efeitos, ativos={}, expirados={}",m.emissoes_ustr_ativas_sem_candidato.len(),m.emissoes_ustr_expiradas_sem_receptor.len()-n0);}
+        }
+        let completo=m.emissoes_ustr_ativas_sem_candidato.is_empty()&&m.emissoes_ustr_expiradas_sem_receptor.len()==n0+218;
+        assert!(m.emissoes_ustr_expiradas_sem_receptor.len()<=n0+218);
+        assert_eq!(m.uints.quantidade(),0);assert_eq!(m.janelas_vencidas_sem_resposta,r.janelas_vencidas_sem_resposta);
+        let catalogo=r.emissoes_ustr_expiradas_sem_receptor.iter().map(|e|((e.pedido.sinal,e.pedido.fonte),e)).collect::<std::collections::BTreeMap<_,_>>();
+        for e in m.emissoes_ustr_expiradas_sem_receptor.iter().chain(&m.emissoes_ustr_ativas_sem_candidato){assert_eq!(catalogo.get(&(e.pedido.sinal,e.pedido.fonte)),Some(&e));}
+        let mut verificadas=0;for (&u,rs) in &m.registros_intervalares_estacao{let rr=r.registros_intervalares_estacao.get(&u).unwrap();for x in rs{assert!(rr.contains(x),"S633 registro serial ausente no lote amplo");verificadas+=1;}}
+        println!("S633 {feitos} efeitos seriais, {verificadas} visitas e todos pacotes comparados ao lote amplo; completos={completo}; estado inicial ativos={n1}");
+        if !completo{return;}
+        // O corte de cálculo pode conter somente visitas passivas
+        // posteriores à última expiração. Não transformar sua ausência
+        // no serial em uma diferença de sinal ou de evento constitutivo.
+        let o=m.onda_intervalar.as_ref().unwrap();let ro=r.onda_intervalar.as_ref().unwrap();
+        let corte=m.brotos_em_curso.cotas().unwrap().corte;
+        assert!(o.ordem_tempos(corte,t).unwrap()==OrdemProvada::Antes);
+        let mut falta=0;
+        for (&u,rs) in &r.registros_intervalares_estacao{for x in rs{
+            if !m.registros_intervalares_estacao.get(&u).is_some_and(|rr|rr.contains(x)){
+                assert!(o.ordem_tempos(x.tempo,corte).unwrap()!=OrdemProvada::Antes);
+                assert_eq!(r.gate_ril.as_ref().unwrap().decisoes.get(&(u,x.sinal)),Some(&false));falta+=1;
+            }
+        }}
+        println!("S633 lote amplo completo contra serial; visitas passivas adicionais após última expiração={falta}, cotas serial={:?}, trecho={:?}",m.brotos_em_curso.cotas().unwrap().cotas,r.brotos_em_curso.cotas().unwrap().cotas);
+        assert_eq!(m.sinais.checkpoint(1<<24).unwrap(),r.sinais.checkpoint(1<<24).unwrap());
+        assert_eq!(m.janelas_resposta_gate,r.janelas_resposta_gate);
+        assert_eq!(m.terminais_ustr_sem_exposicao,r.terminais_ustr_sem_exposicao);
+        let _=(antigo,ro);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s627_checkpoint_delta(){
         if std::env::var_os("V21_S627_MODO").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
