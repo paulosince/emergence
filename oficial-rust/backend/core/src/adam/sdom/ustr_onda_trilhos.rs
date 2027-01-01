@@ -798,6 +798,57 @@ impl OndaDependenteCandidata{
         let es=self.passo_lote(p,lote,false,true)?;
         Ok(Some((es,concorrentes)))
     }
+    /// S624: sublote de duas pontas independentes já certificadas pelo motor.
+    /// Corte é horizonte de cálculo posterior às referências, nunca evento.
+    /// Nenhuma soma é consumida; as pontas não agendam filhos.
+    pub(super) fn passo_terminais_independentes_gate<F>(&mut self,p:&PlanoRegionalCandidato,
+        corte:TempoDependente,esperados:&[(Sinal,PontaRef,TempoDependente)],gate:F)
+        ->Result<Option<(PassoDependente,usize)>,ErroOndaDependente>
+    where F:Fn(Sinal,u64)->Option<bool>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if esperados.len()!=2||esperados[0].0==esperados[1].0||esperados[0].1==esperados[1].1||self.agenda.ordem(esperados[0].2,esperados[1].2).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Indeterminada{return Ok(None);}
+        for &(_,_,t) in esperados{if self.agenda.ordem(t,corte).map_err(ErroOndaDependente::Agenda)?!=OrdemProvada::Antes{return Ok(None);}}
+        let teto=self.agenda.limites(corte).map_err(ErroOndaDependente::Agenda)?.maximo;
+        let mut lote=vec![];let mut concorrentes=0usize;
+        for e in self.agenda.eventos_pendentes(){
+            let ordem=self.agenda.ordem(e.tempo,corte).map_err(ErroOndaDependente::Agenda)?;
+            if ordem==OrdemProvada::Depois{continue;}
+            let s=e.efeito.sinal;
+            match e.efeito.efeito{
+                EfeitoOnda::Ponta(pr)=>{
+                    match gate(s,pr.ustr){
+                        Some(true)=>{
+                            if ordem!=OrdemProvada::Antes||!esperados.contains(&(s,pr,e.tempo))||
+                                lote.iter().any(|x:&EventoDependente<EfeitoDependente>|x.efeito==e.efeito){return Ok(None);}
+                            lote.push(e);
+                        },
+                        Some(false)=>concorrentes+=1,
+                        None=>return Ok(None),
+                    }
+                },
+                EfeitoOnda::Soma(u)=>{
+                    if let Some(&v)=self.vistos.get(&(s,u)){
+                        if !matches!(self.agenda.ordem(v,e.tempo).map_err(ErroOndaDependente::Agenda)?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return Ok(None);}
+                    }else{
+                        for pr in p.pontas(u).map_err(ErroOndaDependente::Plano)?{
+                            let r=p.trilho(pr).map_err(ErroOndaDependente::Plano)?;
+                            let t=e.tempo.somar(r.duracao).map_err(ErroOndaDependente::Agenda)?;
+                            if self.agenda.limites(t).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                            if let Some((q,j))=r.juncao{
+                                let qt=p.trilho(q).map_err(ErroOndaDependente::Plano)?;
+                                let w=t.somar(j).and_then(|v|v.somar(qt.duracao)).map_err(ErroOndaDependente::Agenda)?;
+                                if self.agenda.limites(w).map_err(ErroOndaDependente::Agenda)?.minimo<=teto{return Ok(None);}
+                            }
+                        }
+                    }
+                    concorrentes+=1;
+                }
+            }
+        }
+        if lote.len()!=esperados.len(){return Ok(None);}
+        let es=self.passo_lote(p,lote,false,true)?;
+        Ok(Some((es,concorrentes)))
+    }
     /// O lote tem ordem/simultaneidade provadas. A única mudança de
     /// estado dos trilhos é primeira passagem por (sinal,Ustr).
     /// O primeiro tempo continua dependente da base correspondente.
