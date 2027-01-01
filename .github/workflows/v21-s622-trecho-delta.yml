@@ -1,6 +1,9 @@
 name: V21 S622 trecho privado delimitado com delta auditável
 on:
   workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s622-trecho-delta.yml']
 permissions:
   contents: read
 env:
