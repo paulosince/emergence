@@ -1838,6 +1838,15 @@ impl<'a> MotorCandidato<'a>{
     /// Nenhuma publicação se há precedência indeterminada, procura
     /// concorrente, matéria mutável ou liberação possivelmente relevante.
     #[cfg(feature="certificacao-numerica")]
+    fn trilhos_maternos_preservados(&self,b:&super::ustr_volume_uint::RegistroBrotamentoMaterial,max:u64)->Option<bool>{
+        let p=self.ustrs.plano_regional()?;let f=p.forma(b.mae_id()).ok()?;
+        for pr in p.pontas(b.mae_id()).ok()?{
+            let t=p.trilho(pr).ok()?;
+            if !b.provar_trilho_preservado(&f,pr.prolongamento,t.terminal,max)?.0{return Some(false);}
+        }Some(true)
+    }
+
+    #[cfg(feature="certificacao-numerica")]
     fn planejar_novo_broto_e_prefixos(&self,broto:u64,semente:u64,max:u64)->Option<(super::ustr_volume_uint::RegistroBrotamentoMaterial,Vec<(u64,u128)>)>{
         use crate::adam::pcrt::{grupos_locais::Localidade,intervalo_causal::OrdemProvada};
         use super::ustr_onda_trilhos::EfeitoOnda;
@@ -1856,6 +1865,10 @@ impl<'a> MotorCandidato<'a>{
         let (_,mut bs)=direcoes.into_iter().nth(k)?;bs.sort_by_key(|b|b.eixo());
         let (i,_)=super::uint_constituicao_regional::sorteio(bs.len(),chave^0x62726f746f);
         let b=bs.swap_remove(i);
+        // S611: não modificar sorteio ou eleger outro corpo por
+        // conveniência. A mesma geometria sorteada precisa provar
+        // preservação de cada cadeia dentro do soma; senão parar.
+        if self.trilhos_maternos_preservados(&b,max)!=Some(true){println!("S611 trilhos maternos ainda não certificados");return None;}
         let o=self.onda_intervalar.as_ref()?;let t=b.primeira()?;let li=o.limites(t).ok()?;
         let reg=&self.regional.as_ref()?.1;
         if self.bloqueado||self.tem_dispersao_pendente()||!reg.pendentes().is_empty()||!self.terminais_pendentes.is_empty()||
@@ -1949,7 +1962,7 @@ impl<'a> MotorCandidato<'a>{
         let (k,amostra)=super::uint_constituicao_regional::sorteio(direcoes.len(),chave);
         let (_,mut bs)=direcoes.into_iter().nth(k)?;bs.sort_by_key(|b|b.eixo());
         let (i,amostra_debito)=super::uint_constituicao_regional::sorteio(bs.len(),chave^0x62726f746f);
-        let b=bs.swap_remove(i);let raiz=b.raiz();let primeiro=b.primeira()?;
+        let b=bs.swap_remove(i);if self.trilhos_maternos_preservados(&b,max)!=Some(true){println!("S611 trilhos maternos ainda não certificados");return None;}let raiz=b.raiz();let primeiro=b.primeira()?;
         let onda=self.onda_intervalar.as_ref()?;let li=onda.limites(primeiro).ok()?;
         // Transação de APENAS a primeira camada. Nenhuma camada
         // futura será consultável como matéria efetiva até avançar
