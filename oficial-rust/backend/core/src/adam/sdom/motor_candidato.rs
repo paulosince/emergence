@@ -2625,6 +2625,68 @@ impl<'a> MotorCandidato<'a>{
         }}
         Some((teto,anteriores,novos,alvos))
     }
+    /// S566: ampliar exclusivamente o catálogo do grafo
+    /// estático depois de provar fechamento e menores atrasos.
+    /// Não autoriza publicar todas as visitas de uma vez, nem
+    /// dispensar registros: cada visita passiva continua física.
+    /// A janela de cálculo é limitada pelo chamador; não é lei.
+    #[cfg(feature="certificacao-numerica")]
+    fn ampliar_coorte_passiva_completa(&mut self,ate_mapa:u128,ate_corte:u128)->Option<(Instante,usize,usize)>{
+        use crate::adam::pcrt::intervalo_causal::TempoDependente;
+        use super::ustr_onda_trilhos::atrasos_primeiras_visitas;
+        let velho=self.plano_coorte_estatica.as_ref()?;let o=self.onda_intervalar.as_ref()?;let p=self.ustrs.plano_regional()?;
+        if ate_corte<ate_mapa||self.instante()!=velho.instante||self.bloqueado||self.uints.quantidade()!=0||
+           self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||self.entrada_instrumental_usada{return None;}
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=velho.entradas{return None;}
+        let mut mapas=BTreeMap::new();let mut teto=Instante::de_femtossegundos(u128::MAX);let mut arestas=0usize;
+        for &(base,r) in entradas.values(){
+            if !mapas.contains_key(&r){
+                let novo=atrasos_primeiras_visitas(p,r,ate_mapa).ok()?;let antigo=velho.mapas.get(&r)?;
+                if novo.get(&r)!=Some(&0)||antigo.iter().any(|(u,d)|novo.get(u)!=Some(d)){return None;}
+                let mut pre=std::collections::BTreeSet::new();
+                for (&u,&d) in &novo{
+                    for q in p.pontas(u).ok()?{
+                        let tr=p.trilho(q).ok()?;
+                        if let Some((dest,j))=tr.juncao{
+                            // Fechamento (nenhuma aresta alcança
+                            // soma ausente) e desigualdade triangular.
+                            let b=*novo.get(&dest.ustr)?;let td=p.trilho(dest).ok()?.duracao.femtossegundos();
+                            let w=tr.duracao.femtossegundos().checked_add(j.femtossegundos())?.checked_add(td)?;
+                            let x=d.checked_add(w)?;if w==0||b>x{return None;}
+                            if b==x{pre.insert(dest.ustr);}
+                            arestas=arestas.checked_add(1)?;
+                        }
+                    }
+                }
+                // Uma testemunha predecessora estritamente menor
+                // para todo nó não raiz prova o caminho realizável.
+                if novo.iter().any(|(&u,&d)|u!=r&&(d==0||!pre.contains(&u))){return None;}
+                mapas.insert(r,novo);
+            }
+            let lo=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)}).ok()?.minimo;
+            teto=teto.min(lo.somar(crate::Duracao::de_femtossegundos(ate_corte))?);
+        }
+        if teto<=velho.horizonte{return None;}
+        let(mut novas,mut total)=(0usize,0usize);
+        for &(base,r) in entradas.values(){
+            let a=velho.mapas.get(&r)?;let b=mapas.get(&r)?;total+=b.len();
+            for (&u,&d) in b{if a.contains_key(&u){continue;}
+                if velho.alvos_ril.contains(&u)||o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}).ok()?.minimo<velho.horizonte{return None;}
+                novas+=1;
+            }
+        }
+        for rs in self.registros_intervalares_estacao.values(){for m in rs{
+            let &(base,r)=entradas.get(&m.sinal)?;let d=*mapas.get(&r)?.get(&m.ustr)?;
+            if m.tempo!=(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}){return None;}
+        }}
+        let candidato=PlanoPrefixoTerminalGate{instante:velho.instante,horizonte:teto,entradas,ordenado:PlanoPrefixoTerminalGate::ordenar(&mapas),mapas,alvos_ril:velho.alvos_ril.clone(),primeiros:velho.primeiros.clone()};
+        println!("S566 catálogo fechado: {arestas} arestas orientadas, {total} visitas, {novas} novas fora dos alvos RIL; horizonte {teto:?}");
+        self.plano_coorte_estatica=Some(candidato);
+        Some((teto,total,novas))
+    }
     #[cfg(feature="certificacao-numerica")]
     fn prefixo_proxima_fronteira_brotos(&mut self)->Option<(u8,crate::adam::pcrt::intervalo_causal::TempoDependente)>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
@@ -6782,6 +6844,14 @@ mod tests{
                                                                         assert_eq!(ps.len(),2);assert!(ps.iter().all(|(id,k)|*k>=antes[id]));
                                                                         assert!(ps.iter().any(|(id,k)|*k>antes[id]));
                                                                         println!("S519 dois prefixos publicados no mesmo corte causal");
+                                                                        if std::env::var_os("V21_AMPLIAR_COORTE_PASSIVA").is_some(){
+                                                                            let antes=(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),motor.gate_ril.as_ref().unwrap().decisoes.clone());
+                                                                            let (t,total,novas)=motor.ampliar_coorte_passiva_completa(60_000_000_000_000_000,150_000_000_000_000_000).expect("S566 fechamento do catálogo sem efeitos");
+                                                                            assert_eq!(antes,(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>(),motor.gate_ril.as_ref().unwrap().decisoes.clone()));
+                                                                            let o=motor.onda_intervalar.as_ref().unwrap();
+                                                                            assert!(motor.brotos_em_curso.iter().all(|(_,r,_)|o.limites(r.fim_formacao().unwrap()).unwrap().maximo<t));
+                                                                            println!("S566 catálogo suficiente para fim dos brotos: total={total}, novas={novas}; nenhuma camada, marca ou efeito publicado");
+                                                                        }
                                                                         if std::env::var_os("V21_SONDA_EXTENDER_COORTE").is_some(){
                                                                             let antes=(motor.ultimo_intervalar,motor.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),motor.brotos_em_curso.iter().map(|(id,_,k)|(id,k)).collect::<Vec<_>>());
                                                                             for ate in [35_000_000_000_000_000u128,60_000_000_000_000_000,120_000_000_000_000_000]{
