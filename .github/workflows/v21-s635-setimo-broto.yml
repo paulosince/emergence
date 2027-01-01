@@ -1,6 +1,9 @@
 name: V21 S635 tentar sétimo broto físico
 on:
   workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s635-setimo-broto.yml']
 permissions:
   contents: read
 env:
@@ -14,6 +17,7 @@ jobs:
       V21_SESSAO_VERSAO_ANTIGA: '4474cb549b0178b34ee21bc7543a35cf6d0fb4c5'
       V21_SESSAO_CFG: '1987fcc27f5f9ab61bf83290fb3219a40437c1e7b4e5edbddef811e367281967'
       V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      SHA_S634_EXPECTED: 'da8d57da5d484ee29b21f9b31bc55b4aab0b88162e5ca268518ad84a99618de4'
       SHA_BRUTO: '204ea981c90b0990862467131ab41e9d2a5c284a7274c88228e58ba99136832a'
       SHA_CONTINUO: '3ed2d1532e818a2909d42d9214c98ea1eccde782ab19e54df9b7e7a39d26d30d'
       SHA_COMPARADOR: '86c2190d450b5e0d7a3c31a39bdb73bf93d94965d149e4bdf4a17d79ee63441c'
