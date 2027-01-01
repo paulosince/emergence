@@ -3812,7 +3812,7 @@ impl<'a> MotorCandidato<'a>{
         if self.brotos_desprendidos.quantidade()!=0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
-            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return None;}
         let b=self.brotos_em_curso.get(id)?;let k=self.brotos_em_curso.camada(id)?;
         if k.checked_add(1)?!=b.quantidade_camadas(){return None;}
         let fim=b.fim_formacao()?;let o=self.onda_intervalar.as_ref()?;
@@ -3858,6 +3858,12 @@ impl<'a> MotorCandidato<'a>{
             if j==id&&self.trilhos_maternos_preservados(r,max)!=Some(true){return None;}
         }
         let d=mig.centro_no_passo(1)?;let raio=b.raio_semente();
+        // S663: sinais remotos não impedem o desprendimento.
+        // Incluir o primeiro deslocamento, todos os brotos em
+        // formação e as expirações na mesma guarda causal.
+        let mut corpos=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        corpos.push(crate::espaco::influencia::Caixa::ponto(d).expandir(u128::from(raio)).ok()?);
+        externas.extend(self.spp_remotos_antes_da_fronteira(t,&corpos)?);
         let intervalo=IntervaloInstante::novo(origem.minimo,li.maximo).ok()?;
         if !varredura_primeiro_passo_broto(malha,reg,b,d,&outras,intervalo,max).ok()??.0{return None;}
         // Só agora a mudança de inventário torna-se efetiva.
@@ -4037,6 +4043,27 @@ impl<'a> MotorCandidato<'a>{
         })
     }
 
+    /// S663: cada pacote REAL ativo precisa estar separado de
+    /// toda a matéria em formação, incluindo a envolvente varrida.
+    /// Uma expiração anterior ou simultânea permanece na agenda.
+    /// Não é prova de independência para trajetórias futuras.
+    #[cfg(feature="certificacao-numerica")]
+    fn spp_remotos_antes_da_fronteira(&self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        corpos:&[crate::espaco::influencia::Caixa])->Option<Vec<crate::adam::pcrt::intervalo_causal::TempoDependente>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let o=self.onda_intervalar.as_ref()?;
+        let mut out=vec![];
+        for e in &self.emissoes_ustr_ativas_sem_candidato{
+            if o.ordem_tempos(t,e.fim_disponibilidade).ok()?!=OrdemProvada::Antes{return None;}
+            let disco=super::ustr_disco_terminal::DiscoUstr::novo(&e.forma,e.pedido.fonte.prolongamento).ok()?;
+            let (a,b)=disco.caixa_faces_exteriores().ok()?;
+            let c=crate::espaco::influencia::Caixa::nova(a,b).ok()?.expandir(RAIO_OPERACIONAL_PM+1).ok()?;
+            if corpos.iter().any(|&q|c.distancia_minima_pm(q)==0){return None;}
+            out.push(e.fim_disponibilidade);
+        }
+        Some(out)
+    }
+
     /// Consumidor conservador de frentes pós-desprendimento.
     /// Nenhum sinal, camada de término ou visita anterior será
     /// omitido. Uma varredura não certificada é guarda fechada:
@@ -4049,12 +4076,17 @@ impl<'a> MotorCandidato<'a>{
         if self.brotos_desprendidos.quantidade()==0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
-            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return None;}
         let o=self.onda_intervalar.as_ref()?;let plano=self.plano_coorte_estatica.as_ref()?;let reg=&self.regional.as_ref()?.1;
         if self.instante()!=plano.instante||!reg.pendentes().is_empty(){return None;}
-        let externas=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+        let mut externas=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
         let lote=self.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&externas)?;
         let t=lote.first()?.1.tempo;let li=o.limites(t).ok()?;
+        let mut corpos=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        for (id,r) in self.brotos_desprendidos.iter(){
+            corpos.push(if let Some((_,f))=lote.iter().find(|(j,_)|*j==id){r.envolvente_varrida(*f)?}else{r.envolvente_atual()?});
+        }
+        externas.extend(self.spp_remotos_antes_da_fronteira(t,&corpos)?);
         if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
             reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
         for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
@@ -13067,6 +13099,25 @@ pub(crate) mod checkpoint_motor_composto{
         assert_eq!(rr.checkpoint_motor_codec(cfg,max,max_n,15).unwrap(),novo);
         assert!(MotorCandidato::restaurar_motor(&novo[..novo.len()-1],cfg,criar(),&c,&esc,None,None,max,max_n,120000).is_none());
         println!("S647 codec opcional 15, inventário vazio: compatibilidade com 14 exata; sementes ativas continuam em codec antigo");
+        // S663 controle isolado do campo e ordem. Não publicar
+        // essa emissão instrumental como resultado físico.
+        use super::super::{cpro_estado_candidato::IncidenciaCpro,ustr_onda_trilhos::OndaDependenteCandidata,ustr_disco_terminal::DiscoUstr};
+        let u=240057;let base=BaseTemporal(0);let ta=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
+        let li=IntervaloInstante::novo(Instante::de_femtossegundos(100),Instante::de_femtossegundos(150)).unwrap();
+        let sig=m.sinais.registrar_incidencia(5,0,IncidenciaCpro{origem:c.raizes().iter().next().unwrap().origem,ordinal:7,fonte:Instante::de_femtossegundos(1),magnitude:1},RegiaoFuncional(1)).unwrap();
+        let mut o=OndaDependenteCandidata::nova();o.entrada(base,li,u,sig).unwrap();m.onda_intervalar=Some(o);
+        let forma=m.ustrs.plano_regional().unwrap().forma(u).unwrap();
+        let pr=PontaRef{ustr:u,prolongamento:forma.prolongamentos()[0].id};
+        let disco=DiscoUstr::novo(&forma,pr.prolongamento).unwrap();let (p,_)=disco.caixa_faces_exteriores().unwrap();
+        let fim=ta.somar(crate::adam::pcrt::dispersao::DISPONIBILIDADE).unwrap();
+        let dados=m.sinais.dados(sig).unwrap();
+        m.emissoes_ustr_ativas_sem_candidato.push(EmissaoDiscoUstrDependente{pedido:TerminalIntervalarPendente{fonte:pr,sinal:sig,tempo:ta,limites:li},dados,forma,testemunho:face,fim_disponibilidade:fim});
+        let perto=crate::espaco::influencia::Caixa::ponto(p);let longe=crate::espaco::influencia::Caixa::ponto(p.deslocar(1_000_000_000,0,0).unwrap());
+        assert_eq!(m.spp_remotos_antes_da_fronteira(ta,&[longe]),Some(vec![fim]));
+        assert!(m.spp_remotos_antes_da_fronteira(ta,&[longe,perto]).is_none());
+        assert!(m.spp_remotos_antes_da_fronteira(fim,&[longe]).is_none());
+        assert_eq!(m.emissoes_ustr_ativas_sem_candidato.len(),1);
+        println!("S663 campo remoto preservado; interseção da matéria ou expiração no mesmo quantum não autoriza avanço");
     }
     #[test]
     fn s496_checkpoint_motor_composto(){

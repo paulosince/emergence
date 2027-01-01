@@ -2376,6 +2376,10 @@ impl PosBrotoMaterial{
     }
     pub(super) fn broto_original(&self)->&RegistroBrotamentoMaterial{&self.recuperacao.broto}
     pub(super) fn envolvente_atual(&self)->Option<crate::espaco::influencia::Caixa>{self.envolvente_corpos(None)}
+    /// S663: inclui estado anterior, próxima esfera e soma
+    /// materno nominal. Usada apenas para excluir interações;
+    /// não certifica liberdade material de todo o paralelepípedo.
+    pub(super) fn envolvente_varrida(&self,f:FrentePosBroto)->Option<crate::espaco::influencia::Caixa>{self.envolvente_corpos(Some(f))}
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
     /// S660: a mesma matéria certificada pode ser lida num corte
