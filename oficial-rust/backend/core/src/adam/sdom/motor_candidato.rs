@@ -3163,13 +3163,13 @@ impl<'a> MotorCandidato<'a>{
                 if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
                     if ord_gate.get(&(pr.ustr,e.efeito.sinal))==Some(&true){
                         if o.ordem_tempos(e.tempo,ct).ok()?!=OrdemProvada::MesmoQuantum||
-                            !primeiros.contains(&(e.efeito.sinal,pr,e.tempo)){return None;}
+                            !primeiros.contains(&(e.efeito.sinal,pr,e.tempo)){println!("S596 recusa ponta concorrente {:?} {:?}",pr,e.tempo);return None;}
                         conf.push((e.efeito.sinal,pr,e.tempo));
                     }
                 }
             }
-            if conf.len()!=primeiros.len()||!primeiros.iter().all(|x|conf.contains(x))||
-                onda.concorrentes_independentes_do_fim(p,ct,|s,u|ord_gate.contains_key(&(u,s))).ok()?.is_none(){return None;}
+            if conf.len()!=primeiros.len()||!primeiros.iter().all(|x|conf.contains(x)){println!("S596 recusa inventário: conf={} primeiros={}",conf.len(),primeiros.len());return None;}
+            if onda.concorrentes_independentes_do_fim(p,ct,|s,u|ord_gate.contains_key(&(u,s))).ok()?.is_none(){println!("S596 recusa concorrentes independentes");return None;}
             // Últimas camadas estritamente anteriores à emissão.
             // Se a próxima coincide com o disco, fica pendente para
             // o consumidor simultâneo, sem ordem inventada.
@@ -3177,10 +3177,10 @@ impl<'a> MotorCandidato<'a>{
             for (id,r,atual) in self.brotos_em_curso.iter(){
                 let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
                 while lo<hi{let mid=lo+(hi-lo+1)/2;match o.ordem_tempos(r.camada(mid)?,ct).ok()?{
-                    OrdemProvada::Antes=>lo=mid,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>hi=mid-1,_=>return None}}
+                    OrdemProvada::Antes=>lo=mid,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>hi=mid-1,x=>{println!("S596 camada indeterminada id={id} k={mid} ordem={x:?} t={:?} corte={ct:?} limites={:?}",r.camada(mid)?,o.limites(r.camada(mid)?).ok());return None;}}}
                 let t=r.camada(lo)?;let prox=r.camada(lo.checked_add(1)?)?;
-                if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{return None;}
-                match o.ordem_tempos(prox,ct).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum=>empate=true,_=>return None}
+                if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{println!("S596 camada anterior não provada id={id} lo={lo} t={t:?} corte={ct:?}");return None;}
+                match o.ordem_tempos(prox,ct).ok()?{OrdemProvada::Depois=>{},OrdemProvada::MesmoQuantum=>empate=true,x=>{println!("S596 próxima camada indeterminada id={id} lo={lo} ordem={x:?} t={prox:?} corte={ct:?}");return None;}}
                 let h=o.limites(t).ok()?.maximo;
                 if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&t){lote.push(t);}
                 ps.push((id,lo));
@@ -3188,11 +3188,11 @@ impl<'a> MotorCandidato<'a>{
             for rs in ord_reg.values(){for m in rs{
                 let h=m.marca.chegou.maximo;if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&m.tempo){lote.push(m.tempo);}
             }}
-            for &t in &lote{if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{return None;}}
+            for &t in &lote{if o.ordem_tempos(t,ct).ok()?!=OrdemProvada::Antes{println!("S596 watermark não provado {t:?} corte={ct:?}");return None;}}
             // Nesta fase guardar inclusive o primeiro terminal
             // autorizado na fila; publicar visitas e camadas
             // apenas após a prova completa.
-            self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+            if let Err(e)=self.brotos_em_curso.publicar_prefixos_conjuntos(&ps){println!("S596 recusa publicar camadas {e:?}");return None;}
             self.onda_intervalar=Some(onda);self.registros_intervalares_estacao=ord_reg;
             self.gate_ril.as_mut().expect("gate verificado").decisoes=ord_gate;
             self.janelas_resposta_gate=janelas;self.cache_geometria_resposta=cache;
@@ -6039,6 +6039,32 @@ mod tests{
         assert_eq!(m.uints.quantidade(),0);
         assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
         println!("S595 estado íntegro após sondas");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s596_guarda_temporal(){
+        if std::env::var_os("V21_S596_GUARDA_TEMPORAL").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("ancora.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+        let antes=m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap();
+        let modo=std::env::var("V21_S596_GUARDA_TEMPORAL").unwrap();
+        let q=m.prefixo_proxima_fronteira_brotos();
+        println!("S596 {modo} prefixo={q:?}");
+        if q.is_none(){assert_eq!(antes,m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap());println!("S596 recusa preservou estado integral");}
+        assert_eq!(m.uints.quantidade(),0);
     }
 
     #[cfg(feature="certificacao-numerica")]
