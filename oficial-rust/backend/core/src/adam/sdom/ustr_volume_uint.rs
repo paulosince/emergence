@@ -940,6 +940,44 @@ impl BrotoRetiradaSuperficial{
             else{let m=zl+(zh-zl)/2;fila.push((yl,yh,zl,m));fila.push((yl,yh,m+1,zh));}
         }Ok((true,n))
     }
+    /// S609: retirada completa (superconjunto de toda camada)
+    /// não cruza a cadeia-testemunho do trilho dentro do soma.
+    /// A cadeia de S115 primeiro remove passos de sinal oposto;
+    /// depois permanece a <2pm da reta corrigida. A reta original
+    /// expandida por (opp+2) por eixo contém ambas as etapas.
+    /// Uma interseção de caixas é só indeterminação, nunca colisão.
+    #[cfg(feature="certificacao-numerica")]
+    fn certificar_debito_fora_trilho(&self,terminal:Voxel,opp:u128,max_blocos:u64)->Option<(bool,u64)>{
+        let d=self.proj(self.doador);let z=self.proj(terminal);let margem=i128::try_from(opp.checked_add(2)?).ok()?;
+        let minabs=|a:i128,b:i128|if a<=0&&b>=0{0}else{a.abs().min(b.abs())};
+        // Interseção de segmento [0,z] com caixa dilatada, por
+        // recorte racional exato. Denominadores positivos.
+        let cruza=|l:[i128;3],h:[i128;3]|->bool{
+            let mut lo=(0i128,1i128);let mut hi=(1i128,1i128);
+            let menor=|x:(i128,i128),y:(i128,i128)|x.0*y.1<y.0*x.1;
+            for i in 0..3{
+                let a=l[i]-margem;let b=h[i]+margem;let v=z[i];
+                if v==0{if a>0||b<0{return false;}continue;}
+                let (x,y)=if v>0{((a,v),(b,v))}else{((-b,-v),(-a,-v))};
+                if menor(lo,x){lo=x;}if menor(y,hi){hi=y;}
+                if menor(hi,lo){return false;}
+            }true
+        };
+        let mut fila=vec![(d[1]-self.rs,d[1]+self.rs,d[2]-self.rs,d[2]+self.rs)];let mut n=0u64;
+        while let Some((yl,yh,zl,zh))=fila.pop(){
+            if n>=max_blocos{return Some((false,n));}n+=1;
+            let h2=self.rs*self.rs-minabs(yl-d[1],yh-d[1]).pow(2)-minabs(zl-d[2],zh-d[2]).pow(2);
+            if h2<0{continue;}let len=2*Self::raiz_i(h2)+1;
+            let a=self.rm*self.rm-minabs(yl,yh).pow(2)-minabs(zl,zh).pow(2);
+            let b=self.rm*self.rm-yl.abs().max(yh.abs()).pow(2)-zl.abs().max(zh.abs()).pow(2);
+            if a<0||b<0{return None;}let (xl,xh)=(-Self::raiz_i(a),-Self::raiz_i(b)+len-1);
+            if !cruza([xl,yl,zl],[xh,yh,zh]){continue;}
+            if yl==yh&&zl==zh{return Some((false,n));}
+            if yh-yl>=zh-zl{let m=yl+(yh-yl)/2;fila.push((yl,m,zl,zh));fila.push((m+1,yh,zl,zh));}
+            else{let m=zl+(zh-zl)/2;fila.push((yl,yh,zl,m));fila.push((yl,yh,m+1,zh));}
+        }
+        Some((true,n))
+    }
     fn conta_coluna_filha(&self,y:i128,z:i128,passo:u128)->i128{
         let c=self.proj(self.centro);let r=self.proj(self.raiz);
         let h=self.rs*self.rs-(y-c[1]).pow(2)-(z-c[2]).pow(2);
@@ -1665,6 +1703,15 @@ impl RegistroBrotamentoMaterial{
     }
     pub(super) fn primeira(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.primeira().ok()}
     pub(super) fn centro(&self)->Voxel{self.geometria.forma.centro}
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn provar_trilho_preservado(&self,forma:&FormaUstr,id:u8,terminal:Voxel,max:u64)->Option<(bool,u64)>{
+        super::ustr_trilho_material::certificar(forma,id,terminal).ok()?;
+        if forma.centro()!=self.mae_centro(){return None;}
+        let p=forma.prolongamentos().iter().find(|p|p.id==id)?;
+        let c=forma.centro();let d=delta(c,terminal);let n=match p.extremidade{Extremidade::Livre{ponta}=>delta(c,ponta).map(|x|2*x),Extremidade::ContatoCandidato{vizinho}=>delta(c,vizinho)};
+        let opp=d.iter().zip(n).filter(|(x,y)|**x* *y<0).map(|(x,_)|x.unsigned_abs()).sum::<u128>();
+        self.geometria.forma.certificar_debito_fora_trilho(terminal,opp,max)
+    }
     pub(super) fn raiz(&self)->Voxel{self.geometria.forma.raiz}
     pub(super) fn eixo(&self)->usize{self.geometria.forma.eixo}
     pub(super) fn identidade_broto(&self)->u64{self.broto}
