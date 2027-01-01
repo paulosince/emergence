@@ -6585,6 +6585,38 @@ mod tests{
                                                                                 n+=1;if res.is_some_and(|(livre,_)|livre){livres+=1;}
                                                                                 println!("S522 sonda de saída id={id}: {res:?} no material atualmente observado; não autoriza deslocamento futuro");
                                                                             }
+                                                                            if std::env::var_os("V21_SONDA_POS_BROTO").is_some(){
+                                                                                // S555: sondagem PROSPECTIVA da forma desvinculada. O
+                                                                                // estado real ainda é de formação. O relógio de ensaio
+                                                                                // usa a geometria real e nós NÃO publicamos nele.
+                                                                                use super::super::{ustr_volume_uint::{RegistroBrotamentoMaterial,PosBrotoMaterial},uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,uint_volume_regional::{varredura_primeiro_passo_broto,varredura_frente_pos_broto}};
+                                                                                let mut npos=0;let mut frentes=0;
+                                                                                for (id,b,_) in motor.brotos_em_curso.iter(){
+                                                                                    let q=b.centro();let c=b.mae_centro();let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).unwrap();
+                                                                                    let outras=motor.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente().unwrap()).collect::<Vec<_>>();
+                                                                                    let mig=MigracaoSuaveUint::nova(b.fim_formacao().unwrap(),q,dir,100).unwrap();
+                                                                                    let d=mig.centro_no_passo(1).unwrap();let a=o.relogios_para_prova();
+                                                                                    let t=mig.tempo_passo(1).unwrap();
+                                                                                    if !varredura_primeiro_passo_broto(malha,reg,b,d,&outras,li,300000).unwrap().is_some_and(|(l,_)|l){continue;}
+                                                                                    let raw=b.checkpoint();
+                                                                                    let mut pos=PosBrotoMaterial::novo(RegistroBrotamentoMaterial::restaurar_checkpoint(&raw).unwrap(),b.quantidade_camadas()-1,mig,a,t,300000,|x,y,r|x==q&&y==d&&r==b.raio_semente()).unwrap();
+                                                                                    npos+=1;let mut count=0;
+                                                                                    for _ in 0..24{
+                                                                                        let f=pos.proxima_frente(a).unwrap();let raw=pos.checkpoint();
+                                                                                        // Teste de outra ocupação: não aceitar uma
+                                                                                        // envolvente que contém a futura filha.
+                                                                                        let mut bloq=outras.clone();bloq.push(crate::espaco::influencia::Caixa::ponto(f.centro));
+                                                                                        assert!(varredura_frente_pos_broto(malha,reg,&pos,f,&bloq,li,300000).unwrap().is_none());
+                                                                                        assert_eq!(raw,pos.checkpoint());
+                                                                                        let livre=varredura_frente_pos_broto(malha,reg,&pos,f,&outras,li,300000).unwrap()==Some(true);
+                                                                                        if !livre{println!("S555 não certificada fronteira {f:?} de geometria prospectiva id={id}");break;}
+                                                                                        assert!(pos.confirmar_frente(a,f,|_,_|livre));count+=1;
+                                                                                    }
+                                                                                    frentes+=count;println!("S555 geometria prospectiva id={id}, {count}/24 fronteiras, nenhuma publicação no motor");
+                                                                                }
+                                                                                assert!(npos>0);assert_eq!(motor.uints.quantidade(),0);
+                                                                                println!("S555 prova prospectiva de {npos} brotos, {frentes} fronteiras; matéria estática no instante observado, não desprendimento efetivo");
+                                                                            }
                                                                             println!("S522 {livres}/{n} sondas de varredura radial certificadas neste estado, nenhuma deslocada");
                                                                         }
                                                                         if std::env::var_os("V21_JANELAS_MULTIBROTOS").is_some(){

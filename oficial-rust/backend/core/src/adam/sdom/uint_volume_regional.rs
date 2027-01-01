@@ -318,6 +318,42 @@ pub(super) fn varredura_primeiro_passo_broto(m:&MalhaRegionalIndexada,reg:&super
     Ok(Some(out))
 }
 
+/// S555: prova suficiente da fronteira pós-desprendimento no
+/// material estável. A filha é varrida com raio máximo do lote,
+/// contra toda matéria estática (inclusive soma materno original,
+/// que contém todo possível material recuperado). A recuperação
+/// deve caber no soma original sem terceiros; não apagar trilhos.
+/// Envolvente que toca outro broto NÃO é colisão demonstrada; é
+/// apenas uma recusa de certificar. A fase/ordem pertence à agenda.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn varredura_frente_pos_broto(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    pos:&super::ustr_volume_uint::PosBrotoMaterial,frente:super::ustr_volume_uint::FrentePosBroto,outras:&[Caixa],
+    li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)->Result<Option<bool>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::consultar_esfera_auxiliar;
+    let erro=|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e));
+    let (a,r0,n)=pos.estado_fisico().ok_or(ErroVolumeRegional::Capacidade)?;let b=frente.centro;
+    if li.minimo>li.maximo||frente.recuperadas<n||frente.raio<r0||frente.raio>R as u64||
+        a.x.abs_diff(b.x)>1||a.y.abs_diff(b.y)>1||a.z.abs_diff(b.z)>1{return Ok(None);}
+    let caixa=Caixa::nova(Voxel::novo(a.x.min(b.x),a.y.min(b.y),a.z.min(b.z)),Voxel::novo(a.x.max(b.x),a.y.max(b.y),a.z.max(b.z))).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let filha=caixa.expandir(frente.raio as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    if outras.iter().any(|&c|filha.distancia_minima_pm(c)==0){return Ok(None);}
+    if !varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre){return Ok(None);}
+    if frente.recuperadas>n{
+        let br=pos.broto_original();let mae=br.mae_id();let c=br.mae_centro();let r=4_000_000u64; // soma nominal 8µm
+        let corpo=Caixa::ponto(c).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
+        if outras.iter().any(|&q|corpo.distancia_minima_pm(q)==0)||
+           !reg.material_estavel_em_caixa(corpo,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
+        let mut fs=m.formas_para_caixa(corpo.min(),corpo.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+        let i=fs.iter().position(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+        let (_,f)=fs.swap_remove(i);if f.centro()!=c{return Ok(None);}
+        let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+            .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+        if consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(None);}
+        if CacheUprosJanela::novo(reg,li.minimo,corpo)?.consultar_esfera_auxiliar(c,r as i64,max)?!=VolumeUpro::LivreQuantoUpros{return Ok(None);}
+    }
+    Ok(Some(true))
+}
+
 /// S446: sondar a camada subcortical do soma CAUSAL no intervalo
 /// estável da primeira janela vencida. Não autoriza brotamento:
 /// excluir a mãe da consulta a outros corpos só APÓS partição

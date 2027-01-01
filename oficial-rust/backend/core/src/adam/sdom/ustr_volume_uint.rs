@@ -1990,6 +1990,9 @@ impl PosBrotoMaterial{
         }else{None};
         Some(Definida{ustrs:estatico,broto:filha})
     }
+    pub(super) fn broto_original(&self)->&RegistroBrotamentoMaterial{&self.recuperacao.broto}
+    pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
+    pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
     /// Nesta etapa, somente continuação sem pausas. Colisão ou
     /// precedência desconhecida mantém o estado anterior; a
     /// agenda consumidor deve decidir a matéria, inclusive
