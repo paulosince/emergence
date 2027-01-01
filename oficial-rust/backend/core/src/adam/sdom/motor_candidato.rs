@@ -58,6 +58,13 @@ pub struct TerminalPendente{
     pub requisicao:super::ustr_dispersao::RequisicaoDispersao,
     pub dados:crate::adam::pcrt::catalogo_sinais::DadosSinal,
 }
+/// S657: uma pausa não é uma expansão confirmada.
+#[cfg(feature="certificacao-numerica")]
+#[derive(Clone,Debug,PartialEq,Eq)]
+enum EfeitoPosBrotoCandidato{
+    Avanco(Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>),
+    PausaExpansao{broto:u64,tempo:crate::adam::pcrt::intervalo_causal::TempoDependente,voxel:crate::Voxel},
+}
 /// S259: insumo observável de PCRT, não decisão constitutiva.
 /// A chegada efetiva no centro da estação conserva ramo, emissão,
 /// grandeza e fonte. Não há grupo fabricado nem Uint instalada.
@@ -3869,7 +3876,7 @@ impl<'a> MotorCandidato<'a>{
     /// não equivale a colisão positiva nem autorização de pausa.
     #[cfg(feature="certificacao-numerica")]
     fn publicar_proxima_frente_desprendida(&mut self,max:u64,max_checkpoint:usize,max_n:u64)
-        ->Option<Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>>{
+        ->Option<EfeitoPosBrotoCandidato>{
         use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante};
         use super::uint_volume_regional::varredura_frente_pos_broto;
         if self.brotos_desprendidos.quantidade()==0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
@@ -3904,7 +3911,26 @@ impl<'a> MotorCandidato<'a>{
             outras.extend(self.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
             let ini=o.limites(estado.tempo_publicado()).ok()?.minimo;
             let intervalo=IntervaloInstante::novo(ini,li.maximo).ok()?;
-            if varredura_frente_pos_broto(malha,reg,estado,f,&outras,intervalo,max).ok()?!=Some(true){return None;}
+            if varredura_frente_pos_broto(malha,reg,estado,f,&outras,intervalo,max).ok()?!=Some(true){
+                // A ausência de certificado NÃO autoriza pausa:
+                // apenas expansão isolada e voxel materno efetivo.
+                if lote.len()!=1{return None;}
+                let (centro,raio,rec)=estado.estado_fisico()?;
+                if f.centro!=centro||f.raio!=raio.checked_add(1)?||f.recuperadas!=rec{return None;}
+                let testemunha=estado.testemunha_materna(f,max)?;
+                // O testemunho não pode depender de matéria
+                // regional alterada no intervalo de exposição.
+                let c=estado.envolvente_atual()?;
+                if !reg.material_estavel_em_caixa(c,ini,li.maximo).ok()?{return None;}
+                let (v,_)=self.brotos_desprendidos.pausar_expansao_materna_com_prefixos(&mut self.brotos_em_curso,
+                    o.relogios_para_prova(),&externas,id,f,max,max_checkpoint,max_n,|x|x==ps.as_slice())?;
+                // O mesmo estado e a mesma geometria determinam v;
+                // nenhum resultado falível deve ocorrer após commit.
+                debug_assert_eq!(v,testemunha);
+                self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![t];
+                println!("S657 pausa de expansão efetiva id={id}, testemunha {v:?}, tempo={t:?}; sem crescimento adicional");
+                return Some(EfeitoPosBrotoCandidato::PausaExpansao{broto:id,tempo:t,voxel:v});
+            }
             provadas.insert(id);
         }
         // Confirmação conjunta também testa as envolventes varridas
@@ -3915,7 +3941,34 @@ impl<'a> MotorCandidato<'a>{
             &externas,&lote,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,_,_|provadas.contains(&id))?;
         self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=ts;
         println!("S653 fronteira real pós-desprendimento: {} sementes, {} prefixos; sem inventar contato/disparo",lote.len(),ps.len());
-        Some(lote)
+        Some(EfeitoPosBrotoCandidato::Avanco(lote))
+    }
+
+    /// S657: só rearmar a expansão pausada quando a consulta
+    /// da próxima esfera for positivamente livre no corte atual.
+    /// A nova época começa aqui; não recuperar backlog de raio.
+    #[cfg(feature="certificacao-numerica")]
+    fn retomar_expansao_pos_broto(&mut self,id:u64,max:u64)->Option<()>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            !self.demandas_nascimento_pendentes.is_empty()||!self.inventario_brotos_coerente(){return None;}
+        let o=self.onda_intervalar.as_ref()?;let t=*self.ultimo_lote_intervalar.first()?;let li=o.limites(t).ok()?;
+        if !self.ultimo_lote_intervalar.iter().all(|&q|o.ordem_tempos(q,t).ok()==Some(OrdemProvada::MesmoQuantum))||
+            !o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?||
+            self.agenda.proximo().is_some_and(|x|x<=li.maximo){return None;}
+        let reg=&self.regional.as_ref()?.1;let malha=self.ustrs.malha_regional()?;
+        if !reg.pendentes().is_empty()||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo){return None;}
+        let externos=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+        let estado=self.brotos_desprendidos.get(id)?;let mut f=estado.sonda_expansao_pausada()?;f.tempo=t;
+        let mut outras=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        outras.extend(self.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
+        if super::uint_volume_regional::varredura_frente_pos_broto(malha,reg,estado,f,&outras,li,max).ok()?!=Some(true){return None;}
+        self.brotos_desprendidos.retomar_expansao_no_corte(&self.brotos_em_curso,o.relogios_para_prova(),&externos,id,t,|_,p|p==f)?;
+        println!("S657 retomada da expansão efetiva id={id}, tempo={t:?}; nenhuma camada recuperada artificialmente");
+        Some(())
     }
 
     /// S417: leitura de volume da primeira ausência comprovada
@@ -12827,6 +12880,8 @@ pub(crate) mod checkpoint_motor_composto{
         let legado=m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap();
         assert!(m.publicar_primeiro_desprendimento(0,300000,max,max_n).is_none());
         assert!(m.publicar_proxima_frente_desprendida(300000,max,max_n).is_none());
+        assert!(m.retomar_expansao_pos_broto(0,300000).is_none());
+        println!("S657 sem semente pausada, retomada recusada");
         assert!(m.consultar_corpos_constitutivos_no_corte(crate::Voxel::novo(0,0,0),TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)}).is_none());
         assert_eq!(m.checkpoint_motor_codec(cfg,max,max_n,14).unwrap(),legado);
         println!("S650 recusa sem broto formado preserva motor integral; consumidor candidato, ainda sem saída real");

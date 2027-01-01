@@ -2738,6 +2738,30 @@ impl BrotosDesprendidos{
         if !r.pausar_frente_unica(a,f,|z,x|z.testemunha_materna(x,max)==Some(voxel)){return None;}
         *ativos=aa;*self=dd;Some((voxel,ps))
     }
+    /// S657: reavaliar uma expansão pausada no corte já
+    /// publicado. Livre é uma prova positiva do consumidor,
+    /// não a ausência de uma testemunha de colisão.
+    pub(super) fn retomar_expansao_no_corte<E:Copy+Eq>(&mut self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        id:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        livre:impl FnOnce(&PosBrotoMaterial,FrentePosBroto)->bool)->Option<()>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if ativos.cotas().is_some()||externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+        for (_,r,k) in ativos.iter(){
+            if !matches!(a.ordem(r.camada(k)?,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                a.ordem(t,r.camada(k.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+        }
+        for (j,r) in self.iter(){
+            if !matches!(a.ordem(r.tempo_publicado(),t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            if j!=id&&!r.proxima_frente(a).is_some_and(|x|a.ordem(t,x.tempo).ok()==Some(OrdemProvada::Antes)){return None;}
+        }
+        let r=self.get(id)?;let mut f=r.sonda_expansao_pausada()?;f.tempo=t;
+        if !self.livres(ativos,id,r.envolvente_corpos(Some(f))?)||!livre(r,f){return None;}
+        let mut novo=PosBrotoMaterial::restaurar_checkpoint(&r.checkpoint(),a)?;
+        if !novo.retomar_relogios(a,t,false,true,|_,_,_|true){return None;}
+        self.estados.insert(id,novo);Some(())
+    }
     /// Toda a matéria de cada varredura do lote precisa ser
     /// externa disjunta. Só depois de provar TODAS as propostas
     /// troca-se o inventário; uma recusa nunca publica metade.
@@ -2998,6 +3022,10 @@ fn s526_pos_broto_consulta_materia(){
                 assert_eq!(v,voxel);assert_eq!(pp.get(id).unwrap().estado_fisico().unwrap(),(c,r,n));
                 let d=pp.checkpoint(1<<20).unwrap();let rr=BrotosDesprendidos::restaurar_checkpoint(&d,&aa,&a,1<<20,1000).unwrap();assert_eq!(rr.checkpoint(1<<20).unwrap(),d);
                 assert!(rr.get(id).unwrap().sonda_expansao_pausada().is_some());
+                let mut rr=rr;let corte=rr.get(id).unwrap().tempo_publicado();
+                assert!(rr.retomar_expansao_no_corte(&aa,&a,&[],id,corte,|z,x|z.testemunha_materna(x,300000).is_none()).is_none());
+                assert_eq!(rr.checkpoint(1<<20).unwrap(),d);
+                println!("S657 pausa preservada quando a testemunha materna ainda ocupa o voxel; ausência de testemunha não é prova de livre");
                 println!("S654 testemunha de colisão positiva {voxel:?}, pausa sem crescer nem perder os relógios");
                 pausou=true;break;
             }
