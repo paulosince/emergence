@@ -42,9 +42,9 @@ def hash_file(p):
     return h.digest(),n
 
 def compactar(path, z, codec="gzip"):
-    if codec not in ("gzip","xz"): raise ValueError("codec inválido")
+    if codec not in ("gzip","xz","xz9"): raise ValueError("codec inválido")
     with path.open("rb") as f,z.open("wb") as out:
-        g = gzip.GzipFile(fileobj=out,mode="wb",filename="",mtime=0) if codec=="gzip" else lzma.LZMAFile(out,"wb",format=lzma.FORMAT_XZ,preset=6,check=lzma.CHECK_CRC64)
+        g = gzip.GzipFile(fileobj=out,mode="wb",filename="",mtime=0) if codec=="gzip" else lzma.LZMAFile(out,"wb",format=lzma.FORMAT_XZ,preset=9 if codec=="xz9" else 6,check=lzma.CHECK_CRC64)
         with g:
             while data := f.read(CHUNK): g.write(data)
 
@@ -167,7 +167,7 @@ def restore(meta, output):
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("acao",choices=["salvar","retomar"]);p.add_argument("manifesto",type=pathlib.Path);p.add_argument("arquivo",type=pathlib.Path)
     p.add_argument("--limite-bytes",type=int,default=512*1024*1024)
-    p.add_argument("--codec",choices=["gzip","xz"],default="gzip")
+    p.add_argument("--codec",choices=["gzip","xz","xz9"],default="gzip")
     a=p.parse_args()
     if a.acao=="salvar":
         if not 0<a.limite_bytes<=512*1024*1024: raise ValueError("limite inválido")
