@@ -8458,7 +8458,7 @@ mod tests{
         for passo in 1..=16{
             if m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()){break;}
             let antes=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
-            let e=m.proximo_passo_pos_broto(300000,max,n,true);
+            let e=m.proximo_passo_pos_broto(300000,max,n,std::env::var_os("V21_S746_REFERENCIA").is_none());
             let depois=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
             if e.is_none(){assert!(antes==depois,"S746 recusa alterou estado");break;}
             let estado=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado())).collect::<Vec<_>>();

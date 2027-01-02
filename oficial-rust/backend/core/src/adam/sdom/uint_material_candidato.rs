@@ -270,6 +270,7 @@ pub(super) struct MigracaoSuaveUint{
     inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
     origem:Voxel,direcao:super::upro_avanco_tempo::DirecaoLocal,passos:u64,
     duracao:u128,confirmados:u64,
+    segunda:Option<(u64,super::upro_avanco_tempo::DirecaoLocal)>,
 }
 #[cfg(feature="certificacao-numerica")]
 impl MigracaoSuaveUint{
@@ -281,9 +282,40 @@ impl MigracaoSuaveUint{
         let den=u64::try_from(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM.checked_mul(3)?).ok()?;
         let vel=crate::espaco::influencia::VelocidadeLimite::nova(2,den).ok()?;
         let duracao=super::upro_tempo::atraso_por_quadrados(&[q],vel).ok()?.duracao.femtossegundos();
-        Some(Self{inicio,origem,direcao,passos,duracao,confirmados:0})
+        Some(Self{inicio,origem,direcao,passos,duracao,confirmados:0,segunda:None})
+    }
+    /// S747: dois segmentos com um único relógio por comprimento
+    /// físico. Objeto candidato: não escolher direção nem provar
+    /// liberdade do percurso a partir da curva.
+    pub(super) fn nova_virada(inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,origem:Voxel,
+        d1:super::upro_avanco_tempo::DirecaoLocal,p1:u64,d2:super::upro_avanco_tempo::DirecaoLocal,p2:u64)->Option<Self>{
+        if p1==0||p2==0||d1==d2{return None;}
+        let v=d1.ponto(origem,p1).ok()?;d2.ponto(v,p2).ok()?;
+        let q1=u128::from(p1).checked_mul(u128::from(p1))?.checked_mul(d1.norma2())?;
+        let q2=u128::from(p2).checked_mul(u128::from(p2))?.checked_mul(d2.norma2())?;
+        let den=u64::try_from(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM.checked_mul(3)?).ok()?;
+        let vel=crate::espaco::influencia::VelocidadeLimite::nova(2,den).ok()?;
+        let duracao=super::upro_tempo::atraso_por_quadrados(&[q1,q2],vel).ok()?.duracao.femtossegundos();
+        Some(Self{inicio,origem,direcao:d1,passos:p1.checked_add(p2)?,duracao,confirmados:0,segunda:Some((p1,d2))})
+    }
+    /// Comparação exata de A√n1+B√n2 >= 0. Quando os sinais
+    /// divergem, elevar ambos módulos ao quadrado preserva ordem.
+    fn atingiu_virada(self,elapsed:u128,k:u64)->Option<bool>{
+        use rug::Integer;
+        let (p1,d2)=self.segunda?;if k>self.passos{return None;}
+        let p2=self.passos.checked_sub(p1)?;let t=elapsed.min(self.duracao);
+        let mut num=Integer::from(t);num*=Integer::from(t);let mut r=Integer::from(self.duracao);r*=3;r-=Integer::from(t)*2;num*=r;
+        let mut den=Integer::from(self.duracao);den*=Integer::from(self.duracao);den*=Integer::from(self.duracao);
+        let mut x=num.clone();x*=p1;let mut y=den.clone();y*=k.min(p1);x-=y;
+        let mut z=num;z*=p2;den*=k.saturating_sub(p1);z-=den;
+        if x>=0&&z>=0{return Some(true);}
+        if x<=0&&z<=0{return Some(false);}
+        let mut xx=x.clone();xx*=x.clone();xx*=self.direcao.norma2();
+        let mut zz=z.clone();zz*=z;zz*=d2.norma2();
+        Some(if x>0{xx>=zz}else{zz>=xx})
     }
     fn passos_em(self,elapsed:u128)->Option<u64>{
+        if self.segunda.is_some(){let(mut lo,mut hi)=(0,self.passos);while lo<hi{let mid=lo+(hi-lo+1)/2;if self.atingiu_virada(elapsed,mid)?{lo=mid;}else{hi=mid-1;}}return Some(lo);}
         use rug::Integer;let t=elapsed.min(self.duracao);
         let mut num=Integer::from(self.passos);num*=Integer::from(t);num*=Integer::from(t);
         let mut r=Integer::from(self.duracao);r*=3;r-=Integer::from(t)*2;num*=r;
@@ -292,15 +324,16 @@ impl MigracaoSuaveUint{
     }
     pub(super) fn tempo_passo(self,k:u64)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
         if k>self.passos{return None;}let mut lo=0;let mut hi=self.duracao;
-        while lo<hi{let mid=lo+(hi-lo)/2;if self.passos_em(mid)?>=k{hi=mid;}else{lo=mid+1;}}
+        while lo<hi{let mid=lo+(hi-lo)/2;if if self.segunda.is_some(){self.atingiu_virada(mid,k)?}else{self.passos_em(mid)?>=k}{hi=mid;}else{lo=mid+1;}}
         self.inicio.somar(crate::Duracao::de_femtossegundos(lo)).ok()
     }
     pub(super) fn limite_proposto<E:Copy+Eq>(self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<u64>{
         let(l,h)=a.diferenca_limites(self.inicio,t).ok()?;let x=self.passos_em(l.max(0)as u128)?;let y=self.passos_em(h.max(0)as u128)?;
         (x==y&&x>=self.confirmados).then_some(x)
     }
-    pub(super) fn centro(self)->Option<Voxel>{self.direcao.ponto(self.origem,self.confirmados).ok()}
-    pub(super) fn centro_no_passo(self,k:u64)->Option<Voxel>{if k>self.passos{return None;}self.direcao.ponto(self.origem,k).ok()}
+    pub(super) fn centro(self)->Option<Voxel>{self.centro_no_passo(self.confirmados)}
+    pub(super) fn centro_no_passo(self,k:u64)->Option<Voxel>{if k>self.passos{return None;}if let Some((p,d))=self.segunda{if k>p{return d.ponto(self.direcao.ponto(self.origem,p).ok()?,k-p).ok();}}self.direcao.ponto(self.origem,k).ok()}
+    pub(super) fn curva(self)->bool{self.segunda.is_some()}
     pub(super) fn passos_confirmados(self)->u64{self.confirmados}
     pub(super) fn destino_candidato(self)->Option<Voxel>{self.centro_no_passo(self.passos)}
     // O consumidor prova a varredura do corpo completo, inclusive
@@ -312,18 +345,45 @@ impl MigracaoSuaveUint{
     }
     pub(super) fn checkpoint(self)->Vec<u8>{
         use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::put_t;
-        let mut b=b"V21MIG01".to_vec();put_t(&mut b,self.inicio);for x in [self.origem.x,self.origem.y,self.origem.z]{b.extend(x.to_le_bytes());}
-        for x in self.direcao.componentes(){b.push(x as u8);}b.extend(self.passos.to_le_bytes());b.extend(self.duracao.to_le_bytes());b.extend(self.confirmados.to_le_bytes());b
+        let mut b=if self.segunda.is_some(){b"V21MIG02".to_vec()}else{b"V21MIG01".to_vec()};put_t(&mut b,self.inicio);for x in [self.origem.x,self.origem.y,self.origem.z]{b.extend(x.to_le_bytes());}
+        for x in self.direcao.componentes(){b.push(x as u8);}b.extend(self.passos.to_le_bytes());b.extend(self.duracao.to_le_bytes());b.extend(self.confirmados.to_le_bytes());if let Some((p,d))=self.segunda{b.extend(p.to_le_bytes());for x in d.componentes(){b.push(x as u8);}}b
     }
     pub(super) fn restaurar_checkpoint(d:&[u8])->Option<Self>{
         use super::ustr_encaminhamento::LeitorSinal;use crate::adam::pcrt::intervalo_causal::checkpoint_intervalos::get_t;
-        let mut l=LeitorSinal::novo(d);if l.ler(8)?!=b"V21MIG01"{return None;}
+        let mut l=LeitorSinal::novo(d);let magic=l.ler(8)?;let curva=magic==b"V21MIG02";if !curva&&magic!=b"V21MIG01"{return None;}
         let inicio=get_t(&mut l)?;let origem=Voxel::novo(l.i64()?,l.i64()?,l.i64()?);
         let direcao=super::upro_avanco_tempo::DirecaoLocal::nova([l.u8()? as i8,l.u8()? as i8,l.u8()? as i8]).ok()?;
         let passos=l.u64()?;let duracao=u128::from_le_bytes(l.ler(16)?.try_into().ok()?);let confirmados=l.u64()?;
-        let mut r=Self::nova(inicio,origem,direcao,passos)?;if r.duracao!=duracao||confirmados>passos||!l.fim(){return None;}r.confirmados=confirmados;Some(r)
+        let mut r=if curva{let p1=l.u64()?;let d2=super::upro_avanco_tempo::DirecaoLocal::nova([l.u8()? as i8,l.u8()? as i8,l.u8()? as i8]).ok()?;Self::nova_virada(inicio,origem,direcao,p1,d2,passos.checked_sub(p1)?)?}else{Self::nova(inicio,origem,direcao,passos)?};if r.duracao!=duracao||confirmados>passos||!l.fim(){return None;}r.confirmados=confirmados;Some(r)
     }
 }
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s747_relogio_global_de_virada(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use super::upro_avanco_tempo::DirecaoLocal;
+    let ini=TempoDependente{base:BaseTemporal(0),atraso:crate::Duracao::de_femtossegundos(0)};
+    let mut a=AgendaDependente::<u64>::nova();a.base(ini.base,IntervaloInstante::novo(crate::Instante::de_femtossegundos(1),crate::Instante::de_femtossegundos(1000000000000)).unwrap()).unwrap();
+    let o=Voxel::novo(0,0,0);
+    let dx=DirecaoLocal::nova([1,0,0]).unwrap();
+    for d in [[0,1,0],[1,1,0],[1,1,1]]{
+        let dd=DirecaoLocal::nova(d).unwrap();
+        let mut m=MigracaoSuaveUint::nova_virada(ini,o,dx,7,dd,11).unwrap();
+        assert_eq!(m.centro_no_passo(7),Some(Voxel::novo(7,0,0)));
+        assert_eq!(m.centro_no_passo(18),dd.ponto(Voxel::novo(7,0,0),11).ok());
+        let mut ultimo=0;
+        for k in 1..=18{
+            let tk=m.tempo_passo(k).unwrap();let fs=tk.atraso.femtossegundos();assert!(fs>ultimo);ultimo=fs;
+            assert_eq!(m.atingiu_virada(fs,k),Some(true));assert_eq!(m.atingiu_virada(fs-1,k),Some(false));
+            if dd.norma2()==dx.norma2(){let r=MigracaoSuaveUint::nova(ini,o,dx,18).unwrap();assert_eq!(r.tempo_passo(k),Some(tk));}
+            assert!(m.confirmar(&a,tk,k,|_,l,h|l+1==h));
+            assert_eq!(MigracaoSuaveUint::restaurar_checkpoint(&m.checkpoint()),Some(m));
+        }
+        assert_eq!(ultimo,m.duracao);
+    }
+    println!("S747 54 fronteiras orbitais em relógio global, mistura de comprimentos sqrt1/sqrt2/sqrt3, primeiro quantum e checkpoint; apenas candidato");
+}
+
 #[cfg(all(test,feature="certificacao-numerica"))]
 #[test]
 fn s510_migracao_suave_relogio(){

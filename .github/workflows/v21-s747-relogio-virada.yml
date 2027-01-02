@@ -1,0 +1,31 @@
+name: V21 S747 relogio global da virada candidata
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s747-relogio-virada.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  relogio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Provar virada e preservar o relogio radial
+        run: |
+          set -euo pipefail
+          for profile in '' '--release'; do
+            cargo test --locked $profile --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s747_relogio_global_de_virada -- --nocapture
+            cargo test --locked $profile --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s510_migracao_suave_relogio -- --nocapture
+          done

@@ -2491,6 +2491,7 @@ impl PosBrotoMaterial{
     /// monotônico confirmado. Se houver futuro replanejamento,
     /// conservar a união histórica; não presumir matéria na caixa.
     pub(super) fn envolvente_historica_radial(&self)->Option<crate::espaco::influencia::Caixa>{
+        if self.migracao.curva(){return None;}
         use crate::espaco::influencia::Caixa;
         let (c,r,_)=self.estado_fisico()?;let origem=self.broto_original().centro();
         if self.migracao.centro_no_passo(0)?!=origem{return None;}
@@ -2504,6 +2505,7 @@ impl PosBrotoMaterial{
     /// inclusive o raio maduro e soma original. Não ocupa o
     /// destino; apenas exclui interferência concorrente.
     pub(super) fn envolvente_migracao_candidata_total(&self)->Option<crate::espaco::influencia::Caixa>{
+        if self.migracao.curva(){return None;}
         use crate::espaco::influencia::Caixa;
         let origem=self.broto_original().centro();let dest=self.migracao.destino_candidato()?;
         if self.migracao.centro_no_passo(0)?!=origem{return None;}
