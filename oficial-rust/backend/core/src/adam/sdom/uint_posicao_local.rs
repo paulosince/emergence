@@ -644,6 +644,24 @@ pub(super) fn sondar_cota_geometrica_mae(
     Ok((cota,res.caixas,ss.len()))
 }
 #[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_cota_trilhos_mae(
+    f:&super::ustr_morfologia::FormaUstr,origem:Voxel,limite:u64,alcance:u64
+)->Result<(u128,u64,usize),ErroPesquisaVolume>{
+    let r=(UINT_DIAMETRO_PM/2) as u64;
+    let piso=0u128;
+    let dominio=Caixa::ponto(origem).expandir(u128::from(alcance)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    let ss=segmentos_internos(f)?;
+    let res=buscar_por_cota(origem,dominio,r,limite,piso,&[],0,
+        |b|Ok(!caixa_impedida_segmentos(b,&ss,r)),
+        |_|Ok(true),|_,_|Ok(AvaliacaoCentro::Indeterminado))?;
+    assert!(res.mais_proximos.is_empty());
+    // Exterior do cubo a distância >= alcance+1; no interior
+    // todos centros inferiores à menor pendência foram excluídos.
+    let fora=u128::from(alcance).checked_add(1).and_then(|x|x.checked_mul(x)).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let cota=res.menor_pendente.unwrap_or(fora).min(fora).max(piso);
+    Ok((cota,res.caixas,ss.len()))
+}
+#[cfg(feature="certificacao-numerica")]
 pub(super) fn pesquisar_ril_misto_intervalar(
     m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
     lado:UtrdAuditiva,mediadora:u64,campo:&CampoRilCandidato,celula:CelulaRil,
