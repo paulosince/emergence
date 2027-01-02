@@ -8435,6 +8435,62 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s746_duas_pausas_e_recuperacao(){
+        if std::env::var_os("V21_S746_TESTE").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("s745-depois.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,15).unwrap(),d);
+        let max=1024usize<<20;let n=10_000_000;
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let mut trace=vec![];
+        for passo in 1..=16{
+            if m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()){break;}
+            let antes=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+            let e=m.proximo_passo_pos_broto(300000,max,n,true);
+            let depois=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+            if e.is_none(){assert!(antes==depois,"S746 recusa alterou estado");break;}
+            let estado=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado())).collect::<Vec<_>>();
+            println!("S746 efeito {passo}: {e:?}; matéria {estado:?}");trace.push((format!("{e:?}"),estado));
+        }
+        let antes=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+        std::fs::write(dir.join("s746-prefixo.bin"),&antes).unwrap();
+        std::fs::write(dir.join("s746-prefixo.trace"),format!("{trace:?}")).unwrap();
+        println!("S746 prefixo {} efeitos",trace.len());
+        if m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()){
+            // Todas as fronteiras próprias não recuperativas e as
+            // cotas de terceiros limitam o bloco comum estritamente.
+            let o=m.onda_intervalar.as_ref().unwrap();
+            let mut externos=m.cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+            for (_,r,k) in m.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
+            for (k,j) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+            for (_,r) in m.brotos_desprendidos.iter(){if let Some(t)=r.proxima_migracao(){externos.push(t);}}
+            let mut limite=externos[0];for &x in &externos[1..]{match o.ordem_tempos(x,limite).unwrap(){OrdemProvada::Antes=>limite=x,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>panic!("S746 cota não ordenada")}}
+            let ps=m.brotos_desprendidos.iter().map(|(id,r)|(id,r.propor_lote_recuperacao(o.relogios_para_prova(),limite))).collect::<Vec<_>>();
+            println!("S746 limite {limite:?}; propostas {ps:?}");
+            let mut corte=None;for (_,p) in ps{if let Some(p)=p{corte=Some(if let Some(x)=corte{match o.ordem_tempos(p.tempo,x).unwrap(){OrdemProvada::Depois=>p.tempo,OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>x,_=>panic!("S746 propostas não ordenadas")}}else{p.tempo});}}
+            let fs=corte.and_then(|t|m.publicar_lotes_pos_estaticos_duplos(t,300000,max,n));
+            let depois=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+            if fs.is_none(){assert!(antes==depois,"S746 recusa do bloco alterou estado");}
+            println!("S746 RESULTADO lote dinâmico duplo {fs:?}");
+            std::fs::write(dir.join("s746-depois.bin"),&depois).unwrap();
+        }
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.uints.quantidade(),0);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s745_lote_duplo_estatico(){
         if std::env::var_os("V21_S745_TESTE").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};

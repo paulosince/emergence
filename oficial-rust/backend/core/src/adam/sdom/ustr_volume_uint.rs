@@ -2610,6 +2610,9 @@ impl PosBrotoMaterial{
 
     /// S745: obter a última fronteira física própria até o corte comum.
     /// Não atribuir a uma filha o instante da outra.
+    pub(super) fn proxima_migracao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        self.migracao.tempo_passo(self.migracao.passos_confirmados().checked_add(1)?)
+    }
     pub(super) fn propor_lote_estatico_ate<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<FrentePosBroto>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
