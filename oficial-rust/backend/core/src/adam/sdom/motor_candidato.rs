@@ -851,7 +851,32 @@ mod escopo_materia_s773{
             self.motor.publicar_lotes_pos_estaticos_duplos_s772(t,max,mc,n,Some(&self.prova))
         }
         pub(super) fn frente(&mut self,max:u64,mc:usize,n:u64)->Option<PassoPosBrotoCandidato>{
-            self.motor.publicar_proxima_frente_desprendida_s772(max,mc,n,Some(&self.prova)).map(PassoPosBrotoCandidato::Materia)
+            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+            // S779: a frente comum prepara o prefixo antes da
+            // tentativa material. A recusa da matéria não apaga um
+            // prefixo já publicado. Determinar o quantum no mesmo
+            // ordenamento certificado, não pelo ID da semente.
+            let t={
+                let o=self.motor.onda_intervalar.as_ref()?;
+                let mut alvo=None;
+                for (_,r) in self.motor.brotos_desprendidos.iter(){
+                    let t=r.proxima_frente(o.relogios_para_prova())?.tempo;
+                    if let Some(q)=alvo{
+                        match o.ordem_tempos(t,q).ok()?{
+                            OrdemProvada::Antes=>alvo=Some(t),
+                            OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},
+                            _=>return None,
+                        }
+                    }else{alvo=Some(t);}
+                }
+                alvo?
+            };
+            self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
+            let (visitas,camadas)=self.motor.preparar_prefixo_passivo_pos_broto_s779(t,true,Some(&self.prova))?;
+            debug_assert_eq!(visitas,0);
+            let efeito=self.motor.publicar_proxima_frente_desprendida_s772(max,mc,n,Some(&self.prova)).map(PassoPosBrotoCandidato::Materia);
+            if efeito.is_some(){return efeito;}
+            if visitas!=0||camadas!=0{Some(PassoPosBrotoCandidato::Prefixo{tempo:t,visitas,camadas})}else{None}
         }
         pub(super) fn retomar(&mut self,id:u64,max:u64)->Option<()>{
             let t=*self.motor.ultimo_lote_intervalar.first()?;
@@ -4751,7 +4776,13 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn preparar_prefixo_passivo_pos_broto(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,rapido:bool)
       ->Option<(usize,usize)>{
+        self.preparar_prefixo_passivo_pos_broto_s779(t,rapido,None)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn preparar_prefixo_passivo_pos_broto_s779(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,rapido:bool,prova:Option<&CertificadoRedeEsgotadaS772>)
+      ->Option<(usize,usize)>{
         use crate::adam::pcrt::intervalo_causal::{TempoDependente,MarcaIntervalar,OrdemProvada};
+        if let Some(c)=prova{self.corte_rede_esgotada_s772(c,t)?;}
         if self.brotos_desprendidos.quantidade()==0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
@@ -4822,13 +4853,16 @@ impl<'a> MotorCandidato<'a>{
         let mut previsto=0usize;
         for &(base,raiz) in entradas.values(){previsto=previsto.checked_add(plano.quantidade_por_limite(raiz,base,t,Some(t),o)?)?;}
         let atual=o.chaves_visitas_confirmadas().len();
+        // S779: o escopo só pode publicar o prefixo material; antes
+        // de qualquer commit, recusa visita nova ou terminal novo.
+        if prova.is_some()&&(previsto!=atual||!terminais_alvo.is_empty()){return None;}
         if previsto==atual&&ps.iter().all(|&(id,k)|self.brotos_em_curso.camada(id)==Some(k)){return Some((0,0));}
         // S736: o conjunto de visitas já confirmado é exatamente
         // o prefixo, não há novos terminais neste corte, e a fila
         // não tem fronteira anterior. Preservar onda e registros
         // byte a byte em vez de reconstruir milhões de entradas.
         // Comparar o resultado completo com o consumidor de referência.
-        if rapido&&std::env::var_os("V21_S736_PREFIXO_SEM_VISITAS").is_some()&&previsto==atual&&terminais_alvo.is_empty(){
+        if (prova.is_some()||(rapido&&std::env::var_os("V21_S736_PREFIXO_SEM_VISITAS").is_some()))&&previsto==atual&&terminais_alvo.is_empty(){
             if !o.fila_estritamente_posterior(t).ok()?||g.decisoes.len()!=atual||self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()!=atual{return None;}
             let mut total=0usize;
             for (&s,&(base,raiz)) in &entradas{
@@ -4848,7 +4882,9 @@ impl<'a> MotorCandidato<'a>{
             self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
             println!("S736 prefixo sem novas visitas: {total} identidades/tempos confirmados, {} prefixos; sem reconstrução da onda",ps.len());return Some((0,ps.len()));
         }
-        if previsto<atual{return None;}
+        // A prova não pode sobreviver a mutação da onda: não
+        // alcançar neste escopo a reconstrução de registros.
+        if prova.is_some()||previsto<atual{return None;}
         let mut vistos=o.copiar_visitas_confirmadas();let n0=vistos.len();let mut registros=self.registros_intervalares_estacao.clone();let mut decisoes=g.decisoes.clone();
         let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();
         let mut atualizar=|t0:TempoDependente,h:Instante|{
@@ -13836,6 +13872,79 @@ mod tests{
         assert_eq!(rest.uints.quantidade(),0);
         println!("S777 testemunhos locais (não publicados): {testemunho:?}; {} bytes",bytes.len());
         std::fs::write(dir.join("nova777.bin"),&bytes).unwrap();
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s779_preparar_delta_dezesseis(){
+        let Ok(modo)=std::env::var("V21_S779_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:16,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S779 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"preparar");
+        let d=std::fs::read(dir.join("s773-depois.bin")).unwrap();
+        let (tr,m)=restaurar!(&d,antigo);
+        assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S779 identidade original divergente");
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);
+        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        assert_eq!(m.uints.quantidade(),0);
+        let testemunho=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.proxima_frente(m.onda_intervalar.as_ref().unwrap().relogios_para_prova()),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+        let bytes=m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap();
+        drop(m);drop(tr);
+        let (tr,rest)=restaurar!(&bytes,novo);
+        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S779 identidade antiga divergente");
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S779 identidade nova divergente");
+        assert_eq!(rest.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.proxima_frente(rest.onda_intervalar.as_ref().unwrap().relogios_para_prova()),b.sonda_expansao_pausada())).collect::<Vec<_>>(),testemunho);
+        assert_eq!(rest.uints.quantidade(),0);
+        // Só sondagem imutável da fronteira recusada no estado
+        // de referência. Não assumir que falha de varredura é colisão.
+        let sonda=(||->Option<()>{
+            use crate::adam::pcrt::intervalo_causal::IntervaloInstante;
+            let o=rest.onda_intervalar.as_ref()?;
+            let reg=&rest.regional.as_ref()?.1;
+            let malha=rest.ustrs.malha_regional()?;
+            let mut externas=rest.janelas_resposta_gate.iter().filter(|(k,_)|!rest.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+            let concluidos=rest.cotas_movimento_concluidos()?;externas.extend(concluidos.iter().map(|&(_,t)|t));
+            for (id,r) in rest.brotos_desprendidos.iter(){println!("S779 próxima frente id={id} {:?}",r.proxima_frente(o.relogios_para_prova()));}
+            let lote=rest.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&externas)?;
+            let t=lote.first()?.1.tempo;let li=o.limites(t).ok()?;
+            println!("S779 sonda lote {lote:?}; limite {:?}; horizonte {:?}; agenda {:?}; reg {:?}; último {:?}",li,rest.plano_coorte_estatica.as_ref()?.horizonte,rest.agenda.proximo(),reg.proxima_fronteira(),rest.ultimo_lote_intervalar);
+            for &(id,f) in &lote{
+                let r=rest.brotos_desprendidos.get(id)?;
+                let (a,raio,n)=r.estado_fisico()?;
+                let mut outras=rest.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+                outras.extend(rest.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
+                let intervalo=IntervaloInstante::novo(o.limites(r.tempo_publicado()).ok()?.minimo,li.maximo).ok()?;
+                let radial=r.broto_original().certificar_afastamento_soma(a,f.centro,f.raio,300000).ok();
+                let varredura=super::super::uint_volume_regional::varredura_frente_pos_broto(malha,reg,r,f,&outras,intervalo,300000).ok();
+                let testemunha=r.testemunha_materna(f,300000);
+                println!("S779 sonda material id={id} centro {a:?}->{:?} raio {raio}->{} rec {n}->{} radial={radial:?} varredura={varredura:?} testemunha_materna={testemunha:?}",f.centro,f.raio,f.recuperadas);
+            }
+            Some(())
+        })();
+        println!("S779 sonda encerrada sem publicar: {}",sonda.is_some());
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S779 sonda alterou estado");
+        println!("S779 testemunhos locais (não publicados): {testemunho:?}; {} bytes",bytes.len());
+        std::fs::write(dir.join("nova779.bin"),&bytes).unwrap();
     }
 
     #[cfg(feature="certificacao-numerica")]
