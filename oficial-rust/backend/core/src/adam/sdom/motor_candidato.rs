@@ -10976,6 +10976,13 @@ mod tests{
             let Some(e)=efeito else{if std::env::var_os("V21_S710_DIAGNOSTICO").is_some(){println!("S710 recusa depois de {passo} efeitos; terminais={}, emissões pendentes={}, cotas={}, demandas={}",m.terminais_intervalares.len(),m.emissoes_ustr_pendentes.len(),m.brotos_em_curso.cotas().is_some(),m.demandas_nascimento_pendentes.len());}panic!("S679 guarda seguinte sem prova de integridade; preservar âncora anterior, não gravar estado possivelmente parcial");};
             trace.push((e,m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.emissoes_ustr_ativas_sem_candidato.len(),m.janelas_vencidas_sem_resposta.len()));
             if std::env::var_os("V21_S710_DIAGNOSTICO").is_some(){println!("S710 efeito confirmado {}: {e}, brotos={}, visitas={}",passo+1,m.brotos_em_curso.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());}
+            // S726: ponto de controle da sondagem, sem publicar nem persistir.
+            if std::env::var_os("V21_S726_PREFIXO").is_some()&&passo+1==26{
+                let prefixo=m.checkpoint_sessao_codec(&tr,id,max,max_n,12).unwrap();
+                std::fs::write(dir.join("s726-prefixo26.bin"),&prefixo).unwrap();
+                std::fs::write(dir.join("s726-prefixo26.trace"),format!("{trace:?}")).unwrap();
+                println!("S726 prefixo de 26 efeitos preparado, sem gravação externa");
+            }
             if passo%16==15{println!("S679 efeito {}: {e}, {} formações, {} janelas, {} visitas",passo+1,m.brotos_em_curso.quantidade(),m.janelas_vencidas_sem_resposta.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());}
         }
         assert_eq!(m.uints.quantidade(),0);
