@@ -23,7 +23,7 @@ def verificar_pai(q,target_id):
              WHERE m.rodada=%s AND m.trecho=%s""",(rid,seq-1))
         if q.fetchone()!=(prev,v,c,s,True):raise ValueError("pai imediato não auditado ou divergente")
 
-def save(meta,target,base_meta,cap=512<<20,base_cache=None):
+def save(meta,target,base_meta,cap=512<<20,base_cache=None,expected_sha=None):
     rid,seq,v,c,s,prev=p.identity(meta)
     alvo_id=p.identity(meta);base_id=p.identity(base_meta)
     verificar_vinculo_alvo(alvo_id,base_id)
@@ -43,6 +43,7 @@ def save(meta,target,base_meta,cap=512<<20,base_cache=None):
         header,bsha,bn,_,_,_,_=d.parse(blob)
         baseid=p.identity(base_meta);br,bs,bv,bc,best,bprev=baseid
         sha=hashlib.sha256(blob).digest();size=len(blob);n=(size+p.CHUNK-1)//p.CHUNK
+        if expected_sha is not None and sha!=expected_sha:raise ValueError("delta diverge da prova anterior; nenhum byte persistido")
         with p.conn() as cx,cx.cursor() as q:
             q.execute("SELECT pg_advisory_xact_lock(hashtext('emergence_checkpoint_storage'))")
             verificar_pai(q,alvo_id)
