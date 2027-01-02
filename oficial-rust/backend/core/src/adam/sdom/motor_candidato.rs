@@ -12429,6 +12429,75 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s769_tateamento_primeira_virada(){
+        let Ok(modo)=std::env::var("V21_S769_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:13,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S769 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"sondar");
+        let bytes=std::fs::read(dir.join("nova765.bin")).unwrap();
+        let(tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        std::fs::write(dir.join("antigo769.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        use super::super::{upro_avanco_tempo::DirecaoLocal,uint_material_candidato::MigracaoSuaveUint,uint_volume_regional::{varredura_primeiro_passo_broto,varredura_mista_estavel_primeira}};
+        let malha=m.ustrs.malha_regional().unwrap();let reg=&m.regional.as_ref().unwrap().1;let g=m.gate_ril.as_ref().unwrap();
+        let b=m.brotos_em_curso.get(2).unwrap();
+        let (_,demanda)=m.demandas_brotos_ativos.get(&2).unwrap();
+        let (lado,campo)=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).find(|(_,c)|c.localizar(b.mae_centro()).ok()==Some(Some(demanda.celula))).unwrap();
+        let mut outras=m.brotos_em_curso.iter().filter(|(j,_,_)|*j!=2).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>().unwrap();
+        outras.extend(m.brotos_desprendidos.iter().map(|(_,r)|r.envolvente_migracao_candidata_total()).collect::<Option<Vec<_>>>().unwrap());
+        let q=b.centro();let mae=b.mae_centro();let r=b.raio_semente();let fim=b.fim_formacao().unwrap();
+        let dir=DirecaoLocal::nova([(q.x-mae.x).signum()as i8,(q.y-mae.y).signum()as i8,(q.z-mae.z).signum()as i8]).unwrap();
+        let p=dir.ponto(q,1).unwrap();let o=m.onda_intervalar.as_ref().unwrap();let t=*m.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
+        assert!(varredura_primeiro_passo_broto(malha,reg,b,p,&outras,li,300000).unwrap().is_some_and(|(v,_)|v));
+        let mut contagem=[0usize;4];let v=dir.componentes();
+        for x in -1i8..=1{for y in -1i8..=1{for z in -1i8..=1{
+            let d=[x,y,z];if d==[0;3]{continue;}
+            let outra=DirecaoLocal::nova(d).unwrap();let dot=(0..3).map(|i|i32::from(v[i])*i32::from(d[i])).sum::<i32>();
+            let n=outra.norma2();let ang=(dot,dir.norma2(),n);
+            let Some((l,h))=campo.intervalo_radial_regras(demanda.celula,p,d,20_000_000).unwrap()else{
+                contagem[0]+=1;println!("S769 direção {d:?} angular {ang:?}, sem intervalo RIL até 20µm de passos");continue;
+            };
+            let res=super::super::uint_posicao_local::sondar_radial_apos_virada(malha,reg,b,&outras,lado,campo,demanda.celula,li.minimo,p,outra,l,h,10000,300000).unwrap();
+            match res.0{
+                Some((destino,p2,true))=>{
+                    let mig=MigracaoSuaveUint::nova_virada(fim,q,dir,1,outra,p2).unwrap();
+                    let cx=mig.caixa_percurso_ate(mig.total_passos(),u128::from(r)).unwrap();
+                    let livre=outras.iter().all(|&x|cx.distancia_minima_pm(x)>0)&&varredura_mista_estavel_primeira(malha,reg,[p,p,destino.centro,destino.centro],r,li,4096,300000).unwrap().is_some_and(|(v,_)|v);
+                    contagem[if livre{1}else{3}]+=1;
+                    println!("S769 direção {d:?} angular {ang:?}, candidato {destino:?} passos={p2}, trajeto livre={livre}, intervalo {l}..{h}");
+                }
+                _ if res.1>h=>{contagem[2]+=1;println!("S769 direção {d:?} angular {ang:?}, intervalo {l}..{h} excluído: {res:?}");}
+                _=>{contagem[3]+=1;println!("S769 direção {d:?} angular {ang:?}, INDETERMINADA intervalo {l}..{h}: {res:?}");}
+            }
+        }}}
+        assert_eq!(contagem.iter().sum::<usize>(),26);
+        println!("S769 inventário {contagem:?} [sem intervalo, candidatas livres, excluídas, indeterminadas]; nenhum rumo eleito; horizonte máximo da sonda 20M passos");
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s768_terceira_saida_contrafactual(){
         let Ok(modo)=std::env::var("V21_S768_MODO") else {return;};
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
