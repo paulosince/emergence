@@ -7,9 +7,26 @@ import argparse,hashlib,json,pathlib,tempfile
 import persistencia_codec as p
 import delta_envelope_candidato as d
 
+def verificar_vinculo_alvo(target_id,base_id):
+    rid,seq,v,c,s,prev=target_id
+    br,bs,bv,bc,best,bprev=base_id
+    if seq==0:
+        if prev is not None or (rid,seq)==(br,bs):raise ValueError("identidade delta derivada inválida")
+    elif (rid,v,c,s)!=(br,bv,bc,best) or not bs<seq or prev is None:
+        raise ValueError("âncora da mesma cadeia anterior obrigatória")
+
+def verificar_pai(q,target_id):
+    rid,seq,v,c,s,prev=target_id
+    if seq:
+        q.execute("""SELECT m.sha256,m.versao,m.configuracao,m.estimulo,a.aprovada
+             FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256)
+             WHERE m.rodada=%s AND m.trecho=%s""",(rid,seq-1))
+        if q.fetchone()!=(prev,v,c,s,True):raise ValueError("pai imediato não auditado ou divergente")
+
 def save(meta,target,base_meta,cap=512<<20,base_cache=None):
     rid,seq,v,c,s,prev=p.identity(meta)
-    if seq!=0 or prev is not None:raise ValueError("S615 apenas nova identidade derivada")
+    alvo_id=p.identity(meta);base_id=p.identity(base_meta)
+    verificar_vinculo_alvo(alvo_id,base_id)
     if not 0<cap<=512<<20:raise ValueError("cap fora do limite")
     with tempfile.TemporaryDirectory() as td:
         td=pathlib.Path(td);base=td/"base";patch=td/"patch";recon=td/"recon"
@@ -28,6 +45,7 @@ def save(meta,target,base_meta,cap=512<<20,base_cache=None):
         sha=hashlib.sha256(blob).digest();size=len(blob);n=(size+p.CHUNK-1)//p.CHUNK
         with p.conn() as cx,cx.cursor() as q:
             q.execute("SELECT pg_advisory_xact_lock(hashtext('emergence_checkpoint_storage'))")
+            verificar_pai(q,alvo_id)
             q.execute("""SELECT m.versao,m.configuracao,m.estimulo,m.anterior,m.raw_sha256,m.bytes_originais,a.aprovada
                          FROM emergence_checkpoint.manifesto m JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256)
                          WHERE m.rodada=%s AND m.trecho=%s""",(br,bs))
@@ -49,9 +67,10 @@ def save(meta,target,base_meta,cap=512<<20,base_cache=None):
 
 def restore(meta,out,base_cache=None):
     rid,seq,v,c,s,prev=p.identity(meta)
-    if seq!=0 or prev is not None:raise ValueError("identidade delta não suportada")
+    alvo_id=p.identity(meta)
     if out.exists():raise FileExistsError("não sobrescrever")
     with p.conn() as cx,cx.cursor() as q:
+        verificar_pai(q,alvo_id)
         q.execute("""SELECT m.versao,m.configuracao,m.estimulo,m.anterior,m.sha256,m.raw_sha256,m.bytes_comprimidos,m.bytes_originais,m.blocos,a.aprovada
                     FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256)
                     WHERE m.rodada=%s AND m.trecho=%s""",(rid,seq))
@@ -72,6 +91,7 @@ def restore(meta,out,base_cache=None):
     with tempfile.TemporaryDirectory(dir=out.parent) as td:
         td=pathlib.Path(td);bmeta=td/"base.json";base=td/"base"
         bmeta.write_text(json.dumps(bm))
+        verificar_vinculo_alvo(alvo_id,p.identity(bmeta))
         if base_cache is None:p.restore(bmeta,base)
         else:
             base=base_cache
