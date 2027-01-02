@@ -8100,7 +8100,8 @@ mod tests{
         assert_eq!(m.brotos_desprendidos.quantidade(),1);assert_eq!(m.brotos_em_curso.quantidade(),23);
         let modo=std::env::var("V21_S735_MODO").unwrap();assert!(modo=="incremental"||modo=="referencia");
         let mut trace=vec![];
-        for passo in 1..=6{
+        let limite=if std::env::var_os("V21_S737_SONDA").is_some(){32}else{6};
+        for passo in 1..=limite{
             let antes=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
             let e=m.proximo_passo_pos_broto(300000,max,n,modo=="incremental");
             let depois=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
@@ -8108,6 +8109,10 @@ mod tests{
             let b=m.brotos_desprendidos.get(0).unwrap();let estado=b.estado_fisico().unwrap();let t=b.tempo_publicado();
             println!("S735 efeito {passo}: {e:?}; matéria {estado:?}, t={t:?}");
             trace.push((format!("{e:?}"),estado,t));
+            if passo==6&&limite>6{
+                std::fs::write(dir.join("s737-prefixo6.bin"),&depois).unwrap();
+                std::fs::write(dir.join("s737-prefixo6.trace"),format!("{trace:?}")).unwrap();
+            }
         }
         assert_eq!(m.brotos_desprendidos.quantidade(),1);assert_eq!(m.brotos_em_curso.quantidade(),23);assert_eq!(m.uints.quantidade(),0);
         std::fs::write(dir.join(format!("s735-{modo}.bin")),m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap()).unwrap();
