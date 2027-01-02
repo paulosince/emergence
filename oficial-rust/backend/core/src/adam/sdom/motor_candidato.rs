@@ -1897,7 +1897,7 @@ impl<'a> MotorCandidato<'a>{
         let xs=super::uint_volume_regional::sondar_retiradas_superficiais_reais(malha,id,&bs,max).ok()?;
         let caixa=crate::espaco::influencia::Caixa::ponto(voxel).expandir(6_000_000).ok()?;
         let mut out=vec![];
-        for (c,eixo,_) in xs{
+        'candidato: for (c,eixo,_) in xs{
             let &(_,face,raiz,doador)=bs.iter().find(|x|x.0==c)?;
             let forma=BrotoRetiradaSuperficial::nova(voxel,4_000_000,c,500_000,raiz,face,doador,eixo)?;
             let b=RegistroBrotamentoMaterial::novo(id,broto,BrotoDependenteCandidato::novo(forma,fim)?);
@@ -1905,7 +1905,10 @@ impl<'a> MotorCandidato<'a>{
             // o relógio do novo broto: todas as camadas e efeitos
             // precedentes de todos os brotos ainda devem ser ordenados.
             for (_,r,_) in self.brotos_em_curso.iter(){
-                if r.envolvente()?.distancia_minima_pm(caixa)==0{return None;}
+                if r.envolvente()?.distancia_minima_pm(caixa)==0{
+                    if r.mae_id()!=b.mae_id(){return None;}
+                    if r.mutacoes_independentes_mesma_mae(&b)!=Some(true){continue 'candidato;}
+                }
             }
             let x=b.consultar(onda.relogios_para_prova(),fim,raiz,malha.material_local(raiz).ok()?).ok()?;
             if !matches!(x,ConsultaBrotamentoMaterial::Definida{broto:None,..}){continue;}
@@ -1961,7 +1964,7 @@ impl<'a> MotorCandidato<'a>{
         if !reg.material_estavel_em_caixa(nova,o.limites(fim).ok()?.minimo,li.maximo).ok()?{return None;}
         let mut caixas=vec![nova];let mut prefixos=vec![];
         for (id,r,atual) in self.brotos_em_curso.iter(){
-            let c=r.envolvente()?;if c.distancia_minima_pm(nova)==0{return None;}
+            let c=r.envolvente()?;if c.distancia_minima_pm(nova)==0&&r.mutacoes_independentes_mesma_mae(&b)!=Some(true){return None;}
             if !reg.material_estavel_em_caixa(c,o.limites(r.camada(atual)?).ok()?.minimo,li.maximo).ok()?{return None;}
             let mut lo=atual;let mut hi=r.quantidade_camadas().checked_sub(1)?;
             while lo<hi{let mid=lo+(hi-lo+1)/2;
@@ -10014,6 +10017,28 @@ mod tests{
             assert_eq!(m.uints.quantidade(),0);
             std::fs::write(dir.join("retomado692.bin"),&cont).unwrap();
             println!("S692 retomada real; próximo efeito={ev:?}, {} visitas, {} brotos",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade());
+            if std::env::var_os("V21_S699_CADASTRO_MESMA_MAE").is_some(){
+                use super::super::ustr_volume_uint::ConsultaBrotamentoMaterial;
+                let ant=m.demandas_brotos_ativos.get(&12).unwrap().clone();
+                let raiz_ant=m.brotos_em_curso.get(12).unwrap().raiz();
+                let id=m.brotos_em_curso.iter().map(|(i,_,_)|i).max().unwrap()+1;
+                assert_eq!(efeito!(m),Some(2));
+                assert_eq!(m.demandas_brotos_ativos.get(&12),Some(&ant));
+                assert_eq!(m.brotos_em_curso.quantidade(),15,"S699 segunda formação ainda não pode ser publicada");
+                let novo_b=m.brotos_em_curso.get(id).unwrap();
+                assert_eq!(novo_b.mae_id(),52167);
+                assert_eq!(m.brotos_em_curso.get(12).unwrap().mutacoes_independentes_mesma_mae(novo_b),Some(true));
+                let t=novo_b.primeira().unwrap();let raiz=novo_b.raiz();
+                assert!(matches!(m.consultar_primeira_camada_broto(raiz,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(x),..})if x==id));
+                assert!(matches!(m.consultar_primeira_camada_broto(raiz_ant,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(12),..})));
+                assert_eq!(m.uints.quantidade(),0);assert!(m.demandas_nascimento_pendentes.is_empty());assert!(m.inventario_brotos_coerente());
+                let estado=m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap();
+                let (rt,rest)=restaurar!(&estado,novo);
+                assert!(rest.checkpoint_sessao_codec(&rt,novo,max,n,codec).unwrap()==estado);
+                assert!(matches!(rest.consultar_primeira_camada_broto(raiz,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(x),..})if x==id));
+                assert!(matches!(rest.consultar_primeira_camada_broto(raiz_ant,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(12),..})));
+                println!("S699 PASS: broto {id} B→A efetivo e broto12 A→B preservados na mãe52167; 15 brotos; proprietários das raízes corretos, retorno byte a byte; ainda sem Uint");
+            }
             if std::env::var_os("V21_S696_DIRECOES").is_some(){
                 // A âncora histórica só é admissível se nenhuma
                 // demanda anterior já colapsou direções inversas.

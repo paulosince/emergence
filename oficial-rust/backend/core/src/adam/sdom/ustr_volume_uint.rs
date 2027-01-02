@@ -1738,6 +1738,14 @@ impl RegistroBrotamentoMaterial{
     pub(super) fn mae_id(&self)->u64{self.mae}
     pub(super) fn envolvente(&self)->Option<crate::espaco::influencia::Caixa>{crate::espaco::influencia::Caixa::ponto(self.mae_centro()).expandir(6_000_000).ok()}
     pub(super) fn caixas_mutacao_e_apoio(&self)->Option<[crate::espaco::influencia::Caixa;3]>{self.geometria.forma.caixas_mutacao_e_apoio()}
+    /// S699: somente mesma mãe, com domínios mutáveis e apoios
+    /// disjuntos e nem sequer faces vizinhas. A envolvente global
+    /// permanece para TODAS as guardas temporais de interação.
+    pub(super) fn mutacoes_independentes_mesma_mae(&self,b:&Self)->Option<bool>{
+        if self.mae_id()!=b.mae_id()||self.mae_centro()!=b.mae_centro(){return Some(false);}
+        let a=self.caixas_mutacao_e_apoio()?;let z=b.caixas_mutacao_e_apoio()?;
+        Some(a.iter().all(|&x|z.iter().all(|&y|x.distancia_minima_pm(y)>1)))
+    }
     pub(super) fn mae_centro(&self)->Voxel{self.geometria.forma.mae}
     pub(super) fn quantidade_camadas(&self)->u128{self.geometria.camadas}
     pub(super) fn camada(&self,k:u128)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{let n=self.geometria.camadas;if k>=n{return None;}let a=super::parametros::UINT_FORMACAO_BROTO.femtossegundos().checked_mul(k+1)?;let dt=a/n+u128::from(a%n!=0);self.geometria.inicio.somar(crate::Duracao::de_femtossegundos(dt)).ok()}
@@ -1993,7 +2001,9 @@ impl BrotosEmCurso{
         if self.cotas.is_some(){return Err((ErroCadastroBroto::Causalidade,b));}
         let id=b.identidade_broto();if self.estados.contains_key(&id){return Err((ErroCadastroBroto::Identidade,b));}
         let Some(c)=b.envolvente()else{return Err((ErroCadastroBroto::Capacidade,b));};
-        for (_,r,_) in self.iter(){if !r.envolvente().is_some_and(|x|Self::separadas(c,x)){return Err((ErroCadastroBroto::RefinarVolume,b));}}
+        for (_,r,_) in self.iter(){
+            if !r.envolvente().is_some_and(|x|Self::separadas(c,x))&&r.mutacoes_independentes_mesma_mae(&b)!=Some(true){return Err((ErroCadastroBroto::RefinarVolume,b));}
+        }
         self.estados.insert(id,(b,0));Ok(())
     }
     /// Transação de cadastro com prefixos completos anteriores
@@ -2112,16 +2122,37 @@ impl BrotosEmCurso{
     pub(super) fn consultar<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,estatico:super::ustr_material_rede::ConsultaMaterial)->Option<ConsultaBrotamentoMaterial>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-        let mut hit=None;for (_,b,k) in self.iter(){let c=b.envolvente()?;let x=c.min();let y=c.max();
-            if (x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z){if hit.is_some(){return Some(ConsultaBrotamentoMaterial::Conflito);}hit=Some((b,k));}
-        }
-        if let Some((b,k))=hit{
+        let dentro=|c:crate::espaco::influencia::Caixa|{let x=c.min();let y=c.max();(x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z)};
+        let mut hits=Vec::new();
+        for (_,b,k) in self.iter(){if dentro(b.envolvente()?){hits.push((b,k));}}
+        if hits.is_empty(){return Some(ConsultaBrotamentoMaterial::Definida{ustrs:estatico,broto:None});}
+        for &(b,k) in &hits{
             let limite=b.camada(k)?;
             #[cfg(feature="certificacao-numerica")]
             let limite=self.cotas.as_ref().map_or(limite,|c|c.corte);
             if !matches!(a.ordem(t,limite).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
-            b.consultar(a,t,p,estatico).ok()
-        }else{Some(ConsultaBrotamentoMaterial::Definida{ustrs:estatico,broto:None})}
+        }
+        if hits.len()==1{return hits[0].0.consultar(a,t,p,estatico).ok();}
+        // As envolventes só podem se sobrepor por uma mesma mãe
+        // com prova de mutações independentes. Nenhuma ordem de ID
+        // escolhe propriedade; cada ponto pertence a no máximo um
+        // domínio que altera a matéria nominal. Sem resolver a fase
+        // posterior, nem uma consulta à mãe compartilhada é liberada.
+        for i in 0..hits.len(){for j in i+1..hits.len(){
+            if hits[i].0.mutacoes_independentes_mesma_mae(hits[j].0)!=Some(true){return Some(ConsultaBrotamentoMaterial::Conflito);}
+        }}
+        for &(b,_) in &hits{
+            let (_,h)=a.diferenca_limites(b.geometria.inicio,t).ok()?;
+            if h>super::parametros::UINT_FORMACAO_BROTO.femtossegundos()as i128{return Some(ConsultaBrotamentoMaterial::FasePosteriorPendente);}
+        }
+        let mut mutador=None;
+        for &(b,_) in &hits{
+            let cx=b.caixas_mutacao_e_apoio()?;
+            if dentro(cx[0])||dentro(cx[1]){
+                if mutador.replace(b).is_some(){return Some(ConsultaBrotamentoMaterial::Conflito);}
+            }
+        }
+        if let Some(b)=mutador{b.consultar(a,t,p,estatico).ok()}else{Some(ConsultaBrotamentoMaterial::Definida{ustrs:estatico,broto:None})}
     }
     pub(super) fn checkpoint(&self,max:usize)->Option<Vec<u8>>{
         let mut b=b"V21BRM01".to_vec();
