@@ -4088,7 +4088,7 @@ impl<'a> MotorCandidato<'a>{
                        !varredura_mista_estavel_primeira(malha,reg,[p,p,destino.centro,destino.centro],r,li,4096,max).ok()?.is_some_and(|(v,_)|v){return None;}
                     let t1=mig.tempo_passo(1)?;
                     println!("S764 CONTRAFACTUAL rota {rota}, limite condicional {t1:?}, destino {destino:?}; sem eleição");
-                    ret.push((id,t1,false));continue;
+                    ret.push((id,t1,std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()));continue;
                 }
                 if std::env::var_os("V21_S733_COTA_GLOBAL").is_none(){return None;}
                 // S421: centro maduro precisa estar a mais de
@@ -4150,7 +4150,7 @@ impl<'a> MotorCandidato<'a>{
             if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
             ret.push((id,mig.tempo_passo(1)?,true));
         }
-        (!ret.is_empty()).then_some(ret)
+        (!ret.is_empty()||std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()).then_some(ret)
     }
 
     #[cfg(feature="certificacao-numerica")]
@@ -4178,7 +4178,8 @@ impl<'a> MotorCandidato<'a>{
         use crate::adam::{pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante},transducao::transdutor_candidato::UtrdAuditiva};
         use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,
             uint_volume_regional::varredura_primeiro_passo_broto};
-        let pos_concorrente=std::env::var_os("V21_S743_SEGUNDA_SAIDA").is_some()&&self.brotos_desprendidos.quantidade()==1;
+        let terceira_condicional=std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()&&std::env::var_os("V21_S764_ROTA").is_some()&&id==2&&self.brotos_desprendidos.quantidade()==2;
+        let pos_concorrente=(std::env::var_os("V21_S743_SEGUNDA_SAIDA").is_some()&&self.brotos_desprendidos.quantidade()==1)||terceira_condicional;
         if (self.brotos_desprendidos.quantidade()!=0&&!pos_concorrente)||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
@@ -4201,9 +4202,22 @@ impl<'a> MotorCandidato<'a>{
         let origem=o.limites(fim).ok()?;
         let radial=super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,demanda.celula,origem.minimo,20_000_000,1_000_000,max).ok()?;
         if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 saída id={id}, sonda radial={radial:?}");}
-        let Some((destino,passos,true))=radial.0 else{return None;};
-        let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
-        if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
+        let (mig,destino)=if let Some((destino,passos,true))=radial.0{
+            let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
+            if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
+            (mig,destino.centro)
+        }else if terceira_condicional{
+            // A trajetória desta bancada é um insumo explícito de
+            // comparação. Seu comprimento e destino são revalidados
+            // por sondar_movimentos_concluidos abaixo ANTES do efeito.
+            // Sem a flag de ensaio, nenhum caminho é eleito aqui.
+            let (d,p2)=match std::env::var("V21_S764_ROTA").ok()?.as_str(){
+                "menos"=>([-1,0,-1],10737378),"mais"=>([-1,0,1],11054739),_=>return None
+            };
+            let mig=MigracaoSuaveUint::nova_virada(fim,q,dir,1,DirecaoLocal::nova(d).ok()?,p2)?;
+            let destino=mig.destino_candidato()?;
+            (mig,destino)
+        }else{return None;};
         let t=mig.tempo_passo(1)?;let li=o.limites(t).ok()?;
         if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 primeira fronteira proposta={t:?}, limites={li:?}, horizonte={:?}",plano.horizonte);}
         if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
@@ -4293,7 +4307,7 @@ impl<'a> MotorCandidato<'a>{
         self.brotos_desprendidos.desprender_com_prefixos_concluidos(&mut self.brotos_em_curso,id,mig,
             o.relogios_para_prova(),t,max,max_checkpoint,max_n,&externas,&concluidos,|x|x==ps.as_slice(),|a,z,r|a==q&&z==d&&r==raio)?;
         self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![t];
-        println!("S650 primeiro deslocamento efetivo id={id}, tempo={t:?}, destino radial candidato={:?}; ainda não é Uint madura",destino.centro);
+        println!("S650 primeiro deslocamento efetivo id={id}, tempo={t:?}, destino candidato={:?}; ainda não é Uint madura",destino);
         Some(t)
     }
 
@@ -4964,7 +4978,7 @@ impl<'a> MotorCandidato<'a>{
     fn publicar_lotes_pos_estaticos_duplos(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,max_checkpoint:usize,max_n:u64)->Option<Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>>{
         use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante};
         use super::uint_volume_regional::{varredura_frente_pos_broto,volume_upros_misto_raio,VolumeUpro};
-        if self.brotos_desprendidos.quantidade()!=2||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+        if (self.brotos_desprendidos.quantidade()!=2&&!(std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()&&self.brotos_desprendidos.quantidade()>=3))||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
             !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
@@ -5011,7 +5025,7 @@ impl<'a> MotorCandidato<'a>{
         }
         let fs=self.brotos_desprendidos.iter().map(|(id,r)|Some((id,r.propor_lote_estatico_ate(o.relogios_para_prova(),t)?))).collect::<Option<Vec<_>>>()?;
         let caixas=fs.iter().map(|&(id,f)|Some((id,self.brotos_desprendidos.get(id)?.envolvente_varrida(f)?))).collect::<Option<Vec<_>>>()?;
-        if caixas[0].1.distancia_minima_pm(caixas[1].1)<=1{return None;}
+        for (i,(_,a)) in caixas.iter().enumerate(){if caixas.iter().skip(i+1).any(|(_,b)|a.distancia_minima_pm(*b)<=1){return None;}}
         for &(id,f) in &fs{
             let r=self.brotos_desprendidos.get(id)?;
             if let Some(sonda)=r.sonda_expansao_pausada(){let voxel=r.testemunha_materna(sonda,max)?;println!("S745 pausa {id} preservada: {voxel:?}");}
@@ -5024,7 +5038,7 @@ impl<'a> MotorCandidato<'a>{
             let cx=crate::espaco::influencia::Caixa::ponto(f.centro).expandir(u128::from(raio)).ok()?;
             if !reg.material_estavel_em_caixa(cx,ini,li.maximo).ok()?||volume_upros_misto_raio(reg,f.centro,ini,i64::try_from(raio).ok()?,max).ok()?!=VolumeUpro::LivreQuantoUpros{return None;}
         }
-        self.brotos_desprendidos.confirmar_lotes_estaticos_duplos(&mut self.brotos_em_curso,o.relogios_para_prova(),&externas,&concluidos,t,&fs,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,f|fs.contains(&(id,f)))?;
+        self.brotos_desprendidos.confirmar_lotes_estaticos_multiplos(&mut self.brotos_em_curso,o.relogios_para_prova(),&externas,&concluidos,t,&fs,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,f|fs.contains(&(id,f)))?;
         self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![t];
         println!("S745 bloco duplo efetivo: {fs:?}; {total} visitas, {validos} terminais e {} prefixos preservados, sem contato",ps.len());
         Some(fs)
@@ -12411,6 +12425,94 @@ mod tests{
         std::fs::write(dir.join("s751-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
         std::fs::write(dir.join("s751.trace"),format!("{trace:?}")).unwrap();
         println!("S751 {} efeitos reais; nenhuma saída escolhida",trace.len());
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s768_terceira_saida_contrafactual(){
+        let Ok(modo)=std::env::var("V21_S768_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:13,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S768 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("s767-depois.bin")).unwrap();
+        let(tr,mut m)=restaurar!(&bytes,antigo);
+        assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==bytes);
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);
+        assert_eq!(m.brotos_em_curso.quantidade(),22);
+        assert_eq!(m.uints.quantidade(),0);
+        let o=m.onda_intervalar.as_ref().unwrap();let c=m.sondar_movimentos_concluidos(300000).unwrap();
+        assert_eq!(c.len(),1);assert_eq!(c[0].0,2);assert!(c[0].2);
+        let esperado=c[0].1;
+        let testemunhos=m.brotos_desprendidos.iter().map(|(j,r)|(j,r.checkpoint())).collect::<Vec<_>>();
+        let resultado=m.publicar_primeiro_desprendimento(2,300000,max,n);
+        println!("S768 saída CONTRAFACTUAL {resultado:?}, relógio candidato {esperado:?}");
+        if let Some(t)=resultado{
+            assert_eq!(t,esperado);assert_eq!(m.brotos_desprendidos.quantidade(),3);assert_eq!(m.brotos_em_curso.quantidade(),21);
+            for (j,raw) in testemunhos{assert_eq!(m.brotos_desprendidos.get(j).unwrap().checkpoint(),raw);}
+            let b=m.brotos_desprendidos.get(2).unwrap();assert_eq!(b.estado_fisico().unwrap().1,500000);
+            assert_eq!(b.estado_fisico().unwrap().2,0);
+            assert!(m.cotas_movimento_concluidos().unwrap().is_empty());
+            let saiu=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            std::fs::write(dir.join("s768-saida.bin"),&saiu).unwrap();
+            let mut trace=Vec::<String>::new();
+            for _ in 0..6{
+                let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let e=m.proximo_passo_pos_broto(300000,max,n,std::env::var_os("V21_S768_REFERENCIA").is_none());
+                let depois=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                if e.is_none(){assert!(antes==depois,"S768 recusa alterou estado");break;}
+                println!("S768 efeito {e:?}");trace.push(format!("{e:?}"));
+                let o=m.onda_intervalar.as_ref().unwrap();
+                let t=*m.ultimo_lote_intervalar.first().unwrap();
+                let li=o.limites(t).unwrap();let reg=&m.regional.as_ref().unwrap().1;
+                let mut pendente=false;
+                for (j,r) in m.brotos_desprendidos.iter(){
+                    let(c,raio,_)=r.estado_fisico().unwrap();let margem=raio.checked_add(1).unwrap();
+                    let cx=crate::espaco::influencia::Caixa::ponto(c).expandir(u128::from(margem)).unwrap();
+                    let livre=reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).unwrap_or(false)&&
+                        super::super::uint_volume_regional::volume_upros_misto_raio(reg,c,li.minimo,i64::try_from(margem).unwrap(),300000).ok()==Some(super::super::uint_volume_regional::VolumeUpro::LivreQuantoUpros);
+                    println!("S768 margem id={j} livre={livre}");if !livre{pendente=true;}
+                }
+                if pendente{break;}
+                let ps=m.brotos_desprendidos.iter().filter(|(_,r)|r.sonda_expansao_pausada().is_some()).map(|(j,_)|j).collect::<Vec<_>>();
+                for j in ps{
+                    let r=m.brotos_desprendidos.get(j).unwrap();let f=r.sonda_expansao_pausada().unwrap();
+                    if let Some(v)=r.testemunha_materna(f,300000){println!("S768 pausa id={j} voxel={v:?}");continue;}
+                    let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                    let sucesso=m.retomar_expansao_pos_broto(j,300000).is_some();
+                    if !sucesso{assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes);pendente=true;}
+                    println!("S768 reavaliação id={j} retomou={sucesso}");trace.push(format!("retomada {j} {sucesso}"));
+                }
+                if pendente{break;}
+            }
+            let fim=m.brotos_desprendidos.iter().map(|(j,r)|(j,r.estado_fisico().unwrap(),r.tempo_publicado(),r.sonda_expansao_pausada())).collect::<Vec<_>>();
+            println!("S768 final CONTRAFACTUAL {fim:?}");
+            std::fs::write(dir.join("s768.trace"),format!("{trace:?}; {fim:?}")).unwrap();
+        }else{
+            assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==bytes,"S768 recusa de saída alterou estado");
+            println!("S768 guarda íntegra; nenhuma saída publicada");
+        }
+        assert_eq!(m.uints.quantidade(),0);
+        std::fs::write(dir.join("s768-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
     }
 
     #[cfg(feature="certificacao-numerica")]

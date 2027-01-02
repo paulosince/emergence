@@ -3058,9 +3058,17 @@ impl BrotosDesprendidos{
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
         concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],t:crate::adam::pcrt::intervalo_causal::TempoDependente,
         fs:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool,guarda:impl FnMut(u64,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        if self.quantidade()!=2{return None;}
+        self.confirmar_lotes_estaticos_multiplos(ativos,a,externos,concluidos,t,fs,max_checkpoint,max_n,prova,guarda)
+    }
+    pub(super) fn confirmar_lotes_estaticos_multiplos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        fs:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
         prova:impl FnOnce(&[(u64,u128)])->bool,mut guarda:impl FnMut(u64,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-        if self.quantidade()!=2||fs.len()!=2||fs[0].0==fs[1].0||
+        if self.quantidade()<2||fs.len()!=self.quantidade()||fs.iter().enumerate().any(|(i,(id,_))|fs.iter().skip(i+1).any(|(j,_)|id==j))||
            externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
         let mut caixas=vec![];let mut no_corte=0;
         for &(id,f) in fs{
