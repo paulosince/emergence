@@ -2753,6 +2753,11 @@ impl PosBrotoMaterial{
         let m=&self.recuperacao.broto.geometria.forma;
         intersecao_duas_esferas(m.mae,m.rm as u64,f.centro,f.raio,max)
     }
+    #[cfg(test)]
+    pub(super) fn s809_testemunha_valida(&self,f:FrentePosBroto,p:Voxel)->bool{
+        f.recuperadas>=self.recuperacao.recuperadas&&f.recuperadas<=self.recuperacao.quantidade_camadas()&&
+            esfera_inteira(f.centro,p,f.raio)&&self.recuperacao.materna_na_camada(p,f.recuperadas)==Some(true)
+    }
     pub(super) fn testemunha_materna(&self,f:FrentePosBroto,max:u64)->Option<Voxel>{
         let b=&self.recuperacao.broto;let m=&b.geometria.forma;
         if f.recuperadas<self.recuperacao.recuperadas||f.recuperadas>self.recuperacao.quantidade_camadas(){return None;}

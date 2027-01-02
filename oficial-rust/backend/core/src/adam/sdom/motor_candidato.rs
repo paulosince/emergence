@@ -903,6 +903,21 @@ mod escopo_materia_s773{
             }
         }
         pub(super) fn cotas_s805(&self)->Option<Vec<(u64,TempoDependente)>>{self.motor.cotas_movimento_concluidos_s805(Some(&self.prova))}
+        // S809: somente prova externa omitida de consulta redundante.
+        // A esfera atual com halo de 1pm precisa estar integralmente
+        // contida em corredor já certificado, com agenda e inventário
+        // ainda válidos. Caso contrário, executar a consulta original.
+        pub(super) fn margem_corredor_s809(&self,id:u64,t:TempoDependente)->bool{
+            if std::env::var_os("V21_S809_MARGEM").is_none(){return false;}
+            let Some(c)=self.prova.corredor.as_ref()else{return false;};
+            if !c.inventario(self.motor,t){return false;}
+            let Some(o)=self.motor.onda_intervalar.as_ref()else{return false;};
+            let Ok(li)=o.limites(t)else{return false;};
+            let Some(r)=self.motor.brotos_desprendidos.get(id)else{return false;};
+            let Some((centro,raio,recuperadas))=r.estado_fisico()else{return false;};
+            let f=FrentePosBroto{tempo:t,centro,raio,recuperadas,passos:0};
+            c.cobre(id,r,f,li)
+        }
         pub(super) fn estado(&self)->&MotorCandidato<'a>{self.motor}
         pub(super) fn lote(&mut self,t:TempoDependente,max:u64,mc:usize,n:u64)->Option<Vec<(u64,FrentePosBroto)>>{
             self.atualizar_corredor(t);
@@ -13437,6 +13452,8 @@ mod tests{
             let limite_ciclos=if std::env::var_os("V21_S797_EXTENSAO").is_some(){32768}else{4096};assert!((12..=limite_ciclos).contains(&ciclos));
             let mut perfil=[std::time::Duration::ZERO;5];
             let mut completos=0usize; let mut sufixo=0usize;
+            let mut testemunhas=std::collections::BTreeMap::<u64,(crate::Voxel,u64,crate::Voxel)>::new();
+            let mut reutilizacoes=[0usize;2];
             for ciclo in 0..ciclos{
                 let mut cron=std::time::Instant::now();
                 // A tentativa de agrupamento usa o menor limite
@@ -13494,8 +13511,10 @@ mod tests{
                 let (c,raio,_)=r.estado_fisico().unwrap();
                 let margem=raio.checked_add(1).unwrap();
                 let cx=crate::espaco::influencia::Caixa::ponto(c).expandir(u128::from(margem)).unwrap();
-                let livre=reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).unwrap_or(false)&&
-                    super::super::uint_volume_regional::volume_upros_misto_raio(reg,c,li.minimo,i64::try_from(margem).unwrap(),300000).ok()==Some(super::super::uint_volume_regional::VolumeUpro::LivreQuantoUpros);
+                let livre=if escopo.margem_corredor_s809(j,t){
+                    reutilizacoes[0]+=1;true
+                }else{reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).unwrap_or(false)&&
+                    super::super::uint_volume_regional::volume_upros_misto_raio(reg,c,li.minimo,i64::try_from(margem).unwrap(),300000).ok()==Some(super::super::uint_volume_regional::VolumeUpro::LivreQuantoUpros)};
                 println!("S773 margem de contato id={j} livre={livre}");
                 if !livre{pausa_indeterminada=true;}
             }
@@ -13507,7 +13526,15 @@ mod tests{
                 // Recuperação monotônica preserva testemunha que
                 // ainda existe. Se desapareceu, exigir nova prova
                 // de liberdade no corte; ausência não é liberdade.
-                if let Some(v)=r.testemunha_materna(f,300000){println!("S773 pausa ainda física id={j} voxel={v:?}");continue;}
+                let cache=std::env::var_os("V21_S809_TESTEMUNHA").is_some();
+                let reutilizada=if cache{testemunhas.get(&j).and_then(|&(c,rr,v)|
+                    (c==f.centro&&rr==f.raio&&r.s809_testemunha_valida(f,v)).then_some(v))}else{None};
+                if reutilizada.is_some(){reutilizacoes[1]+=1;}
+                if let Some(v)=reutilizada.or_else(||r.testemunha_materna(f,300000)){
+                    if cache{testemunhas.insert(j,(f.centro,f.raio,v));}
+                    println!("S773 pausa ainda física id={j} voxel={v:?}");continue;
+                }
+                testemunhas.remove(&j);
                 let antes=foto(escopo.estado());
                 let sucesso=escopo.retomar(j,300000).is_some();
                 let depois=foto(escopo.estado());
@@ -13553,6 +13580,7 @@ mod tests{
                 for (id,r) in estado.brotos_desprendidos.iter(){println!("S807 próxima frente id={id}: {:?}, limites {:?}",r.proxima_frente(o.relogios_para_prova()),r.proxima_frente(o.relogios_para_prova()).map(|f|o.limites(f.tempo)));}
                 for (id,r,k) in estado.brotos_em_curso.iter(){println!("S807 ligado id={id}: camada {k}/{} fim {:?} limites {:?}",r.quantidade_camadas()-1,r.fim_formacao(),r.fim_formacao().map(|t|o.limites(t)));}
             }
+            println!("S809 reutilizações margens/testemunhas {reutilizacoes:?}");
             println!("S797 perfil proposta/lote/frente/margens/retomas: {:?} s",perfil.map(|x|x.as_secs_f64()));
             println!("S793 ciclos realmente concluídos {completos}/{ciclos}; descritores {}; sufixo {sufixo}",novos.len());
             if std::env::var_os("V21_S793_ESTRITO").is_some(){assert_eq!(completos,ciclos,"S793 parada física antes do teto");}
