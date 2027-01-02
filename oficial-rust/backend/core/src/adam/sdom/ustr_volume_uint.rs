@@ -2130,7 +2130,20 @@ impl BrotosEmCurso{
             let limite=b.camada(k)?;
             #[cfg(feature="certificacao-numerica")]
             let limite=self.cotas.as_ref().map_or(limite,|c|c.corte);
-            if !matches!(a.ordem(t,limite).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+            if !matches!(a.ordem(t,limite).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){
+                // S700: uma consulta na primeira camada da
+                // segunda filha pode ficar ESTRITAMENTE entre
+                // as camadas publicadas e próximas da primeira.
+                // Exigir próximo quantum posterior, não publicar
+                // camada ausente nem ultrapassar cota explícita.
+                #[cfg(feature="certificacao-numerica")]
+                let sem_cotas=self.cotas.is_none();
+                #[cfg(not(feature="certificacao-numerica"))]
+                let sem_cotas=true;
+                let ok=hits.len()>1&&sem_cotas&&k.checked_add(1).and_then(|j|b.camada(j))
+                    .is_some_and(|prox|a.ordem(t,prox).ok()==Some(OrdemProvada::Antes));
+                if !ok{return None;}
+            }
         }
         if hits.len()==1{return hits[0].0.consultar(a,t,p,estatico).ok();}
         // As envolventes só podem se sobrepor por uma mesma mãe

@@ -10029,8 +10029,8 @@ mod tests{
                 assert_eq!(novo_b.mae_id(),52167);
                 assert_eq!(m.brotos_em_curso.get(12).unwrap().mutacoes_independentes_mesma_mae(novo_b),Some(true));
                 let t=novo_b.primeira().unwrap();let raiz=novo_b.raiz();
-                assert!(matches!(m.consultar_primeira_camada_broto(raiz,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(x),..})if x==id));
-                assert!(matches!(m.consultar_primeira_camada_broto(raiz_ant,t),Some(ConsultaBrotamentoMaterial::Definida{broto:Some(12),..})));
+                let consulta_nova=m.consultar_primeira_camada_broto(raiz,t);println!("S700 consulta nova: {consulta_nova:?}");assert!(matches!(consulta_nova,Some(ConsultaBrotamentoMaterial::Definida{broto:Some(x),..})if x==id));
+                let consulta_antiga=m.consultar_primeira_camada_broto(raiz_ant,t);println!("S700 consulta anterior: {consulta_antiga:?}");assert!(matches!(consulta_antiga,Some(ConsultaBrotamentoMaterial::Definida{broto:Some(12),..})));
                 assert_eq!(m.uints.quantidade(),0);assert!(m.demandas_nascimento_pendentes.is_empty());assert!(m.inventario_brotos_coerente());
                 let estado=m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap();
                 let (rt,rest)=restaurar!(&estado,novo);
