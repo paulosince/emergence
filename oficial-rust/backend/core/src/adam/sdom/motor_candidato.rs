@@ -4262,10 +4262,15 @@ impl<'a> MotorCandidato<'a>{
     /// um receptor. A consulta de trace histórico continua distinta.
     #[cfg(feature="certificacao-numerica")]
     fn consultar_corpos_constitutivos_no_corte(&self,p:crate::Voxel,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<super::ustr_volume_uint::ConsultaBrotamentoMaterial>{
+        self.consultar_corpos_constitutivos_no_corte_com_concluidos(p,t,&[])
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn consultar_corpos_constitutivos_no_corte_com_concluidos(&self,p:crate::Voxel,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])->Option<super::ustr_volume_uint::ConsultaBrotamentoMaterial>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let o=self.onda_intervalar.as_ref()?;
         if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
-        self.brotos_desprendidos.consultar_no_corte(&self.brotos_em_curso,o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?)
+        self.brotos_desprendidos.consultar_no_corte_com_concluidos(&self.brotos_em_curso,o.relogios_para_prova(),t,p,self.ustrs.malha_regional()?.material_local(p).ok()?,concluidos)
     }
     /// S658: contato de uma Upro na superfície REAL da semente
     /// desprendida, não espera o diâmetro maduro, não exige uma
@@ -4273,13 +4278,18 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn certificar_contato_semente(&self,broto:u64,upro:u64,face:crate::adam::pcrt::dispersao::FaceMaterial,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<ContatoSementeCandidato>{
+        self.certificar_contato_semente_com_concluidos(broto,upro,face,t,&[])
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn certificar_contato_semente_com_concluidos(&self,broto:u64,upro:u64,face:crate::adam::pcrt::dispersao::FaceMaterial,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])->Option<ContatoSementeCandidato>{
         use super::{crescimento_regional_candidato::ResultadoFacePonta,ustr_volume_uint::ConsultaBrotamentoMaterial};
         self.brotos_desprendidos.get(broto)?;
         let o=self.onda_intervalar.as_ref()?;let li=o.limites(t).ok()?;
         let reg=&self.regional.as_ref()?.1;
         let ResultadoFacePonta::Certificada(ponta)=reg.certificar_face_ponta_contato(upro,li,face).ok()?else{return None;};
-        let a=self.consultar_corpos_constitutivos_no_corte(face.corpo,t)?;
-        let b=self.consultar_corpos_constitutivos_no_corte(face.exterior,t)?;
+        let a=self.consultar_corpos_constitutivos_no_corte_com_concluidos(face.corpo,t,concluidos)?;
+        let b=self.consultar_corpos_constitutivos_no_corte_com_concluidos(face.exterior,t,concluidos)?;
         let ConsultaBrotamentoMaterial::Definida{ustrs:ma,broto:None}=a else{return None;};
         let ConsultaBrotamentoMaterial::Definida{ustrs:mb,broto:Some(id)}=b else{return None;};
         if id!=broto||!ma.certos.is_empty()||!ma.indeterminados.is_empty()||!mb.certos.is_empty()||!mb.indeterminados.is_empty(){return None;}
@@ -4292,6 +4302,12 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn buscar_contato_semente(&self,broto:u64,upro:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64)
       ->Option<Result<ContatoSementeCandidato,()>>{
+        self.buscar_contato_semente_com_concluidos(broto,upro,t,max,&[])
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn buscar_contato_semente_com_concluidos(&self,broto:u64,upro:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])
+      ->Option<Result<ContatoSementeCandidato,()>>{
         use crate::adam::pcrt::{intervalo_causal::OrdemProvada,disco_terminal::Exposicao};
         use super::ustr_volume_uint::ConsultaBrotamentoMaterial;
         let o=self.onda_intervalar.as_ref()?;
@@ -4301,8 +4317,8 @@ impl<'a> MotorCandidato<'a>{
         let li=o.limites(t).ok()?;
         let reg=&self.regional.as_ref()?.1;
         let b=reg.buscar_contato_ponta(upro,li,c,r,max,|f|{
-            let a=self.consultar_corpos_constitutivos_no_corte(f.corpo,t);
-            let b=self.consultar_corpos_constitutivos_no_corte(f.exterior,t);
+            let a=self.consultar_corpos_constitutivos_no_corte_com_concluidos(f.corpo,t,concluidos);
+            let b=self.consultar_corpos_constitutivos_no_corte_com_concluidos(f.exterior,t,concluidos);
             match(a,b){
                 (Some(ConsultaBrotamentoMaterial::Definida{ustrs:ma,broto:ba}),Some(ConsultaBrotamentoMaterial::Definida{ustrs:mb,broto:bb}))=>{
                     if !ma.indeterminados.is_empty()||!mb.indeterminados.is_empty(){Exposicao::Indeterminada}
@@ -4312,7 +4328,7 @@ impl<'a> MotorCandidato<'a>{
                 _=>Exposicao::Indeterminada,
             }
         }).ok()??;
-        if let Some(f)=b.melhor{return self.certificar_contato_semente(broto,upro,f.face,t).map(Ok);}
+        if let Some(f)=b.melhor{return self.certificar_contato_semente_com_concluidos(broto,upro,f.face,t,concluidos).map(Ok);}
         if b.provada{Some(Err(()))}else{None}
     }
 
@@ -4326,11 +4342,24 @@ impl<'a> MotorCandidato<'a>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let o=self.onda_intervalar.as_ref()?;
         if !self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()==Some(OrdemProvada::MesmoQuantum)){return None;}
-        self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+        let (centro,raio,_)=self.brotos_desprendidos.get(broto)?.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
         let reg=&self.regional.as_ref()?.1;
+        let concluidos=if std::env::var_os("V21_S758_CONTATO_LIVRE").is_some(){
+            // A esfera R+1 contém todo possível voxel Upro que
+            // compartilhe face com a semente atual. Ausência só se
+            // prova de matéria estável e volume integralmente livre.
+            let li=o.limites(t).ok()?;let margem=raio.checked_add(1)?;
+            let c=crate::espaco::influencia::Caixa::ponto(centro).expandir(u128::from(margem)).ok()?;
+            if std::env::var_os("V21_S758_REFE_CONTATO").is_none()&&reg.material_estavel_em_caixa(c,li.minimo,li.maximo).ok()?&&
+                super::uint_volume_regional::volume_upros_misto_raio(reg,centro,li.minimo,i64::try_from(margem).ok()?,max).ok()?==super::uint_volume_regional::VolumeUpro::LivreQuantoUpros{
+                return Some((vec![],vec![],reg.quantidade()));
+            }
+            // Uma só avaliação do corte para TODAS as faces.
+            self.cotas_movimento_concluidos()?
+        }else{vec![]};
         let mut contatos=vec![];let mut refinar=vec![];let mut ausentes=0usize;
         for upro in reg.identidades_upros(){
-            match self.buscar_contato_semente(broto,upro,t,max){
+            match self.buscar_contato_semente_com_concluidos(broto,upro,t,max,&concluidos){
                 Some(Ok(c))=>contatos.push(c),
                 Some(Err(()))=>ausentes=ausentes.checked_add(1)?,
                 None=>refinar.push(upro),
@@ -11726,6 +11755,50 @@ mod tests{
         }
     }
 
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s758_contato_semente_real(){
+        let Ok(modo)=std::env::var("V21_S758_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:11,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S758 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"sondar");
+        let bytes=std::fs::read(dir.join("nova750.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("antigo758.bin"),&d).unwrap();
+        let t=*m.ultimo_lote_intervalar.first().unwrap();
+        let nup=m.regional.as_ref().unwrap().1.quantidade();
+        for (id,_) in m.brotos_desprendidos.iter(){
+            let (cs,refinar,ausentes)=m.inventariar_contatos_semente(id,t,300000).expect("S758 inventário");
+            println!("S758 corpo {id}: {} contatos, {} indeterminados, {ausentes}/{nup} ausentes",cs.len(),refinar.len());
+            assert!(cs.is_empty());assert_eq!(ausentes+refinar.len(),nup);
+            if std::env::var_os("V21_S758_REFE_CONTATO").is_none(){assert!(refinar.is_empty());assert_eq!(ausentes,nup);}
+        }
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        println!("S758 ausência de contatos certificada por esfera ampliada, nenhuma adesão inventada");
+    }
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
