@@ -2608,6 +2608,34 @@ impl PosBrotoMaterial{
         fronteira.then_some(FrentePosBroto{tempo:t,recuperadas:rec,passos,raio,centro:c})
     }
 
+    /// S745: obter a última fronteira física própria até o corte comum.
+    /// Não atribuir a uma filha o instante da outra.
+    pub(super) fn propor_lote_estatico_ate<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<FrentePosBroto>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let (_,r,n)=self.estado_fisico()?;let passos=self.migracao.passos_confirmados();
+        if self.migracao.limite_proposto(a,t)!=Some(passos){return None;}
+        if let Some(x)=self.migracao.tempo_passo(passos.checked_add(1)?){if a.ordem(t,x).ok()?!=OrdemProvada::Antes{return None;}}
+        let rec=self.recuperacao.limite_proposto(a,t)?;let raio=self.expansao.limite_proposto(a,t)?;
+        let mut ultimo=None;
+        if rec>n{
+            let k=rec.checked_sub(self.recuperacao.base)?;
+            let z=k.checked_mul(super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos())?;
+            let tot=self.recuperacao.quantidade_camadas();if tot==0{return None;}
+            ultimo=Some(self.recuperacao.epoca.somar(crate::Duracao::de_femtossegundos(z/tot+u128::from(z%tot!=0))).ok()?);
+        }
+        if raio>r{
+            let k=raio.checked_sub(r)?.checked_sub(1)?;let dt=u128::from(k).checked_mul(super::parametros::UINT_EXPANSAO_RAIO_FS_PM)?;
+            let x=self.expansao.proximo()?.somar(crate::Duracao::de_femtossegundos(dt)).ok()?;
+            ultimo=Some(if let Some(y)=ultimo{match a.ordem(x,y).ok()?{OrdemProvada::Depois=>x,OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>y,_=>return None}}else{x});
+        }
+        let x=ultimo?;
+        if !matches!(a.ordem(x,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
+        let f=self.propor_lote_estatico(a,x)?;
+        if (f.recuperadas,f.raio)!=(rec,raio){return None;}
+        Some(f)
+    }
+
     pub(super) fn confirmar_lote_estatico<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         f:FrentePosBroto,guarda:impl FnOnce(&Self,FrentePosBroto)->bool)->bool{
         if self.propor_lote_estatico(a,f.tempo)!=Some(f)||!guarda(self,f){return false;}
@@ -2999,6 +3027,37 @@ impl BrotosDesprendidos{
         let r=dd.estados.get_mut(&id)?;if !r.confirmar_lote_estatico(a,f,|_,_|true){return None;}
         *ativos=aa;*self=dd;Some(ps)
     }
+    /// S745: transação de dois blocos imóveis em corte comum,
+    /// guardando cada relógio próprio e excluindo envolventes concorrentes.
+    pub(super) fn confirmar_lotes_estaticos_duplos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        fs:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool,mut guarda:impl FnMut(u64,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.quantidade()!=2||fs.len()!=2||fs[0].0==fs[1].0||
+           externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let mut caixas=vec![];let mut no_corte=0;
+        for &(id,f) in fs{
+            let r=self.get(id)?;
+            if r.propor_lote_estatico_ate(a,t)!=Some(f)||!self.livres_pos(ativos,id,r,Some(f))||!guarda(id,f){return None;}
+            let c=r.envolvente_corpos(Some(f))?;
+            if caixas.iter().any(|&x|!BrotosEmCurso::separadas(x,c)){return None;}caixas.push(c);
+            if a.ordem(f.tempo,t).ok()?==OrdemProvada::MesmoQuantum{no_corte+=1;if f.tempo!=t{return None;}}
+        }
+        if no_corte!=1{return None;}
+        let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,t,concluidos)?;
+        if !prova(&ps){return None;}
+        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
+        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        aa.publicar_prefixos_conjuntos(&ps).ok()?;
+        for &(id,f) in fs{
+            let r=dd.estados.get_mut(&id)?;if !r.confirmar_lote_estatico(a,f,|_,_|true){return None;}
+            r.estado_fisico_no_corte(a,t)?;
+        }
+        *ativos=aa;*self=dd;Some(ps)
+    }
+
     /// S657: reavaliar uma expansão pausada no corte já
     /// publicado. Livre é uma prova positiva do consumidor,
     /// não a ausência de uma testemunha de colisão.
