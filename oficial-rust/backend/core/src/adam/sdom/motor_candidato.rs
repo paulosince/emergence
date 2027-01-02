@@ -2451,6 +2451,16 @@ impl<'a> MotorCandidato<'a>{
                         println!("S520 grupo misto ou equivalência indeterminada; janela preservada");
                         if std::env::var_os("V21_S690_DIAGNOSTICO").is_some(){
                             println!("S690 conflito no broto id={id} janela={k:?} local={:?} celula={:?}: marcas nova/antiga={}/{} relações nova/antiga={}/{} interseção={} pares nova/antiga={}/{} interseção={} origens nova/antiga={}/{} interseção={} nova_sub_antiga={} antiga_sub_nova={} pares_iguais={} origens_iguais={}",d.local,d.celula,d.marcas.len(),d0.marcas.len(),rel.len(),r0.len(),rel.intersection(&r0).count(),pd.len(),p0.len(),pd.intersection(&p0).count(),od.len(),origens(d0).len(),od.intersection(&origens(d0)).count(),rel.is_subset(&r0),r0.is_subset(&rel),pd==p0,od==origens(d0));
+                            if std::env::var_os("V21_S695_DESVELAR").is_some(){
+                                for (rotulo,grupo) in [("anterior",d0),("nova",&d)]{
+                                    for &(a,b) in &grupo.relacoes{
+                                        let af=grupo.marcas.iter().find(|(m,_)|m.id==a).map(|(m,_)|m.fonte.femtossegundos());
+                                        let bf=grupo.marcas.iter().find(|(m,_)|m.id==b).map(|(m,_)|m.fonte.femtossegundos());
+                                        println!("S695 RELACAO {rotulo} A={a:?} fonte={af:?} B={b:?} fonte={bf:?}");
+                                    }
+                                }
+                                println!("S695 PARES anterior={p0:?} nova={pd:?}; ramo/origem anterior={:?} nova={od:?}",origens(d0));
+                            }
                         }return None;
                     }
                 }
@@ -10002,6 +10012,14 @@ mod tests{
             assert_eq!(m.uints.quantidade(),0);
             std::fs::write(dir.join("retomado692.bin"),&cont).unwrap();
             println!("S692 retomada real; próximo efeito={ev:?}, {} visitas, {} brotos",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade());
+            if std::env::var_os("V21_S695_DESVELAR").is_some(){
+                for passo in 0..8 {
+                    let e=efeito!(m);println!("S695 passo diagnóstico {passo} efeito={e:?}");
+                    if e.is_none(){break;}
+                }
+                assert_eq!(m.uints.quantidade(),0);
+                println!("S695 somente diagnóstico descartável, sem gravar o estado posterior à fronteira certificada");
+            }
         }
     }
 
