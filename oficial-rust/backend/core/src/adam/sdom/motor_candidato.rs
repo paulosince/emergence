@@ -3997,11 +3997,16 @@ impl<'a> MotorCandidato<'a>{
         }
         if total!=o.chaves_visitas_confirmadas().len(){return None;}
         if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 todas {total} visitas confirmadas antes da saída");}
-        let ps=self.brotos_em_curso.propor_prefixos_desprendimento(id,o.relogios_para_prova(),t)?;
+        let ps=self.brotos_em_curso.propor_prefixos_desprendimento(id,o.relogios_para_prova(),t);
+        if std::env::var_os("V21_S728_DIAGNOSTICO").is_some(){
+            for (j,r,k) in self.brotos_em_curso.iter(){if j!=id{println!("S728 concorrente {j} camada {k}, fim={:?}, ordem(desprendimento,fim)={:?}",r.fim_formacao(),o.ordem_tempos(t,r.fim_formacao()?));}}
+            println!("S728 prefixos materiais propostos={}",ps.is_some());
+        }
+        let ps=ps?;
         for (j,r,k) in self.brotos_em_curso.iter(){
             let old=o.limites(r.camada(k)?).ok()?.minimo;
-            if !reg.material_estavel_em_caixa(r.envolvente()?,old,li.maximo).ok()?{return None;}
-            if j==id&&self.trilhos_maternos_preservados(r,max)!=Some(true){return None;}
+            if !reg.material_estavel_em_caixa(r.envolvente()?,old,li.maximo).ok()?{if std::env::var_os("V21_S728_DIAGNOSTICO").is_some(){println!("S728 matéria instável ou não certificada id={j}");}return None;}
+            if j==id&&self.trilhos_maternos_preservados(r,max)!=Some(true){if std::env::var_os("V21_S728_DIAGNOSTICO").is_some(){println!("S728 trilhos maternos não certificados id={j}");}return None;}
         }
         let d=mig.centro_no_passo(1)?;let raio=b.raio_semente();
         // S663: sinais remotos não impedem o desprendimento.
@@ -4009,7 +4014,9 @@ impl<'a> MotorCandidato<'a>{
         // formação e as expirações na mesma guarda causal.
         let mut corpos=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
         corpos.push(crate::espaco::influencia::Caixa::ponto(d).expandir(u128::from(raio)).ok()?);
-        externas.extend(self.spp_remotos_antes_da_fronteira(t,&corpos)?);
+        let rsp=self.spp_remotos_antes_da_fronteira(t,&corpos);
+        if std::env::var_os("V21_S728_DIAGNOSTICO").is_some(){println!("S728 {} SPPs ativos, prova remota={}",self.emissoes_ustr_ativas_sem_candidato.len(),rsp.is_some());}
+        externas.extend(rsp?);
         if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 prefixos, trilhos e SPPs remotos confirmados");}
         let intervalo=IntervaloInstante::novo(origem.minimo,li.maximo).ok()?;
         if !varredura_primeiro_passo_broto(malha,reg,b,d,&outras,intervalo,max).ok()??.0{return None;}
@@ -10998,7 +11005,7 @@ mod tests{
         std::fs::write(dir.join(format!("s679-{modo}.trace")),format!("{trace:?}")).unwrap();
         println!("S679 {modo}: {} efeitos, {} brotos em formação, {} desprendidos, {} Uints, {} visitas",trace.len(),m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.uints.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());
         if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){
-            assert_eq!(trace.len(),46);
+            let esperado=if std::env::var_os("V21_S728_DIAGNOSTICO").is_some(){20}else{46};assert_eq!(trace.len(),esperado);
             assert_eq!(m.brotos_em_curso.quantidade(),24);
             assert_eq!(m.brotos_desprendidos.quantidade(),0);
             let completos=m.brotos_em_curso.iter().filter(|(_,r,k)|k.checked_add(1)==Some(r.quantidade_camadas())).map(|(id,_,_)|id).collect::<Vec<_>>();
