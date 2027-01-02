@@ -11705,6 +11705,50 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s752_cota_geometrica_mae(){
+        let Ok(modo)=std::env::var("V21_S752_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:11,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S752 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"sondar");
+        let bytes=std::fs::read(dir.join("nova750.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S752 transporte divergente");
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("antigo752.bin"),&d).unwrap();
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);
+        let malha=m.ustrs.malha_regional().unwrap();
+        let b=m.brotos_em_curso.get(2).unwrap();
+        let f=malha.snapshot().forma(b.mae_id()).unwrap();
+        assert_eq!(f.centro(),b.mae_centro());
+        let limite=std::env::var("V21_S752_LIMITE").unwrap().parse::<u64>().unwrap();
+        let q=super::super::uint_posicao_local::sondar_cota_geometrica_mae(&f,b.centro(),limite,12_000_000).unwrap();
+        let raiz=crate::medidas::raiz_inteira_teto(q.0);let piso=if raiz*raiz>q.0{raiz-1}else{raiz};
+        println!("S752 mãe {} semente {:?}, cota condicional d²={}pm² L>={}pm, caixas={}, segmentos={}; sem filtro RIL, nenhum destino eleito",b.mae_id(),b.centro(),q.0,piso,q.1,q.2);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S752 sonda alterou estado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s751_retomar_onze_cota(){
         let Ok(modo)=std::env::var("V21_S751_MODO") else {return;};
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
