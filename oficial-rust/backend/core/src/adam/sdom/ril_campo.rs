@@ -143,6 +143,27 @@ impl CampoRilCandidato{
         let z1=(i128::from(q.z)-i128::from(n.z))*i128::from(a);
         Ok(!(z1-y0.min(y1)<r0||z0-y0.max(y1)>r1||z1+y0.max(y1)<l0||z0+y0.min(y1)>l1))
     }
+    /// S719: intervalo de passos inteiros que satisfaz APENAS
+    /// as três réguas lineares da célula. O núcleo/material e a
+    /// varredura continuam provas separadas. Não escolhe direção.
+    #[cfg(all(test,feature="certificacao-numerica"))]
+    pub(super) fn intervalo_radial_regras(&self,c:CelulaRil,p:Voxel,d:[i8;3],max:u64)->Result<Option<(u64,u64)>,ErroCarta>{
+        if c.r>=64||c.i>=64||c.l>=64||d==[0;3]||d.iter().any(|&v|!(-1..=1).contains(&v)){return Err(ErroCarta::Formato);}
+        let faixa=|j:u8,e:&[i64;65],max:i64|{let k=j as usize;(i128::from(e[k]),if k==63{i128::from(max)}else{i128::from(e[k+1])-1})};
+        let n=self.nucleo.centro();let [_,a,b]=self.nucleo.eixos();let (a,b)=(i128::from(a),i128::from(b));
+        let face=if self.nucleo.lado()==UtrdAuditiva::Esquerda{1i128}else{-1i128};
+        let x=i128::from(p.x)-i128::from(n.x);let y=(i128::from(p.y)-i128::from(n.y))*b*face;let z=(i128::from(p.z)-i128::from(n.z))*a;
+        let dy=i128::from(d[1])*b*face;let dz=i128::from(d[2])*a;
+        let e=&self.limites;let mut lo=0i128;let mut hi=i128::from(max);
+        let ceil=|x:i128,d:i128|x.div_euclid(d)+i128::from(x.rem_euclid(d)!=0);
+        for (o,v,(min,max)) in [(x,i128::from(d[0]),faixa(c.i,&e.i,e.i_max)),(z-y,dz-dy,faixa(c.r,&e.rl,e.rl_max)),(z+y,dz+dy,faixa(c.l,&e.rl,e.rl_max))]{
+            if v==0{if o<min||o>max{return Ok(None);}}
+            else if v>0{lo=lo.max(ceil(min-o,v));hi=hi.min((max-o).div_euclid(v));}
+            else{lo=lo.max(ceil(o-max,-v));hi=hi.min((o-min).div_euclid(-v));}
+            if lo>hi{return Ok(None);}
+        }
+        Ok(Some((u64::try_from(lo).map_err(|_|ErroCarta::Capacidade)?,u64::try_from(hi).map_err(|_|ErroCarta::Capacidade)?)))
+    }
     /// Correspondência no lugar fisicamente consultado. Não fornece
     /// coordenada de destino nem busca por todo Sdom. O grupo continua
     /// indivisível para a regra constitutiva: resultado retém índices
