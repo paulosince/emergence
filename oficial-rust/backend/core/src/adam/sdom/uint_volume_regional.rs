@@ -724,3 +724,41 @@ mod tests{
         println!("S210 ownership do centro: {} posições iguais à referência exaustiva; não atribui dono/nascimento por si",n);
     }
 }
+
+/// S794: provar, para TODO um corredor espesso e intervalo
+/// estável, ausência dos corpos de terceiros. Soma da própria
+/// mãe excluído SOMENTE da consulta de filha; sua ocupação
+/// efetiva e relógios continuam requerendo crivo local exato.
+/// O resultado não autoriza nenhum avanço ou alteração.
+#[cfg(all(test,feature="certificacao-numerica"))]
+pub(super) fn s794_corredor_externo(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    pos:&super::ustr_volume_uint::PosBrotoMaterial,c:Voxel,r:u64,outras:&[Caixa],
+    li:crate::adam::pcrt::intervalo_causal::IntervaloInstante,max:u64)->Result<Option<[bool;6]>,ErroVolumeRegional>{
+    use super::ustr_volume_uint::{consultar_esfera_auxiliar,esfera_livre_trilhos_maternos};
+    let erro=|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Volume(e));
+    if li.minimo>li.maximo||r==0||r>2*R as u64{return Ok(None);}
+    let br=pos.broto_original();let mae=br.mae_id();let cm=br.mae_centro();let rm=4_000_000u64;
+    let cf=Caixa::ponto(c).expandir(u128::from(r)).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let cp=Caixa::ponto(cm).expandir(u128::from(rm)).map_err(|_|ErroVolumeRegional::Capacidade)?;
+    let terceiros=outras.iter().all(|&q|cf.distancia_minima_pm(q)>0&&cp.distancia_minima_pm(q)>0);
+    if !terceiros{return Ok(Some([false,false,false,false,false,false]));}
+    let estavel=reg.material_estavel_em_caixa(cf,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?&&
+        reg.material_estavel_em_caixa(cp,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?;
+    if !estavel{return Ok(Some([true,false,false,false,false,false]));}
+    let mut fs=m.formas_para_caixa(cf.min(),cf.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let i=fs.iter().position(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let (_,f)=fs.swap_remove(i);if f.centro()!=cm{return Ok(None);}
+    let trilhos=esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?;
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+        .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let outras_ustrs=consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas;
+    let up=CacheUprosJanela::novo(reg,li.minimo,cf)?.consultar_esfera_auxiliar(c,r as i64,max)?==VolumeUpro::LivreQuantoUpros;
+    let mut fs=m.formas_para_caixa(cp.min(),cp.max(),1024).map_err(ErroVolumeRegional::Indice)?;
+    let i=fs.iter().position(|x|x.0==mae).ok_or(ErroVolumeRegional::Capacidade)?;
+    let (_,f)=fs.swap_remove(i);if f.centro()!=cm{return Ok(None);}
+    let mapa=super::ustr_mapa_formas::MapaFormasCandidato::novo(fs,USTR_CREATION_RADIUS_PM,1024)
+        .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
+    let rec=consultar_esfera_auxiliar(&mapa,cm,rm,max).map_err(erro)?==VolumeCandidato::LivreQuantoAsUstrsCandidatas&&
+        CacheUprosJanela::novo(reg,li.minimo,cp)?.consultar_esfera_auxiliar(cm,rm as i64,max)?==VolumeUpro::LivreQuantoUpros;
+    Ok(Some([terceiros,estavel,trilhos,outras_ustrs,up,rec]))
+}

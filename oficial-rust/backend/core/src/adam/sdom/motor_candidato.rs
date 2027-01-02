@@ -14371,6 +14371,63 @@ mod tests{
         assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
         std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
         println!("S793 âncora19 restaurada de modo exato, identidades e inventário preservados.");
+        // S794: apenas sondagem da extensão externa; não
+        // confirma migração, expansão, pausa, nem recuperação.
+        if std::env::var_os("V21_S794_CORREDOR").is_some(){
+            use crate::{espaco::influencia::Caixa,adam::pcrt::intervalo_causal::{IntervaloInstante,OrdemProvada}};
+            let o=rest.onda_intervalar.as_ref().unwrap();let reg=&rest.regional.as_ref().unwrap().1;
+            let malha=rest.ustrs.malha_regional().unwrap();
+            let prova=rest.certificar_rede_esgotada_s772().expect("S794 rede esgotada");
+            let alvo=*rest.ultimo_lote_intervalar.first().unwrap();let li0=o.limites(alvo).unwrap();
+            let mut externos=rest.cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+            for (_,r,k) in rest.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
+            for (k,j) in &rest.janelas_resposta_gate{if !rest.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+            for (_,r) in rest.brotos_desprendidos.iter(){externos.push(r.s794_fim_migracao().unwrap());}
+            let corpos=rest.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>().unwrap();
+            let de=rest.brotos_desprendidos.iter().map(|(_,r)|o.limites(r.tempo_publicado()).unwrap().minimo).min().unwrap().min(li0.minimo);
+            for ms in [1u128,10,100,1000,10000]{
+                let resultado=(||->Option<bool>{
+                    let t=alvo.somar(crate::Duracao::de_femtossegundos(ms*1_000_000_000_000)).ok()?;
+                    let li=o.limites(t).ok()?;
+                    if rest.ultimo_lote_intervalar.iter().any(|&p|o.ordem_tempos(p,t).ok()!=Some(OrdemProvada::Antes))||
+                        externos.iter().any(|&p|o.ordem_tempos(t,p).ok()!=Some(OrdemProvada::Antes))||
+                        rest.agenda.proximo().is_some_and(|x|x<=li.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||
+                        rest.corte_rede_esgotada_s772(&prova,t).is_none(){println!("S794 {ms}ms cota cronológica recusada");return None;}
+                    let intervalo=IntervaloInstante::novo(de,li.maximo).ok()?;
+                    let mut envolventes=vec![];
+                    for (id,r) in rest.brotos_desprendidos.iter(){
+                        let pub0=r.tempo_publicado();let l=o.limites(pub0).ok()?.minimo;
+                        let dt=li.maximo.femtossegundos().checked_sub(l.femtossegundos())?;
+                        let tlocal=pub0.somar(crate::Duracao::de_femtossegundos(dt)).ok()?;
+                        let e=r.s794_envolvente_ate(o.relogios_para_prova(),tlocal)?;
+                        let mae=Caixa::ponto(r.broto_original().mae_centro()).expandir(4_000_000).ok()?;
+                        envolventes.push((id,e,mae));
+                    }
+                    for (_,r,k) in rest.brotos_em_curso.iter(){
+                        let inicio=o.limites(r.camada(k)?).ok()?.minimo;
+                        if !reg.material_estavel_em_caixa(r.envolvente()?,inicio,li.maximo).ok()?{return None;}
+                    }
+                    let mut livres=true;
+                    for &(id,(c,r,k,cx),_) in &envolventes{
+                        let pos=rest.brotos_desprendidos.get(id)?;
+                        let mut outras=corpos.clone();
+                        for &(j,(_,_,_,f),mae) in &envolventes{if j!=id{outras.push(f);outras.push(mae);}}
+                        let res=super::super::uint_volume_regional::s794_corredor_externo(malha,reg,pos,c,r,&outras,intervalo,300000).ok()?;
+                        // Controle negativo: envolver explicitamente
+                        // o próprio corredor com uma terceira caixa.
+                        outras.push(cx);
+                        assert_eq!(super::super::uint_volume_regional::s794_corredor_externo(malha,reg,pos,c,r,&outras,intervalo,300000).ok()?,Some([false;6]));
+                        println!("S794 {ms}ms id={id} centro={c:?} raio_cota={r} passo_cota={k} [terceiros,estavel,trilhos,outras_ustrs,upro,recuperacao]={res:?}");
+                        livres &= res.is_some_and(|v|v.into_iter().all(|x|x));
+                    }
+                    Some(livres)
+                })();
+                println!("S794 {ms}ms corredor externo conjunto (não publicado)={resultado:?}");
+            }
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S794 sonda alterou estado");
+            println!("S794 estado integral intacto.");
+        }
+
     }
 
     #[cfg(feature="certificacao-numerica")]

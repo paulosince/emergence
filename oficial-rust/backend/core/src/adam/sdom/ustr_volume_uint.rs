@@ -2695,6 +2695,33 @@ impl PosBrotoMaterial{
         let b=self.migracao.caixa_percurso_ate(self.migracao.total_passos(),u128::try_from(super::parametros::UINT_DIAMETRO_PM/2).ok()?)?;
         Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()
     }
+    /// S794: envolvente prospectiva, NÃO publica matéria.
+    /// O raio inclui todo crescimento possível (inclusive
+    /// eventual retomada da pausa) e 1pm de margem de contato.
+    #[cfg(test)]
+    pub(super) fn s794_envolvente_ate<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<(Voxel,u64,u64,crate::espaco::influencia::Caixa)>{
+        use crate::espaco::influencia::Caixa;
+        let (c,r,_)=self.estado_fisico()?;
+        let (lo,hi)=a.diferenca_limites(self.publicado,t).ok()?;
+        if lo<0||hi<lo{return None;}
+        let dt=u128::try_from(hi).ok()?;
+        let taxa=super::parametros::UINT_EXPANSAO_RAIO_FS_PM;
+        let teto=(u128::from(r).checked_add(dt/taxa+u128::from(dt%taxa!=0))?).min((super::parametros::UINT_DIAMETRO_PM/2) as u128).checked_add(1)?;
+        let k=self.migracao.limite_proposto(a,t)?;
+        let percurso=self.migracao.caixa_percurso_ate(k,0)?;
+        let (l,h)=(percurso.min(),percurso.max());
+        // A soma das diferenças absolutas é cota superior
+        // da distância euclidiana de todo centro permitido.
+        let deslocamento=[c.x.abs_diff(l.x).max(c.x.abs_diff(h.x)),c.y.abs_diff(l.y).max(c.y.abs_diff(h.y)),c.z.abs_diff(l.z).max(c.z.abs_diff(h.z))].into_iter().try_fold(0u128,|x,y|x.checked_add(u128::from(y)))?;
+        let raio=u64::try_from(teto.checked_add(deslocamento)?).ok()?;
+        let caixa=Caixa::ponto(c).expandir(u128::from(raio)).ok()?;
+        Some((c,raio,k,caixa))
+    }
+    #[cfg(test)]
+    pub(super) fn s794_fim_migracao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        self.migracao.tempo_passo(self.migracao.total_passos())
+    }
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
     /// S660: a mesma matéria certificada pode ser lida num corte
