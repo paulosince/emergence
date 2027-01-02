@@ -5060,12 +5060,19 @@ impl<'a> MotorCandidato<'a>{
             self.agenda.proximo().is_some_and(|x|x<=li.maximo){return None;}
         let reg=&self.regional.as_ref()?.1;let malha=self.ustrs.malha_regional()?;
         if !reg.pendentes().is_empty()||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo){return None;}
-        let externos=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+        let mut externos=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+        let concluidos=if std::env::var_os("V21_S755_RETOMADA_CONCORRENTE").is_some(){
+            let c=self.cotas_movimento_concluidos()?;
+            if c.iter().any(|&(_,x)|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+            externos.extend(c.iter().map(|&(_,x)|x));
+            if self.plano_coorte_estatica.as_ref().is_none_or(|p|li.maximo>=p.horizonte){return None;}
+            c
+        }else{vec![]};
         let estado=self.brotos_desprendidos.get(id)?;let mut f=estado.sonda_expansao_pausada()?;f.tempo=t;
         let mut outras=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
         outras.extend(self.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
         if super::uint_volume_regional::varredura_frente_pos_broto(malha,reg,estado,f,&outras,li,max).ok()?!=Some(true){return None;}
-        self.brotos_desprendidos.retomar_expansao_no_corte(&self.brotos_em_curso,o.relogios_para_prova(),&externos,id,t,|_,p|p==f)?;
+        self.brotos_desprendidos.retomar_expansao_no_corte_com_concluidos(&self.brotos_em_curso,o.relogios_para_prova(),&externos,&concluidos,id,t,|_,p|p==f)?;
         println!("S657 retomada da expansão efetiva id={id}, tempo={t:?}; nenhuma camada recuperada artificialmente");
         Some(())
     }
@@ -11814,6 +11821,114 @@ mod tests{
         let raiz=crate::medidas::raiz_inteira_teto(q.0);let piso=if raiz*raiz>q.0{raiz-1}else{raiz};
         println!("S752 mãe {} semente {:?}, cota condicional d²={}pm² L>={}pm, caixas={}, segmentos={}; sem filtro RIL, nenhum destino eleito",b.mae_id(),b.centro(),q.0,piso,q.1,q.2);
         assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S752 sonda alterou estado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s755_reavaliar_pausa_ao_mover(){
+        let Ok(modo)=std::env::var("V21_S755_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:11,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S755 restaurar estado real")
+            }}
+        }
+
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova750.bin")).unwrap();
+        let (tr,mut m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S755 transporte divergente");
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("antigo755.bin"),&d).unwrap();
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);assert_eq!(m.uints.quantidade(),0);
+        assert!(m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()));
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        // A malha do plano deste ensaio é somente leitura. Registrar
+        // identidade da forma materna antes e depois de publicar efeitos.
+        let mae=m.brotos_em_curso.get(2).unwrap().mae_id();
+        let forma=m.ustrs.plano_regional().unwrap().forma(mae).unwrap();
+        let forma_antes=forma;
+        let mut trace=Vec::new();
+        let o=m.onda_intervalar.as_ref().unwrap();
+        let mut externos=m.cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+        for (_,r,k) in m.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
+        for (k,j) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+        for (_,r) in m.brotos_desprendidos.iter(){if let Some(t)=r.proxima_migracao(){externos.push(t);}}
+        let mut limite=externos[0];for &x in &externos[1..]{match o.ordem_tempos(x,limite).unwrap(){OrdemProvada::Antes=>limite=x,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>panic!("S755 cota não ordenada")}}
+        let ps=m.brotos_desprendidos.iter().map(|(id,r)|(id,r.propor_lote_recuperacao(o.relogios_para_prova(),limite))).collect::<Vec<_>>();
+        println!("S755 limite {limite:?}; propostas {ps:?}");
+        let mut corte=None;for (_,p) in ps{if let Some(p)=p{corte=Some(if let Some(x)=corte{match o.ordem_tempos(p.tempo,x).unwrap(){OrdemProvada::Depois=>p.tempo,OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>x,_=>panic!("S755 propostas não ordenadas")}}else{p.tempo});}}
+        let fs=corte.and_then(|t|m.publicar_lotes_pos_estaticos_duplos(t,300000,max,n));
+        if fs.is_none(){assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S755 lote recusado alterou estado");}
+        println!("S755 RESULTADO lote {fs:?}");
+        // A primeira mudança de centro é o corte relevante da pausa.
+        // Não saltar em seguida sem avaliar a nova esfera.
+        for _ in 0..8{
+            let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            let e=m.proximo_passo_pos_broto(300000,max,n,std::env::var_os("V21_S755_REFERENCIA").is_none());
+            let depois=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            if e.is_none(){assert!(antes==depois,"S755 recusa alterou estado");break;}
+            let testemunhos=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+            println!("S755 efeito {e:?}; {testemunhos:?}");trace.push((format!("{e:?}"),testemunhos));
+            let mut pausa_indeterminada=false;
+            // Na esfera atual + 1pm excluímos possibilidade de
+            // contato de face com Upro neste corte, antes de seguir.
+            let o=m.onda_intervalar.as_ref().unwrap();
+            let t=*m.ultimo_lote_intervalar.first().unwrap();
+            let li=o.limites(t).unwrap();
+            let reg=&m.regional.as_ref().unwrap().1;
+            for (j,r) in m.brotos_desprendidos.iter(){
+                let (c,raio,_)=r.estado_fisico().unwrap();
+                let margem=raio.checked_add(1).unwrap();
+                let cx=crate::espaco::influencia::Caixa::ponto(c).expandir(u128::from(margem)).unwrap();
+                let livre=reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).unwrap_or(false)&&
+                    super::super::uint_volume_regional::volume_upros_misto_raio(reg,c,li.minimo,i64::try_from(margem).unwrap(),300000).ok()==Some(super::super::uint_volume_regional::VolumeUpro::LivreQuantoUpros);
+                println!("S755 margem de contato id={j} livre={livre}");
+                if !livre{pausa_indeterminada=true;}
+            }
+            if pausa_indeterminada{break;}
+            let pausados=m.brotos_desprendidos.iter().filter(|(_,r)|r.sonda_expansao_pausada().is_some()).map(|(j,_)|j).collect::<Vec<_>>();
+            for j in pausados{
+                let r=m.brotos_desprendidos.get(j).unwrap();let f=r.sonda_expansao_pausada().unwrap();
+                // Recuperação monotônica preserva testemunha que
+                // ainda existe. Se desapareceu, exigir nova prova
+                // de liberdade no corte; ausência não é liberdade.
+                if let Some(v)=r.testemunha_materna(f,300000){println!("S755 pausa ainda física id={j} voxel={v:?}");continue;}
+                let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let sucesso=m.retomar_expansao_pos_broto(j,300000).is_some();
+                let depois=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                if !sucesso{assert!(antes==depois,"S755 retomada recusada alterou estado");pausa_indeterminada=true;}
+                println!("S755 reavaliação id={j} retomou={sucesso}");
+                if sucesso{
+                    let r=m.brotos_desprendidos.get(j).unwrap();
+                    assert!(r.sonda_expansao_pausada().is_none());
+                    assert_eq!(r.estado_fisico().unwrap().1,f.raio-1);
+                    println!("S755 nova época após liberação, próxima frente {:?}",r.proxima_frente(m.onda_intervalar.as_ref().unwrap().relogios_para_prova()));
+                }
+            }
+            if pausa_indeterminada{break;}
+        }
+        assert_eq!(m.ustrs.plano_regional().unwrap().forma(mae).unwrap(),forma_antes);
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.uints.quantidade(),0);
+        std::fs::write(dir.join("s755-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+        std::fs::write(dir.join("s755.trace"),format!("{fs:?}; {trace:?}")).unwrap();
+        println!("S755 {} efeitos reais após bloco; forma materna estática intacta, nenhuma saída escolhida",trace.len());
     }
 
     #[cfg(feature="certificacao-numerica")]

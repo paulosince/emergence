@@ -3068,11 +3068,24 @@ impl BrotosDesprendidos{
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
         id:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
         livre:impl FnOnce(&PosBrotoMaterial,FrentePosBroto)->bool)->Option<()>{
+        self.retomar_expansao_no_corte_com_concluidos(ativos,a,externos,&[],id,t,livre)
+    }
+    pub(super) fn retomar_expansao_no_corte_com_concluidos<E:Copy+Eq>(&mut self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        id:u64,t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        livre:impl FnOnce(&PosBrotoMaterial,FrentePosBroto)->bool)->Option<()>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if ativos.cotas().is_some()||externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
-        for (_,r,k) in ativos.iter(){
-            if !matches!(a.ordem(r.camada(k)?,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
-                a.ordem(t,r.camada(k.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+        if concluidos.is_empty(){
+            for (_,r,k) in ativos.iter(){
+                if !matches!(a.ordem(r.camada(k)?,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                   a.ordem(t,r.camada(k.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+            }
+        }else{
+            let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,t,concluidos)?;
+            if ps.iter().any(|&(id,k)|ativos.camada(id)!=Some(k)){return None;}
         }
         for (j,r) in self.iter(){
             if !matches!(a.ordem(r.tempo_publicado(),t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum){return None;}
