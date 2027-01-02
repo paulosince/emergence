@@ -2612,6 +2612,9 @@ impl PosBrotoMaterial{
     pub(super) fn proxima_migracao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
         self.migracao.tempo_passo(self.migracao.passos_confirmados().checked_add(1)?)
     }
+    pub(super) fn proxima_expansao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{
+        self.expansao.proximo()
+    }
     pub(super) fn propor_lote_estatico_ate<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<FrentePosBroto>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
