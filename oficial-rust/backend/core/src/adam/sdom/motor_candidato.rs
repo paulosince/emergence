@@ -4074,7 +4074,24 @@ impl<'a> MotorCandidato<'a>{
                 // global, sem reiniciar aceleração em cada virada.
                 let d2=[q.x.abs_diff(c.x),q.y.abs_diff(c.y),q.z.abs_diff(c.z)].iter().map(|&x|u128::from(x).pow(2)).sum::<u128>();
                 let rmin=u128::try_from((super::parametros::USTR_DIAMETRO_PM+super::parametros::UINT_DIAMETRO_PM)/2-2).ok()?;
-                let lmin=rmin.saturating_sub(crate::medidas::raiz_inteira_teto(d2));
+                let mut lmin=rmin.saturating_sub(crate::medidas::raiz_inteira_teto(d2));
+                if std::env::var_os("V21_S754_TRILHOS_FIXOS").is_some(){
+                    // Esta bancada usa PlanoRegionalCandidato imutável:
+                    // transporte não substitui malha nem desloca trilhos.
+                    // O overlay de broto só remove/repõe soma e recusa
+                    // invasão de prolongamento. Todo destino candidato
+                    // (reta/virada) precisa ser livre nesta matéria.
+                    // NÃO estender a uma futura malha com trilhos elásticos
+                    // sem nova prova de validade do intervalo.
+                    let plano=self.ustrs.plano_regional()?;
+                    let f=plano.forma(b.mae_id()).ok()?;
+                    if f.centro()!=c||f.prolongamentos().len()!=14{return None;}
+                    let (d2,_,_)=super::uint_posicao_local::sondar_cota_trilhos_mae(&f,q,50_000,12_000_000).ok()?;
+                    let r=crate::medidas::raiz_inteira_teto(d2);
+                    let p=if r.checked_mul(r)?>d2{r.checked_sub(1)?}else{r};
+                    lmin=lmin.max(p);
+                    println!("S754 cota dos trilhos fixos da mãe {} L>={lmin}pm",b.mae_id());
+                }
                 let z=lmin.checked_mul(3)?/4;let raiz=crate::medidas::raiz_inteira_teto(z);let piso=if raiz.checked_mul(raiz)?>z{raiz.checked_sub(1)?}else{raiz};
                 let fs=super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM;
                 let dt=if std::env::var_os("V21_S751_COTA_PRECISA").is_some(){
@@ -11797,6 +11814,75 @@ mod tests{
         let raiz=crate::medidas::raiz_inteira_teto(q.0);let piso=if raiz*raiz>q.0{raiz-1}else{raiz};
         println!("S752 mãe {} semente {:?}, cota condicional d²={}pm² L>={}pm, caixas={}, segmentos={}; sem filtro RIL, nenhum destino eleito",b.mae_id(),b.centro(),q.0,piso,q.1,q.2);
         assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S752 sonda alterou estado");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s754_retomar_com_trilhos_fixos(){
+        let Ok(modo)=std::env::var("V21_S754_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:11,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S754 restaurar estado real")
+            }}
+        }
+
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova750.bin")).unwrap();
+        let (tr,mut m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S754 transporte divergente");
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("antigo754.bin"),&d).unwrap();
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);assert_eq!(m.uints.quantidade(),0);
+        assert!(m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()));
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        // A malha do plano deste ensaio é somente leitura. Registrar
+        // identidade da forma materna antes e depois de publicar efeitos.
+        let mae=m.brotos_em_curso.get(2).unwrap().mae_id();
+        let forma=m.ustrs.plano_regional().unwrap().forma(mae).unwrap();
+        let forma_antes=forma;
+        let mut trace=Vec::new();
+        let o=m.onda_intervalar.as_ref().unwrap();
+        let mut externos=m.cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+        for (_,r,k) in m.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
+        for (k,j) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+        for (_,r) in m.brotos_desprendidos.iter(){if let Some(t)=r.proxima_migracao(){externos.push(t);}}
+        let mut limite=externos[0];for &x in &externos[1..]{match o.ordem_tempos(x,limite).unwrap(){OrdemProvada::Antes=>limite=x,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>panic!("S754 cota não ordenada")}}
+        let ps=m.brotos_desprendidos.iter().map(|(id,r)|(id,r.propor_lote_recuperacao(o.relogios_para_prova(),limite))).collect::<Vec<_>>();
+        println!("S754 limite {limite:?}; propostas {ps:?}");
+        let mut corte=None;for (_,p) in ps{if let Some(p)=p{corte=Some(if let Some(x)=corte{match o.ordem_tempos(p.tempo,x).unwrap(){OrdemProvada::Depois=>p.tempo,OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>x,_=>panic!("S754 propostas não ordenadas")}}else{p.tempo});}}
+        let fs=corte.and_then(|t|m.publicar_lotes_pos_estaticos_duplos(t,300000,max,n));
+        if fs.is_none(){assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S754 lote recusado alterou estado");}
+        println!("S754 RESULTADO lote {fs:?}");
+        for _ in 0..8{
+            let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            let e=m.proximo_passo_pos_broto(300000,max,n,std::env::var_os("V21_S754_REFERENCIA").is_none());
+            let depois=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            if e.is_none(){assert!(antes==depois,"S754 recusa alterou estado");break;}
+            let testemunhos=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+            println!("S754 efeito {e:?}; {testemunhos:?}");trace.push((format!("{e:?}"),testemunhos));
+        }
+        assert_eq!(m.ustrs.plano_regional().unwrap().forma(mae).unwrap(),forma_antes);
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.uints.quantidade(),0);
+        std::fs::write(dir.join("s754-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+        std::fs::write(dir.join("s754.trace"),format!("{fs:?}; {trace:?}")).unwrap();
+        println!("S754 {} efeitos reais após bloco; forma materna estática intacta, nenhuma saída escolhida",trace.len());
     }
 
     #[cfg(feature="certificacao-numerica")]
