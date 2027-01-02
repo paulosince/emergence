@@ -338,8 +338,12 @@ pub(super) fn varredura_frente_pos_broto(m:&MalhaRegionalIndexada,reg:&super::cr
     let filha=caixa.expandir(frente.raio as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
     if outras.iter().any(|&c|filha.distancia_minima_pm(c)==0){return Ok(None);}
     let br=pos.broto_original();
-    if a!=b&&br.certificar_afastamento_soma(a,b,frente.raio,max).map_err(erro)?{
-        // Prova radial permite retirar SOMENTE o soma, não
+    let radial=a!=b&&br.certificar_afastamento_soma(a,b,frente.raio,max).map_err(erro)?;
+    let extremos=a!=b&&!radial&&br.certificar_varredura_soma_local(a,b,frente.raio,max).map_err(erro)?;
+    #[cfg(test)]
+    if a!=b&&!radial{println!("S780 prova local extremos={extremos} {a:?} -> {b:?}, raio {}",frente.raio);}
+    if radial||extremos{
+        // Prova radial OU união discreta dos extremos permite retirar SOMENTE o soma, não
         // remover a Ustr de seu próprio inventário de trilhos.
         use super::ustr_volume_uint::{varrer_bezier_com,esfera_livre_trilhos_maternos};
         if !reg.material_estavel_em_caixa(filha,li.minimo,li.maximo).map_err(ErroVolumeRegional::Crescimento)?{return Ok(None);}
@@ -357,7 +361,7 @@ pub(super) fn varredura_frente_pos_broto(m:&MalhaRegionalIndexada,reg:&super::cr
         },erro)?;
         if !livre{return Ok(None);}
         #[cfg(test)]
-        if std::env::var_os("V21_SONDA_PAUSA_POS_BROTO").is_some(){println!("S561 varredura radial provada: {a:?} -> {b:?}, raio {}",frente.raio);}
+        if std::env::var_os("V21_SONDA_PAUSA_POS_BROTO").is_some(){println!("S561/S780 varredura discreta provada: {a:?} -> {b:?}, raio {}",frente.raio);}
     }else if !varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre){return Ok(None);}
     if frente.recuperadas>n{
         let br=pos.broto_original();let mae=br.mae_id();let c=br.mae_centro();let r=4_000_000u64; // soma nominal 8µm

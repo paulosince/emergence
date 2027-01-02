@@ -1799,6 +1799,20 @@ impl RegistroBrotamentoMaterial{
         // exposição terminal nem de face de contato posterior.
         esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,raio,max)
     }
+    /// S780: união dos voxels das duas esferas de raio inteiro
+    /// cobre exatamente a varredura discreta de um passo unitário.
+    /// Se a distância ao ponto é mínima no interior, o extremo
+    /// mais próximo aumenta o quadrado em <= |d|²/4 <= 3/4.
+    /// Como o quadrado no extremo e raio² são INTEIROS, não
+    /// pode surgir um voxel interior ausente dos dois extremos.
+    /// Provar disjunção dos dois extremos com o soma NOMINAL
+    /// (superconjunto de recuperação); não exclui outros corpos.
+    pub(super) fn certificar_varredura_soma_local(&self,a:Voxel,b:Voxel,raio:u64,max:u64)->Result<bool,ErroVolume>{
+        let f=&self.geometria.forma;let d=delta(a,b);
+        if raio==0||raio>RS as u64||d==[0;3]||d.iter().any(|x|x.abs()>1){return Ok(false);}
+        Ok(esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,raio,max)?&&
+           esferas_disjuntas_certificadas(f.mae,f.rm as u64,b,raio,max)?)
+    }
     pub(super) fn raio_semente(&self)->u64{self.geometria.forma.rs as u64}
     pub(super) fn fim_formacao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.fim().ok()}
     pub(super) fn checkpoint(&self)->Vec<u8>{
@@ -3636,4 +3650,19 @@ fn s708_inventario_mesma_mae_pos_saida(){
     }
     assert!(cont>0);assert!(ativos.camada(11).unwrap()>=corte_inicial);assert_eq!(ativos.get(11).unwrap().checkpoint(),bb_raw);
     println!("S708 transferência controlada de inventário e {cont} frentes; irmã preservada, estado restaurado, guardas falsas sem mutação, sem certificado regional");
+}
+
+#[test]
+fn s780_uniao_extremos_varredura_unitaria(){
+    let mut casos=0u64;
+    for dx in -1i128..=1{for dy in -1i128..=1{for dz in -1i128..=1{
+        let d=[dx,dy,dz];let ns=dot(d,d);if ns==0{continue;}
+        for r in 1i128..=8{for x in -10i128..=10{for y in -10i128..=10{for z in -10i128..=10{
+            let p=[x,y,z];let q=[x-dx,y-dy,z-dz];let a=dot(p,p);let b=dot(q,q);let proj=dot(p,d);
+            let dentro=if proj<=0{a<=r*r}else if proj>=ns{b<=r*r}else{a*ns-proj*proj<=r*r*ns};
+            assert_eq!(dentro,a<=r*r||b<=r*r);
+            casos+=1;
+        }}}}
+    }}}
+    assert_eq!(casos,26*8*21u64.pow(3));
 }
