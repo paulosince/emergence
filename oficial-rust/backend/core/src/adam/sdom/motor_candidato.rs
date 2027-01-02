@@ -831,12 +831,12 @@ impl PlanoPrefixoTerminalGate{
 struct CorredorExternoS796{
     de:Instante,ate:Instante,
     // (semente, mãe, centro mãe, centro da envolvente, raio)
-    sementes:Vec<(u64,u64,Voxel,Voxel,u64)>,
+    sementes:Vec<(u64,u64,crate::Voxel,crate::Voxel,u64)>,
     ligados:Vec<(u64,crate::espaco::influencia::Caixa)>,
 }
 #[cfg(all(feature="certificacao-numerica",test))]
 impl CorredorExternoS796{
-    fn contem(c:Voxel,r:u64,p:Voxel,raio:u64)->bool{
+    fn contem(c:crate::Voxel,r:u64,p:crate::Voxel,raio:u64)->bool{
         // L1 é majorante da distância euclidiana. Inclui halo de
         // contato sem inferir ocupação pela caixa.
         u128::from(raio)+1+u128::from(c.x.abs_diff(p.x))+u128::from(c.y.abs_diff(p.y))+u128::from(c.z.abs_diff(p.z))<=u128::from(r)
