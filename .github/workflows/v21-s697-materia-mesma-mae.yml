@@ -1,0 +1,29 @@
+name: V21 S697 prova de domínios maternos disjuntos
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s697-materia-mesma-mae.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - name: Conferir suporte e todos os voxels alterados
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s697_caixas_mutacao_e_apoio_da_mesma_mae -- --nocapture
+          cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s697_caixas_mutacao_e_apoio_da_mesma_mae -- --nocapture

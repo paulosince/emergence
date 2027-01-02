@@ -912,6 +912,26 @@ impl BrotoRetiradaSuperficial{
     fn mundo(&self,p:[i128;3])->Option<Voxel>{
         let mut d=[0i64;3];d[self.eixo]=i64::try_from(p[0]*self.sg).ok()?;d[(self.eixo+1)%3]=i64::try_from(p[1]).ok()?;d[(self.eixo+2)%3]=i64::try_from(p[2]).ok()?;self.mae.deslocar(d[0],d[1],d[2])
     }
+    /// S697: caixas das alterações possíveis sobre a matéria
+    /// nominal, não a caixa de todo o soma. Inclui também a face
+    /// materna que sustenta a raiz. Servem somente para PROVA
+    /// prospectiva de dois brotos na mesma mãe; ainda não
+    /// modificam cadastro, consulta ou os relógios.
+    fn caixas_mutacao_e_apoio(&self)->Option<[crate::espaco::influencia::Caixa;3]>{
+        use crate::espaco::influencia::Caixa;
+        let d=self.proj(self.doador);
+        let (yl,yh,zl,zh)=(d[1]-self.rs,d[1]+self.rs,d[2]-self.rs,d[2]+self.rs);
+        let minabs=|a:i128,b:i128|if a<=0&&b>=0{0}else{a.abs().min(b.abs())};
+        let a=self.rm*self.rm-minabs(yl,yh).pow(2)-minabs(zl,zh).pow(2);
+        let b=self.rm*self.rm-yl.abs().max(yh.abs()).pow(2)-zl.abs().max(zh.abs()).pow(2);
+        if a<0||b<0{return None;}
+        let (xl,xh)=(-Self::raiz_i(a),-Self::raiz_i(b)+2*self.rs);
+        if xl>xh||xh>=0{return None;}
+        let l=self.mundo([xl,yl,zl])?;let h=self.mundo([xh,yh,zh])?;
+        let debito=Caixa::nova(Voxel::novo(l.x.min(h.x),l.y.min(h.y),l.z.min(h.z)),Voxel::novo(l.x.max(h.x),l.y.max(h.y),l.z.max(h.z))).ok()?;
+        let semente=Caixa::ponto(self.centro).expandir(u128::try_from(self.rs).ok()?).ok()?;
+        Some([debito,semente,Caixa::ponto(self.face)])
+    }
     /// Crivo conservador da retirada COMPLETA, portanto também
     /// de toda retirada parcial. O retângulo transversal pode
     /// conter colunas vazias; subdividir não muda matéria.
@@ -3088,4 +3108,36 @@ fn s526_pos_broto_consulta_materia(){
     println!("S558 duas pausas isoladas e retomadas auditadas; demais relógios avançam, sem backlog, POS03 byte a byte");
     println!("S554 24 fronteiras conjuntas: reposição/migração/expansão {:?}; recusa atomicamente, restaura relógios e não reexecuta",cont);
     println!("S526 fase inicial pós-desprendimento: antiga ocupação removida, nova semente, débito e relógios preservados; guardas de fase e material obrigatórias");
+}
+
+#[cfg(test)]
+#[test]
+fn s697_caixas_mutacao_e_apoio_da_mesma_mae(){
+    use crate::espaco::influencia::Caixa;
+    let dentro=|b:Caixa,p:Voxel|{let l=b.min();let h=b.max();(l.x..=h.x).contains(&p.x)&&(l.y..=h.y).contains(&p.y)&&(l.z..=h.z).contains(&p.z)};
+    let mut casos=0usize;let mut alteracoes=0usize;let mut disjuntos=0usize;let mut conflitos=0usize;
+    for (rm,rs) in [(8i64,1i64),(14,2)]{
+        let mut gs=Vec::new();
+        for e in 0..3{for sg in [-1i64,1]{
+            let p=|x:i64|{let mut v=[0;3];v[e]=sg*x;Voxel::novo(v[0],v[1],v[2])};
+            let f=BrotoRetiradaSuperficial::nova(p(0),rm as u64,p(rm+rs+1),rs as u64,p(rm+1),p(rm),p(-rm+1),e).unwrap();
+            let cx=f.caixas_mutacao_e_apoio().unwrap();let limite=rm+2*rs+2;
+            for x in -limite..=limite{for y in -limite..=limite{for z in -limite..=limite{
+                let v=Voxel::novo(x,y,z);let antes=f.propriedade(v,None);
+                for k in 0..=u128::try_from(6*rs).unwrap(){
+                    let depois=f.propriedade(v,Some(k));
+                    if antes!=depois{
+                        alteracoes+=1;
+                        assert!(dentro(cx[0],v)||dentro(cx[1],v),"S697 voxel modificado fora da prova");
+                    }
+                }
+            }}}
+            assert!(dentro(cx[2],f.face));casos+=1;gs.push(cx);
+        }}
+        for i in 0..gs.len(){for j in i+1..gs.len(){
+            if gs[i].iter().all(|&a|gs[j].iter().all(|&b|a.distancia_minima_pm(b)>0)){disjuntos+=1;}else{conflitos+=1;}
+        }}
+    }
+    assert_eq!(casos,12);assert!(alteracoes>0&&disjuntos>0&&conflitos>0);
+    println!("S697 {casos} geometrias, {alteracoes} alterações exaustivamente contidas, {disjuntos} pares disjuntos, {conflitos} exigem refinamento; nenhum cadastro");
 }
