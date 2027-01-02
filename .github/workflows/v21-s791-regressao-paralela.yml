@@ -1,0 +1,27 @@
+name: V21 S791 regressão integral paralela
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s791-regressao-paralela.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  regressao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [debug, release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust integral com guardas de overflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${{ matrix.modo }}" = release ]; then args+=(--release); fi
+          cargo test --locked "${args[@]}" --manifest-path oficial-rust/backend/core/Cargo.toml -- --nocapture

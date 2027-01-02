@@ -13926,6 +13926,80 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s790_preparar_delta_dezenove(){
+        let Ok(modo)=std::env::var("V21_S790_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:19,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S790 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"preparar");
+        let d=std::fs::read(dir.join("s773-depois.bin")).unwrap();
+        let (tr,m)=restaurar!(&d,antigo);
+        assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S790 identidade original divergente");
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);
+        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        assert_eq!(m.uints.quantidade(),0);
+        let testemunho=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.proxima_frente(m.onda_intervalar.as_ref().unwrap().relogios_para_prova()),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+        let bytes=m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap();
+        drop(m);drop(tr);
+        let (tr,rest)=restaurar!(&bytes,novo);
+        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S790 identidade antiga divergente");
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S790 identidade nova divergente");
+        assert_eq!(rest.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.proxima_frente(rest.onda_intervalar.as_ref().unwrap().relogios_para_prova()),b.sonda_expansao_pausada())).collect::<Vec<_>>(),testemunho);
+        assert_eq!(rest.uints.quantidade(),0);
+        // Só sondagem imutável da fronteira recusada no estado
+        // de referência. Não assumir que falha de varredura é colisão.
+        let sonda=(||->Option<()>{
+            use crate::adam::pcrt::intervalo_causal::IntervaloInstante;
+            let o=rest.onda_intervalar.as_ref()?;
+            let reg=&rest.regional.as_ref()?.1;
+            let malha=rest.ustrs.malha_regional()?;
+            let mut externas=rest.janelas_resposta_gate.iter().filter(|(k,_)|!rest.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
+            let concluidos=rest.cotas_movimento_concluidos()?;externas.extend(concluidos.iter().map(|&(_,t)|t));
+            for (id,r) in rest.brotos_desprendidos.iter(){println!("S790 próxima frente id={id} {:?}",r.proxima_frente(o.relogios_para_prova()));}
+            let lote=rest.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&externas)?;
+            let t=lote.first()?.1.tempo;let li=o.limites(t).ok()?;
+            println!("S790 sonda lote {lote:?}; limite {:?}; horizonte {:?}; agenda {:?}; reg {:?}; último {:?}",li,rest.plano_coorte_estatica.as_ref()?.horizonte,rest.agenda.proximo(),reg.proxima_fronteira(),rest.ultimo_lote_intervalar);
+            for &(id,f) in &lote{
+                let r=rest.brotos_desprendidos.get(id)?;
+                let (a,raio,n)=r.estado_fisico()?;
+                let mut outras=rest.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+                outras.extend(rest.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
+                let intervalo=IntervaloInstante::novo(o.limites(r.tempo_publicado()).ok()?.minimo,li.maximo).ok()?;
+                let radial=r.broto_original().certificar_afastamento_soma(a,f.centro,f.raio,300000).ok();
+                let extremos=r.broto_original().certificar_varredura_soma_local(a,f.centro,f.raio,300000).ok();
+                let varredura=super::super::uint_volume_regional::varredura_frente_pos_broto(malha,reg,r,f,&outras,intervalo,300000).ok();
+                let testemunha=r.testemunha_materna(f,300000);
+                println!("S790 sonda material id={id} centro {a:?}->{:?} raio {raio}->{} rec {n}->{} radial={radial:?} extremos={extremos:?} varredura={varredura:?} testemunha_materna={testemunha:?}",f.centro,f.raio,f.recuperadas);
+            }
+            Some(())
+        })();
+        println!("S790 sonda encerrada sem publicar: {}",sonda.is_some());
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S790 sonda alterou estado");
+        println!("S790 testemunhos locais (não publicados): {testemunho:?}; {} bytes",bytes.len());
+        std::fs::write(dir.join("nova790.bin"),&bytes).unwrap();
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s785_preparar_delta_dezoito(){
         let Ok(modo)=std::env::var("V21_S785_MODO") else {return;};
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};

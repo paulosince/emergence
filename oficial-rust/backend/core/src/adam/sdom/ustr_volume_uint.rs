@@ -850,6 +850,44 @@ fn s789_fatias_contra_oraculo(){
     assert_eq!(casos,25*15u64.pow(3));
     println!("S789 {casos} geometrias inteiras contra enumeração independente");
 }
+/// S790: oráculo sem poda da lente. Para cada coordenada
+/// inteira do intervalo no eixo menor, examina TODO intervalo
+/// t admitido pelas duas projeções e a paridade do outro eixo.
+/// Empregado só na auditoria dos casos reais do S789.
+#[cfg(test)]
+fn intersecao_fatias_s790_sem_lente(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
+    if ra==0||rb==0||ra>RS as u64||rb>RS as u64{return Err(ErroVolume::Limite);}
+    let d=delta(a,b);let(r,s)=(i128::from(ra),i128::from(rb));let den=r+s;
+    if d.iter().any(|v|v.abs()>den)||dot(d,d)>den*den{return Ok((None,false));}
+    let k=(0..3).min_by_key(|&i|d[i].abs()).unwrap();
+    let e=(0..3).filter(|&i|i!=k).collect::<Vec<_>>();let(i,j)=(e[0],e[1]);
+    let(p,q,c)=(d[i].abs(),d[j].abs(),d[k].abs());
+    let (t0,d0)=(p+q,p-q);
+    let raiz=|n:i128|{let a=crate::medidas::raiz_inteira_teto(n as u128) as i128;if a*a>n{a-1}else{a}};
+    let sg=|x:i128|if x<0{-1}else{1};
+    let mut vistos=0u64;
+    for z in 0..=c{
+        if vistos>=max{return Ok((None,true));}vistos+=1;
+        let(r2,s2)=(2*(r*r-z*z),2*(s*s-(z-c).pow(2)));
+        if r2<0||s2<0{continue;}
+        let (rt,st)=(raiz(r2),raiz(s2));
+        for t in (-rt).max(t0-st)..=rt.min(t0+st){
+            if vistos>=max{return Ok((None,true));}vistos+=1;
+            let (u,w)=(raiz(r2-t*t),raiz(s2-(t-t0).pow(2)));
+            let mut l=(-u).max(d0-w);let h=u.min(d0+w);
+            if (l-t).rem_euclid(2)!=0{l+=1;}
+            if l>h{continue;}
+            let mut xyz=[0i64;3];
+            xyz[k]=i64::try_from(z*sg(d[k])).map_err(|_|ErroVolume::Limite)?;
+            xyz[i]=i64::try_from((t+l)/2*sg(d[i])).map_err(|_|ErroVolume::Limite)?;
+            xyz[j]=i64::try_from((t-l)/2*sg(d[j])).map_err(|_|ErroVolume::Limite)?;
+            let v=a.deslocar(xyz[0],xyz[1],xyz[2]).ok_or(ErroVolume::Limite)?;
+            if !esfera_inteira(a,v,ra)||!esfera_inteira(b,v,rb){return Err(ErroVolume::Limite);}
+            return Ok((Some(v),false));
+        }
+    }
+    Ok((None,false))
+}
 fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
     if ra==0||rb==0||ra>RS as u64||rb>RS as u64{return Err(ErroVolume::Limite);}
     let d=delta(a,b);let total=i128::from(ra+rb);
@@ -866,6 +904,12 @@ fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Optio
     #[cfg(test)]
     if out==(None,true)&&std::env::var_os("V21_S789_FATIAS").is_some(){
         let novo=intersecao_fatias_s789(a,ra,b,rb,max)?;
+        if std::env::var_os("V21_S790_ORACULO_REAL").is_some(){
+            let oraculo=intersecao_fatias_s790_sem_lente(a,ra,b,rb,10_000_000)?;
+            assert!(!novo.1&&!oraculo.1,"S790 oráculo ou candidato pendente");
+            assert_eq!(novo.0.is_some(),oraculo.0.is_some(),"S790 poda da lente divergente");
+            println!("S790 geometria real conferida sem poda: {a:?} r{ra} / {b:?} r{rb} -> {oraculo:?}");
+        }
         println!("S789 nominal pendente: {a:?} r{ra} / {b:?} r{rb} -> {novo:?}");
         return Ok(novo);
     }
