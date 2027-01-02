@@ -13152,7 +13152,9 @@ mod tests{
         {
             use crate::adam::pcrt::intervalo_causal::TempoDependente;
             let mut novos=Vec::<String>::new();
-            for ciclo in 0..12{
+            let ciclos=std::env::var("V21_S788_CICLOS").ok().map(|s|s.parse::<usize>().unwrap()).unwrap_or(12);
+            assert!((12..=4096).contains(&ciclos));
+            for ciclo in 0..ciclos{
                 // A tentativa de agrupamento usa o menor limite
                 // independente, não um número de voxels escolhido.
                 let o=escopo.estado().onda_intervalar.as_ref().unwrap();
@@ -13231,6 +13233,14 @@ mod tests{
                 }
             }
             if pausa_indeterminada{break;}
+                if ciclos>12&&ciclo==11{
+                    let fim=escopo.estado().brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+                    std::fs::write(dir.join("s788-prefixo12.bin"),escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+                    std::fs::write(dir.join("s788-prefixo12.trace"),format!("{novos:?}; {fim:?}")).unwrap();
+                }
+                if ciclos>12&&(ciclo+1)%128==0{
+                    println!("S788 ciclos completos {} / {ciclos}, efeitos registrados {}",ciclo+1,novos.len());
+                }
                 if ciclo==2{
                     std::fs::write(dir.join("s773-prefixo3.bin"),escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
                     let fim=escopo.estado().brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
