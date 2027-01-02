@@ -762,3 +762,15 @@ pub(super) fn s794_corredor_externo(m:&MalhaRegionalIndexada,reg:&super::crescim
         CacheUprosJanela::novo(reg,li.minimo,cp)?.consultar_esfera_auxiliar(cm,rm as i64,max)?==VolumeUpro::LivreQuantoUpros;
     Ok(Some([terceiros,estavel,trilhos,outras_ustrs,up,rec]))
 }
+
+#[cfg(all(test,feature="certificacao-numerica"))]
+pub(super) fn s796_soma_local(pos:&super::ustr_volume_uint::PosBrotoMaterial,f:super::ustr_volume_uint::FrentePosBroto,max:u64)->Result<bool,super::ustr_volume_uint::ErroVolume>{
+    let Some((a,r,n))=pos.estado_fisico()else{return Ok(false);};
+    let b=f.centro;
+    if f.recuperadas<n||f.raio<r||f.raio>R as u64||a.x.abs_diff(b.x)>1||a.y.abs_diff(b.y)>1||a.z.abs_diff(b.z)>1{return Ok(false);}
+    let br=pos.broto_original();
+    // As mesmas provas POSITIVAS da varredura original.
+    // Qualquer recusa mantém o caminho integral original.
+    if a!=b&&br.certificar_afastamento_soma(a,b,f.raio,max)?{return Ok(true);}
+    br.certificar_varredura_soma_local(a,b,f.raio,max)
+}

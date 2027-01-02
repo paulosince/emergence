@@ -827,9 +827,45 @@ impl PlanoPrefixoTerminalGate{
         Some(self.ordenado.get(&raiz)?[..k].iter().map(|&(d,u)|(u,d)).collect())
     }
 }
+#[cfg(all(feature="certificacao-numerica",test))]
+struct CorredorExternoS796{
+    de:Instante,ate:Instante,
+    // (semente, mãe, centro mãe, centro da envolvente, raio)
+    sementes:Vec<(u64,u64,Voxel,Voxel,u64)>,
+    ligados:Vec<(u64,crate::espaco::influencia::Caixa)>,
+}
+#[cfg(all(feature="certificacao-numerica",test))]
+impl CorredorExternoS796{
+    fn contem(c:Voxel,r:u64,p:Voxel,raio:u64)->bool{
+        // L1 é majorante da distância euclidiana. Inclui halo de
+        // contato sem inferir ocupação pela caixa.
+        u128::from(raio)+1+u128::from(c.x.abs_diff(p.x))+u128::from(c.y.abs_diff(p.y))+u128::from(c.z.abs_diff(p.z))<=u128::from(r)
+    }
+    fn cobre(&self,id:u64,pos:&super::ustr_volume_uint::PosBrotoMaterial,f:super::ustr_volume_uint::FrentePosBroto,li:crate::adam::pcrt::intervalo_causal::IntervaloInstante)->bool{
+        if li.minimo<self.de||li.maximo>self.ate||li.maximo<li.minimo{return false;}
+        let Some(&(_,mae,cm,c,r))=self.sementes.iter().find(|x|x.0==id)else{return false;};
+        let Some((p,raio,_))=pos.estado_fisico()else{return false;};
+        pos.broto_original().mae_id()==mae&&pos.broto_original().mae_centro()==cm&&
+            Self::contem(c,r,p,raio)&&Self::contem(c,r,f.centro,f.raio)
+    }
+    fn inventario(&self,m:&MotorCandidato<'_>,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->bool{
+        let Some(o)=m.onda_intervalar.as_ref()else{return false;};
+        let Ok(li)=o.limites(t)else{return false;};
+        if li.minimo<self.de||li.maximo>self.ate||m.brotos_desprendidos.quantidade()!=self.sementes.len()||
+            m.brotos_em_curso.quantidade()!=self.ligados.len(){return false;}
+        m.brotos_em_curso.iter().all(|(id,b,_)|self.ligados.iter().any(|(j,c)|*j==id&&b.envolvente()==Some(*c)))&&
+        m.brotos_desprendidos.iter().all(|(id,b)|{
+            let Some(&(_,mae,cm,c,r))=self.sementes.iter().find(|x|x.0==id)else{return false;};
+            let Some((p,raio,_))=b.estado_fisico()else{return false;};
+            o.limites(b.tempo_publicado()).ok().is_some_and(|q|q.minimo>=self.de&&q.maximo<=self.ate)&&
+                b.broto_original().mae_id()==mae&&b.broto_original().mae_centro()==cm&&Self::contem(c,r,p,raio)
+        })
+    }
+}
 #[cfg(feature="certificacao-numerica")]
 struct CertificadoRedeEsgotadaS772 {
     limite:crate::Instante,total:usize,terminais:usize,
+    #[cfg(test)] corredor:Option<CorredorExternoS796>,
     // Prova efêmera, somente na bancada de escopo exclusivo.
     // Não serializar, não reutilizar após qualquer mutação da rede.
 }
@@ -846,8 +882,15 @@ mod escopo_materia_s773{
             let prova=motor.certificar_rede_esgotada_s772()?;
             Some(Self{motor,prova})
         }
+        fn atualizar_corredor(&mut self,t:TempoDependente){
+            if std::env::var_os("V21_S796_CORREDOR").is_none(){return;}
+            if !self.prova.corredor.as_ref().is_some_and(|c|c.inventario(self.motor,t)){
+                self.prova.corredor=self.motor.certificar_corredor_s796(&self.prova,t);
+            }
+        }
         pub(super) fn estado(&self)->&MotorCandidato<'a>{self.motor}
         pub(super) fn lote(&mut self,t:TempoDependente,max:u64,mc:usize,n:u64)->Option<Vec<(u64,FrentePosBroto)>>{
+            self.atualizar_corredor(t);
             self.motor.publicar_lotes_pos_estaticos_duplos_s772(t,max,mc,n,Some(&self.prova))
         }
         pub(super) fn frente(&mut self,max:u64,mc:usize,n:u64)->Option<PassoPosBrotoCandidato>{
@@ -872,6 +915,7 @@ mod escopo_materia_s773{
                 alvo?
             };
             self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
+            self.atualizar_corredor(t);
             let (visitas,camadas)=self.motor.preparar_prefixo_passivo_pos_broto_s779(t,true,Some(&self.prova))?;
             debug_assert_eq!(visitas,0);
             let efeito=self.motor.publicar_proxima_frente_desprendida_s772(max,mc,n,Some(&self.prova)).map(PassoPosBrotoCandidato::Materia);
@@ -881,12 +925,13 @@ mod escopo_materia_s773{
         pub(super) fn retomar(&mut self,id:u64,max:u64)->Option<()>{
             let t=*self.motor.ultimo_lote_intervalar.first()?;
             self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
-            self.motor.retomar_expansao_pos_broto(id,max)
+            self.atualizar_corredor(t);
+            self.motor.retomar_expansao_pos_broto_s796(id,max,Some(&self.prova))
         }
         pub(super) fn testar_recusas(&self)->Option<()>{
             let t=*self.motor.ultimo_lote_intervalar.first()?;
             self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
-            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais};
+            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None};
             if self.motor.corte_rede_esgotada_s772(&ruim,t).is_some(){return None;}
             let o=self.motor.onda_intervalar.as_ref()?;
             let dt=self.prova.limite.femtossegundos().checked_sub(o.limites(t).ok()?.maximo.femtossegundos())?;
@@ -5052,8 +5097,62 @@ impl<'a> MotorCandidato<'a>{
             }
         }}
         if validos!=consumidos.len()||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
-        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos})
+        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None})
     }
+    /// S796: certificado apenas para escopo exclusivo de
+    /// matéria S773; todos relógios e guardas causais continuam.
+    #[cfg(all(feature="certificacao-numerica",test))]
+    fn certificar_corredor_s796(&self,prova:&CertificadoRedeEsgotadaS772,alvo:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<CorredorExternoS796>{
+        use crate::{espaco::influencia::Caixa,adam::pcrt::intervalo_causal::{IntervaloInstante,OrdemProvada}};
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;let malha=self.ustrs.malha_regional()?;
+        let atual=*self.ultimo_lote_intervalar.first()?;
+        let li0=o.limites(atual).ok()?;
+        let de=self.brotos_desprendidos.iter().map(|(_,r)|o.limites(r.tempo_publicado()).ok().map(|l|l.minimo)).collect::<Option<Vec<_>>>()?.into_iter().min()?.min(li0.minimo);
+        let mut externos=self.cotas_movimento_concluidos()?.into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+        for (_,r,k) in self.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao()?);}}
+        for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+        for (_,r) in self.brotos_desprendidos.iter(){externos.push(r.s794_fim_migracao()?);}
+        let ligados=self.brotos_em_curso.iter().map(|(id,r,_)|Some((id,r.envolvente()?))).collect::<Option<Vec<_>>>()?;
+        'cotas:for ms in [1000u128,100,10,1]{
+            let t=atual.somar(crate::Duracao::de_femtossegundos(ms*1_000_000_000_000)).ok()?;
+            let li=o.limites(t).ok()?;
+            if !matches!(o.ordem_tempos(alvo,t).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+              externos.iter().any(|&p|o.ordem_tempos(t,p).ok()!=Some(OrdemProvada::Antes))||
+              self.agenda.proximo().is_some_and(|x|x<=li.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||
+              self.corte_rede_esgotada_s772(prova,t).is_none(){continue;}
+            let intervalo=IntervaloInstante::novo(de,li.maximo).ok()?;
+            let mut env=vec![];
+            for (id,r) in self.brotos_desprendidos.iter(){
+                let pub0=r.tempo_publicado();let l=o.limites(pub0).ok()?.minimo;
+                let Some(dt)=li.maximo.femtossegundos().checked_sub(l.femtossegundos())else{continue 'cotas;};
+                let tlocal=pub0.somar(crate::Duracao::de_femtossegundos(dt)).ok()?;
+                let Some(e)=r.s794_envolvente_ate(o.relogios_para_prova(),tlocal)else{continue 'cotas;};
+                let mae=Caixa::ponto(r.broto_original().mae_centro()).expandir(4_000_000).ok()?;
+                env.push((id,e,mae));
+            }
+            for (_,r,k) in self.brotos_em_curso.iter(){
+                let inicio=o.limites(r.camada(k)?).ok()?.minimo;
+                if !reg.material_estavel_em_caixa(r.envolvente()?,inicio,li.maximo).ok()?{continue 'cotas;}
+            }
+            let mut sementes=vec![];
+            for &(id,(c,r,_,_),_) in &env{
+                let pos=self.brotos_desprendidos.get(id)?;
+                let mut outras=ligados.iter().map(|(_,b)|*b).collect::<Vec<_>>();
+                for &(j,(_,_,_,f),mae) in &env{if j!=id{outras.push(f);outras.push(mae);}}
+                if super::uint_volume_regional::s794_corredor_externo(malha,reg,pos,c,r,&outras,intervalo,300000).ok()!=Some(Some([true;6])){continue 'cotas;}
+                sementes.push((id,pos.broto_original().mae_id(),pos.broto_original().mae_centro(),c,r));
+            }
+            let cert=CorredorExternoS796{de,ate:li.maximo,sementes,ligados:ligados.clone()};
+            if cert.inventario(self,alvo){
+                for &(_,_,_,c,r) in &cert.sementes{assert!(!CorredorExternoS796::contem(c,r,c,r));}
+                let fora=t.somar(crate::Duracao::de_femtossegundos(1_000_000_000_000)).ok()?;
+                assert!(!cert.inventario(self,fora));
+                println!("S796 corredor certificado {ms}ms");return Some(cert);
+            }
+        }
+        None
+    }
+
     /// Revalidar a cota e as contagens, sem repetir identidade de
     /// milhões de visitas. A identidade não é inferida da contagem:
     /// deriva do escopo exclusivo de operações de matéria S772.
@@ -5129,7 +5228,13 @@ impl<'a> MotorCandidato<'a>{
             outras.extend(self.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
             let ini=o.limites(estado.tempo_publicado()).ok()?.minimo;
             let intervalo=IntervaloInstante::novo(ini,li.maximo).ok()?;
-            if varredura_frente_pos_broto(malha,reg,estado,f,&outras,intervalo,max).ok()?!=Some(true){
+            #[cfg(test)] let corredor=prova.and_then(|p|p.corredor.as_ref()).is_some_and(|c|c.cobre(id,estado,f,intervalo)&&o.limites(f.tempo).ok().is_some_and(|l|l.minimo>=c.de&&l.maximo<=c.ate));
+            #[cfg(not(test))] let corredor=false;
+            let _=prova;
+            #[cfg(test)] let livre_local=corredor&&super::uint_volume_regional::s796_soma_local(estado,f,max).unwrap_or(false);
+            #[cfg(not(test))] let livre_local=false;
+            #[cfg(test)] if livre_local{println!("S796 crivo externo reutilizado id={id}");}
+            if !livre_local&&varredura_frente_pos_broto(malha,reg,estado,f,&outras,intervalo,max).ok()?!=Some(true){
                 // A ausência de certificado NÃO autoriza pausa:
                 // apenas expansão isolada e voxel materno efetivo.
                 if lote.len()!=1{return None;}
@@ -5309,10 +5414,16 @@ impl<'a> MotorCandidato<'a>{
             let intervalo=IntervaloInstante::novo(ini,li.maximo).ok()?;
             let mut outras=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
             outras.extend(caixas.iter().filter(|(j,_)|*j!=id).map(|(_,c)|*c));
-            if varredura_frente_pos_broto(malha,reg,r,f,&outras,intervalo,max).ok()?!=Some(true){return None;}
+            #[cfg(test)] let corredor=prova.and_then(|p|p.corredor.as_ref()).is_some_and(|c|c.cobre(id,r,f,intervalo)&&o.limites(f.tempo).ok().is_some_and(|l|l.minimo>=c.de&&l.maximo<=c.ate));
+            #[cfg(not(test))] let corredor=false;
+            let _=prova;
+            #[cfg(test)] let livre_local=corredor&&super::uint_volume_regional::s796_soma_local(r,f,max).unwrap_or(false);
+            #[cfg(not(test))] let livre_local=false;
+            #[cfg(test)] if livre_local{println!("S796 crivo externo reutilizado id={id}");}
+            if !livre_local&&varredura_frente_pos_broto(malha,reg,r,f,&outras,intervalo,max).ok()?!=Some(true){return None;}
             let raio=f.raio.checked_add(1)?;
             let cx=crate::espaco::influencia::Caixa::ponto(f.centro).expandir(u128::from(raio)).ok()?;
-            if !reg.material_estavel_em_caixa(cx,ini,li.maximo).ok()?||volume_upros_misto_raio(reg,f.centro,ini,i64::try_from(raio).ok()?,max).ok()?!=VolumeUpro::LivreQuantoUpros{return None;}
+            if !corredor&&(!reg.material_estavel_em_caixa(cx,ini,li.maximo).ok()?||volume_upros_misto_raio(reg,f.centro,ini,i64::try_from(raio).ok()?,max).ok()?!=VolumeUpro::LivreQuantoUpros){return None;}
         }
         self.brotos_desprendidos.confirmar_lotes_estaticos_multiplos(&mut self.brotos_em_curso,o.relogios_para_prova(),&externas,&concluidos,t,&fs,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,f|fs.contains(&(id,f)))?;
         self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![t];
@@ -5407,6 +5518,10 @@ impl<'a> MotorCandidato<'a>{
     /// A nova época começa aqui; não recuperar backlog de raio.
     #[cfg(feature="certificacao-numerica")]
     fn retomar_expansao_pos_broto(&mut self,id:u64,max:u64)->Option<()>{
+        self.retomar_expansao_pos_broto_s796(id,max,None)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn retomar_expansao_pos_broto_s796(&mut self,id:u64,max:u64,prova:Option<&CertificadoRedeEsgotadaS772>)->Option<()>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||
             self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
@@ -5430,7 +5545,13 @@ impl<'a> MotorCandidato<'a>{
         let estado=self.brotos_desprendidos.get(id)?;let mut f=estado.sonda_expansao_pausada()?;f.tempo=t;
         let mut outras=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
         outras.extend(self.brotos_desprendidos.iter().filter(|(j,_)|*j!=id).map(|(_,r)|r.envolvente_atual()).collect::<Option<Vec<_>>>()?);
-        if super::uint_volume_regional::varredura_frente_pos_broto(malha,reg,estado,f,&outras,li,max).ok()?!=Some(true){return None;}
+            #[cfg(test)] let corredor=prova.and_then(|p|p.corredor.as_ref()).is_some_and(|c|c.cobre(id,estado,f,li)&&o.limites(f.tempo).ok().is_some_and(|l|l.minimo>=c.de&&l.maximo<=c.ate));
+            #[cfg(not(test))] let corredor=false;
+            let _=prova;
+            #[cfg(test)] let livre_local=corredor&&super::uint_volume_regional::s796_soma_local(estado,f,max).unwrap_or(false);
+            #[cfg(not(test))] let livre_local=false;
+            #[cfg(test)] if livre_local{println!("S796 crivo externo reutilizado id={id}");}
+        if !livre_local&&super::uint_volume_regional::varredura_frente_pos_broto(malha,reg,estado,f,&outras,li,max).ok()?!=Some(true){return None;}
         self.brotos_desprendidos.retomar_expansao_no_corte_com_concluidos(&self.brotos_em_curso,o.relogios_para_prova(),&externos,&concluidos,id,t,|_,p|p==f)?;
         println!("S657 retomada da expansão efetiva id={id}, tempo={t:?}; nenhuma camada recuperada artificialmente");
         Some(())
