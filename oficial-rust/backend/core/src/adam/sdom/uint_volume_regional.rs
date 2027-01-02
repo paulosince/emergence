@@ -178,25 +178,70 @@ pub fn volume_upros_misto(reg:&super::crescimento_regional_candidato::Cresciment
 /// que volume_upros_misto, descarta apenas AABBs disjuntas da
 /// envolvente e preserva ordem/identidade. Onde necessário,
 /// refinamento 192/384 continua com a peça original.
+// S786, bancada: memorizar certificações já concluídas, apenas
+// se a expressão material CANÔNICA inteira for idêntica. Não
+// usar ID, endereço, coordenada arredondada ou digest como chave.
+// As três variantes limitam toda leitura posterior ao próprio fim.
+// Prefixos ainda em crescimento nunca entram neste cache.
+// Não integra o estado do universo nem autoriza uma fronteira.
+#[cfg(all(test,feature="certificacao-numerica"))]
+std::thread_local!{
+    static MEMORIA_PECAS_S786: std::cell::RefCell<(usize,std::collections::BTreeMap<Vec<u8>,std::rc::Rc<super::upro_peca_universo::PrefixoPeca>>)> =
+        std::cell::RefCell::new((0,std::collections::BTreeMap::new()));
+}
+#[cfg(feature="certificacao-numerica")]
+fn prefixo_96_s786(a:super::upro_peca_universo::PecaMaterialRef<'_>,t:crate::Instante)
+    ->Result<(Option<std::rc::Rc<super::upro_peca_universo::PrefixoPeca>>,bool),super::upro_peca_universo::ErroPeca>{
+    #[cfg(test)]
+    if std::env::var_os("V21_S786_CACHE_PECAS").is_some(){
+        use super::upro_peca_universo::PecaMaterialRef::*;
+        let fim=a.fim()?;
+        if t>=fim{
+            const LIM:usize=256*1024;
+            let chave=match a{Inteira(p)=>p.checkpoint(LIM),Cortada(p)=>p.checkpoint(LIM),Fracionaria(p)=>p.checkpoint(LIM)};
+            if let Some(k)=chave.filter(|k|k.len()<=LIM){
+                if let Some(x)=MEMORIA_PECAS_S786.with(|m|m.borrow().1.get(&k).cloned()){return Ok((Some(x),true));}
+                let x=a.certificar(fim,96)?.map(std::rc::Rc::new);
+                if let Some(ref p)=x{
+                    MEMORIA_PECAS_S786.with(|m|{
+                        let mut m=m.borrow_mut();
+                        if m.1.len()<8192&&m.0.checked_add(k.len()).is_some_and(|n|n<=16*1024*1024){
+                            m.0+=k.len();m.1.insert(k,p.clone());
+                        }
+                    });
+                }
+                return Ok((x,false));
+            }
+        }
+    }
+    Ok((a.certificar(t,96)?.map(std::rc::Rc::new),false))
+}
 #[cfg(feature="certificacao-numerica")]
 pub(super) struct CacheUprosJanela<'a>{
     reg:&'a super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
     t:crate::Instante,caixa:Caixa,
-    pecas:Vec<(super::upro_peca_universo::PecaMaterialRef<'a>,super::upro_peca_universo::PrefixoPeca)>,
+    pecas:Vec<(super::upro_peca_universo::PecaMaterialRef<'a>,std::rc::Rc<super::upro_peca_universo::PrefixoPeca>)>,
     totais:usize,
 }
 #[cfg(feature="certificacao-numerica")]
 impl<'a> CacheUprosJanela<'a>{
     pub(super) fn novo(reg:&'a super::crescimento_regional_candidato::CrescimentoRegionalCandidato,t:crate::Instante,caixa:Caixa)->Result<Self,ErroVolumeRegional>{
         let mut pecas=vec![];let mut totais=0usize;let(l,h)=(caixa.min(),caixa.max());
+        let mut acertos=0usize;
+        #[cfg(test)] let inicio_s786=std::time::Instant::now();
         for a in reg.pecas_materiais(){
             totais+=1;
-            if let Some(x)=a.certificar(t,96).map_err(|_|ErroVolumeRegional::Capacidade)?{
+            let (x,hit)=prefixo_96_s786(a,t).map_err(|_|ErroVolumeRegional::Capacidade)?;
+            acertos+=hit as usize;
+            if let Some(x)=x{
                 let(lo,hi)=x.limites();
                 if h.x<lo.x||h.y<lo.y||h.z<lo.z||l.x>hi.x||l.y>hi.y||l.z>hi.z{continue;}
                 pecas.push((a,x));
             }
         }
+        #[cfg(test)]
+        if std::env::var_os("V21_S786_CACHE_PECAS").is_some(){println!("S786 peças={totais} acertos={acertos} locais={} em {:.6}s",pecas.len(),inicio_s786.elapsed().as_secs_f64());}
+        let _=acertos;
         Ok(Self{reg,t,caixa,pecas,totais})
     }
     pub(super) fn contagens(&self)->(usize,usize){(self.totais,self.pecas.len())}
