@@ -4574,6 +4574,31 @@ impl<'a> MotorCandidato<'a>{
         for &(base,raiz) in entradas.values(){previsto=previsto.checked_add(plano.quantidade_por_limite(raiz,base,t,Some(t),o)?)?;}
         let atual=o.chaves_visitas_confirmadas().len();
         if previsto==atual&&ps.iter().all(|&(id,k)|self.brotos_em_curso.camada(id)==Some(k)){return Some((0,0));}
+        // S736: o conjunto de visitas já confirmado é exatamente
+        // o prefixo, não há novos terminais neste corte, e a fila
+        // não tem fronteira anterior. Preservar onda e registros
+        // byte a byte em vez de reconstruir milhões de entradas.
+        // Comparar o resultado completo com o consumidor de referência.
+        if rapido&&std::env::var_os("V21_S736_PREFIXO_SEM_VISITAS").is_some()&&previsto==atual&&terminais_alvo.is_empty(){
+            if !o.fila_estritamente_posterior(t).ok()?||g.decisoes.len()!=atual||self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()!=atual{return None;}
+            let mut total=0usize;
+            for (&s,&(base,raiz)) in &entradas{
+                let k=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;total=total.checked_add(k)?;
+                for &(d,u) in plano.ordenado.get(&raiz)?.get(..k)?{
+                    if o.tempo_visita_confirmada(s,u)!=Some(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}){return None;}
+                }
+            }
+            if total!=atual{return None;}
+            let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();
+            for &(id,k) in &ps{
+                let q=self.brotos_em_curso.get(id)?.camada(k)?;let h=o.limites(q).ok()?.maximo;
+                if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&q){lote.push(q);}
+            }
+            if lote.iter().any(|&q|o.ordem_tempos(q,t).ok()!=Some(OrdemProvada::Antes)){return None;}
+            self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+            self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
+            println!("S736 prefixo sem novas visitas: {total} identidades/tempos confirmados, {} prefixos; sem reconstrução da onda",ps.len());return Some((0,ps.len()));
+        }
         if previsto<atual{return None;}
         let mut vistos=o.copiar_visitas_confirmadas();let n0=vistos.len();let mut registros=self.registros_intervalares_estacao.clone();let mut decisoes=g.decisoes.clone();
         let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();
