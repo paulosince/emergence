@@ -2745,7 +2745,7 @@ impl BrotosDesprendidos{
         use ConsultaBrotamentoMaterial::*;
         if ativos.cotas().is_some(){return Some(Refinar);}
         let dentro=|c:crate::espaco::influencia::Caixa|{let x=c.min();let y=c.max();(x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z)};
-        let mut hit_ativo=None;let mut hit_pos=None;
+        let mut hits_ativos=Vec::new();let mut hits_pos=Vec::new();
         for (_,r,k) in ativos.iter(){
             let atual=r.camada(k)?;
             match a.ordem(atual,t).ok()?{
@@ -2756,7 +2756,7 @@ impl BrotosDesprendidos{
                 OrdemProvada::Indeterminada=>return Some(Refinar),
                 OrdemProvada::Depois=>return Some(FasePosteriorPendente),
             }
-            if dentro(r.envolvente()?){if hit_ativo.is_some(){return Some(Conflito);}hit_ativo=Some(r);}
+            if dentro(r.envolvente()?){hits_ativos.push(r);}
         }
         for (_,r) in self.iter(){
             let atual=r.tempo_publicado();
@@ -2768,13 +2768,28 @@ impl BrotosDesprendidos{
                 OrdemProvada::Indeterminada=>return Some(Refinar),
                 OrdemProvada::Depois=>return Some(FasePosteriorPendente),
             }
-            if dentro(r.envolvente_corpos(None)?){if hit_pos.is_some(){return Some(Conflito);}hit_pos=Some(r);}
+            if dentro(r.envolvente_corpos(None)?){hits_pos.push(r);}
         }
-        match (hit_ativo,hit_pos){
-            (Some(_),Some(_))=>Some(Conflito),
-            (Some(r),None)=>r.consultar(a,t,p,estatico).ok(),
-            (None,Some(r))=>r.consultar_atual(a,r.tempo_publicado(),p,estatico),
-            (None,None)=>Some(Definida{ustrs:estatico,broto:None}),
+        // S706: a envolvente comum da mãe não é matéria mutável.
+        // Manter todas as guardas de relógio acima; só compor a
+        // consulta de uma pós-formação com irmãs ativas quando cada
+        // par possui domínios exclusivos certificados. Duas filhas
+        // desprendidas ainda exigem prova própria.
+        if hits_ativos.len()+hits_pos.len()>1{
+            if hits_pos.len()!=1||hits_ativos.is_empty(){return Some(Conflito);}
+            let r=hits_pos[0];
+            for (i,b) in hits_ativos.iter().enumerate(){
+                if r.dominios_independentes_de_ativo(b,None)!=Some(true){return Some(Conflito);}
+                if hits_ativos.iter().skip(i+1).any(|c|b.mutacoes_independentes_mesma_mae(c)!=Some(true)){return Some(Conflito);}
+            }
+            hits_ativos.retain(|b|b.caixas_mutacao_e_apoio().is_some_and(|d|d.into_iter().any(dentro)));
+            if !r.dominios_pos_mutaveis(None)?.into_iter().any(dentro){hits_pos.clear();}
+        }
+        match (hits_ativos.as_slice(),hits_pos.as_slice()){
+            ([r],[])=>r.consultar(a,t,p,estatico).ok(),
+            ([],[r])=>r.consultar_atual(a,r.tempo_publicado(),p,estatico),
+            ([],[])=>Some(Definida{ustrs:estatico,broto:None}),
+            _=>Some(Conflito),
         }
     }
     /// S646: fronteira global das sementes já desprendidas. Não
@@ -3283,4 +3298,51 @@ fn s704_varredura_pos_mesma_mae(){
     let mut f=r.proxima_frente(&a).unwrap();f.centro=bb.centro();
     assert_eq!(r.dominios_independentes_de_ativo(&bb,Some(f)),Some(false));
     println!("S704 {cont} frentes prospectivas de uma filha móvel separadas da formação irmã, restauração igual, caminho sobre irmã recusado; sem guarda regional e sem desprendimento real");
+}
+
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s706_consulta_mista_mesma_mae(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante,OrdemProvada};
+    use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,ustr_material_rede::{ConsultaMaterial,Atribuicao}};
+    use ConsultaBrotamentoMaterial::*;
+    let mae=Voxel::novo(0,0,0);let base=BaseTemporal(0);
+    let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(crate::Instante::ZERO,crate::Instante::ZERO).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
+    let tardio=ini.somar(crate::Duracao::de_femtossegundos(1_000_000_000_000_000)).unwrap();
+    let fa=BrotoRetiradaSuperficial::nova(mae,4_000_000,Voxel::novo(4_500_001,0,0),500_000,Voxel::novo(4_000_001,0,0),Voxel::novo(4_000_000,0,0),Voxel::novo(-3_500_000,0,0),0).unwrap();
+    let fb=BrotoRetiradaSuperficial::nova(mae,4_000_000,Voxel::novo(0,4_500_001,0),500_000,Voxel::novo(0,4_000_001,0),Voxel::novo(0,4_000_000,0),Voxel::novo(0,-3_500_000,0),1).unwrap();
+    let ba=RegistroBrotamentoMaterial::novo(1,10,BrotoDependenteCandidato::novo(fa,ini).unwrap());
+    let bb=RegistroBrotamentoMaterial::novo(1,11,BrotoDependenteCandidato::novo(fb,tardio).unwrap());
+    let n=ba.quantidade_camadas();let fim=ba.fim_formacao().unwrap();
+    let mig=MigracaoSuaveUint::nova(fim,ba.centro(),DirecaoLocal::nova([1,0,0]).unwrap(),100).unwrap();
+    let t=mig.tempo_passo(1).unwrap();
+    let pos=PosBrotoMaterial::novo(ba,n-1,mig,&a,t,300000,|_,_,_|true).unwrap();
+    assert_eq!(pos.dominios_independentes_de_ativo(&bb,None),Some(true));
+    let mut lo=0;let mut hi=bb.quantidade_camadas()-1;
+    while lo<hi{
+        let mid=lo+(hi-lo+1)/2;
+        if matches!(a.ordem(bb.camada(mid).unwrap(),t).unwrap(),OrdemProvada::Antes|OrdemProvada::MesmoQuantum){lo=mid;}else{hi=mid-1;}
+    }
+    assert_eq!(a.ordem(t,bb.camada(lo+1).unwrap()).unwrap(),OrdemProvada::Antes);
+    // Controle explícito dos inventários, ainda não a admissão regional.
+    let mut ativos=BrotosEmCurso::novo();ativos.estados.insert(11,(bb,lo));
+    let mut posicoes=BrotosDesprendidos::novo();posicoes.estados.insert(10,pos);
+    let bb=ativos.get(11).unwrap();let pos=posicoes.get(10).unwrap();
+    let estatico=|p|ConsultaMaterial{certos:if esfera_inteira(mae,p,4_000_000){vec![Atribuicao{unidade:1,soma:true,prolongamentos:vec![]}]}else{vec![]},indeterminados:vec![]};
+    let c=pos.estado_fisico().unwrap().0;
+    let pontos=[c,bb.raiz(),mae,Voxel::novo(-3_999_999,0,0),Voxel::novo(0,-3_999_999,0),Voxel::novo(4_000_000,0,0),Voxel::novo(0,4_000_000,0),Voxel::novo(7_000_000,0,0)];
+    for p in pontos{
+        let x=pos.consultar_atual(&a,t,p,estatico(p)).unwrap();
+        let y=bb.consultar(&a,t,p,estatico(p)).unwrap();
+        let nominal=Definida{ustrs:estatico(p),broto:None};
+        assert!(x==nominal||y==nominal,"domínios independentes não podem alterar o mesmo voxel");
+        let esperado=if x!=nominal{x}else{y};
+        assert_eq!(posicoes.consultar_no_corte(&ativos,&a,t,p,estatico(p)),Some(esperado));
+    }
+    assert!(matches!(posicoes.consultar_no_corte(&ativos,&a,t,c,estatico(c)),Some(Definida{broto:Some(10),..})));
+    assert!(matches!(posicoes.consultar_no_corte(&ativos,&a,t,bb.raiz(),estatico(bb.raiz())),Some(Definida{broto:Some(11),..})));
+    let f=pos.proxima_frente(&a).unwrap();
+    assert!(matches!(posicoes.consultar_no_corte(&ativos,&a,f.tempo,mae,estatico(mae)),Some(FasePosteriorPendente)|Some(Refinar)));
+    println!("S706 oito voxels, propriedade das duas filhas distinta, alteração exclusiva dos débitos, recusada consulta na futura fronteira não publicada");
 }
