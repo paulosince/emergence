@@ -2439,6 +2439,7 @@ impl<'a> MotorCandidato<'a>{
             for (i,gr) in r.grupos.iter().enumerate(){
                 if !gr.ids.contains(&x.marca.id)||gr.relacoes.is_empty(){continue;}
                 let d=InsumosProcuraDependente::de_registro(&r,i).ok()?;
+                for d in d.separar_direcoes_inversas().ok()?{
                 let rel=d.relacoes.iter().copied().collect::<std::collections::BTreeSet<_>>();
                 let pd=pares(&rel);let od=origens(&d);let mut igual=None;
                 for (&id,(_,d0)) in &self.demandas_brotos_ativos{
@@ -2465,6 +2466,7 @@ impl<'a> MotorCandidato<'a>{
                     }
                 }
                 if let Some(id)=igual{repetidas.push((id,d));}else{demandas.push(d);}
+                }
             }
         }
         if demandas.is_empty()&&repetidas.is_empty(){return None;}
@@ -10012,6 +10014,29 @@ mod tests{
             assert_eq!(m.uints.quantidade(),0);
             std::fs::write(dir.join("retomado692.bin"),&cont).unwrap();
             println!("S692 retomada real; próximo efeito={ev:?}, {} visitas, {} brotos",m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.brotos_em_curso.quantidade());
+            if std::env::var_os("V21_S696_DIRECOES").is_some(){
+                // A âncora histórica só é admissível se nenhuma
+                // demanda anterior já colapsou direções inversas.
+                assert!(m.demandas_brotos_ativos.values().all(|(_,d)|d.separar_direcoes_inversas().is_ok_and(|v|v.len()==1)));
+                let antigo12=m.demandas_brotos_ativos.get(&12).unwrap().clone();
+                let pares=|d:&crate::adam::pcrt::busca_constitutiva::InsumosProcuraDependente|d.relacoes.iter().map(|(a,b)|((a.origem,a.ramo),(b.origem,b.ramo))).collect::<std::collections::BTreeSet<_>>();
+                let p0=pares(&antigo12.1);assert_eq!(p0.len(),1);
+                let (a,b)=*p0.iter().next().unwrap();assert_ne!(a,b);
+                assert_eq!(efeito!(m),Some(2),"S696 resolver janela sem colapsar orientação");
+                assert_eq!(m.demandas_brotos_ativos.get(&12),Some(&antigo12));
+                let k=(52167, Sinal::Ida(super::super::ustr_encaminhamento::Ida{upro:1495,ramo:0,emissao:18}));
+                let ds=m.demandas_nascimento_pendentes.get(&k).expect("S696 demanda inversa física pendente");
+                assert_eq!(ds.len(),1);assert_eq!(pares(&ds[0]),std::collections::BTreeSet::from([(b,a)]));
+                let repetidas=m.repeticoes_multibrotos.get(&k).unwrap();
+                assert_eq!(repetidas.len(),1);assert_eq!(repetidas[0].0,12);assert_eq!(pares(&repetidas[0].1),p0);
+                assert_eq!(m.brotos_em_curso.quantidade(),14);assert_eq!(m.uints.quantidade(),0);
+                let estado=m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap();
+                let (rt,rest)=restaurar!(&estado,novo);
+                assert!(rest.checkpoint_sessao_codec(&rt,novo,max,n,codec).unwrap()==estado);
+                assert_eq!(rest.demandas_nascimento_pendentes.get(&k),Some(ds));
+                assert_eq!(rest.repeticoes_multibrotos.get(&k),Some(repetidas));
+                println!("S696 PASS: A→B broto12 preservado; B→A demanda distinta, marcas e relógios íntegros, codec reproduz estado; 14 brotos, sem nascer nova Uint");
+            }
             if std::env::var_os("V21_S695_DESVELAR").is_some(){
                 for passo in 0..8 {
                     let e=efeito!(m);println!("S695 passo diagnóstico {passo} efeito={e:?}");

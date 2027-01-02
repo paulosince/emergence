@@ -150,6 +150,27 @@ impl InsumosProcuraDependente{
         for p in &mut primeiras{p.fontes_simultaneas.sort_unstable();}
         Ok(Self{local:r.local,celula:r.celula,observado:r.observado,limites:r.limites_observado,marcas,relacoes:g.relacoes.clone(),primeiras,teto_estrito_prazo:teto})
     }
+    /// S696: A→B não equivale a B→A (Paulo, 01/01 21h21).
+    /// Somente separar orientações opostas certificadas; preservar o
+    /// grupo temporal inteiro, relógios, marcas, magnitude e prazo em
+    /// cada insumo. As relações de cada demanda são disjuntas.
+    /// Misturas com outras direções exigem nova prova, não colapso.
+    pub(crate) fn separar_direcoes_inversas(&self)->Result<Vec<Self>,ErroBusca>{
+        let pares=self.relacoes.iter().map(|(a,b)|((a.origem,a.ramo),(b.origem,b.ramo))).collect::<BTreeSet<_>>();
+        if pares.is_empty(){return Err(ErroBusca::Grupo);}
+        let inversa=pares.iter().any(|&(a,b)|a!=b&&pares.contains(&(b,a)));
+        if !inversa{return Ok(vec![self.clone()]);}
+        if pares.len()!=2{return Err(ErroBusca::Grupo);}
+        let mut out=Vec::new();
+        for p in pares{
+            let mut d=self.clone();
+            d.relacoes.retain(|(a,b)|((a.origem,a.ramo),(b.origem,b.ramo))==p);
+            if d.relacoes.is_empty(){return Err(ErroBusca::Grupo);}
+            out.push(d);
+        }
+        if out.iter().map(|x|x.relacoes.len()).sum::<usize>()!=self.relacoes.len(){return Err(ErroBusca::Grupo);}
+        Ok(out)
+    }
     /// Teste NEGATIVO de uma proposta de prazo exato externa.
     /// Admissível cronologicamente NÃO é prazo derivado da física
     /// e NÃO permite fechar procura ou criar volume. Não há
