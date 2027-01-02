@@ -2098,13 +2098,24 @@ impl BrotosEmCurso{
     pub(super) fn propor_prefixos_desprendimento<E:Copy+Eq>(&self,id:u64,
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Vec<(u64,u128)>>{
+        self.propor_prefixos_desprendimento_com_concluidos(id,a,t,&[])
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn propor_prefixos_desprendimento_com_concluidos<E:Copy+Eq>(&self,id:u64,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])->Option<Vec<(u64,u128)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if self.cotas().is_some(){return None;}
         let b=self.get(id)?;let k=self.camada(id)?;
         if k.checked_add(1)?!=b.quantidade_camadas()||a.ordem(b.fim_formacao()?,t).ok()?!=OrdemProvada::Antes{return None;}
-        let mut ps=Vec::new();
+        let mut ps=Vec::new();let mut n=0usize;
         for (j,r,k) in self.iter(){
             if j==id{ps.push((j,k));continue;}
+            if k.checked_add(1)?==r.quantidade_camadas(){
+                let mut candidatos=concluidos.iter().filter(|(i,_)|*i==j);let (_,mov)=candidatos.next()?;
+                if candidatos.next().is_some()||a.ordem(r.fim_formacao()?,t).ok()?!=OrdemProvada::Antes||a.ordem(t,*mov).ok()?!=OrdemProvada::Antes{return None;}
+                n+=1;ps.push((j,k));continue;
+            }
             if a.ordem(r.camada(k)?,t).ok()?!=OrdemProvada::Antes||a.ordem(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return None;}
             let (mut lo,mut hi)=(k,r.quantidade_camadas().checked_sub(1)?);
             while lo<hi{
@@ -2114,7 +2125,7 @@ impl BrotosEmCurso{
             if a.ordem(t,r.camada(lo.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
             ps.push((j,lo));
         }
-        Some(ps)
+        if n!=concluidos.len(){return None;}Some(ps)
     }
     /// Consulta a união da matéria nos brotos efetivos; cada
     /// ponto pode pertencer no máximo a uma envolvente admitida.
@@ -2729,9 +2740,17 @@ impl BrotosDesprendidos{
         max_checkpoint:usize,max_n:u64,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
         prova:impl FnOnce(&[(u64,u128)])->bool,
         guarda:impl FnOnce(Voxel,Voxel,u64)->bool)->Option<Vec<(u64,u128)>>{
+        self.desprender_com_prefixos_concluidos(ativos,id,mig,a,t,max,max_checkpoint,max_n,externos,&[],prova,guarda)
+    }
+    pub(super) fn desprender_com_prefixos_concluidos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,id:u64,
+        mig:super::uint_material_candidato::MigracaoSuaveUint,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,
+        max_checkpoint:usize,max_n:u64,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        prova:impl FnOnce(&[(u64,u128)])->bool,
+        guarda:impl FnOnce(Voxel,Voxel,u64)->bool)->Option<Vec<(u64,u128)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
-        let ps=ativos.propor_prefixos_desprendimento(id,a,t)?;
+        let ps=ativos.propor_prefixos_desprendimento_com_concluidos(id,a,t,concluidos)?;
         if !prova(&ps){return None;}
         let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
         let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
