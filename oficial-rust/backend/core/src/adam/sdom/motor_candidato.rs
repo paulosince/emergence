@@ -875,6 +875,7 @@ struct CertificadoRedeEsgotadaS772 {
     #[cfg(test)] estacoes:usize,
     #[cfg(test)] selado:bool,
     #[cfg(test)] cotas_radiais:Option<CotasRadiaisS805>,
+    #[cfg(test)] ultima_visita_maxima:Option<Instante>,
     // Prova efêmera, somente na bancada de escopo exclusivo.
     // Não serializar, não reutilizar após qualquer mutação da rede.
 }
@@ -961,7 +962,7 @@ mod escopo_materia_s773{
         pub(super) fn testar_recusas(&self)->Option<()>{
             let t=*self.motor.ultimo_lote_intervalar.first()?;
             self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
-            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None,estacoes:self.prova.estacoes,selado:self.prova.selado,cotas_radiais:None};
+            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None,estacoes:self.prova.estacoes,selado:self.prova.selado,cotas_radiais:None,ultima_visita_maxima:self.prova.ultima_visita_maxima};
             if self.motor.corte_rede_esgotada_s772(&ruim,t).is_some(){return None;}
             let o=self.motor.onda_intervalar.as_ref()?;
             let dt=self.prova.limite.femtossegundos().checked_sub(o.limites(t).ok()?.maximo.femtossegundos())?;
@@ -5220,10 +5221,17 @@ impl<'a> MotorCandidato<'a>{
         for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
         if entradas!=plano.entradas{return None;}
         let mut total=0usize;
+        #[cfg(test)] let mut ultima_visita_maxima=None::<Instante>;
         for (&s,&(base,raiz)) in &entradas{
             let xs=plano.ordenado.get(&raiz)?;
             let n=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
             if n!=xs.len(){return None;}
+            #[cfg(test)] if std::env::var_os("V21_S810_REDE_MONOTONA").is_some(){
+                if let Some(&(d,_))=xs.last(){
+                    let x=o.limites(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}).ok()?.maximo;
+                    ultima_visita_maxima=Some(ultima_visita_maxima.map_or(x,|q|q.max(x)));
+                }
+            }
             total=total.checked_add(n)?;
             for &(d,u) in xs{
                 if o.tempo_visita_confirmada(s,u)!=Some(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)})||
@@ -5252,7 +5260,10 @@ impl<'a> MotorCandidato<'a>{
             }
         }}
         if validos!=consumidos.len()||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
-        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None,estacoes:self.registros_intervalares_estacao.len(),selado:false,cotas_radiais:None})
+        #[cfg(test)] if std::env::var_os("V21_S810_REDE_MONOTONA").is_some(){
+            println!("S810 limite absoluto de visitas {ultima_visita_maxima:?}; corte inicial {li:?}");
+        }
+        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None,estacoes:self.registros_intervalares_estacao.len(),selado:false,cotas_radiais:None,ultima_visita_maxima})
     }
     /// S796: certificado apenas para escopo exclusivo de
     /// matéria S773; todos relógios e guardas causais continuam.
@@ -5329,6 +5340,22 @@ impl<'a> MotorCandidato<'a>{
             !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
             self.janelas_resposta_gate.keys().any(|k|!self.janelas_vencidas_sem_resposta.contains_key(k))||
             !o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
+
+        // S810: a prova integral de entrada enumerou toda visita.
+        // Sob selo exclusivo, nenhuma base/entrada/visita muda.
+        // Se o mínimo do novo corte é estritamente posterior ao
+        // máximo absoluto de TODAS as últimas visitas por raiz,
+        // cada diferença inferior necessariamente excede o atraso
+        // final. Mesmo para bases normalizadas iguais, a comparação
+        // é conservadora. Limites fora de i128 ou sobrepostos usam
+        // o caminho original, inclusive todos os controles negativos.
+        #[cfg(test)] if selado&&std::env::var_os("V21_S810_REDE_MONOTONA").is_some(){
+            let li=o.limites(t).ok()?;
+            if c.ultima_visita_maxima.is_some_and(|x|x<li.minimo)&&
+                i128::try_from(li.maximo.femtossegundos()).is_ok(){
+                return Some(());
+            }
+        }
         let mut total=0usize;
         for &(base,raiz) in plano.entradas.values(){
             let k=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
