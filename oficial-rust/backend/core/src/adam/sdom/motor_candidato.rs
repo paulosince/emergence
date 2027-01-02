@@ -4820,6 +4820,28 @@ impl<'a> MotorCandidato<'a>{
             let(a,b)=d.caixa_faces_exteriores().ok()?;let c=crate::espaco::influencia::Caixa::nova(a,b).ok()?.expandir(RAIO_OPERACIONAL_PM+1).ok()?;
             if corpos.iter().any(|&q|c.distancia_minima_pm(q)==0){return None;}
         }
+        // S787: somente no escopo exclusivo S773. A prova S772
+        // já enumerou cada visita e cada terminal consumido, e
+        // corte_rede_esgotada_s772 acima verificou a janela atual.
+        // Nenhuma operação admitida pelo escopo altera onda/gate,
+        // entradas, terminais ou relógios da rede. Uma fronteira
+        // material pendente precisa continuar sendo testemunhada.
+        #[cfg(test)]
+        if prova.is_some()&&std::env::var_os("V21_S787_PREFIXO_ESGOTADO").is_some(){
+            if !testemunha{return None;}
+            if ps.iter().all(|&(id,k)|self.brotos_em_curso.camada(id)==Some(k)){return Some((0,0));}
+            if !o.fila_estritamente_posterior(t).ok()?{return None;}
+            let mut ultimo=self.ultimo_intervalar?;let mut lote=self.ultimo_lote_intervalar.clone();
+            for &(id,k) in &ps{
+                let q=self.brotos_em_curso.get(id)?.camada(k)?;let h=o.limites(q).ok()?.maximo;
+                if h>ultimo{ultimo=h;lote.clear();}if h==ultimo&&!lote.contains(&q){lote.push(q);}
+            }
+            if lote.iter().any(|&q|o.ordem_tempos(q,t).ok()!=Some(OrdemProvada::Antes)){return None;}
+            self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+            self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=lote;
+            println!("S787 prefixo material de rede esgotada: {} prefixos",ps.len());
+            return Some((0,ps.len()));
+        }
         let mut entradas=BTreeMap::new();
         for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
         for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
@@ -5016,6 +5038,13 @@ impl<'a> MotorCandidato<'a>{
         let mut validos=0usize;
         for (&(u,s),&sim) in &g.decisoes{if sim{
             let tt=o.tempo_visita_confirmada(s,u)?;
+            // S787: uma vez, guardar também a igualdade que o
+            // caminho S779 verificaria nos registros da estação.
+            #[cfg(test)]
+            if std::env::var_os("V21_S787_PREFIXO_ESGOTADO").is_some(){
+                let m=self.registros_intervalares_estacao.get(&u)?.iter().find(|m|m.sinal==s)?;
+                if m.tempo!=tt{return None;}
+            }
             for pr in p.pontas(u).ok()?{
                 let q=tt.somar(p.trilho(pr).ok()?.duracao).ok()?;
                 if consumidos.get(&(s,pr))!=Some(&q)||o.ordem_tempos(q,t).ok()!=Some(OrdemProvada::Antes){return None;}
@@ -13108,6 +13137,17 @@ mod tests{
         assert!(escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==bytes);
         println!("S773 escopo e recusas em {:.6}s",ini.elapsed().as_secs_f64());
         let exec=std::time::Instant::now();
+        // S787: controle local de recusas no escopo exclusivo.
+        // Guardar estado íntegro na entrada, no prefixo3 e
+        // no final; este último é confrontado ao oráculo S783.
+        // No caminho original, conservar todas fotos integrais.
+        let foto=|m:&MotorCandidato<'_>|{
+            let compacta=std::env::var_os("V21_S787_FOTO_LOCAL").is_some();
+            (if compacta{None}else{Some(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap())},
+                m.brotos_em_curso.checkpoint(max).unwrap(),m.brotos_desprendidos.checkpoint(max).unwrap(),
+                m.ultimo_intervalar,m.ultimo_lote_intervalar.clone())
+        };
+
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         {
             use crate::adam::pcrt::intervalo_causal::TempoDependente;
@@ -13138,21 +13178,21 @@ mod tests{
                     (o.ordem_tempos(t,lim).ok()?==OrdemProvada::Antes).then_some(t)
                 };
                 let longo=proposta(lim);let curto=proposta(lim_curto);
-                let antes=escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let antes=foto(escopo.estado());
                 let mut feito=longo.and_then(|t|escopo.lote(t,300000,max,n));
                 if feito.is_none(){
-                    assert!(escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes,"S773 bloco longo recusado alterou estado");
+                    assert!(foto(escopo.estado())==antes,"S773 bloco longo recusado alterou estado");
                     if curto!=longo{feito=curto.and_then(|t|escopo.lote(t,300000,max,n));}
                 }
                 if let Some(f)=feito{
                     println!("S773 bloco estacionário {f:?}");
                     novos.push(format!("bloco {f:?}"));
                 }else{
-                    assert!(escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes,"S773 bloco curto recusado alterou estado");
+                    assert!(foto(escopo.estado())==antes,"S773 bloco curto recusado alterou estado");
                 }
-                let antes=escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let antes=foto(escopo.estado());
                 let e=escopo.frente(300000,max,n);
-                if e.is_none(){assert!(escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes,"S773 recusa alterou estado");break;}
+                if e.is_none(){assert!(foto(escopo.estado())==antes,"S773 recusa alterou estado");break;}
                 println!("S773 efeito {e:?}");novos.push(format!("{e:?}"));
             let mut pausa_indeterminada=false;
             // Na esfera atual + 1pm excluímos possibilidade de
@@ -13178,9 +13218,9 @@ mod tests{
                 // ainda existe. Se desapareceu, exigir nova prova
                 // de liberdade no corte; ausência não é liberdade.
                 if let Some(v)=r.testemunha_materna(f,300000){println!("S773 pausa ainda física id={j} voxel={v:?}");continue;}
-                let antes=escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let antes=foto(escopo.estado());
                 let sucesso=escopo.retomar(j,300000).is_some();
-                let depois=escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let depois=foto(escopo.estado());
                 if !sucesso{assert!(antes==depois,"S773 retomada recusada alterou estado");pausa_indeterminada=true;}
                 println!("S773 reavaliação id={j} retomou={sucesso}");novos.push(format!("retomada {j} {sucesso}"));
                 if sucesso{
@@ -14138,6 +14178,55 @@ mod tests{
         assert_eq!(rest.uints.quantidade(),0);
         std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
         println!("S776 âncora14 restaurada de modo exato, identidades e inventário preservados.");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s787_restaurar_delta_dezoito(){
+        let Ok(modo)=std::env::var("V21_S787_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:18,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S787 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova785.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S787 identidade nova divergente");
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);
+        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        assert_eq!(m.uints.quantidade(),0);
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        drop(m);drop(tr);
+        let (tr,rest)=restaurar!(&d,antigo);
+        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S787 identidade antiga divergente");
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S787 ida e volta divergente");
+        assert_eq!(rest.brotos_desprendidos.quantidade(),3);
+        assert_eq!(rest.brotos_em_curso.quantidade(),21);
+        assert_eq!(rest.uints.quantidade(),0);
+        let r=rest.brotos_desprendidos.get(0).unwrap();
+        let f=r.proxima_frente(rest.onda_intervalar.as_ref().unwrap().relogios_para_prova()).unwrap();
+        println!("S787 sonda id0 mãe {:?}; frente {f:?}; nominal {:?}; testemunha efetiva {:?}",r.broto_original().mae_centro(),r.s782_sondar_lente_nominal(f,300000),r.testemunha_materna(f,300000));
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
+        println!("S787 âncora18 restaurada de modo exato, identidades e inventário preservados.");
     }
 
     #[cfg(feature="certificacao-numerica")]
