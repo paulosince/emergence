@@ -1,0 +1,119 @@
+name: V21 S773 escopo certificado em três frentes
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s773-escopo-tres-frentes.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  continuar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        rota: [menos, mais]
+    env:
+      V21_SESSAO_RODADA_UUID: '00000000-0000-0000-0000-000c5dfda426'
+      V21_SESSAO_VERSAO_ANTIGA: '446d9673e53547672283666e18f3e8ef9c269031'
+      V21_SESSAO_CFG: '04d41eece7636521c9319c6d89c0aa0b08d69cad392075d637f5bcdd8cfa2326'
+      V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      SHA_ANTIGO: '76cf16baeb6010cd9551828fc1e6953ca4a04912c3707618498aa7512763b464'
+      V21_NOVA_RODADA_UUID: '00000000-0000-0000-0000-000c601dfd45'
+      V21_NOVA_CFG: 'd4f50fa3f199a54049663e284e0017a16252a2338f8b6a9f23b3116f179180e0'
+      V21_NOVA_VERSAO: '3cc6791e77b190d793ef496b6c8dc0e8f63115d5'
+      SHA_NOVO: 'bd0ef304297054fcba243f5afc3059a896d6f2bfba51eda732398f10e251525e'
+      SHA_CONTINUO: 'bd0ef304297054fcba243f5afc3059a896d6f2bfba51eda732398f10e251525e'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - run: command -v zstd >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y zstd)
+
+      - name: Restaurar somente âncora previamente auditada
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          python - <<'PY'
+          import json,os,pathlib,sys,psycopg,uuid
+          try:
+              d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+              rodada=uuid.UUID(os.environ['V21_NOVA_RODADA_UUID'])
+              m=dict(rodada=str(rodada),trecho=13,versao=os.environ['V21_NOVA_VERSAO'],configuracao=os.environ['V21_NOVA_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'],anterior='c35d663aacac56f1464118cd95facb4abcce64486ea9836c692d65b4673ba50a')
+              (d/'manifesto.json').write_text(json.dumps(m))
+              old=psycopg.conninfo.conninfo_to_dict(os.environ['EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL'])
+              pwd=os.environ['EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD']
+              assert pwd and old.get('host','').endswith('.pooler.supabase.com') and old.get('user','').startswith('checkpoint_runner.') and old.get('dbname')=='postgres' and str(old.get('port'))=='5432'
+              params=dict(host=old['host'],port=5432,user=old['user'],dbname='postgres',password=pwd,sslmode='require',connect_timeout=15)
+              with psycopg.connect(**params) as c:
+                  c.read_only=True
+                  with c.cursor() as q:
+                      q.execute("SELECT current_user,a.aprovada,encode(m.raw_sha256,'hex'),m.bytes_comprimidos,m.bytes_originais,m.blocos FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256) WHERE m.rodada=%s AND m.trecho=13",(rodada,))
+                      row=q.fetchone()
+                      assert row and row[0]=='checkpoint_runner' and row[1] is True and row[2]==os.environ['SHA_NOVO']
+                      assert 0<row[3]<=128*1024*1024 and 0<row[4]<=1024*1024*1024 and 0<row[5]<=32
+              os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL']=psycopg.conninfo.make_conninfo(**params)
+              sys.path.insert(0,'oficial-rust/checkpoint')
+              import persistencia_delta_envelope_candidata as p
+              p.restore(d/'manifesto.json',d/'nova765.bin')
+          except Exception as exc:
+              raise SystemExit('S693 restauração recusada: '+type(exc).__name__) from None
+          PY
+          printf '%s  %s\n' "$SHA_NOVO" "$V21_CHECKPOINT_DIR/nova765.bin" | sha256sum -c -
+      - name: Provar identidade original e efeito seguinte em máquina distinta
+        env:
+          V21_NOVA_ANTERIOR: 'c35d663aacac56f1464118cd95facb4abcce64486ea9836c692d65b4673ba50a'
+        run: |
+          set -euo pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_NOVA_RODADA="${V21_NOVA_RODADA_UUID//-/}"
+          export GITHUB_SHA="$V21_NOVA_VERSAO"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$V21_MALHA_SNAPSHOT_LEITURA"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          assert hashlib.sha256(pathlib.Path(os.environ['V21_MALHA_SNAPSHOT_LEITURA']).read_bytes()).hexdigest()==json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          PY
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1 V21_S649_JANELA_COTA_PARCIAL=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 V21_ADMITIR_FIM_FORMACAO=1
+          V21_S764_ROTA='${{ matrix.rota }}' V21_S767_MODO=retomar V21_S762_SAIDA_RADIAL=1 V21_S751_COTA_PRECISA=1 V21_S754_TRILHOS_FIXOS=1 V21_S755_RETOMADA_CONCORRENTE=1 V21_S743_SEGUNDA_SAIDA=1 V21_S731_CONCORRENCIA=1 V21_S741_REFINAR=1 V21_S733_COTA_GLOBAL=1 V21_S715_RADIAL_300K=1 V21_S590_AXIAL_FRUSTO=1 V21_S593_TESTEMUNHO_FRUSTO=1 V21_S580_SEGMENTOS_RADIAIS=1 V21_S584_RADIAL_REFINO=1 V21_S735_POS_CONCORRENTES=1 V21_S736_PREFIXO_SEM_VISITAS=1 timeout 40m cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s767_ate_limite_contrafactual -- --nocapture
+          printf '%s  %s\n' "$SHA_ANTIGO" "$V21_CHECKPOINT_DIR/antigo767.bin" | sha256sum -c -
+          printf '%s  %s\n' '61d912aea2a14b0fd1529b18c52db87975a5b21834486476969edea59d7334a1' "$V21_CHECKPOINT_DIR/s767-prefixo3.bin" | sha256sum -c -
+          printf '%s  %s\n' 'ed46671c797144b4a77b1d428f2e172cc0709a2127f46d151bbd2f066b249669' "$V21_CHECKPOINT_DIR/s767-prefixo3.trace" | sha256sum -c -
+          sha256sum "$V21_CHECKPOINT_DIR/s767-depois.bin" "$V21_CHECKPOINT_DIR/s767.trace"
+          if [[ '${{ matrix.rota }}' == 'menos' ]]; then SHA='c728380fecf4171eab2be965deee9d0258d1f58ee8eee765749d1471501a0900'; TRACO='340c363045135b29ff403d16f35f5c896120a5da46766fe155ee26e66a05839d'; else SHA='ff8b4be5bf418e6f1dca9342abf5baecadf0d2afb446ff0c54c7f3d6495fcd8e'; TRACO='b7b04e878e9fb97152a0892e42c22e95a60de44990e193ee03bb1a069a7d35fe'; fi
+          printf '%s  %s\n' "$SHA" "$V21_CHECKPOINT_DIR/s767-depois.bin" | sha256sum -c -
+          printf '%s  %s\n' "$TRACO" "$V21_CHECKPOINT_DIR/s767.trace" | sha256sum -c -
+          V21_S764_ROTA='${{ matrix.rota }}' V21_S768_MODO=retomar V21_S768_TERCEIRA_CONDICIONAL=1 V21_S762_SAIDA_RADIAL=1 V21_S751_COTA_PRECISA=1 V21_S754_TRILHOS_FIXOS=1 V21_S755_RETOMADA_CONCORRENTE=1 V21_S743_SEGUNDA_SAIDA=1 V21_S731_CONCORRENCIA=1 V21_S741_REFINAR=1 V21_S733_COTA_GLOBAL=1 V21_S715_RADIAL_300K=1 V21_S590_AXIAL_FRUSTO=1 V21_S593_TESTEMUNHO_FRUSTO=1 V21_S580_SEGMENTOS_RADIAIS=1 V21_S584_RADIAL_REFINO=1 V21_S735_POS_CONCORRENTES=1 V21_S736_PREFIXO_SEM_VISITAS=1 timeout 30m cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s768_terceira_saida_contrafactual -- --nocapture
+          sha256sum "$V21_CHECKPOINT_DIR/s768-depois.bin"
+          if [[ -f "$V21_CHECKPOINT_DIR/s768-saida.bin" ]]; then sha256sum "$V21_CHECKPOINT_DIR/s768-saida.bin" "$V21_CHECKPOINT_DIR/s768.trace"; fi
+          if [[ '${{ matrix.rota }}' == 'menos' ]]; then SHA='62c2c1e5d627d7e8c9f75cc9aef73e63f1f5012a5d37908eb948989f420d40b3'; TRACO='66c6d3aac53cc3a6936c87cc7409e28d163cf78869fa1dfae9295dcac0b97154'; else SHA='5937aaa1df9f344e91da4cb17599243e00d072ecb0dad51f0545a6ce8fd4804b'; TRACO='1c4d600315eeadaf4cc8d3d25731bd84f8e893ccd30beb4e0c45b8724ef467b1'; fi
+          printf '%s  %s\n' "$SHA" "$V21_CHECKPOINT_DIR/s768-depois.bin" | sha256sum -c -
+          printf '%s  %s\n' "$TRACO" "$V21_CHECKPOINT_DIR/s768.trace" | sha256sum -c -
+          V21_S764_ROTA='${{ matrix.rota }}' V21_S773_MODO=retomar V21_S768_TERCEIRA_CONDICIONAL=1 V21_S762_SAIDA_RADIAL=1 V21_S751_COTA_PRECISA=1 V21_S754_TRILHOS_FIXOS=1 V21_S755_RETOMADA_CONCORRENTE=1 V21_S743_SEGUNDA_SAIDA=1 V21_S731_CONCORRENCIA=1 V21_S741_REFINAR=1 V21_S733_COTA_GLOBAL=1 V21_S715_RADIAL_300K=1 V21_S590_AXIAL_FRUSTO=1 V21_S593_TESTEMUNHO_FRUSTO=1 V21_S580_SEGMENTOS_RADIAIS=1 V21_S584_RADIAL_REFINO=1 V21_S735_POS_CONCORRENTES=1 V21_S736_PREFIXO_SEM_VISITAS=1 timeout 30m cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s773_escopo_tres_fronteiras -- --nocapture
+          sha256sum "$V21_CHECKPOINT_DIR/s773-depois.bin" "$V21_CHECKPOINT_DIR/s773.trace"
+          if [[ '${{ matrix.rota }}' == 'menos' ]]; then SHA='3ee95f7c9faa59ab656ab890f2d0378fc046cf978af4c9bbe764a2aca4d8aef5'; TRACO='46b6846e4326844583ca5c81914f8456b0f5a3c5b9d405441e157469117f9dc5'; else SHA='f02bf245e94e6d8312d81444c704b77be05a12974607cea33f9f97b1a3df126a'; TRACO='ce3dbb37e12733f81735cd77678d4825f61b3495ad2e0eee4a7dee65a1b0694c'; fi
+          printf '%s  %s\n' "$SHA" "$V21_CHECKPOINT_DIR/s773-depois.bin" | sha256sum -c -
+          printf '%s  %s\n' "$TRACO" "$V21_CHECKPOINT_DIR/s773.trace" | sha256sum -c -
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s678-state" "$RUNNER_TEMP/malha-regional.bin"
