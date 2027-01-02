@@ -4076,7 +4076,14 @@ impl<'a> MotorCandidato<'a>{
                 let rmin=u128::try_from((super::parametros::USTR_DIAMETRO_PM+super::parametros::UINT_DIAMETRO_PM)/2-2).ok()?;
                 let lmin=rmin.saturating_sub(crate::medidas::raiz_inteira_teto(d2));
                 let z=lmin.checked_mul(3)?/4;let raiz=crate::medidas::raiz_inteira_teto(z);let piso=if raiz.checked_mul(raiz)?>z{raiz.checked_sub(1)?}else{raiz};
-                let dt=piso.checked_mul(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM)?;
+                let fs=super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM;
+                let dt=if std::env::var_os("V21_S751_COTA_PRECISA").is_some(){
+                    // Ainda f(u)<=3u², L>=lmin. Aplicar piso em fs,
+                    // não em unidades de fs/pm. Sem usar rumo ou destino.
+                    let q=lmin.checked_mul(3)?.checked_mul(fs)?.checked_mul(fs)?/4;
+                    let r=crate::medidas::raiz_inteira_teto(q);
+                    if r.checked_mul(r)?>q{r.checked_sub(1)?}else{r}
+                }else{piso.checked_mul(fs)?};
                 if dt==0{return None;}
                 let limite=fim.somar(crate::Duracao::de_femtossegundos(dt)).ok()?;
                 println!("S733 semente {id} destino não provado, cota INFERIOR global {limite:?} (L>={lmin}pm), não movimento");
@@ -4696,7 +4703,14 @@ impl<'a> MotorCandidato<'a>{
             let rmin=u128::try_from((super::parametros::USTR_DIAMETRO_PM+super::parametros::UINT_DIAMETRO_PM)/2-2).ok()?;
             let lmin=rmin.saturating_sub(crate::medidas::raiz_inteira_teto(d2));
             let z=lmin.checked_mul(3)?/4;let raiz=crate::medidas::raiz_inteira_teto(z);let piso=if raiz.checked_mul(raiz)?>z{raiz.checked_sub(1)?}else{raiz};
-            let dt=piso.checked_mul(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM)?;
+            let fs=super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM;
+                let dt=if std::env::var_os("V21_S751_COTA_PRECISA").is_some(){
+                    // Ainda f(u)<=3u², L>=lmin. Aplicar piso em fs,
+                    // não em unidades de fs/pm. Sem usar rumo ou destino.
+                    let q=lmin.checked_mul(3)?.checked_mul(fs)?.checked_mul(fs)?/4;
+                    let r=crate::medidas::raiz_inteira_teto(q);
+                    if r.checked_mul(r)?>q{r.checked_sub(1)?}else{r}
+                }else{piso.checked_mul(fs)?};
             if dt==0{return None;}
             ret.push((id,b.fim_formacao()?.somar(crate::Duracao::de_femtossegundos(dt)).ok()?));
         }
@@ -11688,6 +11702,58 @@ mod tests{
         }
     }
 
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s751_retomar_onze_cota(){
+        let Ok(modo)=std::env::var("V21_S751_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:11,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S751 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova750.bin")).unwrap();
+        let (tr,mut m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S751 transporte divergente");
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("antigo751.bin"),&d).unwrap();
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);assert_eq!(m.uints.quantidade(),0);
+        assert!(m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()));
+        let o=m.onda_intervalar.as_ref().unwrap();
+        let cotas=m.cotas_movimento_concluidos().unwrap();let cota=cotas.iter().find(|(j,_)|*j==2).unwrap().1;
+        println!("S751 cota refinada {cota:?}; testemunhos {:?}",m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.proxima_frente(o.relogios_para_prova()),b.sonda_expansao_pausada())).collect::<Vec<_>>());
+        let mut trace=Vec::new();
+        for _ in 0..4 {
+            let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            let e=m.proximo_passo_pos_broto(300000,max,n,std::env::var_os("V21_S751_REFERENCIA").is_none());
+            let depois=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            if e.is_none(){assert!(antes==depois,"S751 recusa alterou estado");break;}
+            let testemunhos=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado())).collect::<Vec<_>>();
+            println!("S751 efeito {e:?}; {testemunhos:?}");trace.push((format!("{e:?}"),testemunhos));
+        }
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.uints.quantidade(),0);
+        std::fs::write(dir.join("s751-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+        std::fs::write(dir.join("s751.trace"),format!("{trace:?}")).unwrap();
+        println!("S751 {} efeitos reais; nenhuma saída escolhida",trace.len());
+    }
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
