@@ -862,12 +862,19 @@ impl CorredorExternoS796{
         })
     }
 }
+#[cfg(all(feature="certificacao-numerica",test))]
+struct CotasRadiaisS805{
+    ligados:Vec<(u64,Vec<u8>,bool)>,
+    soltos:Vec<(u64,crate::espaco::influencia::Caixa)>,
+    cotas:Vec<(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)>,
+}
 #[cfg(feature="certificacao-numerica")]
 struct CertificadoRedeEsgotadaS772 {
     limite:crate::Instante,total:usize,terminais:usize,
     #[cfg(test)] corredor:Option<CorredorExternoS796>,
     #[cfg(test)] estacoes:usize,
     #[cfg(test)] selado:bool,
+    #[cfg(test)] cotas_radiais:Option<CotasRadiaisS805>,
     // Prova efêmera, somente na bancada de escopo exclusivo.
     // Não serializar, não reutilizar após qualquer mutação da rede.
 }
@@ -886,6 +893,7 @@ mod escopo_materia_s773{
             // S779 com a flag S787 publica apenas camadas, sem
             // mutação de qualquer registro de estação.
             if std::env::var_os("V21_S799_CONTAGENS_SELADAS").is_some()&&std::env::var_os("V21_S787_PREFIXO_ESGOTADO").is_some(){prova.selado=true;}
+            if prova.selado&&std::env::var_os("V21_S805_COTAS_RADIAIS").is_some()&&std::env::var_os("V21_S741_REFINAR").is_some(){prova.cotas_radiais=motor.certificar_cotas_radiais_s805(300000);}
             Some(Self{motor,prova})
         }
         fn atualizar_corredor(&mut self,t:TempoDependente){
@@ -894,6 +902,7 @@ mod escopo_materia_s773{
                 self.prova.corredor=self.motor.certificar_corredor_s796(&self.prova,t);
             }
         }
+        pub(super) fn cotas_s805(&self)->Option<Vec<(u64,TempoDependente)>>{self.motor.cotas_movimento_concluidos_s805(Some(&self.prova))}
         pub(super) fn estado(&self)->&MotorCandidato<'a>{self.motor}
         pub(super) fn lote(&mut self,t:TempoDependente,max:u64,mc:usize,n:u64)->Option<Vec<(u64,FrentePosBroto)>>{
             self.atualizar_corredor(t);
@@ -937,7 +946,7 @@ mod escopo_materia_s773{
         pub(super) fn testar_recusas(&self)->Option<()>{
             let t=*self.motor.ultimo_lote_intervalar.first()?;
             self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
-            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None,estacoes:self.prova.estacoes,selado:self.prova.selado};
+            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None,estacoes:self.prova.estacoes,selado:self.prova.selado,cotas_radiais:None};
             if self.motor.corte_rede_esgotada_s772(&ruim,t).is_some(){return None;}
             let o=self.motor.onda_intervalar.as_ref()?;
             let dt=self.prova.limite.femtossegundos().checked_sub(o.limites(t).ok()?.maximo.femtossegundos())?;
@@ -4930,7 +4939,7 @@ impl<'a> MotorCandidato<'a>{
         for (k,w) in &self.janelas_resposta_gate{
             if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
         }
-        let concluidos=if std::env::var_os("V21_S735_POS_CONCORRENTES").is_some(){self.cotas_movimento_concluidos()?}else{vec![]};
+        let concluidos=if std::env::var_os("V21_S735_POS_CONCORRENTES").is_some(){self.cotas_movimento_concluidos_s805(prova)?}else{vec![]};
         let ps=self.brotos_em_curso.propor_prefixos_antes_corte_com_concluidos(o.relogios_para_prova(),t,&concluidos)?;
         for (_,r,k) in self.brotos_em_curso.iter(){
             if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
@@ -5124,6 +5133,57 @@ impl<'a> MotorCandidato<'a>{
         Some(ret)
     }
 
+    #[cfg(all(feature="certificacao-numerica",test))]
+    fn chave_cotas_radiais_s805(&self)->Option<(Vec<(u64,Vec<u8>,bool)>,Vec<(u64,crate::espaco::influencia::Caixa)>)>{
+        let ligados=self.brotos_em_curso.iter().map(|(id,b,k)|Some((id,b.checkpoint(),k.checked_add(1)?==b.quantidade_camadas()))).collect::<Option<Vec<_>>>()?;
+        let soltos=self.brotos_desprendidos.iter().map(|(id,b)|Some((id,b.envolvente_migracao_candidata_total()?))).collect::<Option<Vec<_>>>()?;
+        Some((ligados,soltos))
+    }
+    /// S805: somente rota radial positivamente identificada
+    /// no instante HISTÓRICO do fim, com a mesma malha, caixas
+    /// candidatas integrais e região não mutável no escopo.
+    /// Não cachear tateamento/cota inferior ou escolher caminho.
+    #[cfg(all(feature="certificacao-numerica",test))]
+    fn certificar_cotas_radiais_s805(&self,max:u64)->Option<CotasRadiaisS805>{
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal};
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;let malha=self.ustrs.malha_regional()?;let g=self.gate_ril.as_ref()?;
+        let(ligados,soltos)=self.chave_cotas_radiais_s805()?;
+        let mut cotas=vec![];
+        for (id,b,k) in self.brotos_em_curso.iter(){
+            if k.checked_add(1)?!=b.quantidade_camadas(){continue;}
+            let fim=b.fim_formacao()?;let origem=o.limites(fim).ok()?;
+            let (_,demanda)=self.demandas_brotos_ativos.get(&id)?;
+            let mut campos=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).filter(|(_,c)|c.localizar(b.mae_centro()).ok()==Some(Some(demanda.celula)));
+            let (lado,campo)=campos.next()?;if campos.next().is_some(){return None;}
+            let q=b.centro();let c=b.mae_centro();let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).ok()?;
+            let mut outras=self.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+            outras.extend(soltos.iter().map(|(_,c)|*c));
+            let radial=super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,demanda.celula,origem.minimo,20_000_000,1_000_000,max).ok()?;
+            let (destino,passos,true)=radial.0? else{return None;};
+            let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
+            if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
+            cotas.push((id,mig.tempo_passo(1)?));
+        }
+        if cotas.is_empty(){return None;}
+        let ref0=self.sondar_movimentos_concluidos(max)?;
+        if ref0.iter().any(|&(_,_,exato)|!exato)||ref0.into_iter().map(|(j,t,_)|(j,t)).collect::<Vec<_>>()!=cotas{return None;}
+        println!("S805 cotas radiais imutáveis conferidas com referência {cotas:?}");
+        Some(CotasRadiaisS805{ligados,soltos,cotas})
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn cotas_movimento_concluidos_s805(&self,prova:Option<&CertificadoRedeEsgotadaS772>)->Option<Vec<(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)>>{
+        #[cfg(test)]
+        if let Some(c)=prova.filter(|p|p.selado).and_then(|p|p.cotas_radiais.as_ref()){
+            if self.chave_cotas_radiais_s805().is_some_and(|(l,s)|l==c.ligados&&s==c.soltos){
+                println!("S805 cota radial reutilizada");
+                return Some(c.cotas.clone());
+            }
+        }
+        let _=prova;
+        self.cotas_movimento_concluidos()
+    }
+
     /// S772: certificar uma vez a rede inteiramente esgotada.
     /// A bancada que detém o certificado chama exclusivamente
     /// consumidores de matéria, nunca processamento de onda.
@@ -5177,7 +5237,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }}
         if validos!=consumidos.len()||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
-        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None,estacoes:self.registros_intervalares_estacao.len(),selado:false})
+        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None,estacoes:self.registros_intervalares_estacao.len(),selado:false,cotas_radiais:None})
     }
     /// S796: certificado apenas para escopo exclusivo de
     /// matéria S773; todos relógios e guardas causais continuam.
@@ -5188,7 +5248,7 @@ impl<'a> MotorCandidato<'a>{
         let atual=*self.ultimo_lote_intervalar.first()?;
         let li0=o.limites(atual).ok()?;
         let de=self.brotos_desprendidos.iter().map(|(_,r)|o.limites(r.tempo_publicado()).ok().map(|l|l.minimo)).collect::<Option<Vec<_>>>()?.into_iter().min()?.min(li0.minimo);
-        let mut externos=self.cotas_movimento_concluidos()?.into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+        let mut externos=self.cotas_movimento_concluidos_s805(Some(prova))?.into_iter().map(|(_,t)|t).collect::<Vec<_>>();
         for (_,r,k) in self.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao()?);}}
         for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
         for (_,r) in self.brotos_desprendidos.iter(){externos.push(r.s794_fim_migracao()?);}
@@ -5280,7 +5340,7 @@ impl<'a> MotorCandidato<'a>{
         let o=self.onda_intervalar.as_ref()?;let plano=self.plano_coorte_estatica.as_ref()?;let reg=&self.regional.as_ref()?.1;
         if self.instante()!=plano.instante||!reg.pendentes().is_empty(){return None;}
         let mut externas=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
-        let concluidos=if std::env::var_os("V21_S735_POS_CONCORRENTES").is_some(){self.cotas_movimento_concluidos()?}else{vec![]};
+        let concluidos=if std::env::var_os("V21_S735_POS_CONCORRENTES").is_some(){self.cotas_movimento_concluidos_s805(prova)?}else{vec![]};
         externas.extend(concluidos.iter().map(|&(_,x)|x));
         let lote=self.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&externas)?;
         let t=lote.first()?.1.tempo;let li=o.limites(t).ok()?;
@@ -5454,7 +5514,7 @@ impl<'a> MotorCandidato<'a>{
         if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||
           !o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?||self.ultimo_lote_intervalar.is_empty()||self.ultimo_intervalar.is_none_or(|x|x>li.maximo){return None;}
         for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
-        let concluidos=self.cotas_movimento_concluidos()?;
+        let concluidos=self.cotas_movimento_concluidos_s805(prova)?;
         let mut externas=concluidos.iter().map(|&(_,x)|x).collect::<Vec<_>>();
         for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k){externas.push(j.fim_resposta);}}
         if externas.iter().any(|&x|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
@@ -5627,7 +5687,7 @@ impl<'a> MotorCandidato<'a>{
         if !reg.pendentes().is_empty()||reg.proxima_fronteira().is_some_and(|x|x<=li.maximo){return None;}
         let mut externos=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).map(|(_,j)|j.fim_resposta).collect::<Vec<_>>();
         let concluidos=if std::env::var_os("V21_S755_RETOMADA_CONCORRENTE").is_some(){
-            let c=self.cotas_movimento_concluidos()?;
+            let c=self.cotas_movimento_concluidos_s805(prova)?;
             if c.iter().any(|&(_,x)|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
             externos.extend(c.iter().map(|&(_,x)|x));
             if self.plano_coorte_estatica.as_ref().is_none_or(|p|li.maximo>=p.horizonte){return None;}
@@ -13377,7 +13437,7 @@ mod tests{
                 // A tentativa de agrupamento usa o menor limite
                 // independente, não um número de voxels escolhido.
                 let o=escopo.estado().onda_intervalar.as_ref().unwrap();
-                let mut externos=escopo.estado().cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+                let mut externos=escopo.cotas_s805().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
                 for (_,r,k) in escopo.estado().brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
                 for (k,j) in &escopo.estado().janelas_resposta_gate{if !escopo.estado().janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
                 for (_,r) in escopo.estado().brotos_desprendidos.iter(){if let Some(t)=r.proxima_migracao(){externos.push(t);}}
@@ -15128,6 +15188,55 @@ mod tests{
         std::fs::write(dir.join("s804-final.bin"),&fim).unwrap();
         let(tr,ver)=restaurar!(&fim,antigo);assert!(ver.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==fim);
         println!("S804 inventário final soltas={} ligadas={} Uints={}",ver.brotos_desprendidos.quantidade(),ver.brotos_em_curso.quantidade(),ver.uints.quantidade());
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s805_restaurar_delta_vinte_dois(){
+        let Ok(modo)=std::env::var("V21_S805_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:22,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S805 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova803.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S805 identidade nova divergente");
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);
+        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        assert_eq!(m.uints.quantidade(),0);
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        drop(m);drop(tr);
+        let (tr,rest)=restaurar!(&d,antigo);
+        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S805 identidade antiga divergente");
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S805 ida e volta divergente");
+        assert_eq!(rest.brotos_desprendidos.quantidade(),3);
+        assert_eq!(rest.brotos_em_curso.quantidade(),21);
+        assert_eq!(rest.uints.quantidade(),0);
+        let r=rest.brotos_desprendidos.get(0).unwrap();
+        let f=r.proxima_frente(rest.onda_intervalar.as_ref().unwrap().relogios_para_prova()).unwrap();
+        println!("S805 sonda id0 mãe {:?}; frente {f:?}; nominal {:?}; testemunha efetiva {:?}",r.broto_original().mae_centro(),r.s782_sondar_lente_nominal(f,300000),r.testemunha_materna(f,300000));
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
+        println!("S805 âncora22 restaurada de modo exato, identidades e inventário preservados.");
     }
 
     #[cfg(feature="certificacao-numerica")]
