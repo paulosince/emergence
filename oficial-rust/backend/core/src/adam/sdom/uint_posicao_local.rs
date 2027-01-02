@@ -279,7 +279,8 @@ pub(super) fn sondar_primeiro_radial_maduro(m:&MalhaRegionalIndexada,reg:&super:
         let mut mat=super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_material).map_err(ErroPesquisaVolume::Volume)?;
         if refino&&matches!(mat.ustr,VolumeCandidato::Indeterminado{..})
            &&matches!(mat.upro,VolumeUpro::LivreQuantoUpros)&&matches!(mat.owner,OwnerCentro::Unico{..}){
-            for lim in [512u64,4096,65536]{
+            for lim in [512u64,4096,65536,300000]{
+                if lim>65536&&std::env::var_os("V21_S715_RADIAL_300K").is_none(){break;}
                 mat.ustr=super::malha_volume_ril::volume_uint_local_refinado(m,lado,p,lim.min(max_material)).map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?;
                 if !matches!(mat.ustr,VolumeCandidato::Indeterminado{..}){break;}
             }
