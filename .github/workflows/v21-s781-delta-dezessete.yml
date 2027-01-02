@@ -1,0 +1,159 @@
+name: V21 S781 conservar delta dezessete após prova local
+on:
+  workflow_dispatch:
+  push:
+    branches: [auditoria/v21-t25-influencia]
+    paths: ['.github/workflows/v21-s781-delta-dezessete.yml']
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C overflow-checks=yes
+jobs:
+  continuar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      V21_SESSAO_RODADA_UUID: '00000000-0000-0000-0000-000c5dfda426'
+      V21_SESSAO_VERSAO_ANTIGA: '446d9673e53547672283666e18f3e8ef9c269031'
+      V21_SESSAO_CFG: '04d41eece7636521c9319c6d89c0aa0b08d69cad392075d637f5bcdd8cfa2326'
+      V21_SESSAO_ESTIMULO: '61e8957dff640c87b6abe3fa9cb8cab1acd79bbcdb6e8d06dd7eb3fe2997ed9c'
+      SHA_ANTIGO: 'af7656c40d90978882def8e48d6aeff4826bbf302703586e4a1a4ca3736c128f'
+      V21_NOVA_RODADA_UUID: '00000000-0000-0000-0000-000c601dfd45'
+      V21_NOVA_CFG: 'd4f50fa3f199a54049663e284e0017a16252a2338f8b6a9f23b3116f179180e0'
+      V21_NOVA_VERSAO: '3cc6791e77b190d793ef496b6c8dc0e8f63115d5'
+      SHA_NOVO: 'be74471655b32ecf4b9224f6f9212905bcc676e771b89df85f8c324bfe4d9367'
+      SHA_CONTINUO: 'be74471655b32ecf4b9224f6f9212905bcc676e771b89df85f8c324bfe4d9367'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/gmp-mpfr-sys
+            oficial-rust/backend/core/target
+          key: ${{ runner.os }}-s136-rug-1.27.0-${{ hashFiles('oficial-rust/backend/core/Cargo.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - run: command -v zstd >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y zstd)
+
+      - name: Restaurar somente âncora previamente auditada
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          mkdir -p "$V21_CHECKPOINT_DIR"
+          python - <<'PY'
+          import json,os,pathlib,sys,psycopg,uuid
+          try:
+              d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+              rodada=uuid.UUID(os.environ['V21_NOVA_RODADA_UUID'])
+              m=dict(rodada=str(rodada),trecho=16,versao=os.environ['V21_NOVA_VERSAO'],configuracao=os.environ['V21_NOVA_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'],anterior='3f103ffd93fc6b983c9c3eebba1c88b9049cedee653a2240c9d55a23fb271ded')
+              (d/'manifesto.json').write_text(json.dumps(m))
+              old=psycopg.conninfo.conninfo_to_dict(os.environ['EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL'])
+              pwd=os.environ['EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD']
+              assert pwd and old.get('host','').endswith('.pooler.supabase.com') and old.get('user','').startswith('checkpoint_runner.') and old.get('dbname')=='postgres' and str(old.get('port'))=='5432'
+              params=dict(host=old['host'],port=5432,user=old['user'],dbname='postgres',password=pwd,sslmode='require',connect_timeout=15)
+              with psycopg.connect(**params) as c:
+                  c.read_only=True
+                  with c.cursor() as q:
+                      q.execute("SELECT current_user,a.aprovada,encode(m.raw_sha256,'hex'),m.bytes_comprimidos,m.bytes_originais,m.blocos FROM emergence_checkpoint.manifesto m LEFT JOIN emergence_checkpoint.auditoria a USING(rodada,trecho,sha256) WHERE m.rodada=%s AND m.trecho=16",(rodada,))
+                      row=q.fetchone()
+                      assert row and row[0]=='checkpoint_runner' and row[1] is True and row[2]==os.environ['SHA_NOVO']
+                      assert 0<row[3]<=128*1024*1024 and 0<row[4]<=1024*1024*1024 and 0<row[5]<=32
+              os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL']=psycopg.conninfo.make_conninfo(**params)
+              sys.path.insert(0,'oficial-rust/checkpoint')
+              import persistencia_delta_envelope_candidata as p
+              p.restore(d/'manifesto.json',d/'nova779.bin',base_cache=d/'base11.bin')
+          except Exception as exc:
+              raise SystemExit('S778 restauração recusada: '+type(exc).__name__) from None
+          PY
+          printf '%s  %s\n' "$SHA_NOVO" "$V21_CHECKPOINT_DIR/nova779.bin" | sha256sum -c -
+      - name: Restaurar identidade original e continuar doze ciclos
+        env:
+          V21_NOVA_ANTERIOR: '3f103ffd93fc6b983c9c3eebba1c88b9049cedee653a2240c9d55a23fb271ded'
+        run: |
+          set -euo pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_NOVA_RODADA="${V21_NOVA_RODADA_UUID//-/}"
+          export GITHUB_SHA="$V21_NOVA_VERSAO"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          d=oficial-rust/ensaios/transducao-v18-rust/hardware
+          gzip -dc "$d/malha-regional.bin.gz" > "$V21_MALHA_SNAPSHOT_LEITURA"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          h=pathlib.Path('oficial-rust/ensaios/transducao-v18-rust/hardware')
+          assert hashlib.sha256(pathlib.Path(os.environ['V21_MALHA_SNAPSHOT_LEITURA']).read_bytes()).hexdigest()==json.loads((h/'malha-regional-manifesto.json').read_text())['sha256']
+          PY
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1 V21_S649_JANELA_COTA_PARCIAL=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 V21_ADMITIR_FIM_FORMACAO=1
+          export V21_S774_TATEAMENTO=1
+          V21_S780_MODO=retomar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s780_restaurar_delta_dezesseis -- --nocapture
+          printf '%s  %s\n' "$SHA_ANTIGO" "$V21_CHECKPOINT_DIR/s768-depois.bin" | sha256sum -c -
+          export V21_S762_SAIDA_RADIAL=1 V21_S751_COTA_PRECISA=1 V21_S754_TRILHOS_FIXOS=1 V21_S755_RETOMADA_CONCORRENTE=1 V21_S743_SEGUNDA_SAIDA=1 V21_S731_CONCORRENCIA=1 V21_S741_REFINAR=1 V21_S733_COTA_GLOBAL=1 V21_S715_RADIAL_300K=1 V21_S590_AXIAL_FRUSTO=1 V21_S593_TESTEMUNHO_FRUSTO=1 V21_S580_SEGMENTOS_RADIAIS=1 V21_S584_RADIAL_REFINO=1 V21_S735_POS_CONCORRENTES=1 V21_S736_PREFIXO_SEM_VISITAS=1
+          V21_S773_MODO=retomar timeout 35m cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s773_escopo_tres_fronteiras -- --nocapture
+          SAIDA=s773
+          sha256sum "$V21_CHECKPOINT_DIR/$SAIDA-depois.bin" "$V21_CHECKPOINT_DIR/$SAIDA.trace"
+          printf '%s  %s\n' '8308d9e70be4fb72f56a61b429250f809d4adbb8fe5714b7a5590a8d46f1b49d' "$V21_CHECKPOINT_DIR/$SAIDA-depois.bin" | sha256sum -c -
+          printf '%s  %s\n' '76e035089e7fa0905b565c7bddfc3b3c84168e9bf046ca14fc3cf012e32f6ef4' "$V21_CHECKPOINT_DIR/$SAIDA.trace" | sha256sum -c -
+          # Os hashes são da referência independente S778; gravação só se houver igualdade.
+      - name: Medir transporte diferencial sem gravar
+        env:
+          V21_NOVA_ANTERIOR: 'd786d8e5392d969ecf37c3a5fcbe3ba9ddd155085d20877b5c716734bf4e0031'
+        run: |
+          set -euo pipefail
+          export V21_CHECKPOINT_DIR="$RUNNER_TEMP/s678-state"
+          export V21_SESSAO_RODADA="${V21_SESSAO_RODADA_UUID//-/}"
+          export V21_NOVA_RODADA="${V21_NOVA_RODADA_UUID//-/}"
+          export GITHUB_SHA="$V21_NOVA_VERSAO"
+          export V21_MALHA_SNAPSHOT_LEITURA="$RUNNER_TEMP/malha-regional.bin"
+          export V21_S634_JANELA_COTA_EXATA=1 V21_S607_RENOVAR_COTAS=1 V21_S605_COTAS_TERMINAL=1 V21_S591_RETER_PREFIXO=1 V21_PREFIXO_LOCAL_CERTIFICADO=1 V21_USAR_INDICE_LIMITE=1 V21_RESOLVER_JANELA_POSTERIOR=1 V21_S649_JANELA_COTA_PARCIAL=1 V21_USAR_PREFIXO_INCREMENTAL=1 V21_S612_REUSAR_VISITAS=1 V21_ADMITIR_FIM_FORMACAO=1
+          export V21_S774_TATEAMENTO=1
+          export V21_S762_SAIDA_RADIAL=1 V21_S751_COTA_PRECISA=1 V21_S754_TRILHOS_FIXOS=1 V21_S755_RETOMADA_CONCORRENTE=1 V21_S743_SEGUNDA_SAIDA=1 V21_S731_CONCORRENCIA=1 V21_S741_REFINAR=1 V21_S733_COTA_GLOBAL=1 V21_S715_RADIAL_300K=1 V21_S590_AXIAL_FRUSTO=1 V21_S593_TESTEMUNHO_FRUSTO=1 V21_S580_SEGMENTOS_RADIAIS=1 V21_S584_RADIAL_REFINO=1 V21_S735_POS_CONCORRENTES=1 V21_S736_PREFIXO_SEM_VISITAS=1
+          V21_S781_MODO=preparar cargo test --locked --release --manifest-path oficial-rust/backend/core/Cargo.toml --features certificacao-numerica --lib s781_preparar_delta_dezessete -- --nocapture
+          python3 - <<'PY'
+          import os,json,pathlib,sys
+          d=pathlib.Path(os.environ['V21_CHECKPOINT_DIR'])
+          m=dict(rodada=os.environ['V21_NOVA_RODADA_UUID'],trecho=17,versao=os.environ['V21_NOVA_VERSAO'],configuracao=os.environ['V21_NOVA_CFG'],estimulo=os.environ['V21_SESSAO_ESTIMULO'],anterior=os.environ['V21_NOVA_ANTERIOR'])
+          (d/'manifesto781.json').write_text(json.dumps(m))
+          b=dict(m,trecho=11,anterior='c110c0da2c1bc38c2a9d0bef1719acf6a58897c26f48d4d26cc44b1cbe7d83cf')
+          (d/'base11.json').write_text(json.dumps(b))
+          PY
+          python oficial-rust/checkpoint/delta_envelope_candidato.py "$V21_CHECKPOINT_DIR/base11.json" "$V21_CHECKPOINT_DIR/base11.bin" "$V21_CHECKPOINT_DIR/manifesto781.json" "$V21_CHECKPOINT_DIR/nova781.bin" "$V21_CHECKPOINT_DIR"
+          cmp "$V21_CHECKPOINT_DIR/nova781.bin" "$V21_CHECKPOINT_DIR/restaurado.bin"
+          sha256sum "$V21_CHECKPOINT_DIR/nova781.bin" "$V21_CHECKPOINT_DIR/patch.bin"
+      - name: Guardar apenas delta privado comprovado sob 256 MiB
+        env:
+          EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD }}
+          EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL: ${{ secrets.EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os,pathlib,sys,psycopg
+          password=os.environ.get('EMERGENCE_CHECKPOINT_SUPABASE_PASSWORD','')
+          if not password: raise SystemExit('Secret ausente; nenhum estado escrito')
+          try:
+              old=psycopg.conninfo.conninfo_to_dict(os.environ['EMERGENCE_CHECKPOINT_SUPABASE_DATABASE_URL'])
+              assert old.get('host','').endswith('.pooler.supabase.com') and old.get('user','').startswith('checkpoint_runner.') and old.get('dbname')=='postgres' and str(old.get('port'))=='5432'
+              params=dict(host=old['host'],port=5432,dbname='postgres',user=old['user'],password=password,sslmode='require',connect_timeout=15)
+              os.environ['EMERGENCE_CHECKPOINT_DATABASE_URL']=psycopg.conninfo.make_conninfo(**params)
+              with psycopg.connect(**params) as c,c.cursor() as q:
+                  q.execute("SELECT current_user,pg_get_functiondef('emergence_checkpoint.guardar_manifesto()'::regprocedure)")
+                  u,guard=q.fetchone()
+                  assert u=='checkpoint_runner' and '>268435456' in ''.join(guard.split()) and '>536870912' not in ''.join(guard.split())
+              sys.path.insert(0,'oficial-rust/checkpoint')
+              import persistencia_delta_envelope_candidata as p
+              d=pathlib.Path(os.environ['RUNNER_TEMP'])/'s678-state'
+              sha=p.p.hash_file(d/'patch.bin')[0]
+              assert p.save(d/'manifesto781.json',d/'nova781.bin',d/'base11.json',256*1024*1024,base_cache=d/'base11.bin',expected_sha=sha)==sha
+              print('S781 delta exato comprovado persistido; aguardar auditoria independente')
+          except Exception as exc:
+              raise SystemExit('S781 gravação recusada; '+type(exc).__name__) from None
+          PY
+      - name: Limpar temporários
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s678-state" "$RUNNER_TEMP/malha-regional.bin"
