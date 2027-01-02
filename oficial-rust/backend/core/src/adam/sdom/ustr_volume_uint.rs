@@ -2075,10 +2075,20 @@ impl BrotosEmCurso{
     #[cfg(feature="certificacao-numerica")]
     pub(super) fn propor_prefixos_antes_corte<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<Vec<(u64,u128)>>{
+        self.propor_prefixos_antes_corte_com_concluidos(a,t,&[])
+    }
+    #[cfg(feature="certificacao-numerica")]
+    pub(super) fn propor_prefixos_antes_corte_com_concluidos<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])->Option<Vec<(u64,u128)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if self.cotas().is_some(){return None;}
-        let mut ps=Vec::new();
+        let mut ps=Vec::new();let mut n=0;
         for (id,r,k) in self.iter(){
+            if k.checked_add(1)?==r.quantidade_camadas(){
+                let mut v=concluidos.iter().filter(|(j,_)|*j==id);let (_,limite)=v.next()?;
+                if v.next().is_some()||a.ordem(r.fim_formacao()?,t).ok()?!=OrdemProvada::Antes||a.ordem(t,*limite).ok()?!=OrdemProvada::Antes{return None;}
+                n+=1;ps.push((id,k));continue;
+            }
             if a.ordem(r.camada(k)?,t).ok()?!=OrdemProvada::Antes||a.ordem(t,r.fim_formacao()?).ok()?!=OrdemProvada::Antes{return None;}
             let (mut lo,mut hi)=(k,r.quantidade_camadas().checked_sub(1)?);
             while lo<hi{
@@ -2088,7 +2098,7 @@ impl BrotosEmCurso{
             if a.ordem(t,r.camada(lo.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
             ps.push((id,lo));
         }
-        Some(ps)
+        if n!=concluidos.len(){return None;}Some(ps)
     }
     /// S648: um broto já completou a última camada. Enquanto
     /// sua velocidade parte de zero, outras formações continuam.
@@ -2851,12 +2861,19 @@ impl BrotosDesprendidos{
     pub(super) fn proximo_lote<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente])->Option<Vec<(u64,FrentePosBroto)>>{
+        self.proximo_lote_com_concluidos(ativos,a,externos,&[])
+    }
+    pub(super) fn proximo_lote_com_concluidos<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])->Option<Vec<(u64,FrentePosBroto)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if ativos.cotas().is_some(){return None;}
         let lote=self.proximo_lote_pos(a,externos)?;let t=lote.first()?.1.tempo;
-        for (_,r,k) in ativos.iter(){
-            let prox=r.camada(k.checked_add(1)?)?;
-            if a.ordem(t,prox).ok()?!=OrdemProvada::Antes{return None;}
+        if concluidos.is_empty(){
+            for (_,r,k) in ativos.iter(){let prox=r.camada(k.checked_add(1)?)?;if a.ordem(t,prox).ok()?!=OrdemProvada::Antes{return None;}}
+        }else{
+            let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,t,concluidos)?;
+            if ps.iter().any(|&(id,k)|ativos.camada(id)!=Some(k)){return None;}
         }
         Some(lote)
     }
@@ -2869,13 +2886,21 @@ impl BrotosDesprendidos{
         lote:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
         prova:impl FnOnce(&[(u64,u128)])->bool,
         guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        self.confirmar_lote_com_prefixos_concluidos(ativos,a,externos,&[],lote,max_checkpoint,max_n,prova,guarda)
+    }
+    pub(super) fn confirmar_lote_com_prefixos_concluidos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        lote:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool,
+        guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
         if self.proximo_lote_pos(a,externos)?.as_slice()!=lote{return None;}
-        let t=lote.first()?.1.tempo;let ps=ativos.propor_prefixos_antes_corte(a,t)?;
+        let t=lote.first()?.1.tempo;let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,t,concluidos)?;
         if !prova(&ps){return None;}
         let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
         let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
         aa.publicar_prefixos_conjuntos(&ps).ok()?;
-        dd.confirmar_lote(&aa,a,externos,lote,guarda)?;
+        dd.confirmar_lote_concluidos(&aa,a,externos,concluidos,lote,guarda)?;
         *ativos=aa;*self=dd;Some(ps)
     }
     /// S654: uma expansão isolada pode ser pausada somente por
@@ -2887,11 +2912,18 @@ impl BrotosDesprendidos{
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
         id:u64,f:FrentePosBroto,max:u64,max_checkpoint:usize,max_n:u64,
         prova:impl FnOnce(&[(u64,u128)])->bool)->Option<(Voxel,Vec<(u64,u128)>)>{
+        self.pausar_expansao_materna_com_prefixos_concluidos(ativos,a,externos,&[],id,f,max,max_checkpoint,max_n,prova)
+    }
+    pub(super) fn pausar_expansao_materna_com_prefixos_concluidos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        id:u64,f:FrentePosBroto,max:u64,max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool)->Option<(Voxel,Vec<(u64,u128)>)>{
         if self.proximo_lote_pos(a,externos)?.as_slice()!=[(id,f)]{return None;}
         let r=self.get(id)?;let (centro,raio,rec)=r.estado_fisico()?;
         if f.centro!=centro||f.raio!=raio.checked_add(1)?||f.recuperadas!=rec{return None;}
         let voxel=r.testemunha_materna(f,max)?;
-        let ps=ativos.propor_prefixos_antes_corte(a,f.tempo)?;
+        let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,f.tempo,concluidos)?;
         if !prova(&ps){return None;}
         let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
         let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
@@ -2932,7 +2964,14 @@ impl BrotosDesprendidos{
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
         lote:&[(u64,FrentePosBroto)],
         mut guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<()>{
-        if self.proximo_lote(ativos,a,externos)?.as_slice()!=lote{return None;}
+        self.confirmar_lote_concluidos(ativos,a,externos,&[],lote,guarda)
+    }
+    pub(super) fn confirmar_lote_concluidos<E:Copy+Eq>(&mut self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        lote:&[(u64,FrentePosBroto)],
+        mut guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<()>{
+        if self.proximo_lote_com_concluidos(ativos,a,externos,concluidos)?.as_slice()!=lote{return None;}
         let mut caixas=Vec::new();let mut atualizados=Vec::new();
         for &(id,f) in lote{
             let estado=self.get(id)?;let c=estado.envolvente_corpos(Some(f))?;
