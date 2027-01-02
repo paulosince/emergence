@@ -3968,13 +3968,16 @@ impl<'a> MotorCandidato<'a>{
         let outras=self.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
         let origem=o.limites(fim).ok()?;
         let radial=super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,demanda.celula,origem.minimo,20_000_000,1_000_000,max).ok()?;
+        if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 saída id={id}, sonda radial={radial:?}");}
         let Some((destino,passos,true))=radial.0 else{return None;};
         let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
         if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
         let t=mig.tempo_passo(1)?;let li=o.limites(t).ok()?;
+        if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 primeira fronteira proposta={t:?}, limites={li:?}, horizonte={:?}",plano.horizonte);}
         if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
             reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
         for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 guarda horizonte/agenda/fila/último lote confirmada");}
         let mut externas=Vec::new();
         for (ch,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(ch){
             if o.ordem_tempos(t,j.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}
@@ -3993,6 +3996,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         if total!=o.chaves_visitas_confirmadas().len(){return None;}
+        if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 todas {total} visitas confirmadas antes da saída");}
         let ps=self.brotos_em_curso.propor_prefixos_desprendimento(id,o.relogios_para_prova(),t)?;
         for (j,r,k) in self.brotos_em_curso.iter(){
             let old=o.limites(r.camada(k)?).ok()?.minimo;
@@ -4006,6 +4010,7 @@ impl<'a> MotorCandidato<'a>{
         let mut corpos=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
         corpos.push(crate::espaco::influencia::Caixa::ponto(d).expandir(u128::from(raio)).ok()?);
         externas.extend(self.spp_remotos_antes_da_fronteira(t,&corpos)?);
+        if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 prefixos, trilhos e SPPs remotos confirmados");}
         let intervalo=IntervaloInstante::novo(origem.minimo,li.maximo).ok()?;
         if !varredura_primeiro_passo_broto(malha,reg,b,d,&outras,intervalo,max).ok()??.0{return None;}
         // Só agora a mudança de inventário torna-se efetiva.
@@ -10992,6 +10997,21 @@ mod tests{
         std::fs::write(dir.join(format!("s679-{modo}.bin")),&bytes).unwrap();
         std::fs::write(dir.join(format!("s679-{modo}.trace")),format!("{trace:?}")).unwrap();
         println!("S679 {modo}: {} efeitos, {} brotos em formação, {} desprendidos, {} Uints, {} visitas",trace.len(),m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.uints.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());
+        if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){
+            assert_eq!(trace.len(),46);
+            assert_eq!(m.brotos_em_curso.quantidade(),24);
+            assert_eq!(m.brotos_desprendidos.quantidade(),0);
+            let completos=m.brotos_em_curso.iter().filter(|(_,r,k)|k.checked_add(1)==Some(r.quantidade_camadas())).map(|(id,_,_)|id).collect::<Vec<_>>();
+            assert_eq!(completos,vec![0]);
+            println!("S727 primeira semente totalmente formada (corte exploratório), {} bytes; sondar saída com crivos S716",bytes.len());
+            let resultado=m.publicar_primeiro_desprendimento(0,300000,max,max_n);
+            let codec=if resultado.is_some(){15}else{12};
+            let depois=m.checkpoint_sessao_codec(&tr,id,max,max_n,codec).unwrap();
+            if resultado.is_none(){assert!(depois==bytes,"S727 recusa modificou estado");}
+            else{assert_eq!(m.brotos_desprendidos.quantidade(),1);assert_eq!(m.uints.quantidade(),0);}
+            println!("S727 SONDA saída={resultado:?}, {} brotos desprendidos, {} Uints; sem persistência",m.brotos_desprendidos.quantidade(),m.uints.quantidade());
+            std::fs::write(dir.join(format!("s727-pos-{modo}.bin")),&depois).unwrap();
+        }
     }
 
     #[cfg(feature="certificacao-numerica")]
