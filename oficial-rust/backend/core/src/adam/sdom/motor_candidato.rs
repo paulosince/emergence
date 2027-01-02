@@ -1956,7 +1956,7 @@ impl<'a> MotorCandidato<'a>{
         let o=self.onda_intervalar.as_ref()?;let t=b.primeira()?;let li=o.limites(t).ok()?;
         let reg=&self.regional.as_ref()?.1;
         if self.bloqueado||self.tem_dispersao_pendente()||!reg.pendentes().is_empty()||!self.terminais_pendentes.is_empty()||
-            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
             self.ultimo_intervalar.is_some_and(|x|x>li.maximo)||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
             reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||o.voltas_podem_preceder(t).ok()?{return None;}
         for (k,w) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,w.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}}
@@ -1978,6 +1978,15 @@ impl<'a> MotorCandidato<'a>{
             let prox=r.camada(lo.checked_add(1)?)?;
             if o.ordem_tempos(prox,t).ok()?!=OrdemProvada::Depois{return None;}
             caixas.push(c);prefixos.push((id,lo));
+        }
+        // S722: a semente proposta e os demais corpos inteiros
+        // devem estar fora de todos alcances, e toda expiração
+        // provadamente posterior. Nunca adiar expiração para nascer.
+        if !self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+            let alvo=*self.demandas_nascimento_pendentes.keys().next()?;
+            if self.emissoes_ustr_ativas_sem_candidato.iter().any(|e|(e.pedido.fonte.ustr,e.pedido.sinal)==alvo){return None;}
+            self.spp_remotos_antes_da_fronteira(t,&caixas)?;
+            println!("S722 primeira camada remota, {} SPPs preservados",self.emissoes_ustr_ativas_sem_candidato.len());
         }
         let mut seguros=BTreeMap::new();for e in o.efeitos_podem_preceder(t).ok()?{if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
             let s=e.efeito.sinal;let segura=if !g.autoriza(pr.ustr,s).ok()?{true}else{
@@ -2473,16 +2482,18 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         if demandas.is_empty()&&repetidas.is_empty(){return None;}
-        // S712: só fechar uma repetição com pacotes alheios
-        // comprovadamente remotos; nenhuma nova formação pode
-        // ser autorizada por esta variante. Manter pacotes e
-        // respectivos relógios intactos durante a janela.
-        if !self.emissoes_ustr_ativas_sem_candidato.is_empty(){
-            if !demandas.is_empty()||self.emissoes_ustr_ativas_sem_candidato.iter().any(|e|(e.pedido.fonte.ustr,e.pedido.sinal)==k){return None;}
-            self.spp_remotos_antes_da_fronteira(fim,&caixas)?;
-            println!("S712 repetição de janela alheia: {} SPPs preservados",self.emissoes_ustr_ativas_sem_candidato.len());
-        }
+        // S722: a eventual nova formação é um corpo concorrente.
+        // Incluir seu domínio materno amplo ANTES da prova de alcance
+        // de todos os SPPs ainda disponíveis, tanto no fim da janela
+        // quanto, separadamente, na primeira camada real.
         if !demandas.is_empty(){caixas.push(crate::espaco::influencia::Caixa::ponto(x.centro).expandir(6_000_000).ok()?);}
+        if !self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+            if self.emissoes_ustr_ativas_sem_candidato.iter().any(|e|(e.pedido.fonte.ustr,e.pedido.sinal)==k){return None;}
+            let prova=self.spp_remotos_antes_da_fronteira(fim,&caixas);
+            println!("S722 janela {k:?}: repetidas={}, distintas={}, {} SPPs alheios, domínio incluindo nova matéria remoto={}",repetidas.len(),demandas.len(),self.emissoes_ustr_ativas_sem_candidato.len(),prova.is_some());
+            prova?;
+            if demandas.is_empty(){println!("S712 repetição de janela alheia: {} SPPs preservados",self.emissoes_ustr_ativas_sem_candidato.len());}
+        }
         let mut seguros=BTreeMap::new();
         for e in o.efeitos_podem_preceder(fim).ok()?{if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
             let s=e.efeito.sinal;let segura=if !g.autoriza(pr.ustr,s).ok()?{true}else{
@@ -10762,10 +10773,12 @@ mod tests{
                             let anterior=if std::env::var_os("V21_S712_PROVA").is_some()&&!m.emissoes_ustr_ativas_sem_candidato.is_empty(){Some(m.emissoes_ustr_ativas_sem_candidato.clone())}else{None};
                             let q=m.resolver_janela_varios_brotos();
                             if let Some((_,nr,nd))=q{
-                                if let Some(ativos)=anterior{assert!(nr>0&&nd==0);assert!(ativos==m.emissoes_ustr_ativas_sem_candidato,"S712 pacote ativo mudou durante janela");println!("S712 PROVA: {} pacotes idênticos antes/depois de repetição",ativos.len());}
+                                if let Some(ref ativos)=anterior{assert!(nr>0||nd>0);assert!(*ativos==m.emissoes_ustr_ativas_sem_candidato,"S722 pacote ativo mudou durante janela");if nd==0{println!("S712 PROVA: {} pacotes idênticos antes/depois de repetição",ativos.len());}}
                                 if nd>0{
                                     let next=m.brotos_em_curso.iter().map(|(id,_,_)|id).max().and_then(|x|x.checked_add(1));
-                                    if let Some(id)=next{let _=m.publicar_novo_broto_simultaneo(id,0x53444f4d,300000);}
+                                    if let Some(id)=next{let novo=m.publicar_novo_broto_simultaneo(id,0x53444f4d,300000);
+                                        if let Some(ativos)=anterior{assert!(novo.is_some(),"S722 nova demanda não teve primeira camada comprovada");assert!(m.demandas_nascimento_pendentes.is_empty());assert!(ativos==m.emissoes_ustr_ativas_sem_candidato,"S722 pacote ativo mudou durante nascimento");println!("S722 PROVA: {} pacotes idênticos antes/depois da nova primeira camada id={id}",ativos.len());}
+                                    }
                                 }
                                 Some(2)
                             }else{None}
