@@ -4812,6 +4812,14 @@ impl<'a> MotorCandidato<'a>{
             if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
         }
         let (id,r)=self.brotos_desprendidos.iter().next()?;let f=r.propor_lote_estatico(o.relogios_para_prova(),t)?;
+        // S739: se expansão parada, o voxel materno que impede
+        // a próxima esfera continua ocupado em todo bloco de
+        // recuperação monotônico e centro imóvel. Não confundir
+        // ausência de certificado de expansão com colisão.
+        if let Some(sonda)=r.sonda_expansao_pausada(){
+            let voxel=r.testemunha_materna(sonda,max)?;
+            println!("S739 pausa preservada durante bloco por testemunha materna {voxel:?}");
+        }
         let ini=o.limites(r.tempo_publicado()).ok()?.minimo;let intervalo=IntervaloInstante::novo(ini,li.maximo).ok()?;
         let outras=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
         // O raio máximo contém todas as esferas precedentes. O
@@ -8147,6 +8155,52 @@ mod tests{
 
         }
         assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,12).unwrap(),d);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s739_lotes_ao_redor_da_pausa(){
+        if std::env::var_os("V21_S739_TESTE").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("antigo734.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,15).unwrap(),d);
+        let max=1024usize<<20;let n=10_000_000;
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,BaseTemporal,OrdemProvada};
+        let tempo=|x|TempoDependente{base:BaseTemporal(6),atraso:crate::Duracao::de_femtossegundos(x)};
+        let f=m.publicar_lote_pos_estatico(tempo(133153673231144462),300000,max,n).expect("S739 bloco anterior à pausa");
+        assert_eq!((f.recuperadas,f.raio,f.passos),(6,500001,1));
+        let efeito=m.proximo_passo_pos_broto(300000,max,n,true);
+        assert!(matches!(&efeito,Some(PassoPosBrotoCandidato::Materia(EfeitoPosBrotoCandidato::PausaExpansao{broto:0,..}))));
+        println!("S739 pausa efetiva conservada {efeito:?}");
+        let f=m.publicar_lote_pos_estatico(tempo(133154588602518257),300000,max,n).expect("S739 bloco recuperação depois da pausa");
+        assert_eq!((f.recuperadas,f.raio,f.passos),(30,500001,1));
+        let antes=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+        std::fs::write(dir.join("s739-prefixo32.bin"),&antes).unwrap();
+        // Limite de cálculo é a primeira fronteira externa
+        // matematicamente provada, não um atraso inventado.
+        let o=m.onda_intervalar.as_ref().unwrap();
+        let mut externos=m.cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+        for (_,r,k) in m.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
+        for (k,j) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+        let mut limite=externos[0];for &x in &externos[1..]{match o.ordem_tempos(x,limite).unwrap(){OrdemProvada::Antes=>limite=x,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>panic!("S739 cota externa não ordenada")}}
+        let r=m.brotos_desprendidos.get(0).unwrap();let proposta=r.propor_lote_recuperacao(o.relogios_para_prova(),limite);
+        println!("S739 limite externo {limite:?}, proposta dinâmica {proposta:?}");
+        let avancou=if let Some(f)=proposta{m.publicar_lote_pos_estatico(f.tempo,300000,max,n)}else{None};
+        let depois=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+        if avancou.is_none(){assert!(depois==antes,"S739 recusa alterou estado");}
+        println!("S739 RESULTADO dinâmico={avancou:?}, 1 desprendido, 0 Uint; sem save");
+        std::fs::write(dir.join("s739-depois.bin"),&depois).unwrap();
     }
 
     #[cfg(feature="certificacao-numerica")]
