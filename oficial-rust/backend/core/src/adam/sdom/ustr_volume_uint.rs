@@ -2491,13 +2491,11 @@ impl PosBrotoMaterial{
     /// monotônico confirmado. Se houver futuro replanejamento,
     /// conservar a união histórica; não presumir matéria na caixa.
     pub(super) fn envolvente_historica_radial(&self)->Option<crate::espaco::influencia::Caixa>{
-        if self.migracao.curva(){return None;}
         use crate::espaco::influencia::Caixa;
-        let (c,r,_)=self.estado_fisico()?;let origem=self.broto_original().centro();
+        let (_,r,_)=self.estado_fisico()?;let origem=self.broto_original().centro();
         if self.migracao.centro_no_passo(0)?!=origem{return None;}
         let a=self.broto_original().envolvente()?;
-        let b=Caixa::nova(Voxel::novo(c.x.min(origem.x),c.y.min(origem.y),c.z.min(origem.z)),
-            Voxel::novo(c.x.max(origem.x),c.y.max(origem.y),c.z.max(origem.z))).ok()?.expandir(u128::from(r)).ok()?;
+        let b=self.migracao.caixa_percurso_ate(self.migracao.passos_confirmados(),u128::from(r))?;
         Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),
             Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()
     }
@@ -2505,12 +2503,11 @@ impl PosBrotoMaterial{
     /// inclusive o raio maduro e soma original. Não ocupa o
     /// destino; apenas exclui interferência concorrente.
     pub(super) fn envolvente_migracao_candidata_total(&self)->Option<crate::espaco::influencia::Caixa>{
-        if self.migracao.curva(){return None;}
         use crate::espaco::influencia::Caixa;
-        let origem=self.broto_original().centro();let dest=self.migracao.destino_candidato()?;
+        let origem=self.broto_original().centro();
         if self.migracao.centro_no_passo(0)?!=origem{return None;}
         let a=self.broto_original().envolvente()?;
-        let b=Caixa::nova(Voxel::novo(origem.x.min(dest.x),origem.y.min(dest.y),origem.z.min(dest.z)),Voxel::novo(origem.x.max(dest.x),origem.y.max(dest.y),origem.z.max(dest.z))).ok()?.expandir(u128::try_from(super::parametros::UINT_DIAMETRO_PM/2).ok()?).ok()?;
+        let b=self.migracao.caixa_percurso_ate(self.migracao.total_passos(),u128::try_from(super::parametros::UINT_DIAMETRO_PM/2).ok()?)?;
         Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()
     }
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}

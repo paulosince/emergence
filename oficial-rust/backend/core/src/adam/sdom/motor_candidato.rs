@@ -8435,6 +8435,61 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s749_candidatas_reais_de_virada(){
+        if std::env::var_os("V21_S749_TESTE").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("s746-depois.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,15).unwrap(),d);
+        let max=1024usize<<20;let n=10_000_000;
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        use super::super::{upro_avanco_tempo::DirecaoLocal,uint_material_candidato::MigracaoSuaveUint,uint_volume_regional::{varredura_primeiro_passo_broto,varredura_mista_estavel_primeira}};
+        let o=m.onda_intervalar.as_ref().unwrap();let t=*m.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
+        let malha=m.ustrs.malha_regional().unwrap();let reg=&m.regional.as_ref().unwrap().1;let g=m.gate_ril.as_ref().unwrap();
+        let b=m.brotos_em_curso.get(2).unwrap();let (_,demanda)=m.demandas_brotos_ativos.get(&2).unwrap();
+        let (lado,campo)=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).find(|(_,c)|c.localizar(b.mae_centro()).ok()==Some(Some(demanda.celula))).unwrap();
+        let mut outras=m.brotos_em_curso.iter().filter(|(j,_,_)|*j!=2).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>().unwrap();
+        outras.extend(m.brotos_desprendidos.iter().map(|(_,r)|r.envolvente_migracao_candidata_total()).collect::<Option<Vec<_>>>().unwrap());
+        let q=b.centro();let mae=b.mae_centro();let r=b.raio_semente();let fim=b.fim_formacao().unwrap();
+        let dir=DirecaoLocal::nova([(q.x-mae.x).signum()as i8,(q.y-mae.y).signum()as i8,(q.z-mae.z).signum()as i8]).unwrap();
+        let primeira=dir.ponto(q,1).unwrap();
+        let cotas=m.cotas_movimento_concluidos().unwrap();let cota=cotas.iter().find(|(i,_)|*i==2).unwrap().1;
+        if varredura_primeiro_passo_broto(malha,reg,b,primeira,&outras,li,300000).unwrap().is_some_and(|(v,_)|v){
+            let mut n=0;
+            for (k,d) in [(1,[-1,0,-1]),(1,[-1,0,1]),(1000,[-1,0,-1]),(1000,[-1,0,1]),(100000,[-1,0,1]),(1000000,[-1,0,1])]{
+                let p=dir.ponto(q,k).unwrap();let outra=DirecaoLocal::nova(d).unwrap();
+                let Some((l,h))=campo.intervalo_radial_regras(demanda.celula,p,d,20_000_000).unwrap()else{continue;};
+                let re=super::super::uint_posicao_local::sondar_radial_apos_virada(malha,reg,b,&outras,lado,campo,demanda.celula,li.minimo,p,outra,l,h,10000,300000).unwrap();
+                let Some((destino,p2,true))=re.0 else{println!("S749 recusa destino k{k} direção{d:?} {re:?}");continue;};
+                let mig=MigracaoSuaveUint::nova_virada(fim,q,dir,k,outra,p2).unwrap();
+                assert_eq!(mig.destino_candidato(),Some(destino.centro));assert_eq!(mig.centro_no_passo(k),Some(p));
+                let caixa=mig.caixa_percurso_ate(mig.total_passos(),u128::from(r)).unwrap();
+                let livre=outras.iter().all(|&x|caixa.distancia_minima_pm(x)>0)&&
+                    (k==1||varredura_mista_estavel_primeira(malha,reg,[primeira,primeira,p,p],r,li,4096,300000).unwrap().is_some_and(|(v,_)|v))&&
+                    varredura_mista_estavel_primeira(malha,reg,[p,p,destino.centro,destino.centro],r,li,4096,300000).unwrap().is_some_and(|(v,_)|v);
+                let t1=mig.tempo_passo(1).unwrap();assert!(matches!(o.ordem_tempos(cota,t1).unwrap(),OrdemProvada::Antes|OrdemProvada::MesmoQuantum));
+                println!("S749 candidata k{k} d{d:?} destino={destino:?} p2={p2} t1={t1:?}, raio fixo livre={livre}, ordem cota={:?}",o.ordem_tempos(cota,t1));
+                n+=usize::from(livre);
+            }
+            println!("S749 {n} trajetos prospectivos livres, nenhum percurso eleito");
+        }else{println!("S749 primeira face não provada no corte atual");}
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap(),d);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s746_duas_pausas_e_recuperacao(){
         if std::env::var_os("V21_S746_TESTE").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};

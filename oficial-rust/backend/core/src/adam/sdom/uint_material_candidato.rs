@@ -334,6 +334,17 @@ impl MigracaoSuaveUint{
     pub(super) fn centro(self)->Option<Voxel>{self.centro_no_passo(self.confirmados)}
     pub(super) fn centro_no_passo(self,k:u64)->Option<Voxel>{if k>self.passos{return None;}if let Some((p,d))=self.segunda{if k>p{return d.ponto(self.direcao.ponto(self.origem,p).ok()?,k-p).ok();}}self.direcao.ponto(self.origem,k).ok()}
     pub(super) fn curva(self)->bool{self.segunda.is_some()}
+    /// Vértice intermediário do caminho, se já abrangido pelo prefixo.
+    pub(super) fn virada_ate(self,k:u64)->Option<Voxel>{let (p,_)=self.segunda?;if k<p{return None;}self.centro_no_passo(p)}
+    /// S749: caixa conservadora de todos centros do prefixo,
+    /// incluindo explicitamente o vértice; não afirma ocupação.
+    pub(super) fn caixa_percurso_ate(self,k:u64,raio:u128)->Option<crate::espaco::influencia::Caixa>{
+        use crate::espaco::influencia::Caixa;
+        let c=self.centro_no_passo(k)?;let o=self.origem;let v=self.virada_ate(k).unwrap_or(o);
+        Caixa::nova(Voxel::novo(c.x.min(o.x).min(v.x),c.y.min(o.y).min(v.y),c.z.min(o.z).min(v.z)),
+            Voxel::novo(c.x.max(o.x).max(v.x),c.y.max(o.y).max(v.y),c.z.max(o.z).max(v.z))).ok()?.expandir(raio).ok()
+    }
+    pub(super) fn total_passos(self)->u64{self.passos}
     pub(super) fn passos_confirmados(self)->u64{self.confirmados}
     pub(super) fn destino_candidato(self)->Option<Voxel>{self.centro_no_passo(self.passos)}
     // O consumidor prova a varredura do corpo completo, inclusive
@@ -366,7 +377,7 @@ fn s747_relogio_global_de_virada(){
     let mut a=AgendaDependente::<u64>::nova();a.base(ini.base,IntervaloInstante::novo(crate::Instante::de_femtossegundos(1),crate::Instante::de_femtossegundos(1000000000000)).unwrap()).unwrap();
     let o=Voxel::novo(0,0,0);
     let dx=DirecaoLocal::nova([1,0,0]).unwrap();
-    for d in [[0,1,0],[1,1,0],[1,1,1]]{
+    for d in [[0,1,0],[1,1,0],[1,1,1],[-1,1,0]]{
         let dd=DirecaoLocal::nova(d).unwrap();
         let mut m=MigracaoSuaveUint::nova_virada(ini,o,dx,7,dd,11).unwrap();
         assert_eq!(m.centro_no_passo(7),Some(Voxel::novo(7,0,0)));
@@ -377,11 +388,15 @@ fn s747_relogio_global_de_virada(){
             assert_eq!(m.atingiu_virada(fs,k),Some(true));assert_eq!(m.atingiu_virada(fs-1,k),Some(false));
             if dd.norma2()==dx.norma2(){let r=MigracaoSuaveUint::nova(ini,o,dx,18).unwrap();assert_eq!(r.tempo_passo(k),Some(tk));}
             assert!(m.confirmar(&a,tk,k,|_,l,h|l+1==h));
+            let c=m.caixa_percurso_ate(k,5).unwrap();
+            let vs=(0..=k).map(|i|m.centro_no_passo(i).unwrap()).collect::<Vec<_>>();
+            assert_eq!(c.min(),Voxel::novo(vs.iter().map(|p|p.x).min().unwrap()-5,vs.iter().map(|p|p.y).min().unwrap()-5,vs.iter().map(|p|p.z).min().unwrap()-5));
+            assert_eq!(c.max(),Voxel::novo(vs.iter().map(|p|p.x).max().unwrap()+5,vs.iter().map(|p|p.y).max().unwrap()+5,vs.iter().map(|p|p.z).max().unwrap()+5));
             assert_eq!(MigracaoSuaveUint::restaurar_checkpoint(&m.checkpoint()),Some(m));
         }
         assert_eq!(ultimo,m.duracao);
     }
-    println!("S747 54 fronteiras orbitais em relógio global, mistura de comprimentos sqrt1/sqrt2/sqrt3, primeiro quantum e checkpoint; apenas candidato");
+    println!("S749 72 fronteiras e caixas de prefixo em relógio global, mistura de comprimentos sqrt1/sqrt2/sqrt3, primeiro quantum e checkpoint; apenas candidato");
 }
 
 #[cfg(all(test,feature="certificacao-numerica"))]
