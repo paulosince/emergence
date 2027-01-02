@@ -2861,23 +2861,37 @@ impl BrotosDesprendidos{
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         t:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,
         estatico:super::ustr_material_rede::ConsultaMaterial)->Option<ConsultaBrotamentoMaterial>{
+        self.consultar_no_corte_com_concluidos(ativos,a,t,p,estatico,&[])
+    }
+    pub(super) fn consultar_no_corte_com_concluidos<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente,p:Voxel,
+        estatico:super::ustr_material_rede::ConsultaMaterial,
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)])->Option<ConsultaBrotamentoMaterial>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         use ConsultaBrotamentoMaterial::*;
         if ativos.cotas().is_some(){return Some(Refinar);}
         let dentro=|c:crate::espaco::influencia::Caixa|{let x=c.min();let y=c.max();(x.x..=y.x).contains(&p.x)&&(x.y..=y.y).contains(&p.y)&&(x.z..=y.z).contains(&p.z)};
         let mut hits_ativos=Vec::new();let mut hits_pos=Vec::new();
-        for (_,r,k) in ativos.iter(){
+        let mut completos=0usize;
+        for (id,r,k) in ativos.iter(){
             let atual=r.camada(k)?;
             match a.ordem(atual,t).ok()?{
                 OrdemProvada::MesmoQuantum=>{},
                 OrdemProvada::Antes=>{
-                    if !r.camada(k.checked_add(1)?).is_some_and(|prox|a.ordem(t,prox).ok()==Some(OrdemProvada::Antes)){return Some(FasePosteriorPendente);}
+                    if k.checked_add(1)?==r.quantidade_camadas(){
+                        let mut cs=concluidos.iter().filter(|(j,_)|*j==id);
+                        let Some((_,lim))=cs.next()else{return Some(FasePosteriorPendente);};
+                        if cs.next().is_some()||a.ordem(t,*lim).ok()!=Some(OrdemProvada::Antes){return Some(FasePosteriorPendente);}
+                        completos+=1;
+                    }else if !r.camada(k.checked_add(1)?).is_some_and(|prox|a.ordem(t,prox).ok()==Some(OrdemProvada::Antes)){return Some(FasePosteriorPendente);}
                 },
                 OrdemProvada::Indeterminada=>return Some(Refinar),
                 OrdemProvada::Depois=>return Some(FasePosteriorPendente),
             }
             if dentro(r.envolvente()?){hits_ativos.push(r);}
         }
+        if completos!=concluidos.len(){return Some(Refinar);}
         for (_,r) in self.iter(){
             let atual=r.tempo_publicado();
             match a.ordem(atual,t).ok()?{
@@ -2906,7 +2920,13 @@ impl BrotosDesprendidos{
             if !r.dominios_pos_mutaveis(None)?.into_iter().any(dentro){hits_pos.clear();}
         }
         match (hits_ativos.as_slice(),hits_pos.as_slice()){
-            ([r],[])=>r.consultar(a,t,p,estatico).ok(),
+            ([r],[])=>{
+                // Uma semente completa já tem todos os voxels da
+                // formação, conservados até a cota estrita de saída.
+                // Ler o instante físico de fim, não estender relógio.
+                let tr=if concluidos.iter().any(|(id,_)|*id==r.identidade_broto()){r.fim_formacao()?}else{t};
+                r.consultar(a,tr,p,estatico).ok()
+            },
             ([],[r])=>r.consultar_atual(a,r.tempo_publicado(),p,estatico),
             ([],[])=>Some(Definida{ustrs:estatico,broto:None}),
             _=>Some(Conflito),

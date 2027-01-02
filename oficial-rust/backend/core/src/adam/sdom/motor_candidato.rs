@@ -11729,6 +11729,68 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s756_leitura_material_completa(){
+        let Ok(modo)=std::env::var("V21_S756_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:11,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S756 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"sondar");
+        let bytes=std::fs::read(dir.join("nova750.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S756 transporte divergente");
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("antigo756.bin"),&d).unwrap();
+        use super::super::ustr_volume_uint::ConsultaBrotamentoMaterial;
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let o=m.onda_intervalar.as_ref().unwrap();let t=*m.ultimo_lote_intervalar.first().unwrap();
+        let a=o.relogios_para_prova();let malha=m.ustrs.malha_regional().unwrap();
+        let cotas=m.cotas_movimento_concluidos().unwrap();
+        assert_eq!(cotas.len(),1);assert_eq!(cotas[0].0,2);assert_eq!(o.ordem_tempos(t,cotas[0].1).unwrap(),OrdemProvada::Antes);
+        let consulta=|p,cs:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)]|m.brotos_desprendidos.consultar_no_corte_com_concluidos(&m.brotos_em_curso,a,t,p,malha.material_local(p).unwrap(),cs);
+        let mut controle=Vec::new();
+        for (id,r) in m.brotos_desprendidos.iter(){
+            let(c,_,_)=r.estado_fisico_no_corte(a,t).unwrap();
+            controle.push((id,c));
+        }
+        let s=m.brotos_em_curso.get(2).unwrap();controle.push((2,s.centro()));
+        for (id,p) in controle{
+            assert!(matches!(consulta(p,&[]),Some(ConsultaBrotamentoMaterial::FasePosteriorPendente)));
+            assert!(matches!(consulta(p,&[(2,t)]),Some(ConsultaBrotamentoMaterial::FasePosteriorPendente)));
+            assert!(matches!(consulta(p,&[(99,cotas[0].1)]),Some(ConsultaBrotamentoMaterial::FasePosteriorPendente)));
+            let q=consulta(p,&cotas);
+            println!("S756 centro de {id}: {q:?}");
+            assert!(matches!(q,Some(ConsultaBrotamentoMaterial::Definida{broto:Some(j),ustrs}) if j==id&&ustrs.certos.is_empty()&&ustrs.indeterminados.is_empty()));
+        }
+        let fim=s.fim_formacao().unwrap();assert_eq!(o.ordem_tempos(fim,t).unwrap(),OrdemProvada::Antes);
+        let p=s.centro();
+        let q0=s.consultar(a,fim,p,malha.material_local(p).unwrap()).unwrap();
+        let q1=consulta(p,&cotas).unwrap();
+        assert_eq!(q0,q1);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S756 consulta alterou estado");
+        println!("S756 três corpos em corte real, ausência/erro de cota recusados; nenhuma adesão inventada");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s753_trilhos_cota_real(){
         let Ok(modo)=std::env::var("V21_S753_MODO") else {return;};
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
