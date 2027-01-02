@@ -14381,97 +14381,7 @@ mod tests{
         println!("S785 sonda encerrada sem publicar: {}",sonda.is_some());
         assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S785 sonda alterou estado");
         println!("S785 testemunhos locais (não publicados): {testemunho:?}; {} bytes",bytes.len());
-        std::fs::write(dir.join("nova785.bin"),    #[cfg(feature="certificacao-numerica")]
-    #[test]
-    fn s800_restaurar_delta_vinte_um(){
-        let Ok(modo)=std::env::var("V21_S800_MODO") else {return;};
-        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
-        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
-        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
-        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
-        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
-        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
-        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
-            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:21,anterior:s571_hex("V21_NOVA_ANTERIOR"),
-        };
-        let max=1024usize<<20;let n=10_000_000;
-        macro_rules! restaurar {
-            ($bytes:expr,$id:expr)=>{{
-            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
-            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
-            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
-            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
-            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
-            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
-            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
-                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S800 restaurar estado real")
-            }}
-        }
-        assert_eq!(modo,"retomar");
-        let bytes=std::fs::read(dir.join("nova798.bin")).unwrap();
-        let (tr,m)=restaurar!(&bytes,novo);
-        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 identidade nova divergente");
-        assert_eq!(m.brotos_desprendidos.quantidade(),3);
-        assert_eq!(m.brotos_em_curso.quantidade(),21);
-        assert_eq!(m.uints.quantidade(),0);
-        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
-        drop(m);drop(tr);
-        let (tr,mut rest)=restaurar!(&d,antigo);
-        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S800 identidade antiga divergente");
-        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 ida e volta divergente");
-        assert_eq!(rest.brotos_desprendidos.quantidade(),3);
-        assert_eq!(rest.brotos_em_curso.quantidade(),21);
-        assert_eq!(rest.uints.quantidade(),0);
-        let r=rest.brotos_desprendidos.get(0).unwrap();
-        let f=r.proxima_frente(rest.onda_intervalar.as_ref().unwrap().relogios_para_prova()).unwrap();
-        println!("S800 sonda id0 mãe {:?}; frente {f:?}; nominal {:?}; testemunha efetiva {:?}",r.broto_original().mae_centro(),r.s782_sondar_lente_nominal(f,300000),r.testemunha_materna(f,300000));
-        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
-        std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
-        println!("S800 âncora21 restaurada de modo exato, identidades e inventário preservados.");
-        if std::env::var_os("V21_S800_DIAGNOSTICO").is_some(){
-            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
-            let t={
-                let o=rest.onda_intervalar.as_ref().unwrap();let reg=&rest.regional.as_ref().unwrap().1;
-                let prova=rest.certificar_rede_esgotada_s772().expect("S800 rede esgotada");
-                let concluidos=rest.cotas_movimento_concluidos().unwrap();
-                let lote=rest.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&[]).expect("S800 lote");
-                let t=lote[0].1.tempo;let li=o.limites(t).unwrap();
-                println!("S800 alvo={t:?} limites={li:?}, prova rede={:?}, inventario={}, cotas curso={:?}, concluidos={concluidos:?}",rest.corte_rede_esgotada_s772(&prova,t),rest.inventario_brotos_coerente(),rest.brotos_em_curso.cotas());
-                println!("S800 prefixo conjunto {:?}",rest.brotos_em_curso.propor_prefixos_antes_corte_com_concluidos(o.relogios_para_prova(),t,&concluidos));
-                for (id,r,k) in rest.brotos_em_curso.iter(){
-                    let fim=r.fim_formacao().unwrap();let agora=r.camada(k).unwrap();
-                    let (mut lo,mut hi)=(k,r.quantidade_camadas()-1);
-                    while lo<hi{
-                        let mid=lo+(hi-lo+1)/2;
-                        if o.ordem_tempos(r.camada(mid).unwrap(),t).ok()==Some(OrdemProvada::Antes){lo=mid;}else{hi=mid-1;}
-                    }
-                    let prox=r.camada(lo+1);
-                    println!("S800 ligado id={id} camada={k} proposta={lo}; ordem atual->alvo {:?}, alvo->fim {:?}, alvo->prox {:?}; prox {prox:?}, diferença {:?}, estavel {:?}",
-                        o.ordem_tempos(agora,t),o.ordem_tempos(t,fim),prox.map(|p|o.ordem_tempos(t,p)),prox.map(|p|o.relogios_para_prova().diferenca_limites(t,p)),
-                        reg.material_estavel_em_caixa(r.envolvente().unwrap(),o.limites(agora).unwrap().minimo,li.maximo));
-                }
-                for (id,r) in rest.brotos_desprendidos.iter(){
-                    println!("S800 solto id={id} ordem publicado->alvo {:?}",o.ordem_tempos(r.tempo_publicado(),t));
-                }
-                t
-            };
-            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 sondas alteraram estado");
-            // Clone descartável apenas: não confundir efeito
-            // condicional com publicação ou checkpoint novo.
-            let prova=rest.certificar_rede_esgotada_s772().unwrap();
-            let r=rest.preparar_prefixo_passivo_pos_broto_s779(t,true,Some(&prova));
-            println!("S800 preparo real no clone {r:?}");
-            if r.is_some(){
-                let e=rest.publicar_proxima_frente_desprendida_s772(300000,max,n,Some(&prova));
-                println!("S800 próximo efeito no clone descartável {e:?}");
-            }else{
-                assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 recusa de preparo alterou estado");
-            }
-        }
-
-    }
-
-&bytes).unwrap();
+        std::fs::write(dir.join("nova785.bin"),&bytes).unwrap();
     }
 
     #[cfg(feature="certificacao-numerica")]
@@ -14868,6 +14778,96 @@ mod tests{
         assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
         std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
         println!("S797 âncora20 restaurada de modo exato, identidades e inventário preservados.");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s800_restaurar_delta_vinte_um(){
+        let Ok(modo)=std::env::var("V21_S800_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:21,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S800 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova798.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 identidade nova divergente");
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);
+        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        assert_eq!(m.uints.quantidade(),0);
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        drop(m);drop(tr);
+        let (tr,mut rest)=restaurar!(&d,antigo);
+        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S800 identidade antiga divergente");
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 ida e volta divergente");
+        assert_eq!(rest.brotos_desprendidos.quantidade(),3);
+        assert_eq!(rest.brotos_em_curso.quantidade(),21);
+        assert_eq!(rest.uints.quantidade(),0);
+        let r=rest.brotos_desprendidos.get(0).unwrap();
+        let f=r.proxima_frente(rest.onda_intervalar.as_ref().unwrap().relogios_para_prova()).unwrap();
+        println!("S800 sonda id0 mãe {:?}; frente {f:?}; nominal {:?}; testemunha efetiva {:?}",r.broto_original().mae_centro(),r.s782_sondar_lente_nominal(f,300000),r.testemunha_materna(f,300000));
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
+        println!("S800 âncora21 restaurada de modo exato, identidades e inventário preservados.");
+        if std::env::var_os("V21_S800_DIAGNOSTICO").is_some(){
+            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+            let t={
+                let o=rest.onda_intervalar.as_ref().unwrap();let reg=&rest.regional.as_ref().unwrap().1;
+                let prova=rest.certificar_rede_esgotada_s772().expect("S800 rede esgotada");
+                let concluidos=rest.cotas_movimento_concluidos().unwrap();
+                let lote=rest.brotos_desprendidos.proximo_lote_pos(o.relogios_para_prova(),&[]).expect("S800 lote");
+                let t=lote[0].1.tempo;let li=o.limites(t).unwrap();
+                println!("S800 alvo={t:?} limites={li:?}, prova rede={:?}, inventario={}, cotas curso={:?}, concluidos={concluidos:?}",rest.corte_rede_esgotada_s772(&prova,t),rest.inventario_brotos_coerente(),rest.brotos_em_curso.cotas());
+                println!("S800 prefixo conjunto {:?}",rest.brotos_em_curso.propor_prefixos_antes_corte_com_concluidos(o.relogios_para_prova(),t,&concluidos));
+                for (id,r,k) in rest.brotos_em_curso.iter(){
+                    let fim=r.fim_formacao().unwrap();let agora=r.camada(k).unwrap();
+                    let (mut lo,mut hi)=(k,r.quantidade_camadas()-1);
+                    while lo<hi{
+                        let mid=lo+(hi-lo+1)/2;
+                        if o.ordem_tempos(r.camada(mid).unwrap(),t).ok()==Some(OrdemProvada::Antes){lo=mid;}else{hi=mid-1;}
+                    }
+                    let prox=r.camada(lo+1);
+                    println!("S800 ligado id={id} camada={k} proposta={lo}; ordem atual->alvo {:?}, alvo->fim {:?}, alvo->prox {:?}; prox {prox:?}, diferença {:?}, estavel {:?}",
+                        o.ordem_tempos(agora,t),o.ordem_tempos(t,fim),prox.map(|p|o.ordem_tempos(t,p)),prox.map(|p|o.relogios_para_prova().diferenca_limites(t,p)),
+                        reg.material_estavel_em_caixa(r.envolvente().unwrap(),o.limites(agora).unwrap().minimo,li.maximo));
+                }
+                for (id,r) in rest.brotos_desprendidos.iter(){
+                    println!("S800 solto id={id} ordem publicado->alvo {:?}",o.ordem_tempos(r.tempo_publicado(),t));
+                }
+                t
+            };
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 sondas alteraram estado");
+            // Clone descartável apenas: não confundir efeito
+            // condicional com publicação ou checkpoint novo.
+            let prova=rest.certificar_rede_esgotada_s772().unwrap();
+            let r=rest.preparar_prefixo_passivo_pos_broto_s779(t,true,Some(&prova));
+            println!("S800 preparo real no clone {r:?}");
+            if r.is_some(){
+                let e=rest.publicar_proxima_frente_desprendida_s772(300000,max,n,Some(&prova));
+                println!("S800 próximo efeito no clone descartável {e:?}");
+            }else{
+                assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S800 recusa de preparo alterou estado");
+            }
+        }
+
     }
 
     #[cfg(feature="certificacao-numerica")]
