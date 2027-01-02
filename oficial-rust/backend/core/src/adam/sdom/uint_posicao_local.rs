@@ -661,6 +661,27 @@ pub(super) fn sondar_cota_trilhos_mae(
     let cota=res.menor_pendente.unwrap_or(fora).min(fora).max(piso);
     Ok((cota,res.caixas,ss.len()))
 }
+/// S766: ampliar o crivo dos trilhos fixos a todas as formas
+/// relevantes no mapa. Somente voxels internos certificados;
+/// nenhuma conclusão sobre formas futuras ou células RIL.
+#[cfg(feature="certificacao-numerica")]
+pub(super) fn sondar_cota_trilhos_regionais(m:&MalhaRegionalIndexada,mae:u64,origem:Voxel,limite:u64,alcance:u64)
+->Result<(u128,u64,usize,usize),ErroPesquisaVolume>{
+    let r=(UINT_DIAMETRO_PM/2) as u64;
+    let dominio=Caixa::ponto(origem).expandir(u128::from(alcance)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    let corpos=dominio.expandir(u128::from(r)).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    let formas=m.formas_para_caixa(corpos.min(),corpos.max(),1024).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+    let (_,mf)=formas.iter().find(|(id,_)|*id==mae).ok_or(ErroPesquisaVolume::Capacidade)?;
+    let (piso,_,_)=sondar_cota_trilhos_mae(mf,origem,50_000,alcance)?;
+    let mut ss=segmentos_internos(mf)?;
+    for (id,f) in &formas{if *id!=mae{ss.extend(segmentos_internos(f)?);}}
+    let res=buscar_por_cota(origem,dominio,r,limite,piso,&[],0,
+        |b|Ok(!caixa_impedida_segmentos(b,&ss,r)),
+        |_|Ok(true),|_,_|Ok(AvaliacaoCentro::Indeterminado))?;
+    assert!(res.mais_proximos.is_empty());
+    let fora=u128::from(alcance).checked_add(1).and_then(|x|x.checked_mul(x)).ok_or(ErroPesquisaVolume::Capacidade)?;
+    Ok((res.menor_pendente.unwrap_or(fora).min(fora).max(piso),res.caixas,ss.len(),formas.len()))
+}
 #[cfg(feature="certificacao-numerica")]
 pub(super) fn pesquisar_ril_misto_intervalar(
     m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
