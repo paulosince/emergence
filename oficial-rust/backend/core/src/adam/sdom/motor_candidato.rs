@@ -4044,6 +4044,80 @@ impl<'a> MotorCandidato<'a>{
         Some(fins)
     }
 
+    /// S802: completar camada de formação na presença de
+    /// sementes já desprendidas, apenas antes da próxima
+    /// fronteira de qualquer delas. Mesmos prefixos inclusivos
+    /// de S730 no quantum de término, sem antecipar saída.
+    #[cfg(all(feature="certificacao-numerica",test))]
+    fn publicar_fim_com_desprendidas_s802(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,prova:&CertificadoRedeEsgotadaS772)
+      ->Option<Vec<u64>>{
+        use crate::{espaco::influencia::Caixa,adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente}};
+        use super::uint_volume_regional::{volume_upros_misto_raio,VolumeUpro};
+        if self.brotos_desprendidos.quantidade()==0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+            self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.terminais_pendentes.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;let plano=self.plano_coorte_estatica.as_ref()?;
+        if self.instante()!=plano.instante||!reg.pendentes().is_empty(){return None;}
+        self.corte_rede_esgotada_s772(prova,t)?;
+        let li=o.limites(t).ok()?;
+        if self.ultimo_lote_intervalar.is_empty()||self.ultimo_intervalar.is_none_or(|x|x>li.maximo)||
+            self.ultimo_lote_intervalar.iter().any(|&x|o.ordem_tempos(x,t).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let concluidos=self.cotas_movimento_concluidos()?;
+        if concluidos.iter().any(|&(_,x)|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let mut ps=vec![];let mut lote=Vec::<TempoDependente>::new();let mut fins=vec![];let mut maximo=li.maximo;
+        for (id,r,k) in self.brotos_em_curso.iter(){
+            if k.checked_add(1)?==r.quantidade_camadas(){
+                if !concluidos.iter().any(|&(j,_)|j==id){return None;}
+                ps.push((id,k));continue;
+            }
+            // A primeira última camada é exigida, não escolhida
+            // por id. Nenhuma camada de outra semente posterior
+            // ou de precedência indeterminada é publicada.
+            let fim=r.fim_formacao()?;
+            if !matches!(o.ordem_tempos(t,fim).ok()?,OrdemProvada::Antes|OrdemProvada::MesmoQuantum)||
+                o.ordem_tempos(r.camada(k)?,t).ok()?!=OrdemProvada::Antes{return None;}
+            let(mut l,mut h)=(k,r.quantidade_camadas().checked_sub(1)?);
+            while l<h{let mid=l+(h-l+1)/2;match o.ordem_tempos(r.camada(mid)?,t).ok()?{
+                OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>l=mid,OrdemProvada::Depois=>h=mid-1,_=>return None
+            }}
+            let x=r.camada(l)?;
+            match o.ordem_tempos(x,t).ok()?{
+                OrdemProvada::Antes=>{},
+                OrdemProvada::MesmoQuantum=>{if !lote.contains(&x){lote.push(x);}maximo=maximo.max(o.limites(x).ok()?.maximo);},
+                _=>return None,
+            }
+            if l.checked_add(1)?==r.quantidade_camadas(){
+                if o.ordem_tempos(x,t).ok()?!=OrdemProvada::MesmoQuantum||self.trilhos_maternos_preservados(r,max)!=Some(true){return None;}
+                fins.push(id);
+            }else if o.ordem_tempos(t,r.camada(l.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+            ps.push((id,l));
+        }
+        if fins.is_empty()||lote.is_empty()||maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=maximo)||reg.proxima_fronteira().is_some_and(|x|x<=maximo){return None;}
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,maximo).ok()?{return None;}
+        }
+        for (id,r) in self.brotos_desprendidos.iter(){
+            let f=r.proxima_frente(o.relogios_para_prova())?;
+            let ordem=o.ordem_tempos(t,f.tempo).ok()?;
+            println!("S802 fim vs frente {id}: {ordem:?}");
+            if ordem!=OrdemProvada::Antes{return None;}
+            let (c,raio,_)=r.estado_fisico_no_corte(o.relogios_para_prova(),t)?;
+            let ini=o.limites(r.tempo_publicado()).ok()?.minimo;
+            let face=Caixa::ponto(c).expandir(u128::from(raio.checked_add(1)?)).ok()?;
+            if !reg.material_estavel_em_caixa(r.envolvente_atual()?,ini,maximo).ok()?||
+              !reg.material_estavel_em_caixa(face,ini,maximo).ok()?||
+              volume_upros_misto_raio(reg,c,ini,i64::try_from(raio.checked_add(1)?).ok()?,max).ok()?!=VolumeUpro::LivreQuantoUpros{return None;}
+        }
+        // A geometria de formação já admitida é exclusiva; as
+        // filhas desprendidas permanecem sem alteração no corte.
+        // A chamada pré-valida todo vetor antes de mudar camadas.
+        self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+        self.ultimo_intervalar=Some(maximo);self.ultimo_lote_intervalar=lote;
+        println!("S802 finais efetivos {fins:?}, prefixos {ps:?}, sem desprendimento novo.");
+        Some(fins)
+    }
+
     /// S709: superconjuntos materiais de todas as outras formações.
     /// Refinar S699 somente para irmã de mãe idêntica e com domínios
     /// disjuntos provados. Não serve para reduzir guardas de relógio,
@@ -14827,6 +14901,45 @@ mod tests{
         assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
         std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
         println!("S800 âncora21 restaurada de modo exato, identidades e inventário preservados.");
+        if std::env::var_os("V21_S802_FIM").is_some(){
+            use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+            let (t,id)={
+                let o=rest.onda_intervalar.as_ref().unwrap();
+                let mut candidato=None;
+                for (id,r,k) in rest.brotos_em_curso.iter(){
+                    if k+1==r.quantidade_camadas(){continue;}
+                    let x=r.fim_formacao().unwrap();
+                    if let Some((p,_))=candidato{match o.ordem_tempos(x,p).unwrap(){
+                        OrdemProvada::Antes=>candidato=Some((x,id)),OrdemProvada::Depois=>{},outro=>panic!("S802 ordem de fins {outro:?}")
+                    }}else{candidato=Some((x,id));}
+                }
+                candidato.unwrap()
+            };
+            assert_eq!(id,3,"S802 fronteira encontrada diferente");
+            let prova=rest.certificar_rede_esgotada_s772().expect("S802 rede");
+            let antes=rest.brotos_desprendidos.checkpoint(max).unwrap();
+            let errado=t.somar(crate::Duracao::de_femtossegundos(1)).unwrap();
+            assert!(rest.publicar_fim_com_desprendidas_s802(errado,300000,&prova).is_none());
+            assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+            println!("S802 fim id={id}, tempo {t:?}; recusa 1fs posterior sem mutação.");
+            let fins=rest.publicar_fim_com_desprendidas_s802(t,300000,&prova).expect("S802 publicar fim real");
+            assert_eq!(fins,vec![id]);assert_eq!(rest.brotos_desprendidos.checkpoint(max).unwrap(),antes);
+            assert_eq!(rest.brotos_desprendidos.quantidade(),3);assert_eq!(rest.brotos_em_curso.quantidade(),21);
+            assert_eq!(rest.uints.quantidade(),0);
+            let r=rest.brotos_em_curso.get(id).unwrap();assert_eq!(rest.brotos_em_curso.camada(id).unwrap()+1,r.quantidade_camadas());
+            let fim=rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+            std::fs::write(dir.join("s802-depois.bin"),&fim).unwrap();
+            let(tr,ver)=restaurar!(&fim,antigo);
+            assert!(ver.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==fim);
+            let o=ver.onda_intervalar.as_ref().unwrap();
+            println!("S802 marca final exata {:?}, visitas={}, terminais={}",ver.ultimo_lote_intervalar,o.chaves_visitas_confirmadas().len(),prova.terminais);
+            if std::env::var_os("V21_S802_SONDA_SAIDA").is_some(){
+                let ms=ver.sondar_movimentos_concluidos(300000);
+                println!("S802 sonda de primeiro movimento (não publicado): {ms:?}");
+                if let Some(ms)=ms{for &(j,t,exato) in &ms{for (i,r) in ver.brotos_desprendidos.iter(){let f=r.proxima_frente(o.relogios_para_prova()).unwrap();println!("S802 movimento {j} exato={exato} vs frente {i} {:?}: {:?}",f.tempo,o.ordem_tempos(t,f.tempo));}}}
+            }
+        }
+
         if std::env::var_os("V21_S800_DIAGNOSTICO").is_some(){
             use crate::adam::pcrt::intervalo_causal::OrdemProvada;
             let t={
