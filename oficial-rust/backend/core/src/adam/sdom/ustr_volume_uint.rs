@@ -244,6 +244,42 @@ fn caixa_fora_uint(c:Voxel,l:Voxel,h:Voxel,ru:i128)->bool{
     let d=delta(c,Voxel::novo(c.x.clamp(l.x,h.x),c.y.clamp(l.y,h.y),c.z.clamp(l.z,h.z)));
     d.iter().any(|x|x.abs()>ru)||dot(d,d)>ru*ru
 }
+/// S782: filtro necessário da lente de duas esferas, em inteiros.
+/// R=ra+rb, d=b-a, p relativo a a. Somar as desigualdades
+/// |p|²<=ra² e |p-d|²<=rb² com pesos rb/R e ra/R.
+/// Resulta |R*p-ra*d|²<=ra*rb*(R²-|d|²).
+/// Caixa que não encontra esta esfera racional não encontra a lente.
+/// Nunca autoriza colisão, nunca substitui os predicados originais.
+/// Overflow/valor não representável: não podar.
+struct LenteDiscreta{origem:Voxel,den:i128,num:[i128;3],lim:i128}
+impl LenteDiscreta{
+    fn nova(a:Voxel,b:Voxel,ra:i128,rb:i128)->Option<Self>{
+        if ra<=0||rb<=0{return None;}
+        let den=ra.checked_add(rb)?;let d=delta(a,b);
+        if d.iter().any(|x|x.abs()>den){return Some(Self{origem:a,den,num:[0;3],lim:-1});}
+        let dd=d.into_iter().try_fold(0i128,|s,x|s.checked_add(x.checked_mul(x)?))?;
+        let dif=den.checked_mul(den)?.checked_sub(dd)?;
+        if dif<0{return Some(Self{origem:a,den,num:[0;3],lim:-1});}
+        let lim=ra.checked_mul(rb)?.checked_mul(dif)?;
+        let mut num=[0;3];for i in 0..3{num[i]=ra.checked_mul(d[i])?;}
+        Some(Self{origem:a,den,num,lim})
+    }
+    fn fora(&self,l:Voxel,h:Voxel)->bool{
+        if self.lim<0{return true;}
+        let calc=(||->Option<bool>{
+            let a=delta(self.origem,l);let b=delta(self.origem,h);
+            let mut z=0i128;
+            for i in 0..3{
+                let lo=self.den.checked_mul(a[i].min(b[i]))?;
+                let hi=self.den.checked_mul(a[i].max(b[i]))?;
+                let q=self.num[i].checked_sub(self.num[i].clamp(lo,hi))?;
+                z=z.checked_add(q.checked_mul(q)?)?;
+            }
+            Some(z>self.lim)
+        })();
+        calc.unwrap_or(false)
+    }
+}
 fn refino_intersecao<F,G>(c:Voxel,a:Voxel,raio:i128,ru:i128,mut fora:F,mut classificar:G,max:u64)
     ->Result<(Option<Voxel>,bool),ErroVolume>
 where F:FnMut(Voxel,Voxel)->bool,G:FnMut(Voxel)->Result<OcupacaoCandidata,ErroVolume>{
@@ -280,7 +316,8 @@ fn colisao_forma_refinada_raio(f:&FormaUstr,c:Voxel,ru:i128,max:u64)->Result<(Op
     let (w,inc)=colisao_forma_raio(f,c,ru)?;
     if w.is_some()||!inc||max==0{return Ok((w,inc));}
     let a=f.centro();
-    let (w,mut pendente)=refino_intersecao(c,a,RS,ru,|l,h|caixa_fora_soma(a,l,h),|q|Ok(classificar_soma(a,q)),max)?;
+    let lente=LenteDiscreta::nova(a,c,RS,ru);
+    let (w,mut pendente)=refino_intersecao(c,a,RS,ru,|l,h|caixa_fora_soma(a,l,h)||lente.as_ref().is_some_and(|v|v.fora(l,h)),|q|Ok(classificar_soma(a,q)),max)?;
     if let Some(w)=w{return Ok((Some((ParteUstr::Soma,w)),false));}
     // Cápsula externa é filtro barato e seguro já usado em S120.
     let t=delta(a,c).map(|v|2*v);
@@ -757,8 +794,9 @@ fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Optio
     for p in vizinhanca(m){
         if esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb){return Ok((Some(p),false));}
     }
+    let lente=LenteDiscreta::nova(a,b,i128::from(ra),i128::from(rb));
     refino_intersecao(b,a,i128::from(ra),i128::from(rb),
-        |l,h|caixa_fora_uint(a,l,h,i128::from(ra)),
+        |l,h|caixa_fora_uint(a,l,h,i128::from(ra))||lente.as_ref().is_some_and(|v|v.fora(l,h)),
         |p|Ok(if esfera_inteira(a,p,ra){OcupacaoCandidata::Dentro}else{OcupacaoCandidata::Fora}),max)
 }
 fn esferas_disjuntas_certificadas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<bool,ErroVolume>{
@@ -2545,6 +2583,11 @@ impl PosBrotoMaterial{
     /// efetiva da mãe (considerando débito e recuperação) é
     /// testemunha positiva de colisão. Ausência de testemunha
     /// aqui NÃO prova estado livre.
+    #[cfg(test)]
+    pub(super) fn s782_sondar_lente_nominal(&self,f:FrentePosBroto,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
+        let m=&self.recuperacao.broto.geometria.forma;
+        intersecao_duas_esferas(m.mae,m.rm as u64,f.centro,f.raio,max)
+    }
     pub(super) fn testemunha_materna(&self,f:FrentePosBroto,max:u64)->Option<Voxel>{
         let b=&self.recuperacao.broto;let m=&b.geometria.forma;
         if f.recuperadas<self.recuperacao.recuperadas||f.recuperadas>self.recuperacao.quantidade_camadas(){return None;}
@@ -3665,4 +3708,28 @@ fn s780_uniao_extremos_varredura_unitaria(){
         }}}}
     }}}
     assert_eq!(casos,26*8*21u64.pow(3));
+}
+
+#[test]
+fn s782_lente_discreta_contra_oraculo(){
+    let a=Voxel::novo(0,0,0);let mut casos=0u64;
+    for ra in 1..=5u64{for rb in 1..=5u64{for x in -7..=7i64{for y in -7..=7i64{for z in -7..=7i64{
+        let b=Voxel::novo(x,y,z);let lente=LenteDiscreta::nova(a,b,ra as i128,rb as i128).unwrap();
+        let mut existe=false;
+        let r=ra as i64;
+        for i in -r..=r{for j in -r..=r{for k in -r..=r{
+            let p=Voxel::novo(i,j,k);
+            if esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb){
+                assert!(!lente.fora(p,p),"lente não pode remover voxel da interseção");
+                existe=true;
+            }
+        }}}
+        let (w,inc)=refino_intersecao(b,a,ra as i128,rb as i128,
+            |l,h|caixa_fora_uint(a,l,h,ra as i128)||lente.fora(l,h),
+            |p|Ok(if esfera_inteira(a,p,ra){OcupacaoCandidata::Dentro}else{OcupacaoCandidata::Fora}),300000).unwrap();
+        assert!(!inc);assert_eq!(w.is_some(),existe);
+        if let Some(p)=w{assert!(esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb));}
+        casos+=1;
+    }}}}}
+    assert_eq!(casos,25*15u64.pow(3));
 }
