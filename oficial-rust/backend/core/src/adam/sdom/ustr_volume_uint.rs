@@ -1198,6 +1198,7 @@ impl BrotoRetiradaSuperficial{
 /// extremidades do limite temporal dão mesma propriedade, a
 /// propriedade é invariante. Caso contrário, refinar as bases
 /// ANTES de qualquer interação com a matéria.
+#[cfg_attr(test,derive(Clone))]
 pub(super) struct BrotoDependenteCandidato{
     forma:BrotoRetiradaSuperficial,
     camadas:u128,
@@ -1850,6 +1851,7 @@ mod tests{
 /// broto não é Uint constituída. A consulta substitui APENAS a
 /// ocupação somática materna; prolongamentos/terceiros permanecem
 /// efetivos. Não transformar refino ou conflito em ausência.
+#[cfg_attr(test,derive(Clone))]
 pub(super) struct RegistroBrotamentoMaterial{
     mae:u64,broto:u64,geometria:BrotoDependenteCandidato,
 }
@@ -2044,6 +2046,7 @@ fn s490_material_broto_em_consulta_regional(){
 /// da soma, em camadas inversas e face-conexas. A taxa nominal
 /// termina em 60s de reposição desimpedida; não restaura volume
 /// com sobreposição de matéria e não depende do destino da filha.
+#[cfg_attr(test,derive(Clone))]
 pub(super) struct RecuperacaoMaterna{
     broto:RegistroBrotamentoMaterial,
     inicio:crate::adam::pcrt::intervalo_causal::TempoDependente,
@@ -2145,6 +2148,7 @@ fn s499_recuperacao_materna(){
 /// não transforma sobreposição de CAIXAS em colisão física:
 /// nesse caso conservar proposta para refinamento local.
 #[derive(Default)]
+#[cfg_attr(test,derive(Clone))]
 pub(super) struct BrotosEmCurso{estados:std::collections::BTreeMap<u64,(RegistroBrotamentoMaterial,u128)>,#[cfg(feature="certificacao-numerica")] cotas:Option<CotasBrotosNoCorte>}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) enum ErroCadastroBroto{Identidade,RefinarVolume,Capacidade,Causalidade}
@@ -2587,6 +2591,7 @@ pub(super) struct FrentePosBroto{
     pub(super) centro:Voxel,
 }
 #[cfg(feature="certificacao-numerica")]
+#[cfg_attr(test,derive(Clone))]
 pub(super) struct PosBrotoMaterial{
     recuperacao:RecuperacaoMaterna,
     migracao:super::uint_material_candidato::MigracaoSuaveUint,
@@ -3008,6 +3013,7 @@ impl PosBrotoMaterial{
 /// o quantum real do desprendimento na agenda comum.
 #[cfg(feature="certificacao-numerica")]
 #[derive(Default)]
+#[cfg_attr(test,derive(Clone))]
 pub(super) struct BrotosDesprendidos{estados:std::collections::BTreeMap<u64,PosBrotoMaterial>}
 #[cfg(feature="certificacao-numerica")]
 impl BrotosDesprendidos{
@@ -3212,17 +3218,46 @@ impl BrotosDesprendidos{
         guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
         self.confirmar_lote_com_prefixos_concluidos(ativos,a,externos,&[],lote,max_checkpoint,max_n,prova,guarda)
     }
+    /// S801: transação em cópias estruturais do inventário
+    /// já validado no escopo material exclusivo. As geometrias
+    /// originais são imutáveis; só relógios e prefixos mudam.
+    /// Comparar representação canônica antes de usar a cópia,
+    /// revalidar exclusividade e limites mesmo no caminho rápido.
+    fn copiar_transacao_s801<E:Copy+Eq>(&self,ativos:&BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,max:usize,max_n:u64,clonar:bool)->Option<(BrotosEmCurso,Self)>{
+        let ba=ativos.checkpoint(max)?;let bd=self.checkpoint(max)?;
+        #[cfg(test)]
+        if clonar{
+            if ativos.cotas().is_some()||u64::try_from(ativos.quantidade()).ok()?>max_n||u64::try_from(self.quantidade()).ok()?>max_n{return None;}
+            let aa=ativos.clone();let dd=self.clone();
+            if aa.checkpoint(max)?!=ba||dd.checkpoint(max)?!=bd{return None;}
+            for (id,r) in dd.iter(){if aa.get(id).is_some()||!dd.livres_pos(&aa,id,r,None){return None;}}
+            println!("S801 cópia transacional exata");
+            return Some((aa,dd));
+        }
+        let _=clonar;
+        let aa=BrotosEmCurso::restaurar_checkpoint(&ba,max,max_n)?;
+        let dd=Self::restaurar_checkpoint(&bd,&aa,a,max,max_n)?;
+        Some((aa,dd))
+    }
     pub(super) fn confirmar_lote_com_prefixos_concluidos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
         a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
         lote:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
         prova:impl FnOnce(&[(u64,u128)])->bool,
         guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        self.confirmar_lote_com_prefixos_concluidos_s801(ativos,a,externos,concluidos,lote,max_checkpoint,max_n,false,prova,guarda)
+    }
+    pub(super) fn confirmar_lote_com_prefixos_concluidos_s801<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        lote:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
+        clonar:bool,        prova:impl FnOnce(&[(u64,u128)])->bool,
+        guarda:impl FnMut(u64,&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
         if self.proximo_lote_pos(a,externos)?.as_slice()!=lote{return None;}
         let t=lote.first()?.1.tempo;let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,t,concluidos)?;
         if !prova(&ps){return None;}
-        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
-        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        let (mut aa,mut dd)=self.copiar_transacao_s801(ativos,a,max_checkpoint,max_n,clonar)?;
         aa.publicar_prefixos_conjuntos(&ps).ok()?;
         dd.confirmar_lote_concluidos(&aa,a,externos,concluidos,lote,guarda)?;
         *ativos=aa;*self=dd;Some(ps)
@@ -3243,14 +3278,20 @@ impl BrotosDesprendidos{
         externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
         id:u64,f:FrentePosBroto,max:u64,max_checkpoint:usize,max_n:u64,
         prova:impl FnOnce(&[(u64,u128)])->bool)->Option<(Voxel,Vec<(u64,u128)>)>{
+        self.pausar_expansao_materna_com_prefixos_concluidos_s801(ativos,a,externos,concluidos,id,f,max,max_checkpoint,max_n,false,prova)
+    }
+    pub(super) fn pausar_expansao_materna_com_prefixos_concluidos_s801<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],
+        id:u64,f:FrentePosBroto,max:u64,max_checkpoint:usize,max_n:u64,
+        clonar:bool,        prova:impl FnOnce(&[(u64,u128)])->bool)->Option<(Voxel,Vec<(u64,u128)>)>{
         if self.proximo_lote_pos(a,externos)?.as_slice()!=[(id,f)]{return None;}
         let r=self.get(id)?;let (centro,raio,rec)=r.estado_fisico()?;
         if f.centro!=centro||f.raio!=raio.checked_add(1)?||f.recuperadas!=rec{return None;}
         let voxel=r.testemunha_materna(f,max)?;
         let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,f.tempo,concluidos)?;
         if !prova(&ps){return None;}
-        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
-        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        let (mut aa,mut dd)=self.copiar_transacao_s801(ativos,a,max_checkpoint,max_n,clonar)?;
         aa.publicar_prefixos_conjuntos(&ps).ok()?;
         let r=dd.estados.get_mut(&id)?;
         if !r.pausar_frente_unica(a,f,|z,x|z.testemunha_materna(x,max)==Some(voxel)){return None;}
@@ -3288,6 +3329,13 @@ impl BrotosDesprendidos{
         concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],t:crate::adam::pcrt::intervalo_causal::TempoDependente,
         fs:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
         prova:impl FnOnce(&[(u64,u128)])->bool,mut guarda:impl FnMut(u64,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        self.confirmar_lotes_estaticos_multiplos_s801(ativos,a,externos,concluidos,t,fs,max_checkpoint,max_n,false,prova,guarda)
+    }
+    pub(super) fn confirmar_lotes_estaticos_multiplos_s801<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],t:crate::adam::pcrt::intervalo_causal::TempoDependente,
+        fs:&[(u64,FrentePosBroto)],max_checkpoint:usize,max_n:u64,
+        clonar:bool,        prova:impl FnOnce(&[(u64,u128)])->bool,mut guarda:impl FnMut(u64,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         if self.quantidade()<2||fs.len()!=self.quantidade()||fs.iter().enumerate().any(|(i,(id,_))|fs.iter().skip(i+1).any(|(j,_)|id==j))||
            externos.iter().any(|&x|a.ordem(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
@@ -3302,8 +3350,7 @@ impl BrotosDesprendidos{
         if no_corte!=1{return None;}
         let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,t,concluidos)?;
         if !prova(&ps){return None;}
-        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
-        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        let (mut aa,mut dd)=self.copiar_transacao_s801(ativos,a,max_checkpoint,max_n,clonar)?;
         aa.publicar_prefixos_conjuntos(&ps).ok()?;
         for &(id,f) in fs{
             let r=dd.estados.get_mut(&id)?;if !r.confirmar_lote_estatico(a,f,|_,_|true){return None;}

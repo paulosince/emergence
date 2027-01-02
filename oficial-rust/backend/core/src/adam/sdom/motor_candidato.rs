@@ -5234,6 +5234,8 @@ impl<'a> MotorCandidato<'a>{
         for (_,r,k) in self.brotos_em_curso.iter(){
             if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
         }
+        #[cfg(test)] let clonar=prova.is_some_and(|p|p.selado)&&std::env::var_os("V21_S801_CLONE_TRANSACIONAL").is_some();
+        #[cfg(not(test))] let clonar=false;
         let mut provadas=std::collections::BTreeSet::new();
         for &(id,f) in &lote{
             let estado=self.brotos_desprendidos.get(id)?;
@@ -5258,8 +5260,8 @@ impl<'a> MotorCandidato<'a>{
                 // regional alterada no intervalo de exposição.
                 let c=estado.envolvente_atual()?;
                 if !reg.material_estavel_em_caixa(c,ini,li.maximo).ok()?{return None;}
-                let (v,_)=self.brotos_desprendidos.pausar_expansao_materna_com_prefixos_concluidos(&mut self.brotos_em_curso,
-                    o.relogios_para_prova(),&externas,&concluidos,id,f,max,max_checkpoint,max_n,|x|x==ps.as_slice())?;
+                let (v,_)=self.brotos_desprendidos.pausar_expansao_materna_com_prefixos_concluidos_s801(&mut self.brotos_em_curso,
+                    o.relogios_para_prova(),&externas,&concluidos,id,f,max,max_checkpoint,max_n,clonar,|x|x==ps.as_slice())?;
                 // O mesmo estado e a mesma geometria determinam v;
                 // nenhum resultado falível deve ocorrer após commit.
                 debug_assert_eq!(v,testemunha);
@@ -5273,8 +5275,8 @@ impl<'a> MotorCandidato<'a>{
         // de todos movimentos do mesmo quantum, sem publicar metade.
         let mut ts=Vec::new();let mut ultimo=li.maximo;
         for &(_,f) in &lote{if !ts.contains(&f.tempo){ts.push(f.tempo);}ultimo=ultimo.max(o.limites(f.tempo).ok()?.maximo);}
-        self.brotos_desprendidos.confirmar_lote_com_prefixos_concluidos(&mut self.brotos_em_curso,o.relogios_para_prova(),
-            &externas,&concluidos,&lote,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,_,_|provadas.contains(&id))?;
+        self.brotos_desprendidos.confirmar_lote_com_prefixos_concluidos_s801(&mut self.brotos_em_curso,o.relogios_para_prova(),
+            &externas,&concluidos,&lote,max_checkpoint,max_n,clonar,|x|x==ps.as_slice(),|id,_,_|provadas.contains(&id))?;
         self.ultimo_intervalar=Some(ultimo);self.ultimo_lote_intervalar=ts;
         println!("S653 fronteira real pós-desprendimento: {} sementes, {} prefixos; sem inventar contato/disparo",lote.len(),ps.len());
         Some(EfeitoPosBrotoCandidato::Avanco(lote))
@@ -5438,7 +5440,9 @@ impl<'a> MotorCandidato<'a>{
             let cx=crate::espaco::influencia::Caixa::ponto(f.centro).expandir(u128::from(raio)).ok()?;
             if !corredor&&(!reg.material_estavel_em_caixa(cx,ini,li.maximo).ok()?||volume_upros_misto_raio(reg,f.centro,ini,i64::try_from(raio).ok()?,max).ok()?!=VolumeUpro::LivreQuantoUpros){return None;}
         }
-        self.brotos_desprendidos.confirmar_lotes_estaticos_multiplos(&mut self.brotos_em_curso,o.relogios_para_prova(),&externas,&concluidos,t,&fs,max_checkpoint,max_n,|x|x==ps.as_slice(),|id,f|fs.contains(&(id,f)))?;
+        #[cfg(test)] let clonar=prova.is_some_and(|p|p.selado)&&std::env::var_os("V21_S801_CLONE_TRANSACIONAL").is_some();
+        #[cfg(not(test))] let clonar=false;
+        self.brotos_desprendidos.confirmar_lotes_estaticos_multiplos_s801(&mut self.brotos_em_curso,o.relogios_para_prova(),&externas,&concluidos,t,&fs,max_checkpoint,max_n,clonar,|x|x==ps.as_slice(),|id,f|fs.contains(&(id,f)))?;
         self.ultimo_intervalar=Some(li.maximo);self.ultimo_lote_intervalar=vec![t];
         println!("S745 bloco duplo efetivo: {fs:?}; {total} visitas, {validos} terminais e {} prefixos preservados, sem contato",ps.len());
         Some(fs)
