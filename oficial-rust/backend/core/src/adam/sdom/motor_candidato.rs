@@ -3419,7 +3419,15 @@ impl<'a> MotorCandidato<'a>{
                     }
                 }
                 if n>0&&separados{super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct)}else{None}
-            }else if tipo==2&&renovar&&std::env::var_os("V21_S634_JANELA_COTA_EXATA").is_some()&&self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+            }else if tipo==2&&renovar&&std::env::var_os("V21_S634_JANELA_COTA_EXATA").is_some(){
+                // S714: a guarda S712 acima já provou disponibilidade
+                // alheia, remota e estritamente posterior. Revalidar
+                // alcance aqui em vez de exigir vazio global novamente.
+                if !self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+                    let caixas=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+                    self.spp_remotos_antes_da_fronteira(ct,&caixas)?;
+                    println!("S714 cotas da janela remota sob as mesmas regras");
+                }
                 super::ustr_volume_uint::CotasBrotosNoCorte::propor(&self.brotos_em_curso,o.relogios_para_prova(),ct).filter(|c|c.cotas.iter().all(|&(_,l,h)|l==h)||std::env::var_os("V21_S649_JANELA_COTA_PARCIAL").is_some()&&self.uints.quantidade()==0&&self.brotos_desprendidos.quantidade()==0)
             }else{None};
             if self.brotos_em_curso.cotas().is_some()&&cotas.is_none(){println!("S607 fronteira exige resolver cotas antes de prosseguir, tipo={tipo}");return None;}
