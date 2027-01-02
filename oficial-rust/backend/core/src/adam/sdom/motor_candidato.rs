@@ -12429,6 +12429,115 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s771_intervalo_rede_sem_mutacao(){
+        let Ok(modo)=std::env::var("V21_S771_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:13,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S771 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"sondar");
+        let bytes=std::fs::read(dir.join("nova765.bin")).unwrap();
+        let(tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        std::fs::write(dir.join("antigo771.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+        use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente};
+        let o=m.onda_intervalar.as_ref().unwrap();let plano=m.plano_coorte_estatica.as_ref().unwrap();
+        let p=m.ustrs.plano_regional().unwrap();let g=m.gate_ril.as_ref().unwrap();
+        let t=*m.ultimo_lote_intervalar.first().unwrap();let li=o.limites(t).unwrap();
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);
+        assert_eq!(m.brotos_em_curso.quantidade(),22);
+        assert_eq!(m.uints.quantidade(),0);
+        let inicio=std::time::Instant::now();
+        let mut candidatos:Vec<(&str,TempoDependente)>=Vec::new();
+        let mut prefixos=Vec::new();let mut total=0usize;
+        for (&s,&(base,raiz)) in &plano.entradas{
+            let k=plano.quantidade_por_limite(raiz,base,t,Some(t),o).unwrap();
+            let xs=plano.ordenado.get(&raiz).unwrap();
+            for &(d,u) in &xs[..k]{
+                assert_eq!(o.tempo_visita_confirmada(s,u),Some(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}));
+                assert!(g.decisoes.contains_key(&(u,s)));
+            }
+            total+=k;prefixos.push((base,raiz,k));
+            if let Some(&(d,_))=xs.get(k){
+                candidatos.push(("visita",TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)}));
+            }
+        }
+        assert_eq!(total,o.chaves_visitas_confirmadas().len());
+        assert_eq!(total,g.decisoes.len());
+        assert_eq!(total,m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());
+        let mut consumidos=BTreeMap::new();
+        for q in &m.terminais_ustr_sem_exposicao{assert!(consumidos.insert((q.sinal,q.fonte),q.tempo).is_none());}
+        for e in m.emissoes_ustr_ativas_sem_candidato.iter().chain(&m.emissoes_ustr_expiradas_sem_receptor){
+            let q=e.pedido;assert!(consumidos.insert((q.sinal,q.fonte),q.tempo).is_none());
+        }
+        let mut validos=0;
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let tt=o.tempo_visita_confirmada(s,u).unwrap();
+            for pr in p.pontas(u).unwrap(){
+                let q=tt.somar(p.trilho(pr).unwrap().duracao).unwrap();
+                if let Some(&ant)=consumidos.get(&(s,pr)){assert_eq!(ant,q);assert_eq!(o.ordem_tempos(q,t).unwrap(),OrdemProvada::Antes);validos+=1;}
+                else{assert_eq!(o.ordem_tempos(t,q).unwrap(),OrdemProvada::Antes);candidatos.push(("terminal",q));}
+            }
+        }}
+        assert_eq!(consumidos.len(),validos);
+        for e in &m.emissoes_ustr_ativas_sem_candidato{candidatos.push(("expiração",e.fim_disponibilidade));}
+        for (k,j) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){candidatos.push(("janela",j.fim_resposta));}}
+        println!("S771 prefixo íntegro: {total} visitas, {validos} terminais, {} entradas, {:.3}s; corte={t:?}, horizonte={:?}",prefixos.len(),inicio.elapsed().as_secs_f64(),plano.horizonte);
+        // A menor cota inferior absoluta dos candidatos é segura,
+        // mesmo com bases diferentes. Não elege ordem nem publica.
+        let min=candidatos.iter().map(|&(tipo,q)|(tipo,q,o.limites(q).unwrap().minimo)).min_by_key(|x|x.2);
+        println!("S771 candidatos externos {} menor cota {min:?}, corte absoluto={li:?}",candidatos.len());
+        let limite=m.cotas_movimento_concluidos().unwrap();println!("S771 separadamente limites das saídas {limite:?}");
+        // A cota relativa ao corte atual é o mínimo de todas
+        // diferenças inferiores, incluindo agendas absolutas.
+        // Recontagem no fim certifica continuidade do prefixo
+        // apenas na rede; matéria e saídas têm guardas próprias.
+        let reg=&m.regional.as_ref().unwrap().1;
+        let mut dt=plano.horizonte.femtossegundos().checked_sub(li.maximo.femtossegundos()).unwrap();
+        for x in [m.agenda.proximo(),reg.proxima_fronteira()].into_iter().flatten(){
+            dt=dt.min(x.femtossegundos().saturating_sub(li.maximo.femtossegundos()));
+        }
+        for &(_,q) in &candidatos{
+            let (lo,_)=o.relogios_para_prova().diferenca_limites(t,q).unwrap();
+            dt=dt.min(u128::try_from(lo.max(0)).unwrap());
+        }
+        println!("S771 cota quietude rede {}fs",dt);
+        if dt>1{
+            let corte=t.somar(crate::Duracao::de_femtossegundos(dt-1)).unwrap();
+            let lc=o.limites(corte).unwrap();
+            let liberado=o.ordem_tempos(t,corte).ok()==Some(OrdemProvada::Antes)&&
+                candidatos.iter().all(|&(_,x)|o.ordem_tempos(corte,x).ok()==Some(OrdemProvada::Antes))&&
+                lc.maximo<plano.horizonte&&m.agenda.proximo().is_none_or(|x|x>lc.maximo)&&
+                reg.proxima_fronteira().is_none_or(|x|x>lc.maximo)&&o.fila_estritamente_posterior(corte).unwrap()&&!o.voltas_podem_preceder(corte).unwrap();
+            if liberado{
+                let ini=std::time::Instant::now();
+                for &(base,raiz,k) in &prefixos{assert_eq!(plano.quantidade_por_limite(raiz,base,corte,Some(corte),o),Some(k));}
+                println!("S771 intervalo da rede imóvel provado até {corte:?}, limites={lc:?}, recontagem por prefixos {:.6}s",ini.elapsed().as_secs_f64());
+            }else{println!("S771 corte externo não certificado; não saltar");}
+        }
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s769_tateamento_primeira_virada(){
         let Ok(modo)=std::env::var("V21_S769_MODO") else {return;};
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
