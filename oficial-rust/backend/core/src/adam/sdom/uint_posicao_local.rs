@@ -306,6 +306,91 @@ pub(super) fn sondar_primeiro_radial_maduro(m:&MalhaRegionalIndexada,reg:&super:
     println!("S580 saltos por segmentos: {saltos}");Ok((None,k,n))
 }
 
+/// S723: sonda de segundo trecho, sem escolher destino físico.
+#[cfg(all(test,feature="certificacao-numerica"))]
+pub(super) fn sondar_radial_apos_virada(m:&MalhaRegionalIndexada,reg:&super::crescimento_regional_candidato::CrescimentoRegionalCandidato,
+    b:&super::ustr_volume_uint::RegistroBrotamentoMaterial,outras:&[Caixa],lado:UtrdAuditiva,campo:&CampoRilCandidato,
+    celula:CelulaRil,t:crate::Instante,q:Voxel,dir:super::upro_avanco_tempo::DirecaoLocal,min_passo:u64,max_passo:u64,max_consultas:u64,max_material:u64)
+    ->Result<(Option<(CentroLivre,u64,bool)>,u64,u64),ErroPesquisaVolume>{
+    let c=b.mae_centro();let r=(UINT_DIAMETRO_PM/2)as u64;
+    if min_passo>max_passo{return Ok((None,min_passo,0));}
+    let comp=dir.componentes();let a=[i128::from(q.x)-i128::from(c.x),i128::from(q.y)-i128::from(c.y),i128::from(q.z)-i128::from(c.z)];
+    // Este crivo de sonda exige afastamento não decrescente
+    // para a busca binária de exclusão do soma. Outros rumos
+    // permanecem indeterminados, não são excluídos.
+    if a.iter().zip(comp).map(|(&x,d)|x*i128::from(d)).sum::<i128>()<0{return Ok((None,min_passo,0));}
+    let ponto=|k|dir.ponto(q,k).map_err(|_|ErroPesquisaVolume::Capacidade);
+    let (mut k,mut n)=(min_passo,0u64);
+    // A mãe recuperada é o superconjunto exigido no destino
+    // maduro; o limite interior pode ser excluído por S421.
+    let mut lo=0u64;let mut hi=max_passo;
+    while lo<hi{let mid=lo+(hi-lo+1)/2;
+        let d=dist2(c,ponto(mid)?)?;
+        if d<=u128::from(4_000_000+r-2).pow(2){lo=mid;}else{hi=mid-1;}
+    }
+    if dist2(c,ponto(lo)?)?<=u128::from(4_000_000+r-2).pow(2){k=k.max(lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?);}
+    // S580: usar apenas segmentos internos já certificados S427/S433.
+    // A soma de um fecho convexo de bolas internas com outra bola é
+    // convexa; duas posições na mesma envolvente interna provada
+    // excluem todos os centros intermediários, sem inspeção pontual.
+    // Diagnóstico de posição, não autoriza deslocamento da filha.
+    let segmentos=if std::env::var_os("V21_S580_SEGMENTOS_RADIAIS").is_some(){
+        let a=ponto(k.min(max_passo))?;let z=ponto(max_passo)?;
+        let caixa=Caixa::nova(v(std::array::from_fn(|i|xyz(a)[i].min(xyz(z)[i]))),v(std::array::from_fn(|i|xyz(a)[i].max(xyz(z)[i])))).map_err(|_|ErroPesquisaVolume::Capacidade)?.expandir(r as u128).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let formas=m.formas_para_caixa(caixa.min(),caixa.max(),100000).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let mut segs=vec![];for (_,f) in formas{segs.extend(segmentos_internos(&f)?);}
+        println!("S580 segmentos internos certificados: {}",segs.len());segs
+    }else{vec![]};
+    let mut saltos=0usize;
+    while k<=max_passo&&n<max_consultas{
+        let p=ponto(k)?;let mut fim=None::<u64>;
+        for &seg in &segmentos{
+            if !perto_segmento(p,seg,r){continue;}
+            let (mut a,mut b)=(k,max_passo);
+            while a<b{let mid=a+(b-a+1)/2;if perto_segmento(ponto(mid)?,seg,r){a=mid;}else{b=mid-1;}}
+            fim=Some(fim.map_or(a,|v|v.max(a)));
+        }
+        if let Some(lo)=fim{saltos+=1;k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;continue;}
+        n+=1;
+        let Some(cel)=campo.localizar(p).map_err(ErroPesquisaVolume::Carta)?else{println!("S584 radial interrompida: sem célula RIL em {p:?}");return Ok((None,k,n));};
+        let corpo=Caixa::ponto(p).expandir(r as u128).map_err(|_|ErroPesquisaVolume::Capacidade)?;
+        let refino=std::env::var_os("V21_S584_RADIAL_REFINO").is_some();
+        for &x in outras{
+            if corpo.distancia_minima_pm(x)!=0{continue;}
+            if refino&&dist2(p,vizinho(p,xyz(x.min()),xyz(x.max())))?>u128::from(r).pow(2){continue;}
+            println!("S584 radial interrompida: envolvente de outro broto não excluída em {p:?}, {x:?}");
+            return Ok((None,k,n));
+        }
+        let mut mat=super::uint_volume_regional::consultar_misto(m,reg,lado,p,t,max_material).map_err(ErroPesquisaVolume::Volume)?;
+        if refino&&matches!(mat.ustr,VolumeCandidato::Indeterminado{..})
+           &&matches!(mat.upro,VolumeUpro::LivreQuantoUpros)&&matches!(mat.owner,OwnerCentro::Unico{..}){
+            for lim in [512u64,4096,65536,300000]{
+                if lim>65536&&std::env::var_os("V21_S715_RADIAL_300K").is_none(){break;}
+                mat.ustr=super::malha_volume_ril::volume_uint_local_refinado(m,lado,p,lim.min(max_material)).map_err(|e|ErroPesquisaVolume::Volume(ErroVolumeRegional::Ustr(e)))?;
+                if !matches!(mat.ustr,VolumeCandidato::Indeterminado{..}){break;}
+            }
+        }
+        let diag=mat.clone();
+        match avaliar(mat,p,&[]){
+            AvaliacaoCentro::Livre{owner}=>{println!("S580 saltos por segmentos: {saltos}");return Ok((Some((CentroLivre{centro:p,owner,distancia2_pm:dist2(q,p)?},k,cel==celula)),k,n));},
+            AvaliacaoCentro::Indeterminado=>{println!("S584 radial interrompida: {diag:?}, passo {k}, centro {p:?}, {saltos} saltos");return Ok((None,k,n));},
+            AvaliacaoCentro::Ocupado{voxel}=>{
+                let r2=u128::from(r).pow(2);
+                if dist2(p,voxel)?>r2{return Err(ErroPesquisaVolume::Capacidade);}
+                let (mut lo,mut hi)=(k,max_passo);
+                while lo<hi{let mid=lo+(hi-lo+1)/2;
+                    if dist2(ponto(mid)?,voxel)?<=r2{lo=mid;}else{hi=mid-1;}
+                }
+                // Todas as posições de k até lo contêm este
+                // voxel de matéria real. Nenhuma foi ignorada
+                // por amostragem ou tolerância.
+                k=lo.checked_add(1).ok_or(ErroPesquisaVolume::Capacidade)?;
+            }
+        }
+    }
+    println!("S580 saltos por segmentos: {saltos}");Ok((None,k,n))
+}
+
 /// S421: se a distância dos centros é <= r_ustr+r_uint-2pm,
 /// há um voxel compartilhado: escolha racional no segmento
 /// entre centros na proporção (r_ustr−1):(r_uint−1);
