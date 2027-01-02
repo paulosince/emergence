@@ -8365,6 +8365,45 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s744_duas_sementes_na_agenda(){
+        if std::env::var_os("V21_S744_TESTE").is_none(){return;}
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let mut id=identidade_s512();id.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+        let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+        let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+        let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+        let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+        let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());let d=std::fs::read(dir.join("s743-depois.bin")).unwrap();
+        let(tr,mut m)=MotorCandidato::restaurar_sessao(&d,id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),1024usize<<20,10_000_000,120000).expect("S512 restaurar cóclea e motor reais");
+        assert_eq!(m.checkpoint_sessao_codec(&tr,id,1024usize<<20,10_000_000,15).unwrap(),d);
+        let max=1024usize<<20;let n=10_000_000;
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);
+        let modo=std::env::var("V21_S744_MODO").unwrap();assert!(modo=="incremental"||modo=="referencia");
+        let mut trace=vec![];
+        let limite=8;
+        for passo in 1..=limite{
+            let antes=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+            let e=m.proximo_passo_pos_broto(300000,max,n,modo=="incremental");
+            let depois=m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap();
+            if e.is_none(){assert!(antes==depois,"S735 guarda modificou estado");println!("S735 guarda após {} efeitos; cotas e relógios preservados",trace.len());break;}
+            let estado=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado())).collect::<Vec<_>>();
+            println!("S744 efeito {passo}: {e:?}; matéria {estado:?}");
+            trace.push((format!("{e:?}"),estado));
+
+        }
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);assert_eq!(m.brotos_em_curso.quantidade(),22);assert_eq!(m.uints.quantidade(),0);
+        std::fs::write(dir.join(format!("s744-{modo}.bin")),m.checkpoint_sessao_codec(&tr,id,max,n,15).unwrap()).unwrap();
+        std::fs::write(dir.join(format!("s744-{modo}.trace")),format!("{trace:?}")).unwrap();
+        println!("S744 {modo}: {} efeitos, sem persistência",trace.len());
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s735_continuar_pos_desprendimento(){
         if std::env::var_os("V21_S735_TESTE").is_none(){return;}
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
