@@ -4042,10 +4042,12 @@ impl<'a> MotorCandidato<'a>{
 
     /// S731: testemunhas de primeiro movimento de TODAS as
     /// sementes completas, com o relógio da formação original.
-    /// Um destino não provado de qualquer candidata impede escolher
-    /// outra por conveniência. Não publica matéria.
+    /// S733: um destino indeterminado só pode ser representado por
+    /// cota inferior do primeiro quantum, se TODO percurso conservar
+    /// relógio global suave S510. Nunca usar como movimento efetivo.
+    /// Não publica matéria.
     #[cfg(feature="certificacao-numerica")]
-    fn sondar_movimentos_concluidos(&self,max:u64)->Option<Vec<(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)>>{
+    fn sondar_movimentos_concluidos(&self,max:u64)->Option<Vec<(u64,crate::adam::pcrt::intervalo_causal::TempoDependente,bool)>>{
         use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
         use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal};
         let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;
@@ -4060,10 +4062,28 @@ impl<'a> MotorCandidato<'a>{
             let outras=self.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
             let radial=super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,b,&outras,lado,campo,demanda.celula,origem.minimo,20_000_000,1_000_000,max).ok()?;
             println!("S731 semente {id}, radial={radial:?}");
-            let Some((destino,passos,true))=radial.0 else{return None;};
+            let Some((destino,passos,true))=radial.0 else{
+                if std::env::var_os("V21_S733_COTA_GLOBAL").is_none(){return None;}
+                // S421: centro maduro precisa estar a mais de
+                // r_mae+r_madura-2pm. Comprimento de qualquer percurso
+                // contínuo não pode ser menor que a distância direta.
+                // S510: f(u)<=3u² e T>=3L/(2v). O primeiro quantum
+                // não antecede 1pm percorrido, portanto Δt>=sqrt(3L/4)/v.
+                // Piso inteiro conservador; válido só com relógio
+                // global, sem reiniciar aceleração em cada virada.
+                let d2=[q.x.abs_diff(c.x),q.y.abs_diff(c.y),q.z.abs_diff(c.z)].iter().map(|&x|u128::from(x).pow(2)).sum::<u128>();
+                let rmin=u128::try_from((super::parametros::USTR_DIAMETRO_PM+super::parametros::UINT_DIAMETRO_PM)/2-2).ok()?;
+                let lmin=rmin.saturating_sub(crate::medidas::raiz_inteira_teto(d2));
+                let z=lmin.checked_mul(3)?/4;let raiz=crate::medidas::raiz_inteira_teto(z);let piso=if raiz.checked_mul(raiz)?>z{raiz.checked_sub(1)?}else{raiz};
+                let dt=piso.checked_mul(super::parametros::UINT_MIGRACAO_CRUZEIRO_FS_PM)?;
+                if dt==0{return None;}
+                let limite=fim.somar(crate::Duracao::de_femtossegundos(dt)).ok()?;
+                println!("S733 semente {id} destino não provado, cota INFERIOR global {limite:?} (L>={lmin}pm), não movimento");
+                ret.push((id,limite,false));continue;
+            };
             let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
             if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
-            ret.push((id,mig.tempo_passo(1)?));
+            ret.push((id,mig.tempo_passo(1)?,true));
         }
         (!ret.is_empty()).then_some(ret)
     }
@@ -4073,11 +4093,11 @@ impl<'a> MotorCandidato<'a>{
         use crate::adam::pcrt::intervalo_causal::OrdemProvada;
         let o=self.onda_intervalar.as_ref()?;
         let ms=self.sondar_movimentos_concluidos(max)?;
-        let mut menor=ms[0];
-        for &p in &ms[1..]{match o.ordem_tempos(p.1,menor.1).ok()?{
+        let mut exatos=ms.iter().copied().filter(|x|x.2);let mut menor=exatos.next()?;
+        for p in exatos{match o.ordem_tempos(p.1,menor.1).ok()?{
             OrdemProvada::Antes=>menor=p,OrdemProvada::Depois=>{},_=>return None,
         }}
-        for &(i,t) in &ms{if i!=menor.0&&o.ordem_tempos(menor.1,t).ok()?!=OrdemProvada::Antes{return None;}}
+        for &(i,t,_) in &ms{if i!=menor.0&&o.ordem_tempos(menor.1,t).ok()?!=OrdemProvada::Antes{return None;}}
         println!("S731 primeira semente por ordem dependente {:?} entre {ms:?}",menor);
         Some(menor.0)
     }
@@ -4144,11 +4164,11 @@ impl<'a> MotorCandidato<'a>{
         if std::env::var_os("V21_S727_SONDA_SAIDA").is_some(){println!("S727 todas {total} visitas confirmadas antes da saída");}
         let concluidos=if concorrentes{
             let mut ms=self.sondar_movimentos_concluidos(max)?;
-            let candidato=ms.iter().find(|(j,_)|*j==id)?;
+            let candidato=ms.iter().find(|(j,_,exato)|*j==id&&*exato)?;
             if candidato.1!=t{return None;}
-            ms.retain(|(j,_)|*j!=id);
-            if ms.iter().any(|&(_,x)|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
-            externas.extend(ms.iter().map(|&(_,x)|x));
+            ms.retain(|(j,_,_)|*j!=id);
+            if ms.iter().any(|&(_,x,_)|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+            externas.extend(ms.iter().map(|&(_,x,_)|x));
             // S730 provou todos terminais anteriores a cada fim;
             // revalidar que nenhum terminal recém-vencido foi omitido.
             let p=self.ustrs.plano_regional()?;let mut consumidos=BTreeMap::new();
@@ -4162,7 +4182,7 @@ impl<'a> MotorCandidato<'a>{
                 }
             }}
             if validos!=consumidos.len(){return None;}
-            println!("S731 {validos} terminais e {} outras sementes completas com movimentos posteriores",ms.len());ms
+            println!("S733 {validos} terminais e {} outras sementes completas com provas de movimento posterior: {ms:?}",ms.len());ms.into_iter().map(|(j,x,_)|(j,x)).collect::<Vec<_>>()
         }else{vec![]};
         let ps=self.brotos_em_curso.propor_prefixos_desprendimento_com_concluidos(id,o.relogios_para_prova(),t,&concluidos);
         if std::env::var_os("V21_S728_DIAGNOSTICO").is_some(){
