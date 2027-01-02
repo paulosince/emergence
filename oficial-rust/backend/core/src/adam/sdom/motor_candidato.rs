@@ -827,6 +827,12 @@ impl PlanoPrefixoTerminalGate{
         Some(self.ordenado.get(&raiz)?[..k].iter().map(|&(d,u)|(u,d)).collect())
     }
 }
+#[cfg(feature="certificacao-numerica")]
+struct CertificadoRedeEsgotadaS772 {
+    limite:crate::Instante,total:usize,terminais:usize,
+    // Prova efêmera, somente na bancada de escopo exclusivo.
+    // Não serializar, não reutilizar após qualquer mutação da rede.
+}
 pub struct MotorCandidato<'a>{
     agenda:Agenda<EventoMotor>,ustrs:ProcessadorUstrCandidato,uints:EstadoUintsCandidato<'a>,bloqueado:bool,
     utrd_instalada:bool,
@@ -4817,8 +4823,84 @@ impl<'a> MotorCandidato<'a>{
         Some(ret)
     }
 
+    /// S772: certificar uma vez a rede inteiramente esgotada.
+    /// A bancada que detém o certificado chama exclusivamente
+    /// consumidores de matéria, nunca processamento de onda.
+    /// Não aceita visitas, terminais, janelas ou SPP remanescentes.
+    #[cfg(all(feature="certificacao-numerica",test))]
+    fn certificar_rede_esgotada_s772(&self)->Option<CertificadoRedeEsgotadaS772>{
+        use crate::adam::pcrt::intervalo_causal::{TempoDependente,OrdemProvada};
+        let o=self.onda_intervalar.as_ref()?;let plano=self.plano_coorte_estatica.as_ref()?;
+        let p=self.ustrs.plano_regional()?;let g=self.gate_ril.as_ref()?;
+        let t=*self.ultimo_lote_intervalar.first()?;let li=o.limites(t).ok()?;
+        if self.instante()!=plano.instante||li.maximo>=plano.horizonte||
+            self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||
+            self.ustrs.quantidade_estados_ativos()!=0||self.tem_dispersao_pendente()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty()||
+            self.janelas_resposta_gate.keys().any(|k|!self.janelas_vencidas_sem_resposta.contains_key(k)){return None;}
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        let mut total=0usize;
+        for (&s,&(base,raiz)) in &entradas{
+            let xs=plano.ordenado.get(&raiz)?;
+            let n=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
+            if n!=xs.len(){return None;}
+            total=total.checked_add(n)?;
+            for &(d,u) in xs{
+                if o.tempo_visita_confirmada(s,u)!=Some(TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)})||
+                    !g.decisoes.contains_key(&(u,s)){return None;}
+            }
+        }
+        if total!=o.chaves_visitas_confirmadas().len()||total!=g.decisoes.len()||
+            total!=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(){return None;}
+        let mut consumidos=BTreeMap::new();
+        for q in &self.terminais_ustr_sem_exposicao{if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}}
+        for e in &self.emissoes_ustr_expiradas_sem_receptor{let q=e.pedido;if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}}
+        let mut validos=0usize;
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let tt=o.tempo_visita_confirmada(s,u)?;
+            for pr in p.pontas(u).ok()?{
+                let q=tt.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                if consumidos.get(&(s,pr))!=Some(&q)||o.ordem_tempos(q,t).ok()!=Some(OrdemProvada::Antes){return None;}
+                validos=validos.checked_add(1)?;
+            }
+        }}
+        if validos!=consumidos.len()||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
+        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos})
+    }
+    /// Revalidar a cota e as contagens, sem repetir identidade de
+    /// milhões de visitas. A identidade não é inferida da contagem:
+    /// deriva do escopo exclusivo de operações de matéria S772.
+    #[cfg(feature="certificacao-numerica")]
+    fn corte_rede_esgotada_s772(&self,c:&CertificadoRedeEsgotadaS772,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<()>{
+        let o=self.onda_intervalar.as_ref()?;let plano=self.plano_coorte_estatica.as_ref()?;let g=self.gate_ril.as_ref()?;
+        if self.instante()!=plano.instante||c.limite!=plano.horizonte||o.limites(t).ok()?.maximo>=c.limite||
+            c.total!=o.chaves_visitas_confirmadas().len()||c.total!=g.decisoes.len()||
+            c.total!=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()||
+            c.terminais!=self.terminais_ustr_sem_exposicao.len().checked_add(self.emissoes_ustr_expiradas_sem_receptor.len())?||
+            !self.emissoes_ustr_ativas_sem_candidato.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            self.janelas_resposta_gate.keys().any(|k|!self.janelas_vencidas_sem_resposta.contains_key(k))||
+            !o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
+        let mut total=0usize;
+        for &(base,raiz) in plano.entradas.values(){
+            let k=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
+            if k!=plano.ordenado.get(&raiz)?.len(){return None;}
+            total=total.checked_add(k)?;
+        }
+        (total==c.total).then_some(())
+    }
+
     #[cfg(feature="certificacao-numerica")]
     fn publicar_proxima_frente_desprendida(&mut self,max:u64,max_checkpoint:usize,max_n:u64)
+        ->Option<EfeitoPosBrotoCandidato>{
+        self.publicar_proxima_frente_desprendida_s772(max,max_checkpoint,max_n,None)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_proxima_frente_desprendida_s772(&mut self,max:u64,max_checkpoint:usize,max_n:u64,prova:Option<&CertificadoRedeEsgotadaS772>)
         ->Option<EfeitoPosBrotoCandidato>{
         use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante};
         use super::uint_volume_regional::varredura_frente_pos_broto;
@@ -4841,6 +4923,7 @@ impl<'a> MotorCandidato<'a>{
         if li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
             reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
         for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        if let Some(c)=prova{self.corte_rede_esgotada_s772(c,t)?;}else{
         let mut total=0usize;
         for (&s,&(base,raiz)) in &plano.entradas{
             let n=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;total=total.checked_add(n)?;
@@ -4849,6 +4932,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         if total!=o.chaves_visitas_confirmadas().len(){return None;}
+        }
         let ps=self.brotos_em_curso.propor_prefixos_antes_corte_com_concluidos(o.relogios_para_prova(),t,&concluidos)?;
         if !concluidos.is_empty(){println!("S735 fronteira {t:?} anterior às cotas de {concluidos:?}");}
         let malha=self.ustrs.malha_regional()?;
@@ -4976,6 +5060,10 @@ impl<'a> MotorCandidato<'a>{
 
     #[cfg(feature="certificacao-numerica")]
     fn publicar_lotes_pos_estaticos_duplos(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,max_checkpoint:usize,max_n:u64)->Option<Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>>{
+        self.publicar_lotes_pos_estaticos_duplos_s772(t,max,max_checkpoint,max_n,None)
+    }
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_lotes_pos_estaticos_duplos_s772(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,max_checkpoint:usize,max_n:u64,prova:Option<&CertificadoRedeEsgotadaS772>)->Option<Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>>{
         use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante};
         use super::uint_volume_regional::{varredura_frente_pos_broto,volume_upros_misto_raio,VolumeUpro};
         if (self.brotos_desprendidos.quantidade()!=2&&!(std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()&&self.brotos_desprendidos.quantidade()>=3))||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
@@ -4994,6 +5082,9 @@ impl<'a> MotorCandidato<'a>{
         for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k){externas.push(j.fim_resposta);}}
         if externas.iter().any(|&x|o.ordem_tempos(t,x).ok()!=Some(OrdemProvada::Antes)){return None;}
         let ps=self.brotos_em_curso.propor_prefixos_antes_corte_com_concluidos(o.relogios_para_prova(),t,&concluidos)?;
+        let (total,validos)=if let Some(c)=prova{
+            self.corte_rede_esgotada_s772(c,t)?;(c.total,c.terminais)
+        }else{
         let mut entradas=BTreeMap::new();
         for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
         for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
@@ -5020,6 +5111,8 @@ impl<'a> MotorCandidato<'a>{
             }
         }}
         if validos!=consumidos.len(){return None;}
+            (total,validos)
+        };
         for (_,r,k) in self.brotos_em_curso.iter(){
             if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,li.maximo).ok()?{return None;}
         }
@@ -13218,6 +13311,141 @@ mod tests{
             println!("S763 estado final {fim:?}");
             std::fs::write(dir.join("s763-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
             std::fs::write(dir.join("s763.trace"),format!("{novos:?}; {fim:?}")).unwrap();
+        }
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s772_rede_esgotada_escopo(){
+        let Ok(modo)=std::env::var("V21_S772_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:12,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S772 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova759.bin")).unwrap();
+        let (tr,mut m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes);
+        std::fs::write(dir.join("antigo772.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+        assert_eq!(m.brotos_desprendidos.quantidade(),2);
+        assert_eq!(m.brotos_em_curso.quantidade(),22);
+        assert_eq!(m.uints.quantidade(),0);
+        assert!(m.brotos_desprendidos.iter().all(|(_,r)|r.sonda_expansao_pausada().is_some()));
+        let ini=std::time::Instant::now();
+        let prova=m.certificar_rede_esgotada_s772().expect("S772 prova de rede esgotada");
+        println!("S772 prova em {:.6}s: {} visitas, {} terminais",ini.elapsed().as_secs_f64(),prova.total,prova.terminais);
+        let exec=std::time::Instant::now();
+        let mae=m.brotos_em_curso.get(2).unwrap().mae_id();
+        let forma_antes=m.ustrs.plano_regional().unwrap().forma(mae).unwrap();
+        println!("S772 delta restaurado e testemunhos {:?}",m.brotos_desprendidos.iter().map(|(j,r)|(j,r.estado_fisico().unwrap(),r.tempo_publicado(),r.sonda_expansao_pausada())).collect::<Vec<_>>());
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        {
+            use crate::adam::pcrt::intervalo_causal::TempoDependente;
+            let mut novos=Vec::<String>::new();
+            for _ in 0..6{
+                // A tentativa de agrupamento usa o menor limite
+                // independente, não um número de voxels escolhido.
+                let o=m.onda_intervalar.as_ref().unwrap();
+                let mut externos=m.cotas_movimento_concluidos().unwrap().into_iter().map(|(_,t)|t).collect::<Vec<_>>();
+                for (_,r,k) in m.brotos_em_curso.iter(){if k+1!=r.quantidade_camadas(){externos.push(r.fim_formacao().unwrap());}}
+                for (k,j) in &m.janelas_resposta_gate{if !m.janelas_vencidas_sem_resposta.contains_key(k){externos.push(j.fim_resposta);}}
+                for (_,r) in m.brotos_desprendidos.iter(){if let Some(t)=r.proxima_migracao(){externos.push(t);}}
+                let min=|xs:&[TempoDependente]|->Option<TempoDependente>{
+                    let mut t=*xs.first()?;
+                    for &x in &xs[1..]{match o.ordem_tempos(x,t).ok()?{OrdemProvada::Antes=>t=x,OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>return None}}
+                    Some(t)
+                };
+                let lim=min(&externos).unwrap();
+                let mut curtos=externos.clone();
+                for (_,r) in m.brotos_desprendidos.iter(){if let Some(t)=r.proxima_expansao(){curtos.push(t);}}
+                let lim_curto=min(&curtos).unwrap();
+                let proposta=|lim:TempoDependente|->Option<TempoDependente>{
+                    let antes=TempoDependente{base:lim.base,atraso:crate::Duracao::de_femtossegundos(lim.atraso.femtossegundos().checked_sub(1)?)};
+                    if o.ordem_tempos(antes,lim).ok()!=Some(OrdemProvada::Antes){return None;}
+                    let ps=m.brotos_desprendidos.iter().map(|(_,r)|r.propor_lote_estatico_ate(o.relogios_para_prova(),antes)).collect::<Option<Vec<_>>>()?;
+                    let mut t=ps.first()?.tempo;
+                    for p in &ps[1..]{match o.ordem_tempos(p.tempo,t).ok()?{OrdemProvada::Depois=>t=p.tempo,OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>{},_=>return None}}
+                    (o.ordem_tempos(t,lim).ok()?==OrdemProvada::Antes).then_some(t)
+                };
+                let longo=proposta(lim);let curto=proposta(lim_curto);
+                let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let mut feito=longo.and_then(|t|m.publicar_lotes_pos_estaticos_duplos_s772(t,300000,max,n,Some(&prova)));
+                if feito.is_none(){
+                    assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes,"S772 bloco longo recusado alterou estado");
+                    if curto!=longo{feito=curto.and_then(|t|m.publicar_lotes_pos_estaticos_duplos_s772(t,300000,max,n,Some(&prova)));}
+                }
+                if let Some(f)=feito{
+                    println!("S772 bloco estacionário {f:?}");
+                    novos.push(format!("bloco {f:?}"));
+                }else{
+                    assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes,"S772 bloco curto recusado alterou estado");
+                }
+                let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let e=m.publicar_proxima_frente_desprendida_s772(300000,max,n,Some(&prova)).map(PassoPosBrotoCandidato::Materia);
+                if e.is_none(){assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==antes,"S772 recusa alterou estado");break;}
+                println!("S772 efeito {e:?}");novos.push(format!("{e:?}"));
+            let mut pausa_indeterminada=false;
+            // Na esfera atual + 1pm excluímos possibilidade de
+            // contato de face com Upro neste corte, antes de seguir.
+            let o=m.onda_intervalar.as_ref().unwrap();
+            let t=*m.ultimo_lote_intervalar.first().unwrap();
+            let li=o.limites(t).unwrap();
+            let reg=&m.regional.as_ref().unwrap().1;
+            for (j,r) in m.brotos_desprendidos.iter(){
+                let (c,raio,_)=r.estado_fisico().unwrap();
+                let margem=raio.checked_add(1).unwrap();
+                let cx=crate::espaco::influencia::Caixa::ponto(c).expandir(u128::from(margem)).unwrap();
+                let livre=reg.material_estavel_em_caixa(cx,li.minimo,li.maximo).unwrap_or(false)&&
+                    super::super::uint_volume_regional::volume_upros_misto_raio(reg,c,li.minimo,i64::try_from(margem).unwrap(),300000).ok()==Some(super::super::uint_volume_regional::VolumeUpro::LivreQuantoUpros);
+                println!("S772 margem de contato id={j} livre={livre}");
+                if !livre{pausa_indeterminada=true;}
+            }
+            if pausa_indeterminada{break;}
+            let pausados=m.brotos_desprendidos.iter().filter(|(_,r)|r.sonda_expansao_pausada().is_some()).map(|(j,_)|j).collect::<Vec<_>>();
+            for j in pausados{
+                let r=m.brotos_desprendidos.get(j).unwrap();let f=r.sonda_expansao_pausada().unwrap();
+                // Recuperação monotônica preserva testemunha que
+                // ainda existe. Se desapareceu, exigir nova prova
+                // de liberdade no corte; ausência não é liberdade.
+                if let Some(v)=r.testemunha_materna(f,300000){println!("S772 pausa ainda física id={j} voxel={v:?}");continue;}
+                let antes=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                let sucesso=m.retomar_expansao_pos_broto(j,300000).is_some();
+                let depois=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+                if !sucesso{assert!(antes==depois,"S772 retomada recusada alterou estado");pausa_indeterminada=true;}
+                println!("S772 reavaliação id={j} retomou={sucesso}");novos.push(format!("retomada {j} {sucesso}"));
+                if sucesso{
+                    let r=m.brotos_desprendidos.get(j).unwrap();
+                    assert!(r.sonda_expansao_pausada().is_none());
+                    assert_eq!(r.estado_fisico().unwrap().1,f.raio-1);
+                    println!("S772 nova época após liberação, próxima frente {:?}",r.proxima_frente(m.onda_intervalar.as_ref().unwrap().relogios_para_prova()));
+                }
+            }
+            if pausa_indeterminada{break;}
+            }
+            assert_eq!(m.ustrs.plano_regional().unwrap().forma(mae).unwrap(),forma_antes);
+            assert_eq!(m.uints.quantidade(),0);
+            let fim=m.brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+            println!("S772 execução material {:.6}s, estado final {fim:?}",exec.elapsed().as_secs_f64());
+            std::fs::write(dir.join("s772-depois.bin"),m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+            std::fs::write(dir.join("s772.trace"),format!("{novos:?}; {fim:?}")).unwrap();
         }
     }
 
