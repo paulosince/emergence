@@ -2500,6 +2500,17 @@ impl PosBrotoMaterial{
         Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),
             Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()
     }
+    /// S741: superconjunto de toda migração radial candidata
+    /// inclusive o raio maduro e soma original. Não ocupa o
+    /// destino; apenas exclui interferência concorrente.
+    pub(super) fn envolvente_migracao_candidata_total(&self)->Option<crate::espaco::influencia::Caixa>{
+        use crate::espaco::influencia::Caixa;
+        let origem=self.broto_original().centro();let dest=self.migracao.destino_candidato()?;
+        if self.migracao.centro_no_passo(0)?!=origem{return None;}
+        let a=self.broto_original().envolvente()?;
+        let b=Caixa::nova(Voxel::novo(origem.x.min(dest.x),origem.y.min(dest.y),origem.z.min(dest.z)),Voxel::novo(origem.x.max(dest.x),origem.y.max(dest.y),origem.z.max(dest.z))).ok()?.expandir(u128::try_from(super::parametros::UINT_DIAMETRO_PM/2).ok()?).ok()?;
+        Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()
+    }
     pub(super) fn estado_fisico(&self)->Option<(Voxel,u64,u128)>{Some((self.migracao.centro()?,self.expansao.raio(),self.recuperacao.recuperadas))}
     pub(super) fn tempo_publicado(&self)->crate::adam::pcrt::intervalo_causal::TempoDependente{self.publicado}
     /// S660: a mesma matéria certificada pode ser lida num corte
