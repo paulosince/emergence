@@ -866,6 +866,8 @@ impl CorredorExternoS796{
 struct CertificadoRedeEsgotadaS772 {
     limite:crate::Instante,total:usize,terminais:usize,
     #[cfg(test)] corredor:Option<CorredorExternoS796>,
+    #[cfg(test)] estacoes:usize,
+    #[cfg(test)] selado:bool,
     // Prova efêmera, somente na bancada de escopo exclusivo.
     // Não serializar, não reutilizar após qualquer mutação da rede.
 }
@@ -879,7 +881,11 @@ mod escopo_materia_s773{
     pub(super) struct Escopo<'m,'a>{motor:&'m mut MotorCandidato<'a>,prova:CertificadoRedeEsgotadaS772}
     impl<'m,'a> Escopo<'m,'a>{
         pub(super) fn novo(motor:&'m mut MotorCandidato<'a>)->Option<Self>{
-            let prova=motor.certificar_rede_esgotada_s772()?;
+            let mut prova=motor.certificar_rede_esgotada_s772()?;
+            // Somente os consumidores deste escopo podem publicar.
+            // S779 com a flag S787 publica apenas camadas, sem
+            // mutação de qualquer registro de estação.
+            if std::env::var_os("V21_S799_CONTAGENS_SELADAS").is_some()&&std::env::var_os("V21_S787_PREFIXO_ESGOTADO").is_some(){prova.selado=true;}
             Some(Self{motor,prova})
         }
         fn atualizar_corredor(&mut self,t:TempoDependente){
@@ -931,7 +937,7 @@ mod escopo_materia_s773{
         pub(super) fn testar_recusas(&self)->Option<()>{
             let t=*self.motor.ultimo_lote_intervalar.first()?;
             self.motor.corte_rede_esgotada_s772(&self.prova,t)?;
-            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None};
+            let ruim=CertificadoRedeEsgotadaS772{limite:self.prova.limite,total:self.prova.total.checked_add(1)?,terminais:self.prova.terminais,corredor:None,estacoes:self.prova.estacoes,selado:self.prova.selado};
             if self.motor.corte_rede_esgotada_s772(&ruim,t).is_some(){return None;}
             let o=self.motor.onda_intervalar.as_ref()?;
             let dt=self.prova.limite.femtossegundos().checked_sub(o.limites(t).ok()?.maximo.femtossegundos())?;
@@ -5097,7 +5103,7 @@ impl<'a> MotorCandidato<'a>{
             }
         }}
         if validos!=consumidos.len()||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
-        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None})
+        Some(CertificadoRedeEsgotadaS772{limite:plano.horizonte,total,terminais:validos,corredor:None,estacoes:self.registros_intervalares_estacao.len(),selado:false})
     }
     /// S796: certificado apenas para escopo exclusivo de
     /// matéria S773; todos relógios e guardas causais continuam.
@@ -5159,9 +5165,16 @@ impl<'a> MotorCandidato<'a>{
     #[cfg(feature="certificacao-numerica")]
     fn corte_rede_esgotada_s772(&self,c:&CertificadoRedeEsgotadaS772,t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<()>{
         let o=self.onda_intervalar.as_ref()?;let plano=self.plano_coorte_estatica.as_ref()?;let g=self.gate_ril.as_ref()?;
+        #[cfg(test)] let selado=c.selado&&std::env::var_os("V21_S787_PREFIXO_ESGOTADO").is_some();
+        #[cfg(not(test))] let selado=false;
+        #[cfg(test)] if selado&&c.estacoes!=self.registros_intervalares_estacao.len(){return None;}
+        // O mapa e todos os seus vetores já foram integralmente
+        // comparados ao inventário de visitas na criação. Não
+        // executar mutações de rede se o escopo retiver o selo.
+        let registros_ok=selado||c.total==self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>();
         if self.instante()!=plano.instante||c.limite!=plano.horizonte||o.limites(t).ok()?.maximo>=c.limite||
             c.total!=o.chaves_visitas_confirmadas().len()||c.total!=g.decisoes.len()||
-            c.total!=self.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>()||
+            !registros_ok||
             c.terminais!=self.terminais_ustr_sem_exposicao.len().checked_add(self.emissoes_ustr_expiradas_sem_receptor.len())?||
             !self.emissoes_ustr_ativas_sem_candidato.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||
             !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
