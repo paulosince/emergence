@@ -5267,6 +5267,7 @@ impl<'a> MotorCandidato<'a>{
             self.uints.quantidade()!=0||!self.terminais_pendentes.is_empty()||self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){
             return Err(ErroMotor::DispersaoPendente);
         }
+        let diag=cfg!(test)&&std::env::var_os("V21_S710_DIAGNOSTICO").is_some();
         let gate=self.gate_ril.as_ref().unwrap();let o=self.onda_intervalar.as_ref().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;
         let p=self.ustrs.plano_regional().ok_or(ErroMotor::CaptacaoInicialInconsistente)?;let ix=p.material();
         let reg=&self.regional.as_ref().ok_or(ErroMotor::CrescimentoJaInstalado)?.1;
@@ -5275,10 +5276,10 @@ impl<'a> MotorCandidato<'a>{
             if !matches!(q.sinal,Sinal::Ida(_))||!gate.autoriza(q.fonte.ustr,q.sinal)?{return Err(ErroMotor::CaptacaoInicialInconsistente);}
             let li=o.limites(q.tempo).map_err(ErroMotor::OndaIntervalar)?;
             if li.minimo<q.limites.minimo||li.maximo>q.limites.maximo||self.ultimo_intervalar.is_none_or(|t|li.maximo>t){return Err(ErroMotor::CaptacaoInicialInconsistente);}
-            if self.proximo_instante().is_some_and(|t|t<=li.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=li.maximo){return Ok(None);}
+            if self.proximo_instante().is_some_and(|t|t<=li.maximo)||reg.proxima_fronteira().is_some_and(|t|t<=li.maximo){if diag{println!("S710 terminal: fronteira material/agenda anterior");}return Ok(None);}
             let dados=self.sinais.dados(q.sinal).ok_or(ErroMotor::Sinal(ErroSinal::Ausente))?;
             if dados.fonte>li.minimo{return Err(ErroMotor::Sinal(ErroSinal::Causalidade));}
-            if dados.fonte.somar(super::parametros::VIDA_MARCA).is_none_or(|t|t<=li.maximo){return Ok(None);}
+            if dados.fonte.somar(super::parametros::VIDA_MARCA).is_none_or(|t|t<=li.maximo){if diag{println!("S710 terminal: vida da marca vencida");}return Ok(None);}
             let forma=p.forma(q.fonte.ustr).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let disco=DiscoUstr::novo(&forma,q.fonte.prolongamento).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
             let (lo,hi)=disco.caixa_faces_exteriores().map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?;
@@ -5301,7 +5302,7 @@ impl<'a> MotorCandidato<'a>{
                 if corpos.iter().any(|&c|caixa_corpo.distancia_minima_pm(c)==0){return Ok(None);}
             }
             if !reg.material_estavel_em_caixa(caixa,li.minimo,li.maximo).map_err(ErroMotor::Crescimento)?||
-                !reg.caixa_material_mista_livre(caixa,li.maximo).map_err(ErroMotor::Crescimento)?{return Ok(None);}
+                !reg.caixa_material_mista_livre(caixa,li.maximo).map_err(ErroMotor::Crescimento)?{if diag{println!("S710 terminal: caixa regional não certificada livre/estável, fonte={:?}",q.fonte);}return Ok(None);}
             let fs=ix.formas_para_caixa(lo,hi,1000).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?.into_iter().map(|x|x.1).collect::<Vec<_>>();
             let ext=|face:FaceMaterial|{
                 let a=ix.material_local(face.corpo).map_err(|_|ErroDiscoUstr::Capacidade)?;
@@ -5311,7 +5312,7 @@ impl<'a> MotorCandidato<'a>{
                 Ok(if b.certos.is_empty(){Exposicao::Livre}else{Exposicao::Impedida})
             };
             match disco.testar_exposicao(limite,ext,|a,b|caixa_exterior_ocupada(&fs,a,b)).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?{
-                DiscoExposto::Indeterminado=>return Ok(None),
+                DiscoExposto::Indeterminado=>{if diag{println!("S710 terminal: crivo do disco indeterminado, fonte={:?}, limite={limite}",q.fonte);}return Ok(None);},
                 DiscoExposto::Ausente=>impedidos.push(TerminalIntervalarPendente{limites:li,..q}),
                 DiscoExposto::Existe(w)=>{
                     if disco.e_terminal(w).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?!=Exposicao::Livre||ext(w).map_err(|_|ErroMotor::CaptacaoInicialInconsistente)?!=Exposicao::Livre{return Err(ErroMotor::CaptacaoInicialInconsistente);}
@@ -10365,9 +10366,13 @@ mod tests{
                 if let Some((tipo,corte))=m.prefixo_proxima_fronteira_brotos(){
                     match tipo{
                         0=>{
-                            let l=m.processar_novos_terminais_brotos().ok().flatten();
+                            let resultado=m.processar_novos_terminais_brotos();
+                            if std::env::var_os("V21_S710_DIAGNOSTICO").is_some(){println!("S710 terminal processado={} erro={:?}",matches!(&resultado,Ok(Some(_))),resultado.as_ref().err());}
+                            let l=resultado.ok().flatten();
                             if let Some(l)=l{
-                                let x=m.admitir_emissoes_ustr_intervalares(300000).ok().flatten();
+                                let resultado=m.admitir_emissoes_ustr_intervalares(300000);
+                                if std::env::var_os("V21_S710_DIAGNOSTICO").is_some(){println!("S710 admissão terminal resultado={resultado:?}, pendentes={}, admitidas={}",m.terminais_intervalares.len(),m.emissoes_ustr_pendentes.len());}
+                                let x=resultado.ok().flatten();
                                 if let Some((n,b))=x{
                                     if n+b==l.terminais.len()&&(n==0||m.ativar_emissoes_ustr_sem_candidato().ok().flatten()==Some(n)){Some(0)}else{None}
                                 }else{None}
@@ -10389,8 +10394,9 @@ mod tests{
                     }
                 }else{None}
             };
-            let Some(e)=efeito else{panic!("S679 guarda seguinte sem prova de integridade; preservar âncora anterior, não gravar estado possivelmente parcial");};
+            let Some(e)=efeito else{if std::env::var_os("V21_S710_DIAGNOSTICO").is_some(){println!("S710 recusa depois de {passo} efeitos; terminais={}, emissões pendentes={}, cotas={}, demandas={}",m.terminais_intervalares.len(),m.emissoes_ustr_pendentes.len(),m.brotos_em_curso.cotas().is_some(),m.demandas_nascimento_pendentes.len());}panic!("S679 guarda seguinte sem prova de integridade; preservar âncora anterior, não gravar estado possivelmente parcial");};
             trace.push((e,m.brotos_em_curso.quantidade(),m.brotos_desprendidos.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>(),m.emissoes_ustr_ativas_sem_candidato.len(),m.janelas_vencidas_sem_resposta.len()));
+            if std::env::var_os("V21_S710_DIAGNOSTICO").is_some(){println!("S710 efeito confirmado {}: {e}, brotos={}, visitas={}",passo+1,m.brotos_em_curso.quantidade(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());}
             if passo%16==15{println!("S679 efeito {}: {e}, {} formações, {} janelas, {} visitas",passo+1,m.brotos_em_curso.quantidade(),m.janelas_vencidas_sem_resposta.len(),m.registros_intervalares_estacao.values().map(Vec::len).sum::<usize>());}
         }
         assert_eq!(m.uints.quantidade(),0);
