@@ -1847,9 +1847,11 @@ impl RegistroBrotamentoMaterial{
     /// (superconjunto de recuperação); não exclui outros corpos.
     pub(super) fn certificar_varredura_soma_local(&self,a:Voxel,b:Voxel,raio:u64,max:u64)->Result<bool,ErroVolume>{
         let f=&self.geometria.forma;let d=delta(a,b);
-        if raio==0||raio>RS as u64||d==[0;3]||d.iter().any(|x|x.abs()>1){return Ok(false);}
-        Ok(esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,raio,max)?&&
-           esferas_disjuntas_certificadas(f.mae,f.rm as u64,b,raio,max)?)
+        if raio==0||raio>RS as u64||d.iter().any(|x|x.abs()>1){return Ok(false);}
+        let inicial=esferas_disjuntas_certificadas(f.mae,f.rm as u64,a,raio,max)?;
+        // S783: no centro imóvel a esfera varrida é a própria
+        // esfera de maior raio, não requer projeção radial.
+        Ok(inicial&&(a==b||esferas_disjuntas_certificadas(f.mae,f.rm as u64,b,raio,max)?))
     }
     pub(super) fn raio_semente(&self)->u64{self.geometria.forma.rs as u64}
     pub(super) fn fim_formacao(&self)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{self.geometria.fim().ok()}

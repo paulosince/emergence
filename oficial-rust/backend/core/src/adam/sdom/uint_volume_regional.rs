@@ -339,7 +339,13 @@ pub(super) fn varredura_frente_pos_broto(m:&MalhaRegionalIndexada,reg:&super::cr
     if outras.iter().any(|&c|filha.distancia_minima_pm(c)==0){return Ok(None);}
     let br=pos.broto_original();
     let radial=a!=b&&br.certificar_afastamento_soma(a,b,frente.raio,max).map_err(erro)?;
-    let extremos=a!=b&&!radial&&br.certificar_varredura_soma_local(a,b,frente.raio,max).map_err(erro)?;
+    // S783: preservar primeiro o crivo comum de centro imóvel.
+    // Se recusado, uma prova discreta independente do soma
+    // nominal pode eliminar APENAS o soma da consulta seguinte.
+    let comum_estatico=if a==b{Some(varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre))}else{None};
+    let extremos=!radial&&comum_estatico!=Some(true)&&br.certificar_varredura_soma_local(a,b,frente.raio,max).map_err(erro)?;
+    #[cfg(test)]
+    if comum_estatico==Some(false){println!("S783 comum imóvel recusado; soma nominal livre={extremos}, centro {a:?} raio {}",frente.raio);}
     #[cfg(test)]
     if a!=b&&!radial{println!("S780 prova local extremos={extremos} {a:?} -> {b:?}, raio {}",frente.raio);}
     if radial||extremos{
@@ -355,14 +361,23 @@ pub(super) fn varredura_frente_pos_broto(m:&MalhaRegionalIndexada,reg:&super::cr
             .map_err(|e|ErroVolumeRegional::Ustr(ErroVolumeMalha::Mapa(e)))?;
         let cache=CacheUprosJanela::novo(reg,li.minimo,c)?;
         let (livre,_)=varrer_bezier_com([a,a,b,b],frente.raio,4096,max,|c,r,max|{
-            if !esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?{return Ok(false);}
-            if consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{return Ok(false);}
-            Ok(cache.consultar_esfera_auxiliar(c,r as i64,max)?==VolumeUpro::LivreQuantoUpros)
+            if !esfera_livre_trilhos_maternos(&f,c,r,max).map_err(erro)?{
+                #[cfg(test)] if comum_estatico==Some(false){println!("S783 recusado trilhos maternos");}
+                return Ok(false);
+            }
+            let demais=consultar_esfera_auxiliar(&mapa,c,r,max).map_err(erro)?;
+            if demais!=VolumeCandidato::LivreQuantoAsUstrsCandidatas{
+                #[cfg(test)] if comum_estatico==Some(false){println!("S783 recusado outras Ustrs {demais:?}");}
+                return Ok(false);
+            }
+            let up=cache.consultar_esfera_auxiliar(c,r as i64,max)?;
+            #[cfg(test)] if comum_estatico==Some(false){println!("S783 crivo independente trilhos e outras Ustrs livres; Upro {up:?}");}
+            Ok(up==VolumeUpro::LivreQuantoUpros)
         },erro)?;
         if !livre{return Ok(None);}
         #[cfg(test)]
         if std::env::var_os("V21_SONDA_PAUSA_POS_BROTO").is_some(){println!("S561/S780 varredura discreta provada: {a:?} -> {b:?}, raio {}",frente.raio);}
-    }else if !varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre){return Ok(None);}
+    }else if comum_estatico==Some(false)||(comum_estatico.is_none()&&!varredura_mista_estavel_primeira(m,reg,[a,a,b,b],frente.raio,li,4096,max)?.is_some_and(|(livre,_)|livre)){return Ok(None);}
     if frente.recuperadas>n{
         let br=pos.broto_original();let mae=br.mae_id();let c=br.mae_centro();let r=4_000_000u64; // soma nominal 8µm
         let corpo=Caixa::ponto(c).expandir(r as u128).map_err(|_|ErroVolumeRegional::Capacidade)?;
