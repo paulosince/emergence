@@ -3186,3 +3186,48 @@ fn s697_caixas_mutacao_e_apoio_da_mesma_mae(){
     assert_eq!(casos,12);assert!(alteracoes>0&&disjuntos>0&&conflitos>0);
     println!("S697 {casos} geometrias, {alteracoes} alterações exaustivamente contidas, {disjuntos} pares disjuntos, {conflitos} exigem refinamento; nenhum cadastro");
 }
+
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s702_recuperacao_composta_mesma_mae(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use crate::espaco::influencia::Caixa;
+    let mae=Voxel::novo(0,0,0);let base=BaseTemporal(0);
+    let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(crate::Instante::de_femtossegundos(0),crate::Instante::de_femtossegundos(0)).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
+    let fa=BrotoRetiradaSuperficial::nova(mae,8,Voxel::novo(10,0,0),1,Voxel::novo(9,0,0),Voxel::novo(8,0,0),Voxel::novo(-7,0,0),0).unwrap();
+    let fb=BrotoRetiradaSuperficial::nova(mae,8,Voxel::novo(0,10,0),1,Voxel::novo(0,9,0),Voxel::novo(0,8,0),Voxel::novo(0,-7,0),1).unwrap();
+    let ba=RegistroBrotamentoMaterial::novo(1,10,BrotoDependenteCandidato::novo(fa,ini).unwrap());
+    let bb=RegistroBrotamentoMaterial::novo(1,11,BrotoDependenteCandidato::novo(fb,ini).unwrap());
+    assert_eq!(ba.mutacoes_independentes_mesma_mae(&bb),Some(true));
+    let da=ba.caixas_mutacao_e_apoio().unwrap()[0];let db=bb.caixas_mutacao_e_apoio().unwrap()[0];
+    let ra=RecuperacaoMaterna::nova(ba,bb.fim_formacao().unwrap(),&a).unwrap();
+    let n=ra.quantidade_camadas();let nb=bb.quantidade_camadas();
+    let dentro=|c:Caixa,p:Voxel|{let l=c.min();let h=c.max();(l.x..=h.x).contains(&p.x)&&(l.y..=h.y).contains(&p.y)&&(l.z..=h.z).contains(&p.z)};
+    let mut ensaios=0;
+    for ar in 0..=n{for br in 0..=nb{
+        let mut nominal=0usize;let mut perd_a=0usize;let mut perd_b=0usize;let mut composta=0usize;let mut filha_b=0usize;
+        for x in -12..=12{for y in -12..=12{for z in -12..=12{
+            let p=Voxel::novo(x,y,z);
+            let materna=esfera_inteira(mae,p,8);
+            let mb=bb.geometria.forma.propriedade(p,br.checked_sub(1));
+            if mb==PropriedadeSemente::Semente{filha_b+=1;}
+            if !materna{continue;}
+            nominal+=1;
+            let pa=!ra.materna_na_camada(p,ar).unwrap();
+            let pb=mb!=PropriedadeSemente::Materna;
+            assert!(!pa||dentro(da,p));assert!(!pb||dentro(db,p));assert!(!(pa&&pb),"débitos sobrepostos");
+            perd_a+=usize::from(pa);perd_b+=usize::from(pb);
+            // A composição por domínio não pode repor matéria
+            // ainda debitada pelo outro broto.
+            let no_dominio=if dentro(da,p){!pa}else if dentro(db,p){!pb}else{true};
+            let referencia=!(pa||pb);assert_eq!(no_dominio,referencia);
+            composta+=usize::from(no_dominio);
+        }}}
+        assert_eq!(nominal-composta,perd_a+perd_b);assert_eq!(perd_b,filha_b);
+        if ar==n{assert_eq!(perd_a,0);assert_eq!(nominal-composta,filha_b);}
+        ensaios+=1;
+    }}
+    assert_eq!(ensaios,(n+1)*(nb+1));
+    println!("S702 {ensaios} combinações camada formativa/recuperação, mesma mãe, débito exclusivo e matéria conservada; controle prospectivo sem desprendimento publicado");
+}
