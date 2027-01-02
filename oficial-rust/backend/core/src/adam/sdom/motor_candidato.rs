@@ -13398,8 +13398,10 @@ mod tests{
         let bytes=std::fs::read(dir.join("s768-depois.bin")).unwrap();
         let(tr,mut m)=restaurar!(&bytes,antigo);
         assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==bytes);
-        assert_eq!(m.brotos_desprendidos.quantidade(),3);
-        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        let quatro=std::env::var_os("V21_S807_QUATRO").is_some();
+        let (soltas,ligadas)=if quatro{(4,20)}else{(3,21)};
+        assert_eq!(m.brotos_desprendidos.quantidade(),soltas);
+        assert_eq!(m.brotos_em_curso.quantidade(),ligadas);
         assert_eq!(m.uints.quantidade(),0);
         if std::env::var_os("V21_S804_QUARTA").is_some(){
             let c=m.cotas_movimento_concluidos().unwrap();
@@ -13539,8 +13541,15 @@ mod tests{
                 }
             }
             assert_eq!(escopo.estado().uints.quantidade(),0);
-            assert_eq!(escopo.estado().brotos_desprendidos.quantidade(),3);
+            assert_eq!(escopo.estado().brotos_desprendidos.quantidade(),soltas);
+            assert_eq!(escopo.estado().brotos_em_curso.quantidade(),ligadas);
             let fim=escopo.estado().brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+            if quatro{
+                let estado=escopo.estado();let o=estado.onda_intervalar.as_ref().unwrap();
+                println!("S807 relógio final {:?}, últimas referências {:?}",estado.ultimo_intervalar,estado.ultimo_lote_intervalar.iter().map(|&t|(t,o.limites(t))).collect::<Vec<_>>());
+                for (id,r) in estado.brotos_desprendidos.iter(){println!("S807 próxima frente id={id}: {:?}, limites {:?}",r.proxima_frente(o.relogios_para_prova()),r.proxima_frente(o.relogios_para_prova()).map(|f|o.limites(f.tempo)));}
+                for (id,r,k) in estado.brotos_em_curso.iter(){println!("S807 ligado id={id}: camada {k}/{} fim {:?} limites {:?}",r.quantidade_camadas()-1,r.fim_formacao(),r.fim_formacao().map(|t|o.limites(t)));}
+            }
             println!("S797 perfil proposta/lote/frente/margens/retomas: {:?} s",perfil.map(|x|x.as_secs_f64()));
             println!("S793 ciclos realmente concluídos {completos}/{ciclos}; descritores {}; sufixo {sufixo}",novos.len());
             if std::env::var_os("V21_S793_ESTRITO").is_some(){assert_eq!(completos,ciclos,"S793 parada física antes do teto");}
