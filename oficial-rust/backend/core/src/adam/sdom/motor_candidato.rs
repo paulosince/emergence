@@ -4084,6 +4084,79 @@ impl<'a> MotorCandidato<'a>{
         Some(fins)
     }
 
+
+    /// S774: lei de tateamento confirmada. Primeiro passo radial,
+    /// depois menor desvio e menor comprimento, sem ID como desempate.
+    /// Sonda somente: o consumidor revalida a matéria e a ordem causal.
+    #[cfg(feature="certificacao-numerica")]
+    fn eleger_virada_s774(&self,id:u64,max:u64)->Option<super::uint_material_candidato::MigracaoSuaveUint>{
+        use crate::adam::transducao::transdutor_candidato::UtrdAuditiva;
+        use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,
+            uint_volume_regional::{varredura_primeiro_passo_broto,varredura_mista_estavel_primeira}};
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;
+        let malha=self.ustrs.malha_regional()?;let g=self.gate_ril.as_ref()?;
+        let b=self.brotos_em_curso.get(id)?;let (_,demanda)=self.demandas_brotos_ativos.get(&id)?;
+        let mut campos=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).filter(|(_,c)|c.localizar(b.mae_centro()).ok()==Some(Some(demanda.celula)));
+        let (lado,campo)=campos.next()?;if campos.next().is_some(){return None;}
+        let mut outras=self.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+        outras.extend(self.brotos_desprendidos.iter().map(|(_,r)|r.envolvente_migracao_candidata_total()).collect::<Option<Vec<_>>>()?);
+        let q=b.centro();let c=b.mae_centro();let fim=b.fim_formacao()?;let r=b.raio_semente();
+        let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).ok()?;
+        let p=dir.ponto(q,1).ok()?;let t=*self.ultimo_lote_intervalar.first()?;let li=o.limites(t).ok()?;
+        if !varredura_primeiro_passo_broto(malha,reg,b,p,&outras,li,max).ok()?.is_some_and(|(v,_)|v){return None;}
+        // cos² = dot²/(norma²_original*norma²_candidata).
+        // A norma original é comum. Ângulos >90 graus não são viradas admissíveis.
+        let v=dir.componentes();let mut rumos=vec![];
+        for x in -1i8..=1{for y in -1i8..=1{for z in -1i8..=1{
+            let d=[x,y,z];if d==[0;3]{continue;}
+            let u=DirecaoLocal::nova(d).ok()?;
+            let dot=(0..3).map(|i|i32::from(v[i])*i32::from(d[i])).sum::<i32>();
+            if dot<0{continue;}
+            rumos.push((d,u,u128::try_from(dot).ok()?.pow(2),u.norma2()));
+        }}}
+        let cmp=|a:&([i8;3],DirecaoLocal,u128,u128),b:&([i8;3],DirecaoLocal,u128,u128)|(b.2*a.3).cmp(&(a.2*b.3));
+        rumos.sort_by(cmp);
+        let mut i=0;
+        while i<rumos.len(){
+            let mut j=i+1;while j<rumos.len()&&cmp(&rumos[i],&rumos[j])==std::cmp::Ordering::Equal{j+=1;}
+            let mut melhor:Option<(u128,MigracaoSuaveUint)>=None;let mut empate=false;
+            for &(d,u,_,n) in &rumos[i..j]{
+                // A faixa linear inteira é finita e calculada sem o
+                // limite instrumental de consultas. Se a sonda não
+                // esgotar a faixa e não achar o primeiro centro, recusa.
+                let Some((l,h))=campo.intervalo_radial_regras(demanda.celula,p,d,u64::MAX).ok()?else{continue;};
+                let l=l.max(1);if l>h{continue;}
+                let limite=h.min(20_000_000);if l>limite{return None;}
+                let re=super::uint_posicao_local::sondar_radial_apos_virada(malha,reg,b,&outras,lado,campo,demanda.celula,li.minimo,p,u,l,limite,10000,max).ok()?;
+                let Some((destino,p2,true))=re.0 else{
+                    if re.1>h{println!("S774 rumo {d:?}: faixa integral {l}..{h} excluída");continue;}
+                    println!("S774 rumo {d:?}: indeterminado, eleição recusada");return None;
+                };
+                let mig=MigracaoSuaveUint::nova_virada(fim,q,dir,1,u,p2)?;
+                if mig.destino_candidato()!=Some(destino.centro){return None;}
+                let caixa=mig.caixa_percurso_ate(mig.total_passos(),u128::from(r))?;
+                if outras.iter().any(|&x|caixa.distancia_minima_pm(x)==0)||
+                   !varredura_mista_estavel_primeira(malha,reg,[p,p,destino.centro,destino.centro],r,li,4096,max).ok()?.is_some_and(|(v,_)|v){return None;}
+                // O primeiro passo é comum; comparar k²*norma²
+                // equivale a comparar comprimentos euclidianos exatos.
+                let comprimento2=u128::from(p2).checked_pow(2)?.checked_mul(n)?;
+                println!("S774 rumo {d:?}: primeiro centro {destino:?}, passos={p2}, comprimento²={comprimento2}");
+                match melhor.as_ref().map(|(a,_)|comprimento2.cmp(a)){
+                    None|Some(std::cmp::Ordering::Less)=>{melhor=Some((comprimento2,mig));empate=false;},
+                    Some(std::cmp::Ordering::Equal)=>empate=true,
+                    Some(std::cmp::Ordering::Greater)=>{},
+                }
+            }
+            if let Some((dist,mig))=melhor{
+                if empate{return None;}
+                println!("S774 ELEIÇÃO id={id} por ângulo e comprimento²={dist}, destino={:?}",mig.destino_candidato());
+                return Some(mig);
+            }
+            i=j;
+        }
+        None
+    }
+
     /// S731: testemunhas de primeiro movimento de TODAS as
     /// sementes completas, com o relógio da formação original.
     /// S733: um destino indeterminado só pode ser representado por
@@ -4112,7 +4185,11 @@ impl<'a> MotorCandidato<'a>{
                 // da trajetória real. Cada runner condiciona o
                 // relógio à mesma candidata S749 predefinida e
                 // revalida a matéria atual antes de usar seu limite.
-                if let Ok(rota)=std::env::var("V21_S764_ROTA"){
+                if std::env::var_os("V21_S774_TATEAMENTO").is_some(){
+                    if let Some(mig)=self.eleger_virada_s774(id,max){
+                        ret.push((id,mig.tempo_passo(1)?,true));continue;
+                    }
+                }else if let Ok(rota)=std::env::var("V21_S764_ROTA"){
                     if id!=2||b.mae_id()!=240922{return None;}
                     use super::uint_volume_regional::{varredura_primeiro_passo_broto,varredura_mista_estavel_primeira};
                     let d=match rota.as_str(){"menos"=>[-1,0,-1],"mais"=>[-1,0,1],_=>return None};
@@ -4194,7 +4271,7 @@ impl<'a> MotorCandidato<'a>{
             if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
             ret.push((id,mig.tempo_passo(1)?,true));
         }
-        (!ret.is_empty()||std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()).then_some(ret)
+        (!ret.is_empty()||std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()||std::env::var_os("V21_S774_TATEAMENTO").is_some()).then_some(ret)
     }
 
     #[cfg(feature="certificacao-numerica")]
@@ -4223,7 +4300,8 @@ impl<'a> MotorCandidato<'a>{
         use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,
             uint_volume_regional::varredura_primeiro_passo_broto};
         let terceira_condicional=std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()&&std::env::var_os("V21_S764_ROTA").is_some()&&id==2&&self.brotos_desprendidos.quantidade()==2;
-        let pos_concorrente=(std::env::var_os("V21_S743_SEGUNDA_SAIDA").is_some()&&self.brotos_desprendidos.quantidade()==1)||terceira_condicional;
+        let regra_s774=std::env::var_os("V21_S774_TATEAMENTO").is_some();
+        let pos_concorrente=(std::env::var_os("V21_S743_SEGUNDA_SAIDA").is_some()&&self.brotos_desprendidos.quantidade()==1)||terceira_condicional||(regra_s774&&self.brotos_desprendidos.quantidade()>=2);
         if (self.brotos_desprendidos.quantidade()!=0&&!pos_concorrente)||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
@@ -4250,6 +4328,8 @@ impl<'a> MotorCandidato<'a>{
             let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
             if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
             (mig,destino.centro)
+        }else if regra_s774{
+            let mig=self.eleger_virada_s774(id,max)?;let destino=mig.destino_candidato()?;(mig,destino)
         }else if terceira_condicional{
             // A trajetória desta bancada é um insumo explícito de
             // comparação. Seu comprimento e destino são revalidados
@@ -5104,7 +5184,7 @@ impl<'a> MotorCandidato<'a>{
     fn publicar_lotes_pos_estaticos_duplos_s772(&mut self,t:crate::adam::pcrt::intervalo_causal::TempoDependente,max:u64,max_checkpoint:usize,max_n:u64,prova:Option<&CertificadoRedeEsgotadaS772>)->Option<Vec<(u64,super::ustr_volume_uint::FrentePosBroto)>>{
         use crate::adam::pcrt::intervalo_causal::{OrdemProvada,TempoDependente,IntervaloInstante};
         use super::uint_volume_regional::{varredura_frente_pos_broto,volume_upros_misto_raio,VolumeUpro};
-        if (self.brotos_desprendidos.quantidade()!=2&&!(std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()&&self.brotos_desprendidos.quantidade()>=3))||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+        if (self.brotos_desprendidos.quantidade()!=2&&!((std::env::var_os("V21_S768_TERCEIRA_CONDICIONAL").is_some()||std::env::var_os("V21_S774_TATEAMENTO").is_some())&&self.brotos_desprendidos.quantidade()>=3))||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
             self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
             self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_pendentes.is_empty()||
             !self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
