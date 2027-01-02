@@ -1737,6 +1737,7 @@ impl RegistroBrotamentoMaterial{
     pub(super) fn identidade_broto(&self)->u64{self.broto}
     pub(super) fn mae_id(&self)->u64{self.mae}
     pub(super) fn envolvente(&self)->Option<crate::espaco::influencia::Caixa>{crate::espaco::influencia::Caixa::ponto(self.mae_centro()).expandir(6_000_000).ok()}
+    pub(super) fn caixas_mutacao_e_apoio(&self)->Option<[crate::espaco::influencia::Caixa;3]>{self.geometria.forma.caixas_mutacao_e_apoio()}
     pub(super) fn mae_centro(&self)->Voxel{self.geometria.forma.mae}
     pub(super) fn quantidade_camadas(&self)->u128{self.geometria.camadas}
     pub(super) fn camada(&self,k:u128)->Option<crate::adam::pcrt::intervalo_causal::TempoDependente>{let n=self.geometria.camadas;if k>=n{return None;}let a=super::parametros::UINT_FORMACAO_BROTO.femtossegundos().checked_mul(k+1)?;let dt=a/n+u128::from(a%n!=0);self.geometria.inicio.somar(crate::Duracao::de_femtossegundos(dt)).ok()}

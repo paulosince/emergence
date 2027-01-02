@@ -10036,6 +10036,38 @@ mod tests{
                 assert_eq!(rest.demandas_nascimento_pendentes.get(&k),Some(ds));
                 assert_eq!(rest.repeticoes_multibrotos.get(&k),Some(repetidas));
                 println!("S696 PASS: A→B broto12 preservado; B→A demanda distinta, marcas e relógios íntegros, codec reproduz estado; 14 brotos, sem nascer nova Uint");
+                if std::env::var_os("V21_S698_SONDA_MESMA_MAE").is_some(){
+                    use super::super::ustr_volume_uint::{RegistroBrotamentoMaterial,BrotoRetiradaSuperficial,BrotoDependenteCandidato};
+                    let old=m.brotos_em_curso.get(12).unwrap();assert_eq!(old.mae_id(),k.0);
+                    let fim=*m.janelas_vencidas_sem_resposta.get(&k).unwrap();
+                    let o=m.onda_intervalar.as_ref().unwrap();let li=o.limites(fim).unwrap();
+                    let reg=&m.regional.as_ref().unwrap().1;let malha=m.ustrs.malha_regional().unwrap();
+                    let id_novo=m.brotos_em_curso.iter().map(|(i,_,_)|i).max().unwrap()+1;
+                    let voxel=malha.snapshot().centro(k.0).unwrap();
+                    let (_,_,ls)=super::super::uint_volume_regional::sondar_semente_materna_real(malha,reg,k.0,li,300000).unwrap().expect("S698 sondagem semente");
+                    let es=super::super::uint_volume_regional::sondar_envolventes_brotamento(malha,reg,k.0,&ls,li,300000,true).unwrap().expect("S698 envolventes");
+                    let bs=super::super::uint_volume_regional::sondar_brotos_conexos_reais(malha,reg,k.0,&es,li,300000).unwrap().expect("S698 brotos conexos nominais");
+                    let xs=super::super::uint_volume_regional::sondar_retiradas_superficiais_reais(malha,k.0,&bs,300000).unwrap();
+                    let antigo=old.caixas_mutacao_e_apoio().unwrap();
+                    let(mut total,mut separados,mut trilhos,mut terceiros)=(0usize,0usize,0usize,0usize);
+                    for (c,eixo,_) in xs{
+                        let &(_,face,raiz,doador)=bs.iter().find(|x|x.0==c).unwrap();
+                        let forma=BrotoRetiradaSuperficial::nova(voxel,4_000_000,c,500_000,raiz,face,doador,eixo).unwrap();
+                        let b=RegistroBrotamentoMaterial::novo(k.0,id_novo,BrotoDependenteCandidato::novo(forma,fim).unwrap());
+                        let bx=b.caixas_mutacao_e_apoio().unwrap();total+=1;
+                        if !bx.iter().all(|&p|antigo.iter().all(|&q|p.distancia_minima_pm(q)>0)){continue;}
+                        separados+=1;
+                        if !m.brotos_em_curso.iter().filter(|(i,_,_)|*i!=12).all(|(_,r,_)|r.envolvente().is_some_and(|q|bx.iter().all(|&p|p.distancia_minima_pm(q)>0))){continue;}
+                        terceiros+=1;
+                        if m.trilhos_maternos_preservados(&b,300000)!=Some(true){continue;}
+                        trilhos+=1;
+                        println!("S698 candidato independente centro={c:?} eixo={eixo} apoio={face:?} raiz={raiz:?} doador={doador:?}");
+                    }
+                    assert!(total>0);
+                    assert_eq!(m.brotos_em_curso.quantidade(),14);
+                    assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,codec).unwrap()==estado);
+                    println!("S698 total={total} mutações e apoios disjuntos={separados} terceiros separados={terceiros} trilhos preservados={trilhos}; somente propostas, nenhuma matéria publicada");
+                }
             }
             if std::env::var_os("V21_S695_DESVELAR").is_some(){
                 for passo in 0..8 {
