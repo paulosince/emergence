@@ -13341,7 +13341,11 @@ mod tests{
         assert_eq!(m.brotos_desprendidos.quantidade(),3);
         assert_eq!(m.brotos_em_curso.quantidade(),21);
         assert_eq!(m.uints.quantidade(),0);
-        assert!(m.cotas_movimento_concluidos().unwrap().is_empty());
+        if std::env::var_os("V21_S804_QUARTA").is_some(){
+            let c=m.cotas_movimento_concluidos().unwrap();
+            assert_eq!(c.iter().map(|x|x.0).collect::<Vec<_>>(),vec![3]);
+            println!("S804 cota inicial de movimento da quarta {c:?}");
+        }else{assert!(m.cotas_movimento_concluidos().unwrap().is_empty());}
         println!("S773 corte condicional inicial {:?}",m.brotos_desprendidos.iter().map(|(j,r)|(j,r.estado_fisico().unwrap(),r.tempo_publicado(),r.sonda_expansao_pausada())).collect::<Vec<_>>());
         let ini=std::time::Instant::now();
         let mut escopo=super::escopo_materia_s773::Escopo::novo(&mut m).expect("S773 certificado de escopo");
@@ -15062,6 +15066,68 @@ mod tests{
             }
         }
 
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
+    fn s804_sondar_quarta_saida(){
+        let Ok(modo)=std::env::var("V21_S804_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:21,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S804 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"saida");
+        let bytes=std::fs::read(dir.join("s773-depois.bin")).unwrap();
+        let(tr,mut m)=restaurar!(&bytes,antigo);
+        assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==bytes);
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);assert_eq!(m.brotos_em_curso.quantidade(),21);assert_eq!(m.uints.quantidade(),0);
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        let testemunho=m.brotos_desprendidos.iter().map(|(id,r)|(id,r.checkpoint())).collect::<Vec<_>>();
+        let c=m.sondar_movimentos_concluidos(300000).unwrap();
+        println!("S804 saída candidata {c:?}");
+        let &(id,t,exato)=c.iter().find(|(id,_,_)|*id==3).expect("quarta completa");
+        let anterior={
+            let o=m.onda_intervalar.as_ref().unwrap();
+            let mut ok=exato;
+            for (j,r) in m.brotos_desprendidos.iter(){
+                let f=r.proxima_frente(o.relogios_para_prova()).unwrap();
+                let ordem=o.ordem_tempos(t,f.tempo).unwrap();println!("S804 saída vs próxima frente {j}: {ordem:?} {f:?}");
+                ok&=ordem==OrdemProvada::Antes;
+            }
+            for &x in &m.ultimo_lote_intervalar{let ordem=o.ordem_tempos(x,t).unwrap();println!("S804 último vs saída: {ordem:?}");ok&=ordem==OrdemProvada::Antes;}
+            ok
+        };
+        let saiu=if anterior{m.publicar_primeiro_desprendimento(id,300000,max,n)}else{None};
+        println!("S804 desprendimento efetivo no teste {saiu:?}");
+        if let Some(x)=saiu{
+            assert_eq!(x,t);
+            for (id,raw) in testemunho{assert_eq!(m.brotos_desprendidos.get(id).unwrap().checkpoint(),raw);}
+            assert_eq!(m.brotos_desprendidos.quantidade(),4);assert_eq!(m.brotos_em_curso.quantidade(),20);assert_eq!(m.uints.quantidade(),0);
+        }else{
+            assert!(m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==bytes,"S804 recusa alterou estado");
+        }
+        let fim=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        std::fs::write(dir.join("s804-final.bin"),&fim).unwrap();
+        let(tr,ver)=restaurar!(&fim,antigo);assert!(ver.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==fim);
+        println!("S804 inventário final soltas={} ligadas={} Uints={}",ver.brotos_desprendidos.quantidade(),ver.brotos_em_curso.quantidade(),ver.uints.quantidade());
     }
 
     #[cfg(feature="certificacao-numerica")]
