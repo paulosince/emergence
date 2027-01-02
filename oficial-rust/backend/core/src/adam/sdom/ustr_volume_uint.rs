@@ -2690,9 +2690,20 @@ impl BrotosDesprendidos{
     pub(super) fn quantidade(&self)->usize{self.estados.len()}
     pub(super) fn get(&self,id:u64)->Option<&PosBrotoMaterial>{self.estados.get(&id)}
     pub(super) fn iter(&self)->impl Iterator<Item=(u64,&PosBrotoMaterial)>{self.estados.iter().map(|(&id,r)|(id,r))}
-    fn livres(&self,ativos:&BrotosEmCurso,id:u64,caixa:crate::espaco::influencia::Caixa)->bool{
-        ativos.iter().filter(|(i,_,_)|*i!=id).all(|(_,r,_)|r.envolvente().is_some_and(|c|BrotosEmCurso::separadas(c,caixa)))&&
-        self.estados.iter().filter(|(i,_)|**i!=id).all(|(_,r)|r.envolvente_corpos(None).is_some_and(|c|BrotosEmCurso::separadas(c,caixa)))
+    /// S708: reduzir apenas o teste de exclusão de matéria
+    /// entre uma pós-formação e uma irmã ainda ativa. A caixa
+    /// ampla continua para terceiros, duas pós-formações e relógios.
+    fn livres_formacao(&self,ativos:&BrotosEmCurso,id:u64,r:&RegistroBrotamentoMaterial)->bool{
+        let Some(caixa)=r.envolvente()else{return false;};
+        ativos.iter().filter(|(i,_,_)|*i!=id).all(|(_,b,_)|
+            b.envolvente().is_some_and(|c|BrotosEmCurso::separadas(c,caixa))||r.mutacoes_independentes_mesma_mae(b)==Some(true))&&
+        self.estados.iter().filter(|(i,_)|**i!=id).all(|(_,b)|b.envolvente_corpos(None).is_some_and(|c|BrotosEmCurso::separadas(c,caixa)))
+    }
+    fn livres_pos(&self,ativos:&BrotosEmCurso,id:u64,r:&PosBrotoMaterial,f:Option<FrentePosBroto>)->bool{
+        let Some(caixa)=r.envolvente_corpos(f)else{return false;};
+        ativos.iter().filter(|(i,_,_)|*i!=id).all(|(_,b,_)|
+            b.envolvente().is_some_and(|c|BrotosEmCurso::separadas(c,caixa))||r.dominios_independentes_de_ativo(b,f)==Some(true))&&
+        self.estados.iter().filter(|(i,_)|**i!=id).all(|(_,b)|b.envolvente_corpos(None).is_some_and(|c|BrotosEmCurso::separadas(c,caixa)))
     }
     pub(super) fn desprender<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,id:u64,
         mig:super::uint_material_candidato::MigracaoSuaveUint,
@@ -2702,7 +2713,7 @@ impl BrotosDesprendidos{
         let r=ativos.get(id)?;let k=ativos.camada(id)?;
         let c=RegistroBrotamentoMaterial::restaurar_checkpoint(&r.checkpoint())?;
         let candidato=PosBrotoMaterial::novo(c,k,mig,a,t,max,guarda)?;
-        if !self.livres(ativos,id,r.envolvente()?)||!self.livres(ativos,id,candidato.envolvente_corpos(None)?){return None;}
+        if !self.livres_formacao(ativos,id,r)||!self.livres_pos(ativos,id,&candidato,None){return None;}
         // Tudo verificado antes de mudar os inventários;
         // nunca duas propriedades simultâneas do mesmo id.
         ativos.estados.remove(&id)?;
@@ -2731,7 +2742,7 @@ impl BrotosDesprendidos{
     pub(super) fn confirmar_frente<E:Copy+Eq>(&mut self,ativos:&BrotosEmCurso,id:u64,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
         f:FrentePosBroto,guarda:impl FnOnce(&PosBrotoMaterial,FrentePosBroto)->bool)->bool{
         let Some(r)=self.get(id)else{return false;};
-        if ativos.get(id).is_some()||!r.envolvente_corpos(Some(f)).is_some_and(|c|self.livres(ativos,id,c)){return false;}
+        if ativos.get(id).is_some()||!self.livres_pos(ativos,id,r,Some(f)){return false;}
         self.estados.get_mut(&id).expect("estado verificado").confirmar_frente(a,f,guarda)
     }
     /// S651: consulta material numa fronteira global já consumida.
@@ -2889,7 +2900,7 @@ impl BrotosDesprendidos{
             if j!=id&&!r.proxima_frente(a).is_some_and(|x|a.ordem(t,x.tempo).ok()==Some(OrdemProvada::Antes)){return None;}
         }
         let r=self.get(id)?;let mut f=r.sonda_expansao_pausada()?;f.tempo=t;
-        if !self.livres(ativos,id,r.envolvente_corpos(Some(f))?)||!livre(r,f){return None;}
+        if !self.livres_pos(ativos,id,r,Some(f))||!livre(r,f){return None;}
         let mut novo=PosBrotoMaterial::restaurar_checkpoint(&r.checkpoint(),a)?;
         if !novo.retomar_relogios(a,t,false,true,|_,_,_|true){return None;}
         self.estados.insert(id,novo);Some(())
@@ -2906,7 +2917,7 @@ impl BrotosDesprendidos{
         let mut caixas=Vec::new();let mut atualizados=Vec::new();
         for &(id,f) in lote{
             let estado=self.get(id)?;let c=estado.envolvente_corpos(Some(f))?;
-            if !self.livres(ativos,id,c)||caixas.iter().any(|&x|!BrotosEmCurso::separadas(x,c))||
+            if !self.livres_pos(ativos,id,estado,Some(f))||caixas.iter().any(|&x|!BrotosEmCurso::separadas(x,c))||
                 !guarda(id,estado,f){return None;}
             let mut novo=PosBrotoMaterial::restaurar_checkpoint(&estado.checkpoint(),a)?;
             if !novo.confirmar_frente(a,f,|_,_|true){return None;}
@@ -2932,7 +2943,7 @@ impl BrotosDesprendidos{
         for _ in 0..n{
             let len=usize::try_from(l.u64()?).ok()?;let x=PosBrotoMaterial::restaurar_checkpoint(l.ler(len)?,a)?;
             let id=x.broto_original().identidade_broto();
-            if ativos.get(id).is_some()||r.estados.contains_key(&id)||!r.livres(ativos,id,x.envolvente_corpos(None)?){return None;}
+            if ativos.get(id).is_some()||r.estados.contains_key(&id)||!r.livres_pos(ativos,id,&x,None){return None;}
             r.estados.insert(id,x);
         }
         if !l.fim()||r.checkpoint(max)?.as_slice()!=raw{return None;}Some(r)
@@ -3345,4 +3356,54 @@ fn s706_consulta_mista_mesma_mae(){
     let f=pos.proxima_frente(&a).unwrap();
     assert!(matches!(posicoes.consultar_no_corte(&ativos,&a,f.tempo,mae,estatico(mae)),Some(FasePosteriorPendente)|Some(Refinar)));
     println!("S706 oito voxels, propriedade das duas filhas distinta, alteração exclusiva dos débitos, recusada consulta na futura fronteira não publicada");
+}
+
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s708_inventario_mesma_mae_pos_saida(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal,ustr_material_rede::ConsultaMaterial};
+    use ConsultaBrotamentoMaterial::*;
+    let mae=Voxel::novo(0,0,0);let base=BaseTemporal(0);
+    let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(crate::Instante::ZERO,crate::Instante::ZERO).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
+    let tardio=ini.somar(crate::Duracao::de_femtossegundos(1_000_000_000_000_000)).unwrap();
+    let fa=BrotoRetiradaSuperficial::nova(mae,4_000_000,Voxel::novo(4_500_001,0,0),500_000,Voxel::novo(4_000_001,0,0),Voxel::novo(4_000_000,0,0),Voxel::novo(-3_500_000,0,0),0).unwrap();
+    let fb=BrotoRetiradaSuperficial::nova(mae,4_000_000,Voxel::novo(0,4_500_001,0),500_000,Voxel::novo(0,4_000_001,0),Voxel::novo(0,4_000_000,0),Voxel::novo(0,-3_500_000,0),1).unwrap();
+    let ba=RegistroBrotamentoMaterial::novo(1,10,BrotoDependenteCandidato::novo(fa,ini).unwrap());
+    let bb=RegistroBrotamentoMaterial::novo(1,11,BrotoDependenteCandidato::novo(fb,tardio).unwrap());
+    let n=ba.quantidade_camadas();let fim=ba.fim_formacao().unwrap();let bb_raw=bb.checkpoint();
+    let mig=MigracaoSuaveUint::nova(fim,ba.centro(),DirecaoLocal::nova([1,0,0]).unwrap(),100).unwrap();
+    let t=mig.tempo_passo(1).unwrap();
+    let mut ativos=BrotosEmCurso::novo();let mut pos=BrotosDesprendidos::novo();
+    assert!(ativos.admitir(ba).is_ok());assert!(ativos.admitir(bb).is_ok());ativos.publicar_prefixo(10,n-1).unwrap();
+    let max=1<<20;let nmax=1000;
+    let antes=ativos.checkpoint(max).unwrap();let antesp=pos.checkpoint(max).unwrap();
+    assert!(pos.desprender_com_prefixos(&mut ativos,10,mig,&a,t,300000,max,nmax,&[],|_|false,|_,_,_|true).is_none());
+    assert!(pos.desprender_com_prefixos(&mut ativos,10,mig,&a,t,300000,max,nmax,&[],|_|true,|_,_,_|false).is_none());
+    assert_eq!(ativos.checkpoint(max).unwrap(),antes);assert_eq!(pos.checkpoint(max).unwrap(),antesp);
+    let ps=ativos.propor_prefixos_desprendimento(10,&a,t).unwrap();
+    assert_eq!(pos.desprender_com_prefixos(&mut ativos,10,mig,&a,t,300000,max,nmax,&[],|v|v==ps.as_slice(),|_,_,_|true),Some(ps));
+    assert_eq!(ativos.quantidade(),1);assert_eq!(pos.quantidade(),1);
+    assert!(ativos.get(10).is_none());assert!(pos.get(11).is_none());assert_eq!(ativos.get(11).unwrap().checkpoint(),bb_raw);
+    let mut cont=0;let corte_inicial=ativos.camada(11).unwrap();
+    for _ in 0..24{
+        let ax=ativos.checkpoint(max).unwrap();let px=pos.checkpoint(max).unwrap();
+        ativos=BrotosEmCurso::restaurar_checkpoint(&ax,max,nmax).unwrap();
+        pos=BrotosDesprendidos::restaurar_checkpoint(&px,&ativos,&a,max,nmax).unwrap();
+        assert_eq!(ativos.checkpoint(max).unwrap(),ax);assert_eq!(pos.checkpoint(max).unwrap(),px);
+        let lote=pos.proximo_lote_pos(&a,&[]).unwrap();let corte=lote[0].1.tempo;
+        let Some(ps)=ativos.propor_prefixos_antes_corte(&a,corte)else{break;};
+        let estado=pos.get(10).unwrap();
+        let mut col=lote[0].1;col.centro=ativos.get(11).unwrap().centro();
+        assert!(!pos.livres_pos(&ativos,10,estado,Some(col)));
+        assert!(pos.confirmar_lote_com_prefixos(&mut ativos,&a,&[],&lote,max,nmax,|_|true,|_,_,_|false).is_none());
+        assert_eq!(ativos.checkpoint(max).unwrap(),ax);assert_eq!(pos.checkpoint(max).unwrap(),px);
+        assert_eq!(pos.confirmar_lote_com_prefixos(&mut ativos,&a,&[],&lote,max,nmax,|v|v==ps.as_slice(),|_,_,_|true),Some(ps));
+        let centro=pos.get(10).unwrap().estado_fisico().unwrap().0;
+        assert!(matches!(pos.consultar_no_corte(&ativos,&a,corte,centro,ConsultaMaterial{certos:vec![],indeterminados:vec![]}),Some(Definida{broto:Some(10),..})));
+        cont+=1;
+    }
+    assert!(cont>0);assert!(ativos.camada(11).unwrap()>=corte_inicial);assert_eq!(ativos.get(11).unwrap().checkpoint(),bb_raw);
+    println!("S708 transferência controlada de inventário e {cont} frentes; irmã preservada, estado restaurado, guardas falsas sem mutação, sem certificado regional");
 }
