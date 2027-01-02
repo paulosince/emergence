@@ -2439,6 +2439,27 @@ impl PosBrotoMaterial{
         let u=unir(f0,mae)?;
         if let Some(f)=f{unir(u,Caixa::ponto(f.centro).expandir(f.raio as u128).ok()?)}else{Some(u)}
     }
+    /// S704: domínio mutável pós-desprendimento (o débito
+    /// materno continua exclusivo); candidata varredura é a
+    /// união da caixa de esfera atual e proposta, não do soma.
+    /// Apoio conservado por cautela. Só sonda prospectiva.
+    fn dominios_pos_mutaveis(&self,f:Option<FrentePosBroto>)->Option<[crate::espaco::influencia::Caixa;3]>{
+        use crate::espaco::influencia::Caixa;
+        let [debito,_,apoio]=self.broto_original().caixas_mutacao_e_apoio()?;
+        let (c,r,_)=self.estado_fisico()?;
+        let a=Caixa::ponto(c).expandir(r as u128).ok()?;
+        let esfera=if let Some(f)=f{
+            let b=Caixa::ponto(f.centro).expandir(f.raio as u128).ok()?;
+            Caixa::nova(Voxel::novo(a.min().x.min(b.min().x),a.min().y.min(b.min().y),a.min().z.min(b.min().z)),
+                Voxel::novo(a.max().x.max(b.max().x),a.max().y.max(b.max().y),a.max().z.max(b.max().z))).ok()?
+        }else{a};
+        Some([debito,esfera,apoio])
+    }
+    fn dominios_independentes_de_ativo(&self,b:&RegistroBrotamentoMaterial,f:Option<FrentePosBroto>)->Option<bool>{
+        if self.broto_original().mae_id()!=b.mae_id()||self.broto_original().mae_centro()!=b.mae_centro(){return Some(false);}
+        let a=self.dominios_pos_mutaveis(f)?;let z=b.caixas_mutacao_e_apoio()?;
+        Some(a.iter().all(|&x|z.iter().all(|&y|x.distancia_minima_pm(y)>1)))
+    }
     pub(super) fn broto_original(&self)->&RegistroBrotamentoMaterial{&self.recuperacao.broto}
     pub(super) fn envolvente_atual(&self)->Option<crate::espaco::influencia::Caixa>{self.envolvente_corpos(None)}
     /// S663: inclui estado anterior, próxima esfera e soma
@@ -3230,4 +3251,36 @@ fn s702_recuperacao_composta_mesma_mae(){
     }}
     assert_eq!(ensaios,(n+1)*(nb+1));
     println!("S702 {ensaios} combinações camada formativa/recuperação, mesma mãe, débito exclusivo e matéria conservada; controle prospectivo sem desprendimento publicado");
+}
+
+#[cfg(all(test,feature="certificacao-numerica"))]
+#[test]
+fn s704_varredura_pos_mesma_mae(){
+    use crate::adam::pcrt::intervalo_causal::{AgendaDependente,BaseTemporal,TempoDependente,IntervaloInstante};
+    use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal};
+    let mae=Voxel::novo(0,0,0);let base=BaseTemporal(0);
+    let mut a=AgendaDependente::<u64>::nova();a.base(base,IntervaloInstante::novo(crate::Instante::ZERO,crate::Instante::ZERO).unwrap()).unwrap();
+    let ini=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(0)};
+    let fa=BrotoRetiradaSuperficial::nova(mae,4_000_000,Voxel::novo(4_500_001,0,0),500_000,Voxel::novo(4_000_001,0,0),Voxel::novo(4_000_000,0,0),Voxel::novo(-3_500_000,0,0),0).unwrap();
+    let fb=BrotoRetiradaSuperficial::nova(mae,4_000_000,Voxel::novo(0,4_500_001,0),500_000,Voxel::novo(0,4_000_001,0),Voxel::novo(0,4_000_000,0),Voxel::novo(0,-3_500_000,0),1).unwrap();
+    let ba=RegistroBrotamentoMaterial::novo(1,10,BrotoDependenteCandidato::novo(fa,ini).unwrap());
+    let bb=RegistroBrotamentoMaterial::novo(1,11,BrotoDependenteCandidato::novo(fb,ini).unwrap());
+    assert_eq!(ba.mutacoes_independentes_mesma_mae(&bb),Some(true));
+    let n=ba.quantidade_camadas();let fim=ba.fim_formacao().unwrap();
+    let mig=MigracaoSuaveUint::nova(fim,ba.centro(),DirecaoLocal::nova([1,0,0]).unwrap(),100).unwrap();
+    let t=mig.tempo_passo(1).unwrap();
+    let mut pos=PosBrotoMaterial::novo(ba,n-1,mig,&a,t,300000,|_,_,_|true).expect("S704 somente configuração de controle");
+    assert_eq!(pos.dominios_independentes_de_ativo(&bb,None),Some(true));
+    let mut cont=0;
+    for _ in 0..24{
+        let f=pos.proxima_frente(&a).unwrap();
+        assert_eq!(pos.dominios_independentes_de_ativo(&bb,Some(f)),Some(true));
+        assert!(pos.confirmar_frente(&a,f,|r,x|r.dominios_independentes_de_ativo(&bb,Some(x))==Some(true)));
+        cont+=1;
+    }
+    let raw=pos.checkpoint();let r=PosBrotoMaterial::restaurar_checkpoint(&raw,&a).unwrap();
+    assert_eq!(r.checkpoint(),raw);assert_eq!(r.dominios_independentes_de_ativo(&bb,None),Some(true));
+    let mut f=r.proxima_frente(&a).unwrap();f.centro=bb.centro();
+    assert_eq!(r.dominios_independentes_de_ativo(&bb,Some(f)),Some(false));
+    println!("S704 {cont} frentes prospectivas de uma filha móvel separadas da formação irmã, restauração igual, caminho sobre irmã recusado; sem guarda regional e sem desprendimento real");
 }
