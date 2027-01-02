@@ -2397,7 +2397,7 @@ impl<'a> MotorCandidato<'a>{
         use super::ustr_onda_trilhos::EfeitoOnda;
         if self.brotos_em_curso.quantidade()<2||self.demandas_brotos_ativos.len()!=self.brotos_em_curso.quantidade()||
             !self.demandas_nascimento_pendentes.is_empty()||self.bloqueado||self.tem_dispersao_pendente()||
-            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+            !self.terminais_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||!self.emissoes_ustr_pendentes.is_empty(){return None;}
         let o=self.onda_intervalar.as_ref()?;let g=self.gate_ril.as_ref()?;let p=self.ustrs.plano_regional()?;let reg=&self.regional.as_ref()?.1;
         let js=self.janelas_resposta_gate.iter().filter(|(k,_)|!self.janelas_vencidas_sem_resposta.contains_key(k)).collect::<Vec<_>>();
         let (&aa,&bb)=*js.first()?;let(mut k,mut j)=(aa,bb);
@@ -2473,6 +2473,15 @@ impl<'a> MotorCandidato<'a>{
             }
         }
         if demandas.is_empty()&&repetidas.is_empty(){return None;}
+        // S712: só fechar uma repetição com pacotes alheios
+        // comprovadamente remotos; nenhuma nova formação pode
+        // ser autorizada por esta variante. Manter pacotes e
+        // respectivos relógios intactos durante a janela.
+        if !self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+            if !demandas.is_empty()||self.emissoes_ustr_ativas_sem_candidato.iter().any(|e|(e.pedido.fonte.ustr,e.pedido.sinal)==k){return None;}
+            self.spp_remotos_antes_da_fronteira(fim,&caixas)?;
+            println!("S712 repetição de janela alheia: {} SPPs preservados",self.emissoes_ustr_ativas_sem_candidato.len());
+        }
         if !demandas.is_empty(){caixas.push(crate::espaco::influencia::Caixa::ponto(x.centro).expandir(6_000_000).ok()?);}
         let mut seguros=BTreeMap::new();
         for e in o.efeitos_podem_preceder(fim).ok()?{if let EfeitoOnda::Ponta(pr)=e.efeito.efeito{
@@ -3256,8 +3265,18 @@ impl<'a> MotorCandidato<'a>{
             // depois de todas disponibilidades anteriores resolvidas;
             // nenhuma janela coincidente recebe ordem artificial.
             if std::env::var_os("V21_RESOLVER_JANELA_POSTERIOR").is_none()||
-                !self.emissoes_ustr_ativas_sem_candidato.is_empty()||
                 fronteiras.iter().filter(|x|x.0==2&&o.ordem_tempos(x.1,ct).ok()==Some(OrdemProvada::MesmoQuantum)).count()!=1{return None;}
+            // S712: pacote alheio não é, por si, resposta à janela.
+            // Somente disponibilidade ainda futura e alcance
+            // comprovadamente remoto de TODAS as formações.
+            if !self.emissoes_ustr_ativas_sem_candidato.is_empty(){
+                let janela=self.janelas_resposta_gate.iter().find(|(k,j)|!self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(j.fim_resposta,ct).ok()==Some(OrdemProvada::MesmoQuantum))?.0;
+                if self.emissoes_ustr_ativas_sem_candidato.iter().any(|e|(e.pedido.fonte.ustr,e.pedido.sinal)==*janela){return None;}
+                let caixas=self.brotos_em_curso.iter().map(|(_,r,_)|r.envolvente()).collect::<Option<Vec<_>>>()?;
+                let remotos=self.spp_remotos_antes_da_fronteira(ct,&caixas);
+                println!("S712 janela {janela:?}, {} SPPs alheios, remotos={}",self.emissoes_ustr_ativas_sem_candidato.len(),remotos.is_some());
+                if remotos.is_none(){return None;}
+            }
         }
         if tipo==3&&!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
         // S539: o limite superior conservador do último lote
@@ -10416,8 +10435,10 @@ mod tests{
                         },
                         1=>m.expirar_fronteira_brotos(corte).ok().flatten().map(|_|1),
                         2=>{
+                            let anterior=if std::env::var_os("V21_S712_PROVA").is_some()&&!m.emissoes_ustr_ativas_sem_candidato.is_empty(){Some(m.emissoes_ustr_ativas_sem_candidato.clone())}else{None};
                             let q=m.resolver_janela_varios_brotos();
-                            if let Some((_,_,nd))=q{
+                            if let Some((_,nr,nd))=q{
+                                if let Some(ativos)=anterior{assert!(nr>0&&nd==0);assert!(ativos==m.emissoes_ustr_ativas_sem_candidato,"S712 pacote ativo mudou durante janela");println!("S712 PROVA: {} pacotes idênticos antes/depois de repetição",ativos.len());}
                                 if nd>0{
                                     let next=m.brotos_em_curso.iter().map(|(id,_,_)|id).max().and_then(|x|x.checked_add(1));
                                     if let Some(id)=next{let _=m.publicar_novo_broto_simultaneo(id,0x53444f4d,300000);}
