@@ -307,6 +307,55 @@ mod tests{
     use super::*;
     use super::super::{malha_snapshot_indice::MalhaRegionalIndexada,malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,
         ustr_transporte_candidato::RegraTempo,ustr_trilhos::PontaRef};
+    // S694: antes da primeira recepção, distinguir exclusão geométrica
+    // de falta de orçamento. Controle prospectivo sobre discos reais da
+    // malha (sem semente/emissão instalada), não evento de Adam.
+    #[test]
+    fn s694_exclusao_fonte_e_incerteza_na_busca(){
+        use crate::espaco::influencia::Caixa;
+        let path=std::env::var("V21_MALHA_SNAPSHOT_LEITURA").expect("S694 exige malha verificada");
+        let snap=SnapshotMalhaCandidata::ler(&std::fs::read(path).unwrap()).unwrap();
+        let mut positivos=0;let mut ausentes=0;let mut pendentes=0;
+        for id in [240057,52167]{
+            let f=snap.forma(id).unwrap();
+            for pr in f.prolongamentos().iter().take(4){
+                let d=DiscoUstr::novo(&f,pr.id).unwrap();
+                let (lo,hi)=d.caixa_faces_exteriores().unwrap();
+                let alvo=hi.deslocar(100_000_000,0,0).unwrap();
+                let alcance=2_500_001u128;
+                let caixa=Caixa::nova(lo,hi).unwrap();
+                assert!(caixa.distancia_minima_pm(Caixa::ponto(alvo))>alcance);
+                let prova=d.face_mais_proxima_2d_com_exclusao(alvo,0,
+                    |_|Ok(Exposicao::Indeterminada),|l,h|{
+                        Ok(Caixa::nova(l,h).map_err(|_|ErroDiscoUstr::Capacidade)?
+                            .distancia_minima_pm(Caixa::ponto(alvo))>alcance)
+                    }).unwrap();
+                assert!(prova.provada&&prova.melhor.is_none());
+                ausentes+=1;
+                let desconhecido=d.face_mais_proxima_2d_com_exclusao(alvo,0,
+                    |_|Ok(Exposicao::Indeterminada),|_,_|Ok(false)).unwrap();
+                assert!(!desconhecido.provada&&desconhecido.melhor.is_none());
+                pendentes+=1;
+                // A geometria terminal (não exposição física) fornece uma
+                // face de referência; só esta face é aceita no controle.
+                let testemunha=d.face_mais_proxima_2d(alvo,4000,|_|Ok(Exposicao::Livre)).unwrap();
+                if let Some(w)=testemunha.melhor{
+                    assert_eq!(d.e_terminal(w.face).unwrap(),Exposicao::Livre);
+                    let alvo=w.face.exterior;
+                    let x=d.face_mais_proxima_2d_com_exclusao(alvo,4000,
+                        |q|Ok(if q==w.face{Exposicao::Livre}else{Exposicao::Indeterminada}),
+                        |l,h|Ok(Caixa::nova(l,h).map_err(|_|ErroDiscoUstr::Capacidade)?
+                            .distancia_minima_pm(Caixa::ponto(alvo))>0)).unwrap();
+                    assert!(x.provada);
+                    let v=x.melhor.unwrap();
+                    assert_eq!(v.distancia2_pm,0);assert_eq!(v.face,w.face);
+                    positivos+=1;
+                }
+            }
+        }
+        assert_eq!(ausentes,8);assert_eq!(pendentes,8);assert!(positivos>0);
+        println!("S694 discos reais: exclusões geométricas={ausentes}, orçamento vazio não conclusivo={pendentes}, testemunhos locais={positivos}; NENHUMA recepção publicada");
+    }
     #[test]
     fn s265_confrontar_bordo_da_camada_terminal(){
         let Ok(path)=std::env::var("V21_MALHA_SNAPSHOT_LEITURA")else{return;};
