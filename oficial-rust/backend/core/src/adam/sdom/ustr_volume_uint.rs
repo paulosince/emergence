@@ -785,6 +785,71 @@ fn intersecao_planar_diagonal(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Option<(Op
     }
     Some((None,false))
 }
+/// S789: projeções inteiras de duas esferas nominais em planos
+/// perpendiculares à menor componente da separação. Se um
+/// testemunho está fora do intervalo dos centros nesse eixo,
+/// projetá-lo ao extremo diminui ambas distâncias. A lente
+/// racional limita a faixa de planos e a soma t dos outros
+/// eixos. Cada t requer uma diferença d com paridade correta.
+/// Não inferir propriedade materna a partir da esfera nominal.
+#[cfg(test)]
+fn intersecao_fatias_s789(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
+    if ra==0||rb==0||ra>RS as u64||rb>RS as u64{return Err(ErroVolume::Limite);}
+    let d=delta(a,b);let r=i128::from(ra);let s=i128::from(rb);let den=r+s;
+    if d.iter().any(|x|x.abs()>den)||dot(d,d)>den*den{return Ok((None,false));}
+    let lim=r*s*(den*den-dot(d,d));
+    let k=(0..3).min_by_key(|&i|d[i].abs()).unwrap();
+    let e=(0..3).filter(|&i|i!=k).collect::<Vec<_>>();let (i,j)=(e[0],e[1]);
+    let (p,q,c)=(d[i].abs(),d[j].abs(),d[k].abs());
+    let sinal=|x:i128|if x<0{-1}else{1};
+    let raiz=|n:i128|{let a=crate::medidas::raiz_inteira_teto(n as u128) as i128;if a*a>n{a-1}else{a}};
+    let ceil=|n:i128|-(-n).div_euclid(den);
+    let z0=raiz(lim);
+    let lo=0.max(ceil(r*c-z0));let hi=c.min((r*c+z0).div_euclid(den));
+    let mut vistos=0u64;let (t0,d0)=(p+q,p-q);
+    for z in lo..=hi{
+        if vistos>=max{return Ok((None,true));}vistos+=1;
+        let r2=2*(r*r-z*z);let s2=2*(s*s-(z-c)*(z-c));
+        if r2<0||s2<0{continue;}
+        let (rt,st)=(raiz(r2),raiz(s2));
+        let res=lim-(den*z-r*c).pow(2);if res<0{continue;}
+        let lt=raiz(2*res);
+        let tl=(-rt).max(t0-st).max(ceil(r*t0-lt));
+        let th=rt.min(t0+st).min((r*t0+lt).div_euclid(den));
+        for t in tl..=th{
+            if vistos>=max{return Ok((None,true));}vistos+=1;
+            let (u,w)=(raiz(r2-t*t),raiz(s2-(t-t0)*(t-t0)));
+            let mut l=(-u).max(d0-w);let h=u.min(d0+w);
+            if (l-t).rem_euclid(2)!=0{l+=1;}
+            if l>h{continue;}
+            let mut xyz=[0i64;3];
+            xyz[k]=i64::try_from(z*sinal(d[k])).map_err(|_|ErroVolume::Limite)?;
+            xyz[i]=i64::try_from((t+l)/2*sinal(d[i])).map_err(|_|ErroVolume::Limite)?;
+            xyz[j]=i64::try_from((t-l)/2*sinal(d[j])).map_err(|_|ErroVolume::Limite)?;
+            let v=a.deslocar(xyz[0],xyz[1],xyz[2]).ok_or(ErroVolume::Limite)?;
+            if !esfera_inteira(a,v,ra)||!esfera_inteira(b,v,rb){return Err(ErroVolume::Limite);}
+            return Ok((Some(v),false));
+        }
+    }
+    Ok((None,false))
+}
+#[test]
+fn s789_fatias_contra_oraculo(){
+    let a=Voxel::novo(11,-17,23);let mut casos=0u64;
+    for ra in 1..=5u64{for rb in 1..=5u64{for x in -7..=7i64{for y in -7..=7i64{for z in -7..=7i64{
+        let b=a.deslocar(x,y,z).unwrap();let r=ra as i64;let mut existe=false;
+        for i in -r..=r{for j in -r..=r{for k in -r..=r{
+            let p=a.deslocar(i,j,k).unwrap();
+            existe|=esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb);
+        }}}
+        let(w,pendente)=intersecao_fatias_s789(a,ra,b,rb,300000).unwrap();
+        assert!(!pendente);assert_eq!(w.is_some(),existe,"{ra} {rb} {b:?}");
+        if let Some(p)=w{assert!(esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb));}
+        casos+=1;
+    }}}}}
+    assert_eq!(casos,25*15u64.pow(3));
+    println!("S789 {casos} geometrias inteiras contra enumeração independente");
+}
 fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Option<Voxel>,bool),ErroVolume>{
     if ra==0||rb==0||ra>RS as u64||rb>RS as u64{return Err(ErroVolume::Limite);}
     let d=delta(a,b);let total=i128::from(ra+rb);
@@ -795,9 +860,16 @@ fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Optio
         if esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb){return Ok((Some(p),false));}
     }
     let lente=LenteDiscreta::nova(a,b,i128::from(ra),i128::from(rb));
-    refino_intersecao(b,a,i128::from(ra),i128::from(rb),
+    let out=refino_intersecao(b,a,i128::from(ra),i128::from(rb),
         |l,h|caixa_fora_uint(a,l,h,i128::from(ra))||lente.as_ref().is_some_and(|v|v.fora(l,h)),
-        |p|Ok(if esfera_inteira(a,p,ra){OcupacaoCandidata::Dentro}else{OcupacaoCandidata::Fora}),max)
+        |p|Ok(if esfera_inteira(a,p,ra){OcupacaoCandidata::Dentro}else{OcupacaoCandidata::Fora}),max)?;
+    #[cfg(test)]
+    if out==(None,true)&&std::env::var_os("V21_S789_FATIAS").is_some(){
+        let novo=intersecao_fatias_s789(a,ra,b,rb,max)?;
+        println!("S789 nominal pendente: {a:?} r{ra} / {b:?} r{rb} -> {novo:?}");
+        return Ok(novo);
+    }
+    Ok(out)
 }
 fn esferas_disjuntas_certificadas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<bool,ErroVolume>{
     let(w,inc)=intersecao_duas_esferas(a,ra,b,rb,max)?;Ok(w.is_none()&&!inc)
@@ -2594,6 +2666,10 @@ impl PosBrotoMaterial{
         let b=&self.recuperacao.broto;let m=&b.geometria.forma;
         if f.recuperadas<self.recuperacao.recuperadas||f.recuperadas>self.recuperacao.quantidade_camadas(){return None;}
         let (p,_)=intersecao_duas_esferas(m.mae,m.rm as u64,f.centro,f.raio,max).ok()?;
+        #[cfg(test)]
+        if std::env::var_os("V21_S789_FATIAS").is_some(){
+            if let Some(p)=p{if !self.recuperacao.materna_na_camada(p,f.recuperadas)?{println!("S789 nominal {p:?} não pertence à mãe efetiva; sem afirmar liberdade");}}
+        }
         let p=p?;
         (esfera_inteira(f.centro,p,f.raio)&&self.recuperacao.materna_na_camada(p,f.recuperadas)?).then_some(p)
     }
