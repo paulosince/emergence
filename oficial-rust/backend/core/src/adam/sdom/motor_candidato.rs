@@ -13795,6 +13795,51 @@ mod tests{
 
     #[cfg(feature="certificacao-numerica")]
     #[test]
+    fn s776_restaurar_delta_quatorze(){
+        let Ok(modo)=std::env::var("V21_S776_MODO") else {return;};
+        use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
+        use crate::adam::transducao::hardware_v18::{HardwareAuditivoV18,HardwareBordaV18};
+        let h=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ensaios/transducao-v18-rust/hardware");
+        let c=super::super::ril_configuracao::carregar_fixture();let esc=super::super::ril_campo::EscalasRil::ler(&std::fs::read(h.join("ril-escalas.bin")).unwrap()).unwrap();
+        let dir=std::path::PathBuf::from(std::env::var("V21_CHECKPOINT_DIR").unwrap());
+        let mut antigo=identidade_s512();antigo.versao=s571_hex("V21_SESSAO_VERSAO_ANTIGA");
+        let novo=super::checkpoint_motor_composto::IdentidadeSessao{
+            rodada:s571_hex("V21_NOVA_RODADA"),versao:s571_hex("V21_NOVA_VERSAO"),cfg:s571_hex("V21_NOVA_CFG"),estimulo:antigo.estimulo,trecho:14,anterior:s571_hex("V21_NOVA_ANTERIOR"),
+        };
+        let max=1024usize<<20;let n=10_000_000;
+        macro_rules! restaurar {
+            ($bytes:expr,$id:expr)=>{{
+            let hw=HardwareAuditivoV18::ler(&std::fs::read(h.join("hardware-coclea.bin")).unwrap()).unwrap();let bd=HardwareBordaV18::ler(&std::fs::read(h.join("hardware-borda.bin")).unwrap()).unwrap();
+            let sa=SaidasUprosCandidatas::ler_fixas(&c,&std::fs::read(h.join("saidas-s172.bin")).unwrap()).unwrap();
+            let tempos=ler_tempos(&c,&std::fs::read(h.join("relogios-s172.bin")).unwrap()).unwrap();
+            let cp=ComprimentosCproFixos::ler(&c,&std::fs::read(h.join("comprimentos-s172.bin")).unwrap(),&tempos).unwrap();
+            let plano=PlanoCrescimentoRegional::novo(&c,&sa,cp).unwrap();
+            let snap=SnapshotMalhaCandidata::ler(&std::fs::read(std::env::var("V21_MALHA_SNAPSHOT_LEITURA").unwrap()).unwrap()).unwrap();
+            let ustr=ProcessadorUstrCandidato::novo_regional(PlanoRegionalCandidato::novo(snap,RegraTempo::TetoGeometricoDiretoFs));
+                MotorCandidato::restaurar_sessao($bytes,$id,hw,bd,ustr,&c,&esc,Some(tempos),Some(plano),max,n,120000).expect("S776 restaurar estado real")
+            }}
+        }
+        assert_eq!(modo,"retomar");
+        let bytes=std::fs::read(dir.join("nova775.bin")).unwrap();
+        let (tr,m)=restaurar!(&bytes,novo);
+        assert!(m.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S776 identidade nova divergente");
+        assert_eq!(m.brotos_desprendidos.quantidade(),3);
+        assert_eq!(m.brotos_em_curso.quantidade(),21);
+        assert_eq!(m.uints.quantidade(),0);
+        let d=m.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap();
+        drop(m);drop(tr);
+        let (tr,rest)=restaurar!(&d,antigo);
+        assert!(rest.checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()==d,"S776 identidade antiga divergente");
+        assert!(rest.checkpoint_sessao_codec(&tr,novo,max,n,15).unwrap()==bytes,"S776 ida e volta divergente");
+        assert_eq!(rest.brotos_desprendidos.quantidade(),3);
+        assert_eq!(rest.brotos_em_curso.quantidade(),21);
+        assert_eq!(rest.uints.quantidade(),0);
+        std::fs::write(dir.join("s768-depois.bin"),&d).unwrap();
+        println!("S776 âncora14 restaurada de modo exato, identidades e inventário preservados.");
+    }
+
+    #[cfg(feature="certificacao-numerica")]
+    #[test]
     fn s759_preparar_delta_doze(){
         let Ok(modo)=std::env::var("V21_S759_MODO") else {return;};
         use super::super::{malha_snapshot_ril::SnapshotMalhaCandidata,ustr_plano_regional::PlanoRegionalCandidato,cpro_hardware_candidato::{ComprimentosCproFixos,ler_tempos},saidas_upro_cpro::SaidasUprosCandidatas};
