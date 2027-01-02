@@ -13238,6 +13238,11 @@ mod tests{
                     std::fs::write(dir.join("s788-prefixo12.bin"),escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
                     std::fs::write(dir.join("s788-prefixo12.trace"),format!("{novos:?}; {fim:?}")).unwrap();
                 }
+                if ciclos>1024&&ciclo==1023{
+                    let fim=escopo.estado().brotos_desprendidos.iter().map(|(j,b)|(j,b.estado_fisico().unwrap(),b.tempo_publicado(),b.sonda_expansao_pausada())).collect::<Vec<_>>();
+                    std::fs::write(dir.join("s792-prefixo1024.bin"),escopo.estado().checkpoint_sessao_codec(&tr,antigo,max,n,15).unwrap()).unwrap();
+                    std::fs::write(dir.join("s792-prefixo1024.trace"),format!("{novos:?}; {fim:?}")).unwrap();
+                }
                 if ciclos>12&&(ciclo+1)%128==0{
                     println!("S788 ciclos completos {} / {ciclos}, efeitos registrados {}",ciclo+1,novos.len());
                 }

@@ -893,6 +893,21 @@ fn intersecao_duas_esferas(a:Voxel,ra:u64,b:Voxel,rb:u64,max:u64)->Result<(Optio
     let d=delta(a,b);let total=i128::from(ra+rb);
     if d.iter().any(|x|x.abs()>total)||dot(d,d)>total*total{return Ok((None,false));}
     if let Some(r)=intersecao_planar_diagonal(a,ra,b,rb,max){return Ok(r);}
+    // S792: antes de buscar testemunho na lente 3D,tentar
+    // uma prova de DISJUNÇÃO por fatias no caso quase plano.
+    // Só retornar cedo ausência exata de todo voxel; um
+    // possível testemunho conserva seleção antiga.
+    #[cfg(test)]
+    if std::env::var_os("V21_S792_FATIAS_PREVIA").is_some()&&d.iter().all(|&v|v!=0)&&d.iter().map(|v|v.abs()).min().is_some_and(|v|v<=4096){
+        let pre=intersecao_fatias_s789(a,ra,b,rb,max)?;
+        if pre==(None,false){
+            if std::env::var_os("V21_S790_ORACULO_REAL").is_some(){
+                let o=intersecao_fatias_s790_sem_lente(a,ra,b,rb,10_000_000)?;
+                assert_eq!(o,(None,false),"S792 prova prévia de disjunção divergente");
+            }
+            return Ok(pre);
+        }
+    }
     let ac=coords(a);let m=std::array::from_fn::<_,3,_>(|i|ac[i]+d[i]*i128::from(ra)/total);
     for p in vizinhanca(m){
         if esfera_inteira(a,p,ra)&&esfera_inteira(b,p,rb){return Ok((Some(p),false));}
