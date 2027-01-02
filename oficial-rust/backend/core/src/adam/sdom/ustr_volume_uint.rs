@@ -2568,6 +2568,45 @@ impl PosBrotoMaterial{
         if f.raio!=exp.raio()&&!exp.confirmar(a,f.tempo,f.raio,|_,_|true){return false;}
         self.recuperacao=rec;self.migracao=mig;self.expansao=exp;self.publicado=f.tempo;true
     }
+    /// S738: lote de fronteiras próprias, centro imóvel. O alvo
+    /// precisa ser fronteira efetiva de um relógio, não prazo
+    /// arbitrário. O consumidor prova ausência de qualquer
+    /// interação no intervalo, inclusive contatos no raio final.
+    pub(super) fn propor_lote_estatico<E:Copy+Eq>(&self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        t:crate::adam::pcrt::intervalo_causal::TempoDependente)->Option<FrentePosBroto>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if a.ordem(self.publicado,t).ok()?!=OrdemProvada::Antes{return None;}
+        let (c,r,n)=self.estado_fisico()?;
+        let passos=self.migracao.passos_confirmados();
+        if let Some(x)=self.migracao.tempo_passo(passos.checked_add(1)?){if a.ordem(t,x).ok()?!=OrdemProvada::Antes{return None;}}
+        if self.migracao.limite_proposto(a,t)!=Some(passos){return None;}
+        let rec=self.recuperacao.limite_proposto(a,t)?;let raio=self.expansao.limite_proposto(a,t)?;
+        if rec==n&&raio==r{return None;}
+        let mut fronteira=false;
+        if rec>n{
+            let k=rec.checked_sub(self.recuperacao.base)?;
+            let z=k.checked_mul(super::parametros::USTR_RECUPERACAO_VOLUME.femtossegundos())?;let tot=self.recuperacao.quantidade_camadas();if tot==0{return None;}
+            let x=self.recuperacao.epoca.somar(crate::Duracao::de_femtossegundos(z/tot+u128::from(z%tot!=0))).ok()?;
+            fronteira|=a.ordem(t,x).ok()?==OrdemProvada::MesmoQuantum;
+        }
+        if raio>r{
+            let n=raio.checked_sub(r)?.checked_sub(1)?;let dt=u128::from(n).checked_mul(super::parametros::UINT_EXPANSAO_RAIO_FS_PM)?;
+            let x=self.expansao.proximo()?.somar(crate::Duracao::de_femtossegundos(dt)).ok()?;
+            fronteira|=a.ordem(t,x).ok()?==OrdemProvada::MesmoQuantum;
+        }
+        fronteira.then_some(FrentePosBroto{tempo:t,recuperadas:rec,passos,raio,centro:c})
+    }
+
+    pub(super) fn confirmar_lote_estatico<E:Copy+Eq>(&mut self,a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,
+        f:FrentePosBroto,guarda:impl FnOnce(&Self,FrentePosBroto)->bool)->bool{
+        if self.propor_lote_estatico(a,f.tempo)!=Some(f)||!guarda(self,f){return false;}
+        let Some(mut rec)=RecuperacaoMaterna::restaurar_checkpoint(&self.recuperacao.checkpoint(),a)else{return false;};
+        let mut exp=self.expansao;
+        if f.recuperadas!=rec.recuperadas&&!rec.confirmar(a,f.tempo,f.recuperadas,|_,_,_|true){return false;}
+        if f.raio!=exp.raio()&&!exp.confirmar(a,f.tempo,f.raio,|_,_|true){return false;}
+        self.recuperacao=rec;self.expansao=exp;self.publicado=f.tempo;true
+    }
+
     /// S603: escolher a ÚLTIMA fronteira de recuperação antes
     /// de uma fronteira independente. O limite externo é a
     /// primeira interação possível, nunca um prazo arbitrário.
@@ -2931,6 +2970,23 @@ impl BrotosDesprendidos{
         let r=dd.estados.get_mut(&id)?;
         if !r.pausar_frente_unica(a,f,|z,x|z.testemunha_materna(x,max)==Some(voxel)){return None;}
         *ativos=aa;*self=dd;Some((voxel,ps))
+    }
+    /// S738: transação de bloco de recuperação e expansão imóveis,
+    /// preserva todos prefixos ativos e a exclusividade material.
+    pub(super) fn confirmar_lote_estatico_com_prefixos<E:Copy+Eq>(&mut self,ativos:&mut BrotosEmCurso,
+        a:&crate::adam::pcrt::intervalo_causal::AgendaDependente<E>,externos:&[crate::adam::pcrt::intervalo_causal::TempoDependente],
+        concluidos:&[(u64,crate::adam::pcrt::intervalo_causal::TempoDependente)],id:u64,f:FrentePosBroto,max_checkpoint:usize,max_n:u64,
+        prova:impl FnOnce(&[(u64,u128)])->bool,guarda:impl FnOnce(&PosBrotoMaterial,FrentePosBroto)->bool)->Option<Vec<(u64,u128)>>{
+        use crate::adam::pcrt::intervalo_causal::OrdemProvada;
+        if self.quantidade()!=1||externos.iter().any(|&x|a.ordem(f.tempo,x).ok()!=Some(OrdemProvada::Antes)){return None;}
+        let r=self.get(id)?;if r.propor_lote_estatico(a,f.tempo)!=Some(f)||!self.livres_pos(ativos,id,r,Some(f))||!guarda(r,f){return None;}
+        let ps=ativos.propor_prefixos_antes_corte_com_concluidos(a,f.tempo,concluidos)?;
+        if !prova(&ps){return None;}
+        let mut aa=BrotosEmCurso::restaurar_checkpoint(&ativos.checkpoint(max_checkpoint)?,max_checkpoint,max_n)?;
+        let mut dd=Self::restaurar_checkpoint(&self.checkpoint(max_checkpoint)?,&aa,a,max_checkpoint,max_n)?;
+        aa.publicar_prefixos_conjuntos(&ps).ok()?;
+        let r=dd.estados.get_mut(&id)?;if !r.confirmar_lote_estatico(a,f,|_,_|true){return None;}
+        *ativos=aa;*self=dd;Some(ps)
     }
     /// S657: reavaliar uma expansão pausada no corte já
     /// publicado. Livre é uma prova positiva do consumidor,
