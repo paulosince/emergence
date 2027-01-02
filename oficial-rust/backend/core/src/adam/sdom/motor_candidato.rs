@@ -3940,6 +3940,106 @@ impl<'a> MotorCandidato<'a>{
         Some((outras,refinadas))
     }
 
+    /// S730: consumir fim de formação concorrente, enquanto outras
+    /// sementes completas ainda não atingiram seu primeiro deslocamento.
+    /// Restrito ao caso em que NÃO há nova visita ou sinal a publicar.
+    /// Não cria caminho, reinicia relógio, nem resolve empate de tipos.
+    #[cfg(feature="certificacao-numerica")]
+    fn publicar_fim_concorrente_antes_saida(&mut self,max:u64)->Option<usize>{
+        use crate::adam::{pcrt::intervalo_causal::{OrdemProvada,TempoDependente},transducao::transdutor_candidato::UtrdAuditiva};
+        use super::{uint_material_candidato::MigracaoSuaveUint,upro_avanco_tempo::DirecaoLocal};
+        if self.brotos_desprendidos.quantidade()!=0||self.brotos_em_curso.cotas().is_some()||!self.inventario_brotos_coerente()||
+            self.bloqueado||self.entrada_instrumental_usada||self.uints.quantidade()!=0||self.ustrs.quantidade_estados_ativos()!=0||
+            self.tem_dispersao_pendente()||!self.demandas_nascimento_pendentes.is_empty()||!self.terminais_intervalares.is_empty()||
+            !self.terminais_pendentes.is_empty()||!self.emissoes_ustr_pendentes.is_empty()||!self.emissoes_ustr_ativas_sem_candidato.is_empty(){return None;}
+        let o=self.onda_intervalar.as_ref()?;let reg=&self.regional.as_ref()?.1;let plano=self.plano_coorte_estatica.as_ref()?;
+        let malha=self.ustrs.malha_regional()?;let g=self.gate_ril.as_ref()?;let p=self.ustrs.plano_regional()?;
+        if self.instante()!=plano.instante||!reg.pendentes().is_empty(){return None;}
+        let mut t=None::<TempoDependente>;let mut completos=0usize;
+        for (_,r,k) in self.brotos_em_curso.iter(){
+            if k.checked_add(1)?==r.quantidade_camadas(){completos+=1;continue;}
+            let x=r.fim_formacao()?;
+            if let Some(y)=t{match o.ordem_tempos(x,y).ok()?{OrdemProvada::Antes=>t=Some(x),OrdemProvada::Depois|OrdemProvada::MesmoQuantum=>{},_=>return None}}else{t=Some(x);}
+        }
+        let t=t?;if completos==0{return None;}
+        let li=o.limites(t).ok()?;
+        if self.ultimo_lote_intervalar.is_empty()||self.ultimo_intervalar.is_none_or(|x|x>li.maximo)||
+            li.maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=li.maximo)||
+            reg.proxima_fronteira().is_some_and(|x|x<=li.maximo)||!o.fila_estritamente_posterior(t).ok()?||o.voltas_podem_preceder(t).ok()?{return None;}
+        for &x in &self.ultimo_lote_intervalar{if o.ordem_tempos(x,t).ok()?!=OrdemProvada::Antes{return None;}}
+        for (id,r,k) in self.brotos_em_curso.iter(){
+            let old=o.limites(r.camada(k)?).ok()?.minimo;
+            if !reg.material_estavel_em_caixa(r.envolvente()?,old,li.maximo).ok()?{return None;}
+            if k.checked_add(1)?!=r.quantidade_camadas(){continue;}
+            let fim=r.fim_formacao()?;let origem=o.limites(fim).ok()?;
+            let (_,demanda)=self.demandas_brotos_ativos.get(&id)?;
+            let mut campos=[UtrdAuditiva::Esquerda,UtrdAuditiva::Direita].into_iter().zip(g.campos.iter()).filter(|(_,c)|c.localizar(r.mae_centro()).ok()==Some(Some(demanda.celula)));
+            let (lado,campo)=campos.next()?;if campos.next().is_some(){return None;}
+            let q=r.centro();let c=r.mae_centro();
+            let dir=DirecaoLocal::nova([(q.x-c.x).signum()as i8,(q.y-c.y).signum()as i8,(q.z-c.z).signum()as i8]).ok()?;
+            let outras=self.brotos_em_curso.iter().filter(|(j,_,_)|*j!=id).map(|(_,b,_)|b.envolvente()).collect::<Option<Vec<_>>>()?;
+            let radial=super::uint_posicao_local::sondar_primeiro_radial_maduro(malha,reg,r,&outras,lado,campo,demanda.celula,origem.minimo,20_000_000,1_000_000,max).ok()?;
+            let Some((destino,passos,true))=radial.0 else{println!("S730 semente {id} sem destino radial certificado, não decidir ordem");return None;};
+            let mig=MigracaoSuaveUint::nova(fim,q,dir,passos)?;
+            if mig.centro_no_passo(passos)!=Some(destino.centro){return None;}
+            let mov=mig.tempo_passo(1)?;
+            let ordem=o.ordem_tempos(t,mov).ok()?;println!("S730 fim concorrente {t:?} vs primeiro movimento {id} {mov:?}: {ordem:?}");
+            if ordem!=OrdemProvada::Antes{return None;}
+        }
+        let mut entradas=BTreeMap::new();
+        for &(base,s,_,w) in &self.bases_intervalares{if entradas.insert(s,(base,w.ustr)).is_some(){return None;}}
+        for &(base,sp,w) in &self.bases_curvas_intervalares{if entradas.insert(sp.sinal,(base,w.ustr)).is_some(){return None;}}
+        if entradas!=plano.entradas{return None;}
+        let mut total=0usize;
+        for (&s,&(base,raiz)) in &entradas{
+            let n=plano.quantidade_por_limite(raiz,base,t,Some(t),o)?;
+            total=total.checked_add(n)?;
+            for &(d,u) in &plano.ordenado.get(&raiz)?[..n]{
+                let v=TempoDependente{base,atraso:crate::Duracao::de_femtossegundos(d)};
+                if o.tempo_visita_confirmada(s,u)!=Some(v){return None;}
+            }
+            for &u in &plano.alvos_ril{if o.visita_confirmada(s,u)&&!g.decisoes.contains_key(&(u,s)){return None;}}
+        }
+        if total!=o.chaves_visitas_confirmadas().len(){return None;}
+        let mut consumidos=BTreeMap::new();
+        for q in &self.terminais_ustr_sem_exposicao{if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}}
+        for e in &self.emissoes_ustr_expiradas_sem_receptor{let q=e.pedido;if consumidos.insert((q.sinal,q.fonte),q.tempo).is_some(){return None;}}
+        let mut validos=0usize;
+        for (&(u,s),&sim) in &g.decisoes{if sim{
+            let tt=o.tempo_visita_confirmada(s,u)?;
+            for pr in p.pontas(u).ok()?{
+                let x=tt.somar(p.trilho(pr).ok()?.duracao).ok()?;
+                if let Some(&ant)=consumidos.get(&(s,pr)){if ant!=x{return None;}validos+=1;}
+                else if o.ordem_tempos(t,x).ok()?!=OrdemProvada::Antes||self.janelas_vencidas_sem_resposta.contains_key(&(u,s)){return None;}
+            }
+        }}
+        if validos!=consumidos.len(){return None;}
+        for (k,j) in &self.janelas_resposta_gate{if !self.janelas_vencidas_sem_resposta.contains_key(k)&&o.ordem_tempos(t,j.fim_resposta).ok()?!=OrdemProvada::Antes{return None;}}
+        let mut ps=vec![];let mut lote=vec![];let mut fins=0usize;let mut maximo=li.maximo;
+        for (id,r,k) in self.brotos_em_curso.iter(){
+            if k.checked_add(1)?==r.quantidade_camadas(){ps.push((id,k));continue;}
+            let (mut l,mut h)=(k,r.quantidade_camadas().checked_sub(1)?);
+            while l<h{let mid=l+(h-l+1)/2;match o.ordem_tempos(r.camada(mid)?,t).ok()?{
+                OrdemProvada::Antes|OrdemProvada::MesmoQuantum=>l=mid,OrdemProvada::Depois=>h=mid-1,_=>return None
+            }}
+            let x=r.camada(l)?;
+            match o.ordem_tempos(x,t).ok()?{
+                OrdemProvada::Antes=>{},
+                OrdemProvada::MesmoQuantum=>{if !lote.contains(&x){lote.push(x);}maximo=maximo.max(o.limites(x).ok()?.maximo);},
+                _=>return None,
+            }
+            if l.checked_add(1)?==r.quantidade_camadas(){if o.ordem_tempos(x,t).ok()?!=OrdemProvada::MesmoQuantum{return None;}fins+=1;}
+            else if o.ordem_tempos(t,r.camada(l.checked_add(1)?)?).ok()?!=OrdemProvada::Antes{return None;}
+            ps.push((id,l));
+        }
+        if fins==0||lote.is_empty()||maximo>=plano.horizonte||self.agenda.proximo().is_some_and(|x|x<=maximo)||reg.proxima_fronteira().is_some_and(|x|x<=maximo){return None;}
+        for (_,r,k) in self.brotos_em_curso.iter(){if !reg.material_estavel_em_caixa(r.envolvente()?,o.limites(r.camada(k)?).ok()?.minimo,maximo).ok()?{return None;}}
+        self.brotos_em_curso.publicar_prefixos_conjuntos(&ps).ok()?;
+        self.ultimo_intervalar=Some(maximo);self.ultimo_lote_intervalar=lote;
+        println!("S730 {fins} últimas camadas concorrentes efetivas antes de movimentos; {completos} sementes imóveis preservadas, {total} visitas e {validos} terminais inalterados; prefixos={ps:?}");
+        Some(fins)
+    }
+
     /// S650: primeiro deslocamento de uma semente realmente
     /// formada. Consumidor conservador: sem outra fronteira
     /// material/sinal anterior ou simultânea, e sem visitas
@@ -11091,6 +11191,18 @@ mod tests{
             else{assert_eq!(m.brotos_desprendidos.quantidade(),1);assert_eq!(m.uints.quantidade(),0);}
             println!("S727 SONDA saída={resultado:?}, {} brotos desprendidos, {} Uints; sem persistência",m.brotos_desprendidos.quantidade(),m.uints.quantidade());
             std::fs::write(dir.join(format!("s727-pos-{modo}.bin")),&depois).unwrap();
+        }
+        if std::env::var_os("V21_S730_FINS").is_some(){
+            assert_eq!(trace.len(),20);assert_eq!(m.brotos_em_curso.quantidade(),24);
+            for passo in 1..=2{
+                let antes=m.checkpoint_sessao_codec(&tr,id,max,max_n,12).unwrap();
+                let n=m.publicar_fim_concorrente_antes_saida(300000);
+                let depois=m.checkpoint_sessao_codec(&tr,id,max,max_n,12).unwrap();
+                if n.is_none(){assert!(depois==antes,"S730 recusa modificou estado");println!("S730 pausa na sonda {passo}, nenhuma nova fronteira");break;}
+                assert_eq!(m.brotos_desprendidos.quantidade(),0);assert_eq!(m.uints.quantidade(),0);
+                println!("S730 efeito {passo}, completos={}",m.brotos_em_curso.iter().filter(|(_,r,k)|k.checked_add(1)==Some(r.quantidade_camadas())).count());
+            }
+            std::fs::write(dir.join("s730-depois.bin"),m.checkpoint_sessao_codec(&tr,id,max,max_n,12).unwrap()).unwrap();
         }
     }
 
